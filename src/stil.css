@@ -155,6 +155,10 @@ html, body {
 .menue .fuss { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .menue .haupt { background: var(--gold); color: var(--nacht); }
 
+.anleitung ol { list-style: none; margin: 0; padding: 0; }
+.anleitung li { display: flex; align-items: center; gap: 16px; margin: 12px 0; line-height: 1.3; }
+.anleitung svg { flex: none; width: 46px; height: 46px; padding: 9px; box-sizing: border-box; border-radius: 12px; background: var(--papier); fill: none; stroke: #1673e6; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 .drehen { display: none; position: absolute; inset: 0; place-content: center; justify-items: center; gap: 18px; background: rgb(29 18 51 / 0.93); font-size: 26px; text-align: center; padding: 20px; }
 .drehen svg { width: 110px; fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; animation: kippen 2.4s ease-in-out infinite; }
 @keyframes kippen { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }

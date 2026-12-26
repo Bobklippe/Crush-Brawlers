@@ -40,7 +40,7 @@ spielfeld.addEventListener('pointerdown', (e) => {
 
 let laeuft = false;
 haltAktuell(() => !laeuft);
-installierKnopf(spielfeld.querySelector<HTMLElement>('.titel')!, text('installieren'));
+installierKnopf(spielfeld.querySelector<HTMLElement>('.titel')!);
 let modus: Modus = 'ueben';
 /** Damit der Computer nicht in jeder Runde dasselbe tut. */
 let laune = 0;
