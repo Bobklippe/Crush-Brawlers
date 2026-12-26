@@ -743,8 +743,10 @@ function fliege(
     ereignisse.push({ art: 'schnellfall', wer });
   }
 
-  if (x !== 0) k.vx = naehere(k.vx, ((w.luftTempo * x) / 100) | 0, w.luftBeschleunigung);
-  else k.vx = naehere(k.vx, 0, w.luftBremse);
+  if (x !== 0) {
+    const gegen = k.vx * x < 0 ? 100 + w.luftWende : 100;
+    k.vx = naehere(k.vx, ((w.luftTempo * x) / 100) | 0, ((w.luftBeschleunigung * gegen) / 100) | 0);
+  } else k.vx = naehere(k.vx, 0, w.luftBremse);
 
   k.vy = k.schnellfall ? -w.schnellfallTempo : Math.max(k.vy - w.schwerkraft, -w.fallTempo);
 }

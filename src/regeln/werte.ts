@@ -26,6 +26,8 @@ export interface FigurWerte {
   /** Bestimmt, wie weit die Figur springt. */
   luftTempo: number;
   luftBeschleunigung: number;
+  /** Zuschlag in Prozent, wenn man gegen die Flugrichtung lenkt. Hilft beim Zurückkommen zur Kante. */
+  luftWende: number;
   luftBremse: number;
   halbeBreite: number;
   hoehe: number;
@@ -45,6 +47,7 @@ export const FIGUREN = {
     schnellfallTempo: 335,
     luftTempo: 166,
     luftBeschleunigung: 13,
+    luftWende: 110,
     luftBremse: 2,
     halbeBreite: 340,
     hoehe: 1800,

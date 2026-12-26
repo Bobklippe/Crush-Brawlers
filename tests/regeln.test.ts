@@ -84,7 +84,7 @@ describe('Gleiche Eingaben, gleiches Ergebnis', () => {
     const z = neuesSpiel(DACHGARTEN, 2026);
     // Alle Schritte zählen: Der Endstand allein ist nach dem letzten verlorenen Leben immer gleich
     const alle = spiele(z, wildeEingaben(2026, 6000)).reduce((h, p) => (Math.imul(h, 31) + p) | 0, 0);
-    expect(alle).toMatchInlineSnapshot(`1110529143`);
+    expect(alle).toMatchInlineSnapshot(`-683084754`);
   });
 });
 
@@ -110,6 +110,15 @@ describe('Bewegung', () => {
     expect(k.boden).toBe(0);
     expect(k.x - ab).toBeGreaterThan(7900);
     expect(k.x - ab).toBeLessThan(8400);
+  });
+
+  it('kommt nach dem Laufen über die Kante noch zurück, auch wenn man spät umlenkt', () => {
+    const z = neuesSpiel(DACHGARTEN, 1), k = z.kaempfer[0]!;
+    halte(z, {}, 90);
+    for (let i = 0; i < 300 && k.boden >= 0; i++) halte(z, { x: 100 }, 1);
+    halte(z, { x: 100 }, 10);
+    for (let i = 0; i < 60 && k.lage !== Lage.Haengen; i++) halte(z, { x: -100 }, 1);
+    expect(k.lage).toBe(Lage.Haengen);
   });
 
   const gipfel = (z: Zustand, e: Partial<Eingabe>, n: number) => {
