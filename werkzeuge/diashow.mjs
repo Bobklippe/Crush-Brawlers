@@ -12,7 +12,8 @@ await Promise.all((process.argv[3] ? [process.argv[3]] : Object.keys(FORMATE)).m
   await s.goto(`${adresse}diashow.html?pruefen`); await s.waitForSelector('.bereit', { timeout: 40000 });
   const foto = async (n) => { await s.waitForTimeout(900); await s.screenshot({ path: `pruefbilder/dia_${art}_${n}.png` }); };
   const winkel = (w) => s.evaluate((x) => { window.diashow.winkel = x; }, w);
-  await foto('1_alle');
+  await winkel(0.45); await foto('0_start'); await winkel(-0.75); await foto('0_links');
+  await s.click('nav [data-seite=alle]'); await winkel(0.45); await foto('1_alle');
   await s.click('.feld[data-seite=B]'); await winkel(0.6); await foto('2_b');
   pruefe(await s.locator('.karte h2').innerText() === 'Frech', `${art}: Kopf antippen zeigt B groß`);
   await s.click('[data-tu=weiter]'); await s.click('[data-tu=nah]'); await foto('3_c_ganz');

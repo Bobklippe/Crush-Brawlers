@@ -60,7 +60,9 @@ textarea::placeholder { color: #b9a9d6; }
   footer { background: var(--nacht); padding-inline: 10px; }
   .karte { padding: 4px 6px; background: none; flex-wrap: wrap; justify-content: center; }
   .karte > div:not(.reihen) { flex: 1; }
-  nav button { min-width: 0; padding: 6px 11px; }
+  nav { gap: 4px; }
+  nav button { min-width: 0; padding: 6px 10px; }
+  .reihe button { min-width: 42px; padding: 6px 8px; }
 }
 /* Handy quer: wenig Höhe */
 @media (max-height: 480px) and (orientation: landscape) {
@@ -73,6 +75,7 @@ textarea::placeholder { color: #b9a9d6; }
   .karte p { font-size: 16px; }
   .reihen { grid-auto-flow: column; gap: 16px; }
   .reihe span { width: auto; }
-  .reihe button { min-width: 40px; padding: 4px 8px; }
+  .reihe { gap: 4px; }
+  .reihe button { min-width: 34px; padding: 4px 7px; }
   [data-art=alle] .karte p { display: none; }
 }

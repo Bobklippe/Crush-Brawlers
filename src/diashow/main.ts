@@ -39,7 +39,7 @@ const $ = <T extends HTMLElement>(s: string) => schau.querySelector<T>(s)!;
 const felder = $('.felder'), karte = $('.karte'), dialog = $<HTMLDialogElement>('dialog'), wunsch = $<HTMLTextAreaElement>('#wunsch');
 const gleich = (b: string): Wahl => Object.fromEntries(S.teile.map((t) => [t.netz, b]));
 
-let seite: Seite = 'alle';
+let seite: Seite = S.start ?? 'alle';
 let mix: Wahl = gleich('A');
 let bewegung: Bewegung = 'stehen';
 let nah = true, tag = false, dreht = true;
@@ -99,7 +99,7 @@ function male(): void {
     karte.innerHTML = `${v.buchstabe === JETZT ? '' : `<strong>${v.buchstabe}</strong>`}<div><h2>${v.name}</h2><p>${v.text}</p></div><button class="haupt" data-tu="nehmen">${v.buchstabe === JETZT ? 'So lassen' : `${v.buchstabe} nehmen`}</button>`;
   } else if (seite === 'mischen') {
     karte.innerHTML = `<div class="reihen">${S.teile.map((t) => `<div class="reihe" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
-      `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('')}</div><button class="haupt" data-tu="fertig">Diese Mischung nehmen</button>`;
+      `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('')}</div><button class="haupt" data-tu="fertig">Mischung nehmen</button>`;
   } else {
     karte.innerHTML = '<p>Tippe auf einen Kopf, um ihn groß zu sehen. Ziehen dreht alle.</p>';
   }
