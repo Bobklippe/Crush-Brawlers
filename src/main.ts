@@ -8,6 +8,7 @@ import { Tastatur } from './eingabe/tastatur';
 import { TouchGamepad } from './eingabe/touch';
 import { Oberflaeche, vollbild, type Modus } from './oberflaeche';
 import { denke } from './regeln/computer';
+import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { einstellungen } from './einstellungen';
 import { DACHGARTEN } from './regeln/arena';
 import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, rechneSchritt, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
@@ -43,6 +44,8 @@ installierKnopf(spielfeld.querySelector<HTMLElement>('.titel')!, text('installie
 let modus: Modus = 'ueben';
 /** Damit der Computer nicht in jeder Runde dasselbe tut. */
 let laune = 0;
+/** Was der Computer in dieser Runde über dich gelernt hat. */
+let gedaechtnis = neuesGedaechtnis();
 let zeitlupe = 0;
 let ausgeteilt = [0, 0];
 let endeGezeigt = false;
@@ -69,7 +72,7 @@ function liesEingaben(): Eingabe[] {
   if (!laeuft || oberflaeche.offen) return [KEINE_EINGABE, KEINE_EINGABE];
   // Ein einzelner Controller gehört zu zweit dem zweiten Spieler
   if (modus === 'zwei') return pads.length > 1 ? [zusammen(links, finger, pads[0]), zusammen(rechts, pads[1])] : [zusammen(links, finger), zusammen(rechts, pads[0])];
-  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, DACHGARTEN, laune) : KEINE_EINGABE];
+  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, DACHGARTEN, laune, gedaechtnis) : KEINE_EINGABE];
 }
 
 /** Rechnet probeweise voraus: Beendet dieser Treffer die Runde? Dann gibt es Zeitlupe und Nahaufnahme. */
@@ -88,6 +91,7 @@ function entscheidend(e: Ereignis): boolean {
 function rechne(e: readonly Eingabe[]): void {
   davor = kopiere(jetzt);
   const ereignisse = rechneSchritt(jetzt, e, DACHGARTEN, werte);
+  if (modus === 'computer') beobachte(gedaechtnis, jetzt, ereignisse, 1);
   welt?.ereignisse(ereignisse, jetzt);
   for (const x of ereignisse) {
     if (x.art === 'kampf') oberflaeche.rufe(text('los'));
@@ -174,6 +178,7 @@ function titelbild(z: Zustand): void {
 function neueRunde(m: Modus, startwert: number): void {
   modus = m;
   laune = startwert;
+  gedaechtnis = neuesGedaechtnis();
   jetzt = neuesSpiel(DACHGARTEN, startwert, m === 'ueben' ? 1 : 2);
   davor = kopiere(jetzt);
   rest = zeitlupe = 0;

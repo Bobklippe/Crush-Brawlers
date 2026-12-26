@@ -130,6 +130,8 @@ export const KAMPF = {
   flugBremse: 4,
   /** So stark lenkt der Stick im Flug mit. */
   lenken: 3,
+  /** Schneller wird man durch Lenken allein nicht. */
+  lenkTempo: 90,
   liegen: 26,
   schutzNachLiegen: 14,
   schutzNachErscheinen: 110,

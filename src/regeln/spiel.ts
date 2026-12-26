@@ -497,7 +497,9 @@ function bewege(
     }
     if (k.boden >= 0) k.vx = naehere(k.vx, 0, 7);
     else {
-      k.vx = naehere(k.vx, 0, KAMPF.flugBremse) + ((x * KAMPF.lenken) / 100 | 0);
+      // Mit dem Stick verbiegt man seine Flugbahn. Die Bremse darf das Lenken nicht aufheben.
+      const lenkt = x !== 0 && k.vx * x >= 0 && Math.abs(k.vx) < KAMPF.lenkTempo;
+      k.vx = (lenkt ? k.vx : naehere(k.vx, 0, KAMPF.flugBremse)) + ((x * KAMPF.lenken) / 100 | 0);
       k.vy = Math.max(k.vy - w.schwerkraft, -w.fallTempo);
     }
   } else if (k.lage === Lage.Liegen) {

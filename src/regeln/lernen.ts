@@ -1,0 +1,153 @@
+/**
+ * Der Computergegner lernt innerhalb einer Runde.
+ *
+ * 1. Erkennen: Jeder Treffer macht ihn mit dieser Art Angriff vertrauter, Wiederholungen besonders.
+ *    Andere Treffer und die Zeit lassen ihn wieder vergessen. Je vertrauter, desto öfter reagiert er gezielt.
+ * 2. Antworten: Gegen jede Masche kennt er mehrere Antworten und merkt sich, welche geholfen hat.
+ *    Was schiefgeht, versucht er seltener. So lässt er sich auch nicht auf eine einzige Antwort festnageln.
+ *
+ * Nur ganze Zahlen und kein echter Zufall: Gleiche Runden ergeben immer das gleiche Gedächtnis.
+ */
+import { Schlag } from './angriffe';
+import type { Ereignis, Kaempfer, Zustand } from './spiel';
+
+/** Maschen des Gegners, zugleich die Lagen, in denen sie drohen. */
+export const Masche = {
+  /** Er wartet unter mir und schlägt nach oben. */
+  VonUnten: 0,
+  /** Er kommt am Boden und schlägt nach vorn. */
+  AmBoden: 1,
+  /** Er springt mich an. */
+  AusDerLuft: 2,
+} as const;
+
+/** Antworten je Masche. Schild und Ausweichen kommen mit Schritt 3 hier dazu. */
+export const Antwort = {
+  Weglenken: 0, Wegspringen: 1, Tritt: 2, Schnellfall: 3,
+  Zurueckweichen: 0, Ueberspringen: 1, Zuvorkommen: 2, Fussfeger: 3,
+  Abfangen: 0, Ausweichen: 1, Unterlaufen: 2, Entgegenspringen: 3,
+} as const;
+
+export interface LernWerte {
+  /** So viel vertrauter wird er durch einen Treffer. */
+  neu: number;
+  /** Und so viel, wenn dieselbe Masche direkt noch einmal trifft. */
+  wieder: number;
+  /** Verlust je 240 Schritte. */
+  vergisst: number;
+  /** Öfter als so viel Prozent reagiert er nie richtig. */
+  hoechstens: number;
+}
+/** Bis es Schwierigkeitsgrade gibt, spielt der Computer mit „mittel“. */
+export const LERNEN = {
+  leicht: { neu: 3, wieder: 8, vergisst: 8, hoechstens: 30 },
+  mittel: { neu: 15, wieder: 35, vergisst: 6, hoechstens: 85 },
+  schwer: { neu: 30, wieder: 50, vergisst: 3, hoechstens: 100 },
+} satisfies Record<string, LernWerte>;
+export type Lernstufe = keyof typeof LERNEN;
+
+export interface Gedaechtnis {
+  stufe: Lernstufe;
+  /** Je Masche 0 bis 100. */
+  vertraut: number[];
+  /** Je Masche und Antwort 0 bis 100. */
+  erfolg: number[][];
+  letzte: number;
+  /** Laufende Antwort: gegen welche Masche, welche, seit wann. -1 heißt keine. */
+  masche: number;
+  antwort: number;
+  seit: number;
+  /** Schritte, seit die Lage nicht mehr besteht. */
+  vorbei: number;
+  /** Fluchtrichtung der laufenden Antwort. */
+  seite: number;
+  /** In dieser Lage hat er sich schon entschieden, nichts Besonderes zu tun. */
+  entschieden: number;
+}
+
+/** Für jede Runde ein frisches. */
+export function neuesGedaechtnis(stufe: Lernstufe = 'mittel'): Gedaechtnis {
+  return {
+    stufe, vertraut: [0, 0, 0], erfolg: [[60, 55, 45, 40], [55, 45, 50, 45], [55, 45, 45, 40]],
+    letzte: -1, masche: -1, antwort: -1, seit: 0, vorbei: 0, seite: 1, entschieden: -1,
+  };
+}
+
+/** Wiederholbarer Wurf von 0 bis n-1. */
+export function wurf(a: number, b: number, n: number): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 17, 0xc2b2ae35);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0x27d4eb2f);
+  return ((h ^ (h >>> 15)) >>> 0) % n;
+}
+
+function mascheVon(angriff: number): number {
+  if (angriff === Schlag.Hoch || angriff === Schlag.LuftHoch || angriff === Schlag.WuchtHoch) return Masche.VonUnten;
+  return angriff >= Schlag.LuftNeutral && angriff <= Schlag.LuftTief ? Masche.AusDerLuft : Masche.AmBoden;
+}
+
+/** Welche Masche könnte jetzt kommen? */
+function drohend(g: Gedaechtnis, ich: Kaempfer, er: Kaempfer): number {
+  const weit = Math.abs(er.x - ich.x), hoch = ich.y - er.y;
+  if (er.leben <= 0 || er.schutz > 60) return -1;
+  // Knapp über dem Boden drohen Schläge nach vorn und nach oben: Es zählt, was er öfter erlebt hat
+  if (ich.boden < 0 && er.boden >= 0 && hoch > -900 && weit < 2700 && (hoch <= 500 || (hoch < 1900 && g.vertraut[Masche.AmBoden]! > g.vertraut[Masche.VonUnten]!))) return Masche.AmBoden;
+  if (ich.boden < 0 && hoch > 500 && weit < 2400) return Masche.VonUnten;
+  if (er.boden < 0 && hoch < 400 && weit < 3400) return Masche.AusDerLuft;
+  if (ich.boden >= 0 && er.boden >= 0 && Math.abs(hoch) < 900 && weit < 2700) return Masche.AmBoden;
+  return -1;
+}
+
+function rege(liste: number[], i: number, um: number): void {
+  liste[i] = Math.max(0, Math.min(100, (liste[i] ?? 0) + um));
+}
+
+/** Nach jedem Schritt aufrufen. `wer` ist der Computer. */
+export function beobachte(g: Gedaechtnis, z: Zustand, ereignisse: readonly Ereignis[], wer: number): void {
+  const ich = z.kaempfer[wer], er = z.kaempfer.find((k) => k !== ich);
+  if (!ich || !er || z.phase !== 1) return;
+  const w = LERNEN[g.stufe];
+  if (z.schritt % 240 === 0) g.vertraut.forEach((_, m) => rege(g.vertraut, m, -w.vergisst));
+  const ende = () => { g.masche = g.antwort = -1; };
+
+  for (const e of ereignisse) {
+    if (e.art !== 'treffer') continue;
+    if (e.wer !== wer) {
+      if (g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, 20);
+      continue;
+    }
+    const m = mascheVon(e.angriff);
+    if (g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, -30);
+    ende();
+    g.entschieden = -1;
+    g.vertraut.forEach((_, i) => { if (i !== m) rege(g.vertraut, i, -4); });
+    rege(g.vertraut, m, m === g.letzte ? w.wieder : w.neu);
+    g.letzte = m;
+  }
+
+  const droht = ich.leben > 0 ? drohend(g, ich, er) : -1;
+  if (g.masche >= 0) {
+    g.seit++;
+    g.vorbei = droht === g.masche ? 0 : g.vorbei + 1;
+    if (g.vorbei > 14 || g.seit > 150) {
+      rege(g.erfolg[g.masche]!, g.antwort, 10);   // heil herausgekommen
+      ende();
+    }
+    return;
+  }
+  if (droht !== g.entschieden) g.entschieden = -1;
+  if (droht < 0 || g.entschieden === droht) return;
+  g.entschieden = droht;
+  if (wurf(z.schritt, 7 + wer, 100) >= Math.min(g.vertraut[droht]!, w.hoechstens)) return;
+  let beste = 0, wert = -1;
+  g.erfolg[droht]!.forEach((s, i) => {
+    const n = s + wurf(z.schritt, 20 + i, 30);
+    if (n > wert) { wert = n; beste = i; }
+  });
+  g.masche = droht;
+  g.antwort = beste;
+  g.seit = g.vorbei = 0;
+  // Weg vom Gegner, aber nicht über den Rand hinaus
+  const weg = ich.x === er.x ? (wurf(z.schritt, 31, 2) ? 1 : -1) : ich.x > er.x ? 1 : -1;
+  g.seite = ich.x * weg > 5500 ? -weg : weg;
+}
