@@ -19,6 +19,8 @@ Texte im Spiel, Kommentare und Commits sind deutsch.
 ## Repository
 
 - `https://github.com/Bobklippe/Crush-Brawlers`, öffentlich. Hauptzweig `main`, jeder Push geht online.
+- GitHub Pages liefert den Ordner `docs/` von `main` aus. Vor jedem Push `npm run fertig` ausführen und
+  `docs/` mit committen, sonst bleibt online die alte Fassung.
 - Selbstständig committen und pushen, aber nur Stände, die starten und deren Tests durchlaufen.
 - Kein Force-Push und keine geänderte Historie ohne Rückfrage.
 - Kein echter Name und keine private E-Mail-Adresse, weder in Dateien noch in Commits. Autor ist

@@ -3,5 +3,6 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   // Relative Pfade, damit es unter GitHub Pages im Unterordner läuft.
   base: './',
-  build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
+  // Der Ordner docs ist die fertige Fassung. GitHub Pages liefert ihn bei jedem Push direkt aus.
+  build: { outDir: 'docs', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
 });

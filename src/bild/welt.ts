@@ -167,6 +167,11 @@ export class Welt {
     this.abstand = MathUtils.damp(this.abstand, zielAbstand, 2.4, dt);
     this.blick.x = MathUtils.damp(this.blick.x, MathUtils.clamp(p.x * 0.66 + vx * 0.10, -13, 13), 3.4, dt);
     this.blick.y = MathUtils.damp(this.blick.y, MathUtils.clamp(2.75 + (p.y - 0.95) * 0.50, -6, 12), 3.6, dt);
+    // Egal wie schnell sie fällt: Die Figur bleibt immer im Bild
+    const hh = Math.tan(MathUtils.degToRad(k.fov / 2)) * this.abstand;
+    const luftY = Math.max(0.5, hh - 1.9), luftX = Math.max(0.5, hh * k.aspect - 1.6);
+    this.blick.y = MathUtils.clamp(this.blick.y, p.y - luftY, p.y + luftY);
+    this.blick.x = MathUtils.clamp(this.blick.x, p.x - luftX, p.x + luftX);
     if (this.gestartet) this.einflug = Math.min(1, this.einflug + dt / 1.9);
     const e = 1 - (1 - this.einflug) ** 3;
     const s = this.zeit;

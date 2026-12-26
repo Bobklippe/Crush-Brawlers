@@ -11,7 +11,7 @@ Tilda, die Dachdeckerin, läuft und springt durch den Dachgarten im Sturm.
 npm ci
 npm run dev      # Spiel starten
 npm test         # Spielregeln prüfen
-npm run build    # fertige Fassung nach dist/
+npm run fertig   # Tests und fertige Fassung nach docs/, die GitHub Pages ausliefert
 ```
 
 Modelle neu erzeugen (Python-Paket `bpy` nötig):

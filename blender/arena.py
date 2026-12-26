@@ -31,6 +31,11 @@ def ton(c, s=.12):
     return tuple(x * k for x in c)
 
 
+def streu(s):
+    """Zufällige Abweichung ohne Ausreißer, damit nichts frei in der Luft schwebt."""
+    return max(-1.35 * s, min(1.35 * s, R.gauss(0, s)))
+
+
 class Laub:
     """Viele einzelne Blätter als gefaltete Flächen. Bewegt werden sie erst im Spiel."""
 
@@ -78,7 +83,7 @@ class Laub:
         for a, b in zip(bahn, bahn[1:]):
             a, b = Vector(a), Vector(b)
             for _ in range(int((b - a).length * dichte * 1.3)):
-                p = a.lerp(b, R.random()) + Vector((R.gauss(0, weite), R.gauss(0, weite * .6) - weite * .5, R.gauss(0, weite)))
+                p = a.lerp(b, R.random()) + Vector((streu(weite), streu(weite * .6) - weite * .5, streu(weite)))
                 d = (R.gauss(0, .7), -.8 + R.gauss(0, .4), R.gauss(-.3, .5))
                 self.blatt(p, d, gr * R.uniform(.75, 1.4), ton(aus(BLATT)), R.uniform(.55, 1))
                 if R.random() < blueten:
@@ -288,8 +293,25 @@ def gewaechshaus(F, L, x, y):
     for i in range(12):
         F.kugel((x - b / 2 + (i + .5) * b / 12, y, g + .08), (.03, .03, .08), m, 5, 3)
     # Glut im Inneren und Pflanzen als Schatten davor
-    F.kasten((x, y + t * .35, 1.2), (b - .1, .04, 1.6), ton(farbe("#ffae4a"), 0), 0, LICHT)
-    F.kasten((x, y + t * .1, g - .62), (b - .15, .04, .9), farbe("#ff9a3c"), 0, LICHT)
+    # Jede Scheibe leuchtet etwas anders, unten satt und oben hell
+    hell, satt = farbe("#ffc164"), farbe("#e8702a")
+    for i in range(10):
+        xx, bb = x - b / 2 + (i + .5) * b / 10, b / 10 - .035
+        for k in range(4):
+            z = .44 + (k + .5) * (h - .44) / 4
+            F.kasten((xx, y + t * .44, z), (bb, .03, (h - .44) / 4 - .035), ton(misch(satt, hell, k / 3), .16), 0, LICHT)
+        # Dachscheiben folgen der hinteren Schräge
+        for k in range(3):
+            q0, q1 = k / 3 + .02, (k + 1) / 3 - .02
+            e = [(y + t / 2 * (1 - q) - .05, h + (g - h) * q - .03) for q in (q0, q1)]
+            p = [(xx - bb / 2, *e[0]), (xx + bb / 2, *e[0]), (xx + bb / 2, *e[1]), (xx - bb / 2, *e[1])]
+            F.teil(p, [(0, 1, 2, 3)], ton(misch(hell, satt, k / 3), .14), LICHT)
+    # Regalbrett mit Anzuchttöpfen
+    F.kasten((x, y + .55, 1.52), (b - .2, .34, .06), DIELE[1], .01)
+    for i in range(8):
+        px = x - b / 2 + .35 + i * (b - .7) / 7
+        F.schlauch([(px, y + .5, 1.55), (px, y + .5, 1.74)], [.07, .10], TON, 8)
+        L.busch((px, y + .5, 1.86), (.10, .10, .13), 9, .15, BLATT[1:4])
     for i in range(6):
         L.busch((x - b / 2 + .4 + i * .6, y + R.uniform(-.3, .3), R.uniform(.8, 1.35)), (.3, .25, .42), 30, .26, [BLATT[4], BLATT[1]])
     for s in (-1, 1):
@@ -364,6 +386,10 @@ def turm(F, L, x, y):
             F.kasten((x + s * b / 2, y + q * b / 2, h / 2), (.2, .2, h), BALKEN, .025)
     for z in (.12, h - .1):
         F.kasten((x, y, z), (b + .12, b + .12, .2), BALKEN, .025)
+    # Andreaskreuz unter dem Fenster und kupferner Traufring
+    for s in (-1, 1):
+        F.schlauch([(x - s * .72, y - b / 2 - .02, .25), (x + s * .72, y - b / 2 - .02, .88)], .055, BALKEN2, 6)
+    F.schlauch([(x + math.cos(a) * 1.40, y + math.sin(a) * 1.40, h - .03) for a in (2 * math.pi * j / 16 for j in range(17))], .055, KUPFER, 6, GLANZ)
     fenster(F, L, x, y - b / 2, 1.42, .62, .95, laden=False)
     # Helm mit einzelnen Schieferreihen
     reihen = 11
@@ -373,10 +399,7 @@ def turm(F, L, x, y):
         def ring(t, extra):
             r = (1.32 * (1 - t) ** 1.25 + .05) + extra
             return [(x + math.cos(a) * r, y + math.sin(a) * r, h + H * t - extra * .3) for a in (2 * math.pi * (j + .5 * (i % 2)) / 16 for j in range(16))]
-        c = []
-        for w in (0, 1):
-            fa = R.Random(i * 7) if False else None
-        farben = [ton(aus(SCHIEFER), .18) for _ in range(16)]
+        farben = [ton(misch(aus(SCHIEFER), farbe("#8fa6d8"), .45), .2) for _ in range(16)]
         F.ringe([ring(t0, .05), ring(min(t1, 1), 0)], farben + farben, GLANZ, deckel=(True, False))
     F.schlauch([(x, y, h + H - .1), (x, y, h + H + .55)], [.05, .025], KUPFER, 8, GLANZ)
     F.kugel((x, y, h + H + .12), .13, MESSING, 10, 7, GLANZ)
@@ -563,6 +586,29 @@ ANKER = {  # Lichterketten (von, nach) und Wäscheleinen
 }
 
 
+def zunftschild(F, x, y, z):
+    """Kupfernes Schild der Dachdeckerei: Haus mit Stern, darüber ein Ausleger mit Laternen."""
+    F.schlauch([(x - .95, y, z + .78), (x + .95, y, z + .78)], .045, DUNKEL, 6)
+    for s in (-1, 1):
+        F.schlauch([(x + s * .45, y, z + .78), (x + s * .45, y, z + .42)], .014, STAHL, 4)
+        F.schlauch([(x + s * .9, y, z + .78), (x + s * .9, y, z + .55)], .014, STAHL, 4)
+        F.kugel((x + s * .9, y, z + .40), (.12, .12, .16), WARM, 9, 6, LICHT)
+        F.kugel((x + s * .9, y, z + .57), (.09, .09, .05), KUPFER, 8, 5, GLANZ)
+
+    def platte(punkte, dicke, tiefe, col, mat):
+        n = len(punkte)
+        q = [(x + a, y - tiefe, z + c) for a, c in punkte] + [(x + a, y - tiefe + dicke, z + c) for a, c in punkte]
+        fl = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)]
+        F.teil(q, fl, col, mat)
+    haus_ = [(-.55, -.5), (.55, -.5), (.55, .1), (0, .52), (-.55, .1)]
+    platte([(a * 1.14, c * 1.14) for a, c in haus_], .07, .03, DUNKEL, MATT)
+    platte(haus_, .06, .07, KUPFER, GLANZ)
+    # Strahlen einzeln als Dreiecke, damit jede Fläche sauber bleibt
+    for k in range(5):
+        a = math.pi / 2 + 2 * math.pi * k / 5
+        platte([(math.cos(a) * .32, -.08 + math.sin(a) * .32), (math.cos(a + 1.9) * .13, -.08 + math.sin(a + 1.9) * .13), (math.cos(a - 1.9) * .13, -.08 + math.sin(a - 1.9) * .13)], .04, .10 + k * .002, MESSING, GLANZ)
+
+
 def arena_bauen():
     F, L = Form(), Laub()
     haupthaus(F, L)
@@ -577,6 +623,7 @@ def arena_bauen():
     schornstein(F, 5.95, 4.2, 1.25, .9, 2.7, 2)
     schornstein(F, -.0, 4.4, .9, .75, 1.7, 1)
     turm(F, L, 8.0, 4.0)
+    zunftschild(F, .55, -2.75, -2.1)
     kleinkram(F, L)
     F.kasten((-9.0, 4.8, 1.5), (.14, .14, 3.0), BALKEN, .02)
     return F, L

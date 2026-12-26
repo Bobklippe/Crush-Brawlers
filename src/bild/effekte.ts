@@ -99,8 +99,8 @@ export class Teilchensystem {
     }
   }
 
-  ring(p: Vector3, farbe: Color, g: number, dauer = 0.35): void {
-    this.neu({ x: p.x, y: p.y, z: p.z, form: Form.Ring, g0: g * 0.25, g1: g, dauer, glut: 0.9 }, farbe, 0.9);
+  ring(p: Vector3, farbe: Color, g: number, dauer = 0.35, flach = 1): void {
+    this.neu({ x: p.x, y: p.y, z: p.z, form: Form.Ring, g0: (g * 0.25) / flach, g1: g / flach, streck: flach, dreh: 0, dauer, glut: 0.9 }, farbe, flach > 1 ? 0.55 : 0.8);
   }
 
   funken(x: number, y: number, menge: number, farbe: Color, v = 5): void {

@@ -155,14 +155,18 @@ void main() {
   #if !defined(ART_FIGUR) && !defined(ART_STADT)
     // Alles hinter der Kampffläche tritt zurück, damit die Figuren vorn klar bleiben
     float hinten = smoothstep(-1.0, -2.4, vWelt.z);
-    c = mix(c, c * vec3(0.50, 0.47, 0.72), hinten * (mat > 0.75 ? 0.0 : 1.0));
+    c = mix(c, c * vec3(0.58, 0.55, 0.80), hinten * (mat > 0.75 ? 0.0 : 1.0));
   #endif
 
   if (mat > 0.25 && mat < 0.75) {
     vec3 H = normalize(uSonne + V);
     float g = pow(max(dot(N, H), 0.0), 42.0);
-    c += uSonnenfarbe * g * 0.55;
-    c += mix(uDunstWarm, uHimmelslicht, hoch) * pow(rand, 2.5) * 0.35;
+    #ifdef ART_FIGUR
+      c = c * 0.72 + uSonnenfarbe * g * 0.35;
+    #else
+      c += uSonnenfarbe * g * 0.55;
+      c += mix(uDunstWarm, uHimmelslicht, hoch) * pow(rand, 2.5) * 0.35;
+    #endif
   }
   if (mat > 0.75) {
     #ifdef ART_STADT

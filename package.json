@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "fertig": "vitest run && npm run build",
     "pruefen": "tsc --noEmit"
   },
   "dependencies": {

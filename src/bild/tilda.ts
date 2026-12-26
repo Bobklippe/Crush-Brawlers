@@ -164,7 +164,7 @@ export class TildaBild {
       case 'doppelsprung':
         this.salto = 0;
         this.stauchV = 5;
-        t.ring(new Vector3(x, y + 0.35, 0), GOLD, 2.3, 0.32);
+        t.ring(new Vector3(x, y + 0.1, 0), GOLD, 2.6, 0.32, 3.2);
         t.funken(x, y + 0.4, 12, GOLD, 4.2);
         break;
       case 'landung':
@@ -173,7 +173,7 @@ export class TildaBild {
         this.landeStaerke = e.hart ? 1 : 0.62;
         this.stauchV = e.hart ? -8.5 : -4.6;
         t.staub(x, y, e.hart ? 20 : 9, e.hart ? 1.55 : 0.8);
-        if (e.hart) t.ring(new Vector3(x, y + 0.1, 0), new Color(1.8, 1.1, 0.7), 3, 0.3);
+        if (e.hart) t.ring(new Vector3(x, y + 0.06, 0.5), new Color(1.5, 0.8, 0.42), 4.6, 0.32, 5.5);
         break;
       case 'wende':
         t.staub(x + k.vx / 300, y, 9, 0.9, Math.sign(k.vx) || 1);
