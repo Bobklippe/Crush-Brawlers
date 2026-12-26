@@ -4,5 +4,9 @@ export default defineConfig({
   // Relative Pfade, damit es unter GitHub Pages im Unterordner läuft.
   base: './',
   // Der Ordner docs ist die fertige Fassung. GitHub Pages liefert ihn bei jedem Push direkt aus.
-  build: { outDir: 'docs', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
+  build: {
+    outDir: 'docs', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200,
+    // Das Spiel und die Dia-Show für Entwürfe
+    rolldownOptions: { input: ['index.html', 'diashow.html'] },
+  },
 });

@@ -6,6 +6,7 @@ const deutsch = {
   modusComputer: 'Gegen den Computer',
   modusZwei: 'Zu zweit',
   modusUeben: 'Frei üben',
+  installieren: 'Als App installieren',
   du: 'Du',
   computer: 'Computer',
   spieler1: 'Spieler 1',

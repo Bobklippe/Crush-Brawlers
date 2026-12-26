@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Crush Brawlers",
+  "short_name": "Crush Brawlers",
+  "description": "Plattform-Kampfspiel über den Dächern im aufziehenden Sturm",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#1d1233",
+  "theme_color": "#1d1233",
+  "categories": ["games"],
+  "icons": [
+    { "src": "symbol-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "Dia-Show der Entwürfe", "url": "diashow.html" }]
+}

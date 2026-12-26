@@ -1,0 +1,51 @@
+// Macht das Spiel als App installierbar. Mit Netz kommt immer die neueste Fassung,
+// ohne Netz startet die zuletzt geladene.
+const LAGER = 'crush-brawlers';
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+
+self.addEventListener('fetch', (e) => {
+  const a = e.request, url = new URL(a.url);
+  if (a.method !== 'GET' || url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return;
+  e.respondWith(url.pathname.includes('/assets/') ? fest(a) : frisch(a));
+});
+
+/** Dateien mit Prüfsumme im Namen ändern sich nie. */
+async function fest(a) {
+  const lager = await caches.open(LAGER);
+  const da = await lager.match(a);
+  if (da) return da;
+  const neu = await fetch(a);
+  if (neu.ok) await lager.put(a, neu.clone());
+  return neu;
+}
+
+/** Alles andere: beim Server nachfragen. Unverändertes wird dabei nicht noch einmal geladen. */
+async function frisch(a) {
+  const lager = await caches.open(LAGER);
+  const seite = a.mode === 'navigate';
+  const ort = a.url.split(/[?#]/)[0];
+  try {
+    const neu = await fetch(seite ? ort : a, { cache: 'no-cache' });
+    if (neu.ok) {
+      await lager.put(ort, neu.clone());
+      if (seite) await raeumeAuf(lager, await neu.clone().text());
+    }
+    return neu;
+  } catch (f) {
+    const da = await lager.match(ort);
+    if (da) return da;
+    throw f;
+  }
+}
+
+/** Alte Programmteile dieser Seite löschen, sobald eine neue Fassung da ist. */
+async function raeumeAuf(lager, html) {
+  const gebraucht = new Set([html, ...(await Promise.all((await lager.keys()).filter((k) => /(\/|\.html)$/.test(k.url)).map(async (k) => (await lager.match(k)).text())))]);
+  const alles = [...gebraucht].join('');
+  for (const k of await lager.keys()) {
+    const name = k.url.split('/').pop();
+    if (/\/assets\/.*\.(js|css)$/.test(k.url) && !alles.includes(name)) await lager.delete(k);
+  }
+}

@@ -86,8 +86,9 @@ def kopfform(d, q):
     return p
 
 
-def bauen():
-    F = Form()
+def bauen(dazu=None):
+    """Baut die ganze Figur. `dazu(F)` darf vor dem Vergrößern weitere Teile anhängen."""
+    F = Form(); F.marken = {}
     rnd = random.Random(3)
     K = {"kopf": 1}
 
@@ -162,6 +163,7 @@ def bauen():
     mb = bez([(-.030, -.142, 1.476), (.004, -.166, 1.462), (.042, -.136, 1.486)], 7)
     F.schlauch(mb, [(.001, .002)] + [(.0056, .005)] * 5 + [(.001, .002)], farbe("#6e1a1e"), 6, gewichte={"mund": 1}, quer=(0, 0, 1))
 
+    F.marken["gesicht"] = (0, len(F.p))
     # ---- Haare ----
     def haarfarbe(n, hell=1.0):
         return [misch(misch(HAAR, HAAR2, min(1, 2 * i / (n - 1))), HAAR3, max(0, 2 * i / (n - 1) - 1) * hell) for i in range(n)]
@@ -227,6 +229,7 @@ def bauen():
              (dx * 2.2, .165 + .36 * l, 1.60 + dz * 1.6), (dx * 1.6, .165 + .42 * l, 1.50 + dz * 2.4)]
         straehne(p, b * 1.08, b * .66, 7, zg, quer=(1, 0, 0))
 
+    F.marken["haare"] = (F.marken["gesicht"][1], len(F.p))
     # ---- Hemd und Weste ----
     def oval(z, rx, ry, cy=0, seg=16, eck=2.3):
         r = []
@@ -397,6 +400,8 @@ def bauen():
     # Tragegurt
     gurt = [(-.128, .06, 1.315), (-.095, -.045, 1.335), (-.05, -.125, 1.22), (.03, -.122, 1.10), (.105, -.075, 1.01), (.135, .02, .97), (.09, .108, 1.02), (0, .125, 1.16), (-.09, .115, 1.28)]
     F.schlauch(gurt + gurt[:1], (.007, .019), LEDER, 8, gewichte=[rumpf(p[2]) for p in gurt + gurt[:1]], quer=(.75, -.3, .6), eck=3)
+    if dazu:
+        dazu(F)
     uebertreibe(F, "kopf", (0, .01, 1.425), 1.20)
     for s_, x in ((".L", 1), (".R", -1)):
         uebertreibe(F, "hand" + s_, (x * .325, 0, .835), 1.24)

@@ -56,6 +56,11 @@ html, body {
 .auswahl button:hover { background: #43306b; }
 .auswahl button:focus { background: var(--gold); color: var(--nacht); transform: translateY(-2px) scale(1.04); outline: 0; }
 .auswahl button:active { transform: translateY(2px); }
+.titel .app {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); right: calc(max(14px, env(safe-area-inset-right)) + 64px); min-height: 48px; padding: 4px 18px;
+  font: inherit; font-size: 20px; color: var(--papier); background: rgb(29 18 51 / 0.72); border: 0; border-radius: 12px; cursor: pointer; pointer-events: auto;
+}
+.titel .app:hover, .titel .app:focus-visible { background: #43306b; }
 @media (pointer: coarse) { .auswahl .zwei { display: none; } }
 
 /* Anzeige im Kampf */

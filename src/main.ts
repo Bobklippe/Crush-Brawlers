@@ -1,6 +1,7 @@
 import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import './stil.css';
+import { haltAktuell, installierKnopf, pruefeFassung } from './aktuell';
 import { Welt } from './bild/welt';
 import { Controller } from './eingabe/controller';
 import { Tastatur } from './eingabe/tastatur';
@@ -37,6 +38,8 @@ spielfeld.addEventListener('pointerdown', (e) => {
 }, { capture: true });
 
 let laeuft = false;
+haltAktuell(() => !laeuft);
+installierKnopf(spielfeld.querySelector<HTMLElement>('.titel')!, text('installieren'));
 let modus: Modus = 'ueben';
 /** Damit der Computer nicht in jeder Runde dasselbe tut. */
 let laune = 0;
@@ -194,6 +197,7 @@ function starte(m: Modus = 'ueben'): void {
 function zumTitel(): void {
   if (!welt) return;
   laeuft = false;
+  void pruefeFassung(() => !laeuft);
   neueRunde('ueben', 20260101);
   titelbild(jetzt);
   davor = kopiere(jetzt);

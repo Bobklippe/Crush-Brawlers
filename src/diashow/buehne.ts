@@ -1,0 +1,172 @@
+import {
+  AnimationMixer, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
+  type AnimationAction, type AnimationClip, type Object3D,
+} from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { Himmel, ladeWolken } from '../bild/himmel';
+import { gemeinsam, Schatten } from '../bild/licht';
+import { gemaelde } from '../bild/material';
+import { Nachbearbeitung } from '../bild/nachbearbeitung';
+import { pinselstruktur } from '../bild/pinsel';
+import { GUETE, schaetze } from '../bild/qualitaet';
+
+export type Wahl = Record<string, string>;
+/** Rechteck in CSS-Pixeln, von oben links gemessen. */
+export interface Feld { x: number; y: number; b: number; h: number; /** So viel ist unten von Knöpfen verdeckt. */ unten?: number }
+export const BEWEGUNGEN = ['stehen', 'rennen', 'sieg'] as const;
+export type Bewegung = (typeof BEWEGUNGEN)[number];
+
+interface Figur { gruppe: Group; mixer: AnimationMixer; akt: Map<string, AnimationAction>; kamera: PerspectiveCamera; netze: Object3D[]; feld: Feld }
+
+const ABSTAND = 40;
+const ABENDLICHT = { uSonnenfarbe: new Color(2.55, 1.16, 0.42), uHimmelslicht: new Color(0.115, 0.19, 0.55), uBodenlicht: new Color(0.2, 0.075, 0.15) };
+const TAGESLICHT = { uSonnenfarbe: new Color(1.15, 1.08, 0.98), uHimmelslicht: new Color(0.5, 0.56, 0.68), uBodenlicht: new Color(0.34, 0.27, 0.25) };
+
+/** Zeigt eine oder mehrere Figuren in eigenen Bildfeldern, mit Licht und Farben aus dem Spiel. */
+export class Buehne {
+  private readonly r: WebGLRenderer;
+  private readonly szene = new Scene();
+  private readonly nach: Nachbearbeitung;
+  private readonly guete = { ...GUETE[schaetze()], strahlen: false, glanzStufen: 3 };
+  private readonly vielfach = new ArrayCamera([]);
+  private readonly alle: Figur[] = [];
+  private himmel!: Himmel;
+  private vorlage!: Object3D;
+  private clips: AnimationClip[] = [];
+  private teile: string[] = [];
+  private bewegung: Bewegung = 'stehen';
+  private sichtbar = 0;
+  private zeit = 0;
+  private naehe = 1;
+  /** Drehung und Kopfnähe (1 = nur der Kopf, 0 = ganze Figur). */
+  winkel = 0.45;
+  neigung = 0.04;
+  nah = 1;
+  zoom = 1;
+
+  constructor(private readonly flaeche: HTMLCanvasElement) {
+    this.r = new WebGLRenderer({ canvas: flaeche, antialias: false, alpha: false, stencil: false });
+    this.r.toneMapping = NoToneMapping;
+    this.r.outputColorSpace = LinearSRGBColorSpace;
+    this.r.autoClear = false;
+    this.r.setPixelRatio(1);
+    this.nach = new Nachbearbeitung(this.r);
+  }
+
+  async lade(modell: string, teile: string[]): Promise<void> {
+    const pfad = import.meta.env.BASE_URL;
+    const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const [wolken, m] = await Promise.all([ladeWolken(`${pfad}wolken.webp`), lader.loadAsync(pfad + modell)]);
+    this.teile = teile;
+    this.vorlage = m.scene;
+    this.clips = m.animations;
+    gemeinsam.uPinsel.value = pinselstruktur();
+    this.himmel = new Himmel(wolken);
+    this.himmel.netz.layers.enableAll();
+    this.szene.add(this.himmel.netz);
+    new Schatten(16, 16).arena(this.r, new Scene());   // leere Schattenkarte: nichts verdeckt die Sonne
+    const material = gemaelde('figur', 1, { uKante: { value: new Color(0.75, 0.5, 0.75) } });
+    this.vorlage.traverse((o) => {
+      if (o instanceof SkinnedMesh) { o.material = material; o.frustumCulled = false; }
+    });
+  }
+
+  private figur(i: number): Figur {
+    const da = this.alle[i];
+    if (da) return da;
+    const innen = clone(this.vorlage);
+    const gruppe = new Group();
+    gruppe.position.x = i * ABSTAND;
+    gruppe.add(innen);
+    this.szene.add(gruppe);
+    const mixer = new AnimationMixer(innen);
+    const akt = new Map(this.clips.map((c) => [c.name, mixer.clipAction(c)]));
+    akt.get(this.bewegung)?.play();
+    const netze: Object3D[] = [];
+    innen.traverse((o) => { if (o instanceof SkinnedMesh) netze.push(o); });
+    const kamera = new PerspectiveCamera(16, 1, 0.5, 200);
+    kamera.viewport = new Vector4();
+    const f = { gruppe, mixer, akt, kamera, netze, feld: { x: 0, y: 0, b: 1, h: 1 } };
+    this.alle.push(f);
+    return f;
+  }
+
+  /** Jede Wahl bekommt ein Feld. */
+  zeige(wahlen: Wahl[], felder: Feld[]): void {
+    this.sichtbar = wahlen.length;
+    wahlen.forEach((w, i) => {
+      const f = this.figur(i);
+      f.feld = felder[i]!;
+      for (const n of f.netze) {
+        const teil = this.teile.find((t) => n.name.startsWith(`${t}_`));
+        n.visible = !teil || n.name === `${teil}_${w[teil]}`;
+      }
+    });
+    this.alle.forEach((f, i) => { f.gruppe.visible = i < this.sichtbar; });
+    this.vielfach.cameras = this.alle.slice(0, this.sichtbar).map((f) => f.kamera);
+    this.passeAn();
+  }
+
+  passeAn(): void {
+    const dpr = Math.min(window.devicePixelRatio || 1, this.guete.aufloesung);
+    const b = Math.max(2, Math.round(this.flaeche.clientWidth * dpr));
+    const h = Math.max(2, Math.round(this.flaeche.clientHeight * dpr));
+    if (this.flaeche.width !== b || this.flaeche.height !== h || !this.zeit) {
+      this.r.setSize(b, h, false);
+      this.nach.groesse(b, h, this.guete);
+    }
+    for (const f of this.alle) {
+      const { x, y, b: fb, h: fh } = f.feld;
+      f.kamera.viewport!.set(Math.round(x * dpr), Math.round(h - (y + fh) * dpr), Math.round(fb * dpr), Math.round(fh * dpr));
+      f.kamera.aspect = fb / fh;
+    }
+  }
+
+  bewege(b: Bewegung): void {
+    if (b === this.bewegung) return;
+    for (const f of this.alle) {
+      f.akt.get(this.bewegung)?.fadeOut(0.25);
+      f.akt.get(b)?.reset().fadeIn(0.25).play();
+    }
+    this.bewegung = b;
+  }
+
+  licht(tag: boolean): void {
+    const q = tag ? TAGESLICHT : ABENDLICHT;
+    gemeinsam.uSonnenfarbe.value.copy(q.uSonnenfarbe);
+    gemeinsam.uHimmelslicht.value.copy(q.uHimmelslicht);
+    gemeinsam.uBodenlicht.value.copy(q.uBodenlicht);
+  }
+
+  zeichne(dt: number): void {
+    this.zeit += dt;
+    gemeinsam.uZeit.value = this.zeit;
+    this.naehe += (this.nah - this.naehe) * (1 - Math.exp(-dt * 9));
+    const t = this.naehe * this.naehe * (3 - 2 * this.naehe);
+    this.himmel.schritt(dt, true);
+    const ziel = new Vector3();
+    for (const f of this.alle.slice(0, this.sichtbar)) {
+      f.mixer.update(dt);
+      f.gruppe.rotation.y = this.winkel;
+      const k = f.kamera;
+      const hoch = 2.5 + (0.92 - 2.5) * t;      // sichtbare Höhe in Metern
+      const breit = 1.5 + (0.80 - 1.5) * t;
+      const frei = 1 - (f.feld.unten ?? 0) / f.feld.h;
+      const sicht = Math.max(hoch / frei, breit / k.aspect) / this.zoom;
+      const weit = sicht / 2 / Math.tan((k.fov * Math.PI) / 360);
+      // Hohe schmale Felder: Kopf etwas nach oben rücken
+      ziel.set(f.gruppe.position.x, 1.02 + 0.52 * t - (sicht * (1 - frei)) / 2 - Math.max(0, sicht * frei - hoch) * 0.22 * t, 0);
+      k.position.set(ziel.x, ziel.y + Math.sin(this.neigung) * weit, Math.cos(this.neigung) * weit);
+      k.lookAt(ziel);
+      k.updateProjectionMatrix();
+      k.updateMatrixWorld();
+    }
+    const erste = this.alle[0];
+    if (!erste) return;
+    this.vielfach.position.copy(erste.kamera.position);
+    this.vielfach.projectionMatrix.copy(erste.kamera.projectionMatrix);
+    this.nach.zeichne(this.szene, this.vielfach, this.zeit, 0);
+  }
+}
