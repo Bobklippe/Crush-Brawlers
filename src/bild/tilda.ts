@@ -4,12 +4,12 @@ import {
 } from 'three';
 import { DACHGARTEN } from '../regeln/arena';
 import { Lage, type Ereignis, type Kaempfer } from '../regeln/spiel';
-import { FIGUREN } from '../regeln/werte';
+import { FIGUREN, KANTE } from '../regeln/werte';
 import { Form, type Teilchensystem } from './effekte';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
 
-const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden'] as const;
+const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden', 'haengen', 'hochziehen'] as const;
 type Name = (typeof NAMEN)[number];
 
 const ROT = new Color(3.2, 0.42, 0.34);
@@ -185,6 +185,15 @@ export class TildaBild {
         t.funken(x, y + 1.2, 7, new Color(3, 2.6, 2.2), 2.4);
         this.stauchV = 4;
         break;
+      case 'kante':
+        this.salto = 9;
+        this.stauchV = -1.6;
+        t.staub(e.x / 1000, e.y / 1000 + 0.02, 6, 0.55, k.blick);
+        t.funken(e.x / 1000, e.y / 1000 + 0.05, 5, GOLD, 2.2);
+        break;
+      case 'hochziehen':
+        t.staub(x + k.blick * 0.4, y + KANTE.tiefe / 1000, 4, 0.5, -k.blick);
+        break;
       case 'erscheinen':
         this.pendel.forEach((p) => p.loslassen());
         t.neu({ x: 0, y: 8.6, z: -0.1, form: Form.Saeule, dreh: 0, streck: 0.24, g0: 9, g1: 10, dauer: 0.95, glut: 1 }, GOLD, 0.9);
@@ -205,12 +214,14 @@ export class TildaBild {
     this.lande += dt;
 
     // Drehen geht immer über vorn, damit man ihr Gesicht sieht
-    this.gier += (neu.blick * 1.12 - this.gier) * (1 - Math.exp(-dt * 20));
+    // An der Kante dreht sie sich fast ganz zur Wand
+    const amRand = neu.lage === Lage.Haengen || neu.lage === Lage.Hochziehen;
+    this.gier += (neu.blick * (amRand ? 1.42 : 1.12) - this.gier) * (1 - Math.exp(-dt * 20));
     this.dreh.rotation.y = this.gier;
-    this.dreh.rotation.z = MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 ? -vx * 0.014 : 0, 9, dt);
+    this.dreh.rotation.z = MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand ? -vx * 0.014 : 0, 9, dt);
 
     // Federndes Stauchen und Strecken
-    const ziel = neu.lage === Lage.Absprung ? 0.90 : neu.boden < 0 ? 1 + Math.min(0.10, Math.abs(vy) * 0.0055) : 1;
+    const ziel = amRand ? 1 : neu.lage === Lage.Absprung ? 0.90 : neu.boden < 0 ? 1 + Math.min(0.10, Math.abs(vy) * 0.0055) : 1;
     this.stauchV += ((ziel - this.staucht) * 420 - this.stauchV * 26) * Math.min(dt, 1 / 40);
     this.staucht = MathUtils.clamp(this.staucht + this.stauchV * Math.min(dt, 1 / 40), 0.74, 1.24);
     const quer = 1 / Math.sqrt(this.staucht);
@@ -220,7 +231,10 @@ export class TildaBild {
     const w: Partial<Record<Name, number>> = {};
     const luft = neu.boden < 0;
     let tempo = 22;
-    if (luft) {
+    if (amRand) {
+      w[neu.lage === Lage.Haengen ? 'haengen' : 'hochziehen'] = 1;
+      tempo = 38;
+    } else if (luft) {
       if (this.salto < 0.42) {
         w.salto = 1;
         tempo = 40;
@@ -259,6 +273,8 @@ export class TildaBild {
     const L = (n: Name) => this.akt[n].getClip().duration;
     const lauf = (n: Name, d: number) => { this.akt[n].time = (this.akt[n].time + d) % L(n); };
     lauf('stehen', dt);
+    lauf('haengen', dt);
+    this.akt.hochziehen.time = Math.min(1, (neu.zeit + a) / KANTE.ziehDauer) * L('hochziehen') * 0.995;
     lauf('steigen', dt); lauf('gipfel', dt); lauf('fallen', dt * 1.4);
     if (weg < 1) {
       lauf('rennen', (weg / 3.7) * L('rennen'));

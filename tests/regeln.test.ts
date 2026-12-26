@@ -4,7 +4,7 @@ import {
   kopiere, Lage, neuesSpiel, pruefsumme, rechneSchritt, Taste,
   type Eingabe, type Ereignis, type Zustand,
 } from '../src/regeln/spiel';
-import { FIGUREN } from '../src/regeln/werte';
+import { FIGUREN, KANTE } from '../src/regeln/werte';
 
 const WERTE = [FIGUREN.tilda];
 
@@ -83,7 +83,7 @@ describe('Gleiche Eingaben, gleiches Ergebnis', () => {
   it('merkt sich ein festes Ergebnis, das auf jedem Gerät gleich sein muss', () => {
     const z = neuesSpiel(DACHGARTEN, 2026);
     spiele(z, wildeEingaben(2026, 6000));
-    expect(pruefsumme(z)).toMatchInlineSnapshot(`282500246`);
+    expect(pruefsumme(z)).toMatchInlineSnapshot(`4258506794`);
   });
 });
 
@@ -164,6 +164,68 @@ describe('Bewegung', () => {
     expect(versuch(3, 0)).toBe(true);
     expect(versuch(6, 0)).toBe(false);
     expect(versuch(6, Taste.Touch)).toBe(true);
+  });
+
+  describe('Kante', () => {
+    const faellt = (mehr: object = {}) => {
+      const z = neuesSpiel(DACHGARTEN, 1);
+      Object.assign(z.kaempfer[0]!, { x: 9600, y: -500, vy: -100, blick: -1, boden: -1, lage: Lage.Luft, doppelsprungFrei: 0, ...mehr });
+      return z;
+    };
+
+    it('greift zu, wenn die Hände die Ecke erreichen, auf beiden Seiten', () => {
+      for (const s of [1, -1]) {
+        const z = faellt({ x: 9600 * s, blick: -s });
+        const k = z.kaempfer[0]!;
+        expect(halte(z, {}, 30).filter((e) => e.art === 'kante')).toHaveLength(1);
+        expect([k.lage, k.x, k.y, k.blick]).toEqual([Lage.Haengen, s * (9000 + KANTE.abstand), -KANTE.tiefe, -s]);
+        expect(k.doppelsprungFrei).toBe(1);
+      }
+    });
+
+    it('zieht sich hoch und steht danach auf der Fläche', () => {
+      const z = faellt();
+      const k = z.kaempfer[0]!;
+      halte(z, {}, 30);
+      let y = k.y;
+      halte(z, { y: 100 }, 1);
+      for (let i = 0; i < KANTE.ziehDauer; i++) {
+        halte(z, {}, 1);
+        expect(k.y).toBeGreaterThanOrEqual(y);
+        y = k.y;
+      }
+      expect([k.lage, k.boden, k.x, k.y, k.kante]).toEqual([Lage.Stehen, 0, 9000 - KANTE.standInnen, 0, -1]);
+    });
+
+    it('zieht sich auch hoch, wenn die Richtung einfach gehalten wird', () => {
+      const z = faellt();
+      const alle = halte(z, { x: -100 }, 90).map((e) => e.art);
+      expect(alle).toContain('hochziehen');
+      expect(z.kaempfer[0]!.boden).toBe(0);
+    });
+
+    it('springt von der Kante ab und lässt mit Runter los', () => {
+      const a = faellt();
+      halte(a, {}, 30);
+      expect(halte(a, { tasten: Taste.Springen }, 1).map((e) => e.art)).toEqual(['sprung']);
+      const b = faellt();
+      halte(b, {}, 30);
+      expect(halte(b, { y: -100 }, 1).map((e) => e.art)).toEqual(['losgelassen']);
+      expect(halte(b, {}, 20).map((e) => e.art)).not.toContain('kante');
+    });
+
+    it('greift nicht, wer wegsieht, weglenkt oder nach unten drückt', () => {
+      for (const [mehr, e] of [[{ blick: 1 }, {}], [{}, { x: 100 }], [{}, { y: -100 }]] as const) {
+        expect(halte(faellt(mehr), e, 30).map((q) => q.art)).not.toContain('kante');
+      }
+    });
+
+    it('lässt nur eine Figur an dieselbe Ecke', () => {
+      const z = faellt();
+      z.kaempfer.push({ ...z.kaempfer[0]!, y: -300 });
+      halte(z, {}, 25);
+      expect(z.kaempfer.map((k) => k.lage)).toEqual([Lage.Haengen, Lage.Luft]);
+    });
   });
 
   it('holt die Figur zurück, wenn sie in die Tiefe fällt', () => {

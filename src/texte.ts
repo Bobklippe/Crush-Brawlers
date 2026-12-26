@@ -24,9 +24,9 @@ const deutsch = {
   knopfDeckkraft: 'Sichtbarkeit der Tasten',
   gespiegelt: 'Für Linkshänder spiegeln',
   steuerung: 'Steuerung',
-  hilfeTasten: 'A und D laufen, Umschalt gehen, Leertaste springt, in der Luft noch einmal. S fällt durch Plattformen.',
-  hilfeController: 'Controller: Linker Stick läuft, X oder Y springt, Stick nach unten fällt durch Plattformen.',
-  hilfeTouch: 'Linker Daumen läuft, unten rechts springt. Stick kurz nach unten fällt durch Plattformen.',
+  hilfeTasten: 'A und D laufen, Umschalt gehen, Leertaste springt, in der Luft noch einmal. S fällt durch Plattformen. An der Kante: W zieht hoch, S lässt los.',
+  hilfeController: 'Controller: Linker Stick läuft, X oder Y springt, Stick nach unten fällt durch Plattformen, nach oben zieht an der Kante hoch.',
+  hilfeTouch: 'Linker Daumen läuft, unten rechts springt. Stick kurz nach unten fällt durch Plattformen, nach oben zieht an der Kante hoch.',
 } as const;
 
 export type TextSchluessel = keyof typeof deutsch;

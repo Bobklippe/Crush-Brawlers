@@ -25,6 +25,12 @@ async function tasten() {
   await s.waitForTimeout(700);
   await s.keyboard.press('Space', { delay: 120 }); await s.waitForTimeout(180); await s.keyboard.press('Space', { delay: 120 });
   pruefe('Zweimal Leertaste springt doppelt', (await hoechste(s, 600)) > 4600);
+  // Rechts über die Kante laufen, zurücklenken, festhalten, hochziehen
+  await s.keyboard.down('KeyD'); await s.waitForFunction(() => window.figur().boden < 0 && window.figur().x > 9000, null, { timeout: 6000 }); await s.keyboard.up('KeyD');
+  await s.keyboard.down('KeyA'); const haengt = await s.waitForFunction(() => window.figur().lage === 8, null, { timeout: 2500 }).then(() => true, () => false); await s.keyboard.up('KeyA');
+  pruefe('Hält sich an der Kante fest', haengt);
+  await s.waitForTimeout(700); pruefe('Bleibt hängen', (await f(s)).lage === 8);
+  await s.keyboard.press('KeyW', { delay: 80 }); await s.waitForTimeout(900); b = await f(s); pruefe('W zieht hoch', b.boden >= 0 && b.y === 0);
   await s.click('.rad'); a = await f(s); await s.keyboard.down('KeyA'); await s.waitForTimeout(300); await s.keyboard.up('KeyA'); b = await f(s);
   pruefe('Menü hält das Spiel an', a.x === b.x && a.y === b.y);
 }

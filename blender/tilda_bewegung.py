@@ -37,6 +37,7 @@ def weich(a, b, t):
     t = min(max(t, 0), 1); t = t * t * (3 - 2 * t)
     if isinstance(a, dict):
         return {k: weich(a[k], b.get(k, a[k]), t) for k in a}
+    if a is None or b is None: return a if t < .5 else b
     if isinstance(a, tuple):
         return tuple(x + (y - x) * t for x, y in zip(a, b))
     return a + (b - a) * t
@@ -49,6 +50,7 @@ RUHE = {
     "armL": (0, 0, 0), "armR": (0, 0, 0),           # (vor, ab vom Körper, drehen)
     "ellL": 15.0, "ellR": 15.0, "handL": (0, 0, 0), "handR": (0, 0, 0),
     "lid": 0.0, "braue": 0.0, "mund": 0.0, "wehen": 0.0,
+    "schulter": 0.0, "greifL": None, "greifR": None,                 # Handziel (seitlich, nach vorn, Höhe) statt Armwinkel
 }
 
 
@@ -73,8 +75,29 @@ def setze(ar, p):
         a = p["arm" + s]
         rel("oberarm." + s, rz(a[2] * v) @ rx(-a[0]) @ ry(-a[1] * v))
         rel("unterarm." + s, rx(-p["ell" + s]))
-        h = p["hand" + s]
-        rel("hand." + s, rz(h[2] * v) @ ry(h[1] * v) @ rx(h[0]))
+        if p.get("greif" + s) is not None:     # Arm greift nach einem festen Punkt
+            z = Vector(p["greif" + s]); ziel = Vector((z.x * v, -z.y, z.z))
+            o, u, k = "oberarm." + s, "unterarm." + s, "hand." + s
+            S = kopf["huefte"] + Vector(p["lage"]); vorher = "huefte"
+            for n in ("bauch", "brust"):
+                S = S + welt[vorher] @ (kopf[n] - kopf[vorher]); vorher = n
+            S = S + welt["brust"] @ (kopf[o] - kopf["brust"]) + Vector((0, 0, p["schulter"]))
+            l1, l2 = (kopf[u] - kopf[o]).length, (kopf[k] - kopf[u]).length
+            w = ziel - S; L = min(max(w.length, .10), (l1 + l2) * .998); w.normalize()
+            aus = Vector((v * .75, .35, -.55)); aus = (aus - w * aus.dot(w)).normalized()      # Ellbogen nach außen
+            ca = min(max((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1), 1)
+            t1 = w * ca + aus * math.sqrt(1 - ca * ca); K = S + t1 * l1; t2 = (S + w * L - K).normalized()
+            def rahmen_(r, q):
+                q = (q - r * q.dot(r)).normalized(); return Matrix((r, q, r.cross(q))).transposed()
+            for n, t in ((o, t1), (u, t2)):
+                r = (B[n].tail_local - B[n].head_local).normalized()
+                welt[n] = rahmen_(t, Vector((0, -1, 0)) if abs(t.y) < .9 else Vector((0, 0, 1))) @ rahmen_(r, Vector((0, -1, 0))).transposed()
+            r = (B[k].tail_local - B[k].head_local).normalized()
+            finger = Vector((0, -.80, .25)).normalized().lerp(Vector((0, -.55, -.83)), p.get("lehn", 0)).normalized()
+            welt[k] = rahmen_(finger, Vector((v * .2, -.3, -1))) @ rahmen_(r, Vector((-v, 0, 0))).transposed()
+        else:
+            h = p["hand" + s]
+            rel("hand." + s, rz(h[2] * v) @ ry(h[1] * v) @ rx(h[0]))
         # Bein: Zwei-Knochen-Lösung zum Fußziel
         f = p["fuss" + s]
         o, u, k = "oberschenkel." + s, "unterschenkel." + s, "fuss." + s
@@ -125,6 +148,8 @@ def setze(ar, p):
             pb.rotation_quaternion = (ruhe[n].transposed() @ rx(-p["wehen"]) @ ruhe[n]).to_quaternion()
     ar.pose.bones["huefte"].location = ruhe["huefte"].transposed() @ Vector(p["lage"])
     ar.pose.bones["braue.L"].location = ar.pose.bones["braue.R"].location = (0, 0, 0)
+    for n in ("oberarm.L", "oberarm.R"):     # Schultern hochziehen, wenn sie sich streckt
+        ar.pose.bones[n].location = ruhe[n].transposed() @ (welt["brust"].transposed() @ Vector((0, 0, p["schulter"])))
     m = p["mund"]
     ar.pose.bones["mund"].scale = (1 - .25 * m, 1, 1 + 3.2 * m) if m >= 0 else (1, 1, 1)
 
@@ -226,6 +251,47 @@ TIEF = {
 }
 
 
+# Kante: Der Ursprung der Figur liegt beim Hängen TIEFE unter der Oberkante und ABSTAND neben der Ecke (werte.ts, KANTE).
+TIEFE, ABSTAND, INNEN, ZIEHT = 1.96, .34, .42, 34
+
+
+def haengen(t):
+    a, b = SIN(t), SIN(t, .2)
+    return {
+        "schulter": .13, "lage": (.012 * a, .11 + .012 * b, .15), "dreh": (3 + 2.0 * b, 1.5 * a, 0), "bauch": (-3, 0, 0), "brust": (4 + 1.5 * a, 0, 3), "hals": (-6, 0, 0), "kopf": (-26 + 2 * a, 0, -6),
+        "fussL": (.01, .10 + .06 * b, .16, 34, 1), "fussR": (.015, -.10 + .07 * SIN(t, .1), .05, 48, 1),
+        "greifL": (.20, ABSTAND + .015, TIEFE + .015), "greifR": (.17, ABSTAND + .015, TIEFE + .015), "braue": 13, "mund": .12, "lid": 4,
+    }
+
+
+def hochziehen(t):
+    """Folgt genau der Bahn aus den Spielregeln, die Hände bleiben dabei fest auf der Kante."""
+    auf = min(3 * t, 2); hoch = TIEFE * auf * (4 - auf) / 4
+    rein = max(0, 5 * t - 2) * (INNEN + ABSTAND) / 3
+    kante = (ABSTAND + .015 - rein, TIEFE + .015 - hoch)
+    stuetz = weich(0., 1., (t - .22) / .28); frei = weich(0., 1., (t - .74) / .20)
+    zug = {**RUHE, **haengen(0)}
+    knie = {
+        "schulter": 0.0, "lage": (0, .02, -.16), "dreh": (26, 0, -4), "bauch": (22, 0, 0), "brust": (14, 0, 0), "hals": (-12, 0, 0), "kopf": (-26, 0, 0),
+        "fussL": (.05, .30, .58, 0, 1), "fussR": (.03, .06, .34, 30, 1), "braue": 16, "mund": .28, "lid": 14,
+    }
+    h = weich({**zug, "greifL": 0, "greifR": 0}, {**RUHE, **knie, "greifL": 0, "greifR": 0}, (t - .06) / .34)
+    ende = {**RUHE, **TIEF, "lage": (0, .04, -.34), "fussL": (.10, .20, 0, 0, 0), "fussR": (.10, -.20, 0, 20, 0), "greifL": 0, "greifR": 0}
+    k = weich(0., 1., (t - .56) / .16)
+    if k > 0:
+        fl, fr = h["fussL"], h["fussR"]
+        h = weich({**h, "fussL": 0, "fussR": 0}, {**ende, "fussL": 0, "fussR": 0}, k)
+        am = 0 if k > .5 else 1
+        h["fussL"] = tuple(weich(a, b, k) for a, b in zip(fl[:4], ende["fussL"][:4])) + (am,)
+        h["fussR"] = tuple(weich(a, b, k) for a, b in zip(fr[:4], ende["fussR"][:4])) + (am,)
+    if frei < .5:
+        h["greifL"], h["greifR"] = (.20, *kante), (.17, *kante)
+    else:
+        h["greifL"] = h["greifR"] = None
+    h["lehn"] = stuetz
+    return h
+
+
 def absprung(t):
     return weich({**RUHE, **stehen(0)}, {**RUHE, **HOCKE}, t * 1.6)
 
@@ -253,7 +319,8 @@ def wenden(t):
 
 ALLE = (("stehen", stehen, 72, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", absprung, 5, False),
         ("steigen", steigen, 12, True), ("gipfel", gipfel, 12, True), ("fallen", fallen, 14, True), ("landen", landen, 18, False),
-        ("salto", salto, 16, False), ("wenden", wenden, 4, True))
+        ("salto", salto, 16, False), ("wenden", wenden, 4, True),
+        ("haengen", haengen, 60, True), ("hochziehen", hochziehen, 17, False))
 
 
 def alle(ar, gelenke):
@@ -272,22 +339,32 @@ def alle(ar, gelenke):
                     pb.rotation_quaternion = q = -q
                 vorher[pb.name] = q.copy()
                 pb.keyframe_insert("rotation_quaternion", frame=i)
-            ar.pose.bones["huefte"].keyframe_insert("location", frame=i)
+            for kn in ("huefte", "oberarm.L", "oberarm.R"): ar.pose.bones[kn].keyframe_insert("location", frame=i)
             ar.pose.bones["mund"].keyframe_insert("scale", frame=i)
     ar.animation_data.action = bpy.data.actions["stehen"]
+
+
+VIELE = ("rennen", "gehen", "salto", "landen", "hochziehen")
 
 
 def pruefen(ar):
     studio(300, 340, 12)
     b = Form(); b.kasten((0, 0, -.05), (8, 8, .1), farbe("#6d6a80")); b.netz("Boden", strahlen=1)
-    ar.animation_data.action = None
+    k = Form(); k.kasten((0, -ABSTAND - 1.5, TIEFE - .25), (3, 3, .5), farbe("#8d8577")); kiste = k.netz("Kiste", strahlen=1)
+    ar.animation_data_create(); ar.animation_data.action = None
     namen = []
     for name, f, n, _ in ALLE:
-        for i in range(8 if name in ("rennen", "gehen", "salto", "landen") else 2):
-            zahl = 8 if name in ("rennen", "gehen", "salto", "landen") else 2
+        for i in range(8 if name in VIELE else 2):
+            zahl = 8 if name in VIELE else 2
             setze(ar, f(i / zahl if zahl == 8 else i * .9))
             hoch = .5 if name in ("salto", "steigen", "gipfel", "fallen") else 0
-            ar.location.z = hoch
+            ar.location = (0, 0, hoch)
+            kiste.hide_render = name not in ("haengen", "hochziehen")
+            if name in ("haengen", "hochziehen"):
+                t = i / (zahl - 1) if name == "hochziehen" else 0
+                if name == "hochziehen": setze(ar, f(t))
+                auf = min(3 * t, 2); ar.location = (0, -max(0, 5 * t - 2) * (INNEN + ABSTAND) / 3, TIEFE * auf * (4 - auf) / 4)
+                kamera((-6.6, -1.6, 2.6), (0, -.3, 1.9), 52); bild(f"b_{name}_{i}"); namen.append(f"b_{name}_{i}"); continue
             kamera((-5.2, -3.0, 1.5), (0, 0, .98 + hoch * .8), 72)
             bild(f"b_{name}_{i}")
             namen.append(f"b_{name}_{i}")

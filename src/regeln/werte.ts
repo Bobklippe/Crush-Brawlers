@@ -68,4 +68,28 @@ export const EINGABE = {
   kantenGnade: 5,
 };
 
+/** Festhalten an der Kante. Alle Abstände von der Ecke aus gemessen. */
+export const KANTE = {
+  /** So weit seitlich darf die Körpermitte entfernt sein. */
+  griffWeite: 950,
+  /** Die Füße hängen beim Zugreifen zwischen diesen Tiefen unter der Kante. */
+  griffOben: 1000,
+  griffUnten: 2650,
+  /** Schneller als so steigend greift man noch nicht zu. */
+  steigtHoechstens: 60,
+  /** Ruhelage beim Hängen: Füße so tief unter, Mitte so weit neben der Kante. */
+  tiefe: 1960,
+  abstand: 340,
+  /** Vorher reagiert die Figur nicht, damit man den Griff sieht. */
+  mindestens: 8,
+  /** Wer die Richtung vom Flug her weiter hält, zieht sich erst nach dieser Zeit hoch. */
+  gehaltenAb: 22,
+  hoechstens: 360,
+  ziehDauer: 34,
+  /** Nach dem Hochziehen steht man so weit auf der Fläche. */
+  standInnen: 420,
+  /** Nach dem Loslassen kann man so lange nicht wieder zugreifen. */
+  sperre: 30,
+};
+
 export const ERSCHEINEN_DAUER = 40;

@@ -3,7 +3,7 @@
  * kein Zugriff auf Bild, Uhr oder Browser. Gleiche Eingaben ergeben immer das gleiche Ergebnis.
  */
 import type { Arena } from './arena';
-import { BODEN, EINGABE, ERSCHEINEN_DAUER, type FigurWerte } from './werte';
+import { BODEN, EINGABE, ERSCHEINEN_DAUER, KANTE, type FigurWerte } from './werte';
 
 export const Taste = {
   Springen: 1,
@@ -32,6 +32,8 @@ export const Lage = {
   Luft: 5,
   Landen: 6,
   Erscheinen: 7,
+  Haengen: 8,
+  Hochziehen: 9,
 } as const;
 export type LageWert = (typeof Lage)[keyof typeof Lage];
 
@@ -57,6 +59,12 @@ export interface Kaempfer {
   seitUnten: number;
   landeDauer: number;
   letzteTasten: number;
+  /** Gegriffene Ecke: Nummer der Plattform mal 2, plus 1 für die rechte Seite. Sonst -1. */
+  kante: number;
+  /** Restliche Einzelbilder, in denen nicht zugegriffen werden kann. */
+  kanteSperre: number;
+  /** 1, sobald der Stick beim Hängen einmal losgelassen wurde. */
+  kanteBereit: number;
 }
 
 export interface Zustand {
@@ -74,7 +82,10 @@ export type Ereignis =
   | { art: 'durchfall'; wer: number }
   | { art: 'schnellfall'; wer: number }
   | { art: 'hinaus'; wer: number; x: number; y: number }
-  | { art: 'erscheinen'; wer: number };
+  | { art: 'erscheinen'; wer: number }
+  | { art: 'kante'; wer: number; x: number; y: number }
+  | { art: 'hochziehen'; wer: number }
+  | { art: 'losgelassen'; wer: number };
 
 export function neuerKaempfer(arena: Arena): Kaempfer {
   return {
@@ -94,6 +105,9 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     seitUnten: 0,
     landeDauer: 0,
     letzteTasten: 0,
+    kante: -1,
+    kanteSperre: 0,
+    kanteBereit: 0,
   };
 }
 
@@ -122,6 +136,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.x); nimm(k.y); nimm(k.vx); nimm(k.vy); nimm(k.blick); nimm(k.lage); nimm(k.zeit);
     nimm(k.boden); nimm(k.doppelsprungFrei); nimm(k.schnellfall); nimm(k.durchfallen); nimm(k.gnade);
     nimm(k.sprungVorgemerkt); nimm(k.seitUnten); nimm(k.landeDauer); nimm(k.letzteTasten);
+    nimm(k.kante); nimm(k.kanteSperre); nimm(k.kanteBereit);
   }
   return h >>> 0;
 }
@@ -168,7 +183,7 @@ export function rechneSchritt(
   z.zufall = naechsterZufall(z.zufall);
   z.kaempfer.forEach((k, wer) => {
     const w = werte[wer] ?? werte[0];
-    if (w) bewege(k, wer, eingaben[wer] ?? KEINE_EINGABE, arena, w, ereignisse);
+    if (w) bewege(k, wer, eingaben[wer] ?? KEINE_EINGABE, arena, w, ereignisse, z.kaempfer);
   });
   return ereignisse;
 }
@@ -180,6 +195,7 @@ function bewege(
   arena: Arena,
   w: FigurWerte,
   ereignisse: Ereignis[],
+  alle: readonly Kaempfer[],
 ): void {
   // Eingaben von außen nie ungeprüft übernehmen: immer ganz und begrenzt.
   let x = begrenze(roh.x | 0, -100, 100);
@@ -209,12 +225,20 @@ function bewege(
     wechsle(k, Lage.Luft);
   }
 
+  if (k.lage === Lage.Haengen || k.lage === Lage.Hochziehen) {
+    anDerKante(k, wer, x, y, arena, w, ereignisse);
+    if (k.sprungVorgemerkt > 0) k.sprungVorgemerkt--;
+    return;
+  }
+  if (k.kanteSperre > 0) k.kanteSperre--;
+
   const amBoden = k.boden >= 0;
   if (amBoden) bodenSteuerung(k, wer, x, tippRunter, tasten, arena, w, ereignisse);
   else luftSteuerung(k, wer, x, tippRunter, w, ereignisse);
   if (k.sprungVorgemerkt > 0) k.sprungVorgemerkt--;
 
   verschiebe(k, wer, unten, arena, w, ereignisse);
+  greife(k, wer, x, unten, arena, ereignisse, alle);
 
   const g = arena.grenze;
   if (k.x < g.links || k.x > g.rechts || k.y < g.unten || k.y > g.oben) {
@@ -228,6 +252,96 @@ function bewege(
       letzteTasten: tastenDavor,
     });
     ereignisse.push({ art: 'erscheinen', wer });
+  }
+}
+
+/** Sucht eine freie Ecke in Reichweite der Hände. */
+function greife(
+  k: Kaempfer, wer: number, x: number, unten: boolean, arena: Arena, ereignisse: Ereignis[], alle: readonly Kaempfer[],
+): void {
+  if (k.lage !== Lage.Luft || k.boden >= 0 || k.kanteSperre > 0 || unten || k.vy > KANTE.steigtHoechstens) return;
+  for (let i = 0; i < arena.plattformen.length; i++) {
+    const p = arena.plattformen[i];
+    if (!p?.greifbar) continue;
+    const tief = p.oben - k.y;
+    if (tief < KANTE.griffOben || tief > KANTE.griffUnten) continue;
+    for (let seite = 0; seite < 2; seite++) {
+      const ecke = seite === 1 ? p.rechts : p.links;
+      const zurFlaeche = seite === 1 ? -1 : 1;
+      const weg = (ecke - k.x) * zurFlaeche;
+      if (weg < 0 || weg > KANTE.griffWeite) continue;
+      // Hingewandt oder hingelenkt, aber nie, wer bewusst weg will.
+      if (x * zurFlaeche < 0 || (k.blick !== zurFlaeche && x === 0)) continue;
+      const kante = i * 2 + seite;
+      if (alle.some((a) => a !== k && a.kante === kante)) continue;
+      k.kante = kante;
+      k.kanteBereit = 0;
+      k.x = ecke - zurFlaeche * KANTE.abstand;
+      k.y = p.oben - KANTE.tiefe;
+      k.vx = 0;
+      k.vy = 0;
+      k.blick = zurFlaeche;
+      k.doppelsprungFrei = 1;
+      k.schnellfall = 0;
+      k.durchfallen = 0;
+      k.gnade = 0;
+      wechsle(k, Lage.Haengen);
+      ereignisse.push({ art: 'kante', wer, x: ecke, y: p.oben });
+      return;
+    }
+  }
+}
+
+function lasseLos(k: Kaempfer): void {
+  k.kante = -1;
+  k.kanteSperre = KANTE.sperre;
+  wechsle(k, Lage.Luft);
+}
+
+function anDerKante(
+  k: Kaempfer, wer: number, x: number, y: number, arena: Arena, w: FigurWerte, ereignisse: Ereignis[],
+): void {
+  const p = arena.plattformen[k.kante >> 1];
+  if (!p) {
+    lasseLos(k);
+    return;
+  }
+  const ecke = k.kante & 1 ? p.rechts : p.links;
+  if (k.lage === Lage.Hochziehen) {
+    // Erst gerade hoch, dann über die Ecke. Die Bewegung in Blender folgt genau diesem Weg.
+    const n = KANTE.ziehDauer;
+    const t = Math.min(k.zeit, n);
+    const auf = Math.min(t * 3, n * 2);
+    const rein = Math.max(0, t * 5 - n * 2);
+    k.y = p.oben - KANTE.tiefe + ((KANTE.tiefe * auf * (n * 4 - auf)) / (n * n * 4) | 0);
+    k.x = ecke + k.blick * (((KANTE.standInnen + KANTE.abstand) * rein) / (n * 3) | 0) - k.blick * KANTE.abstand;
+    if (t < n) return;
+    k.boden = k.kante >> 1;
+    k.kante = -1;
+    k.x = ecke + k.blick * KANTE.standInnen;
+    k.y = p.oben;
+    wechsle(k, Lage.Stehen);
+    return;
+  }
+  const hin = x * k.blick;
+  if (hin < EINGABE.rennenAb && y < EINGABE.runterAb && y > -EINGABE.tot) k.kanteBereit = 1;
+  if (k.zeit < KANTE.mindestens) return;
+  if (k.sprungVorgemerkt > 0) {
+    k.kante = -1;
+    k.kanteSperre = KANTE.sperre;
+    springe(k, w.sprungKraft);
+    ereignisse.push({ art: 'sprung', wer });
+    return;
+  }
+  const bereit = k.kanteBereit > 0 || k.zeit >= KANTE.gehaltenAb;
+  if (bereit && (y >= EINGABE.runterAb || hin >= EINGABE.rennenAb)) {
+    wechsle(k, Lage.Hochziehen);
+    ereignisse.push({ art: 'hochziehen', wer });
+    return;
+  }
+  if (y <= -EINGABE.runterAb || hin <= -EINGABE.rennenAb || k.zeit >= KANTE.hoechstens) {
+    lasseLos(k);
+    ereignisse.push({ art: 'losgelassen', wer });
   }
 }
 

@@ -89,6 +89,14 @@ class Laub:
                 if R.random() < blueten:
                     self.bluete(p + Vector((0, -.08, 0)), (R.gauss(0, .3), -1, .4), gr * .6, aus(bl or ROSE))
 
+    def lichte(self, weg):
+        """Entfernt fertige Blätter, ohne den Zufall und damit den Rest der Arena zu verändern."""
+        F = self.F
+        bleibt = [i for i in range(0, len(F.p), 6) if not weg(F.p[i])]
+        for n in ("p", "c", "m", "w"): setattr(F, n, [getattr(F, n)[i + k] for i in bleibt for k in range(6)])
+        self.ao = [self.ao[i + k] for i in bleibt for k in range(6)]
+        F.f = [f for j in range(len(bleibt)) for i in (j * 6,) for f in ((i, i + 1, i + 2, i + 3), (i, i + 3, i + 4, i + 5))]
+
     def netz(self, name):
         return self.F.netz(name, ao=self.ao, glatt=False)
 
@@ -626,6 +634,8 @@ def arena_bauen():
     zunftschild(F, .55, -2.75, -2.1)
     kleinkram(F, L)
     F.kasten((-9.0, 4.8, 1.5), (.14, .14, 3.0), BALKEN, .02)
+    # An den Ecken hält man sich fest: Hände und Figur müssen dort frei zu sehen sein
+    L.lichte(lambda p: abs(p[0]) > 7.9 and p[1] < 1.2 and -2.4 < p[2] < .9)
     return F, L
 
 
