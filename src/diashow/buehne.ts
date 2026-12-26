@@ -34,7 +34,7 @@ export class Buehne {
   private readonly vielfach = new ArrayCamera([]);
   private readonly alle: Figur[] = [];
   private himmel!: Himmel;
-  private vorlage!: Object3D;
+  private vorlage?: Object3D;
   private clips: AnimationClip[] = [];
   private teile: string[] = [];
   private bewegung: Bewegung = 'stehen';
@@ -62,7 +62,7 @@ export class Buehne {
     const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const [wolken, m] = await Promise.all([ladeWolken(`${pfad}wolken.webp`), lader.loadAsync(pfad + modell)]);
     this.teile = teile;
-    this.vorlage = m.scene;
+    const vorlage = m.scene;
     this.clips = m.animations;
     gemeinsam.uPinsel.value = pinselstruktur();
     this.himmel = new Himmel(wolken);
@@ -70,15 +70,16 @@ export class Buehne {
     this.szene.add(this.himmel.netz);
     new Schatten(16, 16).arena(this.r, new Scene());   // leere Schattenkarte: nichts verdeckt die Sonne
     const material = gemaelde('figur', 1, { uKante: { value: new Color(0.75, 0.5, 0.75) } });
-    this.vorlage.traverse((o) => {
+    vorlage.traverse((o) => {
       if (o instanceof SkinnedMesh) { o.material = material; o.frustumCulled = false; }
     });
+    this.vorlage = vorlage;
   }
 
   private figur(i: number): Figur {
     const da = this.alle[i];
     if (da) return da;
-    const innen = clone(this.vorlage);
+    const innen = clone(this.vorlage!);
     const gruppe = new Group();
     gruppe.position.x = i * ABSTAND;
     gruppe.add(innen);
@@ -100,6 +101,8 @@ export class Buehne {
 
   /** Jede Wahl bekommt ein Feld. */
   zeige(wahlen: Wahl[], felder: Feld[]): void {
+    // Dreht jemand das Handy schon beim Laden, ist noch keine Figur da
+    if (!this.vorlage) return;
     this.sichtbar = wahlen.length;
     wahlen.forEach((w, i) => {
       const f = this.figur(i);

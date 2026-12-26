@@ -11,7 +11,7 @@ import { denke } from './regeln/computer';
 import { einstellungen } from './einstellungen';
 import { DACHGARTEN } from './regeln/arena';
 import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, rechneSchritt, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
-import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE } from './regeln/werte';
+import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO } from './regeln/werte';
 import { text } from './texte';
 
 const SCHRITT = 1 / SCHRITTE_PRO_SEKUNDE;
@@ -122,7 +122,7 @@ function zeigeStand(): void {
     endeGezeigt = true;
     const s = jetzt.sieger;
     const satz = s < 0 ? 'unentschieden' : modus === 'zwei' ? (s === 0 ? 'sieg1' : 'sieg2') : s === 0 ? 'siegDu' : 'siegComputer';
-    const sek = Math.round((jetzt.schritt - jetzt.phaseZeit - KAMPF.bereitDauer) / SCHRITTE_PRO_SEKUNDE);
+    const sek = Math.round((jetzt.schritt - jetzt.phaseZeit - KAMPF.bereitDauer) / SCHRITTE_PRO_SEKUNDE / (SPIELTEMPO / 100));
     const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
     oberflaeche.geschafft(satz, s, [
       [text('dauer'), `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`],
@@ -150,7 +150,7 @@ function bild(t: number): void {
   letzte = t;
   if (!welt) return;
   if (oberflaeche.waehlt && !oberflaeche.offen) padMenue();
-  const tempo = zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1;
+  const tempo = (SPIELTEMPO / 100) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
   if (!oberflaeche.offen) {
     zeitlupe -= dt;
     // Nach einer langen Pause nicht alles nachholen

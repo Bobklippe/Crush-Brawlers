@@ -3,6 +3,11 @@
  * Längen: 1000 Einheiten = 1 Meter. Tempo: Einheiten pro Einzelbild (1/60 Sekunde).
  */
 export const SCHRITTE_PRO_SEKUNDE = 60;
+/**
+ * Wie schnell das ganze Spiel abläuft, in Prozent. Sprunghöhen, Weiten und Schaden bleiben gleich,
+ * es laufen nur mehr oder weniger Schritte pro Sekunde.
+ */
+export const SPIELTEMPO = 80;
 
 import { TILDA_ANGRIFFE, type Angriff } from './angriffe';
 
