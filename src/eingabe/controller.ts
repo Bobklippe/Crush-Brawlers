@@ -1,0 +1,26 @@
+import { Taste, type Eingabe } from '../regeln/spiel';
+
+/** Erster angeschlossener Controller in Standardbelegung: A Angriff, B Spezial, X oder Y Springen, Schultern Schild. */
+export class Controller {
+  constructor(private readonly benutzt: () => void) {}
+
+  lies(): Eingabe | null {
+    const p = navigator.getGamepads?.().find((g) => g?.connected);
+    if (!p) return null;
+    const an = (i: number) => ((p.buttons[i]?.pressed || (p.buttons[i]?.value ?? 0) > 0.4) ? 1 : 0);
+    let x = p.axes[0] ?? 0, y = -(p.axes[1] ?? 0);
+    const l = Math.hypot(x, y);
+    if (l < 0.18) x = y = 0;
+    else if (l > 1) { x /= l; y /= l; }
+    // Bis kurz vor Anschlag zählt als voll, weil viele Sticks nie ganz 100 erreichen
+    x = Math.max(-1, Math.min(1, x * 1.08)) + an(15) - an(14);
+    y = Math.max(-1, Math.min(1, y * 1.08)) + an(12) - an(13);
+    const e = {
+      x: Math.round(Math.max(-1, Math.min(1, x)) * 100),
+      y: Math.round(Math.max(-1, Math.min(1, y)) * 100),
+      tasten: (an(2) | an(3)) * Taste.Springen | an(0) * Taste.Angriff | an(1) * Taste.Spezial | (an(4) | an(5) | an(6) | an(7)) * Taste.Schild,
+    };
+    if (e.x || e.y || e.tasten) this.benutzt();
+    return e;
+  }
+}

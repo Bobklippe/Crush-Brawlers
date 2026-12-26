@@ -1,0 +1,308 @@
+import {
+  AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SkinnedMesh, Vector3,
+  type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
+} from 'three';
+import { DACHGARTEN } from '../regeln/arena';
+import { Lage, type Ereignis, type Kaempfer } from '../regeln/spiel';
+import { FIGUREN } from '../regeln/werte';
+import { Form, type Teilchensystem } from './effekte';
+import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
+import { gemaelde } from './material';
+
+const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden'] as const;
+type Name = (typeof NAMEN)[number];
+
+const ROT = new Color(3.2, 0.42, 0.34);
+const GOLD = new Color(4.2, 2.1, 0.7);
+
+interface Glied { knochen: Bone; ruhe: Quaternion; achse: Vector3; laenge: number; spitze: Vector3; davor: Vector3 }
+
+/** Nachschwingende Haare und Tücher: Jede Kette hängt am Körper und folgt Fahrtwind und Schwerkraft. */
+class Pendel {
+  private readonly glieder: Glied[] = [];
+  private neu = true;
+  /** Blickrichtung: Die leichte Brise weht Tücher immer nach hinten, damit sie sichtbar bleiben. */
+  vor = 1;
+  private readonly t = { p: new Vector3(), a: new Vector3(), b: new Vector3(), q: new Quaternion(), r: new Quaternion(), s: new Vector3() };
+
+  constructor(knochen: Bone[], private readonly steif: number, private readonly schwer: number, private readonly luft: number, private readonly ph: number) {
+    knochen.forEach((k, i) => {
+      const kind = knochen[i + 1];
+      const vor = knochen[i - 1];
+      const ende = kind ? kind.position.clone() : (vor ? k.position.clone().applyQuaternion(k.quaternion.clone().invert()) : new Vector3(0, 0.1, 0));
+      this.glieder.push({ knochen: k, ruhe: k.quaternion.clone(), achse: ende.clone().normalize(), laenge: ende.length(), spitze: new Vector3(), davor: new Vector3() });
+    });
+  }
+
+  schritt(dt: number, zeit: number, wind: number): void {
+    const t = this.t;
+    const h = Math.min(dt, 1 / 30);
+    for (const [i, g] of this.glieder.entries()) {
+      const eltern = g.knochen.parent!;
+      eltern.updateWorldMatrix(false, false);
+      eltern.matrixWorld.decompose(t.p, t.q, t.s);
+      const kopf = t.a.copy(g.knochen.position).applyMatrix4(eltern.matrixWorld);
+      const ruheWelt = t.r.copy(t.q).multiply(g.ruhe);
+      const l = g.laenge * t.s.y;
+      const ziel = t.b.copy(g.achse).applyQuaternion(ruheWelt).multiplyScalar(l).add(kopf);
+      if (this.neu || g.spitze.distanceToSquared(ziel) > 9) {
+        g.spitze.copy(ziel);
+        g.davor.copy(ziel);
+      }
+      if (h > 0) {
+        const alt = t.p.copy(g.spitze);
+        const br = Math.exp(-this.luft * h);
+        g.spitze.x += (g.spitze.x - g.davor.x) * br;
+        g.spitze.y += (g.spitze.y - g.davor.y) * br;
+        g.spitze.z += (g.spitze.z - g.davor.z) * br;
+        g.davor.copy(alt);
+        const fl = Math.sin(zeit * 6.1 + this.ph - i * 1.1) + 0.6 * Math.sin(zeit * 9.7 + this.ph * 2 - i * 1.6);
+        g.spitze.y -= this.schwer * h * h;
+        g.spitze.x += (-this.vor * wind * 16 + fl * wind * 9) * h * h;
+        g.spitze.y += (fl * wind * 10 + wind * 3) * h * h;
+        g.spitze.z += Math.cos(zeit * 4.3 + this.ph - i) * wind * 8 * h * h;
+        g.spitze.lerp(ziel, 1 - Math.exp(-this.steif * h * (i === 0 ? 2 : 1)));
+      }
+      const richtung = t.p.copy(g.spitze).sub(kopf);
+      const w = richtung.length();
+      if (w < 1e-5) richtung.copy(ziel).sub(kopf);
+      richtung.normalize();
+      g.spitze.copy(kopf).addScaledVector(richtung, l);
+      // Weltrichtung in die Drehung des Knochens umrechnen
+      richtung.applyQuaternion(t.q.invert());
+      const ruheRichtung = t.b.copy(g.achse).applyQuaternion(g.ruhe);
+      g.knochen.quaternion.setFromUnitVectors(ruheRichtung, richtung).multiply(g.ruhe);
+      g.knochen.updateMatrix();
+      g.knochen.updateWorldMatrix(false, false);
+    }
+    this.neu = false;
+  }
+
+  loslassen(): void { this.neu = true; }
+}
+
+export class TildaBild {
+  readonly gruppe = new Group();
+  /** Mitte des Körpers, für Kamera und Schatten. */
+  readonly mitte = new Vector3();
+  private readonly dreh = new Group();
+  private readonly mixer: AnimationMixer;
+  private readonly akt = {} as Record<Name, AnimationAction>;
+  private readonly gewicht = {} as Record<Name, number>;
+  private readonly pendel: Pendel[];
+  private readonly material: ShaderMaterial;
+  private readonly fleck: Mesh;
+  private gier = 1.12;
+  private staucht = 1;
+  private stauchV = 0;
+  private salto = 9;
+  private lande = 9;
+  private landeStaerke = 0;
+  private schrittWeg = 0;
+  private letztX = 0;
+  private spur = 0;
+
+  constructor(figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem) {
+    this.material = gemaelde('figur', guete);
+    const knochen = new Map<string, Bone>();
+    figur.traverse((o) => {
+      if (o instanceof SkinnedMesh) {
+        o.material = this.material;
+        o.frustumCulled = false;
+        o.layers.set(EBENE_FIGUR);
+      }
+      if ((o as Bone).isBone) knochen.set(o.name, o as Bone);
+    });
+    this.dreh.add(figur);
+    this.gruppe.add(this.dreh);
+    const kette = (...n: string[]) => n.map((x) => {
+      const k = knochen.get(x);
+      if (!k) throw new Error(`Knochen fehlt: ${x}`);
+      return k;
+    });
+    this.pendel = [
+      new Pendel(kette('zopf1', 'zopf2', 'zopf3'), 9, 10, 2.2, 0.4),
+      new Pendel(kette('schal_a1', 'schal_a2', 'schal_a3', 'schal_a4'), 1.1, 3.4, 2.4, 0),
+      new Pendel(kette('schal_b1', 'schal_b2', 'schal_b3', 'schal_b4'), 1.3, 4.2, 2.6, 1.9),
+    ];
+    this.mixer = new AnimationMixer(figur);
+    const fest = /^(zopf|schal_)/;
+    for (const n of NAMEN) {
+      const clip = clips.find((c) => c.name === n);
+      if (!clip) throw new Error(`Bewegung fehlt: ${n}`);
+      clip.tracks = clip.tracks.filter((t) => !fest.test(t.name));
+      const a = this.mixer.clipAction(clip);
+      a.play();
+      a.timeScale = 0;
+      this.gewicht[n] = n === 'stehen' ? 1 : 0;
+      a.setEffectiveWeight(this.gewicht[n]);
+      this.akt[n] = a;
+    }
+    // Weicher Kontaktschatten zeigt beim Springen, wo man landet
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    this.fleck = new Mesh(new PlaneGeometry(1.5, 0.8).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x1a0c22, transparent: true, depthWrite: false, opacity: 0.5 }));
+    const mat = this.fleck.material as MeshBasicMaterial;
+    mat.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vQ; void main() { vQ=uv*2.-1.;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vQ; void main() {').replace('#include <opaque_fragment>', 'diffuseColor.a*=pow(max(1.-dot(vQ,vQ),0.),1.3);\n#include <opaque_fragment>');
+    };
+    this.fleck.layers.set(EBENE_WEICH);
+    this.fleck.renderOrder = 20;
+    this.gruppe.add(this.fleck);
+  }
+
+  ereignis(e: Ereignis, k: Kaempfer): void {
+    const x = k.x / 1000, y = k.y / 1000;
+    const t = this.teilchen;
+    switch (e.art) {
+      case 'sprung':
+        this.stauchV = 5.5;
+        this.staucht = Math.max(this.staucht, 1);
+        t.staub(x, y, 7, 0.75);
+        break;
+      case 'doppelsprung':
+        this.salto = 0;
+        this.stauchV = 5;
+        t.ring(new Vector3(x, y + 0.35, 0), GOLD, 2.3, 0.32);
+        t.funken(x, y + 0.4, 12, GOLD, 4.2);
+        break;
+      case 'landung':
+        this.lande = 0;
+        this.salto = 9;
+        this.landeStaerke = e.hart ? 1 : 0.62;
+        this.stauchV = e.hart ? -8.5 : -4.6;
+        t.staub(x, y, e.hart ? 20 : 9, e.hart ? 1.55 : 0.8);
+        if (e.hart) t.ring(new Vector3(x, y + 0.1, 0), new Color(1.8, 1.1, 0.7), 3, 0.3);
+        break;
+      case 'wende':
+        t.staub(x + k.vx / 300, y, 9, 0.9, Math.sign(k.vx) || 1);
+        break;
+      case 'antritt':
+        t.staub(x, y, 6, 0.7, -k.blick);
+        break;
+      case 'schnellfall':
+        t.funken(x, y + 1.2, 7, new Color(3, 2.6, 2.2), 2.4);
+        this.stauchV = 4;
+        break;
+      case 'erscheinen':
+        this.pendel.forEach((p) => p.loslassen());
+        t.neu({ x: 0, y: 8.6, z: -0.1, form: Form.Saeule, dreh: 0, streck: 0.24, g0: 9, g1: 10, dauer: 0.95, glut: 1 }, GOLD, 0.9);
+        t.funken(0, 6.4, 22, GOLD, 5);
+        break;
+      default:
+    }
+  }
+
+  schritt(dt: number, zeit: number, alt: Kaempfer, neu: Kaempfer, a: number): void {
+    const sprung = Math.abs(neu.x - alt.x) > 1500 || Math.abs(neu.y - alt.y) > 1500;
+    const u = sprung ? 1 : a;
+    const x = MathUtils.lerp(alt.x, neu.x, u) / 1000;
+    const y = MathUtils.lerp(alt.y, neu.y, u) / 1000;
+    const vx = neu.vx * 0.06, vy = neu.vy * 0.06;   // Meter pro Sekunde
+    this.gruppe.position.set(x, y, 0);
+    this.salto += dt;
+    this.lande += dt;
+
+    // Drehen geht immer über vorn, damit man ihr Gesicht sieht
+    this.gier += (neu.blick * 1.12 - this.gier) * (1 - Math.exp(-dt * 20));
+    this.dreh.rotation.y = this.gier;
+    this.dreh.rotation.z = MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 ? -vx * 0.014 : 0, 9, dt);
+
+    // Federndes Stauchen und Strecken
+    const ziel = neu.lage === Lage.Absprung ? 0.90 : neu.boden < 0 ? 1 + Math.min(0.10, Math.abs(vy) * 0.0055) : 1;
+    this.stauchV += ((ziel - this.staucht) * 420 - this.stauchV * 26) * Math.min(dt, 1 / 40);
+    this.staucht = MathUtils.clamp(this.staucht + this.stauchV * Math.min(dt, 1 / 40), 0.74, 1.24);
+    const quer = 1 / Math.sqrt(this.staucht);
+    this.dreh.scale.set(quer, this.staucht, quer);
+
+    // Welche Bewegung wie stark?
+    const w: Partial<Record<Name, number>> = {};
+    const luft = neu.boden < 0;
+    let tempo = 22;
+    if (luft) {
+      if (this.salto < 0.42) {
+        w.salto = 1;
+        tempo = 40;
+      } else {
+        const auf = MathUtils.smoothstep(vy, 1.5, 9), ab = MathUtils.smoothstep(-vy, 0.5, 8);
+        w.steigen = auf;
+        w.fallen = ab;
+        w.gipfel = Math.max(0, 1 - auf - ab);
+        tempo = 16;
+      }
+    } else if (neu.lage === Lage.Absprung) {
+      w.absprung = 1;
+      tempo = 60;
+    } else if (neu.lage === Lage.Wenden) {
+      w.wenden = 1;
+      tempo = 34;
+    } else {
+      const v = Math.abs(vx);
+      const laeuft = neu.lage === Lage.Rennen || neu.lage === Lage.Gehen;
+      const renn = MathUtils.smoothstep(v, 4.2, 6.2);
+      const geh = laeuft ? Math.min(1, v / 0.9) * (1 - renn) : MathUtils.smoothstep(v, 1.5, 4) * (1 - renn);
+      w.rennen = renn;
+      w.gehen = geh;
+      const rest = Math.max(0, 1 - renn - geh);
+      const l = this.lande < 0.55 ? this.landeStaerke : 0;
+      w.landen = rest * l;
+      w.stehen = rest * (1 - l);
+      if (this.lande < 0.1) tempo = 45;
+    }
+    let summe = 0;
+    for (const n of NAMEN) {
+      this.gewicht[n] += ((w[n] ?? 0) - this.gewicht[n]) * (1 - Math.exp(-dt * tempo));
+      summe += this.gewicht[n];
+    }
+    const weg = Math.abs(x - this.letztX);
+    const L = (n: Name) => this.akt[n].getClip().duration;
+    const lauf = (n: Name, d: number) => { this.akt[n].time = (this.akt[n].time + d) % L(n); };
+    lauf('stehen', dt);
+    lauf('steigen', dt); lauf('gipfel', dt); lauf('fallen', dt * 1.4);
+    if (weg < 1) {
+      lauf('rennen', (weg / 3.7) * L('rennen'));
+      lauf('gehen', (weg / 1.75) * L('gehen'));
+    }
+    this.akt.absprung.time = Math.min(1, (neu.zeit + a) / FIGUREN.tilda.absprungDauer) * L('absprung') * 0.98;
+    this.akt.salto.time = Math.min(this.salto / 0.44, 0.99) * L('salto');
+    this.akt.landen.time = Math.min(this.lande / 0.56, 0.99) * L('landen');
+    for (const n of NAMEN) this.akt[n].setEffectiveWeight(this.gewicht[n] / summe);
+    this.mixer.update(0);
+    this.gruppe.updateMatrixWorld(true);
+    for (const p of this.pendel) p.vor = Math.sin(this.gier);
+    for (const p of this.pendel) p.schritt(dt, zeit, gemeinsam.uWind.value);
+
+    // Staub an den Füßen und Spur beim schnellen Fall
+    if (!luft && Math.abs(vx) > 6) {
+      this.schrittWeg += weg;
+      if (this.schrittWeg > 1.85) {
+        this.schrittWeg = 0;
+        this.teilchen.staub(x - neu.blick * 0.2, y, 3, 0.5, -neu.blick);
+      }
+    }
+    this.spur -= dt;
+    if (neu.schnellfall && this.spur <= 0) {
+      this.spur = 0.022;
+      this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.6, y: y + 1.9 + Math.random() * 0.4, z: -0.2, vy: -3, vx: 0.001, form: Form.Funke, streck: 9, g0: 0.10, g1: 0.02, dauer: 0.24, glut: 0.9 }, ROT, 0.7);
+    }
+    this.letztX = x;
+    this.mitte.set(x, y + 0.95, 0);
+
+    const erscheint = neu.lage === Lage.Erscheinen;
+    const zeitE = erscheint ? 1 - Math.min(1, neu.zeit / 32) : 0;
+    this.material.uniforms.uTreffer!.value = zeitE * 0.9;
+
+    // Kontaktschatten auf der nächsten Fläche darunter
+    let boden = -999;
+    for (const p of DACHGARTEN.plattformen) {
+      if (x * 1000 >= p.links && x * 1000 <= p.rechts && p.oben <= neu.y + 60) boden = Math.max(boden, p.oben / 1000);
+    }
+    const hoch = y - boden;
+    this.fleck.visible = hoch < 9;
+    this.fleck.position.set(0, -hoch + 0.015, 0.02);
+    const g = 1 + hoch * 0.10;
+    this.fleck.scale.set(g, 1, g);
+    (this.fleck.material as MeshBasicMaterial).opacity = 0.62 / (1 + hoch * 0.42);
+  }
+}

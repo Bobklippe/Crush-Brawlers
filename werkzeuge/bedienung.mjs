@@ -1,0 +1,67 @@
+// Bedient das laufende Spiel wie ein Mensch: Tastatur, Controller und mehrere Finger. Aufruf: node werkzeuge/bedienung.mjs <adresse>
+import { starteBrowser } from './browser.mjs';
+const adresse = `${process.argv[2] ?? 'http://localhost:5173/'}?beobachten`;
+const br = await starteBrowser(false);
+let schlecht = 0;
+const pruefe = (n, ok, mehr = '') => { console.log(ok ? 'ok    ' : 'FEHLER', n, mehr); if (!ok) schlecht++; };
+const oeffne = async (o) => {
+  const s = await (await br.newContext(o)).newPage();
+  s.on('pageerror', (e) => pruefe('Seite ohne Fehler', false, e.message));
+  s.on('console', (m) => { if (m.type() === 'error') pruefe('Konsole ohne Fehler', false, m.text()); });
+  return s;
+};
+const f = (s) => s.evaluate(() => window.figur());
+const hoechste = (s, ms) => s.evaluate((d) => new Promise((r) => { let m = -1e9; const e = performance.now() + d; const g = () => { m = Math.max(m, window.figur().y); performance.now() < e ? requestAnimationFrame(g) : r(m); }; g(); }), ms);
+
+async function tasten() {
+  const s = await oeffne({ viewport: { width: 1280, height: 720 } });
+  await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
+  await s.keyboard.press('Enter'); await s.waitForTimeout(300);
+  let a = await f(s);
+  await s.keyboard.down('KeyD'); await s.waitForTimeout(500); await s.keyboard.up('KeyD');
+  let b = await f(s); pruefe('D läuft nach rechts', b.x > a.x + 2000);
+  await s.waitForTimeout(400);
+  await s.keyboard.press('Space', { delay: 150 }); pruefe('Leertaste springt', (await hoechste(s, 500)) > 2500);
+  await s.waitForTimeout(700);
+  await s.keyboard.press('Space', { delay: 120 }); await s.waitForTimeout(180); await s.keyboard.press('Space', { delay: 120 });
+  pruefe('Zweimal Leertaste springt doppelt', (await hoechste(s, 600)) > 4600);
+  await s.click('.rad'); a = await f(s); await s.keyboard.down('KeyA'); await s.waitForTimeout(300); await s.keyboard.up('KeyA'); b = await f(s);
+  pruefe('Menü hält das Spiel an', a.x === b.x && a.y === b.y);
+}
+async function handy() {
+  const s = await oeffne({ viewport: { width: 851, height: 393 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
+  await s.touchscreen.tap(400, 200); await s.waitForTimeout(900);
+  pruefe('Gamepad erscheint', await s.evaluate(() => document.querySelector('.gamepad').classList.contains('an')));
+  const c = await s.context().newCDPSession(s);
+  const t = (type, ...p) => c.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y, id]) => ({ x, y, id })) });
+  const m = await s.evaluate(() => Object.fromEntries([...document.querySelectorAll('.knopf')].map((k) => { const r = k.getBoundingClientRect(); return [k.classList[1], [r.x + r.width / 2, r.y + r.height / 2, r.width]]; })));
+  pruefe('Tasten mindestens 56 Pixel', Object.values(m).every((k) => k[2] >= 56), Math.round(m.springen[2]));
+  pruefe('Tasten im Bild', Object.values(m).every(([x, y, w]) => x + w / 2 <= 851 && y + w / 2 <= 393 && y - w / 2 >= 0));
+  let a = await f(s);
+  await t('touchStart', [150, 260, 1]); await t('touchMove', [210, 260, 1]); await s.waitForTimeout(350);
+  let b = await f(s); pruefe('Stick rennt', b.lage === 2 && b.x > a.x + 1000);
+  await t('touchStart', [210, 260, 1], [m.springen[0], m.springen[1], 2]);
+  const h = await hoechste(s, 450); b = await f(s); pruefe('Laufen und Springen zugleich', h > 2300 && b.vx > 80);
+  const gedr = () => s.evaluate(() => [...document.querySelectorAll('.gedrueckt')].map((k) => k.classList[1]).sort().join('+'));
+  await t('touchMove', [210, 260, 1], [m.angriff[0], m.angriff[1], 2]); pruefe('Daumen rutscht zu Angriff', (await gedr()) === 'angriff');
+  await t('touchMove', [210, 260, 1], [(m.angriff[0] + m.schild[0]) / 2, (m.angriff[1] + m.schild[1]) / 2, 2]); pruefe('Zwischen Schild und Angriff gelten beide', (await gedr()) === 'angriff+schild');
+  await t('touchEnd'); pruefe('Loslassen löst alles', (await gedr()) === '');
+  await s.waitForFunction(() => window.figur().boden === 0 && window.figur().lage === 0, null, { timeout: 8000 });
+  await t('touchStart', [150, 260, 1]); await t('touchMove', [170, 260, 1]); await s.waitForTimeout(300); b = await f(s); pruefe('Leichtes Neigen geht', b.lage === 1, `Lage ${b.lage}`); await t('touchEnd');
+  await s.keyboard.press('KeyA'); await s.waitForTimeout(50); pruefe('Tastatur blendet das Gamepad aus', await s.evaluate(() => !document.querySelector('.gamepad').classList.contains('an')));
+  await s.setViewportSize({ width: 393, height: 851 }); pruefe('Hochkant kommt der Hinweis', await s.isVisible('.drehen'));
+}
+async function pad() {
+  const s = await oeffne({ viewport: { width: 1280, height: 720 } });
+  await s.addInitScript(() => { window.pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]; });
+  await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
+  const k = (i, an) => s.evaluate(([n, w]) => { window.pad.buttons[n] = { pressed: w, value: +w }; }, [i, an]);
+  await k(0, true); await s.waitForTimeout(150); await k(0, false); await s.waitForTimeout(150);
+  pruefe('Controller startet das Spiel', await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt')));
+  const a = await f(s); await s.evaluate(() => { window.pad.axes[0] = -0.95; }); await s.waitForTimeout(400); const b = await f(s); pruefe('Linker Stick rennt', b.x < a.x - 1500);
+  await s.evaluate(() => { window.pad.axes[0] = 0; }); await k(3, true); pruefe('Y springt', (await hoechste(s, 500)) > 2500);
+}
+await Promise.all([tasten(), handy(), pad()]);
+await br.close();
+process.exit(schlecht ? 1 : 0);

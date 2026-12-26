@@ -1,0 +1,200 @@
+import { beiAenderung, einstellungen } from '../einstellungen';
+import { Taste, type Eingabe } from '../regeln/spiel';
+import { text } from '../texte';
+
+type Knopfname = 'springen' | 'angriff' | 'spezial' | 'schild';
+interface Knopf { name: Knopfname; bit: number; el: HTMLElement; x: number; y: number; dx: number; dy: number }
+
+const ZEICHEN: Record<Knopfname, string> = {
+  springen: '<path d="M12 4l7 8h-4v7H9v-7H5z"/>',
+  angriff: '<path d="M7 10V7.5a1.6 1.6 0 013.2 0V6.4a1.6 1.6 0 013.2 0v.8a1.6 1.6 0 013.1.5v1a1.5 1.5 0 012.5 1.2V14a6 6 0 01-6 6h-2a6 6 0 01-5-3l-2.4-4.200a1.600 1.600 0 012.400-2z"/>',
+  spezial: '<path d="M13.500 2L5 13.500h5.500L9 22l9.500-12.500H13z"/>',
+  schild: '<path d="M12 3l7.500 2.600v5.600c0 4.700-3.200 8.100-7.500 9.800-4.300-1.700-7.500-5.100-7.500-9.800V5.600z"/>',
+};
+
+/** Gamepad auf dem Bildschirm: Stick unter dem linken Daumen, vier Tasten als Raute rechts. */
+export class TouchGamepad {
+  readonly el = document.createElement('div');
+  private readonly stick = document.createElement('div');
+  private readonly knauf = document.createElement('div');
+  private readonly feld = document.createElement('div');
+  private readonly knoepfe: Knopf[];
+  private daumen: { id: number; mx: number; my: number } | null = null;
+  private readonly finger = new Map<number, number>();
+  private x = 0;
+  private y = 0;
+  private frisch = 0;
+  private r = 34;
+  sichtbar = false;
+
+  constructor(eltern: HTMLElement) {
+    this.el.className = 'gamepad';
+    this.el.setAttribute('aria-hidden', 'true');
+    this.stick.className = 'stick';
+    this.knauf.className = 'knauf';
+    this.stick.append(this.knauf);
+    this.feld.className = 'raute';
+    const lege = (name: Knopfname, bit: number, dx: number, dy: number): Knopf => {
+      const el = document.createElement('div');
+      el.className = `knopf ${name}`;
+      el.innerHTML = `<svg viewBox="0 0 24 24">${ZEICHEN[name]}</svg><span>${text(name)}</span>`;
+      this.feld.append(el);
+      return { name, bit, el, x: 0, y: 0, dx, dy };
+    };
+    this.knoepfe = [
+      lege('springen', Taste.Springen, 0, 1), lege('angriff', Taste.Angriff, 1, 0),
+      lege('spezial', Taste.Spezial, -1, 0), lege('schild', Taste.Schild, 0, -1),
+    ];
+    this.el.append(this.stick, this.feld);
+    eltern.append(this.el);
+    eltern.addEventListener('pointerdown', (e) => this.start(e));
+    eltern.addEventListener('pointermove', (e) => this.zieh(e));
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) eltern.addEventListener(n, (e) => this.ende(e));
+    addEventListener('resize', () => this.ordne());
+    addEventListener('blur', () => this.loslassen());
+    document.addEventListener('visibilitychange', () => this.loslassen());
+    beiAenderung(() => this.ordne());
+    this.ordne();
+  }
+
+  zeige(an: boolean): void {
+    if (an === this.sichtbar) return;
+    this.sichtbar = an;
+    this.el.classList.toggle('an', an);
+    if (an) this.ordne();
+    else this.loslassen();
+  }
+
+  private ordne(): void {
+    const e = einstellungen;
+    this.r = 34 * e.knopfGroesse;   // sichtbarer Durchmesser 68, nie unter 61 Pixel
+    const weite = this.r * 1.86;
+    this.el.style.setProperty('--r', `${this.r}px`);
+    this.el.style.setProperty('--weite', `${weite}px`);
+    this.el.style.setProperty('--deck', String(e.knopfDeckkraft));
+    this.el.classList.toggle('gespiegelt', e.gespiegelt);
+    for (const k of this.knoepfe) {
+      k.el.style.transform = `translate(${k.dx * weite}px, ${k.dy * weite}px)`;
+    }
+    const f = this.feld.getBoundingClientRect();
+    const mx = f.left + f.width / 2, my = f.top + f.height / 2;
+    for (const k of this.knoepfe) {
+      k.x = mx + k.dx * weite;
+      k.y = my + k.dy * weite;
+    }
+    if (!this.daumen) this.ruhestick();
+  }
+
+  private ruhestick(): void {
+    const b = innerWidth, seite = 118;
+    this.setzeStick(einstellungen.gespiegelt ? b - seite : seite, innerHeight - 112);
+    this.knauf.style.transform = '';
+    this.stick.classList.remove('aktiv');
+  }
+
+  private setzeStick(x: number, y: number): void {
+    this.stick.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  /** Welche Tasten deckt dieser Finger ab? Zwischen Schild und Angriff zählen beide (Griff). */
+  private treffer(x: number, y: number): number {
+    let bester: Knopf | null = null, weit = this.r * 1.75;
+    for (const k of this.knoepfe) {
+      const d = Math.hypot(x - k.x, y - k.y);
+      if (d < weit) { weit = d; bester = k; }
+    }
+    if (!bester) return 0;
+    let bits = bester.bit;
+    if (bester.name === 'angriff' || bester.name === 'schild') {
+      const andere = this.knoepfe.find((k) => k.name === (bester.name === 'angriff' ? 'schild' : 'angriff'))!;
+      if (Math.hypot(x - andere.x, y - andere.y) - weit < this.r * 0.5) bits |= andere.bit;
+    }
+    return bits;
+  }
+
+  private start(e: PointerEvent): void {
+    if (e.pointerType === 'mouse' || !this.sichtbar) return;
+    if (e.target instanceof HTMLElement && e.target.closest('button, .menue')) return;
+    e.preventDefault();
+    const stickSeite = einstellungen.gespiegelt ? e.clientX > innerWidth * 0.5 : e.clientX < innerWidth * 0.5;
+    if (stickSeite) {
+      if (this.daumen) return;
+      this.daumen = { id: e.pointerId, mx: e.clientX, my: e.clientY };
+      this.stick.classList.add('aktiv');
+      this.setzeStick(e.clientX, e.clientY);
+      this.neige(e.clientX, e.clientY);
+    } else {
+      this.finger.set(e.pointerId, 0);
+      this.druecke(e.pointerId, this.treffer(e.clientX, e.clientY));
+    }
+  }
+
+  private zieh(e: PointerEvent): void {
+    if (this.daumen?.id === e.pointerId) this.neige(e.clientX, e.clientY);
+    else if (this.finger.has(e.pointerId)) this.druecke(e.pointerId, this.treffer(e.clientX, e.clientY));
+  }
+
+  private ende(e: PointerEvent): void {
+    if (this.daumen?.id === e.pointerId) {
+      this.daumen = null;
+      this.x = this.y = 0;
+      this.ruhestick();
+    } else if (this.finger.delete(e.pointerId)) this.male();
+  }
+
+  private neige(x: number, y: number): void {
+    const d = this.daumen;
+    if (!d) return;
+    const R = 52;
+    let dx = x - d.mx, dy = y - d.my;
+    const l = Math.hypot(dx, dy);
+    if (l > R) {   // Der Stick folgt dem Daumen ein Stück
+      const zu = l - R;
+      d.mx += (dx / l) * zu;
+      d.my += (dy / l) * zu;
+      this.setzeStick(d.mx, d.my);
+      dx = (dx / l) * R;
+      dy = (dy / l) * R;
+    }
+    this.knauf.style.transform = `translate(${dx}px, ${dy}px)`;
+    const f = (n: number) => Math.round(Math.max(-1, Math.min(1, n / (R * 0.88))) * 100);
+    this.x = f(dx);
+    this.y = f(-dy);
+  }
+
+  private druecke(id: number, bits: number): void {
+    const davor = this.bits();
+    this.finger.set(id, bits);
+    const neu = this.bits() & ~davor;
+    if (neu) {
+      this.frisch |= neu;
+      try { navigator.vibrate?.(9); } catch { /* nicht jedes Gerät kann das */ }
+    }
+    this.male();
+  }
+
+  private bits(): number {
+    let b = 0;
+    this.finger.forEach((n) => { b |= n; });
+    return b;
+  }
+
+  private male(): void {
+    const b = this.bits();
+    for (const k of this.knoepfe) k.el.classList.toggle('gedrueckt', (b & k.bit) !== 0);
+  }
+
+  private loslassen(): void {
+    this.daumen = null;
+    this.finger.clear();
+    this.x = this.y = this.frisch = 0;
+    this.ruhestick();
+    this.male();
+  }
+
+  lies(): Eingabe {
+    const e = { x: this.x, y: this.y, tasten: this.bits() | this.frisch | (this.sichtbar ? Taste.Touch : 0) };
+    this.frisch = 0;
+    return e;
+  }
+}

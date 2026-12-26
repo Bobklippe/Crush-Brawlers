@@ -1,0 +1,23 @@
+# Bleibt immer lokal
+BAUPLAN.md
+*.pdf
+
+# Werkzeuge (Blender, Node) und Erzeugtes
+.werkzeuge/
+node_modules/
+dist/
+pruefbilder/
+__pycache__/
+*.pyc
+*.blend
+*.blend1
+
+# Zugangsdaten und Lokales
+.env
+.env.*
+*.pem
+*.key
+.claude/
+.DS_Store
+Thumbs.db
+*.log

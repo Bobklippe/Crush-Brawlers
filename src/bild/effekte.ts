@@ -1,0 +1,174 @@
+import {
+  AddEquation, Color, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor,
+  OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, type Vector3,
+} from 'three';
+import { gemeinsam } from './licht';
+
+export const Form = { Weich: 0, Blatt: 1, Funke: 2, Staub: 3, Ring: 4, Saeule: 5 } as const;
+
+interface Teilchen {
+  x: number; y: number; z: number; vx: number; vy: number; vz: number;
+  alter: number; dauer: number; g0: number; g1: number; dreh: number; vd: number;
+  r: number; g: number; b: number; a: number; form: number; zug: number; schwer: number; streck: number; glut: number;
+}
+
+const mischung = { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, transparent: true, depthWrite: false } as const;
+
+/** Alle kurzlebigen Teilchen in einem einzigen Zeichenaufruf. */
+export class Teilchensystem {
+  readonly netz: Mesh;
+  private readonly liste: Teilchen[] = [];
+  private readonly ort: InstancedBufferAttribute;
+  private readonly farbe: InstancedBufferAttribute;
+  private readonly art: InstancedBufferAttribute;
+  private readonly geo = new InstancedBufferGeometry();
+
+  constructor(private readonly max: number) {
+    const q = new PlaneGeometry(1, 1);
+    this.geo.index = q.index;
+    this.geo.setAttribute('position', q.getAttribute('position'));
+    this.geo.setAttribute('uv', q.getAttribute('uv'));
+    const neu = (n: number) => new InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    this.ort = neu(4); this.farbe = neu(4); this.art = neu(4);
+    this.geo.setAttribute('aOrt', this.ort);
+    this.geo.setAttribute('aFarbe', this.farbe);
+    this.geo.setAttribute('aArt', this.art);
+    this.geo.instanceCount = 0;
+    this.netz = new Mesh(this.geo, new ShaderMaterial({
+      ...mischung,
+      uniforms: { uPinsel: gemeinsam.uPinsel },
+      vertexShader: /* glsl */ `attribute vec4 aOrt, aFarbe, aArt; varying vec2 vU; varying vec4 vF; varying vec4 vA;
+        void main(){ vU=uv*2.-1.; vF=aFarbe; vA=aArt; float c=cos(aArt.y), s=sin(aArt.y); vec2 p=position.xy*vec2(aArt.z,1.); p=mat2(c,s,-s,c)*p;
+          vec4 v=viewMatrix*vec4(aOrt.xyz,1.); v.xy+=p*aOrt.w; gl_Position=projectionMatrix*v; }`,
+      fragmentShader: /* glsl */ `varying vec2 vU; varying vec4 vF; varying vec4 vA; uniform sampler2D uPinsel;
+        void main(){ float f=vA.x, d=length(vU), a=0.; vec3 c=vF.rgb; float n=texture2D(uPinsel,vU*.22+vA.y*.13).r;
+          if(f<.5) a=pow(max(1.-d,0.),1.6);
+          else if(f<1.5){ float b=1.-pow(abs(vU.x),2.); a=smoothstep(0.,.18,b*.62-abs(vU.y)); c*=.75+.5*step(0.,vU.y)-.25*smoothstep(.08,.0,abs(vU.y)); }
+          else if(f<2.5) a=pow(max(1.-abs(vU.x),0.),.7)*pow(max(1.-abs(vU.y),0.),2.);
+          else if(f<3.5){ float r=d+(n-.5)*1.5; a=smoothstep(.92,.35,r); c*=.7+.6*smoothstep(.7,-.8,vU.y*.8+vU.x*.5+(n-.5)); }
+          else if(f<4.5) a=smoothstep(.13,.0,abs(d-.84))*(.5+n);
+          else a=pow(max(1.-abs(vU.x),0.),2.)*smoothstep(-1.,-.8,vU.y)*smoothstep(1.,.1,vU.y);
+          a*=vF.a; if(a<.004) discard; gl_FragColor=vec4(c*a,a*(1.-vA.w)); }`,
+    }));
+    this.netz.frustumCulled = false;
+    this.netz.renderOrder = 80;
+  }
+
+  neu(t: Partial<Teilchen> & { x: number; y: number; form: number }, farbe: Color, a = 1): void {
+    if (this.liste.length >= this.max) this.liste.shift();
+    this.liste.push({
+      z: 0, vx: 0, vy: 0, vz: 0, alter: 0, dauer: 0.6, g0: 0.2, g1: 0.4, dreh: Math.random() * 6.28, vd: 0,
+      zug: 2, schwer: 0, streck: 1, glut: 0, r: farbe.r, g: farbe.g, b: farbe.b, a, ...t,
+    });
+  }
+
+  schritt(dt: number): void {
+    let n = 0;
+    for (let i = this.liste.length - 1; i >= 0; i--) {
+      const t = this.liste[i]!;
+      t.alter += dt;
+      if (t.alter >= t.dauer) this.liste.splice(i, 1);
+    }
+    for (const t of this.liste) {
+      const br = Math.exp(-t.zug * dt);
+      t.vx *= br; t.vy = t.vy * br - t.schwer * dt; t.vz *= br;
+      t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt;
+      t.dreh += t.vd * dt;
+      const u = t.alter / t.dauer;
+      const gr = t.g0 + (t.g1 - t.g0) * (1 - (1 - u) ** 2.2);
+      this.ort.setXYZW(n, t.x, t.y, t.z, gr);
+      const aus = t.form === Form.Staub ? (1 - u) ** 1.3 * Math.min(1, u * 14) : 1 - u * u;
+      this.farbe.setXYZW(n, t.r, t.g, t.b, t.a * aus);
+      this.art.setXYZW(n, t.form, t.form === Form.Funke ? Math.atan2(t.vy, t.vx) : t.dreh, t.streck, t.glut);
+      n++;
+    }
+    this.geo.instanceCount = n;
+    this.ort.needsUpdate = this.farbe.needsUpdate = this.art.needsUpdate = true;
+  }
+
+  staub(x: number, y: number, menge: number, wucht: number, richtung = 0): void {
+    const hell = new Color(1.0, 0.56, 0.34), dunkel = new Color(0.36, 0.22, 0.34);
+    for (let i = 0; i < menge; i++) {
+      const s = richtung || (i % 2 ? 1 : -1);
+      const v = (0.5 + Math.random()) * wucht;
+      this.neu({
+        x: x + s * Math.random() * 0.25, y: y + 0.08 + Math.random() * 0.1, z: (Math.random() - 0.35) * 0.9,
+        vx: s * v * 3.4, vy: (0.25 + Math.random() * 0.8) * wucht, vz: (Math.random() - 0.4) * 1.4, form: Form.Staub, zug: 4.2,
+        dauer: 0.38 + Math.random() * 0.4, g0: 0.16, g1: 0.42 + Math.random() * 0.55 * wucht, vd: (Math.random() - 0.5) * 3,
+      }, hell.clone().lerp(dunkel, Math.random()), 0.62);
+    }
+  }
+
+  ring(p: Vector3, farbe: Color, g: number, dauer = 0.35): void {
+    this.neu({ x: p.x, y: p.y, z: p.z, form: Form.Ring, g0: g * 0.25, g1: g, dauer, glut: 0.9 }, farbe, 0.9);
+  }
+
+  funken(x: number, y: number, menge: number, farbe: Color, v = 5): void {
+    for (let i = 0; i < menge; i++) {
+      const a = Math.random() * 6.28, s = v * (0.4 + Math.random());
+      this.neu({ x, y, z: 0.2, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: (Math.random() - 0.5) * s * 0.4, form: Form.Funke, zug: 3.5, schwer: 7, streck: 5, g0: 0.09, g1: 0.02, dauer: 0.3 + Math.random() * 0.3, glut: 1 }, farbe, 1);
+    }
+  }
+}
+
+/** Blüten, Blätter und Funkelstaub, die ständig mit dem Wind ziehen. Rechnet ganz auf der Grafikkarte. */
+export function treibgut(anzahl: number): Mesh {
+  const q = new PlaneGeometry(1, 1);
+  const g = new InstancedBufferGeometry();
+  g.index = q.index;
+  g.setAttribute('position', q.getAttribute('position'));
+  g.setAttribute('uv', q.getAttribute('uv'));
+  const d = new Float32Array(anzahl * 4);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random();
+  g.setAttribute('aD', new InstancedBufferAttribute(d, 4));
+  g.instanceCount = anzahl;
+  const m = new Mesh(g, new ShaderMaterial({
+    ...mischung,
+    uniforms: { uZeit: gemeinsam.uZeit, uWind: gemeinsam.uWind },
+    vertexShader: /* glsl */ `attribute vec4 aD; varying vec2 vU; varying vec4 vF; varying float vArt; uniform float uZeit,uWind;
+      void main(){ vU=uv*2.-1.; vArt=step(.42,aD.w); float v=mix(.5,1.3,aD.y)*(1.1+uWind*2.);
+        vec3 p; p.x=mod(aD.x*38.+uZeit*v,38.)-19.; p.z=mix(-7.,4.6,aD.z);
+        p.y=mod(aD.y*61.+aD.x*13.-uZeit*mix(.10,.42,aD.w)*vArt+uZeit*.12*(1.-vArt),14.)-3.5+sin(uZeit*1.3*v+aD.x*40.)*.45;
+        p.z+=sin(uZeit*.9+aD.y*30.)*.5;
+        float t=uZeit*(1.5+aD.x*3.)+aD.z*50.; float flach=abs(cos(t*.8))*.85+.15; vec2 q=position.xy*vec2(1.,flach); float c=cos(t),s=sin(t); q=mat2(c,s,-s,c)*q;
+        float gr=mix(mix(.025,.055,aD.y),mix(.09,.19,aD.x),vArt);
+        vec3 bl=aD.x<.35?vec3(1.4,.30,.38):aD.x<.6?vec3(1.6,.70,.16):aD.x<.8?vec3(.35,.45,.12):vec3(1.4,.95,.85);
+        vF=mix(vec4(3.2,1.9,.8,.75*(.5+.5*sin(uZeit*2.+aD.x*90.))),vec4(bl*(.45+.6*flach),1.),vArt);
+        vF.a*=smoothstep(-19.,-15.,p.x)*smoothstep(19.,15.,p.x);
+        vec4 e=viewMatrix*vec4(p,1.); e.xy+=q*gr; gl_Position=projectionMatrix*e; }`,
+    fragmentShader: /* glsl */ `varying vec2 vU; varying vec4 vF; varying float vArt;
+      void main(){ float a=vArt>.5?smoothstep(0.,.2,(1.-vU.x*vU.x)*.62-abs(vU.y)):pow(max(1.-length(vU),0.),2.); a*=vF.a; if(a<.01) discard; gl_FragColor=vec4(vF.rgb*a,a*step(.5,vArt)); }`,
+  }));
+  m.frustumCulled = false;
+  m.renderOrder = 75;
+  return m;
+}
+
+/** Rauchfahnen über den Schornsteinen. */
+export function rauch(orte: Vector3[], proKamin: number): Mesh {
+  const q = new PlaneGeometry(1, 1);
+  const g = new InstancedBufferGeometry();
+  g.index = q.index;
+  g.setAttribute('position', q.getAttribute('position'));
+  g.setAttribute('uv', q.getAttribute('uv'));
+  const o: number[] = [];
+  const sortiert = [...orte].sort((a, b) => a.z - b.z);
+  for (const p of sortiert) for (let i = 0; i < proKamin; i++) o.push(p.x, p.y, p.z, i / proKamin + ((p.x * 7.3) % 1));
+  g.setAttribute('aO', new InstancedBufferAttribute(new Float32Array(o), 4));
+  g.instanceCount = o.length / 4;
+  const m = new Mesh(g, new ShaderMaterial({
+    ...mischung,
+    uniforms: { uZeit: gemeinsam.uZeit, uPinsel: gemeinsam.uPinsel, uDunstWarm: gemeinsam.uDunstWarm, uDunstKalt: gemeinsam.uDunstKalt },
+    vertexShader: /* glsl */ `attribute vec4 aO; varying vec2 vU; varying float vA; varying float vS; varying float vW; uniform float uZeit;
+      void main(){ float gr=clamp(-aO.z*.045,.42,2.6); float l=fract(aO.w+uZeit*.085); vU=uv*2.-1.; vS=aO.w; 
+        vec3 p=aO.xyz; p.y+=l*4.2*gr; p.x+=(l*l*4.6+sin(l*7.+aO.x+uZeit*.4)*.28*l)*gr; 
+        vA=smoothstep(0.,.12,l)*pow(1.-l,1.4); vW=clamp(.5-p.x*.012,0.,1.);
+        vec4 e=viewMatrix*vec4(p,1.); e.xy+=position.xy*mix(.35,2.7,pow(l,.75))*gr; gl_Position=projectionMatrix*e; }`,
+    fragmentShader: /* glsl */ `varying vec2 vU; varying float vA; varying float vS; varying float vW; uniform sampler2D uPinsel; uniform vec3 uDunstWarm,uDunstKalt;
+      void main(){ float n=texture2D(uPinsel,vU*.17+vS*1.7).r; float d=length(vU)+(n-.5)*1.25; float a=smoothstep(.95,.1,d)*vA*.40; if(a<.004) discard;
+        float li=smoothstep(.5,-.7,vU.x*.8-vU.y*.55+(n-.5)*1.4); vec3 c=mix(vec3(.12,.09,.22),mix(vec3(.62,.27,.27),uDunstWarm*1.2,vW),li); gl_FragColor=vec4(c*a,a); }`,
+  }));
+  m.frustumCulled = false;
+  m.renderOrder = 60;
+  return m;
+}

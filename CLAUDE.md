@@ -1,0 +1,47 @@
+# Crush Brawlers – Regeln für die Arbeit an diesem Projekt
+
+Eigenes Plattform-Kampfspiel im Browser für Handy und PC. Was gebaut wird und in welcher
+Reihenfolge, steht in `BAUPLAN.md` (nur lokal vorhanden). Immer nur den beauftragten Schritt umsetzen.
+Texte im Spiel, Kommentare und Commits sind deutsch.
+
+## Look – das Wichtigste
+
+- Das Spiel soll umwerfend aussehen: stilisierte 3D-Welt wie ein lebendiges Gemälde, klare übertriebene
+  Formen, satte Farben, dramatisches Licht. Kein grauer Prototyp, kein Fotorealismus.
+- „Ganz ordentlich“ reicht nicht. Maßstab: Würde man dieses Bild auf die Verpackung drucken?
+- Bei jedem Schritt Bilder aus dem **laufenden Spiel** machen, ehrlich beurteilen und die drei schwächsten
+  Stellen verbessern. Mindestens dreimal, bevor etwas gezeigt wird.
+- Erkennbar geht vor: Man sieht immer, wo die Figuren stehen.
+- Flüssig auf dem Handy (60 Bilder/s). Wird es eng, sinkt zuerst die Bildqualität, nie das Spieltempo.
+  Drei Qualitätsstufen, auch die kleinste hat Stimmung. Kamerarucken und Blitze sind verringerbar.
+- Erster Start höchstens 10 MB.
+
+## Repository
+
+- `https://github.com/Bobklippe/Crush-Brawlers`, öffentlich. Hauptzweig `main`, jeder Push geht online.
+- Selbstständig committen und pushen, aber nur Stände, die starten und deren Tests durchlaufen.
+- Kein Force-Push und keine geänderte Historie ohne Rückfrage.
+- Kein echter Name und keine private E-Mail-Adresse, weder in Dateien noch in Commits. Autor ist
+  `Bobklippe` mit der noreply-Adresse von GitHub (im Repository eingestellt).
+- `BAUPLAN.md` und PDFs stehen in `.gitignore` und werden nie hochgeladen.
+- Keine Passwörter oder Zugangsschlüssel im Code. All das vor jedem Push selbst prüfen.
+
+## Modelle mit Blender
+
+- Figuren, Gegenstände und Arenateile entstehen in Blender, nicht nur aus einfachen Formen im Code.
+- Blender läuft im Hintergrund als Python-Paket `bpy` in `.werkzeuge/` und kommt nicht ins Repository.
+  Die Skripte in `blender/` gehören hinein, damit sich jedes Modell neu erzeugen lässt.
+- Figuren haben ein Skelett und eigene Bewegungen: Stehen, Gehen, Rennen, Springen, Fallen, Landen.
+- Export als GLB nach `public/modelle/`, höchstens etwa 15.000 Dreiecke pro Figur.
+- Jedes Modell von vorn, von der Seite und schräg rendern (`pruefbilder/`, nicht im Repository), ehrlich
+  beurteilen, mindestens dreimal nachbessern und danach im laufenden Spiel prüfen.
+- Nur eigene Entwürfe, keine Figuren, Namen, Musik oder Arenen aus anderen Spielen.
+
+## Technik
+
+- TypeScript (streng), Three.js, Vite, Vitest. Keine Spiel-Engine, keine Physik-Engine.
+- `src/regeln/` rechnet mit ganzen Zahlen in 60 festen Schritten pro Sekunde und kennt weder Bild noch
+  Browser. Kein `Math.random`, `Math.sin`, `Date` oder Kommazahlen dort. Zufall nur aus dem Spielzustand.
+- `src/bild/` zeigt nur an, was die Regeln ausrechnen, und glättet zwischen zwei Schritten.
+- Werte stehen in `src/regeln/werte.ts`, Texte in `src/texte.ts`.
+- Node liegt portabel in `.werkzeuge/node`, falls es nicht installiert ist.

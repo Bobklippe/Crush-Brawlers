@@ -1,0 +1,83 @@
+<!doctype html><canvas id="c"></canvas>
+<script type="module">
+// Rechnet die Wolkentürme als Volumen aus. Ergebnis: drei Graubilder untereinander
+// (Sonnenlicht, Himmelslicht, Deckkraft; Licht schon mit der Deckkraft malgenommen). Die Farben mischt erst das Spiel.
+const q = new URLSearchParams(location.search);
+const B = +(q.get('b') ?? 2048), H = +(q.get('h') ?? 1024);
+const P = 16, HOCH = P * H / B;
+let s = 12;
+const z = () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296;
+const k = [];
+function turm(x, h, b) {
+  const n = Math.round(5 + h * 2.4);
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const w = b * (1 - .55 * t) * (0.75 + .5 * Math.sin(t * 9 + x) ** 2);
+    k.push([x + (z() - .5) * w * 1.3 + t * b * .25, -.3 + t * h, (z() - .5) * w * .9, w * (.42 + z() * .28)]);
+    if (z() < .8) k.push([x + (z() < .5 ? -1 : 1) * w * (.55 + z() * .35), -.35 + t * h * .92, (z() - .3) * w, w * (.24 + z() * .2)]);
+  }
+}
+{
+  turm(2.2, 3.6, 1.7); turm(5.2, 5.5, 2.3); turm(7.6, 2.4, 1.6); turm(9.9, 3.4, 1.8);
+  turm(12.6, 6.3, 2.5); turm(14.9, 2.9, 1.7); turm(.2, 1.8, 1.5); turm(3.9, 2.0, 1.5); turm(11.3, 2.0, 1.4);
+}
+const N = k.length;
+const c = document.getElementById('c'); c.width = B; c.height = H * 3;
+const gl = c.getContext('webgl2', { preserveDrawingBuffer: true });
+const vs = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p,0,1); }`;
+const fs = `#version 300 es
+precision highp float; precision highp int; out vec4 o;
+uniform vec4 K[${N}];
+const float P=${P}.0; const float W=1.0;
+uint h3(ivec3 v){ uvec3 u=uvec3(v); uint n=u.x*1597334673u^u.y*3812015801u^u.z*2798796415u; n^=n>>15; n*=2246822519u; n^=n>>13; return n; }
+float hf(ivec3 v){ return float(h3(v))/4294967296.; }
+float noise(vec3 p, int per){ ivec3 i=ivec3(floor(p)); vec3 f=fract(p); f=f*f*(3.-2.*f);
+  #define G(a,b,c) hf(ivec3(((i.x+a)%per+per)%per,i.y+b,i.z+c))
+  return mix(mix(mix(G(0,0,0),G(1,0,0),f.x),mix(G(0,1,0),G(1,1,0),f.x),f.y),mix(mix(G(0,0,1),G(1,0,1),f.x),mix(G(0,1,1),G(1,1,1),f.x),f.y),f.z); }
+// Blumenkohl: runde Beulen (Worley)
+float beule(vec3 p, int per){ ivec3 i=ivec3(floor(p)); vec3 f=fract(p); float m=1.;
+  for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)for(int c=-1;c<=1;c++){ ivec3 q=i+ivec3(a,b,c); q.x=((q.x%per)+per)%per;
+    uint n=h3(q); vec3 r=vec3(float(n&1023u),float((n>>10)&1023u),float((n>>20)&1023u))/1023.; vec3 d=vec3(a,b,c)+r-f; m=min(m,dot(d,d)); }
+  return 1.-sqrt(m); }
+float form(vec3 p){ float d=9.; for(int i=0;i<${N};i++){ vec3 q=p-K[i].xyz; q.x-=P*round(q.x/P); q.y*=1.08; float e=length(q)-K[i].w; float h=max(.22*W-abs(d-e),0.)/(.22*W); d=min(d,e)-h*h*.055*W; } return d; }
+float dichte(vec3 p, bool fein){ float d=form(p); if(d>.5*W) return -d+.3*W; 
+  float s=1./W; int m=int(round(s*2.4));
+  float per=P; float f1=round(1.6*s*P)/P, f2=round(3.7*s*P)/P, f3=round(8.2*s*P)/P, f4=round(18.*s*P)/P;
+  float n=beule(p*f1,int(f1*P+.5))*.34+beule(p*f2,int(f2*P+.5))*.17;
+  if(fein) n+=beule(p*f3+3.,int(f3*P+.5))*.085+noise(p*f4,int(f4*P+.5))*.05; else n+=.055;
+  return -d+(n-.30)*W; }
+void main(){
+  ivec2 px=ivec2(gl_FragCoord.xy); int kanal=2-px.y/${H}; vec2 uv=(vec2(px.x,px.y%${H})+.5)/vec2(${B}.,${H}.);
+  vec3 ro=vec3(uv.x*P,uv.y*${HOCH.toFixed(4)},3.2*W+.4), rd=vec3(0,0,-1);
+  vec3 L=normalize(vec3(-.86,.34,.10));
+  float t=0., T=1.; float sonne=0., himmel=0.; float ende=6.4*W+.8;
+  float j=hf(ivec3(px,1));
+  for(int i=0;i<150&&t<ende&&T>.01;i++){
+    vec3 p=ro+rd*t; float d=dichte(p,true);
+    if(d>0.){ float st=.030*W; float a=1.-exp(-min(d*26./W,14.)*st/W);
+      float s=0.; float ls=.05*W; vec3 q=p; for(int k=0;k<7;k++){ q+=L*ls; s+=max(dichte(q,k<3),0.)*ls*min(1.,1.); ls*=1.45; }
+      float li=exp(-s*7.5/(W*W))*.82+exp(-s*1.4/(W*W))*.18; 
+      float au=0.; for(int k=1;k<4;k++){ float w=float(k)*.16*W; au+=max(dichte(p+vec3(0.,w,.35*w),false),0.); }
+      float hi=exp(-au*1.6/W);
+      float pow_=1.-exp(-d*18./W); li*=mix(.72,1.,pow_);
+      sonne+=T*a*li; himmel+=T*a*hi; T*=1.-a; t+=st;
+    } else t+=clamp(-d*.55,.022*W,.4*W);
+  }
+  float A=1.-T; float v=kanal==0?sonne:kanal==1?himmel:A;
+  o=vec4(vec3(v+(j-.5)/255.),1.);
+}`;
+const S = (t, x) => { const a = gl.createShader(t); gl.shaderSource(a, x); gl.compileShader(a); if (!gl.getShaderParameter(a, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(a)); return a; };
+const pr = gl.createProgram(); gl.attachShader(pr, S(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, S(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.uniform4fv(gl.getUniformLocation(pr, 'K'), k.flat()); gl.viewport(0, 0, B, H * 3); gl.enable(gl.SCISSOR_TEST);
+const e = gl.getExtension('WEBGL_debug_renderer_info'); window.karte = e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL);
+// In Kacheln, damit die Grafikkarte zwischendurch Luft bekommt
+const K = 128, buf = new Uint8Array(4);
+for (let y = 0; y < H * 3; y += K) for (let x = 0; x < B; x += K) {
+  gl.scissor(x, y, K, K); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (x % 512 === 0) { gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf); await new Promise((r) => setTimeout(r)); }
+}
+window.fertig = true;
+</script>

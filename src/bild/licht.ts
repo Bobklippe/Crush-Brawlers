@@ -1,0 +1,97 @@
+import {
+  Color, DepthTexture, LessEqualCompare, LinearFilter, Matrix4, MeshBasicMaterial, NearestFilter, OrthographicCamera,
+  Scene, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, DoubleSide, type Texture, type WebGLRenderer,
+} from 'three';
+
+/** Richtung zur Sonne, wie sie die Figuren und Häuser beleuchtet. */
+export const SONNE = new Vector3(-0.78, 0.56, 0.36).normalize();
+/** Wo die Sonne am Himmel steht (weiter hinten, für Gegenlicht und Strahlen). */
+export const SONNE_HIMMEL = new Vector3(-0.305, 0.158, -1).normalize();
+
+/** Werte, die alle Materialien gemeinsam benutzen. */
+export const gemeinsam = {
+  uZeit: { value: 0 },
+  uWind: { value: 0.35 },
+  uSonne: { value: SONNE },
+  uSonneHimmel: { value: SONNE_HIMMEL },
+  uSonnenfarbe: { value: new Color(2.55, 1.16, 0.42) },
+  uHimmelslicht: { value: new Color(0.115, 0.19, 0.55) },
+  uBodenlicht: { value: new Color(0.20, 0.075, 0.15) },
+  uRand: { value: new Color(3.2, 1.45, 0.55) },
+  uDunstWarm: { value: new Color(1.02, 0.34, 0.13) },
+  uDunstKalt: { value: new Color(0.060, 0.070, 0.225) },
+  uBlitz: { value: 0 },
+  uPinsel: { value: null as Texture | null },
+  uSchattenFest: { value: null as Texture | null },
+  uSchattenFestM: { value: new Matrix4() },
+  uSchattenNah: { value: null as Texture | null },
+  uSchattenNahM: { value: new Matrix4() },
+  uSchattenPixel: { value: new Vector2(1 / 2048, 1 / 512) },
+};
+
+export const EBENE_WELT = 0;
+export const EBENE_FIGUR = 1;
+export const EBENE_WEICH = 2;
+
+function ziel(groesse: number): WebGLRenderTarget {
+  const t = new WebGLRenderTarget(groesse, groesse, { minFilter: NearestFilter, magFilter: NearestFilter });
+  const d = new DepthTexture(groesse, groesse, UnsignedIntType);
+  d.compareFunction = LessEqualCompare;
+  d.minFilter = LinearFilter;
+  d.magFilter = LinearFilter;
+  t.depthTexture = d;
+  return t;
+}
+
+const VERSATZ = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+
+/**
+ * Zwei Schattenkarten: Die Arena wird nur einmal gerechnet, die Figur in jedem Bild,
+ * aber nur in einem kleinen Ausschnitt. Das spart auf dem Handy sehr viel Zeit.
+ */
+export class Schatten {
+  private readonly fest: WebGLRenderTarget;
+  private readonly nah: WebGLRenderTarget;
+  private readonly kFest = new OrthographicCamera(-13, 13, 10, -10, 1, 60);
+  private readonly kNah = new OrthographicCamera(-1.7, 1.7, 1.7, -1.7, 1, 60);
+  private readonly material = new MeshBasicMaterial({ colorWrite: false, side: DoubleSide });
+
+  constructor(gross: number, klein: number) {
+    this.fest = ziel(gross);
+    this.nah = ziel(klein);
+    gemeinsam.uSchattenPixel.value.set(1 / gross, 1 / klein);
+    gemeinsam.uSchattenFest.value = this.fest.depthTexture;
+    gemeinsam.uSchattenNah.value = this.nah.depthTexture;
+    this.kFest.layers.set(EBENE_WELT);
+    this.kNah.layers.set(EBENE_FIGUR);
+  }
+
+  private zeichne(r: WebGLRenderer, szene: Scene, k: OrthographicCamera, z: WebGLRenderTarget, m: Matrix4, mitte: Vector3) {
+    k.position.copy(mitte).addScaledVector(SONNE, 30);
+    k.lookAt(mitte);
+    k.updateMatrixWorld();
+    const davor = szene.overrideMaterial;
+    szene.overrideMaterial = this.material;
+    r.setRenderTarget(z);
+    r.clear();
+    r.render(szene, k);
+    r.setRenderTarget(null);
+    szene.overrideMaterial = davor;
+    m.copy(VERSATZ).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
+  }
+
+  arena(r: WebGLRenderer, szene: Scene): void {
+    this.zeichne(r, szene, this.kFest, this.fest, gemeinsam.uSchattenFestM.value, new Vector3(0, 0.5, 0));
+  }
+
+  figur(r: WebGLRenderer, szene: Scene, mitte: Vector3): void {
+    this.zeichne(r, szene, this.kNah, this.nah, gemeinsam.uSchattenNahM.value, mitte);
+  }
+
+  weg(): void {
+    for (const t of [this.fest, this.nah]) {
+      t.depthTexture?.dispose();
+      t.dispose();
+    }
+  }
+}

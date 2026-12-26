@@ -1,0 +1,47 @@
+export type Stufe = 'niedrig' | 'mittel' | 'hoch';
+
+export interface Einstellungen {
+  qualitaet: 'auto' | Stufe;
+  ruhig: boolean;
+  knopfGroesse: number;
+  knopfDeckkraft: number;
+  gespiegelt: boolean;
+}
+
+const SCHLUESSEL = 'crush-brawlers-einstellungen';
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false };
+
+function lade(): Einstellungen {
+  try {
+    const roh: unknown = JSON.parse(localStorage.getItem(SCHLUESSEL) ?? '{}');
+    const e = { ...STANDARD };
+    if (roh && typeof roh === 'object') {
+      const r = roh as Record<string, unknown>;
+      if (['auto', 'niedrig', 'mittel', 'hoch'].includes(String(r.qualitaet))) e.qualitaet = r.qualitaet as Einstellungen['qualitaet'];
+      if (typeof r.ruhig === 'boolean') e.ruhig = r.ruhig;
+      if (typeof r.gespiegelt === 'boolean') e.gespiegelt = r.gespiegelt;
+      if (typeof r.knopfGroesse === 'number') e.knopfGroesse = Math.min(1.5, Math.max(0.9, r.knopfGroesse));
+      if (typeof r.knopfDeckkraft === 'number') e.knopfDeckkraft = Math.min(1, Math.max(0.2, r.knopfDeckkraft));
+    }
+    return e;
+  } catch {
+    return { ...STANDARD };
+  }
+}
+
+export const einstellungen = lade();
+const hoerer = new Set<() => void>();
+
+export function beiAenderung(f: () => void): void {
+  hoerer.add(f);
+}
+
+export function aendere(neu: Partial<Einstellungen>): void {
+  Object.assign(einstellungen, neu);
+  try {
+    localStorage.setItem(SCHLUESSEL, JSON.stringify(einstellungen));
+  } catch {
+    // Privater Modus: gilt dann nur bis zum Schließen.
+  }
+  hoerer.forEach((f) => f());
+}

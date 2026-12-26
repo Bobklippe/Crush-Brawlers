@@ -1,0 +1,213 @@
+import { DoubleSide, FrontSide, ShaderMaterial, type IUniform } from 'three';
+import { gemeinsam } from './licht';
+
+export type Art = 'fest' | 'figur' | 'laub' | 'stoff' | 'stadt' | 'vogel';
+
+const VERTEX = /* glsl */ `
+attribute vec4 aDaten;
+varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
+uniform float uZeit; uniform float uWind;
+#include <common>
+#include <skinning_pars_vertex>
+void main() {
+  vFarbe = color.rgb;
+  vWerte = vec2(uv.x, 1.0 - uv.y);
+  vRuhe = position;
+  vFenster = fract(dot(color.rgb, vec3(391.7, 723.1, 1187.9)));
+  vDaten = vec4(0.0);
+  vec3 objectNormal = normal;
+  #include <skinbase_vertex>
+  #ifdef USE_SKINNING
+    #include <skinnormal_vertex>
+  #endif
+  vec3 transformed = position;
+  #include <skinning_vertex>
+  mat4 M = modelMatrix;
+  #ifdef USE_INSTANCING
+    M = modelMatrix * instanceMatrix;
+    #if defined(ART_STADT) || defined(ART_VOGEL)
+      vDaten = aDaten;
+    #endif
+  #endif
+  #ifdef ART_VOGEL
+    float schlag = sin(uZeit * aDaten.x + aDaten.y) * aDaten.z;
+    transformed.y += abs(transformed.z) * schlag * 1.1;
+    transformed.z *= mix(0.22, 1.0, min(1.0, aDaten.z * 1.6));
+  #endif
+  vec4 w = M * vec4(transformed, 1.0);
+  #ifdef ART_LAUB
+    float ph = dot(w.xyz, vec3(1.7, 2.3, 1.1));
+    float boe = 0.6 + 0.4 * sin(uZeit * 0.7 - w.x * 0.35);
+    w.xyz += vec3(sin(uZeit * 2.1 + ph) + 0.5 * sin(uZeit * 5.3 + ph * 2.0), 0.45 * sin(uZeit * 2.7 + ph * 1.3), 0.6 * cos(uZeit * 1.9 + ph)) * 0.045 * uWind * boe * 2.0;
+    w.x += 0.05 * uWind * boe;
+  #endif
+  #ifdef ART_STOFF
+    float tief = -position.y;
+    float phs = uZeit * 2.4 + modelMatrix[3].x * 1.9;
+    float well = sin(phs - tief * 3.2 + position.x * 2.2) + 0.45 * sin(phs * 2.1 - tief * 5.0 - position.x * 3.0);
+    w.z += well * tief * 0.16 * (0.4 + uWind) + tief * tief * 0.12 * uWind;
+    w.x += tief * tief * 0.30 * uWind * (1.0 + 0.4 * sin(uZeit * 0.9 + modelMatrix[3].x));
+    objectNormal = normalize(vec3(-0.35 * cos(phs - tief * 3.2 + position.x * 2.2), 0.25 * cos(phs - tief * 3.2), 1.0));
+  #endif
+  vWelt = w.xyz;
+  vN = normalize(mat3(M) * objectNormal);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+const FRAGMENT = /* glsl */ `
+precision highp sampler2DShadow;
+varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
+uniform float uZeit, uBlitz; uniform vec3 uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
+uniform sampler2D uPinsel;
+uniform float uTreffer;
+#ifndef ART_STADT
+uniform sampler2DShadow uSchattenFest, uSchattenNah; uniform mat4 uSchattenFestM, uSchattenNahM; uniform vec2 uSchattenPixel;
+float schattenprobe(sampler2DShadow s, mat4 m, vec3 p, float px, float bias) {
+  vec3 q = (m * vec4(p, 1.0)).xyz;
+  if (q.x < 0.002 || q.x > 0.998 || q.y < 0.002 || q.y > 0.998 || q.z > 1.0) return 1.0;
+  q.z -= bias;
+  #if SCHATTEN > 1
+    vec2 o = vec2(px) * 1.1;
+    return 0.2 * (texture(s, q) + texture(s, q + vec3(o.x, o.y * .4, 0.)) + texture(s, q + vec3(-o.x * .4, o.y, 0.)) + texture(s, q + vec3(-o.x, -o.y * .4, 0.)) + texture(s, q + vec3(o.x * .4, -o.y, 0.)));
+  #else
+    return texture(s, q);
+  #endif
+}
+#endif
+float h1(vec3 p) { return fract(sin(dot(p, vec3(12.989, 78.233, 37.719))) * 43758.5453); }
+void main() {
+  vec3 N = normalize(vN);
+  #ifdef BEIDSEITIG
+    if (!gl_FrontFacing) N = -N;
+  #endif
+  vec3 V = normalize(cameraPosition - vWelt);
+  // Pinselstrich auf der jeweils größten Seite
+  vec3 a = abs(N);
+  #ifdef ART_FIGUR
+    vec2 puv = vRuhe.xy * vec2(1.5, 1.1) + vRuhe.z * 0.7;
+  #else
+    vec2 puv = (a.y > a.x && a.y > a.z) ? vWelt.xz * vec2(0.5, 0.22) : (a.x > a.z ? vWelt.zy : vWelt.xy) * 0.36;
+  #endif
+  #ifdef ART_STADT
+    puv *= 0.45;
+  #endif
+  float strich = texture2D(uPinsel, puv).r - 0.5;
+  float ao = vWerte.x;
+  float mat = vWerte.y;
+  vec3 basis = vFarbe * (1.0 + strich * 0.62);
+  #ifdef ART_LAUB
+    basis *= vec3(0.66, 0.74, 0.70);
+  #endif
+  #ifdef ART_STOFF
+    basis *= vec3(0.50, 0.50, 0.56);
+  #endif
+
+  float ndl = dot(N, uSonne);
+  #if defined(ART_LAUB) || defined(ART_STOFF)
+    float durch = max(0.0, dot(-V, normalize(uSonneHimmel + vec3(0., .3, 0.))));
+    ndl = mix(abs(ndl), 0.55, 0.35);
+  #endif
+  float licht = smoothstep(-0.12, 0.62, ndl + strich * 0.55);
+  #ifndef ART_STADT
+    vec3 sp = vWelt + N * 0.035;
+    float sch = schattenprobe(uSchattenFest, uSchattenFestM, sp, uSchattenPixel.x, 0.0012);
+    #ifndef ART_FIGUR
+      sch = min(sch, schattenprobe(uSchattenNah, uSchattenNahM, sp, uSchattenPixel.y, 0.0012));
+    #else
+      sch = mix(1.0, sch, 0.62);
+    #endif
+    licht *= sch;
+  #endif
+  #ifdef ART_STADT
+    // Die Stadt versinkt schon im Schatten, nur Giebel und Firste fangen noch Licht
+    licht *= mix(0.10, 0.62, smoothstep(-6.0, 9.0, vWelt.y)) * mix(1.0, 0.55, smoothstep(-30.0, 40.0, vWelt.x));
+  #endif
+  vec3 schattenton = mix(vec3(0.30, 0.17, 0.42), vec3(1.0), smoothstep(0.0, 0.95, ao));
+  float hoch = N.y * 0.5 + 0.5;
+  vec3 umgebung = mix(uBodenlicht, uHimmelslicht, hoch) * schattenton;
+  umgebung += vec3(0.8, 0.9, 1.6) * uBlitz * (0.25 + 0.5 * hoch) * ao;
+  vec3 c = basis * (uSonnenfarbe * licht * mix(0.55, 1.0, ao) + umgebung);
+  #if defined(ART_LAUB)
+    c += basis * uSonnenfarbe * vec3(0.9, 1.0, 0.35) * pow(durch, 2.0) * 0.40 * ao;
+  #endif
+  #if defined(ART_STOFF)
+    c += basis * uSonnenfarbe * pow(durch, 2.0) * 0.22;
+  #endif
+
+  #ifndef ART_STADT
+    // Warmer Schein aus dem Gewächshaus und von den Lichterketten
+    vec3 gh = vWelt - vec3(-4.2, 1.0, -2.3);
+    c += basis * vec3(1.9, 0.78, 0.20) * exp(-dot(gh, gh) * 0.22) * (0.4 + 0.6 * ao);
+    c += basis * vec3(0.55, 0.24, 0.07) * smoothstep(2.5, 6.0, vWelt.y) * smoothstep(4.0, 0.0, abs(vWelt.z + 1.4)) * ao;
+  #endif
+
+  // Heller Rand gegen den Hintergrund
+  float rand = 1.0 - max(dot(N, V), 0.0);
+  float zurSonne = smoothstep(-0.5, 0.7, dot(N, normalize(vec3(-0.75, 0.55, -0.35))));
+  #ifdef ART_FIGUR
+    c = c * 1.12 + basis * vec3(0.46, 0.38, 0.42);
+    float r = smoothstep(0.52, 0.86, rand + strich * 0.12);
+    c += (uRand * zurSonne * 0.95 + vec3(0.22, 0.42, 1.0) * (1.0 - zurSonne) * 0.75) * r * mix(0.35, 1.0, ao) * (0.30 + basis * 0.55);
+  #elif !defined(ART_STADT)
+    c += uRand * basis * zurSonne * pow(rand, 3.0) * 0.55 * ao;
+  #endif
+
+  #if !defined(ART_FIGUR) && !defined(ART_STADT)
+    // Alles hinter der Kampffläche tritt zurück, damit die Figuren vorn klar bleiben
+    float hinten = smoothstep(-1.0, -2.4, vWelt.z);
+    c = mix(c, c * vec3(0.50, 0.47, 0.72), hinten * (mat > 0.75 ? 0.0 : 1.0));
+  #endif
+
+  if (mat > 0.25 && mat < 0.75) {
+    vec3 H = normalize(uSonne + V);
+    float g = pow(max(dot(N, H), 0.0), 42.0);
+    c += uSonnenfarbe * g * 0.55;
+    c += mix(uDunstWarm, uHimmelslicht, hoch) * pow(rand, 2.5) * 0.35;
+  }
+  if (mat > 0.75) {
+    #ifdef ART_STADT
+      // Fenster gehen nach und nach an
+      float z = fract(vFenster + vDaten.x * 7.0 + vDaten.y * 3.0);
+      float an = smoothstep(0.0, 0.6, uZeit + 58.0 - z * 120.0);
+      c = mix(vec3(0.03, 0.05, 0.13) + uDunstWarm * 0.10, vFarbe * vec3(4.2, 2.3, 1.1) * (1.0 + 0.6 * z), an);
+    #else
+      float fl = 0.93 + 0.07 * sin(uZeit * 7.0 + vWelt.x * 9.0) * sin(uZeit * 3.1 + vWelt.x * 5.0);
+      #ifdef ART_FIGUR
+        c = vFarbe * 1.25;
+      #else
+        c = vFarbe * vec3(2.0, 1.05, 0.55) * fl * (0.8 + strich * 1.3) * mix(0.35, 1.0, ao) * (0.45 + 0.75 * exp(-pow((vWelt.x + 4.2) * 0.62, 2.0) - pow(vWelt.y - 1.2, 2.0) * 0.5 + (vWelt.y < 0.0 ? 1.4 : 0.0)));
+      #endif
+    #endif
+  }
+
+  // Dunst: warm zur Sonne hin, violett auf der anderen Seite, unten dichter
+  #ifndef ART_FIGUR
+    vec3 blick = -V;
+    float sonnenseite = pow(max(dot(blick, uSonneHimmel), 0.0), 13.0);
+    vec3 dunst = mix(uDunstKalt, uDunstWarm, clamp(sonnenseite * 0.95 + 0.06, 0.0, 1.0));
+    float weit = length(cameraPosition - vWelt);
+    float tiefe = 1.0 - exp(-max(-vWelt.z - 3.0, 0.0) * 0.0105);
+    float unten = smoothstep(-1.5, -15.0, vWelt.y);
+    float d = clamp(tiefe + unten * mix(0.80, 0.55, step(-6.0, vWelt.z)) * (1.0 - tiefe), 0.0, 0.97);
+    c = mix(c, dunst + vec3(0.3, 0.35, 0.8) * uBlitz * 0.5, d);
+  #endif
+  c = mix(c, vec3(4.0), uTreffer);
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+export function gemaelde(art: Art, schattenGuete: number, extra: Record<string, IUniform> = {}): ShaderMaterial {
+  const beidseitig = art === 'laub' || art === 'stoff' || art === 'vogel';
+  const m = new ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    uniforms: { ...gemeinsam, uTreffer: { value: 0 }, ...extra },
+    defines: {
+      [`ART_${art.toUpperCase()}`]: 1,
+      SCHATTEN: schattenGuete,
+      ...(beidseitig ? { BEIDSEITIG: 1 } : {}),
+    },
+    vertexColors: true,
+    side: beidseitig ? DoubleSide : FrontSide,
+  });
+  return m;
+}

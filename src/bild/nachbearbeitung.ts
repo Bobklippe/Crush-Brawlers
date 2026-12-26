@@ -1,0 +1,133 @@
+import {
+  HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3,
+  WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer,
+} from 'three';
+import { SONNE_HIMMEL } from './licht';
+import type { Guete } from './qualitaet';
+
+const V = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
+
+function pass(fragmentShader: string, uniforms: Record<string, IUniform>): ShaderMaterial {
+  return new ShaderMaterial({ vertexShader: V, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+}
+
+/** Leuchten, Sonnenstrahlen, Farbstimmung. Läuft in kleiner Auflösung, damit es auf dem Handy passt. */
+export class Nachbearbeitung {
+  private szene: WebGLRenderTarget | null = null;
+  private stufen: WebGLRenderTarget[] = [];
+  private strahl: WebGLRenderTarget | null = null;
+  private readonly kamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private readonly flaeche = new Mesh(new PlaneGeometry(2, 2));
+  private readonly buehne = new Scene();
+  private readonly sonne = new Vector3();
+
+  private readonly hell = pass(/* glsl */ `varying vec2 u; uniform sampler2D t; uniform vec2 px;
+    void main(){ vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.); vec3 s=min(texture2D(t,u+o*px).rgb,vec3(12.)); c+=s/(1.+max(s.r,max(s.g,s.b))*.25); }
+      c*=.25; float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.85,2.2,l); gl_FragColor=vec4(c,1.); }`,
+    { t: { value: null }, px: { value: new Vector2() } });
+  private readonly runter = pass(/* glsl */ `varying vec2 u; uniform sampler2D t; uniform vec2 px;
+    void main(){ vec3 c=texture2D(t,u).rgb*4.; c+=texture2D(t,u+px*vec2(1,1)).rgb+texture2D(t,u+px*vec2(-1,1)).rgb+texture2D(t,u+px*vec2(1,-1)).rgb+texture2D(t,u-px).rgb; gl_FragColor=vec4(c/8.,1.); }`,
+    { t: { value: null }, px: { value: new Vector2() } });
+  private readonly hoch = pass(/* glsl */ `varying vec2 u; uniform sampler2D t; uniform vec2 px; uniform float s;
+    void main(){ vec3 c=vec3(0.); c+=texture2D(t,u+px*vec2(1,1)).rgb+texture2D(t,u+px*vec2(-1,1)).rgb+texture2D(t,u+px*vec2(1,-1)).rgb+texture2D(t,u-px).rgb;
+      c=c*2.+texture2D(t,u+px*vec2(2,0)).rgb+texture2D(t,u-px*vec2(2,0)).rgb+texture2D(t,u+px*vec2(0,2)).rgb+texture2D(t,u-px*vec2(0,2)).rgb; gl_FragColor=vec4(c/12.*s,1.); }`,
+    { t: { value: null }, px: { value: new Vector2() }, s: { value: 0.8 } });
+  private readonly strahlen = pass(/* glsl */ `varying vec2 u; uniform sampler2D t; uniform vec2 ort; uniform float an;
+    void main(){ vec2 d=(ort-u)/22.; vec2 p=u+d*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); vec3 c=vec3(0.); float w=1.;
+      for(int i=0;i<20;i++){ c+=min(texture2D(t,p).rgb,vec3(2.5))*w; w*=.94; p+=d; } gl_FragColor=vec4(c*an/13.,1.); }`,
+    { t: { value: null }, ort: { value: new Vector2() }, an: { value: 0 } });
+  private readonly schluss;
+
+  constructor(private readonly r: WebGLRenderer) {
+    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel; uniform vec2 aus;
+      vec3 film(vec3 x){ x*=.80; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+      void main(){
+        vec3 c=texture2D(t,u).rgb;
+        c+=texture2D(g,u).rgb*.55;
+        if(mitStrahl>.5) c+=texture2D(s,u).rgb*vec3(1.,.72,.45)*.55;
+        // Randabdunklung ins Violette
+        vec2 q=(u-.5)*vec2(1.,.92); float v=smoothstep(.28,.80,length(q));
+        c=mix(c,c*vec3(.34,.27,.56),v*.9);
+        c*=1.-dunkel*.7;
+        c=film(c);
+        float l=dot(c,vec3(.25,.62,.13));
+        c=mix(vec3(l),c,1.10);
+        // Schatten kühl, Lichter warm
+        c+=vec3(-.012,-.004,.030)*(1.-smoothstep(0.,.45,l))+vec3(.022,.008,-.018)*smoothstep(.45,1.,l);
+        c=pow(max(c,0.),vec3(1./2.2));
+        c+=(fract(sin(dot(gl_FragCoord.xy+fract(zeit)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;
+        gl_FragColor=vec4(c,1.);
+      }`,
+      { t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, aus: { value: new Vector2() } });
+    this.buehne.add(this.flaeche);
+    this.flaeche.frustumCulled = false;
+  }
+
+  groesse(b: number, h: number, g: Guete): void {
+    this.weg();
+    const art = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false } as const;
+    this.szene = new WebGLRenderTarget(b, h, { ...art, depthBuffer: true, samples: g.kantenglaettung });
+    let x = Math.max(2, b >> 2), y = Math.max(2, h >> 2);
+    for (let i = 0; i < g.glanzStufen; i++) {
+      this.stufen.push(new WebGLRenderTarget(x, y, art));
+      x = Math.max(2, x >> 1);
+      y = Math.max(2, y >> 1);
+    }
+    if (g.strahlen) this.strahl = new WebGLRenderTarget(Math.max(2, b >> 3), Math.max(2, h >> 3), art);
+  }
+
+  private male(m: ShaderMaterial, ziel: WebGLRenderTarget | null, dazu = false): void {
+    this.flaeche.material = m;
+    m.blending = dazu ? 2 : 0;
+    m.transparent = dazu;
+    this.r.setRenderTarget(ziel);
+    this.r.render(this.buehne, this.kamera);
+  }
+
+  zeichne(welt: Scene, kamera: PerspectiveCamera, zeit: number, dunkel: number): void {
+    const s = this.szene;
+    if (!s) return;
+    const r = this.r;
+    r.setRenderTarget(s);
+    r.clear();
+    r.render(welt, kamera);
+    const [erste] = this.stufen;
+    if (!erste) return;
+    const setze = (m: ShaderMaterial, t: WebGLRenderTarget, f = 1) => {
+      m.uniforms.t!.value = t.texture;
+      (m.uniforms.px?.value as Vector2 | undefined)?.set(f / t.width, f / t.height);
+    };
+    setze(this.hell, s, 1);
+    this.male(this.hell, erste);
+    for (let i = 1; i < this.stufen.length; i++) {
+      setze(this.runter, this.stufen[i - 1]!);
+      this.male(this.runter, this.stufen[i]!);
+    }
+    if (this.strahl) {
+      this.sonne.copy(SONNE_HIMMEL).multiplyScalar(500).add(kamera.position).project(kamera);
+      const u = this.strahlen.uniforms;
+      (u.ort!.value as Vector2).set(this.sonne.x * 0.5 + 0.5, this.sonne.y * 0.5 + 0.5);
+      u.an!.value = Math.max(0, 1 - Math.max(0, Math.abs(this.sonne.x) - 0.9) * 1.2) * (this.sonne.z < 1 ? 1 : 0);
+      u.t!.value = (this.stufen[1] ?? erste).texture;
+      this.male(this.strahlen, this.strahl);
+    }
+    for (let i = this.stufen.length - 1; i > 0; i--) {
+      setze(this.hoch, this.stufen[i]!, 0.5);
+      this.male(this.hoch, this.stufen[i - 1]!, true);
+    }
+    const u = this.schluss.uniforms;
+    u.t!.value = s.texture;
+    u.g!.value = erste.texture;
+    u.s!.value = this.strahl?.texture ?? erste.texture;
+    u.mitStrahl!.value = this.strahl ? 1 : 0;
+    u.zeit!.value = zeit;
+    u.dunkel!.value = dunkel;
+    this.male(this.schluss, null);
+  }
+
+  private weg(): void {
+    [this.szene, this.strahl, ...this.stufen].forEach((t) => t?.dispose());
+    this.szene = this.strahl = null;
+    this.stufen = [];
+  }
+}
