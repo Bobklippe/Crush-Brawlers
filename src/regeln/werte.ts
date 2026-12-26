@@ -23,6 +23,7 @@ export interface FigurWerte {
   schwerkraft: number;
   fallTempo: number;
   schnellfallTempo: number;
+  /** Bestimmt, wie weit die Figur springt. */
   luftTempo: number;
   luftBeschleunigung: number;
   luftBremse: number;
@@ -42,8 +43,8 @@ export const FIGUREN = {
     schwerkraft: 15,
     fallTempo: 215,
     schnellfallTempo: 335,
-    luftTempo: 128,
-    luftBeschleunigung: 10,
+    luftTempo: 166,
+    luftBeschleunigung: 13,
     luftBremse: 2,
     halbeBreite: 340,
     hoehe: 1800,

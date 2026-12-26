@@ -60,8 +60,8 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0): Eingabe
   if (weit > abstand + 200) x = seite * (weit > 2400 ? 100 : 62);
   else if (unangreifbar && weit < abstand - 600) x = -seite * 62;
   // Nicht hinter jemandem her in die Tiefe springen
-  if (k.boden === 0 && ((k.x > haupt.rechts - 900 && x > 0) || (k.x < haupt.links + 900 && x < 0))) x = 0;
-  if (k.boden < 0 && ((k.x > haupt.rechts - 700 && x > 0) || (k.x < haupt.links + 700 && x < 0))) x = zurMitte * 100;
+  if (k.boden === 0 && ((k.x > haupt.rechts - 1200 && x > 0) || (k.x < haupt.links + 1200 && x < 0))) x = 0;
+  if (k.boden < 0 && ((k.x > haupt.rechts - 1500 && x > 0) || (k.x < haupt.links + 1500 && x < 0))) x = zurMitte * 100;
 
   if (k.boden >= 0 && dy > 1700 && weit < 3200 && ruhig < 70) tasten = frisch(Taste.Springen) || Taste.Springen;
   else if (k.boden < 0 && dy > 900 && k.vy < 40 && k.doppelsprungFrei > 0) tasten = frisch(Taste.Springen);

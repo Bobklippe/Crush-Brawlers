@@ -645,7 +645,7 @@ function bodenSteuerung(
       // Wer die Taste schon losgelassen hat, springt klein.
       springe(k, tasten & Taste.Springen ? w.sprungKraft : w.kleinerSprungKraft);
       k.vx = begrenze(k.vx, -w.luftTempo, w.luftTempo);
-      if (richtung !== 0) k.vx = begrenze(k.vx + richtung * 28, -w.luftTempo, w.luftTempo);
+      if (richtung !== 0) k.vx = begrenze(k.vx + richtung * ((w.luftTempo * 22 / 100) | 0), -w.luftTempo, w.luftTempo);
       ereignisse.push({ art: 'sprung', wer });
     }
     return;

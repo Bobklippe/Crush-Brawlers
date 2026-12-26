@@ -82,8 +82,9 @@ describe('Gleiche Eingaben, gleiches Ergebnis', () => {
 
   it('merkt sich ein festes Ergebnis, das auf jedem Gerät gleich sein muss', () => {
     const z = neuesSpiel(DACHGARTEN, 2026);
-    spiele(z, wildeEingaben(2026, 6000));
-    expect(pruefsumme(z)).toMatchInlineSnapshot(`1937334887`);
+    // Alle Schritte zählen: Der Endstand allein ist nach dem letzten verlorenen Leben immer gleich
+    const alle = spiele(z, wildeEingaben(2026, 6000)).reduce((h, p) => (Math.imul(h, 31) + p) | 0, 0);
+    expect(alle).toMatchInlineSnapshot(`1110529143`);
   });
 });
 
@@ -96,6 +97,19 @@ describe('Bewegung', () => {
     expect(gehen.kaempfer[0]!.lage).toBe(Lage.Gehen);
     expect(rennen.kaempfer[0]!.lage).toBe(Lage.Rennen);
     expect(rennen.kaempfer[0]!.x).toBeGreaterThan(gehen.kaempfer[0]!.x + 2000);
+  });
+
+  it('Tilda springt mit Anlauf gut acht Meter weit', () => {
+    const lang = { ...DACHGARTEN, plattformen: [{ links: -30000, rechts: 30000, oben: 0, durchlaessig: false }], grenze: { ...DACHGARTEN.grenze, links: -40000, rechts: 40000 } };
+    const z = neuesSpiel(lang, 1), k = z.kaempfer[0]!;
+    const schritt = (tasten: number) => rechneSchritt(z, [{ x: 100, y: 0, tasten }], lang, WERTE);
+    for (let i = 0; i < 90; i++) schritt(0);
+    let ab = k.x;
+    for (let i = 0; i < 10 && k.boden >= 0; i++) { ab = k.x; schritt(Taste.Springen); }
+    for (let i = 0; i < 100 && k.boden < 0; i++) schritt(i < 12 ? Taste.Springen : 0);
+    expect(k.boden).toBe(0);
+    expect(k.x - ab).toBeGreaterThan(7900);
+    expect(k.x - ab).toBeLessThan(8400);
   });
 
   const gipfel = (z: Zustand, e: Partial<Eingabe>, n: number) => {
