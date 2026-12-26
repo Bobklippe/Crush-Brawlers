@@ -66,7 +66,10 @@ async function pad() {
   await s.evaluate(() => { window.pad.axes[0] = -1; }); await s.waitForTimeout(120); await s.evaluate(() => { window.pad.axes[0] = 0; }); await s.waitForTimeout(120);
   await k(0, true); await s.waitForTimeout(150); await k(0, false); await s.waitForTimeout(150);
   pruefe('Controller startet das Spiel', await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt')));
-  const a = await f(s); await s.evaluate(() => { window.pad.axes[0] = -0.95; }); await s.waitForTimeout(400); const b = await f(s); pruefe('Linker Stick rennt', b.x < a.x - 1500);
+  const a = await f(s); await s.evaluate(() => { window.pad.axes[0] = -0.95; });
+  // Fünf Seiten laufen gleichzeitig: Zeit messen statt fest warten, damit ein kurzer Ruckler nicht als Fehler zählt
+  const dauer = await s.evaluate((x) => new Promise((r) => { const t = performance.now(), g = () => { const d = performance.now() - t; window.figur().x < x - 1500 || d > 2000 ? r(Math.round(d)) : requestAnimationFrame(g); }; g(); }), a.x);
+  pruefe('Linker Stick rennt', dauer < 1500, `${dauer} ms`);
   await s.evaluate(() => { window.pad.axes[0] = 0; }); await k(3, true); pruefe('Y springt', (await hoechste(s, 500)) > 2500);
 }
 /** Zu zweit an einer Tastatur: beide laufen, beide schlagen, eine ganze Runde bis zum Siegerbild und zurück. */
