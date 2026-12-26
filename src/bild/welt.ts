@@ -152,13 +152,16 @@ export class Welt {
   }
 
   /** Wo auf dem Bildschirm (0..1) ist die Stelle über dem Kopf? Null, wenn die Figur nicht zu sehen ist. */
-  ueberKopf(i: number): { x: number; y: number } | null {
+  ueberKopf(i: number): { x: number; y: number; breite: number } | null {
     const f = this.figuren[i];
     if (!f || !f.gruppe.visible || i >= this.aktiv) return null;
     const p = this.t.copy(f.mitte);
-    p.y += 1.25;
+    p.y += 1.1;
+    const weit = -p.clone().applyMatrix4(this.kamera.matrixWorldInverse).z;
     p.project(this.kamera);
-    return { x: p.x * 0.5 + 0.5, y: 0.5 - p.y * 0.5 };
+    // Schulterbreite in Anteilen der Bildbreite
+    const breite = 0.86 / (2 * weit * Math.tan(MathUtils.degToRad(this.kamera.fov / 2)) * this.kamera.aspect);
+    return { x: p.x * 0.5 + 0.5, y: 0.5 - p.y * 0.5, breite };
   }
   private readonly t = new Vector3();
 

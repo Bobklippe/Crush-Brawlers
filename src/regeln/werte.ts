@@ -14,6 +14,8 @@ import { TILDA_ANGRIFFE, type Angriff } from './angriffe';
 export interface FigurWerte {
   angriffe: readonly Angriff[];
   gewicht: number;
+  /** Ab so viel Prozent wirft sie jeder Wuchtschlag hinaus, auch aus der Mitte und mit Gegenlenken. Dann ist der Balken voll. */
+  rauswurfAb: number;
   /** 100 ist normal. */
   lauftempo: number;
   absprungDauer: number;
@@ -37,6 +39,7 @@ export const FIGUREN = {
   tilda: {
     angriffe: TILDA_ANGRIFFE,
     gewicht: 85,
+    rauswurfAb: 120,
     lauftempo: 120,
     absprungDauer: 3,
     sprungKraft: 336,

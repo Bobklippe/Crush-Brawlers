@@ -37,6 +37,7 @@ const deutsch = {
   mittel: 'Mittel',
   hoch: 'Hoch',
   ruhig: 'Weniger Rucken und Blitze',
+  balken: 'Sichtbarkeit der Schadensbalken',
   knopfGroesse: 'Größe der Tasten',
   knopfDeckkraft: 'Sichtbarkeit der Tasten',
   gespiegelt: 'Für Linkshänder spiegeln',

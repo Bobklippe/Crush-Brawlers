@@ -93,6 +93,8 @@ async function zweit() {
   await heran('ArrowLeft', 'ShiftRight');
   await s.keyboard.press('Comma', { delay: 50 }); await s.waitForTimeout(600); pruefe('Komma trifft Spieler 1', (await g(0)).prozent > 0);
   pruefe('Anzeige zeigt den Schaden', (await s.textContent('.tafel.t2 .zahl')) === `${(await g(1)).prozent}%`);
+  const balken = await s.evaluate(() => [...document.querySelectorAll('.schadensbalken')].map((b, i) => ({ soll: Math.min(100, window.figur(i).prozent / 1.2), ist: parseFloat(b.style.getPropertyValue('--voll')), an: b.style.opacity === '1', breite: b.offsetWidth })));
+  pruefe('Balken über beiden Köpfen passen zum Schaden', balken.length === 2 && balken.every((b) => b.an && b.breite >= 30 && Math.abs(b.soll - b.ist) < 0.2), balken.map((b) => `${b.ist}%`).join(' '));
   await s.waitForTimeout(300); await s.keyboard.down('KeyF'); await s.waitForTimeout(350); pruefe('Halten lädt den Wuchtschlag auf', (await g(0)).laedt === 1); await s.keyboard.up('KeyF');
   // Spieler 2 läuft dreimal in die Tiefe
   await s.keyboard.down('ArrowRight');

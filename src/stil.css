@@ -84,6 +84,15 @@ html, body {
 .tafel.aus { filter: grayscale(1); opacity: 0.6; }
 .marke { position: absolute; left: 0; top: 0; padding: 0 9px; border-radius: 8px; font-size: 16px; line-height: 23px; color: var(--papier); background: color-mix(in srgb, var(--f) 62%, var(--nacht)); white-space: nowrap; opacity: 0; will-change: transform; }
 .marke::after { content: ''; position: absolute; left: calc(50% - 6px); top: 100%; border: 6px solid transparent; border-top-color: color-mix(in srgb, var(--f) 62%, var(--nacht)); border-bottom: 0; }
+@property --voll { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --farbe { syntax: '<color>'; inherits: false; initial-value: #0d0; }
+/* Dunkel ist nur der leere Teil, sonst würden die Farben matschig */
+.schadensbalken {
+  position: absolute; left: 0; top: 0; height: 12px; border-radius: 6px; opacity: 0; will-change: transform; transition: --voll 0.18s ease-out, --farbe 0.18s;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--farbe) calc(var(--s, 0.75) * 100%), transparent) var(--voll), rgb(20 8 40 / var(--s, 0.75)) var(--voll));
+}
+/* Der Rand bleibt klarer als die Füllung, damit man die Länge auch vor Pflanzen erkennt */
+.schadensbalken::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgb(20 8 40 / var(--rand, 1)); }
 .ruf {
   position: absolute; inset: 0 0 18% 0; display: grid; place-content: center; pointer-events: none; opacity: 0;
   font: 400 min(25vh, 15vw)/1 'Bowlby One', Impact, sans-serif; color: var(--gold); paint-order: stroke fill; -webkit-text-stroke: 0.11em var(--nacht); filter: drop-shadow(0 0.05em 0 var(--rot));

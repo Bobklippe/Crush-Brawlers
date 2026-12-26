@@ -110,6 +110,7 @@ function zeigeStand(): void {
   if (!welt || !laeuft || modus === 'ueben') return;
   oberflaeche.stand(jetzt.kaempfer);
   const [a, b] = [welt.ueberKopf(0), welt.ueberKopf(1)];
+  [a, b].forEach((o, i) => oberflaeche.schadensbalken(i, jetzt.phase === Phase.Vorbei ? null : o, jetzt.kaempfer[i]?.prozent ?? 0, werte[i]!.rauswurfAb));
   // Stehen beide dicht zusammen, rücken die Namensschilder auseinander
   const eng = a && b ? 0.09 - Math.abs(a.x - b.x) : 0;
   if (a && b && eng > 0 && Math.abs(a.y - b.y) < 0.08) {

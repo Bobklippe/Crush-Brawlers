@@ -6,10 +6,12 @@ export interface Einstellungen {
   knopfGroesse: number;
   knopfDeckkraft: number;
   gespiegelt: boolean;
+  /** Sichtbarkeit der Schadensbalken über den Figuren, 0 blendet sie aus. */
+  balken: number;
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75 };
 
 function lade(): Einstellungen {
   try {
@@ -20,6 +22,7 @@ function lade(): Einstellungen {
       if (['auto', 'niedrig', 'mittel', 'hoch'].includes(String(r.qualitaet))) e.qualitaet = r.qualitaet as Einstellungen['qualitaet'];
       if (typeof r.ruhig === 'boolean') e.ruhig = r.ruhig;
       if (typeof r.gespiegelt === 'boolean') e.gespiegelt = r.gespiegelt;
+      if (typeof r.balken === 'number') e.balken = Math.min(1, Math.max(0, r.balken));
       if (typeof r.knopfGroesse === 'number') e.knopfGroesse = Math.min(1.5, Math.max(0.9, r.knopfGroesse));
       if (typeof r.knopfDeckkraft === 'number') e.knopfDeckkraft = Math.min(1, Math.max(0.2, r.knopfDeckkraft));
     }

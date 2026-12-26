@@ -13,7 +13,7 @@ export type Modus = 'computer' | 'zwei' | 'ueben';
 /** Werte für die Anzeige unten im Bild. */
 export interface Stand { prozent: number; leben: number }
 
-interface Tafel { el: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: HTMLElement; marke: HTMLElement; prozent: number; stand: number }
+interface Tafel { el: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: HTMLElement; marke: HTMLElement; balken: HTMLElement; prozent: number; stand: number }
 
 const HERZ = '<svg viewBox="0 0 32 32"><path d="M4 18L16 6l12 12h-4v8H8v-8z"/></svg>';
 
@@ -51,8 +51,9 @@ export class Oberflaeche {
       t.append(bild, name, zahl, leben);
       this.kampf.append(t);
       const marke = el('div', `marke t${i + 1}`);
-      this.kampf.append(marke);
-      return { el: t, zahl, leben, name, marke, prozent: -1, stand: -1 };
+      const balken = el('div', 'schadensbalken');
+      this.kampf.append(balken, marke);
+      return { el: t, zahl, leben, name, marke, balken, prozent: -1, stand: -1 };
     });
     this.ruf.setAttribute('aria-live', 'polite');
     const drehen = el('div', 'drehen');
@@ -150,11 +151,31 @@ export class Oberflaeche {
   }
 
   /** Namensschild über dem Kopf. Ort in Anteilen des Bildschirms. */
+  /** Schadensbalken über dem Kopf, so breit wie die Figur. `voll` ist die Prozentzahl, ab der sie hinausfliegt. */
+  schadensbalken(i: number, ort: { x: number; y: number; breite: number } | null, prozent: number, voll: number): void {
+    const t = this.tafeln[i];
+    if (!t) return;
+    const sicht = einstellungen.balken;
+    t.balken.style.opacity = ort && sicht > 0 ? '1' : '0';
+    if (!ort) return;
+    t.balken.style.setProperty('--s', String(sicht));
+    t.balken.style.setProperty('--rand', String(Math.min(1, sicht * 1.7)));
+    t.balken.style.width = `${Math.max(30, ort.breite * innerWidth).toFixed(1)}px`;
+    t.balken.style.transform = `translate(${(ort.x * innerWidth).toFixed(1)}px, ${(ort.y * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+    const a = Math.min(1, prozent / voll);
+    if (t.balken.dataset.a === String(a)) return;
+    t.balken.dataset.a = String(a);
+    t.balken.style.setProperty('--voll', `${(a * 100).toFixed(1)}%`);
+    // Saftig grün, genau in der Mitte gelb, am Ende knallrot
+    const h = a < 0.5 ? 120 - 132 * a : 54 - 108 * (a - 0.5);
+    t.balken.style.setProperty('--farbe', `hsl(${Math.round(h)} 100% 50%)`);
+  }
+
   marke(i: number, ort: { x: number; y: number } | null): void {
     const m = this.tafeln[i]?.marke;
     if (!m) return;
     m.style.opacity = ort ? '1' : '0';
-    if (ort) m.style.transform = `translate(${(ort.x * innerWidth).toFixed(1)}px, ${(ort.y * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+    if (ort) m.style.transform = `translate(${(ort.x * innerWidth).toFixed(1)}px, ${(ort.y * innerHeight).toFixed(1)}px) translate(-50%, -100%) translateY(-21px)`;
   }
 
   /** Große Schrift in der Bildmitte: 3, 2, 1, Los! */
@@ -224,13 +245,14 @@ export class Oberflaeche {
       zeile(s, h);
     };
     haken('ruhig', 'ruhig');
-    const regler = (s: TextSchluessel, k: 'knopfGroesse' | 'knopfDeckkraft', min: number, max: number) => {
+    const regler = (s: TextSchluessel, k: 'knopfGroesse' | 'knopfDeckkraft' | 'balken', min: number, max: number) => {
       const r = el('input');
       Object.assign(r, { type: 'range', min: String(min), max: String(max), step: '0.05' });
       r.value = String(einstellungen[k]);
       r.addEventListener('input', () => aendere({ [k]: Number(r.value) }));
       zeile(s, r);
     };
+    regler('balken', 'balken', 0, 1);
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);
     haken('gespiegelt', 'gespiegelt');
