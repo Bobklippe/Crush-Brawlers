@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SkinnedMesh, Vector3,
+  AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3,
   type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
 } from 'three';
 import { DACHGARTEN } from '../regeln/arena';
@@ -11,6 +11,7 @@ import { Form, type Teilchensystem } from './effekte';
 import { Klingenbogen } from './klingenbogen';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
+import { WEICH, Weiches } from './weich';
 
 const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden', 'haengen', 'hochziehen',
   'leicht', 'nach', 'seite', 'hoch', 'tief', 'lauf', 'lneutral', 'lvorn', 'lhinten', 'lhoch', 'ltief', 'wseite', 'whoch', 'wtief',
@@ -27,72 +28,6 @@ const AUSGEHOLT = 7;
 const GOLD = new Color(4.2, 2.1, 0.7);
 const SCHWEIF = new Color(1.0, 0.72, 0.62);
 
-interface Glied { knochen: Bone; ruhe: Quaternion; achse: Vector3; laenge: number; spitze: Vector3; davor: Vector3 }
-
-/** Nachschwingende Haare und Tücher: Jede Kette hängt am Körper und folgt Fahrtwind und Schwerkraft. */
-class Pendel {
-  private readonly glieder: Glied[] = [];
-  private neu = true;
-  /** Blickrichtung: Die leichte Brise weht Tücher immer nach hinten, damit sie sichtbar bleiben. */
-  vor = 1;
-  private readonly t = { p: new Vector3(), a: new Vector3(), b: new Vector3(), q: new Quaternion(), r: new Quaternion(), s: new Vector3() };
-
-  constructor(knochen: Bone[], private readonly steif: number, private readonly schwer: number, private readonly luft: number, private readonly ph: number) {
-    knochen.forEach((k, i) => {
-      const kind = knochen[i + 1];
-      const vor = knochen[i - 1];
-      const ende = kind ? kind.position.clone() : (vor ? k.position.clone().applyQuaternion(k.quaternion.clone().invert()) : new Vector3(0, 0.1, 0));
-      this.glieder.push({ knochen: k, ruhe: k.quaternion.clone(), achse: ende.clone().normalize(), laenge: ende.length(), spitze: new Vector3(), davor: new Vector3() });
-    });
-  }
-
-  schritt(dt: number, zeit: number, wind: number): void {
-    const t = this.t;
-    const h = Math.min(dt, 1 / 30);
-    for (const [i, g] of this.glieder.entries()) {
-      const eltern = g.knochen.parent!;
-      eltern.updateWorldMatrix(false, false);
-      eltern.matrixWorld.decompose(t.p, t.q, t.s);
-      const kopf = t.a.copy(g.knochen.position).applyMatrix4(eltern.matrixWorld);
-      const ruheWelt = t.r.copy(t.q).multiply(g.ruhe);
-      const l = g.laenge * t.s.y;
-      const ziel = t.b.copy(g.achse).applyQuaternion(ruheWelt).multiplyScalar(l).add(kopf);
-      if (this.neu || g.spitze.distanceToSquared(ziel) > 9) {
-        g.spitze.copy(ziel);
-        g.davor.copy(ziel);
-      }
-      if (h > 0) {
-        const alt = t.p.copy(g.spitze);
-        const br = Math.exp(-this.luft * h);
-        g.spitze.x += (g.spitze.x - g.davor.x) * br;
-        g.spitze.y += (g.spitze.y - g.davor.y) * br;
-        g.spitze.z += (g.spitze.z - g.davor.z) * br;
-        g.davor.copy(alt);
-        const fl = Math.sin(zeit * 6.1 + this.ph - i * 1.1) + 0.6 * Math.sin(zeit * 9.7 + this.ph * 2 - i * 1.6);
-        g.spitze.y -= this.schwer * h * h;
-        g.spitze.x += (-this.vor * wind * 16 + fl * wind * 9) * h * h;
-        g.spitze.y += (fl * wind * 10 + wind * 3) * h * h;
-        g.spitze.z += Math.cos(zeit * 4.3 + this.ph - i) * wind * 8 * h * h;
-        g.spitze.lerp(ziel, 1 - Math.exp(-this.steif * h * (i === 0 ? 2 : 1)));
-      }
-      const richtung = t.p.copy(g.spitze).sub(kopf);
-      const w = richtung.length();
-      if (w < 1e-5) richtung.copy(ziel).sub(kopf);
-      richtung.normalize();
-      g.spitze.copy(kopf).addScaledVector(richtung, l);
-      // Weltrichtung in die Drehung des Knochens umrechnen
-      richtung.applyQuaternion(t.q.invert());
-      const ruheRichtung = t.b.copy(g.achse).applyQuaternion(g.ruhe);
-      g.knochen.quaternion.setFromUnitVectors(ruheRichtung, richtung).multiply(g.ruhe);
-      g.knochen.updateMatrix();
-      g.knochen.updateWorldMatrix(false, false);
-    }
-    this.neu = false;
-  }
-
-  loslassen(): void { this.neu = true; }
-}
-
 export class TildaBild {
   readonly gruppe = new Group();
   /** Mitte des Körpers, für Kamera und Schatten. */
@@ -101,7 +36,8 @@ export class TildaBild {
   private readonly mixer: AnimationMixer;
   private readonly akt = {} as Record<Name, AnimationAction>;
   private readonly gewicht = {} as Record<Name, number>;
-  private readonly pendel: Pendel[];
+  private readonly weiches: Weiches;
+  private readonly wind = new Vector3();
   private readonly material: ShaderMaterial;
   private readonly fleck: Mesh;
   private gier = 1.12;
@@ -139,11 +75,7 @@ export class TildaBild {
       if (!k) throw new Error(`Knochen fehlt: ${x}`);
       return k;
     });
-    this.pendel = [
-      new Pendel(kette('zopf1', 'zopf2', 'zopf3'), 9, 10, 2.2, 0.4),
-      new Pendel(kette('schal_a1', 'schal_a2', 'schal_a3', 'schal_a4'), 1.1, 3.4, 2.4, 0),
-      new Pendel(kette('schal_b1', 'schal_b2', 'schal_b3', 'schal_b4'), 1.3, 4.2, 2.6, 1.9),
-    ];
+    this.weiches = new Weiches(knochen, WEICH.tilda);
     const k = (n: string) => kette(n)[0]!;
     this.waffe = {
       hammer: { aussen: [k('hammer'), 0.68], innen: [k('hammer'), 0.20] },
@@ -223,7 +155,7 @@ export class TildaBild {
         t.staub(x + k.blick * 0.4, y + KANTE.tiefe / 1000, 4, 0.5, -k.blick);
         break;
       case 'erscheinen':
-        this.pendel.forEach((p) => p.loslassen());
+        this.weiches.loslassen();
         t.neu({ x, y: 8.6, z: -0.1, form: Form.Saeule, dreh: 0, streck: 0.24, g0: 9, g1: 10, dauer: 0.95, glut: 1 }, this.farbe, 0.8);
         t.funken(x, 6.4, 22, GOLD, 5);
         this.bogen.leere();
@@ -385,8 +317,8 @@ export class TildaBild {
       this.mixer.update(0);
       this.gruppe.updateMatrixWorld(true);
     }
-    for (const p of this.pendel) p.vor = Math.sin(this.gier);
-    for (const p of this.pendel) p.schritt(dt, zeit, gemeinsam.uWind.value);
+    // Leichte Brise von links, der Fahrtwind kommt von selbst dazu
+    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)), 0, 0));
 
     // Schweif im Flug, je schneller, desto dichter
     const v = Math.hypot(vx, vy);

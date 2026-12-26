@@ -13,7 +13,7 @@ export function faerbeUm(figur: Object3D): void {
       for (let j = 1; j < 4; j++) if (gew.getComponent(i, j) > gew.getComponent(i, staerkster)) staerkster = j;
       const knochen = o.skeleton.bones[haut.getComponent(i, staerkster)]?.name ?? '';
       const rot = h.h < 0.016 || h.h > 0.93;
-      if (/^(kopf|zopf)/.test(knochen) && !rot && h.h < 0.09 && h.s > 0.6 && h.l < 0.6) c.setHSL(0.105 + h.h * 0.3, 0.72, Math.min(0.80, 0.22 + h.l * 1.05), SRGBColorSpace);
+      if (/^(kopf|zopf|pony|locke)/.test(knochen) && !rot && h.h < 0.09 && h.s > 0.6 && h.l < 0.6) c.setHSL(0.105 + h.h * 0.3, 0.72, Math.min(0.80, 0.22 + h.l * 1.05), SRGBColorSpace);
       else if (rot && h.s > 0.6 && !/^(kopf|mund|lid|braue)/.test(knochen)) c.setHSL(0.575, 0.88, h.l * 1.06, SRGBColorSpace);
       else if (h.h > 0.47 && h.h < 0.57 && h.s > 0.5) c.setHSL(0.95, 0.62, h.l * 1.12, SRGBColorSpace);
       else if (h.h > 0.57 && h.h < 0.68 && h.s > 0.35 && !/^(kopf|mund|lid|braue)/.test(knochen)) c.setHSL(0.07, 0.24, h.l * 1.05, SRGBColorSpace);

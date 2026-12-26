@@ -34,6 +34,9 @@ Texte im Spiel, Kommentare und Commits sind deutsch.
 - Blender läuft im Hintergrund als Python-Paket `bpy` in `.werkzeuge/` und kommt nicht ins Repository.
   Die Skripte in `blender/` gehören hinein, damit sich jedes Modell neu erzeugen lässt.
 - Figuren haben ein Skelett und eigene Bewegungen: Stehen, Gehen, Rennen, Springen, Fallen, Landen.
+- Alles Weiche bewegt sich physikalisch mit: Haare, Zöpfe, Tücher, Mäntel, Bänder. Es hängt im Stehen, weht beim
+  Laufen, schaukelt beim Drehen und steht beim Fallen nach oben. Dafür in Blender Knochenketten anlegen, in
+  `src/bild/weich.ts` unter `WEICH` beschreiben und mit `node werkzeuge/weich.mjs` prüfen. Gilt für jede neue Figur.
 - Export als GLB nach `public/modelle/`, höchstens etwa 15.000 Dreiecke pro Figur.
 - Jedes Modell von vorn, von der Seite und schräg rendern (`pruefbilder/`, nicht im Repository), ehrlich
   beurteilen, mindestens dreimal nachbessern und danach im laufenden Spiel prüfen.

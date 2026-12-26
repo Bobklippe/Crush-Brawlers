@@ -11,6 +11,7 @@ import tilda as T
 from tilda import HAUT, HAUT2, ROT, MESSING, DUNKEL, WEISS, KOPF, bez, glatt, gauss
 
 K = {"kopf": 1}
+GROB = False      # sparsame Fassung fürs Spiel: weniger Flächen, gleiche Formen
 MUND_Z = 1.490
 ROUGE = farbe("#e2583f")
 
@@ -83,8 +84,8 @@ def vorn(x, z, v, ab=0.0):
 
 
 def gesicht(F, v):
-    seg = 48
-    winkel = [8.75 * i for i in range(8)] + [70 + 4.2 * i for i in range(6)] + [95 + 1.42 * i for i in range(12)] + [112 + 2.9 * i for i in range(8)] + [135 + 7.4 * i for i in range(7)]
+    seg = 28 if GROB else 48
+    winkel = [0, 16, 32, 47, 59, 69, 78, 86, 93, 97.5, 101, 104, 107, 110, 114, 119, 124, 130, 138, 150, 166] if GROB else [8.75 * i for i in range(8)] + [70 + 4.2 * i for i in range(6)] + [95 + 1.42 * i for i in range(12)] + [112 + 2.9 * i for i in range(8)] + [135 + 7.4 * i for i in range(7)]
     rund = [-math.pi / 2 + math.copysign(math.pi * abs(s) ** 1.6, s) for s in (-1 + 2 * j / seg for j in range(seg))]
     R, C = [], []
     for w in winkel:
@@ -110,7 +111,7 @@ def gesicht(F, v):
     hoch = aussen.cross(blick); hoch = hoch if hoch.z > 0 else -hoch
     k = math.radians(v["schraeg"])
     quer, auf = aussen * math.cos(k) + hoch * math.sin(k), hoch * math.cos(k) - aussen * math.sin(k)
-    def kreis(w, seg=20):
+    def kreis(w, seg=14 if GROB else 20):
         a = math.radians(w)
         return [M + blick * math.cos(a) * r + (aussen * math.cos(t) + hoch * math.sin(t) * 1.10) * math.sin(a) * r for t in (2 * math.pi * j / seg for j in range(seg))]
     ir = farbe(v["iris"])
@@ -120,6 +121,7 @@ def gesicht(F, v):
     for dx, dz, g in ((-.0115, .0125, .0066), (.010, -.011, .0034)):
         F.kugel(M + (blick * (r + .0004) + aussen * dx + hoch * dz).normalized() * (r - .0006), (g, .0016, g), (1.6, 1.6, 1.6), 8, 5, LICHT, K)
     def lid(w0, w1, rad, farb, gew, dick=.006, spanne=86, n=11, stufe=5):
+        if GROB: n = 8 if stufe > 2 else 9
         """Schale vor dem Auge zwischen zwei Höhenwinkeln. An den Augenwinkeln läuft sie spitz zusammen."""
         ringe = []
         for i in range(stufe):
@@ -127,6 +129,7 @@ def gesicht(F, v):
             reihe = lambda q: [M + (blick * math.cos(b) * math.cos(h) + quer * math.sin(b) + auf * math.cos(b) * math.sin(h) * 1.10) * q
                                for b in (math.radians(-spanne + 2 * spanne * j / (n - 1)) for j in range(n))]
             ringe.append(reihe(rad) + reihe(rad - dick)[::-1])
+        if GROB and stufe > 3: ringe, farb = ringe[::2], farb[::2]
         F.ringe(ringe, farb, MATT, gew)
     L = {"lid.L": 1}
     # Feste Haut unter dem Lid, damit beim Blinzeln oben kein Spalt aufgeht
@@ -145,8 +148,8 @@ def gesicht(F, v):
     prof = [.62, .92, 1, 1, .92, .78, .6, .4, .12]
     F.schlauch(bahn, [(v["brd"] * q, .0036 * (.4 + .6 * q)) for q in prof], [misch(T.HAAR, T.HAAR2, .15 + .05 * i) for i in range(9)], 8, gewichte={"braue.L": 1}, quer=(0, 0, 1), eck=2.6)
     # ---- Ohr ----
-    F.kugel((.142, .014, 1.563), (.013, .026, .037), misch(HAUT, ROUGE, .16), 12, 8, gewichte=K)
-    F.kugel((.151, .009, 1.564), (.007, .015, .024), misch(HAUT2, ROUGE, .25), 10, 6, gewichte=K)
+    F.kugel((.142, .014, 1.563), (.013, .026, .037), misch(HAUT, ROUGE, .16), *((8, 5) if GROB else (12, 8)), gewichte=K)
+    F.kugel((.151, .009, 1.564), (.007, .015, .024), misch(HAUT2, ROUGE, .25), *((6, 4) if GROB else (10, 6)), gewichte=K)
     F.kugel((.152, .010, 1.521), .0075, MESSING, 8, 5, GLANZ, K)
     # ---- Sommersprossen ----
     rnd = random.Random(5)
@@ -156,7 +159,7 @@ def gesicht(F, v):
         F.kugel(vorn(x, z, v, -.0002), (g, .0007, g), misch(HAUT2, farbe("#a04a28"), .65), 6, 3, gewichte=K)
     F.spiegeln(v0, len(F.p))
     # ---- Mund ----
-    n = 13
+    n = 9 if GROB else 13
     def linie(u): return u * v["mund"], MUND_Z + v["laecheln"] * (abs(u) ** 1.8) * 1.3 + v["schief"] * u * abs(u) - .0012 * math.exp(-(u / .22) ** 2)
     lf = farbe(v["lippe"])
     for oben in (True, False):
@@ -187,8 +190,14 @@ class Frisur:
     def __init__(self, F, saat):
         self.F, self.r = F, random.Random(saat)
 
-    def straehne(self, p, breit, dick, n=7, gew=K, von=.25, bis=.85, streu=0.0, spitz=.30, quer=None, welle=0.0, ph=0.0):
+    def straehne(self, p, breit, dick, n=7, gew=K, von=.25, bis=.85, streu=0.0, spitz=.30, quer=None, welle=0.0, ph=0.0, kette=None):
         """Eine feine, flache Strähne: schmal am Ansatz, spitz am Ende."""
+        if GROB: n = min(n, 6)
+        if kette:             # erst fest am Kopf, dann immer freier
+            gew = []
+            for i in range(n):
+                a, b = glatt(.22, .55, i / (n - 1)), glatt(.5, .9, i / (n - 1))
+                gew.append({"kopf": 1 - a, kette + "1": a * (1 - b), kette + "2": a * b})
         bahn = bez(p, n)
         q = quer or (Vector(p[-1]) - Vector(p[0])).cross(bahn[n // 2] - KOPF)
         q = Vector(q).normalized()
@@ -196,7 +205,7 @@ class Frisur:
             bahn = [b + q * welle * math.sin(ph + 7.5 * i / (n - 1)) * i / (n - 1) for i, b in enumerate(bahn)]
         prof = [min(1, .45 + 2.2 * u) * min(1, (1 - u) / spitz) ** .8 for u in (i / (n - 1) for i in range(n))]
         prof[-1] = .05
-        self.F.schlauch(bahn, [(breit * k, dick * k) for k in prof], [haarton(von + (bis - von) * i / (n - 1), streu) for i in range(n)], 6, MATT, gew, quer=tuple(q), eck=1.5)
+        self.F.schlauch(bahn, [(breit * k, dick * k) for k in prof], [haarton(von + (bis - von) * i / (n - 1), streu) for i in range(n)], 4 if GROB else 6, MATT, gew, quer=tuple(q), eck=1.5)
 
     def faecher(self, a, b, n, breit, dick=.007, streuung=.006, **k):
         """n Strähnen zwischen zwei Leitkurven a und b, leicht durcheinander."""
@@ -210,6 +219,7 @@ class Frisur:
 
     def haube(self, wurzel, rand, n=72, m=9, hub=.018, rille=.0030, offen=False, von=.12, bis=.52, zacken=.0):
         """Gekämmte Haarfläche. Von jedem Punkt am Rand läuft eine feine Rille zur Wurzel (Zopfansatz oder Wirbel)."""
+        if GROB: n, m, rille = 56, 6, rille * 1.15
         W = Vector(wurzel).normalized()
         P = [Vector(q) - KOPF for q in rand]
         k = len(P)
@@ -270,8 +280,10 @@ def schweif(H, n, l=1.0, dick=.046, breit=.017, welle=0.0, hoch=.075, fall=.0):
 
 def deckhaar(H, s, x0=0.0, n=8, tief=0.0):
     """Lage zwischen Pony und Hinterkopf: fließt vom Scheitel über den Oberkopf zum Haarband."""
+    b = .0230 if GROB else .0170
+    n = 5 if GROB else n
     H.faecher([(x0 + .004 * s, -.100 + tief, 1.758 - tief * .5), (.098 * s, -.138 + tief, 1.784 - tief * .3), (.168 * s, -.040, 1.706), (.046 * s, .130, 1.698)],
-              [(x0 * .6 + .006 * s, -.030 + tief, 1.774 - tief * .4), (.040 * s, -.010, 1.822), (.060 * s, .080, 1.812), (.016 * s, .140, 1.738)], n, .0170, .008, .003, von=.24, bis=.50, spitz=.22)
+              [(x0 * .6 + .006 * s, -.030 + tief, 1.774 - tief * .4), (.040 * s, -.010, 1.822), (.060 * s, .080, 1.812), (.016 * s, .140, 1.738)], n, b, .008, .003, von=.24, bis=.50, spitz=.22)
 
 
 def band(F, farb=ROT, r=.036):
@@ -281,17 +293,17 @@ def band(F, farb=ROT, r=.036):
 def pony_b(H):
     """Voller Pony, über eine Seite gefegt."""
     H.faecher([(-.062, -.122, 1.722), (-.045, -.172, 1.742), (.030, -.190, 1.712), (.084, -.146, 1.636)],
-              [(-.045, -.075, 1.772), (.010, -.140, 1.848), (.142, -.148, 1.775), (.164, -.090, 1.600)], 14, .0150, .008, .010, von=.28, bis=1.0)
+              [(-.045, -.075, 1.772), (.010, -.140, 1.848), (.142, -.148, 1.775), (.164, -.090, 1.600)], 14, .0150, .008, .010, von=.28, bis=1.0, kette="pony_l")
     H.faecher([(-.062, -.120, 1.722), (-.078, -.164, 1.738), (-.112, -.152, 1.690), (-.120, -.118, 1.630)],
-              [(-.050, -.075, 1.768), (-.105, -.125, 1.808), (-.160, -.122, 1.720), (-.158, -.096, 1.560)], 6, .0130, .008, .008, von=.28, bis=1.0)
+              [(-.050, -.075, 1.768), (-.105, -.125, 1.808), (-.160, -.122, 1.720), (-.158, -.096, 1.560)], 6, .0130, .008, .008, von=.28, bis=1.0, kette="pony_r")
 
 
 def pony_c(H):
     """Glatter Pony mit tiefem Seitenscheitel."""
     H.faecher([(-.054, -.122, 1.722), (-.030, -.172, 1.740), (.050, -.184, 1.706), (.110, -.128, 1.640)],
-              [(-.040, -.085, 1.766), (.030, -.135, 1.826), (.146, -.136, 1.745), (.160, -.090, 1.600)], 11, .0125, .007, .004, von=.26, bis=.88)
+              [(-.040, -.085, 1.766), (.030, -.135, 1.826), (.146, -.136, 1.745), (.160, -.090, 1.600)], 11, .0125, .007, .004, von=.26, bis=.88, kette="pony_l")
     H.faecher([(-.056, -.120, 1.722), (-.074, -.158, 1.735), (-.116, -.142, 1.692), (-.142, -.112, 1.622)],
-              [(-.044, -.085, 1.764), (-.098, -.115, 1.800), (-.166, -.090, 1.700), (-.160, -.050, 1.610)], 7, .0120, .007, .004, von=.26, bis=.80)
+              [(-.044, -.085, 1.764), (-.098, -.115, 1.800), (-.166, -.090, 1.700), (-.160, -.050, 1.610)], 7, .0120, .007, .004, von=.26, bis=.80, kette="pony_r")
 
 
 def haar_a(F):
@@ -300,9 +312,9 @@ def haar_a(F):
     H.haube((0, .87, .70), rand_glatt(), 80, 9, .022)
     for s in (1, -1):
         H.faecher([(.004 * s, -.128, 1.730), (.010 * s, -.170, 1.752), (.062 * s, -.186, 1.700), (.100 * s, -.132, 1.628)],
-                  [(.002 * s, -.095, 1.762), (.050 * s, -.150, 1.812), (.142 * s, -.142, 1.735), (.158 * s, -.088, 1.585)], 11, .0125, von=.30, bis=.92)
+                  [(.002 * s, -.095, 1.762), (.050 * s, -.150, 1.812), (.142 * s, -.142, 1.735), (.158 * s, -.088, 1.585)], 11, .0125, von=.30, bis=.92, kette="pony_l" if s > 0 else "pony_r")
         H.faecher([(.118 * s, -.088, 1.665), (.158 * s, -.110, 1.640), (.152 * s, -.098, 1.560), (.137 * s, -.092, 1.480)],
-                  [(.128 * s, -.070, 1.650), (.168 * s, -.080, 1.620), (.164 * s, -.066, 1.540), (.146 * s, -.070, 1.455)], 3, .0085, .006, von=.3, bis=.95)
+                  [(.128 * s, -.070, 1.650), (.168 * s, -.080, 1.620), (.164 * s, -.066, 1.540), (.146 * s, -.070, 1.455)], 3, .0085, .006, von=.3, bis=.95, kette="locke" if s > 0 else None)
         deckhaar(H, s)
     band(F); schweif(H, 26)
 
@@ -314,7 +326,7 @@ def haar_b(F):
     pony_b(H)
     for s in (1, -1):
         H.faecher([(.120 * s, -.085, 1.650), (.164 * s, -.112, 1.625), (.160 * s, -.092, 1.545), (.150 * s, -.108, 1.470)],
-                  [(.132 * s, -.060, 1.620), (.176 * s, -.070, 1.590), (.166 * s, -.050, 1.520), (.166 * s, -.076, 1.440)], 3, .0095, .007, .008, von=.3, bis=1.0, welle=.006)
+                  [(.132 * s, -.060, 1.620), (.176 * s, -.070, 1.590), (.166 * s, -.050, 1.520), (.166 * s, -.076, 1.440)], 3, .0095, .007, .008, von=.3, bis=1.0, welle=.006, kette="locke" if s > 0 else None)
         deckhaar(H, s, -.045)
     # abstehende feine Haare am Oberkopf
     for x, y, h, b in ((.00, -.05, .016, .06), (.03, -.01, .012, .07), (-.04, -.02, .010, -.05)):
@@ -328,7 +340,7 @@ def haar_c(F, pony=pony_c, tief=0.0):
     H = Frisur(F, 31)
     H.haube((0, .92, .52), rand_glatt(1.724, .004), 88, 9, .019, .0026)
     pony(H)
-    H.faecher([(.124, -.086, 1.655), (.160, -.104, 1.620), (.150, -.092, 1.520), (.130, -.100, 1.430)], [(.130, -.074, 1.645), (.168, -.084, 1.600), (.160, -.070, 1.500), (.142, -.082, 1.415)], 3, .0080, .006, .004, von=.3, bis=.92)
+    H.faecher([(.124, -.086, 1.655), (.160, -.104, 1.620), (.150, -.092, 1.520), (.130, -.100, 1.430)], [(.130, -.074, 1.645), (.168, -.084, 1.600), (.160, -.070, 1.500), (.142, -.082, 1.415)], 3, .0080, .006, .004, von=.3, bis=.92, kette="locke")
     deckhaar(H, 1, -.042, 8, tief); deckhaar(H, -1, -.042, 7, tief)
     # Flechtwerk: Schlaufen wechseln links und rechts und werden zur Spitze kleiner
     leit = [Vector(q) for q in ((0, .150, 1.690), (0, .205, 1.722), (0, .270, 1.728), (0, .340, 1.700), (0, .400, 1.650), (0, .452, 1.585), (0, .492, 1.515))]
@@ -341,13 +353,14 @@ def haar_c(F, pony=pony_c, tief=0.0):
         s = 1 if i % 2 else -1
         hoch = Vector((1, 0, 0)).cross(r).normalized()
         gw = ZG[min(int(t), 6)]
-        for o in (-1, 0, 1):          # jede Schlaufe besteht aus drei feinen Strängen
+        for o in ((-.7, .7) if GROB else (-1, 0, 1)):          # jede Schlaufe besteht aus feinen Strängen
             v = hoch * o * g * .26
             p = [q + Vector((s * g * .95, 0, 0)) - r * g * .8 + v * .6, q + Vector((s * g * 1.15, 0, 0)) + r * g * .2 + v, q + Vector((s * g * .2, 0, 0)) + r * g * 1.0 + v * 1.1, q - Vector((s * g * .55, 0, 0)) + r * g * 1.5 + v * .4]
-            H.F.schlauch(bez(p, 6), [(g * .34 * k, g * .62 * k) for k in (.35, .9, 1.05, .95, .6, .1)], [haarton(.30 + .45 * x + .10 * o, H.r.uniform(-.05, .05)) for x in (0, .4, .8, .9, .5, .2)], 6, MATT, gw, quer=tuple(r), eck=1.8)
+            prof = ((.35, 0), (1.0, .5), (1.05, .9), (.7, .6), (.1, .2)) if GROB else ((.35, 0), (.9, .4), (1.05, .8), (.95, .9), (.6, .5), (.1, .2))
+            H.F.schlauch(bez(p, len(prof)), [(g * (.48 if GROB else .34) * k, g * .62 * k) for k, _ in prof], [haarton(.30 + .45 * x + .10 * o, H.r.uniform(-.05, .05)) for _, x in prof], 4 if GROB else 6, MATT, gw, quer=tuple(r), eck=1.8)
     band(F, r=.036)
     F.schlauch([(0, .486, 1.530), (0, .500, 1.500)], [.021, .020], ROT, 10, gewichte={"zopf3": 1})
-    for i in range(8):
+    for i in range(5 if GROB else 8):
         w = i * 2.4
         d = Vector((math.cos(w), math.sin(w) * .6, 0)) * .024
         H.straehne([Vector((0, .497, 1.508)), Vector((0, .512, 1.470)) + d, Vector((0, .520, 1.435)) + d * 1.1, Vector((0, .530, 1.385)) + d * .4], .010, .007, 5, {"zopf3": 1}, .4, 1.0, H.r.uniform(-.1, .1), .5, quer=(math.sin(w) + .3, .2, 0))
@@ -366,9 +379,9 @@ def haar_d(F):
                   [(.006 * s, .110, 1.745), (.050 * s, .200, 1.755), (.100 * s, .205, 1.590), (.070 * s, .146, 1.445)], 10, .0180, .008, .005, von=.2, bis=.80)
     # Pony
     H.faecher([(-.034, -.128, 1.732), (-.015, -.174, 1.752), (.044, -.192, 1.712), (.084, -.146, 1.640)],
-              [(-.032, -.080, 1.770), (.030, -.140, 1.835), (.140, -.150, 1.755), (.154, -.106, 1.590)], 12, .0140, .007, .005, von=.28, bis=.95)
+              [(-.032, -.080, 1.770), (.030, -.140, 1.835), (.140, -.150, 1.755), (.154, -.106, 1.590)], 12, .0140, .007, .005, von=.28, bis=.95, kette="pony_l")
     H.faecher([(-.036, -.128, 1.732), (-.052, -.170, 1.750), (-.098, -.164, 1.712), (-.110, -.128, 1.638)],
-              [(-.034, -.085, 1.768), (-.085, -.135, 1.815), (-.150, -.140, 1.735), (-.152, -.120, 1.590)], 8, .0130, .007, .005, von=.28, bis=.95)
+              [(-.034, -.085, 1.768), (-.085, -.135, 1.815), (-.150, -.140, 1.735), (-.152, -.120, 1.590)], 8, .0130, .007, .005, von=.28, bis=.95, kette="pony_r")
     band(F, r=.027); schweif(H, 13, .60, .036, .0135, .004, .060, -.050)
 
 
@@ -414,8 +427,6 @@ def export():
         for b in GESICHTER:
             a = len(F.p); gesicht(F, GESICHTER[b]); m = len(F.p); FRISUREN[b](F)
             ort[b] = ((a, m), (m, len(F.p)))
-    for s, x in (("L", 1), ("R", -1)):       # Lider drehen sich genau um die Augenmitte
-        T.GELENKE[f"lid.{s}"] = ((x * .0565, -.095, 1.584), (x * .0565, -.17, 1.584), "kopf")
     F = T.bauen(dazu)
     ort = {"0": (F.marken["gesicht"], F.marken["haare"]), **ort}
     kopf = sorted(q for p in ort.values() for q in p)

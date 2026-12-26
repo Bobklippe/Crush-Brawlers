@@ -9,7 +9,7 @@ type Seite = 'alle' | 'mischen' | (string & {});
 const MERK = `diashow:${S.titel}`;
 const schau = document.querySelector<HTMLElement>('#schau')!;
 const bild = document.querySelector<HTMLCanvasElement>('#bild')!;
-const kurz = (b: string) => (b === JETZT ? 'Jetzt' : b);
+const kurz = (b: string) => (b === JETZT ? 'Alt' : b);
 const NAMEN: Record<Bewegung, string> = { stehen: 'Stehen', rennen: 'Rennen', sieg: 'Jubeln' };
 const seiten: Seite[] = ['alle', ...S.varianten.map((v) => v.buchstabe), 'mischen'];
 
@@ -56,7 +56,7 @@ haltAktuell(() => !dialog.open);
 function satz(): string {
   const [erster] = S.teile;
   const b = mix[erster!.netz]!;
-  if (S.teile.every((t) => mix[t.netz] === b)) return b === JETZT ? 'wie jetzt im Spiel' : `${b} (${S.varianten.find((v) => v.buchstabe === b)!.name})`;
+  if (S.teile.every((t) => mix[t.netz] === b)) return b === JETZT ? 'erster Entwurf' : `${b} (${S.varianten.find((v) => v.buchstabe === b)!.name})`;
   return S.teile.map((t) => `${t.name} ${kurz(mix[t.netz]!)}`).join(', ');
 }
 const antwort = () => `${S.titel}: ${satz()}${wunsch.value.trim() ? `\nMöglichkeit X: ${wunsch.value.trim()}` : ''}`;
@@ -96,7 +96,7 @@ function male(): void {
   schau.dataset.art = seite === 'alle' || seite === 'mischen' ? seite : 'einzeln';
   const v = S.varianten.find((x) => x.buchstabe === seite);
   if (v) {
-    karte.innerHTML = `${v.buchstabe === JETZT ? '' : `<strong>${v.buchstabe}</strong>`}<div><h2>${v.name}</h2><p>${v.text}</p></div><button class="haupt" data-tu="nehmen">${v.buchstabe === JETZT ? 'So lassen' : `${v.buchstabe} nehmen`}</button>`;
+    karte.innerHTML = `${v.buchstabe === JETZT ? '' : `<strong>${v.buchstabe}</strong>`}<div><h2>${v.name}</h2><p>${v.text}</p></div><button class="haupt" data-tu="nehmen">${v.buchstabe === JETZT ? 'Den alten nehmen' : `${v.buchstabe} nehmen`}</button>`;
   } else if (seite === 'mischen') {
     karte.innerHTML = `<div class="reihen">${S.teile.map((t) => `<div class="reihe" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
       `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('')}</div><button class="haupt" data-tu="fertig">Mischung nehmen</button>`;

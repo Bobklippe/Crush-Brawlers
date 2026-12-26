@@ -1,6 +1,6 @@
 import {
   AnimationMixer, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
-  type AnimationAction, type AnimationClip, type Object3D,
+  type AnimationAction, type AnimationClip, type Bone, type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -11,6 +11,7 @@ import { gemaelde } from '../bild/material';
 import { Nachbearbeitung } from '../bild/nachbearbeitung';
 import { pinselstruktur } from '../bild/pinsel';
 import { GUETE, schaetze } from '../bild/qualitaet';
+import { WEICH, Weiches } from '../bild/weich';
 
 export type Wahl = Record<string, string>;
 /** Rechteck in CSS-Pixeln, von oben links gemessen. */
@@ -18,7 +19,7 @@ export interface Feld { x: number; y: number; b: number; h: number; /** So viel 
 export const BEWEGUNGEN = ['stehen', 'rennen', 'sieg'] as const;
 export type Bewegung = (typeof BEWEGUNGEN)[number];
 
-interface Figur { gruppe: Group; mixer: AnimationMixer; akt: Map<string, AnimationAction>; kamera: PerspectiveCamera; netze: Object3D[]; feld: Feld }
+interface Figur { gruppe: Group; weiches: Weiches; mixer: AnimationMixer; akt: Map<string, AnimationAction>; kamera: PerspectiveCamera; netze: Object3D[]; feld: Feld }
 
 const ABSTAND = 40;
 const ABENDLICHT = { uSonnenfarbe: new Color(2.55, 1.16, 0.42), uHimmelslicht: new Color(0.115, 0.19, 0.55), uBodenlicht: new Color(0.2, 0.075, 0.15) };
@@ -39,6 +40,7 @@ export class Buehne {
   private bewegung: Bewegung = 'stehen';
   private sichtbar = 0;
   private zeit = 0;
+  private readonly wind = new Vector3();
   private naehe = 1;
   /** Drehung und Kopfnähe (1 = nur der Kopf, 0 = ganze Figur). */
   winkel = 0.45;
@@ -81,6 +83,9 @@ export class Buehne {
     gruppe.position.x = i * ABSTAND;
     gruppe.add(innen);
     this.szene.add(gruppe);
+    const knochen = new Map<string, Bone>();
+    innen.traverse((o) => { if ((o as Bone).isBone) knochen.set(o.name, o as Bone); });
+    const weiches = new Weiches(knochen, WEICH.tilda);
     const mixer = new AnimationMixer(innen);
     const akt = new Map(this.clips.map((c) => [c.name, mixer.clipAction(c)]));
     akt.get(this.bewegung)?.play();
@@ -88,7 +93,7 @@ export class Buehne {
     innen.traverse((o) => { if (o instanceof SkinnedMesh) netze.push(o); });
     const kamera = new PerspectiveCamera(16, 1, 0.5, 200);
     kamera.viewport = new Vector4();
-    const f = { gruppe, mixer, akt, kamera, netze, feld: { x: 0, y: 0, b: 1, h: 1 } };
+    const f = { gruppe, weiches, mixer, akt, kamera, netze, feld: { x: 0, y: 0, b: 1, h: 1 } };
     this.alle.push(f);
     return f;
   }
@@ -150,6 +155,10 @@ export class Buehne {
     for (const f of this.alle.slice(0, this.sichtbar)) {
       f.mixer.update(dt);
       f.gruppe.rotation.y = this.winkel;
+      f.gruppe.updateMatrixWorld(true);
+      // Beim Rennen auf der Stelle kommt der Fahrtwind von vorn
+      const fahrt = this.bewegung === 'rennen' ? 7 : 0;
+      f.weiches.schritt(dt, this.zeit, this.wind.set(-Math.sin(this.winkel) * fahrt + 0.4, 0, -Math.cos(this.winkel) * fahrt));
       const k = f.kamera;
       const hoch = 2.5 + (0.92 - 2.5) * t;      // sichtbare Höhe in Metern
       const breit = 1.5 + (0.80 - 1.5) * t;

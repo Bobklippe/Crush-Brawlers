@@ -1,0 +1,188 @@
+import { Matrix4, MathUtils, Quaternion, Vector3, type Bone, type Object3D } from 'three';
+
+/**
+ * Alles Weiche an einer Figur: Haare, Zöpfe, Tücher, Bänder, Mantelzipfel.
+ * Jede Kette aus Knochen hängt mit einem Ende fest und bekommt sonst nur Schwerkraft, Fahrtwind und Trägheit.
+ * Dadurch hängt sie im Stehen herunter, weht beim Laufen nach hinten, schlägt beim Drehen aus
+ * und steht beim Fallen nach oben, ohne dass man dafür eigene Bewegungen bauen muss.
+ *
+ * Neue Figur: in Blender Ketten `name1`, `name2` … anlegen und hier in `WEICH` beschreiben.
+ */
+export interface WeichesTeil {
+  kette: readonly string[];
+  /** Schwerkraft in m/s². Bei Teilen, die schon hängend modelliert sind, klein. */
+  schwer: number;
+  /** Wie stark die Luft mitnimmt. Leichter Stoff viel, dicker Zopf wenig. */
+  luft: number;
+  /** Innere Reibung: bremst das Schwingen gegenüber dem Körper. */
+  reibung: number;
+  /** Federkraft zurück in die modellierte Form, je Glied. */
+  feder: readonly number[];
+  /** Größter Knick je Glied, in Grad. */
+  knick: number;
+  /** Flattern im Wind, 0 bis 1. */
+  flattern: number;
+  /** Halbe Dicke in Metern, damit nichts in den Körper sinkt. */
+  dick: number;
+}
+/** Kugeln am Körper, an denen Weiches abgleitet. Ort im Modell in Ruhehaltung (x, y hoch, z vorn). */
+export interface Koerperkugel { knochen: string; ort: readonly [number, number, number]; r: number }
+export interface WeicheFigur { teile: readonly WeichesTeil[]; koerper: readonly Koerperkugel[] }
+
+const schal = (s: string, schwer: number): WeichesTeil =>
+  ({ kette: [1, 2, 3, 4].map((i) => `schal_${s}${i}`), schwer, luft: 4.2, reibung: 3, feder: [26, 5, 2, 1], knick: 72, flattern: 1, dick: 0.03 });
+const pony = (s: string): WeichesTeil =>
+  ({ kette: [`pony_${s}1`, `pony_${s}2`], schwer: 2.5, luft: 3, reibung: 9, feder: [520, 210], knick: 48, flattern: 0.35, dick: 0 });
+
+export const WEICH = {
+  tilda: {
+    teile: [
+      { kette: ['zopf1', 'zopf2', 'zopf3', 'zopf4', 'zopf5'], schwer: 15, luft: 2.1, reibung: 5, feder: [120, 26, 8, 4, 3], knick: 62, flattern: 0.15, dick: 0.04 },
+      pony('l'), pony('r'),
+      { kette: ['locke1', 'locke2'], schwer: 4, luft: 3.4, reibung: 6, feder: [220, 60], knick: 60, flattern: 0.5, dick: 0 },
+      schal('a', 13), schal('b', 14.5),
+    ],
+    koerper: [
+      { knochen: 'kopf', ort: [0, 1.617, 0.005], r: 0.195 },
+      { knochen: 'hals', ort: [0, 1.41, -0.01], r: 0.11 },
+      { knochen: 'brust', ort: [0, 1.24, 0], r: 0.165 },
+      { knochen: 'bauch', ort: [0, 1.07, 0], r: 0.155 },
+      { knochen: 'huefte', ort: [0, 0.9, 0], r: 0.17 },
+    ],
+  },
+} satisfies Record<string, WeicheFigur>;
+
+interface Glied { knochen: Bone; ruhe: Quaternion; laenge: number; p: Vector3; v: Vector3; q: Quaternion }
+interface Kette { teil: WeichesTeil; eltern: Object3D; glieder: Glied[]; ort: Vector3; ortAlt: Vector3; dreh: Quaternion; drehAlt: Quaternion; mass: number; ph: number }
+interface Kugel { knochen: Bone; lokal: Vector3; r: number; ort: Vector3; alt: Vector3 }
+
+const TAKT = 1 / 120;
+const HOCH = new Vector3(0, 1, 0);
+
+export class Weiches {
+  private readonly ketten: Kette[] = [];
+  private readonly kugeln: Kugel[] = [];
+  private neu = true;
+  private readonly t = { a: new Vector3(), b: new Vector3(), c: new Vector3(), s: new Vector3(), m: new Matrix4(), q: new Quaternion(), r: new Quaternion(), d: new Quaternion() };
+
+  /** `knochen` in Ruhehaltung übergeben, also bevor eine Bewegung läuft. */
+  constructor(knochen: ReadonlyMap<string, Bone>, figur: WeicheFigur) {
+    const k = (n: string) => {
+      const b = knochen.get(n);
+      if (!b) throw new Error(`Knochen fehlt: ${n}`);
+      return b;
+    };
+    figur.teile.forEach((teil, nr) => {
+      const kn = teil.kette.map(k);
+      const glieder = kn.map((b, i): Glied => ({
+        knochen: b, ruhe: b.quaternion.clone(), laenge: (kn[i + 1] ?? b).position.length(), p: new Vector3(), v: new Vector3(), q: new Quaternion(),
+      }));
+      this.ketten.push({ teil, eltern: kn[0]!.parent!, glieder, ort: new Vector3(), ortAlt: new Vector3(), dreh: new Quaternion(), drehAlt: new Quaternion(), mass: 1, ph: nr * 1.7 });
+    });
+    // Modellraum: alles oberhalb des Skeletts zählt nicht mit
+    let wurzel: Object3D = k(figur.koerper[0]!.knochen);
+    while ((wurzel.parent as Bone | null)?.isBone) wurzel = wurzel.parent!;
+    const oben = wurzel.parent!;
+    oben.updateWorldMatrix(true, true);
+    const zurueck = new Matrix4().copy(oben.matrixWorld);
+    for (const { knochen: n, ort, r } of figur.koerper) {
+      const b = k(n);
+      const lokal = new Vector3(...ort).applyMatrix4(zurueck).applyMatrix4(new Matrix4().copy(b.matrixWorld).invert());
+      this.kugeln.push({ knochen: b, lokal, r, ort: new Vector3(), alt: new Vector3() });
+    }
+  }
+
+  /** Nach einem Ortswechsel neu anfangen, statt quer durchs Bild zu peitschen. */
+  loslassen(): void { this.neu = true; }
+
+  /** Nach der Bewegung des Körpers aufrufen, wenn alle Weltmatrizen stimmen. `wind` in m/s. */
+  schritt(dt: number, zeit: number, wind: Vector3): void {
+    const { a, b, c, s, q, r, d } = this.t;
+    for (const g of this.kugeln) {
+      g.alt.copy(g.ort);
+      g.ort.copy(g.lokal).applyMatrix4(g.knochen.matrixWorld);
+    }
+    for (const k of this.ketten) {
+      k.ortAlt.copy(k.ort);
+      k.drehAlt.copy(k.dreh);
+      k.eltern.matrixWorld.decompose(a, k.dreh, s);
+      k.mass = s.y;
+      k.ort.copy(k.glieder[0]!.knochen.position).applyMatrix4(k.eltern.matrixWorld);
+      if (k.ort.distanceToSquared(k.ortAlt) > 9) this.neu = true;
+    }
+    const neu = this.neu;
+    this.neu = false;
+    if (neu) for (const g of this.kugeln) g.alt.copy(g.ort);
+    // Nach einem Neustart kurz vorausrechnen, damit alles schon hängt
+    const zeitraum = neu ? 0.6 : Math.min(dt, 1 / 15);
+    const n = Math.max(1, Math.ceil(zeitraum / TAKT - 0.01)), h = zeitraum / n;
+    for (const k of this.ketten) {
+      const { teil, glieder, mass } = k;
+      if (neu) {
+        k.ortAlt.copy(k.ort);
+        k.drehAlt.copy(k.dreh);
+      }
+      const reib = teil.reibung, takt = h > 0 ? 1 / (h * n) : 0;
+      const kx = (k.ort.x - k.ortAlt.x) * takt, ky = (k.ort.y - k.ortAlt.y) * takt, kz = (k.ort.z - k.ortAlt.z) * takt;
+      const knick = MathUtils.degToRad(teil.knick);
+      for (let j = 1; j <= (h > 0 ? n : 0); j++) {
+        const u = j / n;
+        a.lerpVectors(k.ortAlt, k.ort, u);         // Anfang des Glieds
+        q.slerpQuaternions(k.drehAlt, k.dreh, u);  // Drehung des Elternknochens
+        for (let i = 0; i < glieder.length; i++) {
+          const g = glieder[i]!, l = g.laenge * mass;
+          q.multiply(g.ruhe);
+          const form = b.copy(HOCH).applyQuaternion(q);
+          if (neu && j === 1) {
+            g.p.copy(a).addScaledVector(form, l);
+            g.v.set(0, 0, 0);
+          }
+          // Kräfte: Schwerkraft, Luft gegen die eigene Geschwindigkeit, Feder zur Form
+          const f = teil.flattern, w = zeit - (n - j) * h;
+          const stoss = Math.sin(w * 7.3 + k.ph - i * 1.2) + 0.6 * Math.sin(w * 11.9 + k.ph * 2 - i * 1.9);
+          const fahrt = Math.min(1, 0.12 + g.v.length() * 0.10) * f * 9;
+          const luft = teil.luft * (1 + i * 0.12), feder = teil.feder[i] ?? 0;
+          c.copy(a).addScaledVector(form, l).sub(g.p).multiplyScalar(feder);
+          c.x += (wind.x - g.v.x) * luft + (kx - g.v.x) * reib + stoss * fahrt * 0.35;
+          c.y += (wind.y - g.v.y) * luft + (ky - g.v.y) * reib - teil.schwer + stoss * fahrt * 0.6;
+          c.z += (wind.z - g.v.z) * luft + (kz - g.v.z) * reib + Math.cos(w * 5.7 + k.ph - i) * fahrt * 0.6;
+          s.copy(g.p);
+          g.v.addScaledVector(c, h);
+          g.p.addScaledVector(g.v, h);
+          // Länge halten, nicht in den Körper, nicht zu stark knicken
+          if (teil.dick > 0) {
+            for (const o of this.kugeln) {
+              c.lerpVectors(o.alt, o.ort, u);
+              const weg = c.distanceTo(g.p), soll = (o.r + teil.dick) * mass;
+              if (weg < soll && weg > 1e-5) g.p.sub(c).multiplyScalar(soll / weg).add(c);
+            }
+          }
+          c.copy(g.p).sub(a);
+          if (c.lengthSq() < 1e-10) c.copy(form);
+          c.normalize();
+          const winkel = form.angleTo(c);
+          d.setFromUnitVectors(form, c);
+          if (winkel > knick) {
+            r.identity().slerp(d, knick / winkel);
+            d.copy(r);
+            c.copy(form).applyQuaternion(d);
+          }
+          g.p.copy(a).addScaledVector(c, l);
+          g.v.copy(g.p).sub(s).divideScalar(h);
+          if (g.v.lengthSq() > 1600) g.v.setLength(40);
+          q.premultiply(d);
+          g.q.copy(q);
+          a.copy(g.p);
+        }
+      }
+      // In Knochendrehungen umrechnen
+      q.copy(k.dreh);
+      for (const g of glieder) {
+        g.knochen.quaternion.copy(q.invert()).multiply(g.q);
+        g.knochen.updateMatrix();
+        g.knochen.updateWorldMatrix(false, false);
+        q.copy(g.q);
+      }
+    }
+  }
+}

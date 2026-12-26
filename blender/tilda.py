@@ -20,16 +20,25 @@ GELENKE = {  # Kopf, Ende, Eltern
     "brust": ((0, 0, 1.13), (0, 0, 1.34), "bauch"),
     "hals": ((0, .005, 1.34), (0, 0, 1.43), "brust"),
     "kopf": ((0, 0, 1.43), (0, 0, 1.80), "hals"),
-    "zopf1": ((0, .13, 1.72), (0, .27, 1.74), "kopf"),
-    "zopf2": ((0, .27, 1.74), (0, .40, 1.66), "zopf1"),
-    "zopf3": ((0, .40, 1.66), (0, .50, 1.52), "zopf2"),
+    # Weiches: hängt an Ketten aus Knochen und schwingt im Spiel nach (src/bild/weich.ts)
+    "zopf1": ((0, .160, 1.712), (0, .255, 1.728), "kopf"),
+    "zopf2": ((0, .255, 1.728), (0, .340, 1.700), "zopf1"),
+    "zopf3": ((0, .340, 1.700), (0, .412, 1.638), "zopf2"),
+    "zopf4": ((0, .412, 1.638), (0, .468, 1.560), "zopf3"),
+    "zopf5": ((0, .468, 1.560), (0, .520, 1.440), "zopf4"),
+    "pony_l1": ((.050, -.150, 1.775), (.112, -.160, 1.710), "kopf"),
+    "pony_l2": ((.112, -.160, 1.710), (.128, -.118, 1.615), "pony_l1"),
+    "pony_r1": ((-.085, -.135, 1.770), (-.130, -.142, 1.700), "kopf"),
+    "pony_r2": ((-.130, -.142, 1.700), (-.140, -.105, 1.595), "pony_r1"),
+    "locke1": ((.128, -.082, 1.640), (.156, -.088, 1.550), "kopf"),
+    "locke2": ((.156, -.088, 1.550), (.136, -.090, 1.425), "locke1"),
     "oberarm.L": ((.165, 0, 1.285), (.25, 0, 1.05), "brust"),
     "unterarm.L": ((.25, 0, 1.05), (.325, 0, .835), "oberarm.L"),
     "hand.L": ((.325, 0, .835), (.355, 0, .72), "unterarm.L"),
     "oberschenkel.L": ((.082, 0, .88), (.092, 0, .48), "huefte"),
     "unterschenkel.L": ((.092, 0, .48), (.098, .01, .10), "oberschenkel.L"),
     "fuss.L": ((.098, .01, .10), (.105, -.14, .04), "unterschenkel.L"),
-    "lid.L": ((.062, -.085, 1.585), (.062, -.16, 1.585), "kopf"),
+    "lid.L": ((.0565, -.095, 1.584), (.0565, -.17, 1.584), "kopf"),
     "braue.L": ((.062, -.14, 1.665), (.062, -.19, 1.665), "kopf"),
     "mund": ((0, -.12, 1.475), (0, -.18, 1.475), "kopf"),
     "hammer": ((.157, .1365, .982), (-.235, .150, 1.46), "brust"),      # hängt am Rücken oder liegt in der rechten Hand
@@ -86,8 +95,28 @@ def kopfform(d, q):
     return p
 
 
-def bauen(dazu=None):
-    """Baut die ganze Figur. `dazu(F)` darf vor dem Vergrößern weitere Teile anhängen."""
+WEICH = ("zopf", "pony", "locke", "schal")
+
+
+def kettengewicht(p, kette):
+    """Gewichte eines Punktes entlang einer Knochenkette, weich von Glied zu Glied."""
+    p, best = Vector(p), (9, 0)
+    for i, n in enumerate(kette):
+        a, b = Vector(GELENKE[n][0]), Vector(GELENKE[n][1])
+        t = min(max((p - a).dot(b - a) / (b - a).length_squared, 0), 1)
+        best = min(best, ((a.lerp(b, t) - p).length, i + t))
+    x = min(max(best[1] - .5, 0), len(kette) - 1)
+    i = min(int(x), len(kette) - 2)
+    return {kette[i]: 1 - (x - i), kette[i + 1]: x - i}
+
+
+def zopf_ordnen(F):
+    kette = [n for n in GELENKE if n.startswith("zopf")]
+    F.w = [kettengewicht(p, kette) if any(k.startswith("zopf") for k in w) else w for p, w in zip(F.p, F.w)]
+
+
+def bauen(dazu=None, kopf=None):
+    """Baut die ganze Figur. `kopf`: Entwurf aus koepfe.py, sonst der allererste. `dazu(F)` darf vor dem Vergrößern weitere Teile anhängen."""
     F = Form(); F.marken = {}
     rnd = random.Random(3)
     K = {"kopf": 1}
@@ -400,8 +429,15 @@ def bauen(dazu=None):
     # Tragegurt
     gurt = [(-.128, .06, 1.315), (-.095, -.045, 1.335), (-.05, -.125, 1.22), (.03, -.122, 1.10), (.105, -.075, 1.01), (.135, .02, .97), (.09, .108, 1.02), (0, .125, 1.16), (-.09, .115, 1.28)]
     F.schlauch(gurt + gurt[:1], (.007, .019), LEDER, 8, gewichte=[rumpf(p[2]) for p in gurt + gurt[:1]], quer=(.75, -.3, .6), eck=3)
+    if kopf:
+        import koepfe
+        von, bis = F.marken["gesicht"][0], F.marken["haare"][1]
+        F = koepfe.teilform(F, [(0, von), (bis, len(F.p))])
+        koepfe.GROB = True
+        koepfe.gesicht(F, koepfe.GESICHTER[kopf]); koepfe.FRISUREN[kopf](F)
     if dazu:
         dazu(F)
+    zopf_ordnen(F)
     uebertreibe(F, "kopf", (0, .01, 1.425), 1.20)
     for s_, x in ((".L", 1), (".R", -1)):
         uebertreibe(F, "hand" + s_, (x * .325, 0, .835), 1.24)
@@ -463,7 +499,7 @@ def pruefen(vor=""):
 if __name__ == "__main__":
     leeren()
     Form.messen = 'messen' in sys.argv
-    ob = bauen().netz("Tilda_Netz", kante=78, schatten=.28)
+    ob = bauen(kopf="E").netz("Tilda_Netz", kante=66, schatten=.28)
     ar = skelett(ob)
     if "bewegung" in sys.argv or "export" in sys.argv:
         import tilda_bewegung
