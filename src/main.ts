@@ -5,10 +5,12 @@ import { Welt } from './bild/welt';
 import { Controller } from './eingabe/controller';
 import { Tastatur } from './eingabe/tastatur';
 import { TouchGamepad } from './eingabe/touch';
-import { Oberflaeche, vollbild } from './oberflaeche';
+import { Oberflaeche, vollbild, type Modus } from './oberflaeche';
+import { denke } from './regeln/computer';
+import { einstellungen } from './einstellungen';
 import { DACHGARTEN } from './regeln/arena';
-import { KEINE_EINGABE, kopiere, neuesSpiel, rechneSchritt, type Eingabe, type Zustand } from './regeln/spiel';
-import { FIGUREN, SCHRITTE_PRO_SEKUNDE } from './regeln/werte';
+import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, rechneSchritt, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
+import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE } from './regeln/werte';
 import { text } from './texte';
 
 const SCHRITT = 1 / SCHRITTE_PRO_SEKUNDE;
@@ -17,30 +19,38 @@ const flaeche = document.querySelector<HTMLCanvasElement>('#bild')!;
 document.title = text('titel');
 
 let welt: Welt | null = null;
-const oberflaeche = new Oberflaeche(spielfeld, () => welt?.neueStufe());
+const oberflaeche = new Oberflaeche(spielfeld, () => welt?.neueStufe(), starte, zumTitel);
 const touch = new TouchGamepad(spielfeld);
 const ohneTouch = () => touch.zeige(false);
 const tastatur = new Tastatur(ohneTouch);
 const controller = new Controller(ohneTouch);
-const mitTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 
 // Der Browser soll im Spiel nicht dazwischenfunken
 for (const n of ['contextmenu', 'selectstart', 'gesturestart', 'dblclick']) {
   document.addEventListener(n, (e) => { if (!(e.target instanceof HTMLElement && e.target.closest('.menue'))) e.preventDefault(); });
 }
 document.addEventListener('touchmove', (e) => { if (!(e.target instanceof HTMLElement && e.target.closest('.menue'))) e.preventDefault(); }, { passive: false });
-spielfeld.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && laeuft) touch.zeige(true); }, { capture: true });
+let mitFinger = false;
+spielfeld.addEventListener('pointerdown', (e) => {
+  mitFinger = e.pointerType === 'touch';
+  if (mitFinger && laeuft && !oberflaeche.waehlt) touch.zeige(true);
+}, { capture: true });
 
 let laeuft = false;
+let modus: Modus = 'ueben';
+/** Damit der Computer nicht in jeder Runde dasselbe tut. */
+let laune = 0;
+let zeitlupe = 0;
+let ausgeteilt = [0, 0];
+let endeGezeigt = false;
 let jetzt: Zustand = neuesSpiel(DACHGARTEN, 20260101);
+titelbild(jetzt);
 let davor: Zustand = kopiere(jetzt);
 let rest = 0;
 let letzte = 0;
-const werte = [FIGUREN.tilda];
+const werte = [FIGUREN.tilda, FIGUREN.tilda];
 
-function liesEingabe(): Eingabe {
-  const alle = [tastatur.lies(), touch.lies(), controller.lies()];
-  if (!laeuft || oberflaeche.offen) return KEINE_EINGABE;
+function zusammen(...alle: (Eingabe | undefined)[]): Eingabe {
   const e = { x: 0, y: 0, tasten: 0 };
   for (const a of alle) {
     if (!a) continue;
@@ -51,10 +61,84 @@ function liesEingabe(): Eingabe {
   return e;
 }
 
-function rechne(e: Eingabe): void {
+function liesEingaben(): Eingabe[] {
+  const [links, rechts] = tastatur.lies(), finger = touch.lies(), pads = controller.lies();
+  if (!laeuft || oberflaeche.offen) return [KEINE_EINGABE, KEINE_EINGABE];
+  // Ein einzelner Controller gehört zu zweit dem zweiten Spieler
+  if (modus === 'zwei') return pads.length > 1 ? [zusammen(links, finger, pads[0]), zusammen(rechts, pads[1])] : [zusammen(links, finger), zusammen(rechts, pads[0])];
+  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, DACHGARTEN, laune) : KEINE_EINGABE];
+}
+
+/** Rechnet probeweise voraus: Beendet dieser Treffer die Runde? Dann gibt es Zeitlupe und Nahaufnahme. */
+function entscheidend(e: Ereignis): boolean {
+  if (e.art !== 'treffer' || e.wucht < 250 || jetzt.kaempfer[e.wer]?.leben !== 1) return false;
+  const probe = kopiere(jetzt);
+  const k = probe.kaempfer[e.wer]!;
+  for (let i = 0; i < 110; i++) {
+    const fliegt = k.lage === Lage.Getroffen;
+    if (rechneSchritt(probe, [], DACHGARTEN, werte).some((x) => x.art === 'hinaus' && x.wer === e.wer)) return fliegt;
+    if (!fliegt) return false;
+  }
+  return false;
+}
+
+function rechne(e: readonly Eingabe[]): void {
   davor = kopiere(jetzt);
-  const ereignisse = rechneSchritt(jetzt, [e], DACHGARTEN, werte);
+  const ereignisse = rechneSchritt(jetzt, e, DACHGARTEN, werte);
   welt?.ereignisse(ereignisse, jetzt);
+  for (const x of ereignisse) {
+    if (x.art === 'kampf') oberflaeche.rufe(text('los'));
+    if (x.art === 'vorbei') oberflaeche.rufe(text('vorbei'), true);
+    if (x.art !== 'treffer') continue;
+    ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
+    if (entscheidend(x)) {
+      zeitlupe = 0.95;
+      welt?.finale(x.x, x.y);
+    }
+  }
+}
+
+/** Zahlen, Rufe und Siegerbild passend zum Spielstand. */
+function zeigeStand(): void {
+  if (!welt || !laeuft || modus === 'ueben') return;
+  oberflaeche.stand(jetzt.kaempfer);
+  const [a, b] = [welt.ueberKopf(0), welt.ueberKopf(1)];
+  // Stehen beide dicht zusammen, rücken die Namensschilder auseinander
+  const eng = a && b ? 0.09 - Math.abs(a.x - b.x) : 0;
+  if (a && b && eng > 0 && Math.abs(a.y - b.y) < 0.08) {
+    const r = a.x <= b.x ? 1 : -1;
+    a.x -= (r * eng) / 2;
+    b.x += (r * eng) / 2;
+  }
+  [a, b].forEach((o, i) => oberflaeche.marke(i, jetzt.phase === Phase.Vorbei ? null : o));
+  if (jetzt.phase === Phase.Bereit) {
+    const n = Math.ceil((KAMPF.bereitDauer - jetzt.phaseZeit) / (KAMPF.bereitDauer / 3));
+    if (n >= 1 && n <= 3 && jetzt.phaseZeit > 0) oberflaeche.rufe(String(n));
+  }
+  if (jetzt.phase === Phase.Vorbei && jetzt.phaseZeit > 80 && !endeGezeigt) {
+    endeGezeigt = true;
+    const s = jetzt.sieger;
+    const satz = s < 0 ? 'unentschieden' : modus === 'zwei' ? (s === 0 ? 'sieg1' : 'sieg2') : s === 0 ? 'siegDu' : 'siegComputer';
+    const sek = Math.round((jetzt.schritt - jetzt.phaseZeit - KAMPF.bereitDauer) / SCHRITTE_PRO_SEKUNDE);
+    const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
+    oberflaeche.geschafft(satz, s, [
+      [text('dauer'), `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`],
+      ...namen.map((n, i) => [`${text('ausgeteilt')}, ${text(n)}`, `${ausgeteilt[i]}%`] as const),
+    ], modus);
+    touch.zeige(false);
+  }
+}
+
+/** Controller bedient auch Titel und Siegerbild. */
+let padDavor = 0;
+function padMenue(): void {
+  const e = zusammen(...controller.lies());
+  const r = e.x > 60 || e.y < -60 ? 1 : e.x < -60 || e.y > 60 ? -1 : 0;
+  const lage = r + 2 + (e.tasten ? 8 : 0);
+  if (lage === padDavor) return;
+  if (r && (padDavor & 7) === 2) oberflaeche.wandere(r);
+  if (e.tasten && !(padDavor & 8)) oberflaeche.druecke();
+  padDavor = lage;
 }
 
 function bild(t: number): void {
@@ -62,28 +146,60 @@ function bild(t: number): void {
   const dt = Math.max(0, (t - letzte) / 1000);
   letzte = t;
   if (!welt) return;
-  if (!laeuft) {
-    // Controller meldet sich nicht von selbst
-    if (controller.lies()?.tasten) starte();
-  }
+  if (oberflaeche.waehlt && !oberflaeche.offen) padMenue();
+  const tempo = zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1;
   if (!oberflaeche.offen) {
+    zeitlupe -= dt;
     // Nach einer langen Pause nicht alles nachholen
-    rest = Math.min(rest + dt, SCHRITT * 6);
+    rest = Math.min(rest + dt * tempo, SCHRITT * 6);
     // Bei 60-Hertz-Bildschirmen winzige Schwankungen glätten, damit jedes Bild genau einen Schritt zeigt
-    if (Math.abs(rest - SCHRITT) < 0.0012) rest = SCHRITT;
+    if (tempo === 1 && Math.abs(rest - SCHRITT) < 0.0012) rest = SCHRITT;
     while (rest >= SCHRITT) {
-      rechne(liesEingabe());
+      rechne(liesEingaben());
       rest -= SCHRITT;
     }
   }
-  welt.zeichne(dt, davor, jetzt, oberflaeche.offen ? 1 : rest / SCHRITT);
+  welt.zeichne(dt, davor, jetzt, oberflaeche.offen ? 1 : rest / SCHRITT, true, oberflaeche.offen ? 0 : tempo);
+  zeigeStand();
 }
 
-function starte(): void {
-  if (laeuft || !welt) return;
+/** Auf dem Titel steht Tilda rechts neben der Schrift. */
+function titelbild(z: Zustand): void {
+  Object.assign(z.kaempfer[0]!, { x: 2300, blick: -1 });
+}
+
+function neueRunde(m: Modus, startwert: number): void {
+  modus = m;
+  laune = startwert;
+  jetzt = neuesSpiel(DACHGARTEN, startwert, m === 'ueben' ? 1 : 2);
+  davor = kopiere(jetzt);
+  rest = zeitlupe = 0;
+  ausgeteilt = [0, 0];
+  endeGezeigt = false;
+}
+
+function starte(m: Modus = 'ueben'): void {
+  if (!welt || (laeuft && !oberflaeche.waehlt)) return;
+  const zuerst = !laeuft;
+  neueRunde(m, (Date.now() & 0xfffff) + 1);
   laeuft = true;
-  oberflaeche.spielt();
-  welt.starte();
+  oberflaeche.spielt(m);
+  welt.starte(m === 'ueben' ? 1 : 2);
+  if (mitFinger) {
+    if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
+    touch.zeige(true);
+  }
+}
+
+function zumTitel(): void {
+  if (!welt) return;
+  laeuft = false;
+  neueRunde('ueben', 20260101);
+  titelbild(jetzt);
+  davor = kopiere(jetzt);
+  touch.zeige(false);
+  welt.zumTitel();
+  oberflaeche.zeigeTitel();
 }
 
 async function los(): Promise<void> {
@@ -92,17 +208,21 @@ async function los(): Promise<void> {
   welt = w;
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');
-  if (frage.has('beobachten')) Object.assign(window, { figur: () => ({ ...jetzt.kaempfer[0] }) });
+  if (frage.has('beobachten')) Object.assign(window, { figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), runde: () => ({ phase: jetzt.phase, sieger: jetzt.sieger }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {
       pruefung: {
         welt: w, starte, touch,
-        lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true) {
+        zustand: () => jetzt,
+        denke: (wer: number) => denke(jetzt, wer, DACHGARTEN, laune),
+        stand: zeigeStand,
+        lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true, e2: Partial<Eingabe> = {}) {
           for (let i = 0; i < schritte; i++) {
-            rechne({ ...KEINE_EINGABE, ...e });
+            rechne([{ ...KEINE_EINGABE, ...e }, { ...KEINE_EINGABE, ...e2 }]);
             if (zeichnen || i === schritte - 1) w.zeichne(SCHRITT, davor, jetzt, 1, false);
           }
+          zeigeStand();
           return jetzt.kaempfer[0];
         },
       },
@@ -112,16 +232,6 @@ async function los(): Promise<void> {
     requestAnimationFrame((t) => { letzte = t; bild(t); });
   }
   oberflaeche.bereit();
-  addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab' && e.key !== 'F11') starte(); });
-  spielfeld.addEventListener('pointerup', (e) => {
-    if (laeuft || (e.target instanceof HTMLElement && e.target.closest('button, .menue'))) return;
-    if (e.pointerType === 'touch') {
-      if (matchMedia('(pointer: coarse)').matches) void vollbild();
-      touch.zeige(true);
-    }
-    starte();
-    if (mitTouch && e.pointerType !== 'mouse') touch.zeige(true);
-  });
 }
 
 los().catch((e: unknown) => {

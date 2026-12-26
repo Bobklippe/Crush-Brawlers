@@ -1,8 +1,10 @@
-import { MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
+import { Color, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { einstellungen, type Stufe } from '../einstellungen';
-import type { Ereignis, Zustand } from '../regeln/spiel';
+import { Phase, type Ereignis, type Zustand } from '../regeln/spiel';
+import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
 import { rauch, Teilchensystem, treibgut } from './effekte';
 import { Himmel, ladeWolken } from './himmel';
@@ -26,7 +28,8 @@ export class Welt {
   private schatten!: Schatten;
   private himmel!: Himmel;
   private arena!: ArenaBild;
-  private tilda!: TildaBild;
+  private figuren: TildaBild[] = [];
+  private aktiv = 1;
   private teilchen!: Teilchensystem;
   private zeit = 0;
   private schattenAlt = true;
@@ -36,6 +39,13 @@ export class Welt {
   private readonly blick = new Vector3(0, 2, 0);
   private abstand = 17;
   private dunkel = 0;
+  private readonly mitte = new Vector3();
+  private readonly wellenOrt = new Vector3();
+  private wellenAlter = 9;
+  private wellenKraft = 0;
+  /** Nahaufnahme beim entscheidenden Treffer: Restzeit und Ort. */
+  private nahZeit = 0;
+  private readonly nahOrt = new Vector3();
   /** Für Prüfbilder: feste Kamera. */
   fest: { auge: Vector3; ziel: Vector3 } | null = null;
 
@@ -86,8 +96,14 @@ export class Welt {
     this.szene.add(this.arena.gruppe);
     this.teilchen = new Teilchensystem(g.teilchen);
     this.szene.add(this.teilchen.netz, treibgut(Math.round(g.teilchen * 0.42)));
-    this.tilda = new TildaBild(tilda.scene, tilda.animations, g.schatten, this.teilchen);
-    this.szene.add(this.tilda.gruppe);
+    const zweite = clone(tilda.scene);
+    this.figuren = [
+      new TildaBild(tilda.scene, tilda.animations, g.schatten, this.teilchen, new Color(4.4, 0.95, 0.45)),
+      new TildaBild(zweite, tilda.animations, g.schatten, this.teilchen, new Color(0.5, 1.7, 4.6)),
+    ];
+    faerbeUm(zweite);
+    for (const f of this.figuren) this.szene.add(f.gruppe);
+    this.figuren[1]!.gruppe.visible = false;
     for (const m of [this.himmel.netz, this.teilchen.netz]) m.layers.set(EBENE_WEICH);
     this.szene.traverse((o) => { if (o.renderOrder >= 60) o.layers.set(EBENE_WEICH); });
     this.passeAn();
@@ -114,33 +130,95 @@ export class Welt {
     this.passeAn();
   }
 
-  starte(): void { this.gestartet = true; }
+  /** Neue Runde mit so vielen Figuren. */
+  starte(anzahl = 1): void {
+    this.gestartet = true;
+    this.aktiv = anzahl;
+    this.nahZeit = 0;
+    this.figuren.forEach((f, i) => { f.gruppe.visible = i < anzahl; });
+  }
+
+  zumTitel(): void {
+    this.starte(1);
+    this.gestartet = false;
+    this.einflug = 0;
+  }
+
+  /** Kamera ganz nah an den entscheidenden Treffer. */
+  finale(x: number, y: number): void {
+    if (einstellungen.ruhig) return;
+    this.nahZeit = 0.95;
+    this.nahOrt.set(x / 1000, y / 1000, 0);
+  }
+
+  /** Wo auf dem Bildschirm (0..1) ist die Stelle über dem Kopf? Null, wenn die Figur nicht zu sehen ist. */
+  ueberKopf(i: number): { x: number; y: number } | null {
+    const f = this.figuren[i];
+    if (!f || !f.gruppe.visible || i >= this.aktiv) return null;
+    const p = this.t.copy(f.mitte);
+    p.y += 1.25;
+    p.project(this.kamera);
+    return { x: p.x * 0.5 + 0.5, y: 0.5 - p.y * 0.5 };
+  }
+  private readonly t = new Vector3();
+
+  private druckwelle(x: number, y: number, kraft: number): void {
+    if (einstellungen.ruhig) return;
+    this.wellenOrt.set(x, y, 0);
+    this.wellenAlter = 0;
+    this.wellenKraft = kraft;
+  }
 
   ereignisse(liste: readonly Ereignis[], z: Zustand): void {
     for (const e of liste) {
       const k = z.kaempfer[e.wer];
       if (!k) continue;
-      this.tilda.ereignis(e, k);
+      const f = this.figuren[e.wer];
+      if (!f) continue;
+      f.ereignis(e, k);
+      if (e.art === 'treffer') {
+        const x = e.x / 1000, y = e.y / 1000, kraft = Math.min(1, e.wucht / 560);
+        this.teilchen.einschlag(x, y, kraft, e.stossX, e.stossY, this.figuren[e.von]?.farbe ?? f.farbe, einstellungen.ruhig);
+        this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.03 + kraft * 0.30);
+        if (kraft > 0.36) this.druckwelle(x, y, 0.012 + kraft * 0.03);
+        if (kraft > 0.5) this.arena.aufscheuchen(x, y);
+      }
       if (e.art === 'landung' && e.hart) {
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.13);
         this.arena.aufscheuchen(k.x / 1000, k.y / 1000);
       }
-      if (e.art === 'hinaus') this.dunkel = einstellungen.ruhig ? 0.3 : 1;
+      if (e.art === 'hinaus') {
+        this.dunkel = einstellungen.ruhig ? 0.3 : 1;
+        // Die Säule kommt vom Bildrand herein, dort wo sie verschwunden ist
+        const x = MathUtils.clamp(e.x / 1000, -14.5, 14.5), y = MathUtils.clamp(e.y / 1000, -5.5, 11);
+        const l = Math.hypot(-x, 2 - y) || 1;
+        this.teilchen.rauswurf(x, y, -x / l, (2 - y) / l, f.farbe, einstellungen.ruhig);
+        this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.34);
+        this.druckwelle(x, y, 0.045);
+      }
     }
   }
 
-  zeichne(dt: number, alt: Zustand, neu: Zustand, a: number, messen = true): void {
+  /** `tempo` unter 1 ist Zeitlupe: Figuren und Funken langsamer, die Kamera nicht. */
+  zeichne(dt: number, alt: Zustand, neu: Zustand, a: number, messen = true, tempo = 1): void {
     if (messen) this.waechter.bild(dt);
-    const t = Math.min(dt, 0.1);
+    const echt = Math.min(dt, 0.1), t = echt * tempo;
     this.zeit += t;
     gemeinsam.uZeit.value = this.zeit;
     gemeinsam.uWind.value = 0.34 + 0.13 * Math.sin(this.zeit * 0.43) + 0.07 * Math.sin(this.zeit * 1.1);
     this.himmel.schritt(t, einstellungen.ruhig);
     this.arena.schritt(t, this.zeit);
-    const ka = alt.kaempfer[0]!, kn = neu.kaempfer[0]!;
-    this.tilda.schritt(t, this.zeit, ka, kn, a);
+    neu.kaempfer.forEach((kn, i) => {
+      if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
+    });
     this.teilchen.schritt(t);
-    this.fuehreKamera(t, kn.vx * 0.06);
+    this.fuehreKamera(echt, neu);
+    this.wellenAlter += t;
+    const w = this.wellenAlter / 0.42;
+    if (w < 1) {
+      const p = this.t.copy(this.wellenOrt).project(this.kamera);
+      this.nach.welle.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, 0.05 + w * 0.42, this.wellenKraft * (1 - w) ** 1.5);
+    } else this.nach.welle.w = 0;
     this.dunkel *= Math.exp(-t * 5);
 
     this.szene.updateMatrixWorld();
@@ -148,11 +226,44 @@ export class Welt {
       this.schatten.arena(this.r, this.szene);
       this.schattenAlt = false;
     }
-    this.schatten.figur(this.r, this.szene, this.tilda.mitte);
+    const da = this.figuren.filter((f, i) => i < this.aktiv && f.gruppe.visible);
+    const [f1, f2] = da;
+    if (f1 && f2) {
+      const weit = f1.mitte.distanceTo(f2.mitte) / 2 + 1.7;
+      this.schatten.figur(this.r, this.szene, this.t.copy(f1.mitte).lerp(f2.mitte, 0.5), Math.min(weit, 9));
+    } else if (f1) this.schatten.figur(this.r, this.szene, f1.mitte);
     this.nach.zeichne(this.szene, this.kamera, this.zeit, this.dunkel);
   }
 
-  private fuehreKamera(dt: number, vx: number): void {
+  /** Ausschnitt für mehrere Figuren: alle im Bild, unten Platz für die Anzeige. */
+  private rahmen(dt: number, neu: Zustand): void {
+    const da = this.figuren.filter((f, i) => i < this.aktiv && f.gruppe.visible);
+    const k = this.kamera, tan = Math.tan(MathUtils.degToRad(k.fov / 2));
+    let x0 = 99, x1 = -99, y0 = 99, y1 = -99;
+    const sieger = neu.phase === Phase.Vorbei && neu.phaseZeit > 40 ? this.figuren[neu.sieger] : undefined;
+    for (const f of sieger ? [sieger] : da) {
+      const x = MathUtils.clamp(f.mitte.x, -15.5, 15.5), y = MathUtils.clamp(f.mitte.y, -7, 11.5);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (x0 > x1) return;
+    let abstand = Math.max((y1 - y0) / 2 + 2.7, ((x1 - x0) / 2 + 2.9) / k.aspect) / tan;
+    abstand = sieger ? 8.2 : MathUtils.clamp(abstand, 11.6, 36);
+    let x = (x0 + x1) / 2, y = (y0 + y1) / 2 + (sieger ? 0.25 : 0.35) - (sieger ? 0 : abstand * 0.022);
+    if (sieger) x -= 1.5;     // Platz für die Schrift
+    if (!sieger) { x *= 0.93; y = Math.max(y, 0.9 - abstand * 0.02); }
+    let flink = abstand > this.abstand ? 5.5 : 2.2;
+    if (this.nahZeit > 0) {
+      this.nahZeit -= dt;
+      ({ x, y } = this.nahOrt);
+      abstand = 7.2;
+      flink = 13;
+    }
+    this.abstand = MathUtils.damp(this.abstand, abstand, flink, dt);
+    this.blick.x = MathUtils.damp(this.blick.x, x, flink + 1, dt);
+    this.blick.y = MathUtils.damp(this.blick.y, y, flink + 1, dt);
+  }
+
+  private fuehreKamera(dt: number, neu: Zustand): void {
     const k = this.kamera;
     if (this.fest) {
       k.position.copy(this.fest.auge);
@@ -160,8 +271,10 @@ export class Welt {
       k.updateProjectionMatrix();
       return;
     }
-    const p = this.tilda.mitte;
+    const p = this.mitte.copy(this.figuren[0]!.mitte), vx = neu.kaempfer[0]!.vx * 0.06;
     const schmal = MathUtils.clamp(1.78 / k.aspect, 0.8, 1.7);
+    if (this.aktiv > 1) this.rahmen(dt, neu);
+    else {
     const rand = Math.max(0, Math.abs(p.x) - 7) * 0.35 + Math.max(0, -p.y) * 0.6 + Math.max(0, p.y - 5) * 0.35;
     const zielAbstand = (15.4 + rand) * schmal;
     this.abstand = MathUtils.damp(this.abstand, zielAbstand, 2.4, dt);
@@ -172,6 +285,7 @@ export class Welt {
     const luftY = Math.max(0.5, hh - 1.9), luftX = Math.max(0.5, hh * k.aspect - 1.6);
     this.blick.y = MathUtils.clamp(this.blick.y, p.y - luftY, p.y + luftY);
     this.blick.x = MathUtils.clamp(this.blick.x, p.x - luftX, p.x + luftX);
+    }
     if (this.gestartet) this.einflug = Math.min(1, this.einflug + dt / 1.9);
     const e = 1 - (1 - this.einflug) ** 3;
     const s = this.zeit;
@@ -190,6 +304,7 @@ export class Welt {
     return { stufe: this.stufe, faktor: this.waechter.faktor, aufrufe: this.r.info.render.calls, dreiecke: this.r.info.render.triangles, pixel: [this.flaeche.width, this.flaeche.height] };
   }
 
+  get tilda(): TildaBild { return this.figuren[0]!; }
   get himmelbild(): Himmel { return this.himmel; }
   get zeichner(): WebGLRenderer { return this.r; }
 }

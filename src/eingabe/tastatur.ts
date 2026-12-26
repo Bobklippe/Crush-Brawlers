@@ -1,8 +1,20 @@
 import { Taste, type Eingabe } from '../regeln/spiel';
 
-const BELEGT = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'ShiftLeft', 'ShiftRight']);
+interface Belegung { links: string[]; rechts: string[]; hoch: string[]; runter: string[]; springen: string[]; angriff: string[]; spezial: string[]; schild: string[]; langsam: string[] }
 
-/** W, A, S, D bewegt, Leertaste springt, J, K, L für Angriff, Spezial und Schild. Umschalt geht langsam. */
+/** Links auf der Tastatur: W, A, S, D und Leertaste, Schläge mit F, G, H oder J, K, L. */
+const LINKS: Belegung = {
+  links: ['KeyA'], rechts: ['KeyD'], hoch: ['KeyW'], runter: ['KeyS'], springen: ['Space'],
+  angriff: ['KeyF', 'KeyJ'], spezial: ['KeyG', 'KeyK'], schild: ['KeyH', 'KeyL'], langsam: ['ShiftLeft'],
+};
+/** Rechts: Pfeiltasten, dazu M, Komma, Punkt und Minus oder der Ziffernblock. */
+const RECHTS: Belegung = {
+  links: ['ArrowLeft'], rechts: ['ArrowRight'], hoch: ['ArrowUp'], runter: ['ArrowDown'], springen: ['KeyM', 'Numpad0'],
+  angriff: ['Comma', 'Numpad1'], spezial: ['Period', 'Numpad2'], schild: ['Slash', 'Numpad3'], langsam: ['ShiftRight'],
+};
+const BELEGT = new Set([LINKS, RECHTS].flatMap((b) => Object.values(b).flat() as string[]));
+
+/** Eine Tastatur für einen oder zwei Spieler. Allein gelten beide Hälften. */
 export class Tastatur {
   private readonly unten = new Set<string>();
   /** Kurze Drücke zwischen zwei Schritten dürfen nicht verloren gehen. */
@@ -11,7 +23,7 @@ export class Tastatur {
   constructor(benutzt: () => void) {
     addEventListener('keydown', (e) => {
       if (!BELEGT.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target instanceof HTMLElement && e.target.closest('.menue')) return;
+      if (e.target instanceof HTMLElement && e.target.closest('.menue, .auswahl')) return;
       e.preventDefault();
       if (!e.repeat) this.frisch.add(e.code);
       this.unten.add(e.code);
@@ -23,14 +35,18 @@ export class Tastatur {
     document.addEventListener('visibilitychange', alles);
   }
 
-  lies(): Eingabe {
-    const an = (c: string) => (this.unten.has(c) || this.frisch.has(c) ? 1 : 0);
-    const kraft = an('ShiftLeft') || an('ShiftRight') ? 55 : 100;
-    const e = {
-      x: (an('KeyD') - an('KeyA')) * kraft,
-      y: (an('KeyW') - an('KeyS')) * 100,
-      tasten: an('Space') * Taste.Springen | an('KeyJ') * Taste.Angriff | an('KeyK') * Taste.Spezial | an('KeyL') * Taste.Schild,
+  private haelfte(b: Belegung): Eingabe {
+    const an = (liste: string[]) => (liste.some((c) => this.unten.has(c) || this.frisch.has(c)) ? 1 : 0);
+    return {
+      x: (an(b.rechts) - an(b.links)) * (an(b.langsam) ? 55 : 100),
+      y: (an(b.hoch) - an(b.runter)) * 100,
+      tasten: an(b.springen) * Taste.Springen | an(b.angriff) * Taste.Angriff | an(b.spezial) * Taste.Spezial | an(b.schild) * Taste.Schild,
     };
+  }
+
+  /** Linke und rechte Hälfte der Tastatur. */
+  lies(): [Eingabe, Eingabe] {
+    const e: [Eingabe, Eingabe] = [this.haelfte(LINKS), this.haelfte(RECHTS)];
     this.frisch.clear();
     return e;
   }

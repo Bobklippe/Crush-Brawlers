@@ -83,7 +83,7 @@ describe('Gleiche Eingaben, gleiches Ergebnis', () => {
   it('merkt sich ein festes Ergebnis, das auf jedem Gerät gleich sein muss', () => {
     const z = neuesSpiel(DACHGARTEN, 2026);
     spiele(z, wildeEingaben(2026, 6000));
-    expect(pruefsumme(z)).toMatchInlineSnapshot(`4258506794`);
+    expect(pruefsumme(z)).toMatchInlineSnapshot(`1937334887`);
   });
 });
 
@@ -220,6 +220,20 @@ describe('Bewegung', () => {
       }
     });
 
+    it('greift an jeder Ecke jeder Plattform', () => {
+      DACHGARTEN.plattformen.forEach((p, i) => {
+        for (const s of [1, -1]) {
+          const z = faellt({ x: (s > 0 ? p.rechts : p.links) + 600 * s, y: p.oben - 500, blick: -s });
+          const k = z.kaempfer[0]!;
+          halte(z, {}, 30);
+          expect([k.lage, k.kante]).toEqual([Lage.Haengen, i * 2 + (s > 0 ? 1 : 0)]);
+          halte(z, { y: 100 }, 1);
+          halte(z, {}, KANTE.ziehDauer);
+          expect([k.boden, k.y]).toEqual([i, p.oben]);
+        }
+      });
+    });
+
     it('lässt nur eine Figur an dieselbe Ecke', () => {
       const z = faellt();
       z.kaempfer.push({ ...z.kaempfer[0]!, y: -300 });
@@ -230,8 +244,9 @@ describe('Bewegung', () => {
 
   it('holt die Figur zurück, wenn sie in die Tiefe fällt', () => {
     const z = neuesSpiel(DACHGARTEN, 1);
-    const alle = halte(z, { x: 100 }, 400).map((e) => e.art);
-    expect(alle).toContain('hinaus');
+    let raus = false;
+    for (let i = 0; i < 500 && !raus; i++) raus = halte(z, { x: 100 }, 1).some((e) => e.art === 'hinaus');
+    expect(raus).toBe(true);
     halte(z, {}, 200);
     expect(z.kaempfer[0]!.boden).toBe(0);
   });

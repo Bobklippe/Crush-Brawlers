@@ -1,12 +1,15 @@
 import { Taste, type Eingabe } from '../regeln/spiel';
 
-/** Erster angeschlossener Controller in Standardbelegung: A Angriff, B Spezial, X oder Y Springen, Schultern Schild. */
+/** Angeschlossene Controller in Standardbelegung: A Angriff, B Spezial, X oder Y Springen, Schultern Schild. */
 export class Controller {
   constructor(private readonly benutzt: () => void) {}
 
-  lies(): Eingabe | null {
-    const p = navigator.getGamepads?.().find((g) => g?.connected);
-    if (!p) return null;
+  /** Alle Controller in der Reihenfolge, in der sie angeschlossen sind. */
+  lies(): Eingabe[] {
+    return [...(navigator.getGamepads?.() ?? [])].filter((g): g is Gamepad => !!g?.connected).map((p) => this.einer(p));
+  }
+
+  private einer(p: Gamepad): Eingabe {
     const an = (i: number) => ((p.buttons[i]?.pressed || (p.buttons[i]?.value ?? 0) > 0.4) ? 1 : 0);
     let x = p.axes[0] ?? 0, y = -(p.axes[1] ?? 0);
     const l = Math.hypot(x, y);

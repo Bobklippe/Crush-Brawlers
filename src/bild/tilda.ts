@@ -3,17 +3,29 @@ import {
   type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
 } from 'three';
 import { DACHGARTEN } from '../regeln/arena';
+import { Schlag } from '../regeln/angriffe';
 import { Lage, type Ereignis, type Kaempfer } from '../regeln/spiel';
-import { FIGUREN, KANTE } from '../regeln/werte';
+import { FIGUREN, KAMPF, KANTE } from '../regeln/werte';
+import { einstellungen } from '../einstellungen';
 import { Form, type Teilchensystem } from './effekte';
+import { Klingenbogen } from './klingenbogen';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
 
-const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden', 'haengen', 'hochziehen'] as const;
+const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden', 'haengen', 'hochziehen',
+  'leicht', 'nach', 'seite', 'hoch', 'tief', 'lauf', 'lneutral', 'lvorn', 'lhinten', 'lhoch', 'ltief', 'wseite', 'whoch', 'wtief',
+  'getroffen', 'taumeln', 'liegen', 'sieg'] as const;
 type Name = (typeof NAMEN)[number];
 
-const ROT = new Color(3.2, 0.42, 0.34);
+/** Bewegung und Waffe zu jedem Angriff, in der Reihenfolge aus den Regeln. */
+const SCHLAEGE: readonly (readonly [Name, 'hammer' | 'faust' | 'fuss'])[] = [
+  ['leicht', 'faust'], ['nach', 'fuss'], ['seite', 'hammer'], ['hoch', 'hammer'], ['tief', 'fuss'], ['lauf', 'fuss'], ['lneutral', 'hammer'], ['lvorn', 'hammer'],
+  ['lhinten', 'fuss'], ['lhoch', 'hammer'], ['ltief', 'hammer'], ['wseite', 'hammer'], ['whoch', 'hammer'], ['wtief', 'hammer'],
+];
+/** In diesem Einzelbild ist sie bei Wuchtschlägen fertig ausgeholt (siehe tilda_bewegung.py). */
+const AUSGEHOLT = 7;
 const GOLD = new Color(4.2, 2.1, 0.7);
+const SCHWEIF = new Color(1.0, 0.72, 0.62);
 
 interface Glied { knochen: Bone; ruhe: Quaternion; achse: Vector3; laenge: number; spitze: Vector3; davor: Vector3 }
 
@@ -101,9 +113,16 @@ export class TildaBild {
   private schrittWeg = 0;
   private letztX = 0;
   private spur = 0;
+  private readonly bogen: Klingenbogen;
+  private readonly waffe: Record<'hammer' | 'faust' | 'fuss', { aussen: [Bone, number]; innen: [Bone, number] }>;
+  private readonly pa = new Vector3();
+  private readonly pi = new Vector3();
+  private blitz = 0;
+  private schwungZeit = -1;
+  private taumel = 0;
 
-  constructor(figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem) {
-    this.material = gemaelde('figur', guete);
+  constructor(figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34)) {
+    this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) } });
     const knochen = new Map<string, Bone>();
     figur.traverse((o) => {
       if (o instanceof SkinnedMesh) {
@@ -125,6 +144,15 @@ export class TildaBild {
       new Pendel(kette('schal_a1', 'schal_a2', 'schal_a3', 'schal_a4'), 1.1, 3.4, 2.4, 0),
       new Pendel(kette('schal_b1', 'schal_b2', 'schal_b3', 'schal_b4'), 1.3, 4.2, 2.6, 1.9),
     ];
+    const k = (n: string) => kette(n)[0]!;
+    this.waffe = {
+      hammer: { aussen: [k('hammer'), 0.68], innen: [k('hammer'), 0.20] },
+      faust: { aussen: [k('handR'), 0.16], innen: [k('unterarmR'), 0.05] },
+      fuss: { aussen: [k('fussR'), 0.17], innen: [k('unterschenkelR'), 0.06] },
+    };
+    this.bogen = new Klingenbogen(farbe);
+    this.gruppe.add(this.bogen.netz);
+    this.bogen.netz.matrixAutoUpdate = false;
     this.mixer = new AnimationMixer(figur);
     const fest = /^(zopf|schal_)/;
     for (const n of NAMEN) {
@@ -196,8 +224,24 @@ export class TildaBild {
         break;
       case 'erscheinen':
         this.pendel.forEach((p) => p.loslassen());
-        t.neu({ x: 0, y: 8.6, z: -0.1, form: Form.Saeule, dreh: 0, streck: 0.24, g0: 9, g1: 10, dauer: 0.95, glut: 1 }, GOLD, 0.9);
-        t.funken(0, 6.4, 22, GOLD, 5);
+        t.neu({ x, y: 8.6, z: -0.1, form: Form.Saeule, dreh: 0, streck: 0.24, g0: 9, g1: 10, dauer: 0.95, glut: 1 }, this.farbe, 0.8);
+        t.funken(x, 6.4, 22, GOLD, 5);
+        this.bogen.leere();
+        break;
+      case 'schlag':
+        this.salto = 9;
+        this.lande = 9;
+        if (e.angriff >= Schlag.WuchtSeite) {
+          t.staub(x, y, 10, 1.1);
+          this.stauchV = 3;
+        }
+        break;
+      case 'treffer':
+        this.salto = 9;
+        this.lande = 9;
+        this.taumel = 0;
+        this.blitz = 1;
+        this.stauchV = -3.5;
         break;
       default:
     }
@@ -209,16 +253,20 @@ export class TildaBild {
     const x = MathUtils.lerp(alt.x, neu.x, u) / 1000;
     const y = MathUtils.lerp(alt.y, neu.y, u) / 1000;
     const vx = neu.vx * 0.06, vy = neu.vy * 0.06;   // Meter pro Sekunde
-    this.gruppe.position.set(x, y, 0);
+    this.gruppe.visible = neu.lage !== Lage.Besiegt;
+    if (!this.gruppe.visible) return;
+    // Beim Einschlag zittert das Opfer, beim Aufladen die Kämpferin
+    const zitter = neu.starre > 0 && neu.lage === Lage.Getroffen ? 0.055 : neu.laedt > 0 ? 0.006 + neu.ladung * 0.0004 : 0;
+    this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, 0);
     this.salto += dt;
     this.lande += dt;
 
     // Drehen geht immer über vorn, damit man ihr Gesicht sieht
     // An der Kante dreht sie sich fast ganz zur Wand
     const amRand = neu.lage === Lage.Haengen || neu.lage === Lage.Hochziehen;
-    this.gier += (neu.blick * (amRand ? 1.42 : 1.12) - this.gier) * (1 - Math.exp(-dt * 20));
+    this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen ? 1.34 : neu.lage === Lage.Sieg ? 0.5 : 1.12) - this.gier) * (1 - Math.exp(-dt * 20));
     this.dreh.rotation.y = this.gier;
-    this.dreh.rotation.z = MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand ? -vx * 0.014 : 0, 9, dt);
+    this.dreh.rotation.z = MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) : 0, 9, dt);
 
     // Federndes Stauchen und Strecken
     const ziel = amRand ? 1 : neu.lage === Lage.Absprung ? 0.90 : neu.boden < 0 ? 1 + Math.min(0.10, Math.abs(vy) * 0.0055) : 1;
@@ -231,7 +279,36 @@ export class TildaBild {
     const w: Partial<Record<Name, number>> = {};
     const luft = neu.boden < 0;
     let tempo = 22;
-    if (amRand) {
+    const s = neu.lage === Lage.Angriff ? SCHLAEGE[neu.angriff] : undefined;
+    const werte = FIGUREN.tilda.angriffe[neu.angriff];
+    // Einzelbild im laufenden Angriff, auch zwischen zwei Schritten
+    const gleich = alt.lage === neu.lage && alt.angriff === neu.angriff && neu.zeit >= alt.zeit;
+    const z = gleich ? MathUtils.lerp(alt.zeit, neu.zeit, u) : neu.zeit;
+    if (s && werte) {
+      const dauer = werte.anlauf + werte.aktiv + werte.ende;
+      let bildNr = z;
+      if (werte.wucht) bildNr = neu.laedt > 0 ? Math.min(neu.ladung, AUSGEHOLT) : z < werte.anlauf ? AUSGEHOLT + (z * (werte.anlauf - AUSGEHOLT)) / werte.anlauf : z;
+      w[s[0]] = 1;
+      tempo = 75;
+      this.akt[s[0]].time = Math.min(bildNr / dauer, 0.995) * this.akt[s[0]].getClip().duration;
+    } else if (neu.lage === Lage.Getroffen) {
+      tempo = 90;
+      if (neu.taumelt) {
+        w.taumeln = 1;
+        if (neu.starre === 0) this.taumel += dt * MathUtils.clamp(Math.hypot(vx, vy) * 0.11, 0.9, 2.6);
+        this.akt.taumeln.time = (this.taumel % 1) * this.akt.taumeln.getClip().duration;
+      } else {
+        w.getroffen = 1;
+        this.akt.getroffen.time = Math.min(z / 20, 0.6) * this.akt.getroffen.getClip().duration;
+      }
+    } else if (neu.lage === Lage.Liegen) {
+      w.liegen = 1;
+      tempo = 40;
+      this.akt.liegen.time = Math.min(z / KAMPF.liegen, 0.995) * this.akt.liegen.getClip().duration;
+    } else if (neu.lage === Lage.Sieg) {
+      w.sieg = 1;
+      tempo = 9;
+    } else if (amRand) {
       w[neu.lage === Lage.Haengen ? 'haengen' : 'hochziehen'] = 1;
       tempo = 38;
     } else if (luft) {
@@ -274,6 +351,7 @@ export class TildaBild {
     const lauf = (n: Name, d: number) => { this.akt[n].time = (this.akt[n].time + d) % L(n); };
     lauf('stehen', dt);
     lauf('haengen', dt);
+    lauf('sieg', dt);
     this.akt.hochziehen.time = Math.min(1, (neu.zeit + a) / KANTE.ziehDauer) * L('hochziehen') * 0.995;
     lauf('steigen', dt); lauf('gipfel', dt); lauf('fallen', dt * 1.4);
     if (weg < 1) {
@@ -284,10 +362,51 @@ export class TildaBild {
     this.akt.salto.time = Math.min(this.salto / 0.44, 0.99) * L('salto');
     this.akt.landen.time = Math.min(this.lande / 0.56, 0.99) * L('landen');
     for (const n of NAMEN) this.akt[n].setEffectiveWeight(this.gewicht[n] / summe);
-    this.mixer.update(0);
-    this.gruppe.updateMatrixWorld(true);
+    // Bogen hinter der Waffe. Schnelle Schwünge werden zwischen den Bildern mehrfach abgetastet, damit sie rund sind.
+    const schwingt = s && werte && neu.laedt === 0 && z >= werte.anlauf - 2 && z <= werte.anlauf + werte.aktiv + 2;
+    const altern = neu.starre > 0 ? 0 : dt;
+    if (schwingt) {
+      const { aussen, innen } = this.waffe[s[1]];
+      const akt = this.akt[s[0]], ziel = akt.time;
+      const von = this.schwungZeit >= 0 && this.schwungZeit < ziel ? this.schwungZeit : ziel;
+      const teile = ziel - von > 0.001 ? 3 : 1;
+      for (let i = 1; i <= teile; i++) {
+        akt.time = von + ((ziel - von) * i) / teile;
+        this.mixer.update(0);
+        this.gruppe.updateMatrixWorld(true);
+        this.pa.set(0, aussen[1], 0).applyMatrix4(aussen[0].matrixWorld);
+        this.pi.set(0, innen[1], 0).applyMatrix4(innen[0].matrixWorld);
+        this.bogen.schritt(altern / teile, this.pa, this.pi);
+      }
+      this.schwungZeit = ziel;
+    } else {
+      this.schwungZeit = -1;
+      this.bogen.schritt(altern, null, null);
+      this.mixer.update(0);
+      this.gruppe.updateMatrixWorld(true);
+    }
     for (const p of this.pendel) p.vor = Math.sin(this.gier);
     for (const p of this.pendel) p.schritt(dt, zeit, gemeinsam.uWind.value);
+
+    // Schweif im Flug, je schneller, desto dichter
+    const v = Math.hypot(vx, vy);
+    if (neu.lage === Lage.Getroffen && neu.taumelt && neu.starre === 0 && v > 9) {
+      this.spur -= dt;
+      if (this.spur <= 0) {
+        this.spur = 0.016;
+        const ho = y + 0.9;
+        this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.3, y: ho + (Math.random() - 0.5) * 0.3, z: -0.25, vx: vx * 0.05, vy: vy * 0.05, form: Form.Staub, g0: 0.75, g1: 1.25, zug: 1, dauer: 0.42, vd: 2 }, SCHWEIF, 0.5);
+        this.teilchen.neu({ x, y: ho + (Math.random() - 0.5) * 0.7, z: -0.2, vx: vx * 0.25, vy: vy * 0.25, form: Form.Funke, g0: 0.16, g1: 0.03, streck: 12, zug: 1, dauer: 0.26, glut: 1 }, this.farbe, 0.9);
+      }
+    }
+    if (neu.laedt > 0) {
+      this.spur -= dt;
+      if (this.spur <= 0) {
+        this.spur = 0.045;
+        const w0 = Math.random() * 6.28, r = 1.1;
+        this.teilchen.neu({ x: x + Math.cos(w0) * r, y: y + 1 + Math.sin(w0) * r, z: 0.3, vx: -Math.cos(w0) * 4.4, vy: -Math.sin(w0) * 4.4, form: Form.Funke, g0: 0.06, g1: 0.05, streck: 7, zug: 0.5, dauer: 0.22, glut: 1 }, GOLD, 0.9);
+      }
+    }
 
     // Staub an den Füßen und Spur beim schnellen Fall
     if (!luft && Math.abs(vx) > 6) {
@@ -300,14 +419,17 @@ export class TildaBild {
     this.spur -= dt;
     if (neu.schnellfall && this.spur <= 0) {
       this.spur = 0.022;
-      this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.6, y: y + 1.9 + Math.random() * 0.4, z: -0.2, vy: -3, vx: 0.001, form: Form.Funke, streck: 9, g0: 0.10, g1: 0.02, dauer: 0.24, glut: 0.9 }, ROT, 0.7);
+      this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.6, y: y + 1.9 + Math.random() * 0.4, z: -0.2, vy: -3, vx: 0.001, form: Form.Funke, streck: 9, g0: 0.10, g1: 0.02, dauer: 0.24, glut: 0.9 }, this.farbe, 0.7);
     }
     this.letztX = x;
     this.mitte.set(x, y + 0.95, 0);
 
     const erscheint = neu.lage === Lage.Erscheinen;
     const zeitE = erscheint ? 1 - Math.min(1, neu.zeit / 32) : 0;
-    this.material.uniforms.uTreffer!.value = zeitE * 0.9;
+    this.blitz = Math.max(0, this.blitz - dt * 12);
+    const schutz = neu.schutz > 0 && neu.lage !== Lage.Haengen ? 0.035 + 0.035 * Math.sin(zeit * 26) : 0;
+    const glut = neu.laedt > 0 ? (0.012 + neu.ladung * 0.0009) * (1 + Math.sin(zeit * 50)) : 0;
+    this.material.uniforms.uTreffer!.value = Math.max(zeitE * 0.9, this.blitz * (einstellungen.ruhig ? 0.15 : 0.42), schutz, glut);
 
     // Kontaktschatten auf der nächsten Fläche darunter
     let boden = -999;

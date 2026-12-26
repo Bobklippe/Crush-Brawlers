@@ -4,7 +4,10 @@
  */
 export const SCHRITTE_PRO_SEKUNDE = 60;
 
+import { TILDA_ANGRIFFE, type Angriff } from './angriffe';
+
 export interface FigurWerte {
+  angriffe: readonly Angriff[];
   gewicht: number;
   /** 100 ist normal. */
   lauftempo: number;
@@ -24,6 +27,7 @@ export interface FigurWerte {
 
 export const FIGUREN = {
   tilda: {
+    angriffe: TILDA_ANGRIFFE,
     gewicht: 85,
     lauftempo: 120,
     absprungDauer: 3,
@@ -93,3 +97,34 @@ export const KANTE = {
 };
 
 export const ERSCHEINEN_DAUER = 40;
+
+export const KAMPF = {
+  leben: 3,
+  /** Vorlauf mit „3, 2, 1“. */
+  bereitDauer: 150,
+  /** Ab so vielen Einzelbildern Halten wird aus dem leichten Angriff ein aufgeladener Wuchtschlag. */
+  haltenAb: 10,
+  ladenHoechstens: 50,
+  /** Zuschlag in Prozent bei voller Ladung. */
+  ladeBonus: 40,
+  /** Stillstand beim Treffer. */
+  starreGrund: 4,
+  starreHoechstens: 12,
+  /** Ab dieser Wucht hebt es das Opfer vom Boden, ab der nächsten überschlägt es sich. */
+  hebtAb: 125,
+  taumeltAb: 215,
+  wuchtHoechstens: 1150,
+  /** Einzelbilder Betäubung: Grund plus Wucht geteilt durch Teiler. */
+  betaeubtGrund: 7,
+  betaeubtTeiler: 11,
+  betaeubtHoechstens: 80,
+  flugBremse: 4,
+  /** So stark lenkt der Stick im Flug mit. */
+  lenken: 3,
+  liegen: 26,
+  schutzNachLiegen: 14,
+  schutzNachErscheinen: 110,
+  schutzAnKante: 24,
+  /** Zwei Figuren schieben sich auseinander, wenn sie sich so nah kommen. */
+  abstand: 820,
+};

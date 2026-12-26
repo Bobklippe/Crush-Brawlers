@@ -50,6 +50,7 @@ RUHE = {
     "armL": (0, 0, 0), "armR": (0, 0, 0),           # (vor, ab vom Körper, drehen)
     "ellL": 15.0, "ellR": 15.0, "handL": (0, 0, 0), "handR": (0, 0, 0),
     "lid": 0.0, "braue": 0.0, "mund": 0.0, "wehen": 0.0,
+    "hammer": 0.0, "gross": 1.0, "beide": 0.0,       # Hammer: 0 am Rücken, 1 in der rechten Hand; Größe; linke Hand mit am Stiel
     "schulter": 0.0, "greifL": None, "greifR": None,                 # Handziel (seitlich, nach vorn, Höhe) statt Armwinkel
 }
 
@@ -71,7 +72,11 @@ def setze(ar, p):
     for n in ("bauch", "brust", "hals", "kopf"):
         b = p[n]
         rel(n, rz(b[2]) @ ry(b[1]) @ rx(b[0]))
-    for s, v in (("L", 1), ("R", -1)):
+    ort = {"huefte": kopf["huefte"] + Vector(p["lage"])}
+    for n in ("bauch", "brust"):
+        e = B[n].parent.name
+        ort[n] = ort[e] + welt[e] @ (kopf[n] - kopf[e])
+    for s, v in (("R", -1), ("L", 1)):
         a = p["arm" + s]
         rel("oberarm." + s, rz(a[2] * v) @ rx(-a[0]) @ ry(-a[1] * v))
         rel("unterarm." + s, rx(-p["ell" + s]))
@@ -98,6 +103,32 @@ def setze(ar, p):
         else:
             h = p["hand" + s]
             rel("hand." + s, rz(h[2] * v) @ ry(h[1] * v) @ rx(h[0]))
+        e = "brust"
+        for n in ("oberarm." + s, "unterarm." + s, "hand." + s):
+            ort[n] = ort[e] + welt[e] @ (kopf[n] - kopf[e]) + (Vector((0, 0, p["schulter"])) if e == "brust" else Vector())
+            e = n
+        if s == "L" and p["beide"] > 0:        # linke Hand greift mit an den Stiel
+            hr = "hand.R"
+            stiel = (welt[hr] @ Vector((0, -1, 0))).normalized()
+            o, u, k = "oberarm.L", "unterarm.L", "hand.L"
+            griff = ort[hr] + welt[hr] @ Vector((-.02, 0, -.075)) - stiel * .15
+            S = ort[o]; l1, l2 = (kopf[u] - kopf[o]).length, (kopf[k] - kopf[u]).length
+            frei = {n: welt[n].copy() for n in (o, u, k)}
+            ziel = griff - (griff - S).normalized() * .07
+            w = ziel - S; L = min(max(w.length, .10), (l1 + l2) * .998); w.normalize()
+            aus = Vector((.8, .2, -.6)); aus = (aus - w * aus.dot(w)).normalized()
+            ca = min(max((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1), 1)
+            t1 = w * ca + aus * math.sqrt(1 - ca * ca); K = S + t1 * l1; t2 = (S + w * L - K).normalized()
+            def rahmen2(r, q):
+                q = (q - r * q.dot(r)).normalized(); return Matrix((r, q, r.cross(q))).transposed()
+            for n, t in ((o, t1), (u, t2)):
+                r = (B[n].tail_local - B[n].head_local).normalized()
+                welt[n] = rahmen2(t, Vector((0, -1, 0)) if abs(t.y) < .9 else Vector((0, 0, 1))) @ rahmen2(r, Vector((0, -1, 0))).transposed()
+            r = (B[k].tail_local - B[k].head_local).normalized()
+            f_ = (t2 - stiel * t2.dot(stiel)).normalized()
+            welt[k] = rahmen2(f_, stiel) @ rahmen2(r, Vector((0, -1, 0))).transposed()
+            if p["beide"] < 1:
+                for n in frei: welt[n] = frei[n].to_quaternion().slerp(welt[n].to_quaternion(), p["beide"]).to_matrix()
         # Bein: Zwei-Knochen-Lösung zum Fußziel
         f = p["fuss" + s]
         o, u, k = "oberschenkel." + s, "unterschenkel." + s, "fuss." + s
@@ -146,6 +177,23 @@ def setze(ar, p):
             pb.rotation_quaternion = (ruhe[n].transposed() @ D @ ruhe[n]).to_quaternion()
         elif n.startswith(("zopf", "schal")):
             pb.rotation_quaternion = (ruhe[n].transposed() @ rx(-p["wehen"]) @ ruhe[n]).to_quaternion()
+    pb = ar.pose.bones["hammer"]
+    pb.location, pb.rotation_quaternion, pb.scale = (0, 0, 0), (1, 0, 0, 0), (1, 1, 1)
+    if p["hammer"] > 0:
+        b, hr = B["hammer"], "hand.R"
+        ri = (b.tail_local - b.head_local).normalized()
+        qu = ri.cross(Vector((0, 1, 0))).normalized()
+        stiel, vorn = welt[hr] @ Vector((0, -1, 0)), welt[hr] @ Vector((-.25, 0, -1)).normalized()
+        von = Matrix((ri, -qu, ri.cross(-qu))).transposed(); nach = Matrix((stiel, vorn, stiel.cross(vorn))).transposed()
+        D = nach @ von.transposed()
+        T = Matrix.Translation(ort[hr] + welt[hr] @ Vector((-.02, 0, -.075)) - stiel * .02) @ (D @ ruhe["hammer"]).to_4x4()
+        E = Matrix.Translation(ort["brust"]) @ (welt["brust"] @ ruhe["brust"]).to_4x4()
+        M = (B["brust"].matrix_local.inverted() @ b.matrix_local).inverted() @ E.inverted() @ T
+        h = min(p["hammer"], 1)
+        pb.location = M.to_translation() * h
+        pb.rotation_quaternion = Quaternion((1, 0, 0, 0)).slerp(M.to_quaternion(), h)
+        g = (p["gross"] - 1) * h
+        pb.scale = (1 + g * 1.7, 1 + g, 1 + g * 1.7)      # in der Wucht wird vor allem der Kopf dicker
     ar.pose.bones["huefte"].location = ruhe["huefte"].transposed() @ Vector(p["lage"])
     ar.pose.bones["braue.L"].location = ar.pose.bones["braue.R"].location = (0, 0, 0)
     for n in ("oberarm.L", "oberarm.R"):     # Schultern hochziehen, wenn sie sich streckt
@@ -272,7 +320,8 @@ def hochziehen(t):
     stuetz = weich(0., 1., (t - .22) / .28); frei = weich(0., 1., (t - .74) / .20)
     zug = {**RUHE, **haengen(0)}
     knie = {
-        "schulter": 0.0, "lage": (0, .02, -.16), "dreh": (26, 0, -4), "bauch": (22, 0, 0), "brust": (14, 0, 0), "hals": (-12, 0, 0), "kopf": (-26, 0, 0),
+        "hammer": 0.0, "gross": 1.0, "beide": 0.0,       # Hammer: 0 am Rücken, 1 in der rechten Hand; Größe; linke Hand mit am Stiel
+    "schulter": 0.0, "lage": (0, .02, -.16), "dreh": (26, 0, -4), "bauch": (22, 0, 0), "brust": (14, 0, 0), "hals": (-12, 0, 0), "kopf": (-26, 0, 0),
         "fussL": (.05, .30, .58, 0, 1), "fussR": (.03, .06, .34, 30, 1), "braue": 16, "mund": .28, "lid": 14,
     }
     h = weich({**zug, "greifL": 0, "greifR": 0}, {**RUHE, **knie, "greifL": 0, "greifR": 0}, (t - .06) / .34)
@@ -317,10 +366,177 @@ def wenden(t):
     }
 
 
+# ---------------------------------------------------------------- Kampf
+# Zeiten wie in src/regeln/angriffe.ts: Anlauf, Treffer, Ende in Einzelbildern. Die Trefferpose steht genau beim Treffer.
+def folge(dauer, *tab):
+    """Haltungen an festen Einzelbildern. Kurz vor dem Treffer schnellt die Bewegung, danach schwingt sie aus."""
+    tab = [(z, {**RUHE, **h}, art) for z, h, art in tab]
+    def f(t):
+        z = t * dauer
+        for (a, h0, _), (b, h1, art) in zip(tab, tab[1:]):
+            if z <= b:
+                u = max(0, (z - a) / (b - a))
+                u = u ** 2.2 if art == "zu" else 1 - (1 - u) ** 2.4 if art == "aus" else u * u * (3 - 2 * u)
+                h = {}
+                for k in h0:
+                    x, y = h0[k], h1[k]
+                    if k.startswith("fuss"):
+                        x5, y5 = (x[4] if len(x) > 4 else 0), (y[4] if len(y) > 4 else 0)
+                        h[k] = tuple(p + (q - p) * u for p, q in zip(x[:4], y[:4])) + (x5 if u < .5 else y5,)
+                    elif x is None or y is None: h[k] = x if u < .5 else y
+                    elif isinstance(x, tuple): h[k] = tuple(p + (q - p) * u for p, q in zip(x, y))
+                    else: h[k] = x + (y - x) * u
+                return h
+        return tab[-1][1]
+    return f
+
+
+GARDE = {
+    "lage": (0, 0, -.13), "dreh": (13, 0, -24), "bauch": (5, 0, 4), "brust": (4, 0, 8), "hals": (-6, 0, 4), "kopf": (-9, 0, 10),
+    "fussL": (.08, .24, 0, 0), "fussR": (.08, -.24, 0, 16), "armL": (48, 18, 0), "ellL": 95, "armR": (10, 28, 0), "ellR": 112, "braue": 16, "lid": 6,
+}
+WUT = {"braue": 20, "lid": 4, "mund": .45}
+def G(**x): return {**GARDE, **x}
+def FLUG(**x):
+    return {**GARDE, "lage": (0, 0, .03), "dreh": (6, 0, -10), "fussL": (.03, .18, .38, 30, 1), "fussR": (.03, -.16, .20, 50, 1), **x}
+
+
+leicht = folge(16, (0, G(), ""),
+    (2, G(dreh=(10, 0, -42), brust=(2, 0, -14), armR=(-38, 22, 0), ellR=122), "aus"),
+    (4, G(lage=(0, -.13, -.17), dreh=(18, 0, 34), brust=(6, 0, 26), kopf=(-12, 0, -40), armR=(88, 6, 0), ellR=4, armL=(-20, 24, 0), ellL=110, fussL=(.08, .34, 0, 0), fussR=(.08, -.34, 0, 40), **WUT), "zu"),
+    (7, G(lage=(0, -.13, -.17), dreh=(18, 0, 36), brust=(6, 0, 28), kopf=(-12, 0, -42), armR=(90, 5, 0), ellR=6, armL=(-22, 24, 0), ellL=110, fussL=(.08, .34, 0, 0), fussR=(.08, -.34, 0, 40), **WUT), ""),
+    (16, G(), ""))
+nach = folge(20, (0, G(lage=(0, -.10, -.15), dreh=(16, 0, 30), armR=(40, 10, 0), ellR=70), ""),
+    (2, G(dreh=(4, 0, 20), fussR=(.02, .16, .42, 20, 0), armR=(-10, 40, 0), ellR=80), "aus"),
+    (4, G(lage=(0, -.10, .0), dreh=(-22, 0, 40), bauch=(8, 0, 0), brust=(12, 0, -10), kopf=(4, 0, -30), fussL=(.03, .02, 0, 4), fussR=(-.06, .84, .86, -58), armR=(-34, 50, 0), ellR=40, armL=(60, 40, 0), ellL=70, **WUT), "zu"),
+    (8, G(lage=(0, -.10, .0), dreh=(-20, 0, 42), bauch=(8, 0, 0), brust=(12, 0, -10), kopf=(4, 0, -30), fussL=(.03, .02, 0, 4), fussR=(-.06, .82, .80, -56), armR=(-30, 50, 0), ellR=40, armL=(56, 40, 0), ellL=70, **WUT), ""),
+    (13, G(fussR=(.02, .24, .28, 0), dreh=(4, 0, 6)), ""), (20, G(), ""))
+seite = folge(24, (0, G(), ""),
+    (4, G(lage=(0, .06, -.16), dreh=(4, 0, -64), brust=(0, 0, -30), kopf=(-6, 0, 66), armR=(60, 96, 0), ellR=60, armL=(60, 10, 0), ellL=60, hammer=1), "aus"),
+    (6, G(lage=(0, -.10, -.22), dreh=(16, 0, 14), brust=(6, 0, 24), kopf=(-10, 0, -20), armR=(98, 26, 0), ellR=10, handR=(72, 0, 85), armL=(-30, 40, 0), ellL=50, hammer=1, gross=1.15, fussL=(.10, .38, 0, 0), fussR=(.10, -.32, 0, 40), **WUT), "zu"),
+    (10, G(lage=(0, -.12, -.23), dreh=(18, 0, 58), brust=(8, 0, 44), kopf=(-10, 0, -70), armR=(98, -14, 0), ellR=24, handR=(72, 0, 85), armL=(-40, 50, 0), ellL=50, hammer=1, gross=1.15, fussL=(.10, .38, 0, 0), fussR=(.10, -.32, 0, 44), **WUT), "aus"),
+    (15, G(dreh=(14, 0, 30), brust=(4, 0, 20), kopf=(-9, 0, -30), armR=(60, 0, 0), ellR=60, hammer=1), ""), (24, G(), ""))
+hoch = folge(23, (0, G(), ""),
+    (3, G(lage=(0, .02, -.34), dreh=(28, 0, -20), kopf=(-34, 0, 8), armR=(-20, 20, 0), ellR=40, armL=(-30, 30, 0), hammer=1), "aus"),
+    (5, G(lage=(0, -.02, .02), dreh=(-6, 0, 10), brust=(-12, 0, 6), kopf=(-30, 0, -10), armR=(128, 6, 0), ellR=8, handR=(70, 0, 0), armL=(-40, 30, 0), ellL=40, hammer=1, gross=1.15, fussL=(.06, .14, 0, 14), fussR=(.06, -.16, 0, 30), **WUT), "zu"),
+    (10, G(lage=(0, -.02, .02), dreh=(-12, 0, 16), brust=(-16, 0, 6), kopf=(-28, 0, -12), armR=(178, 8, 0), ellR=10, handR=(70, 0, 0), armL=(-44, 30, 0), ellL=40, hammer=1, gross=1.15, fussL=(.06, .14, 0, 16), fussR=(.06, -.16, 0, 34), **WUT), "aus"),
+    (15, G(armR=(110, 20, 0), ellR=80, hammer=1), ""), (23, G(), ""))
+tief = folge(20, (0, G(lage=(0, .02, -.34), dreh=(26, 0, -20), kopf=(-26, 0, 8)), ""),
+    (2, G(lage=(0, .06, -.46), dreh=(24, 0, -40), kopf=(-24, 0, 30), fussR=(.08, -.05, .14, 10), armL=(20, 50, 0), ellL=20, armR=(-50, 40, 0), ellR=30), "aus"),
+    (4, G(lage=(0, .10, -.50), dreh=(10, 0, 34), bauch=(14, 0, 0), brust=(12, 0, -10), kopf=(-20, 0, -24), fussL=(.10, .10, 0, 20), fussR=(-.02, .92, .07, -34), armL=(-60, 40, 0), ellL=14, armR=(30, 60, 0), ellR=40, **WUT), "zu"),
+    (8, G(lage=(0, .10, -.50), dreh=(10, 0, 44), bauch=(14, 0, 0), brust=(12, 0, -10), kopf=(-20, 0, -32), fussL=(.10, .10, 0, 20), fussR=(-.12, .88, .06, -34), armL=(-60, 40, 0), ellL=14, armR=(26, 60, 0), ellR=40, **WUT), "aus"),
+    (13, G(lage=(0, .03, -.38), dreh=(24, 0, -6), kopf=(-24, 0, 4), fussR=(.06, .20, .02, 0)), ""), (20, G(), ""))
+lauf = folge(30, (0, G(dreh=(24, 0, 0)), ""),
+    (4, G(lage=(0, .02, -.24), dreh=(8, 0, -14), fussL=(.06, -.20, .05, 30), fussR=(.0, .40, .20, -10), armL=(-20, 40, 0), armR=(30, 50, 0)), "aus"),
+    (6, G(lage=(0, .16, -.58), dreh=(-34, 0, 16), bauch=(18, 0, 0), brust=(16, 0, 0), kopf=(14, 0, -10), fussL=(.06, .22, .06, 0), fussR=(-.02, .86, .10, -40), armL=(-86, 40, 0), ellL=16, armR=(60, 70, 0), ellR=30, **WUT), "zu"),
+    (16, G(lage=(0, .16, -.58), dreh=(-32, 0, 16), bauch=(18, 0, 0), brust=(16, 0, 0), kopf=(14, 0, -10), fussL=(.06, .20, .06, 0), fussR=(-.02, .84, .08, -38), armL=(-88, 40, 0), ellL=16, armR=(66, 74, 0), ellR=30, **WUT), ""),
+    (22, G(lage=(0, .04, -.40), dreh=(26, 0, -10), kopf=(-20, 0, 0), armL=(-20, 40, 0), ellL=30, fussR=(.06, .20, 0, 0), fussL=(.08, -.14, 0, 20)), ""), (30, G(), ""))
+
+
+def lneutral(t):
+    z = t * 24
+    h = folge(24, (0, FLUG(), ""), (4, FLUG(dreh=(10, 0, -40), armR=(80, 60, 0), ellR=70, armL=(70, 60, 0), ellL=80, hammer=1), "aus"),
+              (6, FLUG(dreh=(6, 0, 0), armR=(86, 86, 0), ellR=8, handR=(75, 0, 85), armL=(40, 88, 0), ellL=14, fussL=(.18, .10, .30, 40, 1), fussR=(.18, -.10, .24, 50, 1), hammer=1, gross=1.1, **WUT), "zu"),
+              (16, FLUG(dreh=(6, 0, 0), armR=(86, 86, 0), ellR=8, handR=(75, 0, 85), armL=(40, 88, 0), ellL=14, fussL=(.18, .10, .30, 40, 1), fussR=(.18, -.10, .24, 50, 1), hammer=1, gross=1.1, **WUT), ""), (24, FLUG(), ""))(t)
+    u = min(max((z - 4) / 13, 0), 1)
+    d = h["dreh"]; h["dreh"] = (d[0], d[1], d[2] + 360 * u)
+    return h
+
+
+lvorn = folge(25, (0, FLUG(), ""),
+    (5, FLUG(dreh=(-16, 0, -30), brust=(-14, 0, -10), kopf=(8, 0, 20), armR=(196, 14, 0), ellR=50, armL=(150, 14, 0), ellL=60, fussL=(.03, -.02, .34, 40, 1), fussR=(.03, -.34, .30, 70, 1), hammer=1, beide=1), "aus"),
+    (7, FLUG(dreh=(18, 0, 6), bauch=(10, 0, 0), brust=(14, 0, 8), kopf=(-20, 0, 0), armR=(100, 2, 0), ellR=8, handR=(62, 0, 0), armL=(80, 0, 0), ellL=20, fussL=(.03, .30, .40, 20, 1), fussR=(.03, .06, .30, 40, 1), hammer=1, gross=1.2, beide=1, **WUT), "zu"),
+    (12, FLUG(dreh=(30, 0, 10), bauch=(16, 0, 0), brust=(18, 0, 10), kopf=(-30, 0, 0), armR=(46, 2, 0), ellR=10, handR=(62, 0, 0), armL=(40, 0, 0), ellL=20, fussL=(.03, .30, .44, 20, 1), fussR=(.03, .10, .34, 40, 1), hammer=1, gross=1.2, beide=1, **WUT), "aus"),
+    (18, FLUG(armR=(30, 20, 0), ellR=50, hammer=1), ""), (25, FLUG(), ""))
+lhinten = folge(25, (0, FLUG(), ""),
+    (5, FLUG(dreh=(30, 0, -20), bauch=(14, 0, 0), kopf=(-20, 0, -30), fussR=(.0, .30, .60, 20, 1), fussL=(.03, .20, .44, 30, 1), armR=(60, 30, 0)), "aus"),
+    (7, FLUG(dreh=(58, 0, -14), bauch=(-8, 0, 0), brust=(-10, 0, -20), kopf=(-20, 0, -54), fussR=(-.02, -.62, .30, 10, 1), fussL=(.03, .24, .50, 30, 1), armR=(70, 40, 0), ellR=50, armL=(110, 30, 0), ellL=30, **WUT), "zu"),
+    (11, FLUG(dreh=(60, 0, -14), bauch=(-8, 0, 0), brust=(-10, 0, -20), kopf=(-20, 0, -54), fussR=(-.02, -.62, .28, 10, 1), fussL=(.03, .24, .50, 30, 1), armR=(66, 40, 0), ellR=50, armL=(108, 30, 0), ellL=30, **WUT), ""),
+    (18, FLUG(dreh=(24, 0, -10), fussR=(.0, -.10, .40, 40, 1)), ""), (25, FLUG(), ""))
+lhoch = folge(24, (0, FLUG(), ""),
+    (3, FLUG(dreh=(26, 0, -10), kopf=(-34, 0, 0), armR=(20, 20, 0), ellR=40, hammer=1, fussL=(.03, .24, .56, 20, 1), fussR=(.03, .10, .50, 30, 1)), "aus"),
+    (5, FLUG(dreh=(-4, 0, 10), brust=(-10, 0, 0), kopf=(-30, 0, -8), armR=(120, 4, 0), ellR=6, handR=(70, 0, 0), armL=(-30, 40, 0), ellL=30, hammer=1, gross=1.15, fussL=(.03, .10, .20, 50, 1), fussR=(.03, -.10, .04, 64, 1), **WUT), "zu"),
+    (11, FLUG(dreh=(-14, 0, 14), brust=(-18, 0, 0), kopf=(-26, 0, -10), armR=(188, 8, 0), ellR=10, handR=(70, 0, 0), armL=(-36, 40, 0), ellL=30, hammer=1, gross=1.15, fussL=(.03, .14, .24, 50, 1), fussR=(.03, -.14, .06, 64, 1), **WUT), "aus"),
+    (17, FLUG(armR=(120, 20, 0), ellR=70, hammer=1), ""), (24, FLUG(), ""))
+ltief = folge(33, (0, FLUG(), ""),
+    (7, FLUG(dreh=(8, 0, 0), kopf=(20, 0, 0), brust=(-10, 0, 0), armR=(190, 10, 0), ellR=70, armL=(180, 10, 0), ellL=80, hammer=1, beide=1, fussL=(.04, .26, .62, 20, 1), fussR=(.04, .16, .58, 30, 1)), "aus"),
+    (10, FLUG(dreh=(34, 0, 0), bauch=(20, 0, 0), brust=(18, 0, 0), kopf=(10, 0, 0), armR=(40, -4, 0), ellR=6, handR=(62, 0, 0), armL=(40, 0, 0), ellL=20, hammer=1, gross=1.35, beide=1, fussL=(.06, -.10, .52, 60, 1), fussR=(.06, -.20, .46, 66, 1), **WUT), "zu"),
+    (16, FLUG(dreh=(36, 0, 0), bauch=(20, 0, 0), brust=(18, 0, 0), kopf=(10, 0, 0), armR=(36, -4, 0), ellR=6, handR=(62, 0, 0), armL=(36, 0, 0), ellL=20, hammer=1, gross=1.35, beide=1, fussL=(.06, -.10, .52, 60, 1), fussR=(.06, -.20, .46, 66, 1), **WUT), ""),
+    (24, FLUG(armR=(40, 20, 0), ellR=50, hammer=1), ""), (33, FLUG(), ""))
+# Wuchtschläge: Bis Bild 7 ausholen. Dort bleibt das Bild beim Aufladen stehen.
+wseite = folge(41, (0, G(), ""),
+    (7, G(lage=(0, .16, -.26), dreh=(2, 0, -78), bauch=(0, 0, -14), brust=(-4, 0, -34), hals=(0, 0, 30), kopf=(-4, 0, 74), armR=(80, 88, 0), ellR=34, handR=(70, 0, 85), armL=(60, 0, 0), ellL=60, hammer=1, gross=1.5, beide=1, fussL=(.12, .32, 0, 0), fussR=(.12, -.36, 0, 10), braue=22, lid=16, mund=.1), "aus"),
+    (11, G(lage=(0, -.04, -.30), dreh=(14, 0, -30), brust=(4, 0, -10), kopf=(-8, 0, 30), armR=(104, 60, 0), ellR=16, handR=(70, 0, 85), hammer=1, gross=1.7, beide=1, fussL=(.12, .44, 0, 0), fussR=(.12, -.36, 0, 30), **WUT), "zu"),
+    (13, G(lage=(0, -.20, -.30), dreh=(20, 0, 24), brust=(8, 0, 24), kopf=(-10, 0, -30), armR=(104, 20, 0), ellR=8, handR=(70, 0, 85), hammer=1, gross=1.75, beide=1, fussL=(.12, .46, 0, 0), fussR=(.12, -.36, 0, 44), braue=24, lid=0, mund=.9), ""),
+    (17, G(lage=(0, -.20, -.30), dreh=(20, 0, 76), brust=(8, 0, 46), kopf=(-10, 0, -80), armR=(104, -14, 0), ellR=20, handR=(70, 0, 85), hammer=1, gross=1.7, beide=1, fussL=(.12, .46, 0, 0), fussR=(.12, -.34, 0, 50), braue=24, lid=0, mund=.9), "aus"),
+    (27, G(lage=(0, -.14, -.26), dreh=(20, 0, 82), brust=(8, 0, 44), kopf=(-10, 0, -80), armR=(70, -12, 0), ellR=30, handR=(70, 0, 85), hammer=1, gross=1.5, beide=1, fussL=(.10, .40, 0, 0), fussR=(.10, -.30, 0, 40), braue=10, mund=.3), ""),
+    (34, G(dreh=(16, 0, 20), kopf=(-9, 0, -10), armR=(50, 10, 0), ellR=60, hammer=1, gross=1.2), ""), (41, G(), ""))
+whoch = folge(44, (0, G(), ""),
+    (7, G(lage=(0, .06, -.48), dreh=(36, 0, -30), bauch=(12, 0, 0), brust=(10, 0, -14), kopf=(-44, 0, 26), armR=(-30, 26, 0), ellR=20, handR=(68, 0, 0), armL=(-10, 0, 0), ellL=40, hammer=1, gross=1.5, fussL=(.14, .24, 0, 0), fussR=(.14, -.22, 0, 24), braue=22, lid=16, mund=.1), "aus"),
+    (11, G(lage=(0, -.02, -.20), dreh=(14, 0, -6), kopf=(-34, 0, 6), armR=(50, 10, 0), ellR=8, handR=(68, 0, 0), hammer=1, gross=1.7, beide=1, **WUT), "zu"),
+    (13, G(lage=(0, -.04, .02), dreh=(-6, 0, 8), brust=(-10, 0, 0), kopf=(-34, 0, 0), armR=(128, 2, 0), ellR=6, handR=(68, 0, 0), hammer=1, gross=1.8, beide=1, fussL=(.08, .14, 0, 26), fussR=(.08, -.14, 0, 40), braue=24, lid=0, mund=.9), ""),
+    (19, G(lage=(0, -.02, .05), dreh=(-10, 0, 10), brust=(-12, 0, 0), kopf=(-24, 0, 0), armR=(176, 4, 0), ellR=10, handR=(68, 0, 0), hammer=1, gross=1.75, beide=1, fussL=(.08, .14, 0, 30), fussR=(.08, -.14, 0, 44), braue=24, lid=0, mund=.9), "aus"),
+    (30, G(lage=(0, 0, -.06), dreh=(-8, 0, 6), brust=(-12, 0, 0), kopf=(-12, 0, 0), armR=(172, 8, 0), ellR=30, handR=(60, 0, 0), hammer=1, gross=1.5, beide=1, braue=8, mund=.3), ""),
+    (37, G(armR=(100, 14, 0), ellR=80, hammer=1, gross=1.2), ""), (44, G(), ""))
+
+
+def wtief(t):
+    z = t * 40
+    K = dict(lage=(0, .02, -.46), bauch=(8, 0, 0), brust=(6, 0, 0), kopf=(-22, 0, 0), fussL=(.16, .10, 0, 4), fussR=(.16, -.10, 0, 4))
+    h = folge(40, (0, G(), ""),
+        (7, G(**{**K, "kopf": (-18, 0, 40)}, dreh=(18, 0, -60), armR=(50, 70, 0), ellR=30, handR=(72, 0, 85), armL=(30, 40, 0), ellL=60, hammer=1, gross=1.5, braue=22, lid=16), "aus"),
+        (11, G(**K, dreh=(20, 0, -20), armR=(52, 60, 0), ellR=6, handR=(72, 0, 85), armL=(-20, 70, 0), ellL=20, hammer=1, gross=1.7, braue=24, mund=.9), "zu"),
+        (17, G(**K, dreh=(20, 0, 0), armR=(52, 60, 0), ellR=6, handR=(72, 0, 85), armL=(-20, 70, 0), ellL=20, hammer=1, gross=1.7, braue=24, mund=.9), ""),
+        (26, G(**K, dreh=(20, 0, 10), armR=(40, 40, 0), ellR=30, handR=(72, 0, 85), armL=(20, 40, 0), ellL=40, hammer=1, gross=1.4, braue=10, mund=.3), ""), (40, G(), ""))(t)
+    u = min(max((z - 9) / 9, 0), 1); u = 1 - (1 - u) ** 1.5
+    d = h["dreh"]; h["dreh"] = (d[0], d[1], d[2] + 360 * u)
+    return h
+
+
+AUA = {"braue": -16, "lid": 30, "mund": .9}
+getroffen = folge(20, (0, G(lage=(0, .10, -.10), dreh=(-24, 6, -10), bauch=(-8, 0, 0), brust=(-14, 0, 14), hals=(-12, 0, 0), kopf=(-26, 8, 10), armL=(64, 40, 0), ellL=30, armR=(50, 56, 0), ellR=30, fussL=(.08, .30, .02, -14), fussR=(.10, -.20, 0, 10), **AUA), ""),
+    (9, G(lage=(0, .06, -.16), dreh=(18, 0, -10), bauch=(14, 0, 0), brust=(10, 0, 10), kopf=(6, 0, 6), armL=(40, 24, 0), ellL=70, armR=(30, 24, 0), ellR=80, **AUA), ""), (20, G(), ""))
+
+
+def taumeln(t):
+    """Überschlägt sich rückwärts, Arme und Beine schlackern hinterher."""
+    f, g = SIN(t), COS(t)
+    return {
+        "lage": (0, 0, .06), "dreh": (-360 * t - 30, 8 * f, 0), "bauch": (-8 + 8 * f, 0, 6 * g), "brust": (-10 + 8 * f, 0, 10 * g), "hals": (-6, 0, 0), "kopf": (-18 + 14 * f, 8 * g, 0),
+        "fussL": (.10, .34 + .16 * f, .30 + .12 * g, 30, 1), "fussR": (.10, .10 - .22 * f, .20 - .12 * g, 40, 1),
+        "armL": (96 + 40 * f, 50, 0), "ellL": 24 + 14 * g, "armR": (70 - 40 * f, 62, 0), "ellR": 26 - 14 * g, "wehen": -20, **AUA,
+    }
+
+
+LIEGT = {
+    "lage": (0, .10, -.74), "dreh": (-84, 0, 10), "bauch": (4, 0, 0), "brust": (2, 0, 6), "hals": (4, 0, 0), "kopf": (6, 0, 20),
+    "fussL": (.12, .40, .18, 0, 1), "fussR": (.10, .05, .02, 40, 1), "armL": (30, 74, 0), "ellL": 30, "armR": (10, 82, 0), "ellR": 40, "braue": -12, "lid": 40, "mund": .3,
+}
+liegen = folge(26, (0, LIEGT, ""), (3, {**LIEGT, "lage": (0, .10, -.66), "fussL": (.12, .44, .34, 0, 1)}, "aus"), (6, LIEGT, "zu"), (14, LIEGT, ""),
+    (20, G(lage=(0, .10, -.52), dreh=(20, 0, -16), kopf=(-10, 0, 6), fussL=(.12, .20, 0, 0), fussR=(.10, -.22, 0, 40), armL=(40, 20, 0), ellL=30, armR=(20, 30, 0), ellR=30), ""), (26, G(), ""))
+
+
+def sieg(t):
+    """Hammer in die Luft, Faust an die Hüfte."""
+    a = SIN(t); jub = abs(SIN(t))
+    return {
+        "lage": (0, 0, -.05 + .05 * jub), "dreh": (0, 3 * a, -30), "bauch": (-2, 0, 3), "brust": (-2 - 2 * jub, 0, 6), "hals": (-4, 0, 0), "kopf": (-10 - 4 * jub, 3 * a, 6),
+        "fussL": (.12, .10, 0, 0), "fussR": (.12, -.10, 0, 4 + 10 * jub), "armR": (172 + 8 * a, 18, 0), "ellR": 22 - 12 * jub, "handR": (66, 0, 0),
+        "armL": (-10, 46, 0), "ellL": 104, "hammer": 1, "gross": 1.35, "braue": -4, "lid": 10, "mund": .75,
+    }
+
+
+KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 24), ("hoch", hoch, 23), ("tief", tief, 20), ("lauf", lauf, 30),
+         ("lneutral", lneutral, 24), ("lvorn", lvorn, 25), ("lhinten", lhinten, 25), ("lhoch", lhoch, 24), ("ltief", ltief, 33),
+         ("wseite", wseite, 41), ("whoch", whoch, 44), ("wtief", wtief, 40), ("getroffen", getroffen, 20), ("liegen", liegen, 26))
+# So viele Einzelbilder bis zum Treffer, für die Prüfbilder
+TRIFFT = dict(leicht=4, nach=4, seite=6, hoch=5, tief=4, lauf=6, lneutral=8, lvorn=7, lhinten=7, lhoch=5, ltief=10, wseite=13, whoch=13, wtief=12, getroffen=2, liegen=3)
+
 ALLE = (("stehen", stehen, 72, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", absprung, 5, False),
         ("steigen", steigen, 12, True), ("gipfel", gipfel, 12, True), ("fallen", fallen, 14, True), ("landen", landen, 18, False),
         ("salto", salto, 16, False), ("wenden", wenden, 4, True),
-        ("haengen", haengen, 60, True), ("hochziehen", hochziehen, 17, False))
+        ("haengen", haengen, 60, True), ("hochziehen", hochziehen, 17, False),
+        ("taumeln", taumeln, 24, True), ("sieg", sieg, 40, True), *((n, f, d, False) for n, f, d in KAMPF))
 
 
 def alle(ar, gelenke):
@@ -339,7 +555,8 @@ def alle(ar, gelenke):
                     pb.rotation_quaternion = q = -q
                 vorher[pb.name] = q.copy()
                 pb.keyframe_insert("rotation_quaternion", frame=i)
-            for kn in ("huefte", "oberarm.L", "oberarm.R"): ar.pose.bones[kn].keyframe_insert("location", frame=i)
+            for kn in ("huefte", "oberarm.L", "oberarm.R", "hammer"): ar.pose.bones[kn].keyframe_insert("location", frame=i)
+            ar.pose.bones["hammer"].keyframe_insert("scale", frame=i)
             ar.pose.bones["mund"].keyframe_insert("scale", frame=i)
     ar.animation_data.action = bpy.data.actions["stehen"]
 
@@ -369,3 +586,22 @@ def pruefen(ar):
             bild(f"b_{name}_{i}")
             namen.append(f"b_{name}_{i}")
     bogen(namen, "tilda_bewegung", 8)
+
+
+def pruefen_kampf(ar, nur=None):
+    """Bogen mit Ausholen, Treffer, Nachschwung für jeden Angriff."""
+    studio(250, 250, 8)
+    b = Form(); b.kasten((0, 0, -.05), (8, 8, .1), farbe("#6d6a80")); b.netz("Boden", strahlen=1)
+    ar.animation_data_create(); ar.animation_data.action = None
+    namen = []
+    liste = [(n, f, d) for n, f, d in KAMPF] + [("taumeln", taumeln, 24), ("sieg", sieg, 40)]
+    for name, f, d in liste:
+        if nur and name not in nur: continue
+        a = TRIFFT.get(name, d // 4)
+        for i, z in enumerate((a * .55, a, a + 3, a + 9)):
+            setze(ar, f(min(z / d, 1)))
+            hoch = .55 if name[0] == "l" and name not in ("leicht", "lauf", "liegen") or name == "taumeln" else 0
+            ar.location = (0, 0, hoch)
+            kamera((-6.2, -3.0, 1.5), (0, -.15, 1.0 + hoch * .9), 74); bild(f"m_{name}_{i}"); namen.append(f"m_{name}_{i}")
+    ar.location = (0, 0, 0)
+    bogen(namen, "kampf", 8)

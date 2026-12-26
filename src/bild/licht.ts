@@ -84,7 +84,12 @@ export class Schatten {
     this.zeichne(r, szene, this.kFest, this.fest, gemeinsam.uSchattenFestM.value, new Vector3(0, 0.5, 0));
   }
 
-  figur(r: WebGLRenderer, szene: Scene, mitte: Vector3): void {
+  /** `weite`: halber Ausschnitt in Metern, so groß, dass alle Figuren hineinpassen. */
+  figur(r: WebGLRenderer, szene: Scene, mitte: Vector3, weite = 1.7): void {
+    const k = this.kNah;
+    k.left = k.bottom = -weite;
+    k.right = k.top = weite;
+    k.updateProjectionMatrix();
     this.zeichne(r, szene, this.kNah, this.nah, gemeinsam.uSchattenNahM.value, mitte);
   }
 

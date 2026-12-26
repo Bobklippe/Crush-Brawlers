@@ -32,6 +32,7 @@ GELENKE = {  # Kopf, Ende, Eltern
     "lid.L": ((.062, -.085, 1.585), (.062, -.16, 1.585), "kopf"),
     "braue.L": ((.062, -.14, 1.665), (.062, -.19, 1.665), "kopf"),
     "mund": ((0, -.12, 1.475), (0, -.18, 1.475), "kopf"),
+    "hammer": ((.157, .1365, .982), (-.235, .150, 1.46), "brust"),      # hängt am Rücken oder liegt in der rechten Hand
 }
 for s, x in (("a", .035), ("b", -.03)):
     y, z, eltern = .10, 1.36, "brust"
@@ -387,6 +388,7 @@ def bauen():
     # Schräg über den Rücken: Stiel nach links unten, Kopf über der rechten Schulter
     u, o = Vector((.20, .135, .93)), Vector((-.235, .150, 1.46))
     ri = (o - u).normalized()
+    B = {"hammer": 1}
     F.schlauch([u, u + ri * .03, u.lerp(o, .3), u.lerp(o, .31), o], [.017, .021, .020, .015, .016], [LEDER2, LEDER2, LEDER2, HOLZ, HOLZ], 10, gewichte=B)
     qu = ri.cross(Vector((0, 1, 0))).normalized()
     F.schlauch([o + qu * -.085, o + qu * -.075, o + qu * -.03, o + qu * -.026, o + qu * .03, o + qu * .09, o + qu * .175],
@@ -464,5 +466,8 @@ if __name__ == "__main__":
         ausgeben("tilda", animation=True)
         if "bilder" in sys.argv:
             tilda_bewegung.pruefen(ar)
+    elif "kampf" in sys.argv:
+        import tilda_bewegung
+        tilda_bewegung.pruefen_kampf(ar, sys.argv[sys.argv.index("kampf") + 1:])
     elif "bilder" in sys.argv:
         pruefen()

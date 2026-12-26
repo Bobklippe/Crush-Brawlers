@@ -16,7 +16,7 @@ const hoechste = (s, ms) => s.evaluate((d) => new Promise((r) => { let m = -1e9;
 async function tasten() {
   const s = await oeffne({ viewport: { width: 1280, height: 720 } });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
-  await s.keyboard.press('Enter'); await s.waitForTimeout(300);
+  await s.click('.titel .ueben'); await s.waitForTimeout(300);
   let a = await f(s);
   await s.keyboard.down('KeyD'); await s.waitForTimeout(500); await s.keyboard.up('KeyD');
   let b = await f(s); pruefe('D läuft nach rechts', b.x > a.x + 2000);
@@ -37,7 +37,7 @@ async function tasten() {
 async function handy() {
   const s = await oeffne({ viewport: { width: 851, height: 393 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
-  await s.touchscreen.tap(400, 200); await s.waitForTimeout(900);
+  await s.tap('.titel .ueben'); await s.waitForTimeout(900);
   pruefe('Gamepad erscheint', await s.evaluate(() => document.querySelector('.gamepad').classList.contains('an')));
   const c = await s.context().newCDPSession(s);
   const t = (type, ...p) => c.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y, id]) => ({ x, y, id })) });
@@ -63,11 +63,50 @@ async function pad() {
   await s.addInitScript(() => { window.pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]; });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
   const k = (i, an) => s.evaluate(([n, w]) => { window.pad.buttons[n] = { pressed: w, value: +w }; }, [i, an]);
+  await s.evaluate(() => { window.pad.axes[0] = -1; }); await s.waitForTimeout(120); await s.evaluate(() => { window.pad.axes[0] = 0; }); await s.waitForTimeout(120);
   await k(0, true); await s.waitForTimeout(150); await k(0, false); await s.waitForTimeout(150);
   pruefe('Controller startet das Spiel', await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt')));
   const a = await f(s); await s.evaluate(() => { window.pad.axes[0] = -0.95; }); await s.waitForTimeout(400); const b = await f(s); pruefe('Linker Stick rennt', b.x < a.x - 1500);
   await s.evaluate(() => { window.pad.axes[0] = 0; }); await k(3, true); pruefe('Y springt', (await hoechste(s, 500)) > 2500);
 }
-await Promise.all([tasten(), handy(), pad()]);
+/** Zu zweit an einer Tastatur: beide laufen, beide schlagen, eine ganze Runde bis zum Siegerbild und zurück. */
+async function zweit() {
+  const s = await oeffne({ viewport: { width: 1280, height: 720 } });
+  await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
+  await s.keyboard.press('ArrowRight'); await s.keyboard.press('Space'); await s.waitForTimeout(300);
+  const g = (i) => s.evaluate((n) => window.figur(n), i);
+  const a0 = await g(0), b0 = await g(1);
+  await s.waitForFunction(() => window.runde().phase === 1, null, { timeout: 8000 });
+  await s.keyboard.down('KeyD'); await s.keyboard.down('ArrowLeft'); await s.waitForTimeout(350); await s.keyboard.up('KeyD'); await s.keyboard.up('ArrowLeft');
+  const a1 = await g(0), b1 = await g(1); pruefe('Zu zweit: beide laufen gleichzeitig', a1.x > a0.x + 1000 && b1.x < b0.x - 1000);
+  const heran = async (taste, langsam) => { // langsam gehen, bis der Schlag reicht
+    await s.keyboard.down(langsam); await s.keyboard.down(taste);
+    await s.waitForFunction(() => Math.abs(window.figur(0).x - window.figur(1).x) < 1050, null, { timeout: 5000 }).catch(() => {});
+    await s.keyboard.up(taste); await s.keyboard.up(langsam); await s.waitForTimeout(250);
+  };
+  await heran('KeyD', 'ShiftLeft');
+  await s.keyboard.press('KeyF', { delay: 50 }); await s.waitForTimeout(600);
+  const b2 = await g(1); pruefe('F trifft Spieler 2', b2.prozent > 0, `${b2.prozent}%`);
+  await heran('ArrowLeft', 'ShiftRight');
+  await s.keyboard.press('Comma', { delay: 50 }); await s.waitForTimeout(600); pruefe('Komma trifft Spieler 1', (await g(0)).prozent > 0);
+  pruefe('Anzeige zeigt den Schaden', (await s.textContent('.tafel.t2 .zahl')) === `${(await g(1)).prozent}%`);
+  await s.waitForTimeout(300); await s.keyboard.down('KeyF'); await s.waitForTimeout(350); pruefe('Halten lädt den Wuchtschlag auf', (await g(0)).laedt === 1); await s.keyboard.up('KeyF');
+  // Spieler 2 läuft dreimal in die Tiefe
+  await s.keyboard.down('ArrowRight');
+  const ende = await s.waitForSelector('.geschafft .ende h2', { timeout: 40000 }).then((e) => e.textContent(), () => '');
+  await s.keyboard.up('ArrowRight'); pruefe('Nach drei Leben kommt das Siegerbild', ende === 'Spieler 1 gewinnt!', ende);
+  await s.waitForTimeout(500); await s.keyboard.press('Enter'); await s.waitForTimeout(300);
+  const r = await s.evaluate(() => window.runde()); pruefe('Nochmal startet neu', r.phase === 0 && (await g(1)).leben === 3);
+  await s.click('.rad'); await s.click('.nurSpiel'); await s.waitForTimeout(300); pruefe('Zum Titelbild', !(await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt'))));
+}
+async function computer() {
+  const s = await oeffne({ viewport: { width: 851, height: 393 }, hasTouch: true, isMobile: true });
+  await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
+  pruefe('Am Handy nur sinnvolle Knöpfe', !(await s.isVisible('.auswahl .zwei')));
+  await s.tap('.titel .computer');
+  const getroffen = await s.waitForFunction(() => window.figur(0).prozent > 0, null, { timeout: 25000 }).then(() => true, () => false);
+  pruefe('Der Computer greift an', getroffen);
+}
+await Promise.all([tasten(), handy(), pad(), zweit(), computer()]);
 await br.close();
 process.exit(schlecht ? 1 : 0);

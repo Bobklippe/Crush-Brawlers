@@ -1,5 +1,5 @@
 import {
-  HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3,
+  HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer,
 } from 'three';
 import { SONNE_HIMMEL } from './licht';
@@ -37,12 +37,15 @@ export class Nachbearbeitung {
       for(int i=0;i<20;i++){ c+=min(texture2D(t,p).rgb,vec3(2.5))*w; w*=.94; p+=d; } gl_FragColor=vec4(c*an/13.,1.); }`,
     { t: { value: null }, ort: { value: new Vector2() }, an: { value: 0 } });
   private readonly schluss;
+  /** Druckwelle: Ort im Bild (0..1), Radius, Stärke. */
+  readonly welle = new Vector4();
 
   constructor(private readonly r: WebGLRenderer) {
-    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel; uniform vec2 aus;
+    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel; uniform vec2 aus; uniform vec4 welle;
       vec3 film(vec3 x){ x*=.80; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       void main(){
-        vec3 c=texture2D(t,u).rgb;
+        vec2 uw=u; if(welle.w>0.){ vec2 r=(u-welle.xy)*vec2(aus.x,1.); float d=length(r), b=(d-welle.z)/.055; uw-=normalize(r+1e-5)/vec2(aus.x,1.)*exp(-b*b)*welle.w; }
+        vec3 c=texture2D(t,uw).rgb;
         c+=texture2D(g,u).rgb*.55;
         if(mitStrahl>.5) c+=texture2D(s,u).rgb*vec3(1.,.72,.45)*.55;
         // Randabdunklung ins Violette
@@ -58,7 +61,7 @@ export class Nachbearbeitung {
         c+=(fract(sin(dot(gl_FragCoord.xy+fract(zeit)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;
         gl_FragColor=vec4(c,1.);
       }`,
-      { t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, aus: { value: new Vector2() } });
+      { t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, welle: { value: this.welle } });
     this.buehne.add(this.flaeche);
     this.flaeche.frustumCulled = false;
   }
@@ -66,6 +69,7 @@ export class Nachbearbeitung {
   groesse(b: number, h: number, g: Guete): void {
     this.weg();
     const art = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false } as const;
+    (this.schluss.uniforms.aus!.value as Vector2).set(b / h, 1);
     this.szene = new WebGLRenderTarget(b, h, { ...art, depthBuffer: true, samples: g.kantenglaettung });
     let x = Math.max(2, b >> 2), y = Math.max(2, h >> 2);
     for (let i = 0; i < g.glanzStufen; i++) {

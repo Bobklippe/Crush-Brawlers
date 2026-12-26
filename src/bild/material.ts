@@ -60,6 +60,9 @@ varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; v
 uniform float uZeit, uBlitz; uniform vec3 uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
 uniform sampler2D uPinsel;
 uniform float uTreffer;
+#ifdef ART_FIGUR
+uniform vec3 uKante;
+#endif
 #ifndef ART_STADT
 uniform sampler2DShadow uSchattenFest, uSchattenNah; uniform mat4 uSchattenFestM, uSchattenNahM; uniform vec2 uSchattenPixel;
 float schattenprobe(sampler2DShadow s, mat4 m, vec3 p, float px, float bias) {
@@ -147,7 +150,7 @@ void main() {
   #ifdef ART_FIGUR
     c = c * 1.12 + basis * vec3(0.46, 0.38, 0.42);
     float r = smoothstep(0.52, 0.86, rand + strich * 0.12);
-    c += (uRand * zurSonne * 0.95 + vec3(0.22, 0.42, 1.0) * (1.0 - zurSonne) * 0.75) * r * mix(0.35, 1.0, ao) * (0.30 + basis * 0.55);
+    c += (uRand * zurSonne * 0.95 + uKante * (1.0 - zurSonne)) * r * mix(0.35, 1.0, ao) * (0.30 + basis * 0.55);
   #elif !defined(ART_STADT)
     c += uRand * basis * zurSonne * pow(rand, 3.0) * 0.55 * ao;
   #endif

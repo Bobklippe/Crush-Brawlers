@@ -8,21 +8,53 @@ function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', inhalt =
   return e;
 }
 
+export type Modus = 'computer' | 'zwei' | 'ueben';
+
+/** Werte für die Anzeige unten im Bild. */
+export interface Stand { prozent: number; leben: number }
+
+interface Tafel { el: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: HTMLElement; marke: HTMLElement; prozent: number; stand: number }
+
+const HERZ = '<svg viewBox="0 0 32 32"><path d="M4 18L16 6l12 12h-4v8H8v-8z"/></svg>';
+
 export class Oberflaeche {
+  private readonly wahl = el('div', 'auswahl');
+  private readonly kampf = el('div', 'kampf');
+  private readonly ruf = el('div', 'ruf');
+  private readonly ende = el('div', 'ende');
+  private readonly tafeln: Tafel[];
+  private rufText = '';
   private readonly titel = el('div', 'titel');
   private readonly start = el('p', 'start');
   private readonly balken = el('i');
   private readonly menue = el('dialog', 'menue');
   offen = false;
 
-  constructor(private readonly wurzel: HTMLElement, beiQualitaet: () => void) {
+  constructor(private readonly wurzel: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void) {
     const [a = '', b = ''] = text('titel').split(' ');
     const logo = el('h1');
     logo.append(el('span', 'zeile', a), el('span', 'zeile zwei', b));
     const lade = el('div', 'balken');
     lade.append(this.balken);
     this.start.textContent = text('laedt');
-    this.titel.append(logo, el('p', 'unter', text('untertitel')), this.start, lade);
+    for (const [m, s] of [['computer', 'modusComputer'], ['zwei', 'modusZwei'], ['ueben', 'modusUeben']] as const) {
+      const k = el('button', m, text(s));
+      k.type = 'button';
+      k.addEventListener('click', () => this.beiStart(m));
+      this.wahl.append(k);
+    }
+    this.titel.append(logo, el('p', 'unter', text('untertitel')), this.start, lade, this.wahl);
+    this.tafeln = [0, 1].map((i) => {
+      const t = el('div', `tafel t${i + 1}`);
+      const bild = el('i', 'bildnis'), name = el('span', 'name'), zahl = el('b', 'zahl', '0%'), leben = el('span', 'leben');
+      leben.innerHTML = HERZ.repeat(3);
+      t.append(bild, name, zahl, leben);
+      this.kampf.append(t);
+      const marke = el('div', `marke t${i + 1}`);
+      this.kampf.append(marke);
+      return { el: t, zahl, leben, name, marke, prozent: -1, stand: -1 };
+    });
+    this.ruf.setAttribute('aria-live', 'polite');
     const drehen = el('div', 'drehen');
     drehen.innerHTML = '<svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M50 40a22 22 0 01-14 18m0 0l1-7m-1 7l7 1"/></svg>';
     drehen.append(el('p', '', text('drehen')));
@@ -32,18 +64,124 @@ export class Oberflaeche {
     rad.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
     rad.addEventListener('click', () => this.oeffne());
     this.baueMenue(beiQualitaet);
-    wurzel.append(this.titel, rad, this.menue, drehen);
+    wurzel.append(this.titel, this.kampf, this.ruf, this.ende, rad, this.menue, drehen);
+    // Pfeiltasten wandern durch die Knöpfe, Leertaste drückt
+    addEventListener('keydown', (e) => {
+      if (this.offen || !this.knoepfe().length || e.ctrlKey || e.altKey || e.metaKey) return;
+      const r = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(e.code) ? 1 : ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(e.code) ? -1 : 0;
+      if (r) this.wandere(r);
+      else if (['Space', 'Enter', 'NumpadEnter'].includes(e.code) && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.classList.contains('rad'))) { if (!e.repeat) this.druecke(); }
+      else return;
+      e.preventDefault();
+    });
   }
 
   fortschritt(t: number): void { this.balken.style.transform = `scaleX(${t})`; }
 
   bereit(): void {
-    this.start.textContent = text(matchMedia('(pointer: coarse)').matches ? 'startTouch' : 'startTasten');
+    this.start.textContent = '';
     this.titel.classList.add('bereit');
     this.wurzel.classList.add('bereit');
+    this.waehleErsten();
   }
 
-  spielt(): void { this.wurzel.classList.add('spielt'); }
+  /** Die Knöpfe, zwischen denen man gerade wählen kann. */
+  private knoepfe(): HTMLButtonElement[] {
+    const w = this.wurzel.classList;
+    if (!w.contains('bereit')) return [];
+    const wo = !w.contains('spielt') ? this.wahl : w.contains('geschafft') ? this.ende : null;
+    return wo ? [...wo.querySelectorAll('button')].filter((b) => b.offsetParent !== null) : [];
+  }
+  get waehlt(): boolean { return this.knoepfe().length > 0; }
+  private waehleErsten(): void { this.knoepfe()[0]?.focus({ preventScroll: true }); }
+
+  wandere(r: number): void {
+    const k = this.knoepfe();
+    const i = k.indexOf(document.activeElement as HTMLButtonElement);
+    k[i < 0 ? 0 : (i + r + k.length) % k.length]?.focus({ preventScroll: true });
+  }
+
+  druecke(): void {
+    const k = this.knoepfe();
+    (k.find((b) => b === document.activeElement) ?? k[0])?.click();
+  }
+
+  spielt(modus: Modus): void {
+    (document.activeElement as HTMLElement | null)?.blur();
+    const w = this.wurzel.classList;
+    w.add('spielt');
+    w.remove('geschafft');
+    w.toggle('mitKampf', modus !== 'ueben');
+    const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
+    this.tafeln.forEach((t, i) => {
+      t.name.textContent = t.marke.textContent = text(namen[i]!);
+      t.prozent = t.stand = -1;
+    });
+    this.rufe('');
+  }
+
+  zeigeTitel(): void {
+    this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf');
+    this.rufe('');
+    this.waehleErsten();
+  }
+
+  /** Schaden und Leben. Ändert die Seite nur, wenn sich wirklich etwas getan hat. */
+  stand(liste: readonly Stand[]): void {
+    liste.forEach((s, i) => {
+      const t = this.tafeln[i];
+      if (!t) return;
+      if (s.prozent !== t.prozent) {
+        t.zahl.textContent = `${s.prozent}%`;
+        // Weiß über Gold und Rot bis Dunkelrot
+        const p = Math.min(1, s.prozent / 150);
+        t.zahl.style.color = `hsl(${Math.round(42 - 46 * Math.min(1, p * 1.25))} 100% ${Math.round(94 - 34 * Math.min(1, p * 2) - 8 * Math.max(0, p - 0.5) * 2)}%)`;
+        if (s.prozent > t.prozent && t.prozent >= 0) {
+          t.zahl.animate([{ transform: 'scale(1.28) rotate(-5deg)' }, { transform: 'scale(0.94) rotate(3deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+        }
+        t.prozent = s.prozent;
+      }
+      if (s.leben !== t.stand) {
+        [...t.leben.children].forEach((h, n) => h.classList.toggle('weg', n >= s.leben));
+        t.el.classList.toggle('aus', s.leben <= 0);
+        t.stand = s.leben;
+      }
+    });
+  }
+
+  /** Namensschild über dem Kopf. Ort in Anteilen des Bildschirms. */
+  marke(i: number, ort: { x: number; y: number } | null): void {
+    const m = this.tafeln[i]?.marke;
+    if (!m) return;
+    m.style.opacity = ort ? '1' : '0';
+    if (ort) m.style.transform = `translate(${(ort.x * innerWidth).toFixed(1)}px, ${(ort.y * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+  }
+
+  /** Große Schrift in der Bildmitte: 3, 2, 1, Los! */
+  rufe(t: string, bleibt = false): void {
+    if (t === this.rufText) return;
+    this.rufText = t;
+    this.ruf.textContent = t;
+    this.ruf.getAnimations().forEach((a) => a.cancel());
+    if (t) this.ruf.animate([{ transform: 'rotate(-4deg) scale(2.2)', opacity: 0 }, { transform: 'rotate(-4deg) scale(1)', opacity: 1, offset: 0.2 }, { transform: 'rotate(-4deg) scale(0.96)', opacity: 1, offset: 0.75 }, { transform: 'rotate(-4deg) scale(0.8)', opacity: bleibt ? 1 : 0 }], { duration: bleibt ? 1200 : 750, fill: 'forwards', easing: 'ease-out' });
+  }
+
+  /** Siegerbild mit Knöpfen. */
+  geschafft(ueberschrift: TextSchluessel, sieger: number, zeilen: readonly (readonly [string, string])[], modus: Modus): void {
+    this.rufe('');
+    const nochmal = el('button', 'haupt', text('nochmal')), titel = el('button', '', text('zumTitel'));
+    nochmal.type = titel.type = 'button';
+    nochmal.addEventListener('click', () => this.beiStart(modus));
+    titel.addEventListener('click', () => this.beiTitel());
+    const liste = el('dl');
+    for (const [a, b] of zeilen) liste.append(el('dt', '', a), el('dd', '', b));
+    const knoepfe = el('div', 'auswahl');
+    knoepfe.append(nochmal, titel);
+    this.ende.className = `ende t${sieger + 1}`;
+    this.ende.replaceChildren(el('h2', '', text(ueberschrift)), liste, knoepfe);
+    this.wurzel.classList.add('geschafft');
+    this.waehleErsten();
+  }
 
   fehler(): void {
     this.start.textContent = text('fehler');
@@ -96,8 +234,12 @@ export class Oberflaeche {
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);
     haken('gespiegelt', 'gespiegelt');
-    m.append(el('h3', '', text('steuerung')), el('p', 'hilfe', text('hilfeTasten')), el('p', 'hilfe', text('hilfeController')), el('p', 'hilfe', text('hilfeTouch')));
+    m.append(el('h3', '', text('steuerung')), ...(['hilfeTasten', 'hilfeZwei', 'hilfeController', 'hilfeTouch', 'hilfeKante'] as const).map((h) => el('p', 'hilfe', text(h))));
     const fuss = el('div', 'fuss');
+    const raus = el('button', 'nurSpiel', text('zumTitel'));
+    raus.type = 'button';
+    raus.addEventListener('click', () => { this.schliesse(); this.beiTitel(); });
+    fuss.append(raus);
     if ('requestFullscreen' in document.documentElement) {
       const v = el('button', '', text('vollbild'));
       v.type = 'button';

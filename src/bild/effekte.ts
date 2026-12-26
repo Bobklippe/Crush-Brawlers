@@ -103,6 +103,40 @@ export class Teilchensystem {
     this.neu({ x: p.x, y: p.y, z: p.z, form: Form.Ring, g0: (g * 0.25) / flach, g1: g / flach, streck: flach, dreh: 0, dauer, glut: 0.9 }, farbe, flach > 1 ? 0.55 : 0.8);
   }
 
+  /** Einschlag: Lichtstern, Funken in Flugrichtung und Ringe. `kraft` 0 bis 1. */
+  einschlag(x: number, y: number, kraft: number, rx: number, ry: number, farbe: Color, ruhig: boolean): void {
+    const weiss = new Color(3.4, 2.9, 2.2);
+    const l = Math.hypot(rx, ry) || 1, wi = Math.atan2(ry, rx);
+    const g = 0.9 + kraft * 2.6;
+    if (!ruhig) this.neu({ x, y, z: 0.5, form: Form.Weich, g0: g * 0.6, g1: g * 0.95, dauer: 0.10, glut: 1 }, farbe, 0.55 - kraft * 0.25);
+    // Zackiger Stern aus langen Strahlen
+    const strahlen = 6 + Math.round(kraft * 5);
+    for (let i = 0; i < strahlen; i++) {
+      const a = (i / strahlen) * 6.283 + Math.random() * 0.5, v = 3 + kraft * 5;
+      this.neu({ x: x + Math.cos(a) * g * 0.34, y: y + Math.sin(a) * g * 0.34, z: 0.55, vx: Math.cos(a) * v, vy: Math.sin(a) * v, form: Form.Funke, zug: 9, streck: 7, g0: 0.08 + kraft * 0.07, g1: 0.02, dauer: 0.16 + kraft * 0.10, glut: 1 }, i % 2 ? farbe : weiss, 1);
+    }
+    for (let i = 0; i < 8 + kraft * 26; i++) {
+      const a = wi + (Math.random() - 0.5) * 1.5, v = (4 + kraft * 13) * (0.35 + Math.random());
+      this.neu({ x, y, z: 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (Math.random() - 0.5) * 3, form: Form.Funke, zug: 3.2, schwer: 9, streck: 5, g0: 0.07 + kraft * 0.05, g1: 0.02, dauer: 0.28 + Math.random() * 0.4, glut: 1 }, Math.random() < 0.3 ? weiss : farbe, 1);
+    }
+    this.neu({ x, y, z: 0.4, form: Form.Ring, g0: 0.3, g1: 1.4 + kraft * 3.4, dreh: 0, dauer: 0.2 + kraft * 0.12, glut: 0.9 }, farbe, 0.8);
+    if (kraft > 0.45) for (let i = 0; i < 7; i++) this.neu({ x, y, z: -0.3, vx: (rx / l) * -2 + (Math.random() - 0.5) * 5, vy: (Math.random() - 0.3) * 4, form: Form.Staub, zug: 4, g0: 0.4, g1: 1.5, dauer: 0.5 }, new Color(1, 0.6, 0.42), 0.5);
+  }
+
+  /** Lichtsäule vom Bildrand herein, wenn jemand hinausfliegt. */
+  rauswurf(x: number, y: number, rx: number, ry: number, farbe: Color, ruhig: boolean): void {
+    const wi = Math.atan2(ry, rx) - Math.PI / 2;
+    const weiss = new Color(5, 4.6, 3.8);
+    for (const [breit, f, a, d] of [[0.22, farbe, 0.9, 0.85], [0.085, weiss, ruhig ? 0.4 : 1, 0.6]] as const) {
+      this.neu({ x: x + rx * 7, y: y + ry * 7, z: 0.2, form: Form.Saeule, dreh: wi, streck: breit, g0: 15, g1: 19, dauer: d, glut: 1 }, f, a);
+    }
+    for (let i = 0; i < 3; i++) this.neu({ x: x + rx * i * 1.8, y: y + ry * i * 1.8, z: 0.3, form: Form.Ring, dreh: 0, g0: 1, g1: 7 - i * 1.4, dauer: 0.5 + i * 0.12, glut: 0.9 }, farbe, 0.8);
+    for (let i = 0; i < 46; i++) {
+      const w = Math.atan2(ry, rx) + (Math.random() - 0.5) * 1.1, v = 6 + Math.random() * 22;
+      this.neu({ x, y, z: 0.4, vx: Math.cos(w) * v, vy: Math.sin(w) * v, form: Form.Funke, zug: 2, schwer: 5, streck: 6, g0: 0.17, g1: 0.03, dauer: 0.5 + Math.random() * 0.6, glut: 1 }, i % 3 ? farbe : weiss, 1);
+    }
+  }
+
   funken(x: number, y: number, menge: number, farbe: Color, v = 5): void {
     for (let i = 0; i < menge; i++) {
       const a = Math.random() * 6.28, s = v * (0.4 + Math.random());
