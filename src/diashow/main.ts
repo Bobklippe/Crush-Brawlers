@@ -44,7 +44,7 @@ const felder = $('.felder'), karte = $('.karte'), dialog = $<HTMLDialogElement>(
 const gleich = (b: string): Wahl => Object.fromEntries(S.teile.map((t) => [t.netz, b]));
 
 let seite: Seite = S.start ?? 'alle';
-let mix: Wahl = gleich('A');
+let mix: Wahl = S.gewaehlt ?? gleich('A');
 let bewegung: Bewegung = 'stehen';
 let nah = true, tag = false, dreht = true;
 try {

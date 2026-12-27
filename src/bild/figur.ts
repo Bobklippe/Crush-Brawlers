@@ -135,7 +135,7 @@ export class FigurBild {
     const waffe = (w: Waffe) => { const [a, b, c, d] = bild.waffe[w]; return { aussen: [k(a), b] as [Bone, number], innen: [k(c), d] as [Bone, number] }; };
     this.waffe = { hammer: waffe('hammer'), faust: waffe('faust'), fuss: waffe('fuss') };
     const kt = bild.kette;
-    this.kette = kt ? new Kette(kette(...kt.glieder), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r }))) : null;
+    this.kette = kt ? new Kette(kette(...kt.glieder), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), this.gruppe) : null;
     this.lampe = bild.lampe ? [k(bild.lampe[0]), bild.lampe[1]] : null;
     this.bogen = new Klingenbogen(farbe);
     this.gruppe.add(this.bogen.netz);
@@ -438,8 +438,8 @@ export class FigurBild {
     this.straff = spannt && werte && neu.laedt === 0 && z >= werte.anlauf - 4 && z <= werte.anlauf + werte.aktiv + 1 ? 1 : Math.max(0, this.straff - dt * 9);
     // Tempoänderung im freien Flug, in m/s²: zieht beim Steigen auch an allem Weichen. Beim Fallen lässt der Zug nach, dann bläst der Fahrtwind es hoch
     const takt = SCHRITTE_PRO_SEKUNDE * (SPIELTEMPO / 100);
-    const sog = neu.boden < 0 && neu.starre === 0 ? MathUtils.clamp((neu.vy - alt.vy) * 0.001 * takt * takt, -60, 0) * MathUtils.smoothstep(vy, -2, 3) : 0;
-    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenHoehe, gemeinsam.uWind.value, sog);
+    const sog = neu.boden < 0 && neu.starre === 0 ? MathUtils.clamp((neu.vy - alt.vy) * 0.001 * takt * takt, -60, 0) : 0;
+    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenHoehe, gemeinsam.uWind.value, sog);     // Eisen bleibt auch im Fallen schwer
     if (schwingt) {
       const { aussen, innen } = this.waffe[waffe];
       const akt = this.akt[s[0]], ziel = akt.time;
@@ -463,7 +463,7 @@ export class FigurBild {
       pendle(altern);
     }
     // Leichte Brise von links, der Fahrtwind kommt von selbst dazu
-    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)), 0, 0), sog);
+    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)), 0, 0), sog * MathUtils.smoothstep(vy, -2, 3));
 
     // Die Laterne wirft immer einen warmen Schein, beim Aufladen einen großen
     if (this.lampe && dt > 0) {

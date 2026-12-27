@@ -90,7 +90,7 @@ class Baart:
 
     def flaeche(self, von, bis, n, m, kurve, dick, rille=.0030, hell=(.22, .80), zacken=.02, wellen=0.0):
         """Fläche aus n Spalten. kurve(az) gibt vier Steuerpunkte vom Ansatz bis zur Spitze."""
-        if GROB: n, m, rille = max(14, int(n * .55)), max(5, int(m * .62)), rille * 1.25
+        if GROB: n, m, rille = max(14, int(n * .52)), max(5, int(m * .58)), rille * 1.25
         spalten, farben = [], [self.r.uniform(-.06, .06) + (.07 if i % 2 else -.07) for i in range(n)]
         for i in range(n):
             az = von + (bis - von) * i / (n - 1)
@@ -133,7 +133,7 @@ class Baart:
 
     def darueber(self, von, bis, zahl, kurve, breit=.0095, dick=.0055, ab=.006, laenge=(.72, 1.08), streu=.006, welle=.003, hell=(.30, .95)):
         """Lose Strähnen, die der Fläche folgen."""
-        if GROB: zahl, breit = int(zahl * .5), breit * 1.45
+        if GROB: zahl, breit = int(zahl * .34), breit * 1.5
         for i in range(zahl):
             az = von + (bis - von) * (i + self.r.uniform(.1, .9)) / zahl
             c = [Vector(q) for q in kurve(az)]; l = self.r.uniform(*laenge); a = aussen(az)
@@ -153,8 +153,8 @@ class Baart:
 
 # ---------------------------------------------------------------- Gesicht
 def falte(F, punkte, dick=.0026, farb=.75, v=None):
-    b = bez([(x, z, 0) for x, z in punkte], 7)
-    F.schlauch([koepfe.vorn(q.x, q.y, v, .0002) for q in b], [(dick * max(.12, math.sin(math.pi * i / 6)), .0016 * max(.12, math.sin(math.pi * i / 6))) for i in range(7)], misch(HAUT, misch(HAUT2, farbe("#7a3420"), .35), farb), 5, gewichte=K, quer=(0, 0, 1))
+    n = 5 if GROB else 7; b = bez([(x, z, 0) for x, z in punkte], n)
+    F.schlauch([koepfe.vorn(q.x, q.y, v, .0002) for q in b], [(dick * max(.12, math.sin(math.pi * i / (n - 1))), .0016 * max(.12, math.sin(math.pi * i / (n - 1)))) for i in range(n)], misch(HAUT, misch(HAUT2, farbe("#7a3420"), .35), farb), 3 if GROB else 5, gewichte=K, quer=(0, 0, 1))
 
 
 def gesicht(F, b):
@@ -182,10 +182,11 @@ def gesicht(F, b):
     for i in range(zahl):
         t = i / (zahl - 1)
         x = x0 + (x2 - x0) * t * .92; z = (1 - t) ** 2 * z0 + 2 * t * (1 - t) * (2 * z1 - (z0 + z2) / 2) + t * t * z2
-        l = .034 + .010 * t; s = v["busch"] * H.r.uniform(.60, 1.1)
+        l = (.052 if GROB else .034) + .010 * t; s = v["busch"] * H.r.uniform(.60, 1.1)
         auf = .80 - 1.05 * t + H.r.uniform(-.22, .22)
+        if GROB: auf, s = auf * .45, s * .8
         a = koepfe.vorn(x, z - s * .35, v, .002); e = koepfe.vorn(min(x + l * (.62 + .38 * t), .136), z + s * .45 * auf, v, .009 + .004 * H.r.random())
-        H.straehne([a, a.lerp(e, .4) + Vector((0, -.006, s * .30)), e + Vector((0, 0, s * .12)), e], .0046 if not GROB else .0095, .0042, 7, (.30, .92), (0, 0, 1), streu=H.r.uniform(-.12, .1), spitz=.6)
+        H.straehne([a, a.lerp(e, .4) + Vector((0, -.006, s * .30)), e + Vector((0, 0, s * .12)), e], .0046 if not GROB else .0068, .0042, 7, (.30, .92), (0, 0, 1), streu=H.r.uniform(-.12, .1), spitz=.6)
     F.spiegeln(v0, len(F.p))
     if art == "narbe":      # alte Narbe durch die linke Braue
         F.schlauch([koepfe.vorn(x, z, v, .0010) for x, z in ((-.074, 1.553), (-.081, 1.535), (-.083, 1.515), (-.090, 1.498))], [(.0008, .001), (.0030, .0016), (.0026, .0016), (.0006, .001)], misch(HAUT, farbe("#f3c9ae"), .7), 5, gewichte=K)
@@ -261,13 +262,13 @@ def flechte(H, leit, breit, zahl, gew):
         q, r = leit[j].lerp(leit[j + 1], u), (leit[j + 1] - leit[j]).normalized()
         g = (1 - .42 * i / zahl) * breit; s = 1 if i % 2 else -1
         vorn = Vector((1, 0, 0)).cross(r).normalized()
-        for o in ((-.6, .6) if GROB else (-1, 0, 1)):
+        for o in ((0,) if GROB else (-1, 0, 1)):
             for d in (1, -1):        # Vorder- und Rückseite
                 w = vorn * d * g * .42 + vorn * o * g * .14 * d + r * o * g * .20
                 p = [q + Vector((s * g * 1.0, 0, 0)) - r * g * .55 + w * .3, q + Vector((s * g * 1.05, 0, 0)) + r * g * .25 + w, q + Vector((s * g * .1, 0, 0)) + r * g * .95 + w * 1.25, q - Vector((s * g * .60, 0, 0)) + r * g * 1.35 + w * .4]
                 B = bez(p, 5 if GROB else 7)
                 pr = (.4, 1, 1.05, .8, .15) if GROB else (.35, .85, 1.05, 1.05, .9, .6, .12)
-                H.F.schlauch(B, [(g * (.34 if GROB else .25) * k, g * .22 * k) for k in pr], [ton(.34 + .5 * math.sin(math.pi * e / (len(B) - 1)) + .08 * o + .12 * i / zahl) for e in range(len(B))], 4 if GROB else 5, MATT, [gew(b) for b in B], quer=tuple(r), eck=1.7)
+                H.F.schlauch(B, [(g * (.50 if GROB else .25) * k, g * (.30 if GROB else .22) * k) for k in pr], [ton(.34 + .5 * math.sin(math.pi * e / (len(B) - 1)) + .08 * o + .12 * i / zahl) for e in range(len(B))], 4 if GROB else 5, MATT, [gew(b) for b in B], quer=tuple(r), eck=1.7)
 
 
 def ringlein(H, p, r, gew, hoch=.022):
@@ -338,6 +339,10 @@ HAARE = {"A": haar_a, "B": haar_b, "C": haar_c, "D": haar_d}
 
 
 # ---------------------------------------------------------------- Bilder und Export
+# Gewählt für das Spiel: Gesicht, Bart, Haare
+GEWAEHLT = ("B", "D", "D")
+
+
 def pruefen(liste):
     import onno as O
     for b in liste:

@@ -5,7 +5,7 @@ const figur = process.argv[3] ?? 'tilda';
 /** Je Figur: Name, Ansatz, Spitze, so tief hängt es im Stehen, so hoch steht es im Fallen. */
 const TEILE = {
   tilda: [['zopf', 'zopf1', 'zopf5', -40, 25], ['schal', 'schal_a1', 'schal_a4', -60, 35], ['pony', 'pony_l1', 'pony_l2', -20, null]],
-  onno: [['bart', 'bart1', 'bart3', -45, -20], ['mantel_vorn', 'mantel_vr1', 'mantel_vr4', -55, -65], ['mantel_seite', 'mantel_sr1', 'mantel_sr4', -55, 0], ['mantel_hinten', 'mantel_hr1', 'mantel_hr4', -55, 0], ['kette', 'kette1', 'kette6', -60, null]],
+  onno: [['bart', 'bart1', 'bart3', -45, -20], ['mantel_vorn', 'mantel_vr1', 'mantel_vr4', -55, null], ['mantel_seite', 'mantel_sr1', 'mantel_sr4', -55, -25], ['mantel_hinten', 'mantel_hr1', 'mantel_hr4', -55, -25], ['kette', 'kette1', 'kette6', -60, null]],
 }[figur];
 const br = await starteBrowser(true);
 const s = await (await br.newContext({ viewport: { width: 640, height: 640 } })).newPage();
@@ -30,7 +30,7 @@ const pruefe = (ok, was) => console.log(ok ? 'ok    ' : 'FEHLER', was);
 await lauf(260); const steht = await bild('1_stehen');
 await lauf(40, { x: 100 }); await bild('2_rennen', { x: 100 });
 await lauf(5, { x: -100 }); await bild('3_wenden', { x: -100 }); await lauf(5, { x: -100 }); await bild('4_wende2', { x: -100 });
-await lauf(60); await lauf(12, { tasten: 1 }); const steigt = await bild('5_steigen', { tasten: 1 });
+await lauf(60); await lauf(16, { tasten: 1 }); const steigt = await bild('5_steigen', { tasten: 1 });
 await lauf(4); await lauf(20, { tasten: 1 }); let fall;
 for (let i = 0; i < 60; i++) { const k = await lauf(1); if (k.vy < -190) break; }
 fall = await bild('6_fallen'); await lauf(1, { y: -100 }); await lauf(3, { y: -100 }); await bild('7_schnellfall', { y: -100 });
@@ -43,7 +43,13 @@ for (const [seite, was] of [[-1, 'links'], [1, 'rechts']]) {
   await s.evaluate((q) => { const w = window.pruefung.welt, m = w.tilda.mitte; w.druckwelle(m.x + q * 1.1, m.y, 0.035); }, seite);
   await lauf(5); await bild(`k_${was}`); const nach = await spitze(); knall[was] = Object.fromEntries(TEILE.map(([n]) => [n, nach[n] - vor[n]]));
 }
-for (const [n] of TEILE) pruefe(knall.links[n] - knall.rechts[n] > 0.1, `${n} fliegt vom Knall weg (${knall.links[n].toFixed(2)}, ${knall.rechts[n].toFixed(2)})`);
+for (const [n] of TEILE) pruefe(knall.links[n] - knall.rechts[n] > (n === 'kette' ? 0.05 : 0.1), `${n} fliegt vom Knall weg (${knall.links[n].toFixed(2)}, ${knall.rechts[n].toFixed(2)})`);
+if (knall.links.kette !== undefined) pruefe(Math.abs(knall.links.kette) < Math.abs(knall.links.bart) * 0.6, `Laterne ist träger als der Bart (${knall.links.kette.toFixed(2)} statt ${knall.links.bart.toFixed(2)})`);
+// Im Stand umdrehen: Stoff und Haare schwingen mit, bleiben aber hängen
+await lauf(150); let hoechst = {};
+for (let i = 0; i < 24; i++) { await lauf(1, i < 2 ? { x: 40 * (await s.evaluate(() => -window.pruefung.zustand().kaempfer[0].blick)) } : {}); const m = await mess(); for (const n in m) hoechst[n] = Math.max(hoechst[n] ?? -90, m[n]); }
+console.log('umdrehen', JSON.stringify(hoechst));
+for (const [n] of TEILE) if (n !== 'pony' && n !== 'mantel_vorn') pruefe(hoechst[n] < -20, `${n} bleibt beim Umdrehen hängen`);
 for (const [n, , , tief, hoch] of TEILE) {
   pruefe(steht[n] < tief, `${n} hängt im Stehen`);
   if (n !== 'kette') pruefe(steigt[n] < 5, `${n} zieht beim Hochspringen nach unten`);

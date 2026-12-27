@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type Bone } from 'three';
+import { Quaternion, Vector3, type Bone, type Object3D } from 'three';
 import { druck } from './druck';
 
 /**
@@ -6,7 +6,7 @@ import { druck } from './druck';
  * Jedes Gelenk ist ein Punkt mit Masse, die Glieder halten nur ihren Abstand. Schwerkraft, Pendeln und
  * Fliehkraft entstehen dadurch von selbst: Schwingt die Hand schnell, zieht das Gewicht die Kette straff.
  */
-const TAKT = 1 / 240, RUNDEN = 14, SCHWER = 17, LUFT = 0.55;
+const TAKT = 1 / 240, RUNDEN = 14, SCHWER = 24, LUFT = 0.5, GLIEDREIBUNG = 3;
 const HOCH = new Vector3(0, 1, 0);
 
 /** Kugeln am Körper, an denen das Gewicht abprallt. */
@@ -23,10 +23,13 @@ export class Kette {
   private readonly richtung = new Vector3();
   private readonly richtungAlt = new Vector3();
   private neu = true;
+  private readonly stelle = new Vector3();
+  private readonly mit = new Vector3();
+  private readonly fahrt = new Vector3();
   private readonly t = { a: new Vector3(), b: new Vector3(), s: new Vector3(), w: new Vector3(), q: new Quaternion(), r: new Quaternion(), d: new Quaternion() };
 
   /** `glieder` von der Hand nach außen, das letzte trägt das Gewicht und ist `ende` Meter lang. `dick` ist der Radius des Gewichts. */
-  constructor(private readonly glieder: readonly Bone[], ende: number, private readonly dick: number, private readonly hindernisse: readonly Hindernis[]) {
+  constructor(private readonly glieder: readonly Bone[], ende: number, private readonly dick: number, private readonly hindernisse: readonly Hindernis[], private readonly traeger: Object3D) {
     this.laenge = glieder.map((_, i) => glieder[i + 1]?.position.length() ?? ende);
     this.p = Array.from({ length: glieder.length + 1 }, () => new Vector3());
     this.alt = this.p.map(() => new Vector3());
@@ -56,19 +59,30 @@ export class Kette {
         y -= (this.laenge[i] ?? 0) * mass;
       }
       this.neu = false;
+      this.stelle.setFromMatrixPosition(this.traeger.matrixWorld);
     }
+    // Armschwung beim Laufen und Drehen trägt die schwere Laterne mit, statt sie hochzuschleudern. Im Schlag wirkt alles voll.
+    a.setFromMatrixPosition(this.traeger.matrixWorld);
+    this.mit.copy(this.hier).sub(this.davor).sub(a).add(this.stelle).multiplyScalar(0.88 * (1 - Math.min(1, straff)));
+    this.fahrt.copy(a).sub(this.stelle);
+    this.stelle.copy(a);
     const zeitraum = Math.min(dt, 1 / 15), teile = Math.ceil(zeitraum / TAKT - 0.01), h = teile > 0 ? zeitraum / teile : 0;
-    // Explosionen schieben die schwere Laterne an, aber weniger als Stoff und Haare
+    // Die Laterne ist schwer: Eine Explosion schubst sie nur an, während Stoff und Haare davonfliegen
     const zug = this.t.w.set(wind * 0.5, 0, 0);
     druck.wehe(this.p[n - 1]!, zug);
-    zug.x *= 1.6; zug.y *= 1.6; zug.z *= 1.6;
+    zug.multiplyScalar(0.9);
+    // Reibung in den Gliedern: Das Schwingen gegenüber dem Körper kommt träge zur Ruhe
+    const reibt = straff > 0 ? 0 : 1 - Math.exp(-GLIEDREIBUNG * h);
+    if (teile > 0) this.fahrt.divideScalar(teile);
     for (let j = 1; j <= teile; j++) {
       const u = j / teile, bremse = Math.exp(-LUFT * h);
       for (let i = 1; i < n; i++) {
         const p = this.p[i]!, o = this.alt[i]!;
         a.copy(p).sub(o).multiplyScalar(bremse);
+        a.lerp(this.fahrt, reibt);
         // Schneller als 45 m/s wird nichts, sonst reißt die Kette im Bild
         a.clampLength(0, 45 * h);
+        p.addScaledVector(this.mit, 1 / teile);
         o.copy(p);
         p.add(a);
         p.addScaledVector(zug, h * h);

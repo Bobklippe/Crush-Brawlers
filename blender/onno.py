@@ -363,7 +363,7 @@ def laterne(F, m, hoch, B):
 
 def kettenglied(F, m, laengs, quer, B, l=.058, b=.030, dick=.0105):
     """Längliches Eisenglied um m."""
-    F.schlauch([m + laengs * (math.copysign(abs(math.cos(t)) ** .8, math.cos(t)) * l) + quer * (math.sin(t) * b) for t in (2 * math.pi * k / 10 for k in range(11))], dick, misch(EISEN, farbe("#9fb0bd"), .25), 5, GLANZ, B)
+    F.schlauch([m + laengs * (math.copysign(abs(math.cos(t)) ** .8, math.cos(t)) * l) + quer * (math.sin(t) * b) for t in (2 * math.pi * k / 10 for k in range(11))], dick, misch(EISEN, farbe("#9fb0bd"), .25), 4, GLANZ, B)
 
 
 def flegel(F):
@@ -394,7 +394,9 @@ def pruefen():
 if __name__ == "__main__":
     leeren()
     Form.messen = "messen" in sys.argv
-    ob = bauen(tuple(os.environ["KOPF"]) if os.environ.get("KOPF") else None).netz("Onno_Netz", kante=60, schatten=.32, strahlen=96, ruhig=.045)
+    import onno_koepfe
+    onno_koepfe.GROB = True
+    ob = bauen(onno_koepfe.GEWAEHLT).netz("Onno_Netz", kante=60, schatten=.32, strahlen=96, ruhig=.045)
     if Form.messen: print(sorted(Form.kosten.items(), key=lambda q: -q[1])[:14])
     T.GELENKE = GELENKE
     ar = T.skelett(ob); ar.name = "Onno"

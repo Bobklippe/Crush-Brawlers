@@ -4,7 +4,7 @@
  */
 export interface Variante { buchstabe: string; name: string; text: string }
 export interface Teil { netz: string; name: string; varianten: Record<string, string> }
-export interface Sammlung { figur: 'tilda' | 'onno'; /** So viel höher sitzt der Kopf, so viel größer ist er als bei Tilda. */ kopf: number; gross: number; /** Bild, mit dem die Dia-Show beginnt. */ start?: string; titel: string; frage: string; modell: string; varianten: Variante[]; teile: Teil[] }
+export interface Sammlung { figur: 'tilda' | 'onno'; /** So viel höher sitzt der Kopf, so viel größer ist er als bei Tilda. */ kopf: number; gross: number; /** Bild, mit dem die Dia-Show beginnt. */ start?: string; /** Im Spiel eingebaute Mischung, steht beim Mischen schon bereit. */ gewaehlt?: Record<string, string>; titel: string; frage: string; modell: string; varianten: Variante[]; teile: Teil[] }
 
 /** Buchstabe im Modell für den allerersten Entwurf. */
 export const JETZT = '0';
@@ -31,15 +31,17 @@ export const TILDAS_KOPF: Sammlung = {
 
 export const ONNOS_KOPF: Sammlung = {
   figur: 'onno', kopf: 0.10, gross: 1.28,
+  start: 'mischen',
+  gewaehlt: { Gesicht: 'B', Bart: 'D', Haare: 'D' },
   titel: 'Onnos Kopf',
-  frage: 'Welcher Kopf passt zu Onno?',
+  frage: 'Im Spiel: Gesicht B, Bart D, Haare D',
   modell: 'modelle/koepfe-onno.glb',
   varianten: [
     { buchstabe: 'A', name: 'Gutmütig', text: 'Runde Nase, warme blaue Augen, Lachfalten, langer weicher Vollbart, schulterlange Haare' },
     { buchstabe: 'B', name: 'Sturmerprobt', text: 'Adlernase, schmale Augen, tiefe Falten, wilder Bart und zerzauste Haare' },
     { buchstabe: 'C', name: 'Kapitän', text: 'Gerade Nase, klarer Blick, gestutzter Bart mit gezwirbeltem Schnauzer, kurze Haare' },
     { buchstabe: 'D', name: 'Raubein', text: 'Einmal gebrochene Nase, Narbe, geflochtener Bart mit Messingringen, kleiner Zopf im Nacken' },
-    { buchstabe: JETZT, name: 'Grundform', text: 'Der jetzige Kopf zum Vergleich' },
+    { buchstabe: JETZT, name: 'Grundform', text: 'Der erste Kopf zum Vergleich' },
   ],
   teile: [
     { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'gutmütig', B: 'wettergegerbt', C: 'vornehm', D: 'Narbe und krumme Nase', [JETZT]: 'Grundform' } },

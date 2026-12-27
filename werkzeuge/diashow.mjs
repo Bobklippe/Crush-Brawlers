@@ -28,7 +28,7 @@ await Promise.all((process.argv[4] ? [process.argv[4]] : Object.keys(FORMATE)).m
   pruefe(await s.locator('.karte h2').innerText() === SOLL.b, `${art}: Kopf antippen zeigt B groß`);
   await s.click('[data-tu=weiter]'); await s.click('[data-tu=nah]'); await foto('3_c_ganz'); await s.click('[data-tu=wind]'); await s.waitForTimeout(170); await s.screenshot({ path: `pruefbilder/dia_${figur}_${art}_3_wind.png` });
   await s.click('[data-tu=nah]'); await s.click('nav [data-seite=mischen]');
-  await s.click('[data-teil=Gesicht][data-wert=A]'); await s.click('[data-teil=Haare][data-wert=C]'); await winkel(-0.7); await foto('4_mischen'); await imBild('Mischen');
+  await s.click('[data-teil=Gesicht][data-wert=A]'); if (figur === 'onno') await s.click('[data-teil=Bart][data-wert=A]'); await s.click('[data-teil=Haare][data-wert=C]'); await winkel(-0.7); await foto('4_mischen'); await imBild('Mischen');
   const davor = await s.evaluate(() => window.diashow.winkel);
   await s.mouse.move(b * .5, h * .4); await s.mouse.down(); await s.mouse.move(b * .5 + 60, h * .4, { steps: 4 }); await s.mouse.up();
   pruefe(await s.evaluate(() => window.diashow.winkel) > davor + .3, `${art}: Ziehen dreht`);

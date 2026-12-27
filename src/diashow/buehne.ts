@@ -95,7 +95,7 @@ export class Buehne {
     innen.traverse((o) => { if ((o as Bone).isBone) knochen.set(o.name, o as Bone); });
     const weiches = new Weiches(knochen, WEICH[this.s.figur]);
     const kt = AUSSEHEN[this.s.figur].kette, k = (n: string) => knochen.get(n)!;
-    const kette = kt ? new Kette(kt.glieder.map(k), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r }))) : null;
+    const kette = kt ? new Kette(kt.glieder.map(k), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), gruppe) : null;
     const mixer = new AnimationMixer(innen);
     const akt = new Map(this.clips.map((c) => [c.name, mixer.clipAction(c)]));
     akt.get(this.bewegung)?.play();
@@ -144,7 +144,7 @@ export class Buehne {
   /** Eine Druckwelle, abwechselnd von links und von rechts. */
   windstoss(): void {
     this.seite = -this.seite;
-    for (const f of this.alle.slice(0, this.sichtbar)) druck.stoss(f.gruppe.position.x + this.seite * 1.3, 1.25, 40, 5);
+    for (const f of this.alle.slice(0, this.sichtbar)) druck.stoss(f.gruppe.position.x + this.seite * 1.3, 1.25, 32, 5);
   }
 
   bewege(b: Bewegung): void {
