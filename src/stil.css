@@ -93,6 +93,8 @@ html, body {
 }
 /* Der Rand bleibt klarer als die Füllung, damit man die Länge auch vor Pflanzen erkennt */
 .schadensbalken::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgb(20 8 40 / var(--rand, 1)); }
+.schadensbalken.voll::after { animation: warnen 0.7s ease-in-out infinite alternate; }
+@keyframes warnen { from { border-color: rgb(20 8 40); } to { border-color: #fff3dc; } }
 .ruf {
   position: absolute; inset: 0 0 18% 0; display: grid; place-content: center; pointer-events: none; opacity: 0;
   font: 400 min(25vh, 15vw)/1 'Bowlby One', Impact, sans-serif; color: var(--gold); paint-order: stroke fill; -webkit-text-stroke: 0.11em var(--nacht); filter: drop-shadow(0 0.05em 0 var(--rot));

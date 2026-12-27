@@ -165,6 +165,7 @@ export class Oberflaeche {
     const a = Math.min(1, prozent / voll);
     if (t.balken.dataset.a === String(a)) return;
     t.balken.dataset.a = String(a);
+    t.balken.classList.toggle('voll', a >= 1);
     t.balken.style.setProperty('--voll', `${(a * 100).toFixed(1)}%`);
     // Saftig grün, genau in der Mitte gelb, am Ende knallrot
     const h = a < 0.5 ? 120 - 132 * a : 54 - 108 * (a - 0.5);
@@ -256,7 +257,7 @@ export class Oberflaeche {
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);
     haken('gespiegelt', 'gespiegelt');
-    m.append(el('h3', '', text('steuerung')), ...(['hilfeTasten', 'hilfeZwei', 'hilfeController', 'hilfeTouch', 'hilfeKante'] as const).map((h) => el('p', 'hilfe', text(h))));
+    m.append(el('h3', '', text('steuerung')), ...(['hilfeTasten', 'hilfeZwei', 'hilfeController', 'hilfeTouch', 'hilfeKante', 'hilfeBalken'] as const).map((h) => el('p', 'hilfe', text(h))));
     const fuss = el('div', 'fuss');
     const raus = el('button', 'nurSpiel', text('zumTitel'));
     raus.type = 'button';

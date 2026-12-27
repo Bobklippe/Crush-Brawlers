@@ -53,6 +53,7 @@ const deutsch = {
   hilfeController: 'Controller: Linker Stick läuft, X oder Y springt, A schlägt, gehalten lädt A auf.',
   hilfeTouch: 'Handy: Linker Daumen läuft. Rechts unten springen, rechts außen schlagen, gehalten lädt auf.',
   hilfeKante: 'An jeder Kante kannst du dich festhalten: nach oben zieht hoch, nach unten lässt los.',
+  hilfeBalken: 'Der Balken über dem Kopf zeigt den Schaden. Ist er voll, blinkt er: Der nächste Treffer wirft diese Figur sicher hinaus.',
 } as const;
 
 export type TextSchluessel = keyof typeof deutsch;

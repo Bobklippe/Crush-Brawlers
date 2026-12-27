@@ -183,6 +183,8 @@ export class Welt {
         const x = e.x / 1000, y = e.y / 1000, kraft = Math.min(1, e.wucht / 560);
         this.teilchen.einschlag(x, y, kraft, e.stossX, e.stossY, this.figuren[e.von]?.farbe ?? f.farbe, einstellungen.ruhig);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.03 + kraft * 0.30);
+        // Der Treffer mit vollem Balken: Die Welt wird kurz dunkel, noch bevor die Figur hinausfliegt
+        if (e.raus) this.dunkel = einstellungen.ruhig ? 0.25 : 0.8;
         if (kraft > 0.36) this.druckwelle(x, y, 0.012 + kraft * 0.03);
         if (kraft > 0.5) this.arena.aufscheuchen(x, y);
       }

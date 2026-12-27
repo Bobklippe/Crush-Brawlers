@@ -14,7 +14,7 @@ import { TILDA_ANGRIFFE, type Angriff } from './angriffe';
 export interface FigurWerte {
   angriffe: readonly Angriff[];
   gewicht: number;
-  /** Ab so viel Prozent wirft sie jeder Wuchtschlag hinaus, auch aus der Mitte und mit Gegenlenken. Dann ist der Balken voll. */
+  /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
   rauswurfAb: number;
   /** 100 ist normal. */
   lauftempo: number;
@@ -130,6 +130,8 @@ export const KAMPF = {
   betaeubtGrund: 7,
   betaeubtTeiler: 11,
   betaeubtHoechstens: 80,
+  /** So schnell fliegt hinaus, wer mit vollem Balken getroffen wird. */
+  rauswurfTempo: 750,
   flugBremse: 4,
   /** So stark lenkt der Stick im Flug mit. */
   lenken: 3,

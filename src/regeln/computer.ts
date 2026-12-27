@@ -78,7 +78,8 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   if (k.lage === Lage.Angriff) {
     // Aufladen: je nach Laune früher oder später loslassen
     // Beim gezielten Kontern bleibt keine Zeit zum Aufladen
-    const halten = !(g && g.masche >= 0) && ((k.laedt > 0 && k.ladung < 4 + ((ruhig * KAMPF.ladenHoechstens) / 220 | 0)) || (k.laedt === 0 && k.gehalten > 0 && ruhig < 34));
+    // und bei vollem Balken des anderen genügt jeder schnelle Treffer
+    const halten = !(g && g.masche >= 0) && ziel.amEnde === 0 && ((k.laedt > 0 && k.ladung < 4 + ((ruhig * KAMPF.ladenHoechstens) / 220 | 0)) || (k.laedt === 0 && k.gehalten > 0 && ruhig < 34));
     return { x: seite * 100, y: 0, tasten: halten ? Taste.Angriff : 0 };
   }
 

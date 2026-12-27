@@ -54,7 +54,7 @@ describe('Der Computer lernt', () => {
     const z = neuesSpiel(DACHGARTEN, 1, 2);
     z.phase = Phase.Kampf;
     z.schritt = 1;
-    beobachte(g, z, [{ art: 'treffer', wer: 1, von: 0, x: 0, y: 0, schaden: 5, wucht: 100, angriff, stossX: 0, stossY: 0 } satisfies Ereignis], 1);
+    beobachte(g, z, [{ art: 'treffer', wer: 1, von: 0, x: 0, y: 0, schaden: 5, wucht: 100, angriff, stossX: 0, stossY: 0, raus: false } satisfies Ereignis], 1);
   };
   it('schaltet nach zwei gleichen Treffern und vergisst mit der Zeit', () => {
     const g = neuesGedaechtnis('mittel');

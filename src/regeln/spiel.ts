@@ -91,6 +91,8 @@ export interface Kaempfer {
   taumelt: number;
   /** Restliche Einzelbilder unverwundbar. */
   schutz: number;
+  /** 1: Balken voll, der nächste Treffer wirft hinaus. 2: fliegt gerade unaufhaltsam hinaus. */
+  amEnde: number;
 }
 
 export const Phase = { Bereit: 0, Kampf: 1, Vorbei: 2 } as const;
@@ -120,7 +122,7 @@ export type Ereignis =
   | { art: 'losgelassen'; wer: number }
   | { art: 'schlag'; wer: number; angriff: number }
   | { art: 'laden'; wer: number }
-  | { art: 'treffer'; wer: number; von: number; x: number; y: number; schaden: number; wucht: number; angriff: number; stossX: number; stossY: number }
+  | { art: 'treffer'; wer: number; von: number; x: number; y: number; schaden: number; wucht: number; angriff: number; stossX: number; stossY: number; /** Wirft sicher hinaus. */ raus: boolean }
   | { art: 'kampf'; wer: number }
   | { art: 'vorbei'; wer: number };
 
@@ -157,6 +159,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     betaeubt: 0,
     taumelt: 0,
     schutz: 0,
+    amEnde: 0,
   };
 }
 
@@ -199,7 +202,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.sprungVorgemerkt); nimm(k.seitUnten); nimm(k.landeDauer); nimm(k.letzteTasten);
     nimm(k.kante); nimm(k.kanteSperre); nimm(k.kanteBereit);
     nimm(k.prozent); nimm(k.leben); nimm(k.angriff); nimm(k.angriffVorgemerkt); nimm(k.gehalten); nimm(k.laedt); nimm(k.ladung);
-    nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz);
+    nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
   }
   return h >>> 0;
 }
@@ -260,7 +263,7 @@ export function rechneSchritt(
   if (z.kaempfer.length > 1) {
     draengle(z.kaempfer, arena);
     if (frei) {
-      treffer(z.kaempfer, werte, ereignisse);
+      treffer(z.kaempfer, werte, arena, ereignisse);
       const uebrig = z.kaempfer.filter((k) => k.leben > 0);
       if (uebrig.length < 2) {
         z.phase = Phase.Vorbei;
@@ -299,7 +302,7 @@ function draengle(alle: Kaempfer[], arena: Arena): void {
 }
 
 /** Prüft alle Trefferflächen auf einmal, damit sich auch beide gleichzeitig treffen können. */
-function treffer(alle: Kaempfer[], werte: readonly FigurWerte[], ereignisse: Ereignis[]): void {
+function treffer(alle: Kaempfer[], werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
   const liste: { von: number; auf: number; a: Angriff; schaden: number; richtung: number; angriff: number; x: number; y: number }[] = [];
   alle.forEach((k, von) => {
     if (k.lage !== Lage.Angriff || k.laedt > 0 || k.starre > 0) return;
@@ -326,10 +329,11 @@ function treffer(alle: Kaempfer[], werte: readonly FigurWerte[], ereignisse: Ere
   for (const t of liste) {
     const o = alle[t.auf]!, k = alle[t.von]!;
     const w = (werte[t.auf] ?? werte[0])!;
+    const raus = o.amEnde > 0 || o.prozent >= w.rauswurfAb;
     o.prozent = Math.min(o.prozent + t.schaden, 999);
     const voll = t.a.basis + ((o.prozent * t.a.wachs) / 100 | 0) + ((t.a.basis * KAMPF.ladeBonus * k.ladung) / (200 * KAMPF.ladenHoechstens) | 0);
-    const wucht = Math.min((voll * 200 / (100 + w.gewicht)) | 0, KAMPF.wuchtHoechstens);
-    const starre = Math.min(KAMPF.starreGrund + (t.schaden >> 1), KAMPF.starreHoechstens);
+    const wucht = raus ? KAMPF.rauswurfTempo : Math.min((voll * 200 / (100 + w.gewicht)) | 0, KAMPF.wuchtHoechstens);
+    const starre = raus ? KAMPF.starreHoechstens : Math.min(KAMPF.starreGrund + (t.schaden >> 1), KAMPF.starreHoechstens);
     k.starre = Math.max(k.starre, starre);
     o.starre = starre;
     o.kante = -1;
@@ -353,8 +357,20 @@ function treffer(alle: Kaempfer[], werte: readonly FigurWerte[], ereignisse: Ere
     o.vy = vy;
     o.taumelt = wucht >= KAMPF.taumeltAb ? 1 : 0;
     o.betaeubt = Math.min(KAMPF.betaeubtGrund + ((wucht / KAMPF.betaeubtTeiler) | 0), KAMPF.betaeubtHoechstens);
+    o.amEnde = raus ? 2 : o.prozent >= w.rauswurfAb ? 1 : 0;
+    if (raus) freieBahn(o, arena);
     wechsle(o, Lage.Getroffen);
-    ereignisse.push({ art: 'treffer', wer: t.auf, von: t.von, x: t.x, y: t.y, schaden: t.schaden, wucht, angriff: t.angriff, stossX: o.vx, stossY: o.vy });
+    ereignisse.push({ art: 'treffer', wer: t.auf, von: t.von, x: t.x, y: t.y, schaden: t.schaden, wucht, angriff: t.angriff, stossX: o.vx, stossY: o.vy, raus });
+  }
+}
+
+/** Richtet den Flug hinaus so aus, dass kein Haus im Weg steht. */
+function freieBahn(o: Kaempfer, arena: Arena): void {
+  for (const p of arena.plattformen) {
+    if (p.durchlaessig) continue;
+    if (o.y >= p.oben) {
+      if (o.x >= p.links && o.x <= p.rechts) o.vy = Math.abs(o.vy);
+    } else o.vx = Math.abs(o.vx) * (o.x * 2 < p.links + p.rechts ? -1 : 1);
   }
 }
 
@@ -489,6 +505,9 @@ function bewege(
     fuehreAngriff(k, wer, tasten, w, ereignisse);
     if (k.boden >= 0) k.vx = naehere(k.vx, 0, a === Schlag.Lauf ? 4 : BODEN.bremse);
     else fliege(k, wer, x, tippRunter, w, ereignisse);
+  } else if (k.lage === Lage.Getroffen && k.amEnde === 2) {
+    // Fliegt geradeaus hinaus: kein Lenken, keine Schwerkraft, keine Landung
+    k.betaeubt = 2;
   } else if (k.lage === Lage.Getroffen) {
     if (--k.betaeubt <= 0) {
       k.betaeubt = 0;
@@ -515,7 +534,10 @@ function bewege(
   if (k.sprungVorgemerkt > 0) k.sprungVorgemerkt--;
   if (k.angriffVorgemerkt > 0) k.angriffVorgemerkt--;
 
-  verschiebe(k, wer, unten && k.lage !== Lage.Getroffen, arena, w, ereignisse);
+  if (k.lage === Lage.Getroffen && k.amEnde === 2) {
+    k.x += k.vx;
+    k.y += k.vy;
+  } else verschiebe(k, wer, unten && k.lage !== Lage.Getroffen, arena, w, ereignisse);
   greife(k, wer, x, unten, arena, ereignisse, alle);
 
   const g = arena.grenze;
