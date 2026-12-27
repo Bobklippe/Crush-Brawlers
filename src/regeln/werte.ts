@@ -148,6 +148,10 @@ export const KAMPF = {
   schutzNachLiegen: 14,
   schutzNachErscheinen: 110,
   schutzAnKante: 24,
+  /** So viele Treffer am Stück hilft „Kombos klappen immer“ mit. */
+  komboHoechstens: 3,
+  /** Und so viele Einzelbilder mehr bleiben dabei zum Nachsetzen. */
+  komboZeit: 5,
   /** Zwei Figuren schieben sich auseinander, wenn sie sich so nah kommen. */
   abstand: 820,
 };

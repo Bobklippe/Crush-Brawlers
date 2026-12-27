@@ -91,6 +91,7 @@ function entscheidend(e: Ereignis): boolean {
 }
 
 function rechne(e: readonly Eingabe[]): void {
+  jetzt.kombosImmer = einstellungen.kombosImmer ? 1 : 0;
   davor = kopiere(jetzt);
   const ereignisse = rechneSchritt(jetzt, e, DACHGARTEN, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);

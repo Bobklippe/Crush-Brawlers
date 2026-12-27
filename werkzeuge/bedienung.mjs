@@ -150,6 +150,8 @@ async function computer() {
   await s2.click('.kombos summary'); await s2.click('.moves summary'); pruefe('Beide lassen sich umklappen', (await offen()) === '0,1' && await s2.isVisible('.kombo'));
   pruefe('Kein Fehlalarm wegen Übersetzung', !(await s2.$('.uebersetzer')));
   pruefe('Anleitung zeigt Kombos für die Tastatur', (await zt()) === '7,J', await zt());
+  await s2.click('.schalter'); pruefe('Schalter „Kombos klappen immer“', (await s2.textContent('.schalter')) === 'Kombos klappen immer' && !(await s2.$('.bereich')) && (await s2.evaluate(() => JSON.parse(localStorage.getItem('crush-brawlers-einstellungen')).kombosImmer)));
+  await s2.click('.schalter'); pruefe('Und wieder aus', (await s2.textContent('.schalter')) === 'Kombos brauchen passenden Schaden' && !!(await s2.$('.bereich')));
   await s2.selectOption('select.geraet', 'controller'); pruefe('Und auf Wunsch für den Controller', (await zt()) === '7,A' && (await offen()) === '0,1');
   await s2.evaluate(() => { document.querySelector('.menue h2').textContent = 'Fremd'; });
   pruefe('Hinweis, wenn der Browser mitübersetzt', await s2.waitForSelector('.uebersetzer', { timeout: 5000 }).then(() => true, () => false)); await s2.close();
