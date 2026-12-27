@@ -1,10 +1,13 @@
 // Konten und Rangliste. Von der E-Mail-Adresse kommt nur ein Prüfwert an, vom Passwort nur ein daraus berechneter Schlüssel.
 import { DurableObject } from 'cloudflare:workers';
 import { melde, pruefeAbo } from './push.js';
-import { gleichform, pruefeName, START, werte } from './wertung.js';
+import { pruefeText } from './filter.js';
+import { gleichform, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
 
 const FIGUREN = ['tilda', 'onno'];
 const TAG = 86_400_000;
+/** So viele Farben und Schriften gibt es für Kürzel, siehe `src/namen.ts`. */
+const FARBEN = 12, SCHRIFTEN = 6, CLANGROESSE = 50;
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const summe = async (t) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
 const zufall = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -30,6 +33,23 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS abo (url TEXT PRIMARY KEY, wer TEXT NOT NULL, sitzung TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, sprache TEXT NOT NULL, seit INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS aboWer ON abo (wer);
     `);
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS umbau (n INTEGER PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS clan (id TEXT PRIMARY KEY, name TEXT NOT NULL, form TEXT UNIQUE NOT NULL, kuerzel TEXT NOT NULL, kform TEXT UNIQUE NOT NULL, farbe INTEGER NOT NULL, schrift INTEGER NOT NULL, chef TEXT NOT NULL, stand INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS mitglied (wer TEXT PRIMARY KEY, clan TEXT NOT NULL, seit INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS mitgliedClan ON mitglied (clan);
+      CREATE TABLE IF NOT EXISTS clanladung (an TEXT NOT NULL, clan TEXT NOT NULL, von TEXT NOT NULL, PRIMARY KEY (an, clan));
+      CREATE TABLE IF NOT EXISTS clanchat (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS chatClan ON clanchat (clan, nr);
+    `);
+    // Umbau 1: Namen dürfen Sonderzeichen haben und einmal im Monat geändert werden
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 1')) ctx.storage.transactionSync(() => {
+      this.sql.exec("ALTER TABLE spieler ADD COLUMN umbenannt INTEGER NOT NULL DEFAULT 0");
+      this.sql.exec("ALTER TABLE spieler ADD COLUMN schlicht TEXT NOT NULL DEFAULT ''");
+      for (const s of this.sql.exec('SELECT id, name FROM spieler').toArray()) this.sql.exec('UPDATE spieler SET form = ?, schlicht = ? WHERE id = ?', gleichform(s.name), schlicht(s.name), s.id);
+      this.sql.exec('CREATE INDEX nachSchlicht ON spieler (schlicht)');
+      this.sql.exec('INSERT INTO umbau VALUES (1)');
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
   }
 
@@ -51,7 +71,7 @@ export class Liste extends DurableObject {
   }
   async wer(zeichen) {
     if (!istHex(zeichen)) return null;
-    return this.eine('SELECT s.id, s.name FROM sitzung t JOIN spieler s ON s.id = t.wer WHERE t.zeichen = ? AND t.bis > ?', await summe(zeichen), Date.now()) ?? null;
+    return this.eine('SELECT s.id, s.name, s.umbenannt FROM sitzung t JOIN spieler s ON s.id = t.wer WHERE t.zeichen = ? AND t.bis > ?', await summe(zeichen), Date.now()) ?? null;
   }
 
   werteVon(wer) {
@@ -61,7 +81,7 @@ export class Liste extends DurableObject {
     const w = this.werteVon(s.id), gespielt = FIGUREN.filter((f) => w[f].siege + w[f].niederlagen > 0);
     const beste = gespielt.length ? Math.max(...gespielt.map((f) => w[f].punkte)) : 0;
     const platz = beste ? this.eine('SELECT COUNT(*) AS n FROM (SELECT wer, MAX(punkte) AS p FROM wert GROUP BY wer) WHERE p > ?', beste).n + 1 : 0;
-    return { name: s.name, werte: w, platz };
+    return { name: s.name, werte: w, platz, clan: this.clanVon(s.id), umbenennenAb: s.umbenannt ? s.umbenannt + 30 * TAG : 0 };
   }
 
   /** Alle Anfragen außer den Räumen. */
@@ -74,6 +94,8 @@ export class Liste extends DurableObject {
     if (weg === 'ich') return { status: 200, daten: this.profil(ich) };
     if (weg === 'ab') { const s = await summe(zeichen); this.sql.exec('DELETE FROM sitzung WHERE zeichen = ?', s); this.sql.exec('DELETE FROM abo WHERE sitzung = ?', s); return { status: 200, daten: {} }; }
     if (weg === 'weg') return this.loesche(ich, k, netz);
+    if (weg === 'name') return this.nenneUm(ich, k);
+    if (weg === 'clan') return this.clan(ich, k);
     if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
     return fehler('unbekannt', 404);
   }
@@ -85,7 +107,7 @@ export class Liste extends DurableObject {
     if (netz !== 'lokal' && !this.darf(`neu ${netz}`, 8, 3_600_000)) return fehler('zuoft', 429);
     if (this.eine('SELECT 1 AS da FROM spieler WHERE form = ?', gleichform(name))) return fehler('vergeben', 409);
     const id = zufall(12), salz = zufall(16), schluessel = await summe(salz + k.geheim);
-    try { this.sql.exec('INSERT INTO spieler VALUES (?, ?, ?, ?, ?, ?, ?)', id, await summe(`mail ${k.mail}`), name, gleichform(name), salz, schluessel, Date.now()); }
+    try { this.sql.exec('INSERT INTO spieler (id, mail, name, form, salz, schluessel, seit, schlicht) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, await summe(`mail ${k.mail}`), name, gleichform(name), salz, schluessel, Date.now(), schlicht(name)); }
     catch { return fehler('konto', 409); }
     return { status: 200, daten: { zeichen: await this.sitzung(id), ...this.profil({ id, name }) } };
   }
@@ -99,11 +121,125 @@ export class Liste extends DurableObject {
     return { status: 200, daten: { zeichen: await this.sitzung(s.id), ...this.profil(s) } };
   }
 
+  nenneUm(ich, k) {
+    const name = pruefeName(k.name);
+    if (!name) return fehler('name');
+    if (ich.umbenannt && Date.now() < ich.umbenannt + 30 * TAG) return fehler('zufrueh', 429);
+    if (this.eine('SELECT 1 AS da FROM spieler WHERE form = ? AND id != ?', gleichform(name), ich.id)) return fehler('vergeben', 409);
+    if (name === ich.name) return { status: 200, daten: this.profil(ich) };
+    this.sql.exec('UPDATE spieler SET name = ?, form = ?, schlicht = ?, umbenannt = ? WHERE id = ?', name, gleichform(name), schlicht(name), Date.now(), ich.id);
+    this.zeigeFreunde(ich.id);
+    this.zeigeLage(ich.id);
+    this.clanNeu(this.eine('SELECT clan FROM mitglied WHERE wer = ?', ich.id)?.clan);
+    return { status: 200, daten: this.profil(this.eine('SELECT * FROM spieler WHERE id = ?', ich.id)) };
+  }
+
+  // ---- Clans: Jeder ist in höchstens einem. Das Kürzel steht überall vor dem Namen.
+
+  /** Was andere davon sehen. */
+  clanVon(wer) { return this.eine('SELECT c.kuerzel, c.farbe, c.schrift FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', wer) ?? null; }
+  /** Etwas am Clan ist neu: Mitglieder, Eingeladene und deren Freunde sehen es sofort. */
+  clanNeu(id, ...auch) {
+    if (id) this.sql.exec('UPDATE clan SET stand = stand + 1 WHERE id = ?', id);
+    const wer = new Set(auch);
+    if (id) for (const m of this.sql.exec('SELECT wer FROM mitglied WHERE clan = ?', id).toArray()) wer.add(m.wer);
+    for (const w of [...wer]) for (const f of this.freundeVon(w)) wer.add(f.id);
+    for (const w of wer) this.zeigeFreunde(w);
+  }
+  clanStand(ich) {
+    const c = this.eine('SELECT c.* FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', ich.id);
+    return {
+      status: 200, daten: {
+        clan: c ? {
+          name: c.name, kuerzel: c.kuerzel, farbe: c.farbe, schrift: c.schrift, chef: c.chef === ich.id,
+          leute: this.sql.exec('SELECT s.id, s.name FROM mitglied m JOIN spieler s ON s.id = m.wer WHERE m.clan = ? ORDER BY m.wer != ?, m.seit', c.id, c.chef).toArray().map((s) => ({ name: s.name, chef: s.id === c.chef, da: this.lage(s.id) !== 'weg' })),
+          geladen: this.sql.exec('SELECT s.name FROM clanladung l JOIN spieler s ON s.id = l.an WHERE l.clan = ?', c.id).toArray().map((s) => s.name),
+        } : null,
+        ladungen: this.clanLadungen(ich.id),
+        chat: c ? this.sql.exec('SELECT t.nr, s.name, t.text, t.zeit FROM clanchat t JOIN spieler s ON s.id = t.wer WHERE t.clan = ? AND t.zeit > ? ORDER BY t.nr DESC LIMIT 100', c.id, Date.now() - 30 * TAG).toArray().reverse() : [],
+      },
+    };
+  }
+  clanLadungen(wer) { return this.sql.exec('SELECT c.id, c.name, c.kuerzel, c.farbe, c.schrift, s.name AS von FROM clanladung l JOIN clan c ON c.id = l.clan JOIN spieler s ON s.id = l.von WHERE l.an = ?', wer).toArray(); }
+
+  /** Austreten. Geht der Chef, übernimmt, wer am längsten dabei ist. Ohne Mitglieder löst sich der Clan auf. */
+  verlasseClan(wer) {
+    const id = this.eine('SELECT clan FROM mitglied WHERE wer = ?', wer)?.clan;
+    if (!id) return;
+    this.sql.exec('DELETE FROM mitglied WHERE wer = ?', wer);
+    const erbe = this.eine('SELECT wer FROM mitglied WHERE clan = ? ORDER BY seit LIMIT 1', id)?.wer, auch = [wer];
+    if (erbe) this.sql.exec('UPDATE clan SET chef = ? WHERE id = ? AND chef = ?', erbe, id, wer);
+    else {
+      auch.push(...this.sql.exec('SELECT an FROM clanladung WHERE clan = ?', id).toArray().map((x) => x.an));
+      this.sql.exec('DELETE FROM clanladung WHERE clan = ?', id);
+      this.sql.exec('DELETE FROM clanchat WHERE clan = ?', id);
+      this.sql.exec('DELETE FROM clan WHERE id = ?', id);
+    }
+    this.clanNeu(id, ...auch);
+  }
+
+  /** Clanchat: geht sofort an alle Mitglieder, die da sind. Die letzten 100 Nachrichten bleiben höchstens 30 Tage. */
+  chatte(w, a, roh) {
+    const id = this.eine('SELECT clan FROM mitglied WHERE wer = ?', a.wer)?.clan, text = pruefeText(roh);
+    if (!id || !text) return;
+    if (!this.darf(`chat ${a.wer}`, 8, 12_000)) return this.sage(w, { art: 'chatZuSchnell' });
+    const zeit = Date.now();
+    this.sql.exec('INSERT INTO clanchat (clan, wer, text, zeit) VALUES (?, ?, ?, ?)', id, a.wer, text, zeit);
+    this.sql.exec('DELETE FROM clanchat WHERE clan = ?1 AND (zeit < ?2 OR nr <= (SELECT nr FROM clanchat WHERE clan = ?1 ORDER BY nr DESC LIMIT 1 OFFSET 100))', id, zeit - 30 * TAG);
+    const n = { art: 'clanChat', nr: this.eine('SELECT MAX(nr) AS n FROM clanchat').n, name: this.eine('SELECT name FROM spieler WHERE id = ?', a.wer).name, text, zeit };
+    for (const m of this.sql.exec('SELECT wer FROM mitglied WHERE clan = ?', id).toArray()) this.anIhn(m.wer, n);
+  }
+
+  clan(ich, k) {
+    if (k.tat === undefined) return this.clanStand(ich);
+    if (!this.darf(`clan ${ich.id}`, 60, 600_000)) return fehler('zuoft', 429);
+    const c = this.eine('SELECT c.* FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', ich.id), chef = c?.chef === ich.id;
+    if (k.tat === 'neu' || k.tat === 'aendere') {
+      if (k.tat === 'neu' ? c : !chef) return fehler(k.tat === 'neu' ? 'schonClan' : 'eingabe', 409);
+      const name = pruefeName(k.name), kuerzel = pruefeKuerzel(k.kuerzel), id = k.tat === 'neu' ? zufall(12) : c.id;
+      if (!name) return fehler('name');
+      if (!kuerzel) return fehler('kuerzel');
+      if (![[k.farbe, FARBEN], [k.schrift, SCHRIFTEN]].every(([n, bis]) => Number.isInteger(n) && n >= 0 && n < bis)) return fehler('eingabe');
+      if (this.eine('SELECT 1 AS da FROM clan WHERE form = ? AND id != ?', gleichform(name), id)) return fehler('clanVergeben', 409);
+      if (this.eine('SELECT 1 AS da FROM clan WHERE kform = ? AND id != ?', gleichform(kuerzel), id)) return fehler('kuerzelVergeben', 409);
+      if (k.tat === 'neu') {
+        this.sql.exec('INSERT INTO clan VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)', id, name, gleichform(name), kuerzel, gleichform(kuerzel), k.farbe, k.schrift, ich.id);
+        this.sql.exec('INSERT INTO mitglied VALUES (?, ?, ?)', ich.id, id, Date.now());
+      } else this.sql.exec('UPDATE clan SET name = ?, form = ?, kuerzel = ?, kform = ?, farbe = ?, schrift = ? WHERE id = ?', name, gleichform(name), kuerzel, gleichform(kuerzel), k.farbe, k.schrift, id);
+      this.clanNeu(id);
+    } else if (k.tat === 'ja' || k.tat === 'nein') {
+      const l = typeof k.id === 'string' && this.eine('SELECT 1 AS da FROM clanladung WHERE an = ? AND clan = ?', ich.id, k.id);
+      if (!l) return this.clanStand(ich);
+      if (k.tat === 'ja' && c) return fehler('schonClan', 409);
+      if (k.tat === 'ja' && this.clanGroesse(k.id) >= CLANGROESSE) return fehler('clanVoll', 409);
+      this.sql.exec('DELETE FROM clanladung WHERE an = ? AND clan = ?', ich.id, k.id);
+      if (k.tat === 'ja') this.sql.exec('INSERT INTO mitglied VALUES (?, ?, ?)', ich.id, k.id, Date.now());
+      this.clanNeu(k.id, ich.id);
+    } else if (k.tat === 'verlassen') this.verlasseClan(ich.id);
+    else if (chef) {
+      const er = this.sucheName(k.name), drin = er && this.eine('SELECT 1 AS da FROM mitglied WHERE wer = ? AND clan = ?', er.id, c.id);
+      if (!er) return fehler('unbekannt', 404);
+      if (k.tat === 'lade') {
+        if (drin) return fehler('schonDrin', 409);
+        if (this.clanGroesse(c.id) + this.eine('SELECT COUNT(*) AS n FROM clanladung WHERE clan = ?', c.id).n >= CLANGROESSE) return fehler('clanVoll', 409);
+        this.sql.exec('INSERT OR REPLACE INTO clanladung VALUES (?, ?, ?)', er.id, c.id, ich.id);
+      } else if (k.tat === 'ladeNicht') this.sql.exec('DELETE FROM clanladung WHERE an = ? AND clan = ?', er.id, c.id);
+      else if (k.tat === 'raus' && drin && er.id !== ich.id) this.sql.exec('DELETE FROM mitglied WHERE wer = ?', er.id);
+      else if (k.tat === 'chef' && drin) this.sql.exec('UPDATE clan SET chef = ? WHERE id = ?', er.id, c.id);
+      this.clanNeu(c.id, er.id);
+    }
+    return this.clanStand(ich);
+  }
+  clanGroesse(id) { return this.eine('SELECT COUNT(*) AS n FROM mitglied WHERE clan = ?', id).n; }
+
   /** Löscht wirklich alles zu diesem Konto. */
   async loesche(ich, k, netz) {
     if (!this.darf(`weg ${netz}`, 10, 600_000)) return fehler('zuoft', 429);
     const s = this.eine('SELECT * FROM spieler WHERE id = ?', ich.id);
     if (!istHex(k.geheim) || !gleich(await summe(s.salz + k.geheim), s.schluessel)) return fehler('falsch', 403);
+    this.verlasseClan(ich.id);
+    this.sql.exec('DELETE FROM clanladung WHERE an = ?1 OR von = ?1', ich.id);
+    this.sql.exec('DELETE FROM clanchat WHERE wer = ?', ich.id);
     for (const t of ['sitzung', 'wert', 'suche', 'abo']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);
     this.sql.exec('DELETE FROM duell WHERE paar LIKE ?', `%${ich.id}%`);
     const freunde = this.sql.exec('SELECT a, b FROM freund WHERE a = ?1 OR b = ?1', ich.id).toArray().map((f) => (f.a === ich.id ? f.b : f.a));
@@ -118,7 +254,7 @@ export class Liste extends DurableObject {
   liste(figur) {
     const eine = FIGUREN.includes(figur);
     // Bei „Alle“ zählt die stärkste Figur
-    const zeilen = this.sql.exec(`SELECT s.name, w.figur, MAX(w.punkte) AS punkte, w.siege, w.niederlagen FROM wert w JOIN spieler s ON s.id = w.wer ${eine ? 'WHERE w.figur = ?' : ''} GROUP BY w.wer ORDER BY punkte DESC, w.siege DESC LIMIT 100`, ...(eine ? [figur] : [])).toArray();
+    const zeilen = this.sql.exec(`SELECT w.wer, s.name, w.figur, MAX(w.punkte) AS punkte, w.siege, w.niederlagen FROM wert w JOIN spieler s ON s.id = w.wer ${eine ? 'WHERE w.figur = ?' : ''} GROUP BY w.wer ORDER BY punkte DESC, w.siege DESC LIMIT 100`, ...(eine ? [figur] : [])).toArray().map(({ wer, ...z }) => ({ ...z, clan: this.clanVon(wer) }));
     return { zeilen, spieler: this.eine('SELECT COUNT(*) AS n FROM spieler').n };
   }
 
@@ -147,7 +283,7 @@ export class Liste extends DurableObject {
   /** Vom Raum: Wer ist das? */
   async ausweis(zeichen) {
     const s = await this.wer(zeichen);
-    return s && { id: s.id, name: s.name, werte: this.werteVon(s.id) };
+    return s && { id: s.id, name: s.name, clan: this.clanVon(s.id), werte: this.werteVon(s.id) };
   }
 
   /** Vom Raum: Ein Kampf ist entschieden. Gibt je Person alte und neue Punktzahl zurück. */
@@ -199,9 +335,12 @@ export class Liste extends DurableObject {
     this.sql.exec('DELETE FROM einladung WHERE bis < ?', jetzt);
     this.anIhn(wer, {
       art: 'freunde',
-      freunde: this.freundeVon(wer).map((f) => ({ name: f.name, lage: this.lage(f.id), meldung: this.abos(f.id).length > 0 })),
+      freunde: this.freundeVon(wer).map((f) => ({ name: f.name, clan: this.clanVon(f.id), lage: this.lage(f.id), meldung: this.abos(f.id).length > 0 })),
       anfragen: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.a WHERE f.b = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
       gefragt: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.b WHERE f.a = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
+      // Ändert sich, sobald sich am eigenen Clan etwas ändert
+      clan: this.eine('SELECT c.id, c.stand FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', wer) ?? null,
+      clanLadungen: this.clanLadungen(wer),
       einladungen: this.sql.exec('SELECT s.name AS von, e.raum FROM einladung e JOIN spieler s ON s.id = e.von WHERE e.an = ?', wer).toArray(),
     });
   }
@@ -227,7 +366,8 @@ export class Liste extends DurableObject {
       const davor = this.lage(a.wer);
       w.serializeAttachment({ ...a, lage: n.lage, wach: n.wach !== false });
       if (davor !== this.lage(a.wer)) this.zeigeLage(a.wer);
-    } else if (n?.art === '#abo') {
+    } else if (n?.art === '#clanChat') this.chatte(w, a, n.text);
+    else if (n?.art === '#abo') {
       const abo = pruefeAbo(n.abo);
       if (!abo) return;
       const neu = !this.abos(a.wer).length;
@@ -252,7 +392,14 @@ export class Liste extends DurableObject {
       if (da && n.nein) await this.env.RAEUME.get(this.env.RAEUME.idFromName(n.raum)).abgesagt(a.wer);
     }
   }
-  sucheName(name) { return typeof name === 'string' && name.length < 40 ? this.eine('SELECT id, name FROM spieler WHERE form = ?', gleichform(name.trim())) : null; }
+  /** Erst der genaue Name. Sonst reichen die Buchstaben und Ziffern, wenn nur einer passt: Pfeile kann kaum jemand tippen. */
+  sucheName(name) {
+    if (typeof name !== 'string' || name.length > 200) return null;
+    const genau = this.eine('SELECT id, name FROM spieler WHERE form = ?', gleichform(name.trim())), kern = schlicht(name);
+    if (genau || !kern) return genau ?? null;
+    const l = this.sql.exec('SELECT id, name FROM spieler WHERE schlicht = ? LIMIT 2', kern).toArray();
+    return l.length === 1 ? l[0] : null;
+  }
 
   /** Freundschaft anfragen. Hat der andere schon gefragt, seid ihr sofort Freunde. */
   frage(w, a, name) {

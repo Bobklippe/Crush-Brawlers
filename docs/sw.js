@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let n = {};
   try { n = e.data.json(); } catch { /* dann ohne Einzelheiten */ }
-  const de = n.sprache === 'de', von = String(n.von ?? '').slice(0, 20);
+  const de = n.sprache === 'de', von = String(n.von ?? '').slice(0, 60);
   e.waitUntil(self.registration.showNotification(de ? `${von || 'Ein Freund'} lädt dich ein` : `${von || 'A friend'} invites you`, {
     body: de ? 'Antippen und direkt in die Lobby.' : 'Tap to jump right into the lobby.',
     icon: 'symbol-192.png', badge: 'symbol-192.png', tag: 'einladung', renotify: true, data: { raum: /^[A-Z0-9]{4,16}$/.test(n.raum) ? n.raum : '' },

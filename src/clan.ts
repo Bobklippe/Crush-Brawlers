@@ -1,0 +1,169 @@
+import { Chat } from './chat';
+import { CLANFARBEN, CLANSCHRIFTEN, einsetzen, kuerzel, schreibeName, type Kuerzel } from './namen';
+import { Ablehnung, konto, type ClanStand, type ClanTat } from './netz/konto';
+import { freunde } from './netz/freunde';
+import { el, GRUND, knopf } from './rangliste';
+import { beschrifte, text, type TextSchluessel } from './texte';
+
+/** Der Clan-Bildschirm: Mitglieder, Chat, Einladungen, und für den Chef die Einstellungen. */
+export class ClanFenster {
+  readonly fenster = el('dialog', 'menue rang clanfenster');
+  private readonly inhalt = el('div', 'konto');
+  private readonly meldung = el('p', 'meldung');
+  private readonly chat = new Chat((t) => freunde.sageClan(t));
+  private readonly name = el('input');
+  private stand: ClanStand | null = null;
+  private bearbeitet = false;
+  private gesehen = '';
+  private clanId = '';
+
+  constructor(private readonly h: { offen(an: boolean): void; anmelden(): void; geaendert(): void }) {
+    const fuss = el('div', 'fuss');
+    fuss.append(knopf('haupt', 'zurueck', () => this.fenster.close()));
+    this.fenster.append(el('h2', '', 'clan'), this.inhalt, fuss);
+    this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
+    this.name.autocomplete = 'off';
+    this.name.spellcheck = false;
+    this.name.maxLength = 48;
+    freunde.horche(() => {
+      const id = freunde.clan?.id ?? '', neu = `${id} ${freunde.clan?.stand} ${freunde.clanLadungen.map((l) => l.id).join()}`;
+      if (id !== this.clanId) { this.clanId = id; this.chat.leere(); }
+      if (neu === this.gesehen) return;
+      this.gesehen = neu;
+      h.geaendert();
+      if (this.fenster.open && !this.bearbeitet) void this.lade();
+    });
+    freunde.beiClanChat = (z) => {
+      if (!z) return this.chat.zuSchnell();
+      const ich = z.name === konto.profil?.name;
+      this.chat.dazu([{ ...z, ich }]);
+      if (!this.fenster.open && !ich) freunde.ungelesen(freunde.clanUngelesen + 1);
+    };
+  }
+
+  oeffne(): void {
+    this.h.offen(true);
+    this.fenster.showModal();
+    this.stand = null;
+    this.bearbeitet = false;
+    this.meldung.textContent = '';
+    freunde.ungelesen(0);
+    this.male();
+    void this.lade();
+  }
+
+  private lade(): Promise<void> { return konto.angemeldet ? this.tu() : Promise.resolve(); }
+
+  /** Fragt den Server und zeigt, was danach gilt. */
+  private async tu(t?: ClanTat): Promise<void> {
+    try {
+      this.stand = await konto.clan(t);
+      delete this.meldung.dataset.text;
+      this.meldung.textContent = '';
+      this.bearbeitet = false;
+      if (t?.tat === 'lade') this.name.value = '';
+      this.chat.dazu(this.stand.chat.map((z) => ({ ...z, ich: z.name === konto.profil?.name })));
+      this.male();
+    } catch (e) {
+      beschrifte(this.meldung, GRUND[e instanceof Ablehnung ? e.grund : 'netz']);
+      if (!konto.angemeldet) this.male();
+    }
+  }
+
+  private male(): void {
+    const tippt = [this.chat.ein, this.name].find((e) => e === document.activeElement), c = this.stand?.clan;
+    if (!konto.angemeldet) this.inhalt.replaceChildren(el('p', 'hilfe', 'clanOhneKonto'), knopf('haupt', 'kontoAnmelden', () => { this.fenster.close(); this.h.anmelden(); }));
+    else if (!this.stand) this.inhalt.replaceChildren(el('p', 'hilfe', 'moment'), this.meldung);
+    else if (c && !this.bearbeitet) this.inhalt.replaceChildren(...this.uebersicht());
+    else this.inhalt.replaceChildren(...this.ladungen(), this.formular());
+    this.chat.richteAus();
+    this.chat.ansEnde();
+    tippt?.focus({ preventScroll: true });
+  }
+
+  private ladungen(): HTMLElement[] {
+    return this.stand!.ladungen.map((l) => {
+      const z = el('div', 'freund neu'), wer = el('span', 'wer'), von = el('small');
+      von.textContent = einsetzen(text('clanVon'), l.von);
+      wer.append(schreibeName(el('span', 'name'), l.name, l), von);
+      z.append(wer, knopf('ja', 'clanBeitreten', () => void this.tu({ tat: 'ja', id: l.id })), knopf('', 'ablehnen', () => void this.tu({ tat: 'nein', id: l.id })));
+      return z;
+    });
+  }
+
+  /** Gründen oder ändern, mit Vorschau. */
+  private formular(): HTMLElement {
+    const c = this.stand!.clan, f = el('form'), jetzt: Kuerzel = c ? { kuerzel: c.kuerzel, farbe: c.farbe, schrift: c.schrift } : { kuerzel: '', farbe: 0, schrift: 0 };
+    const feld = (s: TextSchluessel, wert: string, laenge: number) => {
+      const z = el('label', 'feld'), ein = el('input');
+      Object.assign(ein, { type: 'text', autocomplete: 'off', required: true, maxLength: laenge, value: wert });
+      ein.spellcheck = false;
+      z.append(el('span', '', s), ein);
+      return { z, ein };
+    };
+    const name = feld('clanName', c?.name ?? '', 48), kurz = feld('clanKuerzel', c?.kuerzel ?? '', 6), oben = el('div', 'zweifelder');
+    oben.append(name.z, kurz.z);
+    const vorschau = el('div', 'vorschau'), farben = el('div', 'farbwahl'), schriften = el('div', 'schriftwahl');
+    const zeige = () => {
+      const k = kurz.ein.value.trim() || 'ABC';
+      schreibeName(vorschau, konto.profil?.name ?? '…', { ...jetzt, kuerzel: k });
+      [...farben.children].forEach((e, i) => e.setAttribute('aria-pressed', String(i === jetzt.farbe)));
+      [...schriften.children].forEach((e, i) => {
+        e.setAttribute('aria-pressed', String(i === jetzt.schrift));
+        e.replaceChildren(kuerzel({ kuerzel: k, farbe: jetzt.farbe, schrift: i }));
+      });
+    };
+    const wahl = (ort: HTMLElement, s: TextSchluessel, i: number, tu: () => void) => {
+      const k = el('button');
+      k.type = 'button';
+      k.setAttribute('aria-label', `${text(s)} ${i + 1}`);
+      k.addEventListener('click', () => { tu(); zeige(); });
+      ort.append(k);
+      return k;
+    };
+    CLANFARBEN.forEach((farbe, i) => { wahl(farben, 'clanFarbe', i, () => { jetzt.farbe = i; }).style.background = farbe; });
+    CLANSCHRIFTEN.forEach((_, i) => wahl(schriften, 'clanSchrift', i, () => { jetzt.schrift = i; }));
+    kurz.ein.addEventListener('input', zeige);
+    zeige();
+    f.append(el('p', 'hilfe', c ? 'clanAendern' : 'clanWozu'), oben, farben, schriften, vorschau, this.meldung, el('button', 'haupt', c ? 'clanSpeichern' : 'clanGruenden'));
+    if (c) f.append(knopf('', 'abbrechen', () => { this.bearbeitet = false; this.male(); }));
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void this.tu({ tat: c ? 'aendere' : 'neu', name: name.ein.value, kuerzel: kurz.ein.value, farbe: jetzt.farbe, schrift: jetzt.schrift });
+    });
+    return f;
+  }
+
+  private uebersicht(): HTMLElement[] {
+    const c = this.stand!.clan!, titel = schreibeName(el('h3'), c.name, c), spalten = el('div', 'spalten'), links = el('section', 'leute'), rechts = el('section');
+    const frage = (s: TextSchluessel, name: string, t: ClanTat) => { if (confirm(einsetzen(text(s), name))) void this.tu(t); };
+    for (const m of c.leute) {
+      const z = el('div', `freund ${m.da ? 'da' : 'weg'}`), wer = el('span', 'wer');
+      wer.append(schreibeName(el('span', 'name'), m.name), el('small', '', m.chef ? 'clanChef' : m.da ? 'freundDa' : 'freundWeg'));
+      z.append(wer);
+      if (c.chef && !m.chef) z.append(knopf('', 'clanBefoerdern', () => frage('clanFrageChef', m.name, { tat: 'chef', name: m.name })), knopf('', 'entfernen', () => frage('clanFrageRaus', m.name, { tat: 'raus', name: m.name })));
+      links.append(z);
+    }
+    for (const n of c.geladen) {
+      const z = el('div', 'freund weg'), wer = el('span', 'wer');
+      wer.append(schreibeName(el('span', 'name'), n), el('small', '', 'eingeladen'));
+      z.append(wer);
+      if (c.chef) z.append(knopf('', 'entfernen', () => void this.tu({ tat: 'ladeNicht', name: n })));
+      links.append(z);
+    }
+    if (c.chef) {
+      const f = el('form', 'neuerFreund');
+      this.name.placeholder = text('freundName');
+      f.append(this.name, el('button', '', 'einladen'));
+      f.addEventListener('submit', (e) => { e.preventDefault(); if (this.name.value.trim()) void this.tu({ tat: 'lade', name: this.name.value }); });
+      links.append(f);
+    }
+    const klein = el('div', 'klein');
+    if (c.chef) klein.append(knopf('', 'clanBearbeiten', () => { this.bearbeitet = true; this.male(); }));
+    klein.append(knopf('', 'clanVerlassen', () => frage(c.leute.length > 1 ? 'clanFrageWeg' : 'clanFrageEnde', c.name, { tat: 'verlassen' })));
+    links.append(this.meldung, klein);
+    rechts.append(this.chat.el);
+    spalten.append(links, rechts);
+    return [titel, spalten];
+  }
+}

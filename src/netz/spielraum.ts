@@ -5,6 +5,7 @@ import { Verbindung, type AnServer, type LobbyStand, type Mitglied, type Start, 
 export type { Start };
 /** Name der laufenden Programmdatei. Nur gleiche Fassungen rechnen sicher dasselbe. */
 export const FASSUNG = new URL(import.meta.url).pathname.split('/').pop() ?? '';
+import type { ChatZeile } from './verbindung';
 
 /** Die eigene Sicht auf die Lobby. Entschieden wird alles am Server. */
 export class Spielraum {
@@ -26,6 +27,8 @@ export class Spielraum {
     paket(platz: number, p: Uint8Array): void;
     ausstieg(n: Extract<VomServer, { art: 'ausstieg' }>): void;
     hinweis(n: Extract<VomServer, { art: 'hinweis' }>): void;
+    /** `null` heißt: zu schnell geschrieben. */
+    chat(zeilen: ChatZeile[] | null): void;
   }) {
     this.leitung = new Verbindung(code, {
       offen: () => { this.meldeDich(); if (this.ende) this.sage(this.ende); },
@@ -49,6 +52,7 @@ export class Spielraum {
   dabei(platz: number): Mitglied | undefined { return this.stand?.leute.find((m) => m.sitz === this.kampf?.sitze[platz] && m.nr === this.nrn[platz]); }
 
   private lies(n: VomServer): void {
+    if (n.art === 'chat' || n.art === 'chatZuSchnell') return this.h.chat(n.art === 'chat' ? n.zeilen : null);
     if (n.art === 'lobby') this.stand = n;
     else if (n.art === 'start') {
       if (!this.stand || n.startwert === this.kampf?.startwert) return;

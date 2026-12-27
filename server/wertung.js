@@ -1,3 +1,5 @@
+import { anstoessig, wieLatein } from './filter.js';
+
 // Punktzahl für die Spielstärke nach Elo. Jede Figur hat ihre eigene, alle beginnen bei 1000.
 export const START = 1000;
 export const TIEFSTE = 100;
@@ -12,16 +14,28 @@ export function werte(sieger, verlierer, heute = 0) {
   return [sieger.punkte + plus, Math.max(TIEFSTE, verlierer.punkte - minus)];
 }
 
-const GESPERRT = ['admin', 'administrator', 'moderator', 'system', 'server', 'crushbrawlers', 'bobklippe', 'computer', 'gegner', 'opponent', 'you', 'du'];
-const SCHIMPF = /nigg|neger|hitler|nazi|fotze|hurensohn|faggot|schwuchtel|kanak|vergewalt|rapist|cunt/;
+const GESPERRT = ['admin', 'administrator', 'moderator', 'system', 'server', 'crushbrawlers', 'hensokai', 'hensokaigames', 'bobklippe', 'computer', 'gegner', 'opponent', 'you', 'du'];
+const KUERZEL_GESPERRT = ['kkk', 'nsu', 'ss', 'sa'];
+export const NAME_LAENGE = 24;
 
-/** Einheitliche Form zum Vergleichen: „Max_1“, „max 1“ und „MAX1“ gelten als derselbe Name. */
-export const gleichform = (name) => name.toLowerCase().replace(/[ _.-]/g, '');
+/** Einheitliche Form zum Vergleichen: „Max 1“, „max1“ und „MAX1“ gelten als derselbe Name, „=Max1=“ ist ein anderer. */
+export const gleichform = (name) => wieLatein(name).replace(/\s/g, '');
+/** Nur Buchstaben und Ziffern. So findet man „→Max←“ auch, wenn man „Max“ tippt. */
+export const schlicht = (name) => wieLatein(name).replace(/[^\p{L}\p{N}]/gu, '');
 
-/** Gibt den gereinigten Namen zurück oder null. */
+/** Erlaubt ist alles, was man sieht: Buchstaben aller Schriften, Ziffern, Zeichen und Emojis. Nichts Unsichtbares, keine Türme aus Akzenten. */
+function sichtbar(t) {
+  return !/[^\p{L}\p{M}\p{N}\p{P}\p{S} ]/u.test(t) && !/[\u115f\u1160\u2800\u3164\uffa0\u034f\u17b4\u17b5]/.test(t) && !/^\p{M}|\p{M}{3}/u.test(t) && /[^\p{M} ]/u.test(t);
+}
+/** Gibt den gereinigten Namen zurück oder null. Ein bis 24 Zeichen, damit er auf jedes Schild passt. */
 export function pruefeName(roh) {
-  const name = String(roh ?? '').normalize('NFKC').trim().replace(/ +/g, ' ');
-  if (!/^[A-Za-z0-9ÄÖÜäöüß][A-Za-z0-9ÄÖÜäöüß _.-]{1,12}[A-Za-z0-9ÄÖÜäöüß]$/.test(name)) return null;
-  const g = gleichform(name), z = g.replace(/1/g, 'i').replace(/3/g, 'e').replace(/0/g, 'o').replace(/4/g, 'a');
-  return g.length < 3 || GESPERRT.includes(g) || SCHIMPF.test(g) || SCHIMPF.test(z) ? null : name;
+  if (typeof roh !== 'string' || roh.length > 200) return null;
+  const name = roh.normalize('NFC').trim().replace(/ +/g, ' ');
+  return [...name].length > NAME_LAENGE || !sichtbar(name) || GESPERRT.includes(schlicht(name)) || anstoessig(name) ? null : name;
+}
+/** Kürzel eines Clans: genau drei sichtbare Zeichen. */
+export function pruefeKuerzel(roh) {
+  if (typeof roh !== 'string' || roh.length > 40) return null;
+  const k = roh.normalize('NFC').trim();
+  return [...k].length !== 3 || k.includes(' ') || /\p{M}/u.test(k) || !sichtbar(k) || KUERZEL_GESPERRT.includes(schlicht(k)) || anstoessig(k) ? null : k;
 }

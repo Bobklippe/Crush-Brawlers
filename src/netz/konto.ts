@@ -1,11 +1,19 @@
 import type { Wahl } from '../einstellungen';
+import type { Kuerzel } from '../namen';
 import { SERVER } from './adresse';
 
 export interface Wert { punkte: number; siege: number; niederlagen: number }
-export interface Profil { name: string; werte: Record<Wahl, Wert>; platz: number }
-export interface Zeile { name: string; figur: Wahl; punkte: number; siege: number; niederlagen: number }
+export interface Profil { name: string; werte: Record<Wahl, Wert>; platz: number; clan: Kuerzel | null; /** Vorher geht Umbenennen nicht. 0 heißt: jederzeit. */ umbenennenAb: number }
+export interface ClanLadung extends Kuerzel { id: string; name: string; von: string }
+export interface ClanZeile { nr: number; name: string; text: string; zeit: number }
+export interface ClanStand {
+  clan: (Kuerzel & { name: string; chef: boolean; leute: { name: string; chef: boolean; da: boolean }[]; geladen: string[] }) | null;
+  ladungen: ClanLadung[]; chat: ClanZeile[];
+}
+export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
+export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; punkte: number; siege: number; niederlagen: number }
 /** Gründe, aus denen der Server ablehnt. `netz` heißt: nicht erreichbar. */
-export type Grund = 'eingabe' | 'name' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz';
+export type Grund = 'eingabe' | 'name' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt';
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
 
 const SCHLUESSEL = 'crush-brawlers-konto';
@@ -62,6 +70,9 @@ class Konto {
   async lade(): Promise<void> { if (this.angemeldet) this.profil = await this.ruf<Profil>('ich'); }
   async abmelden(): Promise<void> { await this.ruf('ab').catch(() => undefined); this.merke('', ''); }
   async loesche(passwort: string): Promise<void> { await this.ruf('weg', { geheim: (await pruefwerte(this.mail, passwort)).geheim }); this.merke('', ''); }
+  async nenneUm(name: string): Promise<void> { this.profil = await this.ruf<Profil>('name', { name }); }
+  /** Ohne `t` nur nachsehen. */
+  clan(t?: ClanTat): Promise<ClanStand> { return this.ruf('clan', t); }
   liste(figur: Wahl | 'alle'): Promise<{ zeilen: Zeile[]; spieler: number }> { return this.ruf('liste', { figur }); }
   suche(figur: Wahl, fassung: string, ende = false): Promise<{ raum?: string; suchen?: number }> { return this.ruf('suche', { figur, fassung, ende }); }
 }

@@ -101,8 +101,8 @@ async function pad() {
   await s.addInitScript(() => { window.pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]; });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
   const k = (i, an) => s.evaluate(([n, w]) => { window.pad.buttons[n] = { pressed: w, value: +w }; }, [i, an]);
-  // Zweimal nach links: über „Rangliste“ zu „Frei üben“
-  for (let i = 0; i < 2; i++) { await s.evaluate(() => { window.pad.axes[0] = -1; }); await s.waitForTimeout(120); await s.evaluate(() => { window.pad.axes[0] = 0; }); await s.waitForTimeout(120); }
+  // Dreimal nach links: über „Clan“ und „Rangliste“ zu „Frei üben“
+  for (let i = 0; i < 3; i++) { await s.evaluate(() => { window.pad.axes[0] = -1; }); await s.waitForTimeout(120); await s.evaluate(() => { window.pad.axes[0] = 0; }); await s.waitForTimeout(120); }
   for (let i = 0; i < 2; i++) { await k(0, true); await s.waitForTimeout(150); await k(0, false); await s.waitForTimeout(150); }
   pruefe('Controller startet das Spiel', await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt')));
   const a = await f(s); await s.evaluate(() => { window.pad.axes[0] = -0.95; });

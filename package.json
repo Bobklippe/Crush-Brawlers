@@ -14,6 +14,10 @@
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.0",
     "@fontsource/bowlby-one": "^6.0.0",
+    "@fontsource/orbitron": "^6.0.0",
+    "@fontsource/permanent-marker": "^6.0.0",
+    "@fontsource/pirata-one": "^6.0.0",
+    "@fontsource/press-start-2p": "^6.0.0",
     "three": "^0.188.0"
   },
   "devDependencies": {

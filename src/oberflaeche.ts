@@ -5,6 +5,9 @@ import bildTilda2 from './bild/bildnis-tilda2.webp';
 import bildOnno from './bild/bildnis-onno.webp';
 import bildOnno2 from './bild/bildnis-onno2.webp';
 import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
+import { ClanFenster } from './clan';
+import { einsetzen, schreibeName, type Kuerzel } from './namen';
+import { freunde } from './netz/freunde';
 import { Rangliste } from './rangliste';
 import { SPIELERFARBEN } from './farben';
 import { SCHAEDEN, TEMPI, VERHALTEN, type Uebung } from './regeln/uebung';
@@ -46,6 +49,7 @@ export class Oberflaeche {
   private readonly raum: HTMLElement;
   private readonly netz = el('p', 'netz');
   private rang: Rangliste | null = null;
+  private clan: ClanFenster | null = null;
   private schritt: 'modus' | 'staerke' | 'figuren' | 'raum' = 'modus';
   private naechster: Modus = 'ueben';
   private readonly kampf = el('div', 'kampf');
@@ -78,7 +82,7 @@ export class Oberflaeche {
   offen = false;
 
   constructor(private readonly wurzel: HTMLElement, raum: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void,
-    private readonly online: { oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void }) {
+    private readonly online: { oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void; clanNeu(): void }) {
     this.raum = raum;
     const [a = '', b = ''] = text('titel').split(' ');
     const logo = el('h1');
@@ -102,6 +106,12 @@ export class Oberflaeche {
       l.type = 'button';
       l.addEventListener('click', () => r.oeffne());
       this.wahl.append(l);
+      const clan = this.clan = new ClanFenster({ offen: (an) => { this.offen = an; }, anmelden: () => r.oeffne(), geaendert: online.clanNeu });
+      const c = et('button', 'clanknopf', 'clan');
+      c.type = 'button';
+      c.addEventListener('click', () => clan.oeffne());
+      freunde.horche(() => c.classList.toggle('neues', freunde.clanUngelesen + freunde.clanLadungen.length > 0));
+      this.wahl.append(c);
     }
     for (const s of STAERKEN) {
       const k = et('button', s, s);
@@ -143,6 +153,7 @@ export class Oberflaeche {
     this.baueLeiste();
     wurzel.append(this.titel, this.kampf, this.leiste, this.zaehler, this.ruf, this.netz, this.ende, rad, this.menue, drehen);
     if (this.rang) wurzel.append(this.rang.fenster);
+    if (this.clan) wurzel.append(this.clan.fenster);
     uebersetze();
     this.achteAufUebersetzer(wurzel);
     // Pfeiltasten wandern durch die Knöpfe, Leertaste drückt
@@ -192,6 +203,7 @@ export class Oberflaeche {
   }
   /** Lobby aufschlagen, falls sie nicht schon zu sehen ist. */
   zeigeRaum(): void { if (this.schritt !== 'raum') this.zeige('raum'); }
+  oeffneClan(): void { this.clan?.oeffne(); }
   oeffneRangliste(): void { this.rang?.oeffne(); }
 
   /** Hinweis mitten im Online-Kampf, zum Beispiel wenn die Leitung hakt. */
@@ -260,7 +272,7 @@ export class Oberflaeche {
   }
 
   /** `namen` sind online die Namen aller Kämpfer, `teams` ihre Farben. */
-  spielt(modus: Modus, figuren: readonly Wahl[] = einstellungen.figuren, ich = 0, online: { namen: readonly string[]; farben: readonly number[]; leben: number } | null = null): void {
+  spielt(modus: Modus, figuren: readonly Wahl[] = einstellungen.figuren, ich = 0, online: { namen: readonly string[]; clans: readonly (Kuerzel | null)[]; farben: readonly number[]; leben: number } | null = null): void {
     this.modus = modus;
     this.zahl = figuren.length;
     this.paar = figuren;
@@ -284,7 +296,7 @@ export class Oberflaeche {
       t.marke.style.setProperty('--f', farbe);
       t.el.classList.toggle('ich', !!online && i === ich);
       if (online) {
-        for (const e of [t.name, t.marke]) { e.dataset.text = ''; e.textContent = online.namen[i]!; }
+        for (const e of [t.name, t.marke]) schreibeName(e, online.namen[i]!, online.clans?.[i]);
         if (i === ich) beschrifte(t.marke, 'du');
       } else {
         beschrifte(t.name, namen[i] === 'computer' ? einstellungen.gegner : namen[i]!);
@@ -423,6 +435,7 @@ export class Oberflaeche {
 
   /** Siegerbild mit Knöpfen. */
   geschafft(ueberschrift: TextSchluessel, farbe: string, zeilen: readonly (readonly [readonly TextSchluessel[] | string, string])[], modus: Modus, name = ''): void {
+    const lang = [...name].length;
     this.netzHinweis(null);
     this.rufe('');
     const nochmal = et('button', 'haupt', modus === 'online' ? 'zurLobby' : 'nochmal'), titel = et('button', '', 'zumTitel');
@@ -434,7 +447,7 @@ export class Oberflaeche {
     const knoepfe = el('div', 'auswahl');
     knoepfe.append(nochmal, titel);
     this.ende.style.setProperty('--f', farbe);
-    this.ende.replaceChildren(name ? el('h2', name.length > 9 ? 'lang' : '', text(ueberschrift).replace('{}', name)) : et('h2', '', ueberschrift), liste, knoepfe);
+    this.ende.replaceChildren(name ? el('h2', lang > 16 ? 'sehrlang' : lang > 9 ? 'lang' : '', einsetzen(text(ueberschrift), name)) : et('h2', '', ueberschrift), liste, knoepfe);
     this.wurzel.classList.add('geschafft');
     this.waehleErsten();
   }

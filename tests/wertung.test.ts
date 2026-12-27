@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gleichform, pruefeName, TIEFSTE, werte } from '../server/wertung';
+import { gleichform, pruefeKuerzel, pruefeName, schlicht, TIEFSTE, werte } from '../server/wertung';
 
 const w = (punkte: number, siege = 10, niederlagen = 10) => ({ punkte, siege, niederlagen });
 
@@ -18,11 +18,21 @@ describe('Punktzahl der Rangliste', () => {
 });
 
 describe('Spielernamen', () => {
-  it('nimmt normale Namen und räumt Leerzeichen auf', () => {
-    expect(['Max', '  Rote   Zora ', 'Jörg_84', 'A.B-C'].map(pruefeName)).toEqual(['Max', 'Rote Zora', 'Jörg_84', 'A.B-C']);
+  it('nimmt fast alles, was man sehen kann, und räumt Leerzeichen auf', () => {
+    expect(pruefeName('  Rote   Zora ')).toBe('Rote Zora');
+    for (const n of ['X', 'Max', 'Jörg_84', '[=Max=]→', '<b>hi</b>', '$& $1', '★彡 Ninja 彡★', 'Женя', '🔥Onno🔥', 'x'.repeat(24)]) expect(pruefeName(n), n).toBe(n);
   });
-  it('lehnt Zeichentricks, Adressen, Vorbehaltenes und Beleidigungen ab', () => {
-    for (const n of ['ab', 'x'.repeat(15), 'a@b.de', '<b>hi</b>', 'Mаx', 'Admin', 'Crush Brawlers', 'H1tler', '', null, 7]) expect(pruefeName(n), String(n)).toBeNull();
+  it('lehnt Unsichtbares, Überlanges, Reserviertes und Beleidigendes ab', () => {
+    for (const n of ['', '   ', 'x'.repeat(25), 'a\u200bb', 'a\u202eb', 'a\nb', '\u3164', 'a\u0301\u0302\u0303\u0304', 'Admin', '[Admin]', '→Crush Brawlers←', 'Аdmin', 'H1tler', 'H-i-t-l-e-r', null, 7]) expect(pruefeName(n), String(n)).toBeNull();
   });
-  it('erkennt fast gleiche Namen', () => expect(gleichform('Max_1')).toBe(gleichform('MAX 1')));
+  it('erkennt fast gleiche Namen, auch mit Buchstaben, die nur so aussehen', () => {
+    expect(gleichform('Max 1')).toBe(gleichform('MAX1'));
+    expect(gleichform('Mаx')).toBe(gleichform('Max'));
+    expect(gleichform('=Max=')).not.toBe(gleichform('Max'));
+    expect(schlicht('→Max←')).toBe('max');
+  });
+  it('Clankürzel haben genau drei sichtbare Zeichen', () => {
+    for (const k of ['ABC', '7x★', '=→]', '🔥1a']) expect(pruefeKuerzel(k), k).toBe(k);
+    for (const k of ['AB', 'ABCD', 'A B', 'A\u200bB', 'KKK', '', null]) expect(pruefeKuerzel(k), String(k)).toBeNull();
+  });
 });

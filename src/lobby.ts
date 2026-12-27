@@ -1,11 +1,13 @@
 import { aendere, einstellungen, WAHL, type Wahl } from './einstellungen';
 import { ANLEITUNGEN } from './anleitung';
 import { SPIELERFARBEN } from './farben';
+import { Chat } from './chat';
+import { einsetzen, schreibeName, type Kuerzel } from './namen';
 import { konto } from './netz/konto';
 import { freunde } from './netz/freunde';
 import { meldungen } from './netz/meldungen';
 import { FASSUNG, type Spielraum } from './netz/spielraum';
-import type { Mitglied } from './netz/verbindung';
+import type { ChatZeile, Mitglied } from './netz/verbindung';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import bildTilda from './bild/bildnis-tilda.webp';
 import bildOnno from './bild/bildnis-onno.webp';
@@ -40,7 +42,9 @@ export class Lobby {
   readonly el = el('div', 'auswahl raum');
   private raum: Spielraum | null = null;
   /** Welche Seite man gerade ansieht. Drückt der Anführer auf Weiter, gehen alle mit. */
-  private seite: 'lobby' | 'kampf' = 'lobby';
+  private seite: 'lobby' | 'kampf' | 'chat' = 'lobby';
+  private readonly chat = new Chat((t) => this.raum?.sage({ art: '#chat', text: t }));
+  private ungelesen = 0;
   private schritt = '';
   private readonly neuerFreund = el('form', 'neuerFreund');
   private readonly name = el('input');
@@ -49,7 +53,7 @@ export class Lobby {
   private hinweisUhr = 0;
 
   constructor(private readonly h: { verlasse(): void; anmelden(): void; vollbild(): void }) {
-    Object.assign(this.name, { type: 'text', autocomplete: 'off', maxLength: 14, enterKeyHint: 'send' });
+    Object.assign(this.name, { type: 'text', autocomplete: 'off', maxLength: 48, enterKeyHint: 'send' });
     this.name.spellcheck = false;
     this.name.dataset.platzhalter = 'freundName';
     const k = el('button', '', 'freundDazu');
@@ -65,11 +69,25 @@ export class Lobby {
   }
 
   zeige(r: Spielraum | null): void {
-    if (r !== this.raum) { this.seite = 'lobby'; this.schritt = ''; this.hinweisText = ''; freunde.antwort = null; }
+    if (r !== this.raum) { this.seite = 'lobby'; this.schritt = ''; this.hinweisText = ''; freunde.antwort = null; this.chat.leere(); this.ungelesen = 0; }
     this.raum = r;
     const s = r?.stand;
-    if (s && s.schritt !== this.schritt) this.seite = this.schritt = s.schritt;
+    if (s && s.schritt !== this.schritt) {
+      this.schritt = s.schritt;
+      // Wer gerade etwas schreibt, wird nicht herausgerissen
+      if (this.seite !== 'chat' || !this.chat.ein.value) this.seite = s.schritt;
+    }
     this.male();
+  }
+
+  /** Neue Nachrichten, oder `null`, wenn man zu schnell schreibt. */
+  chatte(zeilen: readonly ChatZeile[] | null): void {
+    if (!zeilen) return this.chat.zuSchnell();
+    const neu = this.chat.dazu(zeilen.map((z) => ({ ...z, name: nameVon(z.name, z.sitz), ich: z.sitz === this.raum?.stand?.ich }))), z = zeilen.at(-1);
+    if (this.seite === 'chat' || !neu || !z) return;
+    this.ungelesen += neu;
+    // Wer gerade woanders ist, sieht die Nachricht kurz oben
+    if (zeilen.length === 1) this.hinweis(`${nameVon(z.name, z.sitz)}: ${z.text}`); else this.male();
   }
 
   /** Kurze Meldung oben in der Lobby, zum Beispiel wer jetzt Anführer ist. */
@@ -88,11 +106,17 @@ export class Lobby {
     const rollte = this.el.querySelector('.freunde')?.scrollTop ?? 0;
     const s = r.stand;
     if (r.zu || !s) this.el.replaceChildren(el('p', 'hinweis', r.zu === 'voll' ? 'raumVoll' : r.zu ? (r.zu === 'raus' ? 'raumRaus' : 'raumErsetzt') : 'raumSucht'), this.unten([knopf('zurueck', 'zurueck', 'abbruch', () => this.h.verlasse())]));
-    else this.el.replaceChildren(this.kopf(), ...(this.seite === 'lobby' ? this.leuteSeite() : this.kampfSeite()));
+    else if (this.seite === 'chat') {
+      this.ungelesen = 0;
+      // Beim Tippen darf das Feld nicht ausgetauscht werden, sonst springt die Tastatur am Handy
+      if (this.chat.el.parentNode === this.el) this.el.firstElementChild!.replaceWith(this.kopf());
+      else { this.el.replaceChildren(this.kopf(), this.chat.el); this.chat.richteAus(); this.chat.ansEnde(); }
+    } else this.el.replaceChildren(this.kopf(), ...(this.seite === 'lobby' ? this.leuteSeite() : this.kampfSeite()));
     const f = this.el.querySelector('.freunde');
     if (f) f.scrollTop = rollte;
     this.name.placeholder = text('freundName');
     if (!drin) return;
+    if (aktiv === this.chat.ein && this.seite === 'chat') return;
     if (aktiv === this.name) this.name.focus({ preventScroll: true });
     else (this.el.querySelector<HTMLElement>(`[data-merk="${CSS.escape(merk ?? '')}"]:not(:disabled)`) ?? this.el.querySelector<HTMLElement>('.kampflos:not(:disabled)'))?.focus({ preventScroll: true });
   }
@@ -102,16 +126,17 @@ export class Lobby {
 
   private kopf(): HTMLElement {
     const r = this.raum!, s = r.stand!, kopf = el('div', 'kopf'), reiter = el('div', 'reiterwahl');
-    for (const [seite, t] of [['lobby', 'lobbyLeute'], ['kampf', 'lobbyKampf']] as const) {
+    for (const [seite, t] of [['lobby', 'lobbyLeute'], ['kampf', 'lobbyKampf'], ['chat', 'chat']] as const) {
       const k = knopf('', t, `seite ${seite}`, () => { this.seite = seite; this.male(); });
       k.setAttribute('aria-selected', String(this.seite === seite));
+      if (seite === 'chat' && this.ungelesen) k.append(wort('b', 'zahl', String(this.ungelesen)));
       reiter.append(k);
     }
     kopf.append(reiter);
     if (s.krone === s.ich) {
       kopf.classList.add('fragt');
       const f = el('div', 'kronenfrage'), chef = s.leute.find((m) => m.sitz === s.chef);
-      const p = wort('p', '', text('kroneFrage').replace('{}', nameVon(chef?.name ?? null, s.chef)));
+      const p = wort('p', '', einsetzen(text('kroneFrage'), nameVon(chef?.name ?? null, s.chef)));
       f.append(p, knopf('ja', 'annehmen', 'krone ja', () => r.sage({ art: '#kroneAntwort', ja: true })), knopf('', 'ablehnen', 'krone nein', () => r.sage({ art: '#kroneAntwort', ja: false })));
       kopf.append(f);
     } else kopf.append(this.lage());
@@ -125,10 +150,10 @@ export class Lobby {
     if (s.leute.some((m) => m.fassung !== FASSUNG)) return el('p', 'hinweis', 'raumFassung');
     if (s.leute.length < 2) return el('p', 'hinweis', konto.angemeldet ? 'raumAllein' : 'raumWartet');
     if (s.leute.some((m) => m.kaempft && m.sitz !== s.ich)) return el('p', 'hinweis', 'raumKaempft');
-    if (this.seite === 'lobby') return this.chef ? el('p', 'hinweis', 'raumWeiter') : wort('p', 'hinweis', text('raumWartetChef').replace('{}', nameVon(chef?.name ?? null, s.chef)));
+    if (this.seite === 'lobby') return this.chef ? el('p', 'hinweis', 'raumWeiter') : wort('p', 'hinweis', einsetzen(text('raumWartetChef'), nameVon(chef?.name ?? null, s.chef)));
     if (s.modus === 'teams' && new Set(s.leute.map((m) => m.team)).size < 2) return el('p', 'hinweis', 'raumTeams');
     if (this.chef) return el('p', 'hinweis', this.kannLos() ? 'raumAlleBereit' : 'raumNochNicht');
-    return this.raum!.ich?.bereit ? wort('p', 'hinweis', text('raumBereitWartet').replace('{}', nameVon(chef?.name ?? null, s.chef))) : el('p', 'hinweis', 'raumWaehle');
+    return this.raum!.ich?.bereit ? wort('p', 'hinweis', einsetzen(text('raumBereitWartet'), nameVon(chef?.name ?? null, s.chef))) : el('p', 'hinweis', 'raumWaehle');
   }
   private kannLos(): boolean {
     const s = this.raum!.stand!;
@@ -182,7 +207,7 @@ export class Lobby {
   private platz(m: Mitglied): HTMLElement {
     const r = this.raum!, s = r.stand!, p = el('div', `platz${m.da ? '' : ' weg'}${m.sitz === s.ich ? ' ich' : ''}`), bild = el('i');
     bild.style.backgroundImage = `url(${BILD[m.figur]})`;
-    p.append(bild, wort('span', 'name', nameVon(m.name, m.sitz)));
+    p.append(bild, schreibeName(el('span', 'name'), nameVon(m.name, m.sitz), m.clan));
     p.append(el('small', '', m.sitz === s.chef ? 'anfuehrer' : m.sitz === s.krone ? 'kroneGefragt' : !m.da ? 'platzWeg' : m.kaempft && m.sitz !== s.ich ? 'platzKaempft' : m.sitz === s.ich ? 'du' : 'platzDa'));
     if (m.sitz === s.chef) p.insertAdjacentHTML('afterbegin', `<b class="krone">${KRONE}</b>`);
     if (this.chef && m.sitz !== s.ich) {
@@ -206,22 +231,22 @@ export class Lobby {
       d.append(el('p', 'hilfe', 'freundeOhneKonto'), knopf('ja', 'kontoAnmelden', 'anmelden', () => this.h.anmelden()));
       return d;
     }
-    const zeile = (klasse: string, name: string, s2: TextSchluessel, ...k: HTMLElement[]) => {
+    const zeile = (klasse: string, name: string, clan: Kuerzel | null, s2: TextSchluessel, ...k: HTMLElement[]) => {
       const z = el('div', `freund ${klasse}`), wer = el('span', 'wer');
-      wer.append(wort('span', 'name', name), el('small', '', s2));
+      wer.append(schreibeName(el('span', 'name'), name, clan), el('small', '', s2));
       z.append(wer, ...k);
       return z;
     };
-    for (const n of freunde.anfragen) d.append(zeile('neu', n, 'freundWill', knopf('ja', 'annehmen', `ja ${n}`, () => freunde.frage(n)), this.kreuz('ablehnen', `nein ${n}`, () => freunde.entferne(n))));
+    for (const n of freunde.anfragen) d.append(zeile('neu', n, null, 'freundWill', knopf('ja', 'annehmen', `ja ${n}`, () => freunde.frage(n)), this.kreuz('ablehnen', `nein ${n}`, () => freunde.entferne(n))));
     const voll = s.leute.length + s.geladen.length >= PLAETZE;
     for (const f of freunde.freunde) {
       const drin = s.leute.some((m) => m.name === f.name), geladen = s.geladen.includes(f.name);
       const k = knopf('ja', drin ? 'istDrin' : geladen ? 'eingeladen' : 'einladen', `lade ${f.name}`, () => r.sage({ art: '#lade', name: f.name }));
       const nurWeg = f.lage === 'weg' && !f.meldung && !geladen;
       k.disabled = drin || geladen || voll || nurWeg;
-      d.append(zeile(f.lage, f.name, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k])));
+      d.append(zeile(f.lage, f.name, f.clan, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k])));
     }
-    for (const n of freunde.gefragt) d.append(zeile('weg', n, 'freundGefragt', this.kreuz('entfernen', `weg ${n}`, () => freunde.entferne(n))));
+    for (const n of freunde.gefragt) d.append(zeile('weg', n, null, 'freundGefragt', this.kreuz('entfernen', `weg ${n}`, () => freunde.entferne(n))));
     if (!freunde.freunde.length && !freunde.anfragen.length && !freunde.gefragt.length) d.append(el('p', 'hilfe', 'freundeLeer'));
     const a = freunde.antwort;
     this.antwort.className = `antwort${a === 'ok' ? ' gut' : ''}`;
@@ -278,7 +303,7 @@ export class Lobby {
       const fertig = m.bereit || m.sitz === s.chef, c = el('div', `chip${fertig ? ' bereit' : ''}${m.da ? '' : ' weg'}`), b = el('i');
       c.style.setProperty('--f', SPIELERFARBEN[s.modus === 'teams' ? m.team : i]!);
       b.style.backgroundImage = `url(${BILD[m.figur]})`;
-      c.append(b, wort('span', 'name', nameVon(m.name, m.sitz)));
+      c.append(b, schreibeName(el('span', 'name'), nameVon(m.name, m.sitz), m.clan));
       if (s.wertet) c.append(wort('small', '', String(m.punkte || 1000)));
       if (m.sitz === s.chef) c.insertAdjacentHTML('beforeend', `<b class="krone">${KRONE}</b>`);
       else c.append(wort('b', 'haken', fertig ? '✓' : '…'));
@@ -300,23 +325,27 @@ export class Post {
   readonly el = el('div', 'post');
   private stumm = false;
   private readonly weg = new Set<string>();
-  constructor(private readonly h: { beitreten(raum: string): void }) {
+  constructor(private readonly h: { beitreten(raum: string): void; clan(): void }) {
     this.el.setAttribute('role', 'status');
     freunde.horche(() => this.male());
   }
   ruhe(an: boolean): void { if (an !== this.stumm) { this.stumm = an; this.male(); } }
   private male(): void {
     const e = this.stumm ? undefined : freunde.einladungen[0], a = this.stumm || e ? undefined : freunde.anfragen.find((n) => !this.weg.has(n));
-    for (const n of this.weg) if (!freunde.anfragen.includes(n)) this.weg.delete(n);
-    this.el.classList.toggle('an', !!e || !!a);
+    for (const n of this.weg) if (!freunde.anfragen.includes(n) && !freunde.clanLadungen.some((l) => n === `clan ${l.id}`)) this.weg.delete(n);
+    const c = this.stumm || e || a ? undefined : freunde.clanLadungen.find((l) => !this.weg.has(`clan ${l.id}`));
+    this.el.classList.toggle('an', !!e || !!a || !!c);
     if (e) {
-      this.el.replaceChildren(wort('p', '', text('einladungVon').replace('{}', e.von)),
+      this.el.replaceChildren(wort('p', '', einsetzen(text('einladungVon'), e.von)),
         knopf('ja', 'annehmen', 'post ja', () => { freunde.erledigt(e.raum, false); this.h.beitreten(e.raum); }),
         knopf('', 'ablehnen', 'post nein', () => freunde.erledigt(e.raum, true)));
     } else if (a) {
-      this.el.replaceChildren(wort('p', '', text('anfrageVon').replace('{}', a)),
+      this.el.replaceChildren(wort('p', '', einsetzen(text('anfrageVon'), a)),
         knopf('ja', 'annehmen', 'post ja', () => freunde.frage(a)),
         knopf('', 'spaeter', 'post nein', () => { this.weg.add(a); this.male(); }));
+    } else if (c) {
+      const weg = () => { this.weg.add(`clan ${c.id}`); this.male(); };
+      this.el.replaceChildren(wort('p', '', einsetzen(text('clanEinladung'), c.von, c.name)), knopf('ja', 'ansehen', 'post ja', () => { weg(); this.h.clan(); }), knopf('', 'spaeter', 'post nein', weg));
     }
   }
 }

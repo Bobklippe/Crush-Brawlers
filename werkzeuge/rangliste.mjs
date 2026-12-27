@@ -10,9 +10,9 @@ const nr = Date.now() % 100000;
 const A = { mail: hex(), geheim: hex(), name: `Test A${nr}` }, B = { mail: hex(), geheim: hex(), name: `Test B${nr}` };
 const a = await ruf('neu', A), b = await ruf('neu', B);
 pruefe('Zwei Konten entstehen', a.s === 200 && b.s === 200 && a.name === A.name, [a, b]);
-pruefe('Name ist vergeben, auch anders geschrieben', (await ruf('neu', { ...A, mail: hex(), name: A.name.toUpperCase().replace(' ', '_') })).fehler === 'vergeben');
+pruefe('Name ist vergeben, auch anders geschrieben', (await ruf('neu', { ...A, mail: hex(), name: A.name.toUpperCase().replace(' ', '') })).fehler === 'vergeben');
 pruefe('Zweites Konto mit derselben E-Mail geht nicht', (await ruf('neu', { ...A, name: `Neu ${nr}` })).fehler === 'konto');
-pruefe('Schlechter Name wird abgelehnt', (await ruf('neu', { mail: hex(), geheim: hex(), name: '<b>' })).fehler === 'name');
+pruefe('Schlechter Name wird abgelehnt', (await ruf('neu', { mail: hex(), geheim: hex(), name: 'a\u200bb' })).fehler === 'name');
 pruefe('Falsches Passwort wird abgelehnt', (await ruf('an', { mail: A.mail, geheim: hex() })).s === 403);
 const a2 = await ruf('an', A); pruefe('Anmelden klappt', a2.s === 200 && a2.zeichen !== a.zeichen);
 pruefe('Fremde Seiten dürfen nicht', (await ruf('liste', {}, '', 'https://example.com')).s === 403);
@@ -106,7 +106,7 @@ pruefe('Ohne Anmeldung des anderen zählt es nicht', lobby(k.x)?.wertet === fals
   fa.close(); fb.close();
 }
 const l = await ruf('liste'), lo = await ruf('liste', { figur: 'onno' });
-pruefe('Rangliste ist sortiert und zeigt nur Namen', l.zeilen.findIndex((z) => z.name === A.name) < l.zeilen.findIndex((z) => z.name === B.name) && Object.keys(l.zeilen[0]).sort().join() === 'figur,name,niederlagen,punkte,siege', l);
+pruefe('Rangliste ist sortiert und zeigt nur Namen', l.zeilen.findIndex((z) => z.name === A.name) < l.zeilen.findIndex((z) => z.name === B.name) && Object.keys(l.zeilen[0]).sort().join() === 'clan,figur,name,niederlagen,punkte,siege', l);
 pruefe('Je Figur eine eigene Liste', lo.zeilen.some((z) => z.name === B.name) && !lo.zeilen.some((z) => z.name === A.name), lo);
 // Gegnersuche
 const s1 = await ruf('suche', { figur: 'tilda', fassung: 'x' }, a.zeichen), s2 = await ruf('suche', { figur: 'onno', fassung: 'y' }, b.zeichen);

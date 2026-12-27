@@ -1,23 +1,26 @@
 import type { Wahl } from '../einstellungen';
+import type { Kuerzel } from '../namen';
 import { SERVER } from './adresse';
 
 export type Spielart = 'alle' | 'teams';
 /** Jemand in der Lobby. `sitz` ist sein Platz am Server, `nr` zählt alle, die je hereinkamen. */
-export interface Mitglied { sitz: number; nr: number; name: string | null; punkte: number; figur: Wahl; bereit: boolean; team: 0 | 1; da: boolean; kaempft: boolean; fassung: string }
+export interface Mitglied { sitz: number; nr: number; name: string | null; clan: Kuerzel | null; punkte: number; figur: Wahl; bereit: boolean; team: 0 | 1; da: boolean; kaempft: boolean; fassung: string }
 /** Stand der Lobby. Den führt allein der Server, damit alle dasselbe sehen. */
 export interface LobbyStand {
   art: 'lobby'; ich: number; chef: number; krone: number; schritt: 'lobby' | 'kampf'; modus: Spielart; leben: number; karte: string;
   wertet: boolean; geladen: string[]; laeuft: boolean; leute: Mitglied[];
 }
 export interface Start {
-  art: 'start'; startwert: number; runde: number; figuren: Wahl[]; sitze: number[]; namen: (string | null)[]; teams: number[];
+  art: 'start'; startwert: number; runde: number; figuren: Wahl[]; sitze: number[]; namen: (string | null)[]; clans: (Kuerzel | null)[]; teams: number[];
   modus: Spielart; leben: number; karte: string; kombosImmer: number; wertet: boolean;
 }
+export interface ChatZeile { nr: number; name: string | null; sitz: number; clan: Kuerzel | null; text: string; zeit: number }
 export type VomServer =
   | LobbyStand | Start
   | { art: 'ausstieg'; kampf: number; wer: number; ab: number; letzte: [number, number, number][] }
   | { art: 'gewertet'; kampf: number; punkte: [[number, number], [number, number]]; abbruch: boolean }
-  | { art: 'hinweis'; was: 'kroneNein' | 'absage' | 'neuerChef'; name: string | null; sitz: number };
+  | { art: 'hinweis'; was: 'kroneNein' | 'absage' | 'neuerChef'; name: string | null; sitz: number }
+  | { art: 'chat'; zeilen: ChatZeile[] } | { art: 'chatZuSchnell' };
 export type AnServer =
   | { art: '#hallo'; zeichen: string; fassung: string; figur: Wahl; kampf: number; schnell: boolean }
   | { art: '#setze'; figur?: Wahl; team?: 0 | 1; bereit?: boolean }
@@ -25,6 +28,7 @@ export type AnServer =
   | { art: '#krone' | '#raus'; sitz: number }
   | { art: '#kroneAntwort'; ja: boolean }
   | { art: '#lade' | '#ladeNicht'; name: string }
+  | { art: '#chat'; text: string }
   | { art: '#start'; kombosImmer: number }
   | { art: '#ausstieg'; kampf: number; wer: number; ab: number; letzte: [number, number, number][] }
   | { art: '#ende'; kampf: number; sieger: number }

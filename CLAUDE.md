@@ -59,10 +59,12 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - `server/` läuft bei Cloudflare: `raum.js` ist die Lobby und bestimmt alles darin (Anführer, Regeln, Start), `liste.js` führt Konten,
   Rangliste, Freunde und Einladungen, `push.js` schickt Meldungen. Öffentlich ist nur der Spielername. E-Mail und Passwort
   verlassen das Gerät nie, der Server kennt nur daraus berechnete Prüfwerte.
+- Namen dürfen Sonderzeichen enthalten: immer mit `schreibeName` und `einsetzen` aus `src/namen.ts` anzeigen, nie als HTML.
+  Namen, Clans und jeder Chat laufen durch `server/filter.js` (Beleidigungen, Hass, rechtsextreme Parolen). Neue Wörter dort eintragen.
 - Lokal: in `server/` `npm install`, dann `npm run lokal`. Die Adresse steht in `src/netz/adresse.ts`. Server und Seite zusammen online stellen.
 - Zugangsdaten und Kontonummer kommen nie ins Repository. Der geheime Push-Schlüssel `PUSH_GEHEIM` liegt in `server/.dev.vars`
   (nur lokal) und bei Cloudflare (`wrangler secret`). Der öffentliche steht in `server/push.js` und `src/netz/adresse.ts`.
-- Prüfen: `tests/netz.test.ts`, `node werkzeuge/online.mjs <adresse> direkt|server|schlecht`, `lobby.mjs`, `rangliste.mjs` und `meldung.mjs`.
+- Prüfen: `tests/netz.test.ts`, `node werkzeuge/online.mjs <adresse> direkt|server|schlecht`, `lobby.mjs`, `clan.mjs`, `rangliste.mjs` und `meldung.mjs`.
   Testkonten danach löschen.
 
 ## Firma

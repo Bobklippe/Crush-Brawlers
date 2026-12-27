@@ -1,21 +1,24 @@
 import { einstellungen, WAHL, type Wahl } from './einstellungen';
 import { ANLEITUNGEN } from './anleitung';
 import { Ablehnung, konto, type Grund, type Zeile } from './netz/konto';
+import { schreibeName } from './namen';
 import { FASSUNG } from './netz/spielraum';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import bildTilda from './bild/bildnis-tilda.webp';
 import bildOnno from './bild/bildnis-onno.webp';
 
 const BILD = { tilda: bildTilda, onno: bildOnno };
-const GRUND: Record<Grund, TextSchluessel> = { eingabe: 'fehlerEingabe', name: 'fehlerName', vergeben: 'fehlerVergeben', konto: 'fehlerKonto', falsch: 'fehlerFalsch', zuoft: 'fehlerZuoft', abgemeldet: 'fehlerAbgemeldet', netz: 'fehlerNetz' };
+export const GRUND: Record<Grund, TextSchluessel> = {
+  zufrueh: 'fehlerZufrueh', kuerzel: 'fehlerKuerzel', clanVergeben: 'fehlerClanVergeben', kuerzelVergeben: 'fehlerKuerzelVergeben', schonClan: 'fehlerSchonClan', schonDrin: 'fehlerSchonDrin', clanVoll: 'fehlerClanVoll', unbekannt: 'freundUnbekannt',
+  eingabe: 'fehlerEingabe', name: 'fehlerName', vergeben: 'fehlerVergeben', konto: 'fehlerKonto', falsch: 'fehlerFalsch', zuoft: 'fehlerZuoft', abgemeldet: 'fehlerAbgemeldet', netz: 'fehlerNetz' };
 
-function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', s?: TextSchluessel): HTMLElementTagNameMap[K] {
+export function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', s?: TextSchluessel): HTMLElementTagNameMap[K] {
   const e = document.createElement(art);
   if (klasse) e.className = klasse;
   if (s) beschrifte(e as HTMLElement, s);
   return e;
 }
-function knopf(klasse: string, s: TextSchluessel, tu: () => void): HTMLButtonElement {
+export function knopf(klasse: string, s: TextSchluessel, tu: () => void): HTMLButtonElement {
   const k = el('button', klasse, s);
   k.type = 'button';
   k.addEventListener('click', tu);
@@ -55,7 +58,7 @@ export class Rangliste {
     this.fenster.showModal();
     this.male();
     void this.ladeListe();
-    if (konto.angemeldet) konto.lade().then(() => this.male(), (e: unknown) => { if (!konto.angemeldet) this.male(); else this.melde(e); });
+    if (konto.angemeldet) konto.lade().then(() => { if (!this.konto.querySelector('form')) this.male(); }, (e: unknown) => { if (!konto.angemeldet) this.male(); else this.melde(e); });
   }
 
   private async ladeListe(): Promise<void> {
@@ -68,7 +71,7 @@ export class Rangliste {
       const li = el('li', `p${i + 1}${z.name === konto.profil?.name ? ' ich' : ''}`), bild = el('i'), name = el('span', 'name'), zahl = el('b'), bilanz = el('small'), platz = el('em');
       platz.textContent = String(i + 1);
       bild.style.backgroundImage = `url(${BILD[z.figur]})`;
-      name.textContent = z.name;
+      schreibeName(name, z.name, z.clan);
       zahl.textContent = String(z.punkte);
       bilanz.textContent = `${z.siege}–${z.niederlagen}`;
       li.append(platz, bild, name, bilanz, zahl);
@@ -88,7 +91,7 @@ export class Rangliste {
 
   private profil(): HTMLElement[] {
     const p = konto.profil, name = el('h3'), platz = el('p', 'hilfe'), werte = el('div', 'werte');
-    name.textContent = p?.name ?? '…';
+    schreibeName(name, p?.name ?? '…', p?.clan);
     if (p) {
       if (p.platz) platz.textContent = `${text('platz')} ${p.platz}`; else beschrifte(platz, 'nochKeinPlatz');
       for (const f of WAHL) {
@@ -102,8 +105,20 @@ export class Rangliste {
     }
     const suche = knopf('haupt suche', 'gegnerSuchen', () => { if (this.sucht) this.beende(); else this.suche(suche); });
     const unten = el('div', 'klein');
-    unten.append(knopf('', 'abmelden', () => { this.beende(); void konto.abmelden().then(() => { this.male(); void this.ladeListe(); }); }), knopf('', 'kontoLoeschen', () => this.frageLoeschen()));
+    unten.append(knopf('', 'nameAendern', () => this.frageName()), knopf('', 'abmelden', () => { this.beende(); void konto.abmelden().then(() => { this.male(); void this.ladeListe(); }); }), knopf('', 'kontoLoeschen', () => this.frageLoeschen()));
     return [name, platz, werte, suche, this.meldung, el('p', 'hilfe', 'rangHilfe'), unten];
+  }
+
+  private frageName(): void {
+    this.beende();
+    const f = el('form'), n = this.feld('spielername', 'text', 'off'), ja = el('button', 'haupt', 'nameAendern'), ab = konto.profil?.umbenennenAb ?? 0;
+    n.ein.maxLength = 48;
+    n.ein.value = konto.profil?.name ?? '';
+    f.append(el('p', 'hilfe', 'nameHilfe'), n.zeile, this.meldung, ja, knopf('', 'zurueck', () => this.male()));
+    if (ab > Date.now()) { ja.disabled = true; beschrifte(this.meldung, 'fehlerZufrueh'); }
+    this.sende(f, ja, async () => { await konto.nenneUm(n.ein.value); this.h.konto(); });
+    this.konto.replaceChildren(f);
+    n.ein.select();
   }
 
   private frageLoeschen(): void {
@@ -131,11 +146,10 @@ export class Rangliste {
       wahl.append(k);
     }
     const name = this.feld('spielername', 'text', 'off'), mail = this.feld('email', 'email', 'username'), pass = this.feld('passwort', 'password', neu ? 'new-password' : 'current-password');
-    name.ein.minLength = 3;
-    name.ein.maxLength = 14;
+    name.ein.maxLength = 48;
     if (neu) pass.ein.minLength = 8;
     const los = el('button', 'haupt', neu ? 'kontoAnlegen' : 'anmelden');
-    if (neu) f.append(name.zeile);
+    if (neu) f.append(name.zeile, el('p', 'hilfe', 'nameHilfe'));
     f.append(mail.zeile, pass.zeile, this.meldung, los, el('p', 'hilfe', neu ? 'datenschutz' : 'kontoWozu'));
     this.sende(f, los, () => konto.anmelden(mail.ein.value, pass.ein.value, neu ? name.ein.value : undefined));
     return [wahl, f];

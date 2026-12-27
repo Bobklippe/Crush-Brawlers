@@ -1,5 +1,6 @@
 // Vermittlung für das Online-Spiel, läuft als Cloudflare Worker. Bis zu acht Spieler mit demselben Link landen in derselben
 // Lobby. Der Raum führt nur die Lobby, das Spiel rechnen die Geräte. Zählt ein Kampf, meldet er das Ergebnis an `liste.js`.
+import { pruefeText } from './filter.js';
 import { DurableObject } from 'cloudflare:workers';
 export { Liste } from './liste.js';
 
@@ -40,7 +41,7 @@ export default {
   },
 };
 
-const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', modus: 'alle', leben: 3, karte: 'dachgarten', kampf: null, nr: 0, runde: 0 });
+const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', chat: [], modus: 'alle', leben: 3, karte: 'dachgarten', kampf: null, nr: 0, runde: 0 });
 
 /**
  * Eine Lobby. Was mit # beginnt, ist für den Server, alles andere geht mit `an` an einen einzelnen Mitspieler.
@@ -77,7 +78,7 @@ export class Raum extends DurableObject {
     const n = {
       art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wertet: this.wertet(),
       geladen: l.geladen.map((g) => g.name), laeuft: l.leute.some((m) => m.kaempft),
-      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung })),
+      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung })),
     };
     for (const m of l.leute) this.sage(this.leitung(m.sitz), { ...n, ich: m.sitz });
     await this.wecke();
@@ -109,7 +110,7 @@ export class Raum extends DurableObject {
     const m = this.mitglied(a.sitz);
     if (!m) return;
     if (!n.art.startsWith('#')) return Number.isInteger(n.an) && this.sage(this.leitung(n.an), { ...n, von: a.sitz });
-    const tat = { '#setze': this.setze, '#regeln': this.regeln, '#krone': this.gibKrone, '#kroneAntwort': this.kroneAntwort, '#raus': this.wirfRaus, '#lade': this.lade, '#ladeNicht': this.ladeNicht, '#start': this.start, '#ausstieg': this.ausstieg, '#ende': this.ende, '#zurueck': this.zurueck, '#tschuess': (x) => this.entferne(x) }[n.art];
+    const tat = { '#setze': this.setze, '#regeln': this.regeln, '#krone': this.gibKrone, '#kroneAntwort': this.kroneAntwort, '#raus': this.wirfRaus, '#chat': this.chatte, '#lade': this.lade, '#ladeNicht': this.ladeNicht, '#start': this.start, '#ausstieg': this.ausstieg, '#ende': this.ende, '#zurueck': this.zurueck, '#tschuess': (x) => this.entferne(x) }[n.art];
     await tat?.call(this, m, n);
   }
 
@@ -144,13 +145,14 @@ export class Raum extends DurableObject {
       if (l.chef < 0) l.chef = sitz;
     }
     w.serializeAttachment({ ich: a.ich, sitz: m.sitz });
-    Object.assign(m, { da: true, seit: 0, wer: s?.id ?? null, name: s?.name ?? null, werte: s?.werte ?? null, fassung: String(n.fassung ?? '').slice(0, 60) });
+    Object.assign(m, { da: true, seit: 0, wer: s?.id ?? null, name: s?.name ?? null, clan: s?.clan ?? null, werte: s?.werte ?? null, fassung: String(n.fassung ?? '').slice(0, 60) });
     if (FIGUREN.includes(n.figur)) m.figur = n.figur;
     if (s && l.geladen.some((g) => g.wer === s.id)) {
       l.geladen = l.geladen.filter((g) => g.wer !== s.id);
       // Kam er über die Meldung oder den Link, ist die Einladung damit auch erledigt
       await this.liste.ladeNicht(s.id, this.code);
     }
+    if (l.chat?.length) this.sage(w, { art: 'chat', zeilen: l.chat });
     // Der Startschuss oder ein Ausscheiden ging im Funkloch verloren
     const k = l.kampf;
     if (k && m.kaempft) {
@@ -199,6 +201,19 @@ export class Raum extends DurableObject {
     await this.entferne(o);
   }
 
+  /** Chat in der Lobby. Bleibt nur, solange jemand da ist. */
+  async chatte(m, n) {
+    const text = pruefeText(n.text), jetzt = Date.now();
+    if (!text) return;
+    m.sagte = (m.sagte ?? []).filter((z) => z > jetzt - 12_000);
+    if (m.sagte.length >= 8) return this.sage(this.leitung(m.sitz), { art: 'chatZuSchnell' });
+    m.sagte.push(jetzt);
+    const x = { nr: (this.l.chat?.at(-1)?.nr ?? 0) + 1, name: m.name, sitz: m.sitz, clan: m.clan ?? null, text, zeit: jetzt };
+    this.l.chat = [...(this.l.chat ?? []), x].slice(-60);
+    this.anAlle({ art: 'chat', zeilen: [x] });
+    await this.ctx.storage.put('lobby', this.l);
+  }
+
   /** Einladen darf jeder, aber nur eigene Freunde. */
   async lade(m, n) {
     if (!m.wer || this.l.leute.length + this.l.geladen.length >= PLAETZE) return;
@@ -232,7 +247,7 @@ export class Raum extends DurableObject {
     const wertet = this.wertet(), id = (crypto.getRandomValues(new Uint32Array(1))[0] & 0xfffff) + 1;
     l.runde = (l.runde % 250) + 1;
     const start = {
-      art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name),
+      art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
       teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, kombosImmer: n.kombosImmer && !wertet ? 1 : 0, wertet,
     };
     l.kampf = { id, sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x) => x.wer), figur: start.figuren, sagt: [null, null] } : null };

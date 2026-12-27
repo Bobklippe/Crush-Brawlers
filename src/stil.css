@@ -110,7 +110,7 @@ html, body {
 .leben svg { width: clamp(14px, 2.7vh, 20px); fill: var(--gold); transition: fill 0.3s, transform 0.4s; }
 .leben svg.weg { fill: rgb(255 241 218 / 0.16); transform: scale(0.8); }
 .tafel.aus { filter: grayscale(1); opacity: 0.6; }
-.marke { position: absolute; left: 0; top: 0; padding: 0 9px; border-radius: 8px; font-size: 16px; line-height: 23px; color: var(--papier); background: color-mix(in srgb, var(--f) 62%, var(--nacht)); white-space: nowrap; opacity: 0; will-change: transform; }
+.marke { max-width: 190px; overflow: hidden; text-overflow: ellipsis; position: absolute; left: 0; top: 0; padding: 0 9px; border-radius: 8px; font-size: 16px; line-height: 23px; color: var(--papier); background: color-mix(in srgb, var(--f) 62%, var(--nacht)); white-space: nowrap; opacity: 0; will-change: transform; }
 .marke::after { content: ''; position: absolute; left: calc(50% - 6px); top: 100%; border: 6px solid transparent; border-top-color: color-mix(in srgb, var(--f) 62%, var(--nacht)); border-bottom: 0; }
 @property --voll { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 @property --farbe { syntax: '<color>'; inherits: false; initial-value: #0d0; }
@@ -359,7 +359,50 @@ html, body {
 .konto .haupt { width: 100%; font-size: 21px; } .konto .haupt:disabled { opacity: 0.6; }
 .konto .meldung { color: #ffc9a3; font-size: 17px; } .konto .meldung:empty { display: none; }
 .konto .werte { display: flex; gap: 10px; margin: 8px 0 12px; } .rang .werte > div { flex: 1; display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; padding: 6px 8px; border-radius: 12px; background: rgb(67 48 107 / 0.55); } .rang .werte i { grid-row: span 2; }
-.konto .klein { display: flex; gap: 8px; } .konto .klein button { flex: 1; font-size: 17px; padding: 0 8px; }
+.konto .klein { display: flex; flex-wrap: wrap; gap: 8px; } .konto .klein button { flex: 1; font-size: 17px; padding: 0 8px; }
 .konto .hilfe { margin-top: 8px; }
 .ende .punkte.plus { color: #9df08a; } .ende .punkte.minus { color: #ff9d8a; }
 @media (max-width: 620px) { .rang .spalten { grid-template-columns: 1fr; } }
+
+/* Kürzel der Clans vor dem Namen */
+.kuerzel { margin-right: 0.45em; font-weight: 400; letter-spacing: 0.02em; text-shadow: 0 1px 2px rgb(15 6 30 / 0.9); white-space: nowrap; }
+.s-fett { font-family: 'Bowlby One', Impact, sans-serif; font-size: 0.84em; } .s-technik { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 0.84em; } .s-gotisch { font-family: 'Pirata One', serif; font-size: 1.14em; }
+.s-pinsel { font-family: 'Permanent Marker', cursive; font-size: 0.92em; } .s-pixel { font-family: 'Press Start 2P', monospace; font-size: 0.66em; } .s-schlicht { font-family: inherit; font-weight: 600; }
+.ende h2.sehrlang { font-size: min(8.5vh, 4.4vw); max-width: 15em; overflow-wrap: anywhere; }
+.ende dt { max-width: 22em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post p { overflow-wrap: anywhere; }
+
+/* Chat */
+.chat { display: grid; grid-template-rows: 1fr auto auto; gap: 8px; min-width: 0; }
+.chat ol { list-style: none; margin: 0; padding: 8px 12px; height: min(46vh, 330px); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; border-radius: 12px; background: rgb(18 10 36 / 0.6); }
+.chat li { padding: 3px 0; line-height: 1.3; font-size: 18px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.chat .name { margin-right: 0.5em; color: #cbb9e2; } .chat .ich .name { color: var(--gold); } .chat time { margin-left: 0.6em; font-size: 14px; color: #a797c2; white-space: nowrap; } .chat .leer { color: #cbb9e2; }
+.chat form { display: flex; gap: 8px; }
+.chat input { flex: 1; min-width: 0; font: inherit; font-size: 18px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 2px solid #6d53a3; background: #1d1233; color: var(--papier); user-select: text; -webkit-user-select: text; } .chat input:focus { border-color: var(--gold); outline: 0; }
+.chat button.ja { background: var(--gold); color: #2a1740; } .chat .hilfe { margin: 0; } .chat .hilfe:empty { display: none; }
+.reiterwahl .zahl { display: inline-block; min-width: 22px; margin-left: 7px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; font-size: 15px; line-height: 22px; background: var(--rot); color: #fff; }
+@media (max-height: 480px) { .raum .chat ol { height: 47vh; } }
+
+/* Clan */
+.clanknopf.neues::after { content: ''; display: inline-block; width: 11px; height: 11px; margin-left: 9px; border-radius: 50%; background: #ff5a41; }
+.clanfenster .leute { display: grid; gap: 6px; align-content: start; } .clanfenster .freund button { padding: 0 10px; font-size: 16px; min-height: 40px; } .clanfenster .freund .ja { background: var(--gold); color: #2a1740; }
+.clanfenster .spalten { grid-template-columns: 1fr 1.1fr; } .clanfenster h3 { margin-bottom: 10px; font-size: 28px; }
+.zweifelder { display: grid; grid-template-columns: 1.8fr 1fr; gap: 10px; }
+.farbwahl { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; } .menue .farbwahl button { min-height: 40px; padding: 0; border: 3px solid transparent; } .menue .farbwahl [aria-pressed=true] { border-color: #281a45; outline: 3px solid var(--papier); }
+.schriftwahl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; } .menue .schriftwahl button { padding: 0 4px; font-size: 21px; overflow: hidden; } .schriftwahl .kuerzel { margin: 0; } .menue .schriftwahl [aria-pressed=true] { outline: 3px solid var(--papier); }
+.vorschau { padding: 9px 14px; border-radius: 12px; font-size: 24px; background: rgb(18 10 36 / 0.6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 620px) { .clanfenster .spalten { grid-template-columns: 1fr; } .farbwahl { grid-template-columns: repeat(6, 1fr); } }
+
+/* Lange Namen */
+.tafel .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body .platz .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+.raum .kaempfer { grid-template-columns: repeat(auto-fit, minmax(188px, 1fr)); }
+.clanfenster .neuerFreund { display: flex; } .clanfenster .neuerFreund button { flex: none; }
+@media (max-height: 480px) {
+  .clanfenster { padding: 12px 18px; } .clanfenster h2 { display: none; } .clanfenster h3 { font-size: 23px; margin: 0 0 6px; }
+  .clanfenster .chat ol { height: 40vh; } .clanfenster .fuss { bottom: -12px; margin: 4px -18px -12px; padding: 6px 18px 10px; }
+  .clanfenster .chat li { font-size: 17px; } .post { font-size: 18px; }
+}
+/* Die Leben sitzen auf der oberen Kante, so bleibt der ganze Platz für Name und Prozent */
+@media (min-height: 481px) { .tafel .leben, .viele .tafel .leben { top: -9px; bottom: auto; right: 10px; left: auto; } .viele .tafel .leben { gap: 1px; right: 8px; } .viele .leben svg { width: 14px; } }
+.marke .kuerzel { margin: 0 6px 0 -5px; padding: 1px 6px; border-radius: 6px; background: rgb(20 10 40 / 0.78); }

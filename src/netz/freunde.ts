@@ -1,13 +1,15 @@
-import { konto } from './konto';
+import type { Kuerzel } from '../namen';
+import { konto, type ClanLadung, type ClanZeile } from './konto';
 import { meldungen } from './meldungen';
 import { Serverleitung } from './verbindung';
 
 export type Lage = 'weg' | 'da' | 'lobby' | 'kampf';
-export interface Freund { name: string; lage: Lage; /** Bekommt eine Meldung, auch wenn das Spiel zu ist. */ meldung: boolean }
+export interface Freund { name: string; clan: Kuerzel | null; lage: Lage; /** Bekommt eine Meldung, auch wenn das Spiel zu ist. */ meldung: boolean }
 export interface Einladung { von: string; raum: string }
 type Fehler = 'zuoft' | 'unbekannt' | 'selbst' | 'schon' | 'voll';
 type VomServer =
-  | { art: 'freunde'; freunde: Freund[]; anfragen: string[]; gefragt: string[]; einladungen: Einladung[] }
+  | { art: 'freunde'; freunde: Freund[]; anfragen: string[]; gefragt: string[]; einladungen: Einladung[]; clan: { id: string; stand: number } | null; clanLadungen: ClanLadung[] }
+  | ({ art: 'clanChat' } & ClanZeile) | { art: 'chatZuSchnell' }
   | { art: 'freundFehler'; grund: Fehler }
   | { art: 'freundOk'; name: string };
 
@@ -22,6 +24,12 @@ class Freundesliste {
   gefragt: string[] = [];
   einladungen: Einladung[] = [];
   antwort: Fehler | 'ok' | null = null;
+  /** Mein Clan. `stand` zählt jede Änderung daran. */
+  clan: { id: string; stand: number } | null = null;
+  clanLadungen: ClanLadung[] = [];
+  clanUngelesen = 0;
+  /** `null` heißt: zu schnell geschrieben. */
+  beiClanChat: (z: ClanZeile | null) => void = () => {};
   private leitung: Serverleitung | null = null;
   private lage: Lage = 'da';
   private readonly horcher = new Set<() => void>();
@@ -43,6 +51,9 @@ class Freundesliste {
     this.anfragen = [];
     this.gefragt = [];
     this.einladungen = [];
+    this.clan = null;
+    this.clanLadungen = [];
+    this.clanUngelesen = 0;
     this.antwort = null;
     if (konto.angemeldet) {
       const l: Serverleitung = this.leitung = new Serverleitung(() => '/freunde', {
@@ -58,11 +69,14 @@ class Freundesliste {
   }
 
   private lies(n: VomServer): void {
+    if (n.art === 'clanChat' || n.art === 'chatZuSchnell') { this.beiClanChat(n.art === 'clanChat' ? n : null); return; }
     if (n.art === 'freunde') {
       this.freunde = n.freunde.sort((a, b) => REIHE[a.lage] - REIHE[b.lage] || a.name.localeCompare(b.name));
       this.anfragen = n.anfragen;
       this.gefragt = n.gefragt;
       this.einladungen = n.einladungen;
+      this.clan = n.clan;
+      this.clanLadungen = n.clanLadungen;
       if (this.antwort === 'ok' && !n.gefragt.length) this.antwort = null;
     } else this.antwort = n.art === 'freundOk' ? 'ok' : n.grund;
     this.melde();
@@ -82,6 +96,8 @@ class Freundesliste {
     this.leitung?.sage(meldungen.nachricht ?? { art: '#aboWeg' });
     this.melde();
   }
+  sageClan(text: string): void { this.leitung?.sage({ art: '#clanChat', text }); }
+  ungelesen(n: number): void { this.clanUngelesen = n; this.melde(); }
   frage(name: string): void { this.antwort = null; this.leitung?.sage({ art: '#freund', name }); }
   entferne(name: string): void { this.leitung?.sage({ art: '#freundWeg', name }); }
   /** Einladung erledigt: angenommen oder abgelehnt. */
