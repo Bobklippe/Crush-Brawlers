@@ -74,6 +74,8 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - `server/` läuft bei Cloudflare: `raum.js` ist die Lobby und bestimmt alles darin (Anführer, Regeln, Start), `liste.js` führt Konten,
   Rangliste, Freunde und Einladungen, `push.js` schickt Meldungen. Öffentlich ist nur der Spielername. E-Mail und Passwort
   verlassen das Gerät nie, der Server kennt nur daraus berechnete Prüfwerte.
+- Für die Rangliste zählt jeder Online-Kampf mit mindestens zwei Konten gegeneinander, egal wie viele mitspielen und mit welchen Regeln. Jedes Gerät
+  meldet die Plätze (`plaetze` in `spiel.ts`), es gilt die Mehrheit. Gerechnet wird in `server/wertung.js`.
 - Namen dürfen Sonderzeichen enthalten und stehen immer in einer Zeile, das Kürzel darüber: immer mit `schreibeName` und `einsetzen` aus `src/namen.ts` anzeigen, nie als HTML.
   Umbenennen geht in der Testphase jederzeit (`NAMENSPERRE` in `liste.js`, später 30 Tage, der Clan HenSoKai bleibt frei). Namen, Clans und jeder Chat laufen durch `server/filter.js` (Beleidigungen, Hass, rechtsextreme Parolen). Neue Wörter dort eintragen.
 - Lokal: in `server/` `npm install`, dann `npm run lokal`. Die Adresse steht in `src/netz/adresse.ts`. Server und Seite zusammen online stellen.

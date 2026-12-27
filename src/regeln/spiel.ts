@@ -90,6 +90,8 @@ export interface Kaempfer {
   kanteBereit: number;
   prozent: number;
   leben: number;
+  /** Schritt, in dem das letzte Leben weg war, sonst 0. Daraus folgt der Platz am Ende. */
+  ausSeit: number;
   /** Nummer des laufenden Angriffs, sonst -1. */
   angriff: number;
   angriffVorgemerkt: number;
@@ -238,6 +240,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     kanteBereit: 0,
     prozent: 0,
     leben: KAMPF.leben,
+    ausSeit: 0,
     angriff: -1,
     angriffVorgemerkt: 0,
     gehalten: 0,
@@ -306,6 +309,13 @@ export function kopiere(z: Zustand): Zustand {
   return { ...z, kaempfer: z.kaempfer.map((k) => ({ ...k })), geschosse: z.geschosse.map((g) => ({ ...g })) };
 }
 
+/** Plätze am Ende, 1 ist der beste. Wer länger durchhält, steht weiter vorn, ein Team teilt sich seinen Platz. */
+export function plaetze(z: Zustand): number[] {
+  const hielt = new Map<number, number>();
+  z.kaempfer.forEach((k, i) => hielt.set(z.teams[i]!, Math.max(hielt.get(z.teams[i]!) ?? 0, k.leben > 0 ? 0x7fffffff : k.ausSeit)));
+  return z.teams.map((t) => 1 + [...hielt.values()].filter((x) => x > hielt.get(t)!).length);
+}
+
 /** Prüfsumme über den ganzen Zustand, zum Vergleichen zweier Geräte. */
 export function pruefsumme(z: Zustand): number {
   let h = 0x811c9dc5 | 0;
@@ -323,7 +333,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.boden); nimm(k.doppelsprungFrei); nimm(k.schnellfall); nimm(k.durchfallen); nimm(k.gnade);
     nimm(k.sprungVorgemerkt); nimm(k.seitUnten); nimm(k.landeDauer); nimm(k.letzteTasten);
     nimm(k.kante); nimm(k.kanteSperre); nimm(k.kanteBereit);
-    nimm(k.prozent); nimm(k.leben); nimm(k.angriff); nimm(k.angriffVorgemerkt); nimm(k.gehalten); nimm(k.laedt); nimm(k.ladung);
+    nimm(k.prozent); nimm(k.leben); nimm(k.ausSeit); nimm(k.angriff); nimm(k.angriffVorgemerkt); nimm(k.gehalten); nimm(k.laedt); nimm(k.ladung);
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
@@ -427,6 +437,7 @@ export function rechneSchritt(
     if (frei) {
       treffer(z, werte, arena, ereignisse);
       griffe(z, werte, arena, ereignisse);
+      for (const k of z.kaempfer) if (k.leben <= 0 && !k.ausSeit) k.ausSeit = z.schritt;
       const uebrig = z.kaempfer.filter((k) => k.leben > 0);
       if (new Set(uebrig.map((k) => z.teams[z.kaempfer.indexOf(k)])).size < 2) {
         z.phase = Phase.Vorbei;

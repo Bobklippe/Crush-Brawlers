@@ -24,7 +24,7 @@ import { Lobby, nameVon, Post } from './lobby';
 import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
 import { DACHGARTEN } from './regeln/arena';
-import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, rechneSchritt, verbuendet, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
+import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, plaetze, rechneSchritt, verbuendet, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
 import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO } from './regeln/werte';
 import { text } from './texte';
 import { Vorspann } from './vorspann';
@@ -174,7 +174,7 @@ function zeigeSicheres(liste: readonly Ereignis[]): void {
   for (const x of liste) {
     if (x.art === 'treffer' || x.art === 'griffstoss') ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
     if (x.art === 'hinaus') geschieht([x], jetzt);
-    if (x.art === 'vorbei') raum?.meldeEnde(jetzt.sieger);
+    if (x.art === 'vorbei') raum?.meldeEnde(plaetze(jetzt));
     if (x.art === 'vorbei') { geschieht([x], jetzt); oberflaeche.rufe(text('vorbei'), true); }
   }
 }
@@ -251,6 +251,7 @@ function schliesseAus(g: Gleichlauf): void {
 /** Der Kampf bricht für uns ab. Die Lobby bleibt. */
 function onlineEnde(grund: 'netzWeg' | 'netzAuseinander'): void {
   endeGezeigt = true;
+  raum?.meldeEnde(null);
   oberflaeche.geschafft(grund, SPIELERFARBEN[0], [], 'online');
   touch.zeige(false);
 }
@@ -276,7 +277,7 @@ function betrete(code: string, schnell = false): void {
     start: starteOnline,
     paket: (platz, p) => { gleich?.empfange(platz, p); },
     ausstieg: (x) => {
-      if (x.wer === ich) { if (laeuft && !endeGezeigt) { raum?.meldeEnde(1 - ich); onlineEnde('netzWeg'); } return; }
+      if (x.wer === ich) { if (laeuft && !endeGezeigt) onlineEnde('netzWeg'); return; }
       if (gleich?.scheide(x)) { meldung = einsetzen(text('gegangen'), namen[x.wer]!); meldungBis = performance.now() + 3500; }
     },
     chat: (z) => lobby.chatte(z),

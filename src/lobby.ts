@@ -308,7 +308,7 @@ export class Lobby {
       c.style.setProperty('--f', SPIELERFARBEN[s.modus === 'teams' ? m.team : i]!);
       b.style.backgroundImage = `url(${BILD[m.figur]})`;
       c.append(b, schreibeName(el('span', 'name'), nameVon(m.name, m.sitz), m.clan));
-      if (s.wertet) c.append(wort('small', '', String(m.punkte || 1000)));
+      if (s.wertet && m.punkte) c.append(wort('small', '', String(m.punkte)));
       if (m.sitz === s.chef) c.insertAdjacentHTML('beforeend', `<b class="krone">${KRONE}</b>`);
       else c.append(wort('b', 'haken', fertig ? '✓' : '…'));
       alle.append(c);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DACHGARTEN } from '../src/regeln/arena';
 import {
-  kopiere, Lage, neuesSpiel, pruefsumme, rechneSchritt, Taste,
+  kopiere, Lage, neuesSpiel, plaetze, pruefsumme, rechneSchritt, Taste,
   type Eingabe, type Ereignis, type Zustand,
 } from '../src/regeln/spiel';
 import { FIGUREN, KANTE } from '../src/regeln/werte';
@@ -84,7 +84,7 @@ describe('Gleiche Eingaben, gleiches Ergebnis', () => {
     const z = neuesSpiel(DACHGARTEN, 2026);
     // Alle Schritte zählen: Der Endstand allein ist nach dem letzten verlorenen Leben immer gleich
     const alle = spiele(z, wildeEingaben(2026, 6000)).reduce((h, p) => (Math.imul(h, 31) + p) | 0, 0);
-    expect(alle).toMatchInlineSnapshot(`-787549948`);
+    expect(alle).toMatchInlineSnapshot(`-655579237`);
   });
 });
 
@@ -287,4 +287,15 @@ describe('Bewegung', () => {
     halte(z, {}, 200);
     expect(z.kaempfer[0]!.boden).toBe(0);
   });
+});
+
+describe('Plätze am Ende', () => {
+  const ende = (teams: number[], aus: number[]) => {
+    const z = neuesSpiel(DACHGARTEN, 1, teams.length, { teams });
+    z.kaempfer.forEach((k, i) => { if (aus[i]) Object.assign(k, { leben: 0, ausSeit: aus[i] }); });
+    return plaetze(z);
+  };
+  it('wer länger durchhält, steht weiter vorn', () => expect(ende([0, 1, 2, 3], [500, 0, 900, 200])).toEqual([3, 1, 2, 4]));
+  it('gleichzeitig hinaus ist derselbe Platz', () => expect(ende([0, 1, 2], [700, 700, 300])).toEqual([1, 1, 3]));
+  it('ein Team teilt sich den Platz', () => expect(ende([0, 0, 1, 1], [200, 0, 300, 900])).toEqual([1, 1, 2, 2]));
 });

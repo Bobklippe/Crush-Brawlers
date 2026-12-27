@@ -13,20 +13,20 @@ pruefe('Zwei Konten entstehen', a.s === 200 && b.s === 200 && a.name === A.name,
 pruefe('Name ist vergeben, auch anders geschrieben', (await ruf('neu', { ...A, mail: hex(), name: A.name.toUpperCase().replace(' ', '') })).fehler === 'vergeben');
 pruefe('Zweites Konto mit derselben E-Mail geht nicht', (await ruf('neu', { ...A, name: `Neu ${nr}` })).fehler === 'konto');
 pruefe('Schlechter Name wird abgelehnt', (await ruf('neu', { mail: hex(), geheim: hex(), name: 'a\u200bb' })).fehler === 'name');
-pruefe('Falsches Passwort wird abgelehnt', (await ruf('an', { mail: A.mail, geheim: hex() })).s === 403);
+{ const r = await ruf('an', { mail: A.mail, geheim: hex() }); pruefe('Falsches Passwort wird abgelehnt', r.s === 403, r); }
 const a2 = await ruf('an', A); pruefe('Anmelden klappt', a2.s === 200 && a2.zeichen !== a.zeichen);
 pruefe('Fremde Seiten dürfen nicht', (await ruf('liste', {}, '', 'https://example.com')).s === 403);
 pruefe('Ohne Anmeldung kein Profil', (await ruf('ich', {}, hex())).s === 401);
 const antworten = JSON.stringify([a, a2, await ruf('ich', {}, a.zeichen), await ruf('liste')]);
 pruefe('Prüfwerte verlassen den Server nie', !antworten.includes(A.mail) && !antworten.includes(A.geheim));
 
-const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+const warte = (ms) => new Promise((r) => setTimeout(r, ms * 2));   // reichlich, der Server am PC ist mal langsam
 const rein = (raum, ich) => new Promise((ok) => { const w = new WebSocket(`${server.replace('http', 'ws')}/raum/${raum}?ich=${ich}`, { headers: { Origin } }); w.post = []; w.onmessage = (e) => { if (typeof e.data === 'string') w.post.push(JSON.parse(e.data)); }; w.sage = (n) => w.send(JSON.stringify(n)); w.onopen = () => ok(w); });
 const letzte = (w, art) => w.post.filter((n) => n.art === art).at(-1);
 let zaehler = 0;
 const lobby = (w) => letzte(w, 'lobby');
 const hallo = async (raum, ich, zeichen, figur = 'tilda', mehr = {}) => { const w = await rein(raum, ich); w.zu = null; w.onclose = (e) => { w.zu = e.code; }; w.sage({ art: '#hallo', zeichen, figur, fassung: 'f', ...mehr }); await warte(200); return w; };
-const neuerRaum = () => `TEST${String(nr).padStart(5, '0')}${'ABCDEFGHJK'[zaehler++]}`.replace(/[01]/g, 'X');
+const neuerRaum = () => `TEST${String(nr).padStart(5, '0')}${'ABCDEFGHJKLMNPQRSTUVWXYZ'[zaehler++]}`.replace(/[01]/g, 'X');
 async function kampf(za, zb) {
   const raum = neuerRaum(), x = await hallo(raum, 'x', za), y = await hallo(raum, 'y', zb, 'onno');
   y.sage({ art: '#setze', bereit: true }); await warte(120); x.sage({ art: '#start' }); await warte(200);
@@ -35,19 +35,56 @@ async function kampf(za, zb) {
 let k = await kampf(a.zeichen, b.zeichen);
 pruefe('Beide Namen stehen in der Lobby, Kampf zählt', lobby(k.y)?.wertet && lobby(k.y).leute[0].name === A.name && lobby(k.y).chef === 0, k.y.post);
 pruefe('Startschuss kommt bei beiden gleich an', k.id > 0 && JSON.stringify(letzte(k.x, 'start')) === JSON.stringify(letzte(k.y, 'start')));
-k.x.sage({ art: '#ende', kampf: k.id, sieger: 0 }); await warte(150);
+k.x.sage({ art: '#ende', kampf: k.id, plaetze: [1, 2] }); await warte(150);
 pruefe('Ein behaupteter Sieg allein zählt nicht', !letzte(k.x, 'gewertet'));
-k.y.sage({ art: '#ende', kampf: k.id, sieger: 0 }); await warte(200);
+k.y.sage({ art: '#ende', kampf: k.id, plaetze: [1, 2] }); await warte(200);
 pruefe('Bestätigt: Sieger plus, Verlierer minus', JSON.stringify(letzte(k.x, 'gewertet')?.punkte) === '[[1000,1024],[1000,976]]', letzte(k.x, 'gewertet'));
-k.y.sage({ art: '#ende', kampf: k.id, sieger: 0 }); await warte(150);
+k.y.sage({ art: '#ende', kampf: k.id, plaetze: [1, 2] }); await warte(150);
 pruefe('Derselbe Kampf zählt nur einmal', k.x.post.filter((n) => n.art === 'gewertet').length === 1); k.zu();
 k = await kampf(a.zeichen, b.zeichen);
-k.x.sage({ art: '#ende', kampf: k.id, sieger: 0 }); k.y.sage({ art: '#ende', kampf: k.id, sieger: 1 }); await warte(200);
+k.x.sage({ art: '#ende', kampf: k.id, plaetze: [1, 2] }); k.y.sage({ art: '#ende', kampf: k.id, plaetze: [2, 1] }); await warte(200);
 pruefe('Behaupten beide den Sieg, zählt es nicht', !letzte(k.x, 'gewertet') && !letzte(k.y, 'gewertet')); k.zu();
 k = await kampf(a.zeichen, a2.zeichen);
 pruefe('Gegen sich selbst zählt es nicht', lobby(k.x)?.wertet === false); k.zu();
 k = await kampf(a.zeichen, '');
 pruefe('Ohne Anmeldung des anderen zählt es nicht', lobby(k.x)?.wertet === false); k.zu();
+
+// Große Runden: alle zählen, egal wie viele und mit welchen Regeln
+{
+  const C = { mail: hex(), geheim: hex(), name: `Test C${nr}` }, c = await ruf('neu', C);
+  const punkteVon = async (x) => { const w = (await ruf('ich', {}, x.zeichen)).werte.tilda; return [w.punkte, w.siege, w.niederlagen]; };
+  const gross = async (wer, regeln = {}, teams = []) => {
+    const raum = neuerRaum(), l = [];
+    for (let i = 0; i < wer.length; i++) l.push(await hallo(raum, `g${i}`, wer[i]));
+    l[0].sage({ art: '#regeln', ...regeln }); await warte(80);
+    for (let i = 0; i < l.length; i++) l[i].sage({ art: '#setze', bereit: i > 0, ...(regeln.modus === 'teams' ? { team: teams[i] } : {}) });
+    await warte(150); const zaehlt = lobby(l[0]).wertet; l[0].sage({ art: '#start' }); await warte(200);
+    const id = letzte(l[0], 'start')?.startwert;
+    return { l, id, zaehlt, melde: async (i, plaetze) => { l[i].sage({ art: '#ende', kampf: id, plaetze }); await warte(120); }, aus: () => letzte(l[0], 'gewertet')?.punkte, zu: async () => { for (const x of l) if (x.zu === null) x.sage({ art: '#tschuess' }); await warte(150); } };
+  };
+  const vor = [await punkteVon(a), await punkteVon(b), await punkteVon(c)];
+  let g = await gross([a.zeichen, b.zeichen, c.zeichen, ''], { leben: 2 });
+  pruefe('Zu viert mit einem Gast und zwei Leben zählt', g.zaehlt && letzte(g.l[0], 'start').wertet);
+  await g.melde(0, [1, 2, 4, 3]); pruefe('Einer allein entscheidet nicht', !g.aus());
+  await g.melde(2, [4, 2, 1, 3]); await g.melde(3, [4, 3, 2, 1]); pruefe('Gäste stimmen nicht mit', !g.aus());
+  await g.melde(1, [1, 2, 4, 3]); const p = g.aus();
+  pruefe('Die Mehrheit gilt: Erster plus, Letzter minus, Gast ohne Punkte', p?.[0][1] > p?.[0][0] && p[2][1] < p[2][0] && p[3] === null, p);
+  const nach = [await punkteVon(a), await punkteVon(b), await punkteVon(c)];
+  pruefe('Siege und Niederlagen stimmen', nach[0][1] === vor[0][1] + 1 && nach[1][2] === vor[1][2] + 1 && nach[2][2] === vor[2][2] + 1, [vor, nach]); await g.zu();
+  g = await gross([a.zeichen, b.zeichen, c.zeichen]);
+  g.l[2].sage({ art: '#tschuess' }); await warte(150); pruefe('Geht einer, kämpfen die anderen weiter', !g.aus());
+  await g.melde(0, [2, 1, 3]); await g.melde(1, [2, 1, 3]); pruefe('Und er wird Letzter', g.aus()?.[2]?.[1] < g.aus()?.[2]?.[0], g.aus()); await g.zu();
+  g = await gross([a.zeichen, b.zeichen, c.zeichen]);
+  await g.melde(0, [1, 2, 3]); await g.melde(1, [2, 1, 3]); await g.melde(2, [3, 2, 1]); await g.melde(1, [1, 2, 3]);
+  pruefe('Sagen alle etwas anderes, zählt es nicht', !g.aus()); await g.zu();
+  g = await gross([a.zeichen, b.zeichen, c.zeichen, ''], { modus: 'teams' }, [0, 0, 1, 1]);
+  const s = letzte(g.l[0], 'start'), team = s.teams.map((t) => (t === s.teams[0] ? 1 : 2));
+  g.l[0].sage({ art: '#raus', sitz: 2 }); await warte(120); pruefe('Mitten im Kampf kann niemand hinausgeworfen werden', g.l[2].zu === null);
+  g.l[1].sage({ art: '#tschuess' }); await warte(120); await g.melde(0, team); await g.melde(2, team); const q = g.aus();
+  pruefe('Teams zählen, wer sein Team im Stich lässt, verliert', g.zaehlt && q?.[0][1] >= q?.[0][0] && q[1][1] < q[1][0], q); await g.zu();
+  g = await gross([a.zeichen, b.zeichen, ''], { modus: 'teams' }, [0, 0, 1]); pruefe('Alle Konten in einem Team zählt nicht', g.zaehlt === false, lobby(g.l[0]).leute.map((m) => [m.name, m.team])); await g.zu();
+  await ruf('weg', { mail: C.mail, geheim: C.geheim }, c.zeichen);
+}
 
 // Lobby mit acht Leuten
 {

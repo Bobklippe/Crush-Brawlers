@@ -58,7 +58,7 @@ const n = 2 + gaeste.length; pruefe('Gäste kommen über den Link dazu', await w
 await a.waitForTimeout(400); await a.click('.raum .reiterwahl button:first-child'); await bild(a, 'voll'); await a.click('.raum .reiterwahl button:nth-child(2)');
 await a.click('[data-merk="modus teams"]'); await a.click('[data-merk="leben 2"]');
 for (const s of [b, ...gaeste]) { await s.waitForSelector('.teamwahl'); await s.click('.raum .kampflos'); }
-await a.waitForSelector('.raum .kampflos:not(:disabled)'); await bild(a, 'teams'); await bild(gaeste[0] ?? b, 'teams_handy'); pruefe('Mit mehreren zählt es nicht', !(await stand(a)).wertet);
+await a.waitForSelector('.raum .kampflos:not(:disabled)'); await bild(a, 'teams'); await bild(gaeste[0] ?? b, 'teams_handy'); pruefe('Auch mit mehreren, Gästen, Teams und zwei Leben zählt es', (await stand(a)).wertet);
 await a.click('.raum .kampflos'); const alle = [a, b, ...gaeste];
 for (const s of alle) pruefe('Kampf startet', await warte(s, () => window.netz().laeuft && window.netz().schritt > 5));
 await a.waitForTimeout(3500); pruefe('Alle reden direkt miteinander', (await a.evaluate(() => window.netz().direkt)) === true); await bild(a, 'gruppe'); await bild(b, 'gruppe_handy');
@@ -68,6 +68,9 @@ if (gaeste.length) {
   pruefe('Kampf geht ohne ihn weiter', await warte(b, () => [...Array(window.netz().zahl).keys()].filter((i) => window.figur(i).leben === 0).length === 1)); await b.waitForTimeout(300); await bild(b, 'gegangen');
   const v = await b.evaluate(() => window.netz().schritt); await b.waitForTimeout(900); pruefe('Es stockt nicht', (await b.evaluate(() => window.netz().schritt)) > v + 25);
   pruefe('Neuer Anführer steht fest', (await stand(b)).chef === (await stand(b)).ich); pruefe('Niemand läuft auseinander', !(await Promise.all([b, ...gaeste].map((s) => s.evaluate(() => window.netz().auseinander)))).includes(true));
+  for (const s of [b, ...gaeste]) await s.keyboard.down('KeyA');
+  pruefe('Auch die große Runde bringt Punkte', await warte(b, () => document.querySelector('.geschafft') && /[+−]\d/.test(document.querySelector('.ende .punkte')?.textContent ?? ''), null, 90000)); await b.waitForTimeout(700); await bild(b, 'ende_gruppe');
+  for (const s of [b, ...gaeste]) await s.keyboard.up('KeyA');
 }
 for (const s of [a, b]) {
   if (await s.evaluate(() => !!document.querySelector('.spielt'))) { await s.click('.rad'); await s.click('.menue .nurSpiel'); } else if (await s.evaluate(() => !!document.querySelector('.imRaum'))) await s.click('.raum .zurueck');

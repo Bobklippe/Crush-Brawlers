@@ -146,16 +146,16 @@ export const ERSCHEINEN_DAUER = 40;
 export const WIND = {
   /** Ruhe bis zur ersten Böe und zwischen zweien, dazu bis zu `streuung` Schritte mehr. */
   erste: 1100,
-  pause: 1680,
+  pause: 1390,
   streuung: 480,
   warnung: 144,
-  dauer: 192,
+  dauer: 480,
   /** So lange schwillt die Böe an und ab. */
   rampe: 28,
   /** Schub je Schritt bei Gewicht 100: am Boden, geduckt hinter dem Schild, in der Luft und für Geworfenes. */
-  boden: 20,
-  schild: 8,
-  luft: 46,
+  boden: 60,
+  schild: 24,
+  luft: 138,
 } as const;
 
 export const KAMPF = {

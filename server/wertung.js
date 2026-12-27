@@ -4,14 +4,26 @@ import { anstoessig, wieLatein } from './filter.js';
 export const START = 1000;
 export const TIEFSTE = 100;
 
-/** Neue Punktzahlen nach einem Kampf. `heute`: so oft haben die beiden heute schon gewertet gespielt. */
-export function werte(sieger, verlierer, heute = 0) {
-  // Immer wieder derselbe Gegner bringt weniger, damit sich niemand Punkte zuschieben kann
-  const mal = heute >= 10 ? 0 : heute >= 5 ? 0.5 : 1;
-  const erwartet = 1 / (1 + 10 ** ((verlierer.punkte - sieger.punkte) / 400));
-  const k = (s) => (s.siege + s.niederlagen < 10 ? 48 : 32) * mal;
-  const plus = Math.round(k(sieger) * (1 - erwartet)), minus = Math.round(k(verlierer) * (1 - erwartet));
-  return [sieger.punkte + plus, Math.max(TIEFSTE, verlierer.punkte - minus)];
+/**
+ * Neue Punktzahlen nach einem Kampf mit zwei bis acht Leuten. Jeder wird mit jedem Gegner einzeln verglichen, der bessere Platz
+ * gewinnt. Geteilt durch die Zahl der Gegner, damit eine große Runde so viel wert ist wie ein Duell. `heute(i, j)`: so oft haben
+ * die beiden heute schon gewertet gegeneinander gespielt.
+ * @param {{ punkte: number, siege: number, niederlagen: number, platz: number, gruppe: number }[]} leute
+ * @param {(i: number, j: number) => number} heute
+ */
+export function werte(leute, heute = () => 0) {
+  return leute.map((a, i) => {
+    const gegner = leute.map((b, j) => ({ b, j })).filter(({ b }) => b.gruppe !== a.gruppe);
+    if (!gegner.length) return a.punkte;
+    let summe = 0;
+    for (const { b, j } of gegner) {
+      // Immer wieder derselbe Gegner bringt weniger, damit sich niemand Punkte zuschieben kann
+      const n = heute(i, j), mal = n >= 10 ? 0 : n >= 5 ? 0.5 : 1;
+      summe += mal * ((a.platz < b.platz ? 1 : a.platz > b.platz ? 0 : 0.5) - 1 / (1 + 10 ** ((b.punkte - a.punkte) / 400)));
+    }
+    const k = a.siege + a.niederlagen < 10 ? 48 : 32;
+    return Math.max(TIEFSTE, a.punkte + Math.round((k * summe) / gegner.length));
+  });
 }
 
 const GESPERRT = ['admin', 'administrator', 'moderator', 'system', 'server', 'crushbrawlers', 'hensokai', 'hensokaigames', 'bobklippe', 'computer', 'gegner', 'opponent', 'you', 'du'];

@@ -295,19 +295,20 @@ export class Liste extends DurableObject {
     return s && { id: s.id, name: s.name, clan: this.clanVon(s.id), werte: this.werteVon(s.id) };
   }
 
-  /** Vom Raum: Ein Kampf ist entschieden. Gibt je Person alte und neue Punktzahl zurück. */
-  gewertet(sieger, verlierer) {
-    for (const s of [sieger, verlierer]) if (!this.eine('SELECT 1 AS da FROM spieler WHERE id = ?', s.id) || !FIGUREN.includes(s.figur)) return null;
-    const tag = Math.floor(Date.now() / TAG), paar = [sieger.id, verlierer.id].sort().join(' ');
+  /** Vom Raum: Ein Kampf ist entschieden. `leute`: { id, figur, platz, gruppe }. Gibt je Person alte und neue Punktzahl zurück. */
+  gewertet(leute) {
+    // Wer sein Konto inzwischen gelöscht hat, fällt heraus
+    const da = leute.filter((s) => FIGUREN.includes(s.figur) && this.eine('SELECT 1 AS da FROM spieler WHERE id = ?', s.id)).map((s) => ({ ...s, ...this.werteVon(s.id)[s.figur] }));
+    if (new Set(da.map((s) => s.gruppe)).size < 2 || new Set(da.map((s) => s.platz)).size < 2) return null;
+    const tag = Math.floor(Date.now() / TAG), paar = (i, j) => [da[i].id, da[j].id].sort().join(' ');
     this.sql.exec('DELETE FROM duell WHERE tag < ?', tag);
-    const heute = this.eine('SELECT n FROM duell WHERE paar = ? AND tag = ?', paar, tag)?.n ?? 0;
-    this.sql.exec('INSERT INTO duell VALUES (?, ?, 1) ON CONFLICT (paar, tag) DO UPDATE SET n = n + 1', paar, tag);
-    const a = this.werteVon(sieger.id)[sieger.figur], b = this.werteVon(verlierer.id)[verlierer.figur];
-    const [na, nb] = werte(a, b, heute);
-    const setze = (s, alt, neu, sieg) => this.sql.exec('INSERT INTO wert VALUES (?, ?, ?, ?, ?) ON CONFLICT (wer, figur) DO UPDATE SET punkte = excluded.punkte, siege = excluded.siege, niederlagen = excluded.niederlagen', s.id, s.figur, neu, alt.siege + sieg, alt.niederlagen + 1 - sieg);
-    setze(sieger, a, na, 1);
-    setze(verlierer, b, nb, 0);
-    return { sieger: [a.punkte, na], verlierer: [b.punkte, nb] };
+    const neu = werte(da, (i, j) => this.eine('SELECT n FROM duell WHERE paar = ? AND tag = ?', paar(i, j), tag)?.n ?? 0);
+    da.forEach((s, i) => {
+      for (let j = i + 1; j < da.length; j++) if (da[j].gruppe !== s.gruppe) this.sql.exec('INSERT INTO duell VALUES (?, ?, 1) ON CONFLICT (paar, tag) DO UPDATE SET n = n + 1', paar(i, j), tag);
+      const sieg = Number(s.platz === 1);
+      this.sql.exec('INSERT INTO wert VALUES (?, ?, ?, ?, ?) ON CONFLICT (wer, figur) DO UPDATE SET punkte = excluded.punkte, siege = excluded.siege, niederlagen = excluded.niederlagen', s.id, s.figur, neu[i], s.siege + sieg, s.niederlagen + 1 - sieg);
+    });
+    return leute.map((s) => { const i = da.findIndex((x) => x.id === s.id); return i < 0 ? null : [da[i].punkte, neu[i]]; });
   }
 
   // ---- Freundesliste: Jedes angemeldete Gerät hält eine Leitung offen. Darüber sieht man, wer da ist.

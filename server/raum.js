@@ -65,10 +65,10 @@ export class Raum extends DurableObject {
   mitglied(sitz) { return this.l.leute.find((m) => m.sitz === sitz); }
   anAlle(n) { const t = JSON.stringify(n); for (const m of this.l.leute) this.sage(this.leitung(m.sitz), t); }
 
-  /** Zählt ein Kampf mit diesen Leuten? Genau zwei verschiedene Konten, jeder gegen jeden, drei Leben. */
+  /** Zählt ein Kampf mit diesen Leuten? Immer, sobald mindestens zwei verschiedene Konten gegeneinander antreten. Gäste spielen einfach mit. */
   wertet() {
-    const [a, b, c] = this.l.leute;
-    return !!a?.wer && !!b?.wer && !c && a.wer !== b.wer && this.l.modus === 'alle' && this.l.leben === 3;
+    const teams = this.l.modus === 'teams', mit = this.l.leute.filter((m, i, alle) => m.wer && alle.findIndex((x) => x.wer === m.wer) === i);
+    return mit.length > 1 && (!teams || new Set(mit.map((m) => m.team)).size > 1);
   }
 
   /** Speichert und zeigt allen den neuen Stand. */
@@ -168,7 +168,11 @@ export class Raum extends DurableObject {
     if (typeof n.bereit === 'boolean') m.bereit = n.bereit;
     await this.neuerStand();
   }
-  async zurueck(m) { m.kaempft = false; await this.neuerStand(); }
+  async zurueck(m) {
+    m.kaempft = false;
+    if (this.steigtAus(m)) await this.zaehle();
+    await this.neuerStand();
+  }
 
   /** Ab hier: nur der Anführer. */
   async regeln(m, n) {
@@ -197,6 +201,8 @@ export class Raum extends DurableObject {
   async wirfRaus(m, n) {
     const o = this.mitglied(n.sitz);
     if (m.sitz !== this.l.chef || !o || o === m) return;
+    // Mitten in einem gewerteten Kampf darf niemand seinen Gegner hinauswerfen
+    if (this.l.kampf?.wertung && o.kaempft && this.l.leute.some((x) => x !== o && x.kaempft)) return;
     const w = this.leitung(o.sitz);
     if (w) { w.serializeAttachment(null); w.close(4003, 'raus'); }
     await this.entferne(o);
@@ -245,13 +251,13 @@ export class Raum extends DurableObject {
     if (m !== chef || l.leute.length < 2 || l.leute.some((x) => !x.da || x.kaempft || x.fassung !== chef.fassung || (x !== chef && !x.bereit))) return;
     const teams = l.modus === 'teams', auf = [...l.leute].sort((a, b) => (teams ? a.team - b.team : 0) || a.nr - b.nr);
     if (teams && new Set(auf.map((x) => x.team)).size < 2) return;
-    const wertet = this.wertet(), id = (crypto.getRandomValues(new Uint32Array(1))[0] & 0xfffff) + 1;
+    const wertet = this.wertet(), duell = wertet && auf.length === 2 && !teams && l.leben === 3, id = (crypto.getRandomValues(new Uint32Array(1))[0] & 0xfffff) + 1;
     l.runde = (l.runde % 250) + 1;
     const start = {
       art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
-      teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, kombosImmer: n.kombosImmer && !wertet ? 1 : 0, wertet,
+      teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, kombosImmer: n.kombosImmer && !duell ? 1 : 0, wertet,
     };
-    l.kampf = { id, sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x) => x.wer), figur: start.figuren, sagt: [null, null] } : null };
+    l.kampf = { id, sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x, i) => (auf.findIndex((y) => y.wer === x.wer) === i ? x.wer : null)), figur: start.figuren, gruppe: start.teams, sagt: auf.map(() => null) } : null };
     for (const x of l.leute) { x.bereit = false; x.kaempft = true; }
     this.anAlle(start);
     await this.neuerStand();
@@ -268,26 +274,52 @@ export class Raum extends DurableObject {
     await this.ctx.storage.put('lobby', this.l);
   }
 
-  /** Eine Niederlage gibt man selbst zu. Behaupten beide den Sieg, zählt der Kampf nicht. */
+  /**
+   * Jedes Gerät meldet die Plätze aller Kämpfer, `null` heißt: bei mir ist er abgebrochen. Es gilt, was die Mehrheit der
+   * angemeldeten Kämpfer sagt. Zu zweit reicht es, wenn einer seine Niederlage zugibt. Sind sie sich uneins, zählt der Kampf nicht.
+   */
   async ende(m, n) {
-    const k = this.l.kampf, w = k?.wertung;
-    if (!w || k.id !== n.kampf || ![0, 1, -1].includes(n.sieger)) return;
-    const ich = w.wer.indexOf(m.wer);
-    if (ich < 0 || k.nrn[ich] !== m.nr) return;
-    w.sagt[ich] = n.sieger;
-    if (n.sieger === 1 - ich) return this.werte(n.sieger, false);
-    if (w.sagt[0] !== null && w.sagt[1] !== null) k.wertung = null;
-    await this.ctx.storage.put('lobby', this.l);
+    const k = this.l.kampf, w = k?.wertung, ich = w && m.wer ? w.wer.indexOf(m.wer) : -1;
+    if (ich < 0 || k.id !== n.kampf || k.nrn[ich] !== m.nr || w.sagt[ich] !== null) return;
+    const zahl = w.wer.length, gut = Array.isArray(n.plaetze) && n.plaetze.length === zahl && n.plaetze.every((p) => Number.isInteger(p) && p >= 1 && p <= zahl);
+    if (!gut && n.plaetze !== null) return;
+    w.sagt[ich] = gut ? n.plaetze.join() : 'abbruch';
+    if (!(await this.zaehle())) await this.ctx.storage.put('lobby', this.l);
+  }
+  /** Geht, bevor der Kampf entschieden ist. */
+  steigtAus(m) {
+    const k = this.l.kampf, w = k?.wertung, p = w && m.wer ? w.wer.indexOf(m.wer) : -1;
+    if (p < 0 || k.nrn[p] !== m.nr || w.sagt[p] !== null) return false;
+    w.sagt[p] = 'weg';
+    return true;
+  }
+  /** Steht das Ergebnis fest? */
+  async zaehle() {
+    const w = this.l.kampf?.wertung;
+    if (!w) return false;
+    const konten = w.wer.map((x, i) => i).filter((i) => w.wer[i]), stimmen = konten.map((i) => w.sagt[i]).filter((x) => x !== 'weg' && x !== 'abbruch'), da = stimmen.filter((x) => x !== null);
+    let gilt = da.find((x) => da.filter((y) => y === x).length * 2 > stimmen.length);
+    if (!gilt && konten.length === 2) {
+      const gibtZu = (i, er) => { const p = w.sagt[i]?.split(',').map(Number); return p?.length > 1 && p[i] > p[er]; };
+      const [a, b] = konten;
+      if (gibtZu(a, b) !== gibtZu(b, a)) gilt = w.sagt[gibtZu(a, b) ? a : b];
+    }
+    if (gilt) { await this.werte(gilt.split(',').map(Number)); return true; }
+    if (da.length === stimmen.length) this.l.kampf.wertung = null;
+    return false;
   }
 
-  async werte(sieger, abbruch) {
+  async werte(plaetze, abbruch = false) {
     const k = this.l.kampf, w = k.wertung;
     k.wertung = null;                       // zuerst, damit es nie doppelt zählt
-    const s = (p) => ({ id: w.wer[p], figur: w.figur[p] });
-    const r = await this.liste.gewertet(s(sieger), s(1 - sieger));
+    // Wer sein Team im Stich lässt, gewinnt nicht mit
+    const teams = new Set(w.gruppe).size < w.gruppe.length, platz = (i) => (teams && w.sagt[i] === 'weg' ? 9 : plaetze[i]);
+    const wer = w.wer.map((x, i) => i).filter((i) => w.wer[i]);
+    const r = await this.liste.gewertet(wer.map((i) => ({ id: w.wer[i], figur: w.figur[i], platz: platz(i), gruppe: w.gruppe[i] })));
     if (!r) return;
-    const punkte = sieger ? [r.verlierer, r.sieger] : [r.sieger, r.verlierer];
-    for (const m of this.l.leute) { const p = w.wer.indexOf(m.wer); if (p >= 0 && m.werte?.[w.figur[p]]) m.werte[w.figur[p]].punkte = punkte[p][1]; }
+    const punkte = w.wer.map(() => null);
+    wer.forEach((i, n) => { punkte[i] = r[n]; });
+    for (const m of this.l.leute) { const p = m.wer ? w.wer.indexOf(m.wer) : -1; if (punkte[p] && m.werte?.[w.figur[p]]) m.werte[w.figur[p]].punkte = punkte[p][1]; }
     this.anAlle({ art: 'gewertet', kampf: k.id, punkte, abbruch });
     await this.neuerStand();
   }
@@ -329,18 +361,17 @@ export class Raum extends DurableObject {
       if (erben[0]) this.anAlle({ art: 'hinweis', was: 'neuerChef', name: erben[0].name, sitz: erben[0].sitz });
     }
     if (!l.leute.length) {
-      this.l = leer();
-      await this.ctx.storage.deleteAll();
-      await this.ctx.storage.deleteAlarm();
       if (l.geladen.length) await this.liste.raumZu(this.code);
     }
-    const p = k?.wertung ? k.wertung.wer.indexOf(m.wer) : -1;
-    if (p >= 0 && k.nrn[p] === m.nr && k.wertung.sagt[p] === null) {
-      this.l = l;
-      await this.werte(1 - p, true);
-      if (!l.leute.length) { this.l = leer(); await this.ctx.storage.deleteAll(); }
-      return;
+    // Auch wenn gerade der Letzte geht, darf das Ergebnis noch zählen
+    if (this.steigtAus(m)) {
+      // Zu zweit ist es damit entschieden, sonst kämpfen die anderen weiter und melden das Ergebnis
+      const w = k.wertung, er = w.wer.findIndex((x) => x && x !== m.wer);
+      if (!(await this.zaehle()) && k.wertung && w.wer.length === 2 && w.sagt[er] === null) await this.werte(w.wer.map((x) => (x === m.wer ? 2 : 1)), true);
     }
-    if (l.leute.length) await this.neuerStand();
+    if (l.leute.length) return this.neuerStand();
+    this.l = leer();
+    await this.ctx.storage.deleteAll();
+    await this.ctx.storage.deleteAlarm();
   }
 }

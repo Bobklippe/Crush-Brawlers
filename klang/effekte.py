@@ -145,7 +145,7 @@ def heulen(d, von, bis, saat):
 quietsch = sum(np.sin(2 * np.pi * np.cumsum(f * (1 + 0.10 * np.sin(2 * np.pi * 2.6 * np.arange(int(0.9 * R)) / R))) / R) * g for f, g in ((1240, 1), (2510, 0.5), (3890, 0.3)))
 quietsch = quietsch * np.clip(np.sin(2 * np.pi * 2.6 * np.arange(int(0.9 * R)) / R + 0.6), 0, 1) ** 2
 klang("boewarnung", hall(zusammen((heulen(2.6, (0, 1.6, 2.6), (0.05, 0.6, 0.3), 1), 0, 0.8), (norm(quietsch), 0.1, 0.16), (norm(quietsch), 1.05, 0.10), (a("sammlung", "^Metal-sheet-02", 0, 0.3), 0.05, 0.14)), 0.2, 0.8), 0.5)
-klang("boe", heulen(4.6, (0, 0.5, 3.3, 4.6), (0.1, 1, 0.95, 0), 4), 0.62)
+klang("boe", heulen(10.8, (0, 0.5, 2.6, 4.4, 6.5, 9.4, 10.8), (0.1, 1, 0.78, 1, 0.82, 0.95, 0), 4), 0.62)
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):

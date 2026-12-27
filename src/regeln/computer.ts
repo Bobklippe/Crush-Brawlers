@@ -250,6 +250,8 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
 
   /** Weht es zu dieser Seite hinaus, hält er mehr Abstand vom Rand. */
   const b = boe(z), rand = b * k.x > 0 || (z.windLage === 1 && z.windRichtung * k.x > 0) ? 1300 : 0;
+  /** Im Sturm: wie weit er schon zur Seite geweht ist, zu der es hinausgeht. Sonst weit weg vom Rand. */
+  const verweht = z.windLage ? z.windRichtung * k.x : -99999;
   let x = 0, y = 0, tasten = 0;
   const abstand = unangreifbar ? 3200 : reich - 400;
   if (weit > abstand + 200) x = seite * Math.min(kann.lauf, weit > 2400 ? 100 : 62);
@@ -257,6 +259,10 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   // Nicht hinter jemandem her in die Tiefe springen
   if (k.boden === 0 && ((k.x > haupt.rechts - 1200 - rand && x > 0) || (k.x < haupt.links + 1200 + rand && x < 0))) x = 0;
   if (k.boden < 0 && ((k.x > haupt.rechts - 1500 - rand && x >= 0) || (k.x < haupt.links + 1500 + rand && x <= 0))) x = zurMitte * 100;
+
+  // Gegen den Sturm: am Boden zurück zur sicheren Seite, in der Luft sofort dagegenhalten und gar nicht erst abspringen
+  if (verweht > (k.boden < 0 ? -2500 : 3800)) x = -z.windRichtung * 100;
+  if (k.boden >= 0 && verweht > -3500) return { x, y, tasten };
 
   if (k.boden >= 0 && dy > 1700 && weit < 3200 && ruhig < 70) tasten = frisch(Taste.Springen) || Taste.Springen;
   else if (k.boden < 0 && dy > 900 && k.vy < 40 && k.doppelsprungFrei > 0) tasten = frisch(Taste.Springen);

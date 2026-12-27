@@ -18,7 +18,7 @@ export interface ChatZeile { nr: number; name: string | null; sitz: number; clan
 export type VomServer =
   | LobbyStand | Start
   | { art: 'ausstieg'; kampf: number; wer: number; ab: number; letzte: [number, number, number][] }
-  | { art: 'gewertet'; kampf: number; punkte: [[number, number], [number, number]]; abbruch: boolean }
+  | { art: 'gewertet'; kampf: number; punkte: ([number, number] | null)[]; abbruch: boolean }
   | { art: 'hinweis'; was: 'kroneNein' | 'absage' | 'neuerChef'; name: string | null; sitz: number }
   | { art: 'chat'; zeilen: ChatZeile[] } | { art: 'chatZuSchnell' };
 export type AnServer =
@@ -31,7 +31,7 @@ export type AnServer =
   | { art: '#chat'; text: string }
   | { art: '#start'; kombosImmer: number }
   | { art: '#ausstieg'; kampf: number; wer: number; ab: number; letzte: [number, number, number][] }
-  | { art: '#ende'; kampf: number; sieger: number }
+  | { art: '#ende'; kampf: number; plaetze: number[] | null }
   | { art: '#zurueck' } | { art: '#tschuess' };
 type Leitung = ({ art: 'sdp'; sdp: RTCSessionDescriptionInit } | { art: 'eis'; eis: RTCIceCandidateInit }) & { von?: number; an: number };
 

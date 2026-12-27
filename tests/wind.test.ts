@@ -16,7 +16,7 @@ function kurzDavor(wind = true): Zustand {
 const laufe = (z: Zustand, n: number) => { for (let i = 0; i < n; i++) rechneSchritt(z, still, DACHGARTEN, W); };
 
 describe('Sturmböen', () => {
-  it('kündigen sich drei Sekunden an, wehen vier und kommen etwa alle 45 Sekunden', () => {
+  it('kündigen sich drei Sekunden an, wehen zehn und kommen etwa alle 45 Sekunden', () => {
     const z = neuesSpiel(DACHGARTEN, 9, 2, { wind: true }), zeiten: number[][] = [];
     for (let i = 0; i < 9000; i++) for (const e of rechneSchritt(z, still, DACHGARTEN, W)) if (e.art === 'wind') zeiten.push([e.was, i, e.richtung]);
     const los = zeiten.filter((t) => t[0] === 2).map((t) => t[1]!);

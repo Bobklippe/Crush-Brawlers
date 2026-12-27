@@ -66,7 +66,7 @@ export const MARKEN = {
   meldung: [51.1985, 1.3100],
   warnung: [52.5685, 0.2400],
   boewarnung: [52.8685, 3.4000],
-  boe: [56.3285, 4.6000],
-  sieg: [60.9885, 4.6000],
+  boe: [56.3285, 10.8000],
+  sieg: [67.1885, 4.6000],
 } as const;
 export type Klang = keyof typeof MARKEN;

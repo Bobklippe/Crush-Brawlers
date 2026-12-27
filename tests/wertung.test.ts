@@ -2,19 +2,37 @@ import { describe, expect, it } from 'vitest';
 import { gleichform, istGesperrt, pruefeKuerzel, pruefeName, schlicht, TIEFSTE, werte } from '../server/wertung';
 
 const w = (punkte: number, siege = 10, niederlagen = 10) => ({ punkte, siege, niederlagen });
+type Wert = ReturnType<typeof w>;
+/** Ein Duell, der erste gewinnt. */
+const duell = (a: Wert, b: Wert, heute = 0) => werte([{ ...a, platz: 1, gruppe: 0 }, { ...b, platz: 2, gruppe: 1 }], () => heute) as [number, number];
+const runde = (plaetze: number[], gruppen = plaetze.map((_, i) => i)): number[] => werte(plaetze.map((platz, i) => ({ ...w(1000), platz, gruppe: gruppen[i]! })));
 
 describe('Punktzahl der Rangliste', () => {
-  it('Gleich starke gewinnen und verlieren gleich viel', () => expect(werte(w(1000), w(1000))).toEqual([1016, 984]));
+  it('Gleich starke gewinnen und verlieren gleich viel', () => expect(duell(w(1000), w(1000))).toEqual([1016, 984]));
   it('Ein Sieg gegen Stärkere bringt mehr als gegen Schwächere', () => {
-    expect(werte(w(1000), w(1400))[0] - 1000).toBeGreaterThan(25);
-    expect(werte(w(1400), w(1000))[0] - 1400).toBeLessThan(5);
+    expect(duell(w(1000), w(1400))[0] - 1000).toBeGreaterThan(25);
+    expect(duell(w(1400), w(1000))[0] - 1400).toBeLessThan(5);
   });
-  it('Die ersten zehn Kämpfe zählen mehr', () => expect(werte(w(1000, 0, 0), w(1000))).toEqual([1024, 984]));
+  it('Die ersten zehn Kämpfe zählen mehr', () => expect(duell(w(1000, 0, 0), w(1000))).toEqual([1024, 984]));
   it('Immer derselbe Gegner bringt erst weniger, dann nichts', () => {
-    expect(werte(w(1000), w(1000), 5)).toEqual([1008, 992]);
-    expect(werte(w(1000), w(1000), 10)).toEqual([1000, 1000]);
+    expect(duell(w(1000), w(1000), 5)).toEqual([1008, 992]);
+    expect(duell(w(1000), w(1000), 10)).toEqual([1000, 1000]);
   });
-  it('Niemand fällt unter die tiefste Punktzahl', () => expect(werte(w(100), w(100))[1]).toBe(TIEFSTE));
+  it('In großen Runden zählt der Platz, und sie sind so viel wert wie ein Duell', () => {
+    expect(runde([1, 2, 3])).toEqual([1016, 1000, 984]);
+    expect(runde([2, 4, 1, 3])).toEqual([1005, 984, 1016, 995]);
+    const acht = runde([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect([acht[0], acht[7]]).toEqual([1016, 984]);
+    expect(acht.reduce((x, y) => x + y)).toBe(8000);
+  });
+  it('Im Team gewinnt und verliert man zusammen, auch zwei gegen einen', () => {
+    expect(runde([1, 1, 2, 2], [0, 0, 1, 1])).toEqual([1016, 1016, 984, 984]);
+    expect(runde([1, 1, 2], [0, 0, 1])).toEqual([1016, 1016, 984]);
+    // Platz 9: hat sein Team im Stich gelassen
+    expect(runde([9, 1, 2, 2], [0, 0, 1, 1])).toEqual([984, 1016, 1000, 1000]);
+  });
+  it('Gleicher Platz heißt unentschieden', () => expect(runde([1, 1, 3])).toEqual([1008, 1008, 984]));
+  it('Niemand fällt unter die tiefste Punktzahl', () => expect(duell(w(100), w(100))[1]).toBe(TIEFSTE));
 });
 
 describe('Spielernamen', () => {

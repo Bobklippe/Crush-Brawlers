@@ -64,7 +64,7 @@ export class Spielraum {
     else if (n.art === 'hinweis') this.h.hinweis(n);
     else if (n.art === 'gewertet' && n.kampf === this.kampf?.startwert) {
       this.ende = null;
-      this.punkte = n.punkte[this.platz as 0 | 1] ?? null;
+      this.punkte = n.punkte[this.platz] ?? null;
       void konto.lade().catch(() => undefined);
     }
     this.h.aendert();
@@ -73,10 +73,10 @@ export class Spielraum {
   /** Wer bin ich? Auch nach dem Anmelden noch einmal. */
   meldeDich(): void { this.sage({ art: '#hallo', zeichen: konto.zeichen, fassung: FASSUNG, figur: einstellungen.figuren[0], kampf: this.kampf?.startwert ?? 0, schnell: this.schnell }); }
   sage(n: AnServer): void { this.leitung.sage(n); }
-  /** Die Runde ist sicher entschieden. Nach einem Funkloch wird es wiederholt. */
-  meldeEnde(sieger: number): void {
+  /** Die Runde ist sicher entschieden. Nach einem Funkloch wird es wiederholt. `null`: Der Kampf ist bei uns abgebrochen. */
+  meldeEnde(plaetze: number[] | null): void {
     if (!this.kampf?.wertet || this.ende || this.punkte) return;
-    this.ende = { art: '#ende', kampf: this.kampf.startwert, sieger };
+    this.ende = { art: '#ende', kampf: this.kampf.startwert, plaetze };
     this.sage(this.ende);
   }
 
