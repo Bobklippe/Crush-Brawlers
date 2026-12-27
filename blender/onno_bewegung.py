@@ -1,0 +1,176 @@
+"""Bewegungen für Onno. Baut auf tilda_bewegung.py auf: gleiche Knochennamen, aber breiter Stand, schwere Schläge
+und die Laterne an der Kette fast immer in der rechten Hand. Hier ist die Kette gestreckt, im Spiel schwingt sie. Zeiten wie ONNO_ANGRIFFE in src/regeln/angriffe.ts."""
+import math
+import tilda_bewegung as B
+from tilda_bewegung import RUHE, SIN, COS, WUT, folge, weich
+
+AUSGEHOLT = 10
+FACKEL = {"armR": (14, 24, 0), "ellR": 66, "handR": (44, 0, 0), "hammer": 1}      # Griff schräg nach vorn, die Laterne hängt daran
+
+
+def spiegel(h):
+    """Links und rechts vertauschen."""
+    n = {}
+    for k, v in h.items():
+        z = k[:-1] + ("R" if k[-1] == "L" else "L") if k[-1] in "LR" else k
+        if k == "lage": v = (-v[0], *v[1:])
+        elif k in ("dreh", "bauch", "brust", "hals", "kopf"): v = (v[0], -v[1], -v[2])
+        n[z] = v
+    return n
+
+
+def breit(h, traegt=None):
+    """Tildas Haltung für Onno: Füße weiter, Knie weniger tief, Arme vom Mantel weg."""
+    h = {**RUHE, **h}
+    for s in "LR":
+        f = h["fuss" + s]; h["fuss" + s] = (f[0] + .035, f[1] * .92, *f[2:])
+        a = h["arm" + s]; h["arm" + s] = (a[0], a[1] + (8 if abs(a[0]) < 80 else 3), a[2])
+    l = h["lage"]; h["lage"] = (l[0], l[1], l[2] * .86)
+    if traegt is not None and h["hammer"] == 0: h.update(traegt)
+    return h
+
+
+def zeit(f, alt, neu, traegt=None):
+    """Tildas Bewegung auf Onnos Zeiten dehnen: Stützstellen (Einzelbild alt → neu), die letzte ist die Dauer."""
+    def g(t):
+        z = t * neu[-1]
+        for a0, a1, b0, b1 in zip(alt, alt[1:], neu, neu[1:]):
+            if z <= b1: return breit(f((a0 + (a1 - a0) * (z - b0) / (b1 - b0)) / alt[-1]), traegt)
+        return breit(f(1), traegt)
+    return g
+
+
+def G(**x): return {**B.GARDE, "lage": (0, 0, -.09), "dreh": (9, 0, -22), "fussL": (.12, .22, 0, 0), "fussR": (.12, -.22, 0, 12), "armL": (40, 24, 0), "ellL": 92, "kopf": (-7, 0, 10), **FACKEL, **x}
+def FLUG(**x): return {**B.FLUG(), "armL": (50, 34, 0), **FACKEL, **x}
+
+
+def stehen(t):
+    a = SIN(t)
+    blinz = max(0, 1 - abs(t - .55) * 26)
+    return {**G(), "lage": (.010 * SIN(t, .1), .01, -.050 + .012 * a), "dreh": (4, 1.2 * SIN(t, .1), -16), "bauch": (1 + 1.5 * a, 0, 4), "brust": (1 - 3.5 * a, 0, 8), "kopf": (-4 + 2 * SIN(t, -.12), 0, 6),
+            "armL": (10 + 3 * SIN(t, -.1), 26, 0), "ellL": 46 + 4 * a, "armR": (16 + 2 * SIN(t, -.05), 24, 0), "ellR": 66 - 3 * a, "lid": 62 * min(blinz, 1), "braue": 10}
+
+
+def rennen(t):
+    h = breit(B.rennen(t)); s = COS(t, -.02)
+    h.update({"dreh": (13, 5 * SIN(t, .05), 11 * s), "bauch": (5, 0, -6 * s), "brust": (5, 0, -13 * s), "kopf": (-13 + 3 * math.cos(4 * math.pi * (t - .1)), 0, 6 * s), "hammer": 1,
+              "armR": (16 + 14 * s, 26, 0), "ellR": 62 + 6 * math.cos(4 * math.pi * t), "braue": 16})
+    return h
+
+
+def gehen(t):
+    h = breit(B.gehen(t))
+    h.update({**FACKEL, "armR": (14 + 5 * COS(t, -.04), 24, 0), "dreh": (3, 6 * SIN(t), 8 * COS(t))})
+    return h
+
+
+def traegt(f, **x): return lambda t: {**breit(f(t), FACKEL), **x}
+
+
+leicht0 = folge(25, (0, G(), ""),
+    (4, G(lage=(0, .06, -.12), dreh=(4, 0, 34), brust=(0, 0, 14), kopf=(-6, 0, -44), armL=(-46, 30, 0), ellL=118, braue=20), "aus"),
+    (7, G(lage=(0, -.14, -.14), dreh=(16, 0, -34), brust=(8, 0, -24), kopf=(-12, 0, 50), armL=(90, 4, 0), ellL=4, fussL=(.12, .36, 0, 0), fussR=(.12, -.30, 0, 34), **WUT), "zu"),
+    (11, G(lage=(0, -.14, -.14), dreh=(16, 0, -37), brust=(8, 0, -26), kopf=(-12, 0, 52), armL=(92, 2, 0), ellL=6, fussL=(.12, .36, 0, 0), fussR=(.12, -.30, 0, 34), **WUT), ""), (25, G(), ""))
+# Nachschlag: die Laterne von unten nach vorn oben
+nach = folge(26, (0, G(armL=(60, 10, 0)), ""),
+    (3, G(lage=(0, .04, -.20), dreh=(20, 0, -40), kopf=(-14, 0, 44), armR=(-24, 30, 0), ellR=44, handR=(14, 0, 0)), "aus"),
+    (6, G(lage=(0, -.14, -.12), dreh=(8, 0, 26), brust=(-4, 0, 20), kopf=(-12, 0, -36), armR=(88, 4, 0), ellR=8, handR=(56, 0, 0), armL=(-30, 34, 0), ellL=60, gross=1.12, fussL=(.12, .36, 0, 0), fussR=(.12, -.30, 0, 36), **WUT), "zu"),
+    (10, G(lage=(0, -.14, -.08), dreh=(2, 0, 36), brust=(-10, 0, 22), kopf=(-12, 0, -46), armR=(124, 4, 0), ellR=14, handR=(50, 0, 0), armL=(-34, 34, 0), ellL=60, gross=1.12, fussL=(.12, .36, 0, 0), fussR=(.12, -.30, 0, 36), **WUT), "aus"), (26, G(), ""))
+# Tief: Laterne am Boden entlang
+UNTEN = dict(lage=(0, .02, -.36), bauch=(14, 0, 0), brust=(12, 0, 0), fussL=(.17, .26, 0, 0), fussR=(.17, -.24, 0, 18))
+tief = folge(31, (0, G(**UNTEN, dreh=(26, 0, -20), kopf=(-26, 0, 8)), ""),
+    (5, G(**UNTEN, dreh=(20, 0, -64), kopf=(-16, 0, 56), armR=(52, 62, 0), ellR=14, handR=(72, 0, 85)), "aus"),
+    (9, G(**UNTEN, dreh=(22, 0, 4), kopf=(-20, 0, -8), armR=(54, 58, 0), ellR=6, handR=(72, 0, 85), armL=(-30, 50, 0), ellL=40, gross=1.15, **WUT), "zu"),
+    (13, G(**UNTEN, dreh=(22, 0, 56), kopf=(-20, 0, -52), armR=(54, 50, 0), ellR=10, handR=(72, 0, 85), armL=(-30, 50, 0), ellL=40, gross=1.15, **WUT), "aus"), (31, G(), ""))
+# Laufangriff: Schulterstoß mit dem linken Oberarm
+STOSS = dict(lage=(0, -.12, -.20), bauch=(10, 0, 0), brust=(10, 0, 12), fussL=(.10, .46, 0, 0), fussR=(.12, -.40, 0, 44))
+lauf = folge(36, (0, G(dreh=(18, 0, 0)), ""), (5, G(lage=(0, .04, -.16), dreh=(10, 0, 20), armL=(30, 20, 0), ellL=110, fussL=(.10, .20, .16, 0), fussR=(.12, -.10, 0, 20)), "aus"),
+    (9, G(**STOSS, dreh=(26, 0, 58), kopf=(-20, 0, -62), armL=(56, 6, 0), ellL=124, armR=(-20, 40, 0), ellR=70, **WUT), "zu"),
+    (17, G(**STOSS, dreh=(28, 0, 62), kopf=(-20, 0, -66), armL=(58, 6, 0), ellL=124, armR=(-24, 40, 0), ellR=70, **WUT), ""), (36, G(), ""))
+
+
+def sieg(t):
+    """Laterne hoch, linke Faust in die Hüfte, tiefes Lachen."""
+    a, l = SIN(t), abs(SIN(2 * t))
+    return {**G(), "lage": (0, 0, -.03 + .012 * l), "dreh": (-2, 2 * a, -26), "bauch": (-4 + 2 * l, 0, 2), "brust": (-6 - 4 * l, 0, 6), "kopf": (-10 - 6 * l, 3 * a, 6), "fussL": (.13, .08, 0, 0), "fussR": (.13, -.08, 0, 4),
+            "armR": (150 + 6 * a, 22, 0), "ellR": 14, "handR": (134, 0, 0), "gross": 1.15, "armL": (-14, 46, 0), "ellL": 100, "braue": -4, "lid": 14, "mund": .7}
+
+
+def schild(t):
+    """Laterne quer vor dem Körper, beide Hände an der Stange."""
+    a = SIN(t)
+    return G(lage=(0, .06, -.20 - .010 * a), dreh=(14, 0, -30), bauch=(8, 0, 4), brust=(6 + 1.5 * a, 0, 8), kopf=(-16 - a, 0, 20), armR=(60, 12, 0), ellR=70, handR=(84, 0, 30), beide=1,
+             fussL=(.14, .26, 0, 0), fussR=(.14, -.26, 0, 12), braue=22, lid=14)
+
+
+# ---- Spezialangriffe ----
+# Lichtstoß: Laterne an die Brust ziehen, dann mit beiden Händen nach vorn stoßen
+sstand = folge(54, (0, G(), ""),
+    (11, G(lage=(0, .14, -.18), dreh=(-6, 0, -44), brust=(-8, 0, -18), kopf=(-2, 0, 54), armR=(-14, 40, 0), ellR=96, handR=(14, 0, 0), gross=1.25, fussL=(.14, .30, 0, 0), fussR=(.14, -.32, 0, 6), braue=22, lid=16), "aus"),
+    (18, G(lage=(0, -.18, -.20), dreh=(18, 0, 10), brust=(8, 0, 10), kopf=(-14, 0, -14), armR=(74, 4, 0), ellR=8, handR=(8, 0, 0), beide=1, gross=1.45, fussL=(.14, .46, 0, 0), fussR=(.14, -.38, 0, 44), braue=24, mund=.9), "zu"),
+    (28, G(lage=(0, -.12, -.20), dreh=(14, 0, 8), brust=(4, 0, 8), kopf=(-12, 0, -12), armR=(80, 4, 0), ellR=16, handR=(8, 0, 0), beide=1, gross=1.3, fussL=(.14, .44, 0, 0), fussR=(.14, -.36, 0, 40), **WUT), "aus"), (54, G(), ""))
+
+
+def sseite(t):
+    """Gepanzerter Sturm: Laterne voraus, Kopf tief, stampfende Schritte."""
+    z = t * 61
+    VOR = dict(armR=(76, 6, 0), ellR=14, handR=(4, 0, 0), beide=1, gross=1.4, braue=24, lid=8, mund=.6)
+    h = folge(61, (0, G(), ""),
+        (10, G(lage=(0, .16, -.26), dreh=(16, 0, -40), brust=(6, 0, -10), kopf=(-20, 0, 46), armR=(-6, 30, 0), ellR=90, gross=1.2, fussL=(.14, .30, 0, 0), fussR=(.14, -.34, 0, 14), braue=24, lid=14), "aus"),
+        (16, G(lage=(0, -.10, -.18), dreh=(34, 0, 4), kopf=(-32, 0, -4), **VOR), "zu"), (31, G(lage=(0, -.10, -.18), dreh=(34, 0, 4), kopf=(-32, 0, -4), **VOR), ""),
+        (40, G(lage=(0, .08, -.24), dreh=(4, 0, -6), kopf=(-10, 0, 4), fussL=(.14, .40, 0, -10), fussR=(.14, -.20, 0, 10), armR=(60, 12, 0), ellR=30), "aus"), (61, G(), ""))(t)
+    if 15 < z < 32:
+        r = B.rennen((z - 16) / 11 % 1); u = min((z - 15) / 2, (32 - z) / 2, 1)
+        for s in "LR": h["fuss" + s] = tuple(a + (b - a) * u for a, b in zip(h["fuss" + s][:4], (r["fuss" + s][0] + .05, *r["fuss" + s][1:4])))
+        h["lage"] = (0, -.10, -.18 + .05 * u * math.cos(4 * math.pi * ((z - 16) / 11 - .43)))
+    return h
+
+
+# Nebelhorn: mit links nach unten halten, der Stoß hebt ihn hoch
+shoch = folge(41, (0, FLUG(), ""),
+    (8, FLUG(lage=(0, .02, -.14), dreh=(22, 0, 14), bauch=(12, 0, 0), kopf=(-6, 0, -10), armL=(76, 16, 0), ellL=70, handL=(40, 0, 0), horn=1, fussL=(.08, .16, .16, 10, 1), fussR=(.08, -.12, .10, 20, 1), braue=20, lid=30, mund=.1), "aus"),
+    (13, FLUG(dreh=(10, 0, 6), bauch=(6, 0, 0), brust=(4, 0, 0), kopf=(14, 0, 0), armL=(48, 14, 0), ellL=6, handL=(128, 0, 0), horn=1.5, armR=(130, 30, 0), ellR=20, handR=(50, 0, 0), fussL=(.14, .30, .34, 10, 1), fussR=(.14, -.30, .30, 50, 1), braue=24, mund=.9), "zu"),
+    (24, FLUG(dreh=(4, 0, 4), brust=(-4, 0, 0), kopf=(2, 0, 0), armL=(40, 18, 0), ellL=8, handL=(124, 0, 0), horn=1.35, armR=(146, 30, 0), ellR=16, handR=(56, 0, 0), fussL=(.12, .20, .24, 30, 1), fussR=(.12, -.24, .20, 56, 1), braue=20, mund=.6), ""),
+    (34, FLUG(horn=.02), ""), (41, FLUG(), ""))
+# Laterne abstellen: tief bücken, eine kleine Laterne vor sich hinsetzen
+stief = folge(34, (0, G(), ""),
+    (6, G(lage=(0, .06, -.10), dreh=(8, 0, 16), kopf=(6, 0, -10), armL=(30, 30, 0), ellL=100), "aus"),
+    (13, G(lage=(0, -.04, -.40), dreh=(44, 0, -12), bauch=(16, 0, 0), brust=(12, 0, -8), kopf=(-20, 0, 10), armL=(64, 4, 0), ellL=6, armR=(-10, 40, 0), ellR=60, fussL=(.16, .30, 0, 0), fussR=(.16, -.26, 0, 26), braue=16), "zu"),
+    (18, G(lage=(0, .0, -.34), dreh=(36, 0, -10), bauch=(12, 0, 0), brust=(10, 0, -6), kopf=(-20, 0, 10), armL=(56, 10, 0), ellL=24, armR=(-10, 40, 0), ellR=60, fussL=(.16, .30, 0, 0), fussR=(.16, -.26, 0, 26), braue=16), ""), (34, G(), ""))
+
+W = lambda f, a, akt, ende, a1, akt1, ende1: zeit(f, (0, 7, a, a + akt, a + akt + ende), (0, AUSGEHOLT, a1, a1 + akt1, a1 + akt1 + ende1), FACKEL)
+S = lambda f, a, akt, ende, a1, akt1, ende1, tr=FACKEL: zeit(f, (0, a, a + akt, a + akt + ende), (0, a1, a1 + akt1, a1 + akt1 + ende1), tr)
+KAMPF = (("leicht", leicht0, 25), ("nach", nach, 26), ("seite", S(B.seite, 6, 4, 14, 11, 4, 22), 37), ("hoch", S(B.hoch, 5, 5, 13, 10, 4, 26), 40), ("tief", tief, 31), ("lauf", lauf, 36),
+         ("lneutral", S(B.lneutral, 5, 10, 9, 8, 9, 12), 29), ("lvorn", S(B.lvorn, 7, 5, 13, 11, 5, 17), 33), ("lhinten", S(B.lhinten, 7, 4, 14, 10, 4, 17), 31),
+         ("lhoch", S(B.lhoch, 5, 6, 13, 8, 6, 16), 30), ("ltief", S(B.ltief, 10, 6, 17, 14, 6, 22), 42),
+         ("wseite", W(B.wseite, 13, 4, 24, 20, 4, 30), 54), ("whoch", W(B.whoch, 13, 6, 25, 20, 6, 30), 56), ("wtief", W(B.wtief, 11, 5, 24, 18, 5, 30), 53),
+         ("getroffen", traegt(B.getroffen), 20), ("liegen", traegt(B.liegen, hammer=0), 26))
+SPEZIAL = (("sstand", sstand, 54), ("sseite", sseite, 61), ("shoch", shoch, 41), ("stief", stief, 34))
+wurf = lambda f, a, e, a1, e1: zeit(f, (0, a, a + e), (0, a1, a1 + e1))
+ABWEHR = (("rolle", lambda t: breit(B.rolle(t)), 31), ("ausweichen", traegt(B.ausweichen), 26), ("luftweichen", lambda t: breit(B.luftweichen(t)), 44), ("greifen", lambda t: breit(B.greifen(t)), 34),
+          ("stossen", lambda t: breit(B.stossen(t)), 12), ("wurfvorn", wurf(B.wurfvorn, 13, 16, 16, 18), 34), ("wurfzurueck", wurf(B.wurfzurueck, 16, 17, 19, 19), 38),
+          ("wurfhoch", wurf(B.wurfhoch, 14, 18, 17, 19), 36), ("wurftief", wurf(B.wurftief, 17, 16, 20, 18), 38))
+ABWEHR_KREIS = (("schild", schild, 60), ("halten", lambda t: breit(B.halten(t)), 40), ("gehalten", lambda t: breit(B.gehalten(t)), 18), ("benommen", traegt(B.benommen, armR=(24, 20, 0), ellR=20), 54))
+TRIFFT = dict(leicht=7, nach=6, seite=11, hoch=10, tief=9, lauf=9, lneutral=11, lvorn=11, lhinten=10, lhoch=8, ltief=14, wseite=20, whoch=20, wtief=19, getroffen=2, liegen=3, sstand=18, sseite=18, shoch=14, stief=13,
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, wurfvorn=16, wurfzurueck=19, wurfhoch=17, wurftief=20)
+
+
+def landen(t):
+    T_ = breit(B.TIEF, FACKEL)
+    if t < .12: return weich(breit(B.fallen(0), FACKEL), T_, t / .12)
+    return T_ if t < .38 else weich(T_, {**RUHE, **stehen(0)}, (t - .38) / .62)
+
+
+_taumeln = B.taumeln
+def taumeln(t): return breit(_taumeln(t))
+
+
+ALLE = (("stehen", stehen, 84, True), ("gehen", gehen, 32, True), ("rennen", rennen, 24, True), ("absprung", lambda t: weich({**RUHE, **stehen(0)}, breit(B.HOCKE, FACKEL), t * 1.4), 5, False),
+        ("steigen", traegt(B.steigen), 12, True), ("gipfel", traegt(B.gipfel), 12, True), ("fallen", traegt(B.fallen), 14, True), ("landen", landen, 20, False),
+        ("salto", lambda t: breit(B.salto(t)), 16, False), ("wenden", traegt(B.wenden), 4, True), ("haengen", B.haengen, 60, True), ("hochziehen", B.hochziehen, 17, False),
+        ("taumeln", taumeln, 24, True), ("sieg", sieg, 60, True), *((n, f, d, False) for n, f, d in KAMPF + ABWEHR + SPEZIAL), *((n, f, d, True) for n, f, d in ABWEHR_KREIS))
+# Export und Prüfbilder aus tilda_bewegung.py arbeiten damit weiter
+for n in ("ALLE", "KAMPF", "ABWEHR", "ABWEHR_KREIS", "SPEZIAL", "TRIFFT", "sieg"): setattr(B, n, globals()[n])
+B.taumeln = taumeln
+alle, pruefen_kampf = B.alle, B.pruefen_kampf
+def pruefen(ar): B.pruefen(ar, "onno")

@@ -45,6 +45,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
       if (weg || von === g.wer || !w || k.lage !== Lage.Angriff || k.laedt > 0 || k.starre > 0) return;
       const s = k.angriff >= Schlag.SpezialStand ? spezialVon(k, w) : w.angriffe[k.angriff];
       if (!s || s.schaden === 0 || k.zeit <= s.anlauf || k.zeit > s.anlauf + s.aktiv) return;
+      if (!a.liegt && 'spiegelt' in s && s.spiegelt) return;     // das Blech zerschlägt nichts, es wirft zurück
       const x0 = k.x + (k.blick > 0 ? s.kasten[0] : -s.kasten[1]), x1 = k.x + (k.blick > 0 ? s.kasten[1] : -s.kasten[0]);
       if (beruehrt(g, a.halb, x0, x1, k.y + s.kasten[2], k.y + s.kasten[3])) weg = 2;
     });

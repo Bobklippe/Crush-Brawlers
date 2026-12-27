@@ -35,8 +35,8 @@ export const TILDA_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 4, aktiv: 3, ende: 9, schaden: 4, kasten: [0, 1050, 750, 1550], stoss: [90, 40], basis: 70, wachs: 60, schub: 30, kombo: 30 },
   { anlauf: 4, aktiv: 3, ende: 13, schaden: 5, kasten: [0, 1150, 700, 1600], stoss: [80, 60], basis: 130, wachs: 110, schub: 45 },
   { anlauf: 6, aktiv: 4, ende: 14, schaden: 7, kasten: [0, 1350, 550, 1400], stoss: [84, 54], basis: 130, wachs: 150, schub: 40 },
-  { anlauf: 5, aktiv: 5, ende: 13, schaden: 6, kasten: [-450, 850, 1100, 2450], stoss: [15, 99], basis: 190, wachs: 130, kombo: 65 },
-  { anlauf: 4, aktiv: 4, ende: 12, schaden: 5, kasten: [0, 1350, 0, 500], stoss: [45, 89], basis: 165, wachs: 90, kombo: 90 },
+  { anlauf: 5, aktiv: 5, ende: 13, schaden: 6, kasten: [-450, 850, 1100, 2450], stoss: [15, 99], basis: 190, wachs: 130, kombo: 105 },
+  { anlauf: 4, aktiv: 4, ende: 12, schaden: 5, kasten: [0, 1350, 0, 500], stoss: [45, 89], basis: 165, wachs: 90, kombo: 150 },
   { anlauf: 6, aktiv: 9, ende: 15, schaden: 8, kasten: [-100, 1150, 0, 900], stoss: [60, 80], basis: 170, wachs: 130 },
   { anlauf: 5, aktiv: 10, ende: 9, schaden: 6, kasten: [-850, 850, 300, 1500], stoss: [80, 60], basis: 130, wachs: 140, beidseitig: true, landung: 6 },
   { anlauf: 7, aktiv: 5, ende: 13, schaden: 9, kasten: [0, 1350, 450, 1350], stoss: [82, 57], basis: 140, wachs: 185, landung: 9 },
@@ -70,10 +70,10 @@ export const TILDA_WUERFE: readonly Wurf[] = [
 ];
 
 export const ONNO_ANGRIFFE: readonly Angriff[] = [
-  { anlauf: 7, aktiv: 3, ende: 15, schaden: 7, kasten: [0, 1250, 700, 1700], stoss: [88, 45], basis: 105, wachs: 75, schub: 30 },
+  { anlauf: 7, aktiv: 3, ende: 15, schaden: 7, kasten: [0, 1250, 700, 1700], stoss: [92, 38], basis: 90, wachs: 38, schub: 30, kombo: 20 },
   { anlauf: 6, aktiv: 4, ende: 16, schaden: 8, kasten: [0, 1400, 600, 1850], stoss: [80, 60], basis: 160, wachs: 120, schub: 45 },
   { anlauf: 11, aktiv: 4, ende: 22, schaden: 10, kasten: [0, 1750, 450, 1600], stoss: [84, 54], basis: 160, wachs: 170, schub: 45 },
-  { anlauf: 10, aktiv: 4, ende: 22, schaden: 9, kasten: [-450, 950, 1200, 2700], stoss: [15, 99], basis: 215, wachs: 170 },
+  { anlauf: 10, aktiv: 4, ende: 26, schaden: 9, kasten: [-450, 950, 1200, 2700], stoss: [15, 99], basis: 215, wachs: 170 },
   { anlauf: 9, aktiv: 4, ende: 18, schaden: 8, kasten: [0, 1600, 0, 550], stoss: [45, 89], basis: 175, wachs: 95 },
   { anlauf: 9, aktiv: 8, ende: 19, schaden: 11, kasten: [-100, 1250, 200, 1700], stoss: [72, 69], basis: 185, wachs: 145 },
   { anlauf: 8, aktiv: 9, ende: 12, schaden: 9, kasten: [-950, 950, 100, 1700], stoss: [80, 60], basis: 145, wachs: 150, beidseitig: true, landung: 9 },
@@ -89,8 +89,8 @@ export const ONNO_ANGRIFFE: readonly Angriff[] = [
 export const ONNO_WUERFE: readonly Wurf[] = [
   { anlauf: 16, ende: 18, schaden: 11, stoss: [86, 50], basis: 260, wachs: 125, bahn: [250, 400, 1050, 500] },
   { anlauf: 19, ende: 19, schaden: 12, stoss: [-84, 54], basis: 260, wachs: 145, bahn: [100, 1700, -1050, 600] },
-  { anlauf: 17, ende: 19, schaden: 10, stoss: [6, 100], basis: 270, wachs: 120, bahn: [500, 0, 250, 1450] },
-  { anlauf: 20, ende: 18, schaden: 9, stoss: [38, 92], basis: 225, wachs: 70, bahn: [500, 1700, 850, 0] },
+  { anlauf: 17, ende: 11, schaden: 8, stoss: [6, 100], basis: 360, wachs: 35, kombo: 30, bahn: [500, 0, 250, 1450] },
+  { anlauf: 20, ende: 7, schaden: 7, stoss: [38, 92], basis: 240, wachs: 35, kombo: 15, bahn: [500, 1700, 850, 0] },
 ];
 
 /** Spezialangriff. Die Paare sind erstes und letztes Einzelbild. Schaden 0 heißt: trifft nicht selbst. */
@@ -132,12 +132,12 @@ export const GESCHOSSE: readonly GeschossArt[] = [
 /** Im Stand, zur Seite, nach oben, nach unten: in der Reihenfolge der Nummern ab SpezialStand. */
 export const TILDA_SPEZIAL: readonly Spezial[] = [
   { anlauf: 11, aktiv: 1, ende: 22, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 8, wirft: Wurfding.Ziegel },
-  { anlauf: 9, aktiv: 13, ende: 26, schaden: 7, kasten: [-200, 900, 0, 750], stoss: [50, 87], basis: 170, wachs: 110, landung: 14, flach: [5, 25], sturm: [9, 23, 200] },
+  { anlauf: 11, aktiv: 13, ende: 32, schaden: 6, kasten: [-200, 900, 0, 750], stoss: [50, 87], basis: 170, wachs: 110, landung: 14, flach: [5, 27], sturm: [11, 25, 195] },
   { anlauf: 9, aktiv: 9, ende: 16, schaden: 7, kasten: [-300, 800, 900, 2700], stoss: [25, 97], basis: 185, wachs: 110, landung: 16, hub: [10, 392, 130] },
   { anlauf: 4, aktiv: 3, ende: 26, schaden: 3, kasten: [-300, 950, 300, 1600], stoss: [92, 40], basis: 170, wachs: 40, landung: 8, spiegelt: [3, 24] },
 ];
 export const ONNO_SPEZIAL: readonly Spezial[] = [
-  { anlauf: 18, aktiv: 1, ende: 31, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Licht },
+  { anlauf: 18, aktiv: 1, ende: 35, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Licht },
   { anlauf: 17, aktiv: 14, ende: 30, schaden: 12, kasten: [-100, 1300, 300, 1700], stoss: [80, 60], basis: 190, wachs: 185, landung: 18, panzer: [8, 28, 12], sturm: [16, 31, 165] },
   { anlauf: 13, aktiv: 8, ende: 20, schaden: 8, kasten: [-1100, 1100, -400, 1300], stoss: [72, 69], basis: 190, wachs: 120, beidseitig: true, landung: 20, hub: [14, 372, 45] },
   { anlauf: 13, aktiv: 1, ende: 20, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Laterne },

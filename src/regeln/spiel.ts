@@ -461,7 +461,7 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
   o.gebannt = hilft ? 1 : 0;
   const wie = hilft ? t.a.kombo! : o.prozent;
   const voll = t.a.basis + ((wie * t.a.wachs) / 100 | 0) + ((t.a.basis * KAMPF.ladeBonus * ladung) / (200 * KAMPF.ladenHoechstens) | 0);
-  const wucht = raus ? KAMPF.rauswurfTempo : Math.min((voll * 200 / (100 + w.gewicht)) | 0, KAMPF.wuchtHoechstens);
+  const wucht = raus ? KAMPF.rauswurfTempo : Math.min((voll * 200 / (100 + (hilft ? KAMPF.komboGewicht : w.gewicht))) | 0, KAMPF.wuchtHoechstens);
   const starre = raus ? KAMPF.starreHoechstens : Math.min(KAMPF.starreGrund + (t.schaden >> 1), KAMPF.starreHoechstens);
   if (!t.fern) k.starre = Math.max(k.starre, starre);
   o.starre = starre;

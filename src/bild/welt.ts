@@ -1,7 +1,7 @@
 import { Color, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { einstellungen, type Stufe } from '../einstellungen';
 import { Phase, type Ereignis, type Zustand } from '../regeln/spiel';
 import { faerbeUm } from './kleidung';
@@ -13,7 +13,8 @@ import { Nachbearbeitung } from './nachbearbeitung';
 import { pinselstruktur } from './pinsel';
 import { GUETE, schaetze, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
-import { TildaBild } from './tilda';
+import { FigurBild, type FigurName } from './figur';
+import { Spezialbild } from './spezial';
 
 const STUFEN: Stufe[] = ['niedrig', 'mittel', 'hoch'];
 
@@ -30,7 +31,11 @@ export class Welt {
   private schatten!: Schatten;
   private himmel!: Himmel;
   private arena!: ArenaBild;
-  private figuren: TildaBild[] = [];
+  private figuren: FigurBild[] = [];
+  /** Schon gebaute Figuren je Platz, damit eine neue Runde nicht stockt. */
+  private readonly gebaut = new Map<string, FigurBild>();
+  private vorlagen!: Record<FigurName, GLTF>;
+  private spezial!: Spezialbild;
   private aktiv = 1;
   private teilchen!: Teilchensystem;
   private zeit = 0;
@@ -77,11 +82,13 @@ export class Welt {
     const pfad = import.meta.env.BASE_URL;
     let fertig = 0;
     const mit = <T>(p: Promise<T>, w: number) => p.then((x) => { fertig += w; fortschritt(fertig); return x; });
-    const [wolken, stadt, arena, tilda] = await Promise.all([
+    const [wolken, stadt, arena, tilda, onno, dinge] = await Promise.all([
       mit(ladeWolken(`${pfad}wolken.webp`), 0.1),
       mit(lader.loadAsync(`${pfad}modelle/stadt.glb`), 0.2),
-      mit(lader.loadAsync(`${pfad}modelle/arena.glb`), 0.45),
-      mit(lader.loadAsync(`${pfad}modelle/tilda.glb`), 0.2),
+      mit(lader.loadAsync(`${pfad}modelle/arena.glb`), 0.3),
+      mit(lader.loadAsync(`${pfad}modelle/tilda.glb`), 0.18),
+      mit(lader.loadAsync(`${pfad}modelle/onno.glb`), 0.18),
+      mit(lader.loadAsync(`${pfad}modelle/dinge.glb`), 0.02),
     ]);
     const g = GUETE[this.stufe];
     gemeinsam.uPinsel.value = pinselstruktur();
@@ -98,18 +105,34 @@ export class Welt {
     this.szene.add(this.arena.gruppe);
     this.teilchen = new Teilchensystem(g.teilchen);
     this.szene.add(this.teilchen.netz, treibgut(Math.round(g.teilchen * 0.42)));
-    const zweite = clone(tilda.scene);
-    this.figuren = [
-      new TildaBild(tilda.scene, tilda.animations, g.schatten, this.teilchen, new Color(4.4, 0.95, 0.45)),
-      new TildaBild(zweite, tilda.animations, g.schatten, this.teilchen, new Color(0.5, 1.7, 4.6)),
-    ];
-    faerbeUm(zweite);
-    for (const f of this.figuren) this.szene.add(f.gruppe);
+    this.vorlagen = { tilda, onno };
+    const sachen = new Map<string, BufferGeometry>();
+    dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
+    this.spezial = new Spezialbild(sachen, g.schatten, this.teilchen);
+    this.szene.add(this.spezial.gruppe);
+    this.besetze(['tilda', 'onno']);
     this.figuren[1]!.gruppe.visible = false;
     for (const m of [this.himmel.netz, this.teilchen.netz]) m.layers.set(EBENE_WEICH);
     this.szene.traverse((o) => { if (o.renderOrder >= 60) o.layers.set(EBENE_WEICH); });
     this.passeAn();
     fortschritt(1);
+  }
+
+  /** Stellt die gewählten Figuren auf. Spielen beide dieselbe, trägt die zweite andere Farben. */
+  private besetze(wahl: readonly [FigurName, FigurName]): void {
+    this.figuren = wahl.map((name, i) => {
+      const um = i === 1 && wahl[0] === name, s = `${name}${i}${um}`;
+      let f = this.gebaut.get(s);
+      if (!f) {
+        const v = this.vorlagen[name], figur = clone(v.scene);
+        f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, i ? new Color(0.5, 1.7, 4.6) : new Color(4.4, 0.95, 0.45));
+        if (um) faerbeUm(figur, name);
+        this.gebaut.set(s, f);
+        this.szene.add(f.gruppe);
+      }
+      return f;
+    });
+    for (const f of this.gebaut.values()) f.gruppe.visible = this.figuren.includes(f);
   }
 
   /** Größe, Auflösung und Stufe übernehmen. */
@@ -133,7 +156,8 @@ export class Welt {
   }
 
   /** Neue Runde mit so vielen Figuren. */
-  starte(anzahl = 1): void {
+  starte(anzahl = 1, wahl: readonly [FigurName, FigurName] = ['tilda', 'onno']): void {
+    this.besetze(wahl);
     this.gestartet = true;
     this.aktiv = anzahl;
     this.nahZeit = 0;
@@ -158,11 +182,11 @@ export class Welt {
     const f = this.figuren[i];
     if (!f || !f.gruppe.visible || i >= this.aktiv) return null;
     const p = this.t.copy(f.mitte);
-    p.y += 1.1;
+    p.y += f.aussehen.kopf;
     const weit = -p.clone().applyMatrix4(this.kamera.matrixWorldInverse).z;
     p.project(this.kamera);
     // Schulterbreite in Anteilen der Bildbreite
-    const breite = 0.86 / (2 * weit * Math.tan(MathUtils.degToRad(this.kamera.fov / 2)) * this.kamera.aspect);
+    const breite = f.aussehen.breite / (2 * weit * Math.tan(MathUtils.degToRad(this.kamera.fov / 2)) * this.kamera.aspect);
     return { x: p.x * 0.5 + 0.5, y: 0.5 - p.y * 0.5, breite };
   }
   private readonly t = new Vector3();
@@ -175,12 +199,18 @@ export class Welt {
   }
 
   ereignisse(liste: readonly Ereignis[], z: Zustand): void {
+    this.spezial.merke(z, this.figuren);
     for (const e of liste) {
       const k = z.kaempfer[e.wer];
       if (!k) continue;
       const f = this.figuren[e.wer];
       if (!f) continue;
       f.ereignis(e, k);
+      const s = this.spezial.ereignis(e, k, f.farbe);
+      if (s) {
+        if (s.welle > 0) this.druckwelle(s.x, s.y, s.welle);
+        this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : s.ruck);
+      }
       if (e.art === 'treffer') {
         const x = e.x / 1000, y = e.y / 1000, kraft = Math.min(1, e.wucht / 560);
         this.teilchen.einschlag(x, y, kraft, e.stossX, e.stossY, this.figuren[e.von]?.farbe ?? f.farbe, einstellungen.ruhig);
@@ -233,6 +263,7 @@ export class Welt {
     neu.kaempfer.forEach((kn, i) => {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });
+    this.spezial.schritt(t, this.zeit, neu, a, this.figuren);
     this.teilchen.schritt(t);
     this.fuehreKamera(echt, neu);
     this.wellenAlter += t;
@@ -326,7 +357,8 @@ export class Welt {
     return { stufe: this.stufe, faktor: this.waechter.faktor, aufrufe: this.r.info.render.calls, dreiecke: this.r.info.render.triangles, pixel: [this.flaeche.width, this.flaeche.height] };
   }
 
-  get tilda(): TildaBild { return this.figuren[0]!; }
+  /** Die erste Figur, für Prüfbilder. */
+  get tilda(): FigurBild { return this.figuren[0]!; }
   get himmelbild(): Himmel { return this.himmel; }
   get zeichner(): WebGLRenderer { return this.r; }
 }

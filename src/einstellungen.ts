@@ -1,6 +1,8 @@
 import { LERNEN, type Staerke } from './regeln/lernen';
 
 export const STAERKEN = Object.keys(LERNEN) as Staerke[];
+export type Wahl = 'tilda' | 'onno';
+export const WAHL: readonly Wahl[] = ['tilda', 'onno'];
 export type Stufe = 'niedrig' | 'mittel' | 'hoch';
 
 export interface Einstellungen {
@@ -14,6 +16,8 @@ export interface Einstellungen {
   sprache: 'de' | 'en';
   /** Zuletzt gewählter Computergegner. */
   gegner: Staerke;
+  /** Zuletzt gewählte Figuren: deine und die des Gegners. */
+  figuren: [Wahl, Wahl];
   /** Kombos klappen bei jedem Schaden des Gegners. */
   kombosImmer: boolean;
   /** Fassung der gespeicherten Werte. */
@@ -21,7 +25,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, sprache: 'en', gegner: 'mittel', kombosImmer: false, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kombosImmer: false, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -36,6 +40,7 @@ function lade(): Einstellungen {
       // Bis Fassung 1 wurde Deutsch ungefragt mitgespeichert, das war keine Wahl
       if (r.fassung === 2 && (r.sprache === 'de' || r.sprache === 'en')) e.sprache = r.sprache;
       e.gegner = STAERKEN.find((s) => s === r.gegner) ?? e.gegner;
+      if (Array.isArray(r.figuren) && r.figuren.length === 2 && r.figuren.every((f) => WAHL.includes(f as Wahl))) e.figuren = [...r.figuren] as [Wahl, Wahl];
       if (typeof r.balken === 'number') e.balken = Math.min(1, Math.max(0, r.balken));
       if (typeof r.knopfGroesse === 'number') e.knopfGroesse = Math.min(1.5, Math.max(0.9, r.knopfGroesse));
       if (typeof r.knopfDeckkraft === 'number') e.knopfDeckkraft = Math.min(1, Math.max(0.2, r.knopfDeckkraft));

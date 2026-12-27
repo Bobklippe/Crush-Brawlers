@@ -51,7 +51,7 @@ class Form:
             flaechen = [tuple(reversed(fl)) for fl in flaechen]
         if Form.messen:
             import traceback
-            z = [f.lineno for f in traceback.extract_stack() if f.filename.endswith("tilda.py")][-1]
+            z = [f.lineno for f in traceback.extract_stack() if f.filename.endswith(("tilda.py", "onno.py"))][-1]
             Form.kosten[z] = Form.kosten.get(z, 0) + sum(len(fl) - 2 for fl in flaechen)
         n = len(self.p)
         self.p += P

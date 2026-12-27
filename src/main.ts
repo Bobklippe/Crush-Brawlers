@@ -56,7 +56,7 @@ titelbild(jetzt);
 let davor: Zustand = kopiere(jetzt);
 let rest = 0;
 let letzte = 0;
-const werte = [FIGUREN.tilda, FIGUREN.tilda];
+let werte = [FIGUREN.tilda, FIGUREN.onno];
 
 function zusammen(...alle: (Eingabe | undefined)[]): Eingabe {
   const e = { x: 0, y: 0, tasten: 0 };
@@ -74,7 +74,7 @@ function liesEingaben(): Eingabe[] {
   if (!laeuft || oberflaeche.offen) return [KEINE_EINGABE, KEINE_EINGABE];
   // Ein einzelner Controller gehört zu zweit dem zweiten Spieler
   if (modus === 'zwei') return pads.length > 1 ? [zusammen(links, finger, pads[0]), zusammen(rechts, pads[1])] : [zusammen(links, finger), zusammen(rechts, pads[0])];
-  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, DACHGARTEN, laune, gedaechtnis) : uebe(uebung, jetzt, DACHGARTEN, laune, gedaechtnis)];
+  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, DACHGARTEN, laune, gedaechtnis, werte[1]) : uebe(uebung, jetzt, DACHGARTEN, laune, gedaechtnis, werte[1])];
 }
 
 /** Rechnet probeweise voraus: Beendet dieser Treffer die Runde? Dann gibt es Zeitlupe und Nahaufnahme. */
@@ -183,6 +183,8 @@ function titelbild(z: Zustand): void {
 
 function neueRunde(m: Modus, startwert: number, anzahl = 2): void {
   modus = m;
+  // Auf dem Titelbild steht immer Tilda
+  werte = anzahl > 1 ? einstellungen.figuren.map((f) => FIGUREN[f]) : [FIGUREN.tilda];
   laune = startwert;
   gedaechtnis = neuesGedaechtnis(einstellungen.gegner);
   jetzt = neuesSpiel(DACHGARTEN, startwert, anzahl);
@@ -206,7 +208,7 @@ function starte(m: Modus = 'ueben'): void {
   laeuft = true;
   oberflaeche.spielt(m);
   if (m === 'ueben') oberflaeche.uebungsleiste(uebung, () => { neueRunde('ueben', laune); oberflaeche.uebungsleiste(uebung); });
-  welt.starte(2);
+  welt.starte(2, einstellungen.figuren);
   if (mitFinger) {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
     touch.zeige(true);
@@ -231,14 +233,14 @@ async function los(): Promise<void> {
   welt = w;
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');
-  if (frage.has('beobachten')) Object.assign(window, { figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), runde: () => ({ phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }) });
+  if (frage.has('beobachten')) Object.assign(window, { figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {
       pruefung: {
         welt: w, starte, touch,
         zustand: () => jetzt,
-        denke: (wer: number) => denke(jetzt, wer, DACHGARTEN, laune, gedaechtnis),
+        denke: (wer: number) => denke(jetzt, wer, DACHGARTEN, laune, gedaechtnis, werte[wer]),
         stand: zeigeStand,
         lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true, e2: Partial<Eingabe> = {}) {
           for (let i = 0; i < schritte; i++) {

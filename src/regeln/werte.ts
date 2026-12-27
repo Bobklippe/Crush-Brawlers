@@ -64,7 +64,7 @@ export const FIGUREN = {
     wuerfe: ONNO_WUERFE,
     spezial: ONNO_SPEZIAL,
     gewicht: 120,
-    rauswurfAb: 130,
+    rauswurfAb: 120,
     lauftempo: 80,
     absprungDauer: 5,
     sprungKraft: 348,
@@ -174,6 +174,8 @@ export const KAMPF = {
   /** Starre bei der Landung, wenn man nach dem Spezial nach oben hilflos fällt. */
   hilflosLandung: 14,
   /** So viele Treffer am Stück hilft „Kombos klappen immer“ mit. */
+  /** Bei „Kombos klappen immer“ fliegt jede Figur, als wäre sie so schwer. */
+  komboGewicht: 85,
   komboHoechstens: 3,
   /** Und so viele Einzelbilder mehr bleiben dabei zum Nachsetzen. */
   komboZeit: 5,
