@@ -31,7 +31,15 @@ async function tasten() {
   pruefe('Hält sich an der Kante fest', haengt);
   await s.waitForTimeout(700); pruefe('Bleibt hängen', (await f(s)).lage === 8);
   await s.keyboard.press('KeyW', { delay: 80 }); await s.waitForTimeout(900); b = await f(s); pruefe('W zieht hoch', b.boden >= 0 && b.y === 0);
-  await s.click('.rad'); a = await f(s); await s.keyboard.down('KeyA'); await s.waitForTimeout(300); await s.keyboard.up('KeyA'); b = await f(s);
+  const lage = (n) => s.waitForFunction((l) => window.figur().lage === l, n, { timeout: 1500 }).then(() => true, () => false);
+  await s.keyboard.down('KeyL'); pruefe('L hebt den Schild', await lage(15));
+  await s.keyboard.down('KeyA'); pruefe('Schild und A rollt', await lage(19)); await s.keyboard.up('KeyA');
+  await lage(15); await s.waitForTimeout(80); await s.keyboard.down('KeyS'); pruefe('Schild und S weicht aus', await lage(18)); await s.keyboard.up('KeyS'); await s.keyboard.up('KeyL');
+  await lage(0); await s.keyboard.press('Space', { delay: 150 }); await s.keyboard.down('KeyL'); pruefe('Schild weicht in der Luft aus', await lage(20)); await s.keyboard.up('KeyL'); await lage(0);
+  await s.click('.rad'); await s.selectOption('select.sprache', 'en');
+  pruefe('Englisch gilt sofort', (await s.textContent('.menue h2')) === 'Settings' && (await s.evaluate(() => document.documentElement.lang)) === 'en');
+  await s.selectOption('select.sprache', 'de'); pruefe('Und zurück auf Deutsch', (await s.textContent('.menue h2')) === 'Einstellungen');
+  a = await f(s); await s.keyboard.down('KeyA'); await s.waitForTimeout(300); await s.keyboard.up('KeyA'); b = await f(s);
   pruefe('Menü hält das Spiel an', a.x === b.x && a.y === b.y);
 }
 async function handy() {
@@ -54,6 +62,9 @@ async function handy() {
   await t('touchMove', [210, 260, 1], [(m.angriff[0] + m.schild[0]) / 2, (m.angriff[1] + m.schild[1]) / 2, 2]); pruefe('Zwischen Schild und Angriff gelten beide', (await gedr()) === 'angriff+schild');
   await t('touchEnd'); pruefe('Loslassen löst alles', (await gedr()) === '');
   await s.waitForFunction(() => window.figur().boden === 0 && window.figur().lage === 0, null, { timeout: 8000 });
+  await t('touchStart', [(m.angriff[0] + m.schild[0]) / 2, (m.angriff[1] + m.schild[1]) / 2, 3]);
+  pruefe('Ein Daumen zwischen Schild und Angriff greift', await s.waitForFunction(() => window.figur().lage === 21, null, { timeout: 1500 }).then(() => true, () => false)); await t('touchEnd');
+  await s.waitForFunction(() => window.figur().lage === 0, null, { timeout: 4000 });
   await t('touchStart', [150, 260, 1]); await t('touchMove', [170, 260, 1]); await s.waitForTimeout(300); b = await f(s); pruefe('Leichtes Neigen geht', b.lage === 1, `Lage ${b.lage}`); await t('touchEnd');
   await s.keyboard.press('KeyA'); await s.waitForTimeout(50); pruefe('Tastatur blendet das Gamepad aus', await s.evaluate(() => !document.querySelector('.gamepad').classList.contains('an')));
   await s.setViewportSize({ width: 393, height: 851 }); pruefe('Hochkant kommt der Hinweis', await s.isVisible('.drehen'));
@@ -96,6 +107,11 @@ async function zweit() {
   const balken = await s.evaluate(() => [...document.querySelectorAll('.schadensbalken')].map((b, i) => ({ soll: Math.min(100, window.figur(i).prozent / 1.2), ist: parseFloat(b.style.getPropertyValue('--voll')), an: b.style.opacity === '1', breite: b.offsetWidth })));
   pruefe('Balken über beiden Köpfen passen zum Schaden', balken.length === 2 && balken.every((b) => b.an && b.breite >= 30 && Math.abs(b.soll - b.ist) < 0.2), balken.map((b) => `${b.ist}%`).join(' '));
   await s.waitForTimeout(300); await s.keyboard.down('KeyF'); await s.waitForTimeout(350); pruefe('Halten lädt den Wuchtschlag auf', (await g(0)).laedt === 1); await s.keyboard.up('KeyF');
+  await s.waitForFunction(() => [0, 1].every((i) => window.figur(i).lage === 0), null, { timeout: 5000 }).catch(() => {});
+  await heran('KeyD', 'ShiftLeft'); await s.keyboard.down('Slash'); await s.waitForTimeout(200); const p0 = (await g(1)).prozent;
+  await s.keyboard.down('KeyH'); await s.keyboard.press('KeyF', { delay: 60 }); await s.keyboard.up('KeyH');
+  pruefe('H und F packen Spieler 2 durch den Schild', await s.waitForFunction(() => window.figur(1).lage === 23, null, { timeout: 1500 }).then(() => true, () => false));
+  await s.keyboard.up('Slash'); await s.keyboard.down('KeyD'); await s.waitForTimeout(700); await s.keyboard.up('KeyD'); pruefe('Danach wirft eine Richtung', (await g(1)).prozent >= p0 + 8);
   // Spieler 2 läuft dreimal in die Tiefe
   await s.keyboard.down('ArrowRight');
   const ende = await s.waitForSelector('.geschafft .ende h2', { timeout: 40000 }).then((e) => e.textContent(), () => '');

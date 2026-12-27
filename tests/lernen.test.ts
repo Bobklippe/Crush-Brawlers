@@ -54,6 +54,8 @@ describe('Der Computer lernt', () => {
     const z = neuesSpiel(DACHGARTEN, 1, 2);
     z.phase = Phase.Kampf;
     z.schritt = 1;
+    Object.assign(z.kaempfer[1]!, { y: 3000, boden: -1 });
+    g.stand = 0;
     beobachte(g, z, [{ art: 'treffer', wer: 1, von: 0, x: 0, y: 0, schaden: 5, wucht: 100, angriff, stossX: 0, stossY: 0, raus: false } satisfies Ereignis], 1);
   };
   it('schaltet nach zwei gleichen Treffern und vergisst mit der Zeit', () => {
@@ -67,7 +69,7 @@ describe('Der Computer lernt', () => {
     z.phase = Phase.Kampf;
     for (z.schritt = 1; z.schritt <= 960; z.schritt++) beobachte(g, z, [], 1);
     expect(g.vertraut[Masche.VonUnten]).toBeLessThan(vorher - 20);
-    expect(neuesGedaechtnis('mittel').vertraut).toEqual([0, 0, 0]);
+    expect(neuesGedaechtnis('mittel').vertraut).toEqual([0, 0, 0, 0, 0]);
   });
 });
 

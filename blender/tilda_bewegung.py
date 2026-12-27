@@ -526,17 +526,107 @@ def sieg(t):
     }
 
 
+# Verteidigung: Schild, Ausweichen, Griff und Würfe. Die Einzelbilder passen zu src/regeln/werte.ts und angriffe.ts.
+DECKUNG = G(lage=(0, .05, -.25), dreh=(20, 0, -34), bauch=(10, 0, 4), brust=(8, 0, 10), kopf=(-20, 0, 20), armL=(84, 8, -34), ellL=104, armR=(80, 8, -30), ellR=112,
+            fussL=(.11, .26, 0, 0), fussR=(.11, -.26, 0, 12), braue=22, lid=16, mund=.15)
+
+
+def schild(t):
+    a = SIN(t)
+    return {**DECKUNG, "lage": (0, .05, -.25 - .012 * a), "brust": (8 + 1.6 * a, 0, 10), "kopf": (-20 - 1.4 * a, 0, 20)}
+
+
+def rolle(t):
+    """Purzelbaum am Boden, rückwärts läuft er umgekehrt ab."""
+    z = min(max((t - .06) / .66, 0), 1); z = z * z * (3 - 2 * z) * .4 + z * .6
+    eng = {
+        "lage": (0, 0, -.60 + .05 * math.sin(math.pi * 2 * z) ** 2), "bauch": (34, 0, 0), "brust": (28, 0, 0), "hals": (20, 0, 0), "kopf": (24, 0, 0),
+        "fussL": (.02, .26, .58, 30, 1), "fussR": (.02, .20, .50, 36, 1), "armL": (76, 8, 0), "ellL": 92, "armR": (70, 8, 0), "ellR": 96, "braue": 16, "mund": .2,
+    }
+    h = weich({**RUHE, **HOCKE, "fussL": (.08, .12, .24, 0, 1), "fussR": (.08, -.12, .24, 10, 1)}, {**RUHE, **eng}, t / .16)
+    if t > .70: h = weich({**RUHE, **eng}, {**RUHE, **G(lage=(0, .03, -.34), dreh=(26, 0, -14), kopf=(-20, 0, 8), fussL=(.10, .24, 0, 0), fussR=(.10, -.22, 0, 24))}, (t - .70) / .16)
+    if t > .86: h = weich({**RUHE, **G(lage=(0, .03, -.34), dreh=(26, 0, -14), kopf=(-20, 0, 8), fussL=(.10, .24, 0, 0), fussR=(.10, -.22, 0, 24))}, {**RUHE, **G()}, (t - .86) / .14)
+    d = h["dreh"]; w = 360 * z
+    h["dreh"] = (w + (d[0] if t > .70 else 0), d[1], d[2]) if z < 1 else d
+    return h
+
+
+ausweichen = folge(26, (0, G(), ""),
+    (4, G(lage=(.16, .14, -.20), dreh=(-14, 20, -74), bauch=(-8, 10, -10), brust=(-10, 8, -16), kopf=(2, -10, 78), armL=(20, 60, 0), ellL=60, armR=(30, 50, 0), ellR=70, fussL=(.16, .14, 0, 0), fussR=(.12, -.22, 0, 26), **WUT), "aus"),
+    (15, G(lage=(.18, .16, -.22), dreh=(-18, 22, -82), bauch=(-8, 10, -10), brust=(-10, 8, -18), kopf=(4, -10, 86), armL=(24, 64, 0), ellL=54, armR=(34, 54, 0), ellR=66, fussL=(.16, .14, 0, 0), fussR=(.12, -.22, 0, 26), **WUT), ""),
+    (26, G(), ""))
+luftweichen = folge(44, (0, FLUG(), ""),
+    (4, FLUG(dreh=(-20, 14, -50), bauch=(16, 0, -8), brust=(12, 0, -20), kopf=(-6, 0, 50), armL=(70, 6, 0), ellL=120, armR=(66, 6, 0), ellR=124, fussL=(.0, .24, .56, 30, 1), fussR=(.02, .06, .40, 50, 1), braue=18, lid=20), "aus"),
+    (26, FLUG(dreh=(-10, 8, 20), bauch=(18, 0, 0), brust=(12, 0, 6), kopf=(-10, 0, -10), armL=(72, 6, 0), ellL=118, armR=(68, 6, 0), ellR=122, fussL=(.0, .22, .54, 30, 1), fussR=(.02, .08, .42, 50, 1), braue=18, lid=16), ""),
+    (44, FLUG(), ""))
+greifen = folge(34, (0, G(), ""),
+    (4, G(lage=(0, .06, -.18), dreh=(6, 0, -8), brust=(-4, 0, 0), armL=(20, 50, 0), ellL=80, armR=(16, 54, 0), ellR=84), "aus"),
+    (7, G(lage=(0, -.20, -.24), dreh=(34, 0, 0), bauch=(8, 0, 0), brust=(8, 0, 0), kopf=(-34, 0, 0), armL=(104, 0, 0), ellL=8, armR=(108, 0, 0), ellR=8, fussL=(.10, .40, 0, 0), fussR=(.10, -.34, 0, 42), **WUT), "zu"),
+    (13, G(lage=(0, -.22, -.26), dreh=(38, 0, 0), bauch=(8, 0, 0), brust=(8, 0, 0), kopf=(-36, 0, 0), armL=(98, -12, 0), ellL=30, armR=(102, -12, 0), ellR=30, fussL=(.10, .40, 0, 0), fussR=(.10, -.34, 0, 44), **WUT), "aus"),
+    (34, G(), ""))
+HALT = G(lage=(0, -.02, -.20), dreh=(16, 0, -6), kopf=(-16, 0, 4), armL=(84, 4, 0), ellL=26, armR=(88, 4, 0), ellR=24, fussL=(.10, .30, 0, 0), fussR=(.10, -.28, 0, 20), **WUT)
+
+
+def halten(t):
+    a = SIN(t); b = SIN(2 * t)
+    return {**HALT, "lage": (0, -.02 + .015 * b, -.20), "dreh": (16 + 1.5 * b, 0, -6 + 4 * a), "armL": (84 + 4 * a, 4, 0), "armR": (88 - 4 * a, 4, 0)}
+
+
+stossen = folge(12, (0, HALT, ""), (3, {**HALT, "lage": (0, -.10, -.10), "fussR": (.02, .34, .50, 30, 0), "dreh": (4, 0, 0), "ellL": 50, "ellR": 50}, "zu"), (12, HALT, ""))
+
+
+def gehalten(t):
+    """Hängt am Kragen, strampelt und zerrt an den Händen."""
+    a, b = SIN(t), COS(t)
+    return {
+        "lage": (0, .04, .03), "dreh": (-10 + 3 * a, 4 * b, 6 * a), "bauch": (-4, 0, 4 * a), "brust": (-6, 0, 6 * a), "hals": (4, 0, 0), "kopf": (6 + 4 * b, 6 * a, 8 * a),
+        "fussL": (.08, .14 + .16 * a, .08 + .06 * b, 26), "fussR": (.08, .04 - .16 * a, .08 - .06 * b, 30),
+        "armL": (74 + 8 * a, 10, 0), "ellL": 84, "armR": (74 - 8 * a, 10, 0), "ellR": 84, "braue": -10, "lid": 10, "mund": .6,
+    }
+
+
+def benommen(t):
+    """Schwankt im Kreis, Kopf und Arme hängen."""
+    a, b = SIN(t), COS(t)
+    return {
+        "lage": (.05 * a, .03 * b, -.14), "dreh": (16 + 6 * b, 7 * a, -14), "bauch": (10 + 3 * b, 4 * a, 0), "brust": (12 + 3 * b, 4 * a, 0), "hals": (10, 0, 0), "kopf": (16 + 9 * SIN(t, .12), 13 * SIN(t, .37), 0),
+        "fussL": (.13, .14, 0, 0), "fussR": (.13, -.12, 0, 8), "armL": (24 + 8 * a, 12 + 5 * b, 0), "ellL": 16, "armR": (24 - 8 * a, 12 - 5 * b, 0), "ellR": 16, "braue": -20, "lid": 58, "mund": .5,
+    }
+
+
+wurfvorn = folge(29, (0, HALT, ""),
+    (6, G(lage=(0, .14, -.26), dreh=(-6, 0, -56), brust=(-4, 0, -26), kopf=(-6, 0, 60), armL=(74, 0, 0), ellL=40, armR=(70, 30, 0), ellR=40, fussL=(.10, .26, 0, 0), fussR=(.10, -.34, 0, 8), braue=22, lid=10, mund=.2), "aus"),
+    (13, G(lage=(0, -.20, -.22), dreh=(30, 0, 40), brust=(12, 0, 26), kopf=(-20, 0, -44), armL=(70, 10, 0), ellL=10, armR=(112, 0, 0), ellR=4, fussL=(.10, .42, 0, 0), fussR=(.10, -.36, 0, 46), braue=24, lid=0, mund=.9), "zu"),
+    (18, G(lage=(0, -.20, -.22), dreh=(32, 0, 50), brust=(12, 0, 30), kopf=(-20, 0, -50), armL=(50, 20, 0), ellL=20, armR=(100, -6, 0), ellR=8, fussL=(.10, .42, 0, 0), fussR=(.10, -.36, 0, 46), **WUT), "aus"), (29, G(), ""))
+wurfzurueck = folge(33, (0, HALT, ""),
+    (5, G(lage=(0, .02, -.40), dreh=(30, 0, 0), kopf=(-24, 0, 0), armL=(70, 0, 0), ellL=50, armR=(70, 0, 0), ellR=50, fussL=(.12, .22, 0, 0), fussR=(.12, -.16, 0, 10), braue=22, lid=10), "aus"),
+    (10, G(lage=(0, .06, -.14), dreh=(-20, 0, 0), bauch=(-12, 0, 0), brust=(-14, 0, 0), kopf=(-10, 0, 0), armL=(168, 0, 0), ellL=10, armR=(168, 0, 0), ellR=10, fussL=(.12, .24, 0, 0), fussR=(.12, -.14, 0, 0), **WUT), "zu"),
+    (16, G(lage=(0, .16, -.34), dreh=(-50, 0, 0), bauch=(-20, 0, 0), brust=(-20, 0, 0), kopf=(-30, 0, 0), armL=(200, 6, 0), ellL=6, armR=(200, 6, 0), ellR=6, fussL=(.14, .30, 0, 0), fussR=(.14, -.06, 0, 0), braue=24, lid=0, mund=.9), ""),
+    (22, G(lage=(0, .16, -.34), dreh=(-46, 0, 0), bauch=(-20, 0, 0), brust=(-18, 0, 0), kopf=(-26, 0, 0), armL=(196, 20, 0), ellL=14, armR=(196, 20, 0), ellR=14, fussL=(.14, .30, 0, 0), fussR=(.14, -.06, 0, 0), **WUT), ""), (33, G(), ""))
+wurfhoch = folge(32, (0, HALT, ""),
+    (7, G(lage=(0, .02, -.48), dreh=(28, 0, 0), kopf=(-20, 0, 0), armL=(60, 0, 0), ellL=70, armR=(60, 0, 0), ellR=70, fussL=(.14, .18, 0, 0), fussR=(.14, -.16, 0, 10), braue=22, lid=12), "aus"),
+    (14, G(lage=(0, -.02, .04), dreh=(-6, 0, 0), brust=(-10, 0, 0), kopf=(-34, 0, 0), armL=(174, 4, 0), ellL=2, armR=(174, 4, 0), ellR=2, fussL=(.09, .12, 0, 28), fussR=(.09, -.12, 0, 34), braue=24, lid=0, mund=.9), "zu"),
+    (21, G(lage=(0, -.02, .03), dreh=(-8, 0, 0), brust=(-12, 0, 0), kopf=(-36, 0, 0), armL=(176, 14, 0), ellL=6, armR=(176, 14, 0), ellR=6, fussL=(.09, .12, 0, 24), fussR=(.09, -.12, 0, 30), **WUT), ""), (32, G(), ""))
+wurftief = folge(33, (0, HALT, ""),
+    (8, G(lage=(0, .02, -.02), dreh=(-10, 0, 0), brust=(-12, 0, 0), kopf=(-20, 0, 0), armL=(170, 4, 0), ellL=12, armR=(170, 4, 0), ellR=12, fussL=(.10, .22, 0, 10), fussR=(.10, -.18, 0, 24), **WUT), "aus"),
+    (17, G(lage=(0, -.08, -.44), dreh=(56, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armL=(66, 0, 0), ellL=4, armR=(66, 0, 0), ellR=4, fussL=(.14, .30, 0, 0), fussR=(.14, -.30, 0, 30), braue=24, lid=0, mund=.9), "zu"),
+    (23, G(lage=(0, -.08, -.44), dreh=(54, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armL=(60, 6, 0), ellL=8, armR=(60, 6, 0), ellR=8, fussL=(.14, .30, 0, 0), fussR=(.14, -.30, 0, 30), **WUT), ""), (33, G(), ""))
+ABWEHR = (("rolle", rolle, 31), ("ausweichen", ausweichen, 26), ("luftweichen", luftweichen, 44), ("greifen", greifen, 34), ("stossen", stossen, 12),
+          ("wurfvorn", wurfvorn, 29), ("wurfzurueck", wurfzurueck, 33), ("wurfhoch", wurfhoch, 32), ("wurftief", wurftief, 33))
+ABWEHR_KREIS = (("schild", schild, 60), ("halten", halten, 40), ("gehalten", gehalten, 18), ("benommen", benommen, 54))
+
 KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 24), ("hoch", hoch, 23), ("tief", tief, 20), ("lauf", lauf, 30),
          ("lneutral", lneutral, 24), ("lvorn", lvorn, 25), ("lhinten", lhinten, 25), ("lhoch", lhoch, 24), ("ltief", ltief, 33),
          ("wseite", wseite, 41), ("whoch", whoch, 44), ("wtief", wtief, 40), ("getroffen", getroffen, 20), ("liegen", liegen, 26))
 # So viele Einzelbilder bis zum Treffer, für die Prüfbilder
-TRIFFT = dict(leicht=4, nach=4, seite=6, hoch=5, tief=4, lauf=6, lneutral=8, lvorn=7, lhinten=7, lhoch=5, ltief=10, wseite=13, whoch=13, wtief=12, getroffen=2, liegen=3)
+TRIFFT = dict(leicht=4, nach=4, seite=6, hoch=5, tief=4, lauf=6, lneutral=8, lvorn=7, lhinten=7, lhoch=5, ltief=10, wseite=13, whoch=13, wtief=12, getroffen=2, liegen=3,
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, wurfvorn=13, wurfzurueck=16, wurfhoch=14, wurftief=17)
 
 ALLE = (("stehen", stehen, 72, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", absprung, 5, False),
         ("steigen", steigen, 12, True), ("gipfel", gipfel, 12, True), ("fallen", fallen, 14, True), ("landen", landen, 18, False),
         ("salto", salto, 16, False), ("wenden", wenden, 4, True),
         ("haengen", haengen, 60, True), ("hochziehen", hochziehen, 17, False),
-        ("taumeln", taumeln, 24, True), ("sieg", sieg, 40, True), *((n, f, d, False) for n, f, d in KAMPF))
+        ("taumeln", taumeln, 24, True), ("sieg", sieg, 40, True), *((n, f, d, False) for n, f, d in KAMPF + ABWEHR), *((n, f, d, True) for n, f, d in ABWEHR_KREIS))
 
 
 def alle(ar, gelenke):
@@ -595,7 +685,7 @@ def pruefen_kampf(ar, nur=None):
     b = Form(); b.kasten((0, 0, -.05), (8, 8, .1), farbe("#6d6a80")); b.netz("Boden", strahlen=1)
     ar.animation_data_create(); ar.animation_data.action = None
     namen = []
-    liste = [(n, f, d) for n, f, d in KAMPF] + [("taumeln", taumeln, 24), ("sieg", sieg, 40)]
+    liste = [(n, f, d) for n, f, d in KAMPF + ABWEHR + ABWEHR_KREIS] + [("taumeln", taumeln, 24), ("sieg", sieg, 40)]
     for name, f, d in liste:
         if nur and name not in nur: continue
         a = TRIFFT.get(name, d // 4)

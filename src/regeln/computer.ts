@@ -2,10 +2,27 @@
  * Einfacher Computergegner. Er sieht nur den Spielzustand und liefert Eingaben wie ein Mensch.
  * Nur ganze Zahlen. Was er in der Runde lernt, steht in `lernen.ts`: Gleiche Runden ergeben immer gleiche Eingaben.
  */
+import { Schlag } from './angriffe';
 import type { Arena, Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis } from './lernen';
 import { KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand } from './spiel';
-import { KAMPF } from './werte';
+import { GRIFF, KAMPF, SCHILD } from './werte';
+
+/** Hinter dem Schild: halten, solange es gefährlich ist, und die Lücke danach nutzen. */
+function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: number, frisch: (t: number) => number): Eingabe {
+  const dx = ziel.x - k.x, weit = Math.abs(dx), zu = dx >= 0 ? 1 : -1;
+  const halten = { x: 0, y: 0, tasten: Taste.Schild as number };
+  if (k.lage === Lage.Senken) return KEINE_EINGABE;
+  if (k.betaeubt > 0) return halten;
+  if (ziel.lage === Lage.Greifen && weit < 1700) return { x: 0, y: -100, tasten: Taste.Schild };
+  // Sein Schlag ist vorbei und er steht noch lange genug offen
+  const offen = ziel.lage === Lage.Angriff && ziel.laedt === 0 && ziel.zeit > 9 && ziel.zeit < (ziel.angriff >= Schlag.WuchtSeite ? 30 : 19);
+  if (ziel.boden === k.boden && weit < 1550 && (ziel.lage === Lage.Schild || offen)) return { x: zu * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
+  // Schild fast leer: wegrollen, am liebsten zur Mitte
+  if (k.schild < 1300) return { x: (k.x > haupt.rechts - 3500 ? -1 : k.x < haupt.links + 3500 ? 1 : -zu) * 100, y: 0, tasten: Taste.Schild };
+  const gefahr = weit < 2300 && Math.abs(ziel.y - k.y) < 2600 && (ziel.lage === Lage.Angriff || k.zeit < 12 + (ruhig >> 2));
+  return gefahr ? halten : KEINE_EINGABE;
+}
 
 /** Gezielte Antwort auf eine erkannte Masche. Ohne Ergebnis spielt er wie gewohnt weiter. */
 function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number): Eingabe | null {
@@ -17,6 +34,7 @@ function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform,
 
   if (g.masche === Masche.VonUnten) {
     if (k.boden >= 0) return lauf(g.seite * 100);
+    if (g.antwort === Antwort.LuftAusweichen && k.vy < 0 && dy > -2600 && k.luftAusweichenFrei > 0) return { x: g.seite * 100, y: 0, tasten: frisch(Taste.Schild) };
     if (g.antwort === Antwort.Wegspringen && k.vy < 0 && k.doppelsprungFrei > 0) return { x: g.seite * 100, y: 0, tasten: frisch(Taste.Springen) };
     if (g.antwort === Antwort.Tritt && k.vy < 0) {
       const hoehe = -dy + k.vy * 11 - 700;
@@ -36,11 +54,28 @@ function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform,
     }
     // Sein Schlag ging ins Leere: jetzt ist er offen
     if (ziel.lage === Lage.Angriff && ziel.zeit > 10 && weit < 1900) return schlag(zu * 100, 0);
+    if (g.antwort === Antwort.Blocken) return bald < 1900 ? { x: 0, y: 0, tasten: Taste.Schild } : null;
+    if (g.antwort === Antwort.Rollen) {
+      // Erst Schild hoch, hinter ihn rollen, dann zuschlagen
+      return bald < 1700 && k.muede < 2 ? { x: k.lage === Lage.Schild ? zu * 100 : 0, y: 0, tasten: Taste.Schild } : null;
+    }
     if (g.antwort === Antwort.Zuvorkommen) return bald < 1750 ? schlag(zu * 100, 0) : null;
     if (g.antwort === Antwort.Fussfeger) return bald < 1600 ? schlag(0, -100) : null;
     if (g.antwort === Antwort.Ueberspringen) return bald < 2300 ? { x: zu * 100, y: 0, tasten: Taste.Springen } : null;
     return bald < 2300 ? lauf(-zu * 100) : null;
   }
+  if (g.masche === Masche.Schild) {
+    if (k.boden < 0) return null;
+    if (g.antwort === Antwort.Abwarten) return weit < 1900 ? lauf(-zu * 62) : { x: 0, y: 0, tasten: 0 };
+    return weit < 1350 ? { x: zu * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) } : lauf(zu * 100);
+  }
+  if (g.masche === Masche.Griff) {
+    if (k.boden < 0) return null;
+    if (g.antwort === Antwort.Draufhauen) return bald < 1850 ? schlag(zu * 100, 0) : null;
+    if (g.antwort === Antwort.Weghuepfen) return bald < 1700 ? { x: -zu * 100, y: 0, tasten: Taste.Springen } : null;
+    return bald < 1600 && k.muede < 3 ? { x: 0, y: k.lage === Lage.Schild ? -100 : 0, tasten: Taste.Schild } : null;
+  }
+  if (g.antwort === Antwort.Abschirmen && k.boden >= 0) return bald < 1800 && hoch < 2600 ? { x: 0, y: 0, tasten: Taste.Schild } : null;
   if (k.boden < 0) return g.antwort === Antwort.Entgegenspringen && bald < 900 && hoch > 0 ? schlag(0, 100) : null;
   if (g.antwort === Antwort.Abfangen) return bald < 1050 && hoch > 200 && hoch < 2350 ? schlag(0, 100) : { x: bald > 1050 ? 0 : zu * 40, y: 0, tasten: 0 };
   if (g.antwort === Antwort.Entgegenspringen) return weit < 2200 && hoch > 900 ? { x: 0, y: 0, tasten: Taste.Springen } : null;
@@ -60,6 +95,16 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   const flink = wurf((z.schritt >> 3) + laune, wer + 40, 100);
   const frisch = (t: number) => (k.letzteTasten & t ? 0 : t);
   const zurMitte = k.x > 0 ? -1 : 1;
+
+  // Festgehalten oder benommen: zappeln, aber nicht so schnell wie ein Uhrwerk
+  if (k.lage === Lage.Gehalten || k.lage === Lage.Benommen) return { x: 0, y: 0, tasten: ((z.schritt >> 2) + (flink > 70 ? 1 : 0)) & 1 ? Taste.Angriff : 0 };
+  if (k.lage === Lage.Halten) {
+    if (k.zeit < GRIFF.mindestens + (ruhig >> 3)) return KEINE_EINGABE;
+    if (ziel.amEnde === 0 && ziel.prozent > 25 && k.halteRest > 30 && k.zeit < 40) return { x: 0, y: 0, tasten: frisch(Taste.Angriff) };
+    // Am Rand oder bei viel Schaden nach draußen, sonst abwechselnd
+    if (Math.abs(k.x) > 4000 || ziel.prozent > 70) return { x: -zurMitte * 100, y: 0, tasten: 0 };
+    return ruhig < 35 ? { x: 0, y: 100, tasten: 0 } : ruhig < 60 ? { x: 0, y: -100, tasten: 0 } : { x: -zurMitte * 100, y: 0, tasten: 0 };
+  }
 
   if (k.lage === Lage.Haengen) return k.zeit > 14 + (ruhig >> 2) ? { x: 0, y: 100, tasten: 0 } : KEINE_EINGABE;
   // Im Flug zur Mitte lenken, oder weg von dem, der unten schon wartet
@@ -83,6 +128,11 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
     return { x: seite * 100, y: 0, tasten: halten ? Taste.Angriff : 0 };
   }
 
+  // Rollen und Wegducken beginnen im Schild, deshalb kommt die Antwort hier zuerst dran
+  const blockt = k.lage === Lage.Schild || k.lage === Lage.Senken;
+  const ausSchild = g && ((g.masche === Masche.AmBoden && g.antwort === Antwort.Rollen) || (g.masche === Masche.Griff && g.antwort === Antwort.Wegducken) || (g.masche === Masche.Schild && g.antwort === Antwort.Packen));
+  if (blockt && !(ausSchild && k.schild > SCHILD.voll / 5 && k.betaeubt === 0)) return hinterSchild(k, ziel, haupt, ruhig, frisch);
+
   if (g && g.masche >= 0) {
     const a = antworte(g, k, ziel, haupt, frisch);
     if (a) return a;
@@ -90,6 +140,13 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
 
   const unangreifbar = ziel.schutz > 20 || ziel.lage === Lage.Erscheinen || ziel.lage === Lage.Liegen;
   const nah = weit < 1300 && dy > -900 && dy < 1500;
+  if (k.boden >= 0 && !unangreifbar) {
+    // Er holt gerade aus: manchmal rechtzeitig den Schild heben
+    const holtAus = ziel.lage === Lage.Angriff && (ziel.laedt > 0 ? ziel.ladung > 4 : ziel.zeit < 6);
+    if (holtAus && weit < 2300 && Math.abs(dy) < 2200 && flink < 38) return { x: 0, y: 0, tasten: Taste.Schild };
+    // Den Schild hebelt man mit einem Griff aus
+    if (ziel.boden === k.boden && weit < 1250 && ziel.griffSperre === 0 && flink < (ziel.lage === Lage.Schild ? 55 : 5)) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
+  }
   if (nah && !unangreifbar && flink < 42) {
     const y = dy > 700 ? 100 : flink < 9 && k.boden >= 0 ? -100 : 0;
     const x = y ? 0 : flink % 3 === 0 && k.boden >= 0 ? 0 : seite * 100;

@@ -4,18 +4,20 @@ import {
 } from 'three';
 import { DACHGARTEN } from '../regeln/arena';
 import { Schlag } from '../regeln/angriffe';
-import { Lage, type Ereignis, type Kaempfer } from '../regeln/spiel';
-import { FIGUREN, KAMPF, KANTE } from '../regeln/werte';
+import { ausweichZeiten, Lage, unverwundbar, type Ereignis, type Kaempfer } from '../regeln/spiel';
+import { FIGUREN, GRIFF, KAMPF, KANTE, SCHILD } from '../regeln/werte';
 import { einstellungen } from '../einstellungen';
 import { Form, type Teilchensystem } from './effekte';
 import { Klingenbogen } from './klingenbogen';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
+import { Schildblase } from './schildblase';
 import { WEICH, Weiches } from './weich';
 
 const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden', 'haengen', 'hochziehen',
   'leicht', 'nach', 'seite', 'hoch', 'tief', 'lauf', 'lneutral', 'lvorn', 'lhinten', 'lhoch', 'ltief', 'wseite', 'whoch', 'wtief',
-  'getroffen', 'taumeln', 'liegen', 'sieg'] as const;
+  'getroffen', 'taumeln', 'liegen', 'sieg',
+  'schild', 'rolle', 'ausweichen', 'luftweichen', 'greifen', 'halten', 'stossen', 'gehalten', 'benommen', 'wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief'] as const;
 type Name = (typeof NAMEN)[number];
 
 /** Bewegung und Waffe zu jedem Angriff, in der Reihenfolge aus den Regeln. */
@@ -25,6 +27,7 @@ const SCHLAEGE: readonly (readonly [Name, 'hammer' | 'faust' | 'fuss'])[] = [
 ];
 /** In diesem Einzelbild ist sie bei Wuchtschlägen fertig ausgeholt (siehe tilda_bewegung.py). */
 const AUSGEHOLT = 7;
+const WUERFE = ['wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief'] as const;
 const GOLD = new Color(4.2, 2.1, 0.7);
 const SCHWEIF = new Color(1.0, 0.72, 0.62);
 
@@ -56,6 +59,8 @@ export class TildaBild {
   private blitz = 0;
   private schwungZeit = -1;
   private taumel = 0;
+  private stoss = 9;
+  private readonly blase: Schildblase;
 
   constructor(figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34)) {
     this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) } });
@@ -84,6 +89,8 @@ export class TildaBild {
     };
     this.bogen = new Klingenbogen(farbe);
     this.gruppe.add(this.bogen.netz);
+    this.blase = new Schildblase(farbe);
+    this.gruppe.add(this.blase.netz);
     this.bogen.netz.matrixAutoUpdate = false;
     this.mixer = new AnimationMixer(figur);
     const fest = /^(zopf|schal_)/;
@@ -111,6 +118,9 @@ export class TildaBild {
     this.fleck.renderOrder = 20;
     this.gruppe.add(this.fleck);
   }
+
+  /** Kurzer Kniestoß, während sie jemanden festhält. */
+  stosse(): void { this.stoss = 0; }
 
   ereignis(e: Ereignis, k: Kaempfer): void {
     const x = k.x / 1000, y = k.y / 1000;
@@ -174,6 +184,43 @@ export class TildaBild {
         this.taumel = 0;
         this.blitz = 1;
         this.stauchV = -3.5;
+        this.blase.weg();
+        break;
+      case 'schild':
+        this.salto = this.lande = 9;
+        this.stauchV = -2;
+        t.ring(new Vector3(x, y + 0.95, 0.3), this.farbe, 2.8, 0.2);
+        break;
+      case 'block':
+        this.blase.treffer(e.x / 1000 - x, e.y / 1000 - y - 0.94, e.perfekt);
+        this.stauchV = -1.6;
+        break;
+      case 'schildbruch':
+        this.blase.weg();
+        this.blitz = 1;
+        t.scherben(x, y + 0.95, this.farbe);
+        break;
+      case 'ausweichen':
+        this.salto = this.lande = 9;
+        this.stauchV = 2.5;
+        if (e.luft) t.ring(new Vector3(x, y + 0.9, 0.2), new Color(2.4, 2.8, 3.6), 2.4, 0.26);
+        else t.staub(x, y, 8, 0.8, k.lage === Lage.Rolle ? -k.weichtAus : 0);
+        break;
+      case 'griff':
+        this.salto = this.lande = 9;
+        break;
+      case 'gepackt':
+        this.salto = this.lande = 9;
+        this.stauchV = 2.5;
+        t.funken(x, y + 1.25, 8, GOLD, 3);
+        break;
+      case 'griffstoss':
+        this.blitz = 0.6;
+        this.stauchV = -2;
+        break;
+      case 'losgerissen':
+        t.ring(new Vector3(x + k.blick * 0.36, y + 1, 0.3), GOLD, 2.6, 0.24);
+        t.staub(x, y, 6, 0.7);
         break;
       default:
     }
@@ -192,13 +239,17 @@ export class TildaBild {
     this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, 0);
     this.salto += dt;
     this.lande += dt;
+    this.stoss += dt;
+    this.blase.schritt(dt, neu.lage === Lage.Schild, neu.schild / SCHILD.voll);
 
     // Drehen geht immer über vorn, damit man ihr Gesicht sieht
     // An der Kante dreht sie sich fast ganz zur Wand
     const amRand = neu.lage === Lage.Haengen || neu.lage === Lage.Hochziehen;
-    this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen ? 1.34 : neu.lage === Lage.Sieg ? 0.5 : 1.12) - this.gier) * (1 - Math.exp(-dt * 20));
+    this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? 1.34 : neu.lage === Lage.Sieg ? 0.5 : 1.12) - this.gier) * (1 - Math.exp(-dt * 20));
     this.dreh.rotation.y = this.gier;
-    this.dreh.rotation.z = MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) : 0, 9, dt);
+    // Über dem Kopf der Werferin liegt man quer
+    const quert = neu.lage === Lage.Gehalten && neu.boden < 0;
+    this.dreh.rotation.z = quert ? MathUtils.damp(this.dreh.rotation.z, neu.blick * 1.25, 13, dt) : MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) : 0, 9, dt);
 
     // Federndes Stauchen und Strecken
     const ziel = amRand ? 1 : neu.lage === Lage.Absprung ? 0.90 : neu.boden < 0 ? 1 + Math.min(0.10, Math.abs(vy) * 0.0055) : 1;
@@ -237,6 +288,29 @@ export class TildaBild {
       w.liegen = 1;
       tempo = 40;
       this.akt.liegen.time = Math.min(z / KAMPF.liegen, 0.995) * this.akt.liegen.getClip().duration;
+    } else if (neu.lage === Lage.Schild || neu.lage === Lage.Benommen || neu.lage === Lage.Gehalten) {
+      w[neu.lage === Lage.Schild ? 'schild' : neu.lage === Lage.Benommen ? 'benommen' : 'gehalten'] = 1;
+      tempo = neu.lage === Lage.Benommen ? 12 : 45;
+    } else if (neu.lage === Lage.Rolle || neu.lage === Lage.Ausweichen || neu.lage === Lage.LuftAusweichen) {
+      const n = neu.lage === Lage.Rolle ? 'rolle' : neu.lage === Lage.Ausweichen ? 'ausweichen' : 'luftweichen';
+      const t = Math.min(z / ausweichZeiten(neu).dauer, 0.995);
+      w[n] = 1;
+      tempo = 50;
+      this.akt[n].time = (neu.lage === Lage.Rolle && neu.weichtAus !== neu.blick ? 0.995 - t : t) * this.akt[n].getClip().duration;
+    } else if (neu.lage === Lage.Greifen) {
+      w.greifen = 1;
+      tempo = 70;
+      this.akt.greifen.time = MathUtils.clamp(z / GRIFF.dauer, 0, 0.995) * this.akt.greifen.getClip().duration;
+    } else if (neu.lage === Lage.Halten) {
+      const s = this.stoss < 0.2;
+      w[s ? 'stossen' : 'halten'] = 1;
+      tempo = 50;
+      if (s) this.akt.stossen.time = (this.stoss / 0.2) * this.akt.stossen.getClip().duration * 0.99;
+    } else if (neu.lage === Lage.Werfen) {
+      const nr = neu.angriff - Schlag.WurfVorn, n = WUERFE[nr] ?? 'wurfvorn', wurf = FIGUREN.tilda.wuerfe[nr];
+      w[n] = 1;
+      tempo = 60;
+      if (wurf) this.akt[n].time = Math.min(z / (wurf.anlauf + wurf.ende), 0.995) * this.akt[n].getClip().duration;
     } else if (neu.lage === Lage.Sieg) {
       w.sieg = 1;
       tempo = 9;
@@ -284,6 +358,7 @@ export class TildaBild {
     lauf('stehen', dt);
     lauf('haengen', dt);
     lauf('sieg', dt);
+    lauf('schild', dt); lauf('halten', dt); lauf('gehalten', dt); lauf('benommen', dt);
     this.akt.hochziehen.time = Math.min(1, (neu.zeit + a) / KANTE.ziehDauer) * L('hochziehen') * 0.995;
     lauf('steigen', dt); lauf('gipfel', dt); lauf('fallen', dt * 1.4);
     if (weg < 1) {
@@ -340,6 +415,26 @@ export class TildaBild {
       }
     }
 
+    // Sterne kreisen um den Kopf, solange sie benommen ist
+    if (neu.lage === Lage.Benommen) {
+      this.spur -= dt;
+      if (this.spur <= 0) {
+        this.spur = 0.02;
+        for (let i = 0; i < 3; i++) {
+          const w0 = zeit * 5.2 + i * 2.094;
+          this.teilchen.neu({ x: x + neu.blick * 0.30 + Math.cos(w0) * 0.46, y: y + 1.66 + Math.sin(w0) * 0.12, z: Math.sin(w0) * 0.4 + 0.45, form: Form.Funke, streck: 1, g0: 0.30, g1: 0.05, dauer: 0.26, glut: 1 }, GOLD, 1);
+        }
+      }
+    }
+    // Beim Ausweichen wehen helle Striche hinterher
+    if ((neu.lage === Lage.Rolle || neu.lage === Lage.LuftAusweichen) && unverwundbar(neu)) {
+      this.spur -= dt;
+      if (this.spur <= 0) {
+        this.spur = 0.024;
+        this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.4, y: y + 0.25 + Math.random() * 1.3, z: -0.2, vx: vx * 0.35 + 0.001, vy: vy * 0.35, form: Form.Funke, streck: 11, g0: 0.07, g1: 0.02, dauer: 0.22, glut: 0.9 }, this.farbe, 0.7);
+      }
+    }
+
     // Staub an den Füßen und Spur beim schnellen Fall
     if (!luft && Math.abs(vx) > 6) {
       this.schrittWeg += weg;
@@ -360,8 +455,9 @@ export class TildaBild {
     const zeitE = erscheint ? 1 - Math.min(1, neu.zeit / 32) : 0;
     this.blitz = Math.max(0, this.blitz - dt * 12);
     const schutz = neu.schutz > 0 && neu.lage !== Lage.Haengen ? 0.035 + 0.035 * Math.sin(zeit * 26) : 0;
+    const weicht = neu.lage >= Lage.Ausweichen && neu.lage <= Lage.LuftAusweichen && unverwundbar(neu) ? 0.028 : 0;
     const glut = neu.laedt > 0 ? (0.012 + neu.ladung * 0.0009) * (1 + Math.sin(zeit * 50)) : 0;
-    this.material.uniforms.uTreffer!.value = Math.max(zeitE * 0.9, this.blitz * (einstellungen.ruhig ? 0.15 : 0.42), schutz, glut);
+    this.material.uniforms.uTreffer!.value = Math.max(zeitE * 0.9, this.blitz * (einstellungen.ruhig ? 0.15 : 0.42), schutz, glut, weicht);
 
     // Kontaktschatten auf der nächsten Fläche darunter
     let boden = -999;

@@ -1,11 +1,16 @@
 import { aendere, einstellungen } from './einstellungen';
-import { text, type TextSchluessel } from './texte';
+import { beschrifte, text, uebersetze, type TextSchluessel } from './texte';
 
 function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', inhalt = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(art);
   if (klasse) e.className = klasse;
   if (inhalt) e.textContent = inhalt;
   return e;
+}
+
+/** Wie `el`, aber mit einem Text aus der Tabelle. */
+function et<K extends keyof HTMLElementTagNameMap>(art: K, klasse: string, ...s: TextSchluessel[]): HTMLElementTagNameMap[K] {
+  return beschrifte(el(art, klasse) as HTMLElement, ...s) as HTMLElementTagNameMap[K];
 }
 
 export type Modus = 'computer' | 'zwei' | 'ueben';
@@ -36,14 +41,14 @@ export class Oberflaeche {
     logo.append(el('span', 'zeile', a), el('span', 'zeile zwei', b));
     const lade = el('div', 'balken');
     lade.append(this.balken);
-    this.start.textContent = text('laedt');
+    beschrifte(this.start, 'laedt');
     for (const [m, s] of [['computer', 'modusComputer'], ['zwei', 'modusZwei'], ['ueben', 'modusUeben']] as const) {
-      const k = el('button', m, text(s));
+      const k = et('button', m, s);
       k.type = 'button';
       k.addEventListener('click', () => this.beiStart(m));
       this.wahl.append(k);
     }
-    this.titel.append(logo, el('p', 'unter', text('untertitel')), this.start, lade, this.wahl);
+    this.titel.append(logo, et('p', 'unter', 'untertitel'), this.start, lade, this.wahl);
     this.tafeln = [0, 1].map((i) => {
       const t = el('div', `tafel t${i + 1}`);
       const bild = el('i', 'bildnis'), name = el('span', 'name'), zahl = el('b', 'zahl', '0%'), leben = el('span', 'leben');
@@ -58,14 +63,15 @@ export class Oberflaeche {
     this.ruf.setAttribute('aria-live', 'polite');
     const drehen = el('div', 'drehen');
     drehen.innerHTML = '<svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M50 40a22 22 0 01-14 18m0 0l1-7m-1 7l7 1"/></svg>';
-    drehen.append(el('p', '', text('drehen')));
+    drehen.append(et('p', '', 'drehen'));
     const rad = el('button', 'rad');
     rad.type = 'button';
-    rad.setAttribute('aria-label', text('einstellungen'));
+    rad.dataset.label = 'einstellungen';
     rad.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
     rad.addEventListener('click', () => this.oeffne());
     this.baueMenue(beiQualitaet);
     wurzel.append(this.titel, this.kampf, this.ruf, this.ende, rad, this.menue, drehen);
+    uebersetze();
     // Pfeiltasten wandern durch die Knöpfe, Leertaste drückt
     addEventListener('keydown', (e) => {
       if (this.offen || !this.knoepfe().length || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -80,7 +86,7 @@ export class Oberflaeche {
   fortschritt(t: number): void { this.balken.style.transform = `scaleX(${t})`; }
 
   bereit(): void {
-    this.start.textContent = '';
+    this.start.textContent = this.start.dataset.text = '';
     this.titel.classList.add('bereit');
     this.wurzel.classList.add('bereit');
     this.waehleErsten();
@@ -115,7 +121,8 @@ export class Oberflaeche {
     w.toggle('mitKampf', modus !== 'ueben');
     const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
     this.tafeln.forEach((t, i) => {
-      t.name.textContent = t.marke.textContent = text(namen[i]!);
+      beschrifte(t.name, namen[i]!);
+      beschrifte(t.marke, namen[i]!);
       t.prozent = t.stand = -1;
     });
     this.rufe('');
@@ -189,24 +196,24 @@ export class Oberflaeche {
   }
 
   /** Siegerbild mit Knöpfen. */
-  geschafft(ueberschrift: TextSchluessel, sieger: number, zeilen: readonly (readonly [string, string])[], modus: Modus): void {
+  geschafft(ueberschrift: TextSchluessel, sieger: number, zeilen: readonly (readonly [readonly TextSchluessel[], string])[], modus: Modus): void {
     this.rufe('');
-    const nochmal = el('button', 'haupt', text('nochmal')), titel = el('button', '', text('zumTitel'));
+    const nochmal = et('button', 'haupt', 'nochmal'), titel = et('button', '', 'zumTitel');
     nochmal.type = titel.type = 'button';
     nochmal.addEventListener('click', () => this.beiStart(modus));
     titel.addEventListener('click', () => this.beiTitel());
     const liste = el('dl');
-    for (const [a, b] of zeilen) liste.append(el('dt', '', a), el('dd', '', b));
+    for (const [a, b] of zeilen) liste.append(et('dt', '', ...a), el('dd', '', b));
     const knoepfe = el('div', 'auswahl');
     knoepfe.append(nochmal, titel);
     this.ende.className = `ende t${sieger + 1}`;
-    this.ende.replaceChildren(el('h2', '', text(ueberschrift)), liste, knoepfe);
+    this.ende.replaceChildren(et('h2', '', ueberschrift), liste, knoepfe);
     this.wurzel.classList.add('geschafft');
     this.waehleErsten();
   }
 
   fehler(): void {
-    this.start.textContent = text('fehler');
+    beschrifte(this.start, 'fehler');
     this.titel.classList.add('fehler');
   }
 
@@ -220,15 +227,27 @@ export class Oberflaeche {
 
   private baueMenue(beiQualitaet: () => void): void {
     const m = this.menue;
-    m.append(el('h2', '', text('einstellungen')));
+    m.append(et('h2', '', 'einstellungen'));
     const zeile = (s: TextSchluessel, ...kinder: HTMLElement[]) => {
       const l = el('label', 'zeile');
-      l.append(el('span', '', text(s)), ...kinder);
+      l.append(et('span', '', s), ...kinder);
       m.append(l);
     };
+    const sprache = el('select', 'sprache');
+    for (const [wert, name] of [['de', 'Deutsch'], ['en', 'English']] as const) {
+      const o = el('option', '', name);
+      o.value = wert;
+      o.selected = einstellungen.sprache === wert;
+      sprache.append(o);
+    }
+    sprache.addEventListener('change', () => {
+      aendere({ sprache: sprache.value === 'en' ? 'en' : 'de' });
+      uebersetze();
+    });
+    zeile('sprache', sprache);
     const wahl = el('select');
     for (const q of ['auto', 'niedrig', 'mittel', 'hoch'] as const) {
-      const o = el('option', '', text(q));
+      const o = et('option', '', q);
       o.value = q;
       o.selected = einstellungen.qualitaet === q;
       wahl.append(o);
@@ -257,19 +276,19 @@ export class Oberflaeche {
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);
     haken('gespiegelt', 'gespiegelt');
-    m.append(el('h3', '', text('steuerung')), ...(['hilfeTasten', 'hilfeZwei', 'hilfeController', 'hilfeTouch', 'hilfeKante', 'hilfeBalken'] as const).map((h) => el('p', 'hilfe', text(h))));
+    m.append(et('h3', '', 'steuerung'), ...(['hilfeTasten', 'hilfeZwei', 'hilfeController', 'hilfeTouch', 'hilfeSchild', 'hilfeAusweichen', 'hilfeGriff', 'hilfeKante', 'hilfeBalken'] as const).map((h) => et('p', 'hilfe', h)));
     const fuss = el('div', 'fuss');
-    const raus = el('button', 'nurSpiel', text('zumTitel'));
+    const raus = et('button', 'nurSpiel', 'zumTitel');
     raus.type = 'button';
     raus.addEventListener('click', () => { this.schliesse(); this.beiTitel(); });
     fuss.append(raus);
     if ('requestFullscreen' in document.documentElement) {
-      const v = el('button', '', text('vollbild'));
+      const v = et('button', '', 'vollbild');
       v.type = 'button';
       v.addEventListener('click', () => void vollbild(true));
       fuss.append(v);
     }
-    const zu = el('button', 'haupt', text('schliessen'));
+    const zu = et('button', 'haupt', 'schliessen');
     zu.type = 'button';
     zu.addEventListener('click', () => this.schliesse());
     fuss.append(zu);

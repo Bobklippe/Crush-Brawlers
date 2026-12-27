@@ -38,6 +38,37 @@ export const sprungtritt: Masche = (z) => {
   return { x: s * 100, y: 0, tasten: Math.abs(dx) < 4200 && !(k.letzteTasten & Taste.Springen) ? Taste.Springen : 0 };
 };
 
+/** Läuft heran, packt zu und wirft immer zum näheren Rand. */
+export const greifer: Masche = (z) => {
+  const k = z.kaempfer[0]!, o = z.kaempfer[1]!;
+  if (k.lage === Lage.Halten) return { x: k.x > 0 ? 100 : -100, y: 0, tasten: 0 };
+  if (k.lage === Lage.Greifen || k.lage === Lage.Werfen || k.lage === Lage.Getroffen) return leer;
+  if (k.lage === Lage.Gehalten) return { x: 0, y: 0, tasten: (z.schritt >> 2) & 1 ? Taste.Angriff : 0 };
+  if (k.lage === Lage.Haengen) return { x: 0, y: 100, tasten: 0 };
+  if (k.boden < 0) return uppercut(z, null as never);
+  const dx = o.x - k.x, s = Math.sign(dx) || 1;
+  if (Math.abs(dx) < 1350 && Math.abs(o.y - k.y) < 900 && o.boden >= 0 && o.griffSperre === 0) return { x: s * 45, y: 0, tasten: k.letzteTasten & Taste.Angriff ? 0 : Taste.Schild | Taste.Angriff };
+  if ((k.x > 8000 && s > 0) || (k.x < -8000 && s < 0)) return leer;
+  return { x: s * 100, y: 0, tasten: 0 };
+};
+/** Hält fast nur den Schild und schlägt zu, wenn der andere daneben steht und offen ist. */
+export const mauerer: Masche = (z) => {
+  const k = z.kaempfer[0]!, o = z.kaempfer[1]!;
+  if (k.lage === Lage.Gehalten || k.lage === Lage.Benommen) return { x: 0, y: 0, tasten: (z.schritt >> 2) & 1 ? Taste.Angriff : 0 };
+  if (k.lage === Lage.Haengen) return { x: 0, y: 100, tasten: 0 };
+  if (k.boden < 0) return uppercut(z, null as never);
+  const dx = o.x - k.x, weit = Math.abs(dx), s = Math.sign(dx) || 1;
+  if (o.lage === Lage.Angriff && o.zeit > 12 && weit < 1500 && k.betaeubt === 0) return k.lage === Lage.Schild ? leer : { x: s * 100, y: 0, tasten: k.letzteTasten & Taste.Angriff ? 0 : Taste.Angriff };
+  return { x: 0, y: 0, tasten: weit < 3200 && (k.lage === Lage.Schild || k.schild > 2500) ? Taste.Schild : 0 };
+};
+/** Rollt ständig am Gegner vorbei und schlägt danach. */
+export const roller: Masche = (z) => {
+  const k = z.kaempfer[0]!, o = z.kaempfer[1]!;
+  if (k.lage === Lage.Schild) return { x: o.x > k.x ? 100 : -100, y: 0, tasten: Taste.Schild };
+  if (k.muedeZeit > 60 && Math.abs(o.x - k.x) < 1700) return seitschlag(z, null as never);
+  return k.boden >= 0 && Math.abs(o.x - k.x) < 2400 && k.lage !== Lage.Angriff && k.lage !== Lage.Rolle ? { x: 0, y: 0, tasten: Taste.Schild } : seitschlag(z, null as never);
+};
+
 /** Mit menschlicher Reaktionszeit: Den Gegner sieht er erst nach `spaet` Schritten, sich selbst sofort. */
 export function traege(m: Masche, spaet = 11): Masche {
   const frueher: Zustand['kaempfer'] = [];

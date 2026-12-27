@@ -9,10 +9,11 @@ export const SCHRITTE_PRO_SEKUNDE = 60;
  */
 export const SPIELTEMPO = 80;
 
-import { TILDA_ANGRIFFE, type Angriff } from './angriffe';
+import { TILDA_ANGRIFFE, TILDA_WUERFE, type Angriff, type Wurf } from './angriffe';
 
 export interface FigurWerte {
   angriffe: readonly Angriff[];
+  wuerfe: readonly Wurf[];
   gewicht: number;
   /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
   rauswurfAb: number;
@@ -38,6 +39,7 @@ export interface FigurWerte {
 export const FIGUREN = {
   tilda: {
     angriffe: TILDA_ANGRIFFE,
+    wuerfe: TILDA_WUERFE,
     gewicht: 85,
     rauswurfAb: 120,
     lauftempo: 120,
@@ -101,6 +103,11 @@ export const KANTE = {
   /** Wer die Richtung vom Flug her weiter hält, zieht sich erst nach dieser Zeit hoch. */
   gehaltenAb: 22,
   hoechstens: 360,
+  /** Schutz beim Hochziehen. Jeder weitere Griff ohne Landung kostet davon. */
+  ziehSchutz: 32,
+  ziehSchutzWeniger: 12,
+  /** So oft greift man zu, ohne zwischendurch zu landen oder getroffen zu werden. */
+  griffeHoechstens: 6,
   ziehDauer: 34,
   /** Nach dem Hochziehen steht man so weit auf der Fläche. */
   standInnen: 420,
@@ -143,4 +150,65 @@ export const KAMPF = {
   schutzAnKante: 24,
   /** Zwei Figuren schieben sich auseinander, wenn sie sich so nah kommen. */
   abstand: 820,
+};
+
+/** Schildkraft in Hundertstel Punkten: 5000 sind 50 Punkte. */
+export const SCHILD = {
+  voll: 5000,
+  /** Verlust je Einzelbild beim Halten: Nach gut fünf Sekunden bricht er von allein. */
+  schwund: 15,
+  erholung: 8,
+  /** Kraftverlust je Prozent Schaden. */
+  jeSchaden: 119,
+  nachBruch: 3750,
+  senken: 11,
+  /** Wer so kurz nach dem Loslassen getroffen wird, blockt perfekt. */
+  perfekt: 5,
+  /** So lange steht der Angreifer nach einem perfekten Block zusätzlich still. */
+  perfektStarre: 9,
+  /** Wie lange ein Block bindet, in Prozent: Schlag am Boden, Wuchtschlag, Luftangriff. */
+  bindet: [100, 72, 33],
+  benommen: 190,
+  /** Wer die Richtung schon vorher hielt, weicht erst nach dieser Zeit aus. */
+  gehaltenAb: 10,
+};
+
+/** Ausweichen. `von` und `bis` begrenzen die unverwundbare Zeit. */
+export const AUSWEICHEN = {
+  stelle: { dauer: 26, von: 3, bis: 16 },
+  rolle: { dauer: 31, von: 4, bis: 17 },
+  luft: { dauer: 44, von: 3, bis: 27 },
+  /** In der Luft mit Richtung: weiter, aber danach länger offen. */
+  luftGezielt: { dauer: 60, von: 3, bis: 22 },
+  /** Die Rolle bewegt sich nur in diesen Einzelbildern. */
+  rollVon: 3,
+  rollBis: 23,
+  rollTempo: 158,
+  luftTempo: 205,
+  landung: 11,
+  /** Jede Wiederholung dauert länger und schützt später. Nach dieser Pause ist man wieder frisch. */
+  muedeDauer: 60,
+  muedeHoechstens: 5,
+};
+
+export const GRIFF = {
+  anlauf: 6,
+  aktiv: 2,
+  dauer: 34,
+  /** Aus dem Schild heraus dauert der Griff länger. */
+  ausSchild: 4,
+  /** Reichweite: hinten, vorn, unten, oben. */
+  kasten: [0, 1180, 400, 1500],
+  abstand: 720,
+  /** So lange hält man fest: Grund, dazu je Prozent Schaden in Hundertsteln. */
+  haltenGrund: 62,
+  haltenJeProzent: 45,
+  haltenHoechstens: 130,
+  /** So viel Haltezeit kostet jeder Druck des Festgehaltenen. */
+  strampeln: 5,
+  mindestens: 7,
+  stossSchaden: 1,
+  stossPause: 15,
+  /** Nach Wurf oder Losreißen kann man so lange nicht wieder gepackt werden. */
+  sperre: 70,
 };

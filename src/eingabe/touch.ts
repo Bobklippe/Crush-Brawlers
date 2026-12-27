@@ -37,7 +37,7 @@ export class TouchGamepad {
     const lege = (name: Knopfname, bit: number, dx: number, dy: number): Knopf => {
       const el = document.createElement('div');
       el.className = `knopf ${name}`;
-      el.innerHTML = `<svg viewBox="0 0 24 24">${ZEICHEN[name]}</svg><span>${text(name)}</span>`;
+      el.innerHTML = `<svg viewBox="0 0 24 24">${ZEICHEN[name]}</svg><span data-text="${name}">${text(name)}</span>`;
       this.feld.append(el);
       return { name, bit, el, x: 0, y: 0, dx, dy };
     };

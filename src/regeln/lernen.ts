@@ -9,7 +9,7 @@
  * Nur ganze Zahlen und kein echter Zufall: Gleiche Runden ergeben immer das gleiche Gedächtnis.
  */
 import { Schlag } from './angriffe';
-import type { Ereignis, Kaempfer, Zustand } from './spiel';
+import { Lage, type Ereignis, type Kaempfer, type Zustand } from './spiel';
 
 /** Maschen des Gegners, zugleich die Lagen, in denen sie drohen. */
 export const Masche = {
@@ -19,13 +19,19 @@ export const Masche = {
   AmBoden: 1,
   /** Er springt mich an. */
   AusDerLuft: 2,
+  /** Er hält ständig den Schild. */
+  Schild: 3,
+  /** Er greift und wirft. */
+  Griff: 4,
 } as const;
 
-/** Antworten je Masche. Schild und Ausweichen kommen mit Schritt 3 hier dazu. */
+/** Antworten je Masche, die Zahl ist der Platz in der jeweiligen Liste. */
 export const Antwort = {
-  Weglenken: 0, Wegspringen: 1, Tritt: 2, Schnellfall: 3,
-  Zurueckweichen: 0, Ueberspringen: 1, Zuvorkommen: 2, Fussfeger: 3,
-  Abfangen: 0, Ausweichen: 1, Unterlaufen: 2, Entgegenspringen: 3,
+  Weglenken: 0, Wegspringen: 1, Tritt: 2, Schnellfall: 3, LuftAusweichen: 4,
+  Zurueckweichen: 0, Ueberspringen: 1, Zuvorkommen: 2, Fussfeger: 3, Blocken: 4, Rollen: 5,
+  Abfangen: 0, Ausweichen: 1, Unterlaufen: 2, Entgegenspringen: 3, Abschirmen: 4,
+  Packen: 0, Abwarten: 1,
+  Draufhauen: 0, Weghuepfen: 1, Wegducken: 2,
 } as const;
 
 export interface LernWerte {
@@ -63,13 +69,15 @@ export interface Gedaechtnis {
   seite: number;
   /** In dieser Lage hat er sich schon entschieden, nichts Besonderes zu tun. */
   entschieden: number;
+  /** 1, wenn er im Schritt davor am Boden stand. */
+  stand: number;
 }
 
 /** Für jede Runde ein frisches. */
 export function neuesGedaechtnis(stufe: Lernstufe = 'mittel'): Gedaechtnis {
   return {
-    stufe, vertraut: [0, 0, 0], erfolg: [[60, 55, 45, 40], [55, 45, 50, 45], [55, 45, 45, 40]],
-    letzte: -1, masche: -1, antwort: -1, seit: 0, vorbei: 0, seite: 1, entschieden: -1,
+    stufe, vertraut: [0, 0, 0, 0, 0], erfolg: [[60, 55, 45, 40, 50], [50, 45, 50, 45, 55, 40], [55, 45, 45, 40, 50], [65, 40], [55, 45, 50]],
+    letzte: -1, masche: -1, antwort: -1, seit: 0, vorbei: 0, seite: 1, entschieden: -1, stand: 1,
   };
 }
 
@@ -81,7 +89,8 @@ export function wurf(a: number, b: number, n: number): number {
   return ((h ^ (h >>> 15)) >>> 0) % n;
 }
 
-function mascheVon(angriff: number): number {
+function mascheVon(angriff: number, beideUnten: boolean): number {
+  if (beideUnten) return Masche.AmBoden;
   if (angriff === Schlag.Hoch || angriff === Schlag.LuftHoch || angriff === Schlag.WuchtHoch) return Masche.VonUnten;
   return angriff >= Schlag.LuftNeutral && angriff <= Schlag.LuftTief ? Masche.AusDerLuft : Masche.AmBoden;
 }
@@ -90,11 +99,13 @@ function mascheVon(angriff: number): number {
 function drohend(g: Gedaechtnis, ich: Kaempfer, er: Kaempfer): number {
   const weit = Math.abs(er.x - ich.x), hoch = ich.y - er.y;
   if (er.leben <= 0 || er.schutz > 60) return -1;
+  const beideUnten = ich.boden >= 0 && er.boden >= 0 && Math.abs(hoch) < 900;
+  if (beideUnten && (er.lage === Lage.Schild || er.lage === Lage.Senken) && weit < 2200) return Masche.Schild;
   // Knapp über dem Boden drohen Schläge nach vorn und nach oben: Es zählt, was er öfter erlebt hat
   if (ich.boden < 0 && er.boden >= 0 && hoch > -900 && weit < 2700 && (hoch <= 500 || (hoch < 1900 && g.vertraut[Masche.AmBoden]! > g.vertraut[Masche.VonUnten]!))) return Masche.AmBoden;
   if (ich.boden < 0 && hoch > 500 && weit < 2400) return Masche.VonUnten;
   if (er.boden < 0 && hoch < 400 && weit < 3400) return Masche.AusDerLuft;
-  if (ich.boden >= 0 && er.boden >= 0 && Math.abs(hoch) < 900 && weit < 2700) return Masche.AmBoden;
+  if (beideUnten && weit < 2700) return g.vertraut[Masche.Griff]! > g.vertraut[Masche.AmBoden]! ? Masche.Griff : Masche.AmBoden;
   return -1;
 }
 
@@ -111,12 +122,18 @@ export function beobachte(g: Gedaechtnis, z: Zustand, ereignisse: readonly Ereig
   const ende = () => { g.masche = g.antwort = -1; };
 
   for (const e of ereignisse) {
-    if (e.art !== 'treffer') continue;
-    if (e.wer !== wer) {
+    // Mein Schlag blieb am Schild hängen, oder ich habe seinen abgefangen
+    const abgeprallt = e.art === 'block' && e.wer !== wer;
+    if (e.art === 'block' && !abgeprallt && g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, 8);
+    // Würfe zählen schon beim Packen
+    if (!abgeprallt && e.art !== 'treffer' && e.art !== 'gepackt') continue;
+    if (e.art === 'treffer' && e.wer === wer && e.angriff >= Schlag.WurfVorn) continue;
+    if (!abgeprallt && e.wer !== wer) {
       if (g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, 20);
       continue;
     }
-    const m = mascheVon(e.angriff);
+    const m = abgeprallt ? Masche.Schild : e.art === 'gepackt' ? Masche.Griff : e.art === 'treffer' ? mascheVon(e.angriff, g.stand > 0 && er.boden >= 0) : -1;
+    if (m < 0) continue;
     if (g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, -30);
     ende();
     g.entschieden = -1;
@@ -125,6 +142,7 @@ export function beobachte(g: Gedaechtnis, z: Zustand, ereignisse: readonly Ereig
     g.letzte = m;
   }
 
+  g.stand = ich.boden >= 0 ? 1 : 0;
   const droht = ich.leben > 0 ? drohend(g, ich, er) : -1;
   if (g.masche >= 0) {
     g.seit++;

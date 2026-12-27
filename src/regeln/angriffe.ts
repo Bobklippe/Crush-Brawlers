@@ -3,6 +3,7 @@ export const Schlag = {
   Leicht: 0, Nachschlag: 1, Seite: 2, Hoch: 3, Tief: 4, Lauf: 5,
   LuftNeutral: 6, LuftVorn: 7, LuftHinten: 8, LuftHoch: 9, LuftTief: 10,
   WuchtSeite: 11, WuchtHoch: 12, WuchtTief: 13,
+  WurfVorn: 14, WurfZurueck: 15, WurfHoch: 16, WurfTief: 17,
 } as const;
 
 export interface Angriff {
@@ -42,4 +43,23 @@ export const TILDA_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 13, aktiv: 4, ende: 24, schaden: 13, kasten: [-100, 1900, 250, 1950], stoss: [77, 64], basis: 190, wachs: 345, wucht: true, schub: 70 },
   { anlauf: 13, aktiv: 6, ende: 25, schaden: 12, kasten: [-900, 1100, 900, 3050], stoss: [8, 100], basis: 200, wachs: 385, wucht: true },
   { anlauf: 11, aktiv: 5, ende: 24, schaden: 11, kasten: [-1650, 1650, 0, 750], stoss: [80, 60], basis: 190, wachs: 310, wucht: true, beidseitig: true },
+];
+
+export interface Wurf {
+  /** Einzelbilder bis zum Loslassen, danach bis man wieder frei ist. */
+  anlauf: number;
+  ende: number;
+  schaden: number;
+  stoss: readonly [number, number];
+  basis: number;
+  wachs: number;
+  /** Bahn des Geworfenen bis zum Loslassen: Mitte und Ende, nach vorn und nach oben. */
+  bahn: readonly [number, number, number, number];
+}
+/** Vorn, zurück, hoch, tief: in der Reihenfolge der Nummern ab WurfVorn. */
+export const TILDA_WUERFE: readonly Wurf[] = [
+  { anlauf: 13, ende: 16, schaden: 8, stoss: [86, 50], basis: 250, wachs: 105, bahn: [250, 250, 950, 350] },
+  { anlauf: 16, ende: 17, schaden: 9, stoss: [-84, 54], basis: 250, wachs: 125, bahn: [100, 1500, -950, 500] },
+  { anlauf: 14, ende: 18, schaden: 7, stoss: [6, 100], basis: 260, wachs: 110, bahn: [500, 0, 250, 1150] },
+  { anlauf: 17, ende: 16, schaden: 6, stoss: [38, 92], basis: 215, wachs: 60, bahn: [500, 1500, 800, 0] },
 ];

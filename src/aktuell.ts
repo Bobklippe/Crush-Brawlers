@@ -1,4 +1,4 @@
-import { text } from './texte';
+import { beschrifte, text } from './texte';
 
 /** Als App installierbar machen und immer die neueste Fassung zeigen. */
 const teile = (html: string) => (html.match(/assets\/[\w.-]+\.(?:js|css)/g) ?? []).sort().join();
@@ -66,7 +66,7 @@ export function installierKnopf(ort: HTMLElement): void {
     const k = document.createElement('button');
     k.type = 'button';
     k.className = 'app';
-    k.textContent = text('installieren');
+    beschrifte(k, 'installieren');
     k.addEventListener('click', () => beiKlick(k));
     ort.append(k);
   };

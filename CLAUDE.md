@@ -2,7 +2,8 @@
 
 Eigenes Plattform-Kampfspiel im Browser für Handy und PC. Was gebaut wird und in welcher
 Reihenfolge, steht in `BAUPLAN.md` (nur lokal vorhanden). Immer nur den beauftragten Schritt umsetzen.
-Texte im Spiel, Kommentare und Commits sind deutsch.
+Kommentare und Commits sind deutsch. Texte im Spiel gibt es immer auf Deutsch und Englisch, die Sprache wählt man
+nur in den Einstellungen, Deutsch ist voreingestellt.
 
 ## Look – das Wichtigste
 

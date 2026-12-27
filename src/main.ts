@@ -18,7 +18,6 @@ import { text } from './texte';
 const SCHRITT = 1 / SCHRITTE_PRO_SEKUNDE;
 const spielfeld = document.querySelector<HTMLElement>('#spiel')!;
 const flaeche = document.querySelector<HTMLCanvasElement>('#bild')!;
-document.title = text('titel');
 
 let welt: Welt | null = null;
 const oberflaeche = new Oberflaeche(spielfeld, () => welt?.neueStufe(), starte, zumTitel);
@@ -96,9 +95,9 @@ function rechne(e: readonly Eingabe[]): void {
   for (const x of ereignisse) {
     if (x.art === 'kampf') oberflaeche.rufe(text('los'));
     if (x.art === 'vorbei') oberflaeche.rufe(text('vorbei'), true);
-    if (x.art !== 'treffer') continue;
+    if (x.art !== 'treffer' && x.art !== 'griffstoss') continue;
     ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
-    if (entscheidend(x)) {
+    if (x.art === 'treffer' && entscheidend(x)) {
       zeitlupe = 0.95;
       welt?.finale(x.x, x.y);
     }
@@ -130,8 +129,8 @@ function zeigeStand(): void {
     const sek = Math.round((jetzt.schritt - jetzt.phaseZeit - KAMPF.bereitDauer) / SCHRITTE_PRO_SEKUNDE / (SPIELTEMPO / 100));
     const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
     oberflaeche.geschafft(satz, s, [
-      [text('dauer'), `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`],
-      ...namen.map((n, i) => [`${text('ausgeteilt')}, ${text(n)}`, `${ausgeteilt[i]}%`] as const),
+      [['dauer'], `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`],
+      ...namen.map((n, i) => [['ausgeteilt', n], `${ausgeteilt[i]}%`] as const),
     ], modus);
     touch.zeige(false);
   }

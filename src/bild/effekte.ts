@@ -12,7 +12,7 @@ interface Teilchen {
   r: number; g: number; b: number; a: number; form: number; zug: number; schwer: number; streck: number; glut: number;
 }
 
-const mischung = { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, transparent: true, depthWrite: false } as const;
+export const mischung = { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, transparent: true, depthWrite: false } as const;
 
 /** Alle kurzlebigen Teilchen in einem einzigen Zeichenaufruf. */
 export class Teilchensystem {
@@ -135,6 +135,15 @@ export class Teilchensystem {
       const w = Math.atan2(ry, rx) + (Math.random() - 0.5) * 1.1, v = 6 + Math.random() * 22;
       this.neu({ x, y, z: 0.4, vx: Math.cos(w) * v, vy: Math.sin(w) * v, form: Form.Funke, zug: 2, schwer: 5, streck: 6, g0: 0.17, g1: 0.03, dauer: 0.5 + Math.random() * 0.6, glut: 1 }, i % 3 ? farbe : weiss, 1);
     }
+  }
+
+  /** Der Schild zerspringt in glühende Schindeln. */
+  scherben(x: number, y: number, farbe: Color): void {
+    for (let i = 0; i < 34; i++) {
+      const a = (i / 34) * 6.283 + Math.random() * 0.3, v = 4 + Math.random() * 7;
+      this.neu({ x: x + Math.cos(a) * 0.8, y: y + Math.sin(a) * 0.9, z: 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2, vz: (Math.random() - 0.5) * 4, form: Form.Funke, zug: 2.4, schwer: 13, streck: 2.2, g0: 0.20, g1: 0.06, dauer: 0.55 + Math.random() * 0.5, glut: 1 }, farbe, 1);
+    }
+    this.neu({ x, y, z: 0.4, form: Form.Ring, dreh: 0, g0: 1.2, g1: 6, dauer: 0.42, glut: 0.9 }, farbe, 0.9);
   }
 
   funken(x: number, y: number, menge: number, farbe: Color, v = 5): void {

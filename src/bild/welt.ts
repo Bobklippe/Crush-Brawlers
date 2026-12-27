@@ -18,6 +18,8 @@ import { TildaBild } from './tilda';
 const STUFEN: Stufe[] = ['niedrig', 'mittel', 'hoch'];
 
 /** Hält alles zusammen, was man sieht. Bekommt nur fertige Zustände aus den Regeln. */
+const PERFEKT = new Color(4.6, 3.4, 1.5);
+
 export class Welt {
   stufe: Stufe;
   readonly kamera = new PerspectiveCamera(30, 16 / 9, 0.5, 400);
@@ -187,6 +189,21 @@ export class Welt {
         if (e.raus) this.dunkel = einstellungen.ruhig ? 0.25 : 0.8;
         if (kraft > 0.36) this.druckwelle(x, y, 0.012 + kraft * 0.03);
         if (kraft > 0.5) this.arena.aufscheuchen(x, y);
+      }
+      if (e.art === 'block') {
+        const x = e.x / 1000, y = e.y / 1000, r = einstellungen.ruhig;
+        this.teilchen.einschlag(x, y, e.perfekt ? 0.42 : 0.10 + e.schaden * 0.012, (k.x - (z.kaempfer[e.von]?.x ?? 0)) * -1, 260, e.perfekt ? PERFEKT : f.farbe, r);
+        this.ruck = Math.max(this.ruck, r ? 0 : 0.03 + e.schaden * 0.004);
+        if (e.perfekt) this.druckwelle(x, y, 0.02);
+      }
+      if (e.art === 'schildbruch') {
+        this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.28);
+        this.druckwelle(k.x / 1000, k.y / 1000 + 0.95, 0.03);
+      }
+      if (e.art === 'griffstoss') {
+        this.figuren[e.von]?.stosse();
+        this.teilchen.einschlag(k.x / 1000, k.y / 1000 + 0.95, 0.04, k.blick * -100, 60, this.figuren[e.von]?.farbe ?? f.farbe, einstellungen.ruhig);
+        this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.025);
       }
       if (e.art === 'landung' && e.hart) {
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.13);
