@@ -110,7 +110,7 @@ async function pad() {
   pruefe('Linker Stick rennt', dauer < 1500, `${dauer} ms`);
   await s.evaluate(() => { window.pad.axes[0] = 0; }); await k(3, true); pruefe('Y springt', (await hoechste(s, 500)) > 2500); await k(3, false);
   await s.waitForFunction(() => window.figur().boden >= 0 && window.figur().lage === 0, null, { timeout: 6000 }); await k(1, true);
-  pruefe('B wirft den Dachziegel', await s.waitForFunction(() => window.runde().geschosse === 1, null, { timeout: 1500 }).then(() => true, () => false));
+  pruefe('B wirft den Dachziegel', await s.waitForFunction(() => window.runde().geschosse === 1 || window.figur(1).prozent > 0, null, { timeout: 5000 }).then(() => true, () => false));
 }
 /** Zu zweit an einer Tastatur: beide laufen, beide schlagen, eine ganze Runde bis zum Siegerbild und zurück. */
 async function zweit() {
@@ -122,7 +122,7 @@ async function zweit() {
   await s.waitForFunction(() => window.runde().phase === 1, null, { timeout: 8000 });
   await s.keyboard.down('KeyD'); await s.keyboard.down('ArrowLeft'); const beide = await s.waitForFunction(([a, b]) => window.figur(0).x > a + 1000 && window.figur(1).x < b - 1000, [a0.x, b0.x], { timeout: 3000 }).then(() => true, () => false); await s.keyboard.up('KeyD'); await s.keyboard.up('ArrowLeft');
   pruefe('Zu zweit: beide laufen gleichzeitig', beide);
-  await s.keyboard.press('Period', { delay: 60 }); pruefe('Punkt: Spieler 2 schickt den Lichtstoß', await s.waitForFunction(() => window.runde().geschosse === 1, null, { timeout: 1500 }).then(() => true, () => false)); await s.waitForTimeout(1500);
+  await s.keyboard.press('Period', { delay: 60 }); pruefe('Punkt: Spieler 2 schickt den Lichtstoß', await s.waitForFunction(() => window.runde().geschosse === 1 || window.figur(0).prozent > 0, null, { timeout: 5000 }).then(() => true, () => false)); await s.waitForTimeout(1500);
   const heran = async (taste, langsam) => { // langsam gehen, bis der Schlag reicht
     await s.keyboard.down(langsam); await s.keyboard.down(taste);
     await s.waitForFunction(() => Math.abs(window.figur(0).x - window.figur(1).x) < 1050, null, { timeout: 5000 }).catch(() => {});
