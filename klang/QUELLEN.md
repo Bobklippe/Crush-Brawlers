@@ -1,0 +1,16 @@
+# Herkunft der Aufnahmen
+
+Die Musik ist eine eigene Komposition, die Geräusche sind eigene Mischungen. Gespielt und gemischt wird mit freien Aufnahmen.
+Alle stehen laut ihren Anbietern unter CC0 1.0 (gemeinfrei): auch gewerblich nutzbar, Namensnennung nicht nötig. `klang/hole.py` lädt sie.
+
+| Kurzname | Inhalt | Urheber | Bezogen von |
+| --- | --- | --- | --- |
+| orchester | VSCO 2 Community Edition | Versilian Studios | github.com/sgossner/VSCO-2-CE |
+| schlagzeug | Big Rusty Drums | Karoryfer Samples | github.com/sfzinstruments/karoryfer.big-rusty-drums |
+| gitarre | Black And Green Guitars | Karoryfer Samples | github.com/sfzinstruments/karoryfer.black-and-green-guitars |
+| bass | Growlybass | Karoryfer Samples | github.com/sfzinstruments/karoryfer.growlybass |
+| kenney | Impact Sounds | Kenney (kenney.nl) | github.com/mge372585-png/kenney-audio-packs |
+| stoff | RPG Audio | Kenney (kenney.nl) | github.com/pigdevstudio/assets |
+| weltraum | Sci-Fi Sounds | Kenney (kenney.nl) | github.com/ignition-bench/sound-library |
+| sammlung | 100 CC0 SFX und weitere Pakete | rubberduck (OpenGameArt) | github.com/wandeber/sukuna-sounds |
+| wisch | SFX Kit, berechnete Luftzüge und Schläge | RBYHNDRDS | github.com/RBYHNDRDS/sfx-kit |

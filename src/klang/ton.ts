@@ -3,7 +3,12 @@ import { MARKEN, VORLAUF, type Klang } from './marken';
 
 export type Stueck = 'titel' | 'kampf';
 /** Länge der Schleifen in Sekunden, passend zu Tempo und Takten in `klang/musik.py`. */
-const LAENGE = { titel: (16 * 4 * 60) / 86, kampf: (32 * 4 * 60) / 144 } as const;
+const LAENGE = { titel: (16 * 4 * 60) / 75, kampf: (32 * 4 * 60) / 150 } as const;
+const SCHLAG = 60 / 150;
+/** Die Kampfmusik besteht aus Schichten. Takt und Grund laufen immer, die anderen kommen zwischen `von` und `bis` dazu. */
+const SCHICHTEN = [{ n: 'takt', von: -1, bis: 0 }, { n: 'grund', von: -1, bis: 0 }, { n: 'streicher', von: 0.1, bis: 0.35 }, { n: 'gitarre', von: 0.38, bis: 0.62 }, { n: 'wild', von: 0.68, bis: 0.92 }] as const;
+/** Schläge, die alles außer dem Schlagzeug schweigt, solange die Belohnungsmelodie spielt. */
+const JUBEL = 8;
 /** So viel spielt jedes Stück vor und nach der Schleife weiter. */
 const UEBERHANG = 0.15;
 const STIMMEN = 26;
@@ -21,10 +26,13 @@ class Ton {
   private musik!: GainNode;
   private leiser!: GainNode;
   private dumpf!: BiquadFilterNode;
-  private hitzeRegler!: GainNode;
+  /** Lautstärke je Schicht, davor `harmonie` für alles, was Töne hat. */
+  private readonly schichten: GainNode[] = [];
+  private harmonie!: GainNode;
+  private jubelBis = 0;
   private geraeusche: Aufnahme | null = null;
   private readonly stuecke = new Map<string, Aufnahme>();
-  private laeuft: { was: Stueck; laut: GainNode; quellen: AudioBufferSourceNode[] } | null = null;
+  private laeuft: { was: Stueck; laut: GainNode; quellen: AudioBufferSourceNode[]; seit: number } | null = null;
   private will: Stueck | null = null;
   private stimmen = 0;
   private hitzig = 0;
@@ -55,15 +63,12 @@ class Ton {
       this.dumpf.type = 'lowpass';
       this.dumpf.frequency.value = 20000;
       this.dumpf.connect(this.leiser).connect(this.musik).connect(presse);
-      this.hitzeRegler = ctx.createGain();
-      this.hitzeRegler.gain.value = 0;
-      this.hitzeRegler.connect(this.dumpf);
       this.regle();
       this.geraeusche = await this.hole('effekte');
-      for (const n of ['titel', 'kampf', 'hitze']) {
-        this.stuecke.set(n, await this.hole(n));
-        this.beginne();
-      }
+      this.stuecke.set('titel', await this.hole('titel'));
+      this.beginne();
+      for (const n of [...SCHICHTEN.map((s) => s.n), 'belohnung']) this.stuecke.set(n, await this.hole(n));
+      this.beginne();
     } catch (e) {
       console.warn('Ton nicht verfügbar', e);
     }
@@ -130,7 +135,7 @@ class Ton {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || (this.laeuft?.was ?? null) === this.will) return;
     const was = this.will;
-    if (was && (!this.stuecke.has(was) || (was === 'kampf' && !this.stuecke.has('hitze')))) return;
+    if (was && !(was === 'titel' ? this.stuecke.has('titel') : SCHICHTEN.every((s) => this.stuecke.has(s.n)))) return;
     const t = ctx.currentTime, alt = this.laeuft;
     if (alt) {
       alt.laut.gain.setTargetAtTime(0, t, 0.25);
@@ -142,25 +147,53 @@ class Ton {
     laut.gain.setValueAtTime(0, t);
     laut.gain.linearRampToValueAtTime(1, t + (was === 'titel' ? 1.6 : 0.08));
     laut.connect(this.dumpf);
-    const quellen = (was === 'kampf' ? ['kampf', 'hitze'] : [was]).map((n) => {
+    this.schichten.length = 0;
+    this.jubelBis = 0;
+    this.harmonie = ctx.createGain();
+    this.harmonie.connect(laut);
+    const seit = t + 0.05;
+    const quellen = (was === 'kampf' ? SCHICHTEN.map((s) => s.n) : [was]).map((n, i) => {
       const s = this.stuecke.get(n)!, q = ctx.createBufferSource();
       q.buffer = s.puffer;
       q.loop = true;
       q.loopStart = s.ab + UEBERHANG;
       q.loopEnd = q.loopStart + LAENGE[was];
-      q.connect(n === 'hitze' ? this.hitzeRegler : laut);
-      // Beide Spuren beginnen im selben Augenblick, sonst laufen sie auseinander
-      q.start(t + 0.05, q.loopStart);
+      const regler = ctx.createGain();
+      if (was === 'kampf') { regler.gain.value = this.anteil(i); this.schichten.push(regler); }
+      q.connect(regler).connect(n === 'takt' ? laut : this.harmonie);
+      // Alle Spuren beginnen im selben Augenblick, sonst laufen sie auseinander
+      q.start(seit, q.loopStart);
       return q;
     });
-    this.laeuft = { was, laut, quellen };
+    this.laeuft = { was, laut, quellen, seit };
   }
 
-  /** 0 bis 1: Wie eng es im Kampf gerade ist. Blendet Trommeln und Bläser dazu. */
+  /** Wie laut Schicht `i` beim jetzigen Stand ist, 0 bis 1. */
+  private anteil(i: number): number {
+    const s = SCHICHTEN[i]!, x = Math.max(0, Math.min(1, (this.hitzig - s.von) / (s.bis - s.von)));
+    return x * x * (3 - 2 * x);
+  }
+
+  /** 0 bis 1: Wie eng es im Kampf gerade ist. Je höher, desto mehr Instrumente spielen mit. */
   hitze(wert: number): void {
-    if (!this.ctx || wert === this.hitzig) return;
+    if (!this.ctx || Math.abs(wert - this.hitzig) < 0.004) return;
+    const steigt = wert > this.hitzig;
     this.hitzig = wert;
-    this.hitzeRegler.gain.setTargetAtTime(wert * 0.6, this.ctx.currentTime, wert ? 0.5 : 0.2);
+    this.schichten.forEach((g, i) => g.gain.setTargetAtTime(this.anteil(i), this.ctx!.currentTime, steigt ? 0.35 : 0.8));
+  }
+
+  /** Rauswurf: Auf dem nächsten Schlag setzt alles außer dem Schlagzeug aus, und die Belohnungsmelodie erklingt. */
+  belohne(): void {
+    const ctx = this.ctx, l = this.laeuft, m = this.stuecke.get('belohnung');
+    if (!ctx || !m || l?.was !== 'kampf' || ctx.state !== 'running' || ctx.currentTime < this.jubelBis) return;
+    const wann = l.seit + Math.ceil((ctx.currentTime + 0.12 - l.seit) / SCHLAG) * SCHLAG, ende = wann + JUBEL * SCHLAG;
+    this.jubelBis = ende;
+    const q = ctx.createBufferSource(), g = this.harmonie.gain;
+    q.buffer = m.puffer;
+    q.connect(this.musik);
+    q.start(wann, m.ab);
+    g.setTargetAtTime(0, wann - 0.05, 0.02);
+    g.setTargetAtTime(1, ende - 0.05, 0.06);
   }
 
   /** Zeitlupe oder Pause: Die Musik klingt wie durch eine Wand. */
@@ -183,7 +216,7 @@ class Ton {
 
   /** Nur zum Prüfen. */
   info(): object {
-    return { zustand: this.ctx?.state, geraeusche: !!this.geraeusche, versatz: this.geraeusche && +(this.geraeusche.ab - VORLAUF).toFixed(4), stuecke: [...this.stuecke.keys()], musik: this.laeuft?.was ?? null, hitze: this.hitzig, gedaempft: this.gedaempft, stimmen: this.stimmen };
+    return { zustand: this.ctx?.state, geraeusche: !!this.geraeusche, versatz: this.geraeusche && +(this.geraeusche.ab - VORLAUF).toFixed(4), stuecke: [...this.stuecke.keys()], musik: this.laeuft?.was ?? null, hitze: this.hitzig, schichten: this.schichten.map((g) => +g.gain.value.toFixed(2)), jubel: !!this.ctx && this.ctx.currentTime < this.jubelBis, gedaempft: this.gedaempft, stimmen: this.stimmen };
   }
 }
 
