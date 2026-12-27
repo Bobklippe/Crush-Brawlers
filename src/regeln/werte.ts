@@ -156,7 +156,6 @@ export const WIND = {
   boden: 20,
   schild: 8,
   luft: 46,
-  geschoss: 60,
 } as const;
 
 export const KAMPF = {

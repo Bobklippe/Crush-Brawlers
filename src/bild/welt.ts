@@ -178,6 +178,7 @@ export class Welt {
   /** Neue Runde mit so vielen Figuren. */
   starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[]): void {
     this.besetze(wahl, farben);
+    this.boe = gemeinsam.uNass.value = 0;
     this.gestartet = true;
     this.aktiv = anzahl;
     this.nahZeit = 0;
@@ -331,6 +332,8 @@ export class Welt {
     const s = Math.abs(this.boe) < 0.004 ? 0 : this.boe;
     gemeinsam.uBoe.value = s;
     gemeinsam.uWind.value = (0.34 + 0.13 * Math.sin(this.zeit * 0.43) + 0.07 * Math.sin(this.zeit * 1.1)) * (1 - Math.abs(s)) + s * 1.25;
+    const n = gemeinsam.uNass;
+    n.value = Math.abs(s) > 0.3 ? Math.min(1, n.value + t * 0.75) : n.value < 0.01 ? 0 : n.value * Math.exp(-t / 11);
     gemeinsam.uWeg.value += t * (1.78 * (1 - Math.abs(s)) + s * 15);
     this.sturm.visible = Math.abs(s) > 0.16;
     this.himmel.schritt(t, einstellungen.ruhig);

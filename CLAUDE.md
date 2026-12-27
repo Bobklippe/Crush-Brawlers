@@ -58,6 +58,10 @@ nur in den Einstellungen, Englisch ist voreingestellt.
   kurz und hell, schwere dumpf und lang, auch auf Handylautsprechern hörbar. Prüfen mit `node werkzeuge/klang.mjs`.
 - Große Effekte mit `node werkzeuge/knall.mjs` Bild für Bild ansehen. Feuer lodert hinter den Kämpfern, damit man sie immer erkennt.
 
+- Sturmböen: Regeln in `src/regeln/spiel.ts` (`WIND` in `werte.ts`), Bild mit `node werkzeuge/wind.mjs` prüfen. Der Boden wird dabei nass (`uNass`).
+- Mienen, Blick zum Gegner, Ausholen und Nachschwingen legt `src/bild/ausdruck.ts` über jede Bewegung. Jede neue Figur braucht dafür die
+  Knochen `braue`, `lid`, `mund` und einen Eintrag `mund` in `src/bild/figur.ts`. Prüfen mit `node werkzeuge/bewegung.mjs`.
+
 ## Anleitung im Spiel
 
 - Jede Figur bekommt in `src/anleitung.ts` alle Angriffe und Kombos, auf Deutsch und Englisch.

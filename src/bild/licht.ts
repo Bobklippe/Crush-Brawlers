@@ -14,6 +14,8 @@ export const gemeinsam = {
   uWind: { value: 0.35 },
   /** Sturmböe von -1 (nach links) bis 1 (nach rechts). */
   uBoe: { value: 0 },
+  /** Nässe nach dem Regen, 0 bis 1. Trocknet langsam. */
+  uNass: { value: 0 },
   /** Weg, den der Wind schon zurückgelegt hat, in Metern. */
   uWeg: { value: 0 },
   uSonne: { value: SONNE },

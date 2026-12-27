@@ -61,7 +61,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp sampler2DShadow;
 varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
-uniform float uZeit, uBlitz, uBoe; uniform vec3 uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
+uniform float uZeit, uBlitz, uBoe, uNass; uniform vec3 uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
 uniform sampler2D uPinsel;
 uniform float uTreffer;
 #ifndef ART_STADT
@@ -193,11 +193,43 @@ void main() {
     c = mix(c, c * vec3(0.58, 0.55, 0.80), hinten * (mat > 0.75 ? 0.0 : 1.0));
   #endif
 
+  #if defined(ART_LAUB)
+    // Wachsglanz auf den Blättern, nach dem Regen funkeln sie
+    c += uSonnenfarbe * pow(max(dot(N, normalize(uSonne + V)), 0.0), mix(18.0, 46.0, uNass)) * (0.10 + 0.55 * uNass) * licht * ao;
+  #endif
+  #ifdef ART_FEST
+    // Geöltes Holz schimmert im Gegenlicht. Im Regen wird es dunkel und spiegelt den Himmel, zuerst in den Pfützen.
+    if (N.y > 0.6 && vWelt.z > -4.0 && mat < 0.25) {
+      float nass = 0.0;
+      vec2 kraus = vec2(0.0);
+      if (uNass > 0.01) {
+      float senke = texture2D(uPinsel, vWelt.xz * vec2(0.085, 0.16) + 0.37).r + 0.35 * strich;
+      nass = uNass * smoothstep(0.66 - 0.23 * uNass, 0.74 - 0.21 * uNass, senke);
+      kraus = vec2(texture2D(uPinsel, vWelt.xz * 0.55 + uZeit * vec2(0.05, 0.03)).r, texture2D(uPinsel, vWelt.zx * 0.62 - uZeit * vec2(0.04, 0.06)).r) - 0.5;
+      }
+      vec3 Nn = normalize(N + vec3(kraus.x, 0.0, kraus.y) * mix(strich * 0.5, 0.16 + 0.30 * abs(uBoe), nass));
+      vec3 R = reflect(-V, Nn);
+      float so = max(dot(R, uSonneHimmel), 0.0), fr = 0.08 + 0.62 * pow(1.0 - max(dot(Nn, V), 0.0), 4.0);
+      vec3 himmel = mix(vec3(0.30, 0.16, 0.42), vec3(0.95, 0.42, 0.26), pow(so, 5.0)) + uSonnenfarbe * (pow(so, 40.0) * 0.6 + pow(so, 200.0) * 2.5);
+      himmel *= mix(1.0, 0.35, smoothstep(0.55, 0.0, R.y) * smoothstep(2.0, 0.0, abs(vWelt.x + R.x * 3.0 + 4.2)));
+      c *= 1.0 - uNass * (0.36 + 0.26 * smoothstep(0.0, 0.5, nass));
+      c += himmel * fr * mix(0.10 * (0.5 + strich) + 0.12 * uNass, 0.95, nass) * mix(0.45, 1.0, sch) * ao;
+    }
+  #endif
+  #ifdef ART_FIGUR
+    // Feiner Flaum auf Stoff und Haar: ein samtiger Schein, wo die Fläche wegkippt
+    if (mat < 0.25) c += (basis * 0.75 + 0.02) * mix(uHimmelslicht * 1.6, uSonnenfarbe * 0.75, zurSonne) * pow(rand, 2.2) * 0.55 * ao;
+  #endif
   if (mat > 0.25 && mat < 0.75) {
     vec3 H = normalize(uSonne + V);
     float g = pow(max(dot(N, H), 0.0), 42.0);
     #ifdef ART_FIGUR
       c = c * 0.72 + uSonnenfarbe * g * 0.35;
+      // Metall und Leder spiegeln Himmel, Horizont und Boden als drei weiche Bänder
+      vec3 S = reflect(-V, N);
+      vec3 band = mix(uBodenlicht * 1.6, uDunstWarm * 1.35, smoothstep(-0.35, 0.02, S.y));
+      band = mix(band, uHimmelslicht * 1.5, smoothstep(0.10, 0.55, S.y));
+      c += (basis * 0.8 + 0.12) * band * (0.35 + 0.9 * pow(rand, 1.5)) * ao;
     #else
       c += uSonnenfarbe * g * 0.55;
       c += mix(uDunstWarm, uHimmelslicht, hoch) * pow(rand, 2.5) * 0.35;
