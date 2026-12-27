@@ -44,11 +44,11 @@ export interface LernWerte {
   /** Öfter als so viel Prozent reagiert er nie richtig. */
   hoechstens: number;
 }
-/** Leicht macht ständig dieselben Fehler, schwer hat eine Masche nach ein bis zwei Treffern durchschaut. */
+/** Leicht fällt lange auf dieselbe Masche herein, schwer hat sie nach etwa zwei Treffern durchschaut. */
 export const LERNEN = {
-  leicht: { neu: 3, wieder: 8, vergisst: 8, hoechstens: 30 },
+  leicht: { neu: 9, wieder: 22, vergisst: 7, hoechstens: 58 },
   mittel: { neu: 15, wieder: 35, vergisst: 6, hoechstens: 85 },
-  schwer: { neu: 30, wieder: 50, vergisst: 3, hoechstens: 100 },
+  schwer: { neu: 22, wieder: 42, vergisst: 4, hoechstens: 92 },
 } satisfies Record<string, LernWerte>;
 export type Staerke = keyof typeof LERNEN;
 

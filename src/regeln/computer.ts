@@ -10,8 +10,8 @@ import { GRIFF, KAMPF, SCHILD } from './werte';
 
 /** Wie gut der Gegner spielt. Alle Anteile in Prozent. */
 interface Koennen {
-  /** Entscheidungen gelten 2 hoch `traege` Schritte lang. */
-  traege: number;
+  /** So viele Schritte lang gilt eine Entscheidung. */
+  takt: number;
   /** Wie oft er nur dasteht. */
   untaetig: number;
   lauf: number;
@@ -30,13 +30,13 @@ interface Koennen {
   ausweichen: number;
   /** Wie sicher er zur Arena zurückfindet. */
   rueckkehr: number;
-  /** Lenkt im Flug gegen. */
-  lenkt: boolean;
+  /** Wie oft er im Flug gegenlenkt. */
+  lenkt: number;
 }
 export const KOENNEN: Record<Staerke, Koennen> = {
-  leicht: { traege: 4, untaetig: 24, lauf: 66, angriff: 26, strafe: 22, wucht: 14, schild: 5, konter: 0, griffSchild: 8, griff: 1, ausweichen: 0, rueckkehr: 60, lenkt: false },
-  mittel: { traege: 3, untaetig: 0, lauf: 100, angriff: 42, strafe: 42, wucht: 34, schild: 38, konter: 100, griffSchild: 55, griff: 5, ausweichen: 0, rueckkehr: 100, lenkt: true },
-  schwer: { traege: 2, untaetig: 0, lauf: 100, angriff: 55, strafe: 95, wucht: 24, schild: 80, konter: 100, griffSchild: 85, griff: 8, ausweichen: 75, rueckkehr: 100, lenkt: true },
+  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 34, strafe: 32, wucht: 24, schild: 22, konter: 50, griffSchild: 32, griff: 3, ausweichen: 0, rueckkehr: 80, lenkt: 50 },
+  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 42, strafe: 42, wucht: 34, schild: 38, konter: 100, griffSchild: 55, griff: 5, ausweichen: 0, rueckkehr: 100, lenkt: 100 },
+  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 45, strafe: 58, wucht: 31, schild: 50, konter: 100, griffSchild: 63, griff: 5, ausweichen: 38, rueckkehr: 100, lenkt: 100 },
 };
 
 /** Hinter dem Schild: halten, solange es gefährlich ist, und die Lücke danach nutzen. */
@@ -124,7 +124,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
-  const flink = wurf((z.schritt >> kann.traege) + laune, wer + 40, 100);
+  const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);
   const frisch = (t: number) => (k.letzteTasten & t ? 0 : t);
   const zurMitte = k.x > 0 ? -1 : 1;
 
@@ -140,7 +140,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
 
   if (k.lage === Lage.Haengen) return k.zeit > 14 + (ruhig >> 2) ? { x: 0, y: 100, tasten: 0 } : KEINE_EINGABE;
   // Im Flug zur Mitte lenken, oder weg von dem, der unten schon wartet
-  if (k.lage === Lage.Getroffen) return !kann.lenkt ? KEINE_EINGABE : { x: (g?.masche === Masche.VonUnten && Math.abs(k.x) < 6500 ? g.seite : zurMitte) * 100, y: 0, tasten: 0 };
+  if (k.lage === Lage.Getroffen) return ruhig >= kann.lenkt ? KEINE_EINGABE : { x: (g?.masche === Masche.VonUnten && Math.abs(k.x) < 6500 ? g.seite : zurMitte) * 100, y: 0, tasten: 0 };
 
   // Zurück zur Arena
   const draussen = k.x < haupt.links || k.x > haupt.rechts;

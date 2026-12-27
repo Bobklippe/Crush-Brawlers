@@ -181,7 +181,7 @@ const englisch: Record<TextSchluessel, string> = {
   schild: 'Shield',
   einstellungen: 'Settings',
   sprache: 'Language (Sprache)',
-  schliessen: 'Resume',
+  schliessen: 'Continue',
   vollbild: 'Fullscreen',
   qualitaet: 'Graphics quality',
   auto: 'Automatic',

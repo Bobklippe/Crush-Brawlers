@@ -43,7 +43,8 @@ async function tasten() {
   await s.keyboard.down('KeyA'); pruefe('Schild und A rollt', await lage(19)); await s.keyboard.up('KeyA');
   await lage(15); await s.waitForTimeout(80); await s.keyboard.down('KeyS'); pruefe('Schild und S weicht aus', await lage(18)); await s.keyboard.up('KeyS'); await s.keyboard.up('KeyL');
   await lage(0); await s.keyboard.press('Space', { delay: 150 }); await s.keyboard.down('KeyL'); pruefe('Schild weicht in der Luft aus', await lage(20)); await s.keyboard.up('KeyL'); await lage(0);
-  await s.click('.rad'); pruefe('Englisch ist voreingestellt', (await s.textContent('.menue h2')) === 'Settings');
+  await s.click('.rad'); pruefe('Browser übersetzt das Spiel nicht', await s.evaluate(() => document.documentElement.translate === false && !!document.querySelector('meta[name=google][content=notranslate]')));
+  pruefe('Englisch ist voreingestellt', (await s.textContent('.menue h2')) === 'Settings');
   await s.selectOption('select.sprache', 'de'); pruefe('Deutsch gilt sofort', (await s.textContent('.menue h2')) === 'Einstellungen');
   await s.selectOption('select.sprache', 'en'); pruefe('Und zurück auf Englisch', (await s.textContent('.menue h2')) === 'Settings' && (await s.evaluate(() => document.documentElement.lang)) === 'en');
   a = await f(s); await s.keyboard.down('KeyA'); await s.waitForTimeout(300); await s.keyboard.up('KeyA'); b = await f(s);
