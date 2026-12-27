@@ -13,7 +13,7 @@ export interface ClanStand {
 export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
 export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; punkte: number; siege: number; niederlagen: number }
 /** Gründe, aus denen der Server ablehnt. `netz` heißt: nicht erreichbar. */
-export type Grund = 'eingabe' | 'name' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt';
+export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt';
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
 
 const SCHLUESSEL = 'crush-brawlers-konto';

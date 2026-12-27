@@ -2,7 +2,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { melde, pruefeAbo } from './push.js';
 import { pruefeText } from './filter.js';
-import { gleichform, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
+import { gleichform, istGesperrt, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
 
 const FIGUREN = ['tilda', 'onno'];
 const TAG = 86_400_000;
@@ -103,7 +103,7 @@ export class Liste extends DurableObject {
   async neu(k, netz) {
     const name = pruefeName(k.name);
     if (!istHex(k.mail) || !istHex(k.geheim)) return fehler('eingabe');
-    if (!name) return fehler('name');
+    if (!name) return fehler(istGesperrt(k.name) ? 'gesperrt' : 'name');
     if (netz !== 'lokal' && !this.darf(`neu ${netz}`, 8, 3_600_000)) return fehler('zuoft', 429);
     if (this.eine('SELECT 1 AS da FROM spieler WHERE form = ?', gleichform(name))) return fehler('vergeben', 409);
     const id = zufall(12), salz = zufall(16), schluessel = await summe(salz + k.geheim);
@@ -123,7 +123,7 @@ export class Liste extends DurableObject {
 
   nenneUm(ich, k) {
     const name = pruefeName(k.name);
-    if (!name) return fehler('name');
+    if (!name) return fehler(istGesperrt(k.name) ? 'gesperrt' : 'name');
     if (ich.umbenannt && Date.now() < ich.umbenannt + 30 * TAG) return fehler('zufrueh', 429);
     if (this.eine('SELECT 1 AS da FROM spieler WHERE form = ? AND id != ?', gleichform(name), ich.id)) return fehler('vergeben', 409);
     if (name === ich.name) return { status: 200, daten: this.profil(ich) };
@@ -196,8 +196,8 @@ export class Liste extends DurableObject {
     const c = this.eine('SELECT c.* FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', ich.id), chef = c?.chef === ich.id;
     if (k.tat === 'neu' || k.tat === 'aendere') {
       if (k.tat === 'neu' ? c : !chef) return fehler(k.tat === 'neu' ? 'schonClan' : 'eingabe', 409);
-      const name = pruefeName(k.name), kuerzel = pruefeKuerzel(k.kuerzel), id = k.tat === 'neu' ? zufall(12) : c.id;
-      if (!name) return fehler('name');
+      const name = pruefeName(k.name, true), kuerzel = pruefeKuerzel(k.kuerzel), id = k.tat === 'neu' ? zufall(12) : c.id;
+      if (!name) return fehler(istGesperrt(k.name, true) ? 'gesperrt' : 'name');
       if (!kuerzel) return fehler('kuerzel');
       if (![[k.farbe, FARBEN], [k.schrift, SCHRIFTEN]].every(([n, bis]) => Number.isInteger(n) && n >= 0 && n < bis)) return fehler('eingabe');
       if (this.eine('SELECT 1 AS da FROM clan WHERE form = ? AND id != ?', gleichform(name), id)) return fehler('clanVergeben', 409);

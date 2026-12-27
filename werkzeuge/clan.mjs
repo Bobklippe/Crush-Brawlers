@@ -19,6 +19,11 @@ const enthaelt = (s, wo, was) => warte(s, ([w, t]) => document.querySelector(w)?
 const zu = (s, w) => s.click(`${w}[open] .fuss .haupt`);
 async function konto(s, name, i) {
   await s.click('.titel .rangknopf'); await s.click('.konto .reiterwahl button:nth-child(2)');
+  // Jeder Fehler muss im Spiel zu lesen sein, nicht nur als Hinweis des Browsers
+  const sagt = async (was, grund) => { await s.click('.konto form .haupt'); pruefe(`Meldung: ${was}`, await warte(s, (g) => { const m = document.querySelector('.konto .meldung'), r = m?.getBoundingClientRect(); return m?.dataset.text === g && m.contains(document.elementFromPoint(r.x + 5, r.y + r.height / 2)); }, grund)); };
+  await sagt('Name fehlt', 'fehlerName'); await s.fill('.konto input[autocomplete=off]', 'HenSoKai'); await sagt('E-Mail fehlt', 'fehlerMail');
+  await s.fill('.konto input[type=email]', 'pruefung@example.com'); await s.fill('.konto input[type=password]', 'kurz'); await sagt('Passwort zu kurz', 'fehlerPasswort');
+  await s.fill('.konto input[type=password]', 'nur zum Testen 1'); await sagt('Name reserviert', 'fehlerGesperrt');
   await s.fill('.konto input[autocomplete=off]', name); await s.fill('.konto input[type=email]', `clan${i}${nr}@example.com`); await s.fill('.konto input[type=password]', 'nur zum Testen 1');
   await s.click('.konto form .haupt');
   const ok = await warte(s, (n) => document.querySelector('.konto h3')?.textContent === n, name);
@@ -59,7 +64,7 @@ await a.click('.ende button:not(.haupt)');
 await a.waitForTimeout(500); await a.click('.titel .clanknopf'); await a.waitForSelector('.clanfenster .klein button:nth-child(2)'); await a.click('.clanfenster .klein button:nth-child(2)'); pruefe('Austreten', await warte(a, () => document.querySelector('.farbwahl'))); await zu(a, '.clanfenster');
 await b.tap('.titel .clanknopf'); pruefe('Der andere ist jetzt Chef', await enthaelt(b, '.clanfenster .leute small', 'Chef') && await warte(b, () => document.querySelector('.clanfenster .neuerFreund'))); await zu(b, '.clanfenster');
 await b.tap('.titel .rangknopf'); await b.waitForSelector('.konto .klein'); await b.tap('.konto .klein button:first-child'); await b.fill('.konto form input', `Neuer ${nr}`); await b.tap('.konto form .haupt'); pruefe('Name ändern', await enthaelt(b, '.konto h3', `Neuer ${nr}`), await b.textContent('.konto')); await bild(b, 'profil_handy');
-await b.tap('.konto .klein button:first-child'); pruefe('Zweites Mal erst in einem Monat', await b.isDisabled('.konto form .haupt')); await b.tap('.konto form button:last-child');
+await b.tap('.konto .klein button:first-child'); pruefe('Zweites Mal erst in einem Monat', !(await b.$('.konto form .haupt')) && /20\d\d/.test(await b.textContent('.konto form .meldung'))); await b.tap('.konto form button:last-child');
 await a.click('.titel .rangknopf');
 for (const s of [a, b]) { await s.waitForSelector('.konto .klein'); await s.click('.konto .klein button:last-child'); await s.fill('.konto input[type=password]', 'nur zum Testen 1'); await s.click('.konto form .haupt'); pruefe('Testkonto gelöscht', await warte(s, () => document.querySelector('.konto input[type=email]'))); }
 await br.close(); process.exit(fehler ? 1 : 0);

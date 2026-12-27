@@ -3,8 +3,8 @@ import { ton } from './klang/ton';
 import { CLANFARBEN, CLANSCHRIFTEN, einsetzen, kuerzel, schreibeName, type Kuerzel } from './namen';
 import { Ablehnung, konto, type ClanStand, type ClanTat } from './netz/konto';
 import { freunde } from './netz/freunde';
-import { el, GRUND, knopf } from './rangliste';
-import { beschrifte, text, type TextSchluessel } from './texte';
+import { el, GRUND, knopf, zeigeMeldung } from './rangliste';
+import { text, type TextSchluessel } from './texte';
 
 /** Der Clan-Bildschirm: Mitglieder, Chat, Einladungen, und für den Chef die Einstellungen. */
 export class ClanFenster {
@@ -66,7 +66,7 @@ export class ClanFenster {
       this.chat.dazu(this.stand.chat.map((z) => ({ ...z, ich: z.name === konto.profil?.name })));
       this.male();
     } catch (e) {
-      beschrifte(this.meldung, GRUND[e instanceof Ablehnung ? e.grund : 'netz']);
+      zeigeMeldung(this.meldung, GRUND[e instanceof Ablehnung ? e.grund : 'netz']);
       if (!konto.angemeldet) this.male();
     }
   }
@@ -128,6 +128,7 @@ export class ClanFenster {
     zeige();
     f.append(el('p', 'hilfe', c ? 'clanAendern' : 'clanWozu'), oben, farben, schriften, vorschau, this.meldung, el('button', 'haupt', c ? 'clanSpeichern' : 'clanGruenden'));
     if (c) f.append(knopf('', 'abbrechen', () => { this.bearbeitet = false; this.male(); }));
+    f.noValidate = true;
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       void this.tu({ tat: c ? 'aendere' : 'neu', name: name.ein.value, kuerzel: kurz.ein.value, farbe: jetzt.farbe, schrift: jetzt.schrift });

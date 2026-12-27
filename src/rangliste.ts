@@ -1,7 +1,7 @@
 import { einstellungen, WAHL, type Wahl } from './einstellungen';
 import { ANLEITUNGEN } from './anleitung';
 import { Ablehnung, konto, type Grund, type Zeile } from './netz/konto';
-import { schreibeName } from './namen';
+import { einsetzen, schreibeName } from './namen';
 import { FASSUNG } from './netz/spielraum';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import bildTilda from './bild/bildnis-tilda.webp';
@@ -10,7 +10,7 @@ import bildOnno from './bild/bildnis-onno.webp';
 const BILD = { tilda: bildTilda, onno: bildOnno };
 export const GRUND: Record<Grund, TextSchluessel> = {
   zufrueh: 'fehlerZufrueh', kuerzel: 'fehlerKuerzel', clanVergeben: 'fehlerClanVergeben', kuerzelVergeben: 'fehlerKuerzelVergeben', schonClan: 'fehlerSchonClan', schonDrin: 'fehlerSchonDrin', clanVoll: 'fehlerClanVoll', unbekannt: 'freundUnbekannt',
-  eingabe: 'fehlerEingabe', name: 'fehlerName', vergeben: 'fehlerVergeben', konto: 'fehlerKonto', falsch: 'fehlerFalsch', zuoft: 'fehlerZuoft', abgemeldet: 'fehlerAbgemeldet', netz: 'fehlerNetz' };
+  eingabe: 'fehlerEingabe', name: 'fehlerName', gesperrt: 'fehlerGesperrt', mail: 'fehlerMail', passwort: 'fehlerPasswort', vergeben: 'fehlerVergeben', konto: 'fehlerKonto', falsch: 'fehlerFalsch', zuoft: 'fehlerZuoft', abgemeldet: 'fehlerAbgemeldet', netz: 'fehlerNetz' };
 
 export function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', s?: TextSchluessel): HTMLElementTagNameMap[K] {
   const e = document.createElement(art);
@@ -23,6 +23,12 @@ export function knopf(klasse: string, s: TextSchluessel, tu: () => void): HTMLBu
   k.type = 'button';
   k.addEventListener('click', tu);
   return k;
+}
+
+/** Eine Meldung nützt nur, wenn man sie sieht: ins Bild rollen, auch über die feste Fußzeile hinweg. */
+export function zeigeMeldung(m: HTMLElement, s: TextSchluessel): void {
+  beschrifte(m, s);
+  m.scrollIntoView({ block: 'center' });
 }
 
 /** Fenster mit Rangliste, Konto und Gegnersuche. */
@@ -81,7 +87,7 @@ export class Rangliste {
   }
 
   private readonly meldung = el('p', 'meldung');
-  private melde(e: unknown): void { beschrifte(this.meldung, GRUND[e instanceof Ablehnung ? e.grund : 'netz']); }
+  private melde(e: unknown): void { zeigeMeldung(this.meldung, GRUND[e instanceof Ablehnung ? e.grund : 'netz']); }
 
   private male(): void {
     this.meldung.textContent = this.meldung.dataset.text = '';
@@ -115,7 +121,14 @@ export class Rangliste {
     n.ein.maxLength = 48;
     n.ein.value = konto.profil?.name ?? '';
     f.append(el('p', 'hilfe', 'nameHilfe'), n.zeile, this.meldung, ja, knopf('', 'zurueck', () => this.male()));
-    if (ab > Date.now()) { ja.disabled = true; beschrifte(this.meldung, 'fehlerZufrueh'); }
+    if (ab > Date.now()) {
+      // Kein toter Knopf: gleich sagen, ab wann es wieder geht
+      const wann = el('p', 'meldung');
+      wann.textContent = einsetzen(text('nameWieder'), new Date(ab).toLocaleDateString(einstellungen.sprache, { day: 'numeric', month: 'long', year: 'numeric' }));
+      f.replaceChildren(wann, knopf('', 'zurueck', () => this.male()));
+      this.konto.replaceChildren(f);
+      return;
+    }
     this.sende(f, ja, async () => { await konto.nenneUm(n.ein.value); this.h.konto(); });
     this.konto.replaceChildren(f);
     n.ein.select();
@@ -147,16 +160,24 @@ export class Rangliste {
     }
     const name = this.feld('spielername', 'text', 'off'), mail = this.feld('email', 'email', 'username'), pass = this.feld('passwort', 'password', neu ? 'new-password' : 'current-password');
     name.ein.maxLength = 48;
-    if (neu) pass.ein.minLength = 8;
     const los = el('button', 'haupt', neu ? 'kontoAnlegen' : 'anmelden');
     if (neu) f.append(name.zeile, el('p', 'hilfe', 'nameHilfe'));
-    f.append(mail.zeile, pass.zeile, this.meldung, los, el('p', 'hilfe', neu ? 'datenschutz' : 'kontoWozu'));
-    this.sende(f, los, () => konto.anmelden(mail.ein.value, pass.ein.value, neu ? name.ein.value : undefined));
+    f.append(mail.zeile, pass.zeile, ...(neu ? [el('p', 'hilfe', 'passwortHilfe')] : []), this.meldung, los, el('p', 'hilfe', neu ? 'datenschutz' : 'kontoWozu'));
+    this.sende(f, los, async () => {
+      const halt = (grund: Grund, ein: HTMLInputElement): never => { ein.focus({ preventScroll: true }); throw new Ablehnung(grund); };
+      if (neu && !name.ein.value.trim()) halt('name', name.ein);
+      if (!mail.ein.value.trim() || !mail.ein.checkValidity()) halt('mail', mail.ein);
+      if (neu && pass.ein.value.length < 8) halt('passwort', pass.ein);
+      if (!pass.ein.value) halt('falsch', pass.ein);
+      await konto.anmelden(mail.ein.value, pass.ein.value, neu ? name.ein.value : undefined);
+    });
     return [wahl, f];
   }
 
   /** Formular abschicken: Knopf sperren, warten, Fehler verständlich zeigen. */
   private sende(f: HTMLFormElement, k: HTMLButtonElement, tu: () => Promise<void>): void {
+    // Die Hinweise des Browsers sieht man nicht überall. Deshalb prüft das Spiel selbst und sagt, was fehlt
+    f.noValidate = true;
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       if (k.disabled) return;

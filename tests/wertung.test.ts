@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gleichform, pruefeKuerzel, pruefeName, schlicht, TIEFSTE, werte } from '../server/wertung';
+import { gleichform, istGesperrt, pruefeKuerzel, pruefeName, schlicht, TIEFSTE, werte } from '../server/wertung';
 
 const w = (punkte: number, siege = 10, niederlagen = 10) => ({ punkte, siege, niederlagen });
 
@@ -20,6 +20,9 @@ describe('Punktzahl der Rangliste', () => {
 describe('Spielernamen', () => {
   it('nimmt fast alles, was man sehen kann, und räumt Leerzeichen auf', () => {
     expect(pruefeName('  Rote   Zora ')).toBe('Rote Zora');
+    // Clans dürfen wie die Firma heißen, Spieler nicht. Anstößig ist das aber nicht, deshalb ein eigener Grund
+    expect(pruefeName('HenSoKai', true)).toBe('HenSoKai');
+    expect([pruefeName('HenSoKai'), istGesperrt('HenSoKai'), istGesperrt('HenSoKai', true), pruefeName('Admin', true)]).toEqual([null, true, false, null]);
     for (const n of ['X', 'Max', 'Jörg_84', '[=Max=]→', '<b>hi</b>', '$& $1', '★彡 Ninja 彡★', 'Женя', '🔥Onno🔥', 'x'.repeat(24)]) expect(pruefeName(n), n).toBe(n);
   });
   it('lehnt Unsichtbares, Überlanges, Reserviertes und Beleidigendes ab', () => {

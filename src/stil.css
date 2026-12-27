@@ -352,7 +352,10 @@ html, body {
 .plaetze .ich { outline: 2px solid var(--gold); outline-offset: -2px; }
 .plaetze .leer { padding: 16px 4px; color: #d9c9e8; }
 .konto h3 { font-size: 26px; margin: 0; overflow-wrap: anywhere; }
-.konto form { display: grid; gap: 8px; }
+.konto form { display: flex; flex-direction: column; gap: 8px; }
+/* Der Knopf zum Abschicken bleibt über der Fußzeile stehen, sonst sucht man ihn auf dem Handy vergeblich */
+.konto form .haupt { flex: none; position: sticky; bottom: 52px; z-index: 1; box-shadow: 0 0 0 5px #281a45; } .konto form .haupt:disabled { opacity: 1; filter: saturate(0.4) brightness(0.75); }
+.konto form.neuerFreund, .konto .chat form { flex-direction: row; } .konto .chat form .haupt { position: static; box-shadow: none; width: auto; }
 .konto .feld { display: grid; gap: 2px; font-size: 17px; }
 .konto input { font: inherit; font-size: 19px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 2px solid #6d53a3; background: #1d1233; color: var(--papier); width: 100%; user-select: text; -webkit-user-select: text; }
 .konto input:focus { border-color: var(--gold); outline: 0; }
