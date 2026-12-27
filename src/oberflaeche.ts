@@ -1,7 +1,7 @@
 import { aendere, einstellungen, STAERKEN } from './einstellungen';
 import { baueAnleitung, GERAETE, type FigurName, type Geraet } from './anleitung';
 import { SCHAEDEN, TEMPI, VERHALTEN, type Uebung } from './regeln/uebung';
-import { beschrifte, text, uebersetze, type TextSchluessel } from './texte';
+import { beschrifte, fremdUebersetzt, text, uebersetze, type TextSchluessel } from './texte';
 
 function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', inhalt = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(art);
@@ -45,6 +45,7 @@ export class Oberflaeche {
   private readonly menue = el('dialog', 'menue');
   private readonly zuege = el('div', 'reiter');
   private readonly tastenWahl = el('select', 'geraet');
+  private readonly werSpielt = el('span', 'wer');
   private modus: Modus = 'ueben';
   /** Womit zuletzt gespielt wurde. Danach richtet sich die Anleitung. */
   geraet: 'tastatur' | 'controller' | 'finger' = matchMedia('(pointer: coarse)').matches ? 'finger' : 'tastatur';
@@ -102,6 +103,7 @@ export class Oberflaeche {
     this.baueLeiste();
     wurzel.append(this.titel, this.kampf, this.leiste, this.zaehler, this.ruf, this.ende, rad, this.menue, drehen);
     uebersetze();
+    this.achteAufUebersetzer(wurzel);
     // Pfeiltasten wandern durch die Knöpfe, Leertaste drückt
     addEventListener('keydown', (e) => {
       if (this.offen || !this.knoepfe().length || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -319,9 +321,32 @@ export class Oberflaeche {
 
   schliesse(): void { this.menue.close(); }
 
+  /** Übersetzt der Browser trotz Sperre mit, hilft die Sprachwahl nicht. Dann sagt das Spiel, woran es liegt. */
+  private achteAufUebersetzer(wurzel: HTMLElement): void {
+    let davor = false;
+    const uhr = setInterval(() => {
+      const jetzt = fremdUebersetzt();
+      if (jetzt && davor) {
+        clearInterval(uhr);
+        const h = el('div', 'uebersetzer');
+        const zu = el('button', '', 'OK');
+        zu.type = 'button';
+        zu.addEventListener('click', () => h.remove());
+        // Absichtlich ohne Texttabelle und in beiden Sprachen: Hier greift der Übersetzer ja gerade ein
+        h.append(
+          el('p', '', 'Your browser is translating this game. Open its translate menu and choose “Show original”, then “Never translate this site”.'),
+          el('p', '', 'Dein Browser übersetzt das Spiel selbst. Wähle in seinem Übersetzen-Menü „Original anzeigen“ und „Diese Website nie übersetzen“.'),
+          zu,
+        );
+        (this.menue.open ? this.menue : wurzel).append(h);
+      }
+      davor = jetzt;
+    }, 1500);
+  }
+
   private zeigeZuege(): void {
     const g = this.tastenWahl.value as Geraet;
-    baueAnleitung(this.zuege, this.figuren[g === 'rechts' ? 1 : 0], g);
+    beschrifte(this.werSpielt, baueAnleitung(this.zuege, this.figuren[g === 'rechts' ? 1 : 0], g));
   }
 
   private baueMenue(beiQualitaet: () => void): void {
@@ -398,7 +423,8 @@ export class Oberflaeche {
     }
     this.tastenWahl.addEventListener('change', () => this.zeigeZuege());
     const fuer = el('label', 'zeile');
-    fuer.append(et('span', '', 'tastenFuer'), this.tastenWahl);
+    this.tastenWahl.dataset.label = 'tastenFuer';
+    fuer.append(this.werSpielt, this.tastenWahl);
     anleitung.append(fuer, this.zuege);
     const fuss = el('div', 'fuss');
     const raus = et('button', 'nurSpiel', 'zumTitel');

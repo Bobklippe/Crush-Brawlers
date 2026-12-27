@@ -99,8 +99,8 @@ async function zweit() {
   const g = (i) => s.evaluate((n) => window.figur(n), i);
   const a0 = await g(0), b0 = await g(1);
   await s.waitForFunction(() => window.runde().phase === 1, null, { timeout: 8000 });
-  await s.keyboard.down('KeyD'); await s.keyboard.down('ArrowLeft'); await s.waitForTimeout(350); await s.keyboard.up('KeyD'); await s.keyboard.up('ArrowLeft');
-  const a1 = await g(0), b1 = await g(1); pruefe('Zu zweit: beide laufen gleichzeitig', a1.x > a0.x + 1000 && b1.x < b0.x - 1000);
+  await s.keyboard.down('KeyD'); await s.keyboard.down('ArrowLeft'); const beide = await s.waitForFunction(([a, b]) => window.figur(0).x > a + 1000 && window.figur(1).x < b - 1000, [a0.x, b0.x], { timeout: 3000 }).then(() => true, () => false); await s.keyboard.up('KeyD'); await s.keyboard.up('ArrowLeft');
+  pruefe('Zu zweit: beide laufen gleichzeitig', beide);
   const heran = async (taste, langsam) => { // langsam gehen, bis der Schlag reicht
     await s.keyboard.down(langsam); await s.keyboard.down(taste);
     await s.waitForFunction(() => Math.abs(window.figur(0).x - window.figur(1).x) < 1050, null, { timeout: 5000 }).catch(() => {});
@@ -145,8 +145,14 @@ async function computer() {
   await s2.keyboard.press('Enter'); pruefe('Stufe und Sprache bleiben gemerkt', (await wo()) === 'schwer' && (await s2.textContent('.staerke .schwer')) === 'Schwer');
   await s2.click('.rad'); await s2.click('.reiterwahl button:nth-child(2)');
   const zt = () => s2.evaluate(() => [document.querySelectorAll('.kombo').length, document.querySelector('.kombo .taste.angriff')?.textContent].join());
+  const offen = () => s2.evaluate(() => [...document.querySelectorAll('.bereiche')].map((d) => +d.open).join());
+  pruefe('Moves sind aufgeklappt, Kombos zugeklappt', (await offen()) === '1,0' && await s2.isVisible('.moves .zug') && !(await s2.isVisible('.kombo')));
+  await s2.click('.kombos summary'); await s2.click('.moves summary'); pruefe('Beide lassen sich umklappen', (await offen()) === '0,1' && await s2.isVisible('.kombo'));
+  pruefe('Kein Fehlalarm wegen Übersetzung', !(await s2.$('.uebersetzer')));
   pruefe('Anleitung zeigt Kombos für die Tastatur', (await zt()) === '7,J', await zt());
-  await s2.selectOption('select.geraet', 'controller'); pruefe('Und auf Wunsch für den Controller', (await zt()) === '7,A'); await s2.close();
+  await s2.selectOption('select.geraet', 'controller'); pruefe('Und auf Wunsch für den Controller', (await zt()) === '7,A' && (await offen()) === '0,1');
+  await s2.evaluate(() => { document.querySelector('.menue h2').textContent = 'Fremd'; });
+  pruefe('Hinweis, wenn der Browser mitübersetzt', await s2.waitForSelector('.uebersetzer', { timeout: 5000 }).then(() => true, () => false)); await s2.close();
   await s.tap('.titel .computer'); await s.tap('.staerke .mittel');
   const getroffen = await s.waitForFunction(() => window.figur(0).prozent > 0, null, { timeout: 25000 }).then(() => true, () => false);
   pruefe('Der Computer greift an', getroffen);

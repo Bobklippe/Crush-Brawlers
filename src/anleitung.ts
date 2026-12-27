@@ -1,6 +1,6 @@
 /** Anleitung in den Einstellungen: alle Angriffe und Kombos der gespielten Figur, passend zum benutzten Gerät. */
 import { Schlag } from './regeln/angriffe';
-import { FIGUREN } from './regeln/werte';
+import { FIGUREN, GRIFF as WERTE_GRIFF } from './regeln/werte';
 import { beschrifte, type TextSchluessel } from './texte';
 
 export type FigurName = keyof typeof FIGUREN;
@@ -85,7 +85,8 @@ function el(art: string, klasse = '', inhalt = ''): HTMLElement {
 }
 const et = (art: string, klasse: string, s: TextSchluessel) => beschrifte(el(art, klasse), s);
 
-export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Geraet): void {
+/** Baut die beiden Bereiche und gibt zurück, wie die Figur heißt. */
+export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Geraet): TextSchluessel {
   const a = ANLEITUNGEN[figur], w = FIGUREN[figur];
   const taste = (z: Zeichen) => {
     const s = TASTEN[geraet][z], k = `taste ${z}`;
@@ -103,12 +104,19 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Gerae
     return f;
   };
   const schaden = (n: number) => (n >= Schlag.WurfVorn ? w.wuerfe[n - Schlag.WurfVorn]! : w.angriffe[n]!).schaden;
+  /** Bereich zum Auf- und Zuklappen. Was offen ist, bleibt es auch beim Wechsel des Geräts. */
+  const bereich = (name: 'moves' | 'kombos', ueber: TextSchluessel, offen: boolean) => {
+    const d = document.createElement('details'), s = et('summary', '', ueber);
+    d.className = `bereiche ${name}`;
+    d.open = ziel.querySelector<HTMLDetailsElement>(`details.${name}`)?.open ?? offen;
+    d.append(s);
+    return d;
+  };
+  const moves = bereich('moves', 'teilMoves', true), kombos = bereich('kombos', 'teilKombos', false);
   const teil = (ueber: TextSchluessel, hinweis: TextSchluessel | null, zeilen: HTMLElement[]) => {
-    ziel.append(et('h3', '', ueber));
-    if (hinweis) ziel.append(et('p', 'hilfe', hinweis));
-    const l = el('div', 'zuege');
-    l.append(...zeilen);
-    ziel.append(l);
+    moves.append(et('h3', '', ueber));
+    if (hinweis) moves.append(et('p', 'hilfe', hinweis));
+    moves.append(...zeilen);
   };
   const reihe = (name: TextSchluessel, druck: readonly Druck[], zahl = '', halten = false) => {
     const r = el('div', 'zug');
@@ -117,9 +125,10 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Gerae
   };
   const zug = (z: Zug) => reihe(z.name, z.druck, `${schaden(z.schlag!)}${z.halten ? '+' : ''} %`, z.halten);
 
-  ziel.replaceChildren(et('p', 'wer', a.titel), et('p', 'hilfe', a.stil), et('p', 'hilfe', 'lesehilfe'));
-  if (geraet === 'links' || geraet === 'rechts') ziel.append(et('p', 'hilfe', 'hilfeZwei'));
-  teil('teilKombos', 'hilfeKombos', a.kombos.map((k) => {
+  ziel.replaceChildren(moves, kombos);
+  moves.append(et('p', 'hilfe', a.stil), et('p', 'hilfe', 'lesehilfe'));
+  if (geraet === 'links' || geraet === 'rechts') moves.append(et('p', 'hilfe', 'hilfeZwei'));
+  kombos.append(et('p', 'hilfe', 'hilfeKombos'), ...a.kombos.map((k) => {
     const r = reihe(k.name, k.druck, `${k.schlaege.reduce((s, n) => s + schaden(n), 0)} %`);
     r.classList.add('kombo');
     // Derselbe Farbverlauf wie im Balken über dem Kopf, hell ist der passende Bereich
@@ -132,15 +141,20 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Gerae
     return r;
   }));
   teil('teilBoden', null, a.boden.map(zug));
-  teil('teilWucht', 'hilfeWucht', a.wucht.map(zug));
-  teil('teilLuft', 'hilfeLuft', a.luft.map(zug));
-  teil('teilGriff', 'hilfeGriff', a.griff.map(zug));
+  teil('teilGriff', 'hilfeGriff', [reihe('zugPacken', [GRIFF]), reihe('zugStoss', [GRIFF, ['angriff']], `${WERTE_GRIFF.stossSchaden} %`), ...a.griff.map(zug)]);
   teil('teilAbwehr', null, [
-    reihe('zugSprung', [['springen'], ['springen']]),
-    reihe('zugFallen', [['runter']]),
     reihe('zugSchild', [['schild']], '', true),
     reihe('zugRolle', [['schild', 'vor']]),
     reihe('zugStelle', [['schild', 'runter']]),
   ]);
-  for (const h of ['hilfeSchild', 'hilfeAusweichen', 'hilfeKante', 'hilfeBalken'] as const) ziel.append(et('p', 'hilfe', h));
+  moves.append(et('p', 'hilfe', 'hilfeSchild'), et('p', 'hilfe', 'hilfeAusweichen'));
+  teil('teilWucht', 'hilfeWucht', a.wucht.map(zug));
+  teil('teilLuft', 'hilfeLuft', a.luft.map(zug));
+  teil('teilBewegung', null, [
+    reihe('zugSprung', [['springen'], ['springen']]),
+    reihe('zugFallen', [['runter']]),
+    reihe('zugHochziehen', [['hoch']]),
+  ]);
+  moves.append(et('p', 'hilfe', 'hilfeKante'), et('p', 'hilfe', 'hilfeBalken'));
+  return a.titel;
 }

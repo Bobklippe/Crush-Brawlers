@@ -169,6 +169,15 @@ html, body {
 .menue input[type='checkbox'] { width: 26px; height: 26px; accent-color: var(--gold); }
 .menue .hilfe { font-size: 17px; color: #d9c9e8; margin-bottom: 5px; }
 .menue .fuss { display: flex; justify-content: flex-end; gap: 10px; position: sticky; bottom: -20px; margin: 10px -24px -20px; padding: 10px 24px 14px; background: linear-gradient(transparent, #281a45 12px); }
+.bereiche { margin-top: 12px; }
+.bereiche summary { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 16px; border-radius: 10px; background: #43306b; font-size: 21px; cursor: pointer; list-style: none; }
+.bereiche summary::-webkit-details-marker { display: none; }
+.bereiche summary::before { content: ''; width: 9px; height: 9px; border: solid var(--gold); border-width: 0 3px 3px 0; transform: rotate(-45deg); transition: transform 0.15s; }
+.bereiche[open] summary::before { transform: translateY(-3px) rotate(45deg); }
+.bereiche > .hilfe:nth-child(2) { margin-top: 10px; }
+.uebersetzer { position: absolute; z-index: 9; left: 50%; top: 12px; transform: translateX(-50%); width: min(560px, 90%); box-sizing: border-box; padding: 14px 18px; border-radius: 14px; background: var(--papier); color: var(--nacht); font-size: 17px; line-height: 1.3; box-shadow: 0 10px 40px rgb(10 4 24 / 0.6); }
+.uebersetzer p { margin: 0 0 8px; } .uebersetzer button { font: inherit; min-height: 44px; padding: 0 22px; border: 0; border-radius: 10px; background: var(--nacht); color: var(--papier); cursor: pointer; }
+.menue .uebersetzer { position: sticky; top: 0; left: 0; transform: none; width: 100%; }
 .reiterwahl { display: flex; gap: 8px; margin-bottom: 8px; }
 .menue .reiterwahl button { flex: 1; padding: 0 8px; }
 .menue .reiterwahl [aria-selected=true] { background: var(--papier); color: var(--nacht); }

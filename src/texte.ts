@@ -76,7 +76,7 @@ const deutsch = {
   minustaste: '−',
   halten: 'halten',
   reiterAllgemein: 'Allgemein',
-  reiterZuege: 'Angriffe und Kombos',
+  reiterZuege: 'Moves und Kombos',
   tastenFuer: 'Tasten für',
   tastatur: 'Tastatur',
   links: 'Zu zweit, links',
@@ -88,13 +88,18 @@ const deutsch = {
   lesehilfe: 'So gilt es, wenn du nach rechts schaust. Schaust du nach links, tausche die Richtungen. › heißt danach, + heißt zusammen.',
   teilKombos: 'Kombos',
   hilfeKombos: 'Setze sofort nach, sobald der Schlag trifft, und lauf dem Gegner hinterher. In „Frei üben“ steht eine Übungsfigur dafür bereit. Der bunte Balken zeigt, bei wie viel Schaden des Gegners es klappt.',
-  teilBoden: 'Am Boden',
+  teilBoden: 'Schläge am Boden',
   teilWucht: 'Wuchtschläge',
   hilfeWucht: 'Halten lädt auf, Loslassen schlägt zu. Je länger, desto härter.',
-  teilLuft: 'In der Luft',
+  teilLuft: 'Schläge in der Luft',
   hilfeLuft: 'Erst springen, dann schlagen.',
   teilGriff: 'Griff und Würfe',
-  teilAbwehr: 'Bewegung und Abwehr',
+  teilMoves: 'Moves',
+  teilAbwehr: 'Schild und Ausweichen',
+  teilBewegung: 'Bewegung',
+  zugPacken: 'Packen',
+  zugStoss: 'Festhalten und zuschlagen',
+  zugHochziehen: 'An der Kante hochziehen',
   zugLeicht: 'Schneller Schlag',
   zugSeite: 'Schlag nach vorn',
   zugHoch: 'Aufwärtshaken',
@@ -215,13 +220,18 @@ const englisch: Record<TextSchluessel, string> = {
   lesehilfe: 'Shown facing right. When you face left, swap the directions. › means then, + means together.',
   teilKombos: 'Combos',
   hilfeKombos: 'Follow up as soon as the hit lands, and chase your opponent. Try them on the dummy in Free Practice. The coloured bar shows how much damage they need for it to work.',
-  teilBoden: 'On the ground',
+  teilBoden: 'Ground attacks',
   teilWucht: 'Smash attacks',
   hilfeWucht: 'Hold to charge, let go to strike. The longer, the harder.',
-  teilLuft: 'In the air',
+  teilLuft: 'Air attacks',
   hilfeLuft: 'Jump first, then attack.',
   teilGriff: 'Grab and throws',
-  teilAbwehr: 'Movement and defence',
+  teilMoves: 'Moves',
+  teilAbwehr: 'Shield and dodge',
+  teilBewegung: 'Movement',
+  zugPacken: 'Grab',
+  zugStoss: 'Hold and hit',
+  zugHochziehen: 'Climb up a ledge',
   zugLeicht: 'Quick jab',
   zugSeite: 'Forward strike',
   zugHoch: 'Uppercut',
@@ -262,6 +272,12 @@ export function beschrifte<E extends HTMLElement>(e: E, ...s: TextSchluessel[]):
   e.dataset.text = s.join(' ');
   e.textContent = s.map(text).join(', ');
   return e;
+}
+
+/** Hat der Browser unsere Texte durch eigene ersetzt? */
+export function fremdUebersetzt(): boolean {
+  return [...document.querySelectorAll<HTMLElement>('[data-text]')].some((e) =>
+    e.dataset.text && e.textContent !== (e.dataset.text.split(' ') as TextSchluessel[]).map(text).join(', '));
 }
 
 /** Nach einem Wechsel der Sprache alles neu beschriften. */
