@@ -33,12 +33,15 @@ GESICHTER = {
 
 def feine_locke(F, r, p, rad, touren, dick, streu=0.0, ph=None, dreh=1, von=.25, bis=1.0, gew=None, frei=.18, zahl=3):
     """Eine Ringellocke aus mehreren feinen Strähnen, die zusammen laufen und zur Spitze auseinandergehen."""
-    n = max(7, int(touren * 8) + 1); leit = bez(p, n); ph = r.uniform(0, 6.28) if ph is None else ph
+    grob = koepfe.GROB       # fürs Spiel: eine kräftige Strähne, bei jeder zweiten Locke eine feine dazu
+    if grob: zahl, touren = 1, touren * .92
+    n = max(7, int(touren * (7 if grob else 8)) + 1); leit = bez(p, n); ph = r.uniform(0, 6.28) if ph is None else ph
+    if grob: rad *= 1.12
     q = (Vector(leit[-1]) - Vector(leit[0])).cross(Vector((.3, 1, .2))).normalized()
     for s in range(zahl + 1):
         lose = s == zahl
-        if lose and r.random() < .72: continue
-        ab, weiter, d = (r.uniform(-1, 2.6), r.uniform(1.15, 1.5), dick * .26) if lose else ((s - (zahl - 1) / 2) * .46, 1 + .08 * (s % 2) + r.uniform(-.05, .05), dick * r.uniform(.46, .58))
+        if lose and r.random() < (.68 if grob else .72): continue
+        ab, weiter, d = (r.uniform(-1, 2.6), r.uniform(1.15, 1.5), dick * (.55 if grob else .26)) if lose else ((s - (zahl - 1) / 2) * .46, 1 + .08 * (s % 2) + r.uniform(-.05, .05), dick * (r.uniform(.92, 1.12) if grob else r.uniform(.46, .58)))
         ton, ende, bahn, radien, farben, gewichte = streu + r.uniform(-.13, .13), r.uniform(.96, 1.03), [], [], [], []
         for i, m in enumerate(leit):
             u = i / (n - 1); t = (leit[min(i + 1, n - 1)] - leit[max(i - 1, 0)]).normalized()
@@ -51,7 +54,7 @@ def feine_locke(F, r, p, rad, touren, dick, streu=0.0, ph=None, dreh=1, von=.25,
             farben.append(koepfe.haarton(von + (bis - von) * u, ton + .17 * math.sin(w)))
             g1, g2 = glatt(frei, .5, u), glatt(.45, .95, u)
             gewichte.append({"kopf": 1 - g1, gew + "1": g1 * (1 - g2), gew + "2": g1 * g2} if gew else {"kopf": 1})
-        F.schlauch(bahn, radien, farben, 5, MATT, gewichte, eck=1.6)
+        F.schlauch(bahn, radien, farben, 3 if grob else 5, MATT, gewichte, eck=1.6)
 
 
 def mondspange(F, w, hoch, gross=.030):
@@ -127,7 +130,7 @@ def export():
     """Körper, alle Gesichter und Frisuren an einem Skelett, dazu die Bewegungen der Dia-Show."""
     import adnaya_bewegung as W
     leeren()
-    F = A.bauen(); rumpf = F.marken["rumpf"]
+    F = A.bauen(A.KLEINKIND, A.wildlocken); rumpf = F.marken["rumpf"]
     teile = {"0": (F.marken["gesicht"], F.marken["haare"])}
     for b in GESICHTER: teile[b] = kopf(F, b)
     netze, laenge = [], lambda st: sum(y - x for x, y in st)

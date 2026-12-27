@@ -273,6 +273,9 @@ def koerper(F):
 
 
 def bauen(gesicht=None, haare=None):
+    if gesicht is None:      # Wahl des Teams: Kopf A, verträumt
+        import adnaya_koepfe as E
+        gesicht, haare = E.GESICHTER["A"], E.FRISUREN["A"]
     F = Form(); F.marken = {}
     F.marken["gesicht"], F.marken["haare"] = kopf_bauen(F, gesicht, haare)
     koerper(F)
@@ -292,12 +295,13 @@ def pruefen(vor=""):
 
 
 if __name__ == "__main__":
+    sys.modules["adnaya"] = sys.modules["__main__"]      # adnaya_koepfe soll dieselben Werte benutzen
     leeren()
     koepfe.GROB = "fein" not in sys.argv
     F = bauen()
     zahl = lambda von, bis: sum(len(f) - 2 for f in F.f if von <= f[0] < bis)
     print("Dreiecke:", {k: zahl(*v[0]) for k, v in F.marken.items()})
-    ob = F.netz("Adnaya_Netz", kante=66, schatten=.17, strahlen=96, ruhig=.030)
+    ob = F.netz("Adnaya_Netz", kante=124, schatten=.17, strahlen=96, ruhig=.030)
     T.GELENKE = GELENKE
     ar = T.skelett(ob); ar.name = "Adnaya"
     if "export" in sys.argv or "bewegung" in sys.argv or "kampf" in sys.argv:

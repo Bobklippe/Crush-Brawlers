@@ -52,15 +52,17 @@ export const ONNOS_KOPF: Sammlung = {
 
 export const ADNAYAS_KOPF: Sammlung = {
   figur: 'adnaya', name: 'Adnaya', beispiel: 'Haare etwas röter, Zöpfchen kleiner', kopf: -0.82, gross: 0.72, mitte: 0.5, ganz: 1.35,
+  start: 'A',
+  gewaehlt: { Gesicht: 'A', Haare: 'A' },
   titel: 'Adnayas Kopf',
-  frage: 'Welcher Kopf passt zu Adnaya?',
+  frage: 'Im Spiel: Kopf A',
   modell: 'modelle/koepfe-adnaya.glb',
   varianten: [
     { buchstabe: 'A', name: 'Verträumt', text: 'Riesige sanfte Augen, leises Lächeln, weiche große Locken bis über das Kinn' },
     { buchstabe: 'B', name: 'Frech', text: 'Schiefes Grinsen, viele Sommersprossen, wild explodierte Locken' },
     { buchstabe: 'C', name: 'Trotzig', text: 'Zusammengezogene Brauen, Schmollmund, zwei Lockenzöpfchen mit goldener Kugel' },
     { buchstabe: 'D', name: 'Sonnenschein', text: 'Rundes Gesicht, breites Lächeln, dichte kleine Ringellocken mit goldener Mondspange' },
-    { buchstabe: JETZT, name: 'Grundform', text: 'So sieht sie im Moment im Spiel aus' },
+    { buchstabe: JETZT, name: 'Grundform', text: 'Der erste Kopf zum Vergleich' },
   ],
   teile: [
     { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'verträumt', B: 'frech', C: 'trotzig', D: 'strahlend', [JETZT]: 'Grundform' } },
