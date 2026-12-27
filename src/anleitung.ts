@@ -1,5 +1,5 @@
 /** Anleitung in den Einstellungen: alle Angriffe und Kombos der gespielten Figur, passend zum benutzten Gerät. */
-import { Schlag } from './regeln/angriffe';
+import { GESCHOSSE, Schlag } from './regeln/angriffe';
 import { FIGUREN, GRIFF as WERTE_GRIFF } from './regeln/werte';
 import { beschrifte, type TextSchluessel } from './texte';
 
@@ -7,7 +7,7 @@ export type FigurName = keyof typeof FIGUREN;
 export type Geraet = 'tastatur' | 'links' | 'rechts' | 'controller' | 'finger';
 export const GERAETE = ['tastatur', 'links', 'rechts', 'controller', 'finger'] as const;
 
-type Zeichen = 'hoch' | 'runter' | 'vor' | 'zurueck' | 'springen' | 'angriff' | 'schild';
+type Zeichen = 'hoch' | 'runter' | 'vor' | 'zurueck' | 'springen' | 'angriff' | 'spezial' | 'schild';
 /** Was man zugleich drückt. */
 type Druck = readonly Zeichen[];
 
@@ -16,20 +16,19 @@ export interface Kombo {
   name: TextSchluessel;
   druck: readonly Druck[];
   schlaege: readonly number[];
-  /** Zwischen diesen Prozentzahlen des Gegners trifft alles. `tests/anleitung.test.ts` spielt es nach. */
-  ab: number;
-  bis: number;
+  /** Zwischen diesen Prozentzahlen trifft alles, je Gegner. `null`: klappt nie. `tests/anleitung.test.ts` spielt es nach. */
+  gegen: Record<FigurName, readonly [number, number] | null>;
   /** Für den Test: erster Schlag und Folgen aus `tests/kombos.ts`. */
   probe: readonly [string, ...string[]];
 }
-interface Anleitung { titel: TextSchluessel; stil: TextSchluessel; boden: readonly Zug[]; wucht: readonly Zug[]; luft: readonly Zug[]; griff: readonly Zug[]; kombos: readonly Kombo[] }
+interface Anleitung { titel: TextSchluessel; kurz: TextSchluessel; stil: TextSchluessel; boden: readonly Zug[]; wucht: readonly Zug[]; luft: readonly Zug[]; griff: readonly Zug[]; spezial: readonly (Zug & { hilfe: TextSchluessel })[]; kombos: readonly Kombo[] }
 
 const GRIFF: Druck = ['schild', 'angriff'];
 
 /** Jede neue Figur braucht hier einen Eintrag, sonst meldet sich die Typprüfung. */
 export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
   tilda: {
-    titel: 'tildaTitel', stil: 'tildaStil',
+    titel: 'tildaTitel', kurz: 'tilda', stil: 'tildaStil',
     boden: [
       { name: 'zugLeicht', druck: [['angriff']], schlag: Schlag.Leicht },
       { name: 'zugSeite', druck: [['vor', 'angriff']], schlag: Schlag.Seite },
@@ -55,14 +54,60 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugWurfHoch', druck: [GRIFF, ['hoch']], schlag: Schlag.WurfHoch },
       { name: 'zugWurfTief', druck: [GRIFF, ['runter']], schlag: Schlag.WurfTief },
     ],
+    spezial: [
+      { name: 'zugZiegel', druck: [['spezial']], schlag: Schlag.SpezialStand, hilfe: 'hilfeZiegel' },
+      { name: 'zugSchlittern', druck: [['vor', 'spezial']], schlag: Schlag.SpezialSeite, hilfe: 'hilfeSchlittern' },
+      { name: 'zugHaken', druck: [['hoch', 'spezial']], schlag: Schlag.SpezialHoch, hilfe: 'hilfeHaken' },
+      { name: 'zugBlech', druck: [['runter', 'spezial']], schlag: Schlag.SpezialTief, hilfe: 'hilfeBlech' },
+    ],
     kombos: [
-      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], ab: 0, bis: 60, probe: ['Leicht', 'Nachschlag'] },
-      { name: 'komboKette', druck: [['hoch', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch], ab: 0, bis: 45, probe: ['Hoch', 'Hoch'] },
-      { name: 'komboHimmel', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], ab: 15, bis: 105, probe: ['WurfHoch', 'LuftHoch'] },
-      { name: 'komboWurfHaken', druck: [GRIFF, ['runter'], ['hoch', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch], ab: 30, bis: 105, probe: ['WurfTief', 'Hoch'] },
-      { name: 'komboFeger', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], ab: 60, bis: 105, probe: ['Tief', 'Hoch'] },
-      { name: 'komboDachstuhl', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftHoch], ab: 60, bis: 90, probe: ['WurfTief', 'Hoch', 'LuftHoch'] },
-      { name: 'komboSturm', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], ab: 75, bis: 105, probe: ['Tief', 'Hoch', 'LuftHoch'] },
+      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 60], onno: [0, 105] }, probe: ['Leicht', 'Nachschlag'] },
+      { name: 'komboKette', druck: [['hoch', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch], gegen: { tilda: [0, 45], onno: [45, 105] }, probe: ['Hoch', 'Hoch'] },
+      { name: 'komboHimmel', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [15, 105], onno: [90, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
+      { name: 'komboWurfHaken', druck: [GRIFF, ['runter'], ['hoch', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch], gegen: { tilda: [30, 105], onno: [75, 105] }, probe: ['WurfTief', 'Hoch'] },
+      { name: 'komboFeger', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], gegen: { tilda: [60, 105], onno: null }, probe: ['Tief', 'Hoch'] },
+      { name: 'komboDachstuhl', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [60, 90], onno: null }, probe: ['WurfTief', 'Hoch', 'LuftHoch'] },
+      { name: 'komboSturm', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [75, 105], onno: null }, probe: ['Tief', 'Hoch', 'LuftHoch'] },
+    ],
+  },
+  onno: {
+    titel: 'onnoTitel', kurz: 'onno', stil: 'onnoStil',
+    boden: [
+      { name: 'zugLeicht', druck: [['angriff']], schlag: Schlag.Leicht },
+      { name: 'zugSeite', druck: [['vor', 'angriff']], schlag: Schlag.Seite },
+      { name: 'zugHoch', druck: [['hoch', 'angriff']], schlag: Schlag.Hoch },
+      { name: 'zugLaterneFeger', druck: [['runter', 'angriff']], schlag: Schlag.Tief },
+      { name: 'zugSchulter', druck: [['vor'], ['angriff']], schlag: Schlag.Lauf },
+    ],
+    wucht: [
+      { name: 'zugLaterneSeite', druck: [['vor', 'angriff']], schlag: Schlag.WuchtSeite, halten: true },
+      { name: 'zugLaterneHoch', druck: [['hoch', 'angriff']], schlag: Schlag.WuchtHoch, halten: true },
+      { name: 'zugLaterneTief', druck: [['runter', 'angriff']], schlag: Schlag.WuchtTief, halten: true },
+    ],
+    luft: [
+      { name: 'zugLaterneRund', druck: [['angriff']], schlag: Schlag.LuftNeutral, luft: true },
+      { name: 'zugLaterneVorn', druck: [['vor', 'angriff']], schlag: Schlag.LuftVorn, luft: true },
+      { name: 'zugLuftHinten', druck: [['zurueck', 'angriff']], schlag: Schlag.LuftHinten, luft: true },
+      { name: 'zugLuftHoch', druck: [['hoch', 'angriff']], schlag: Schlag.LuftHoch, luft: true },
+      { name: 'zugLaterneUnten', druck: [['runter', 'angriff']], schlag: Schlag.LuftTief, luft: true },
+    ],
+    griff: [
+      { name: 'zugWurfVorn', druck: [GRIFF, ['vor']], schlag: Schlag.WurfVorn },
+      { name: 'zugWurfZurueck', druck: [GRIFF, ['zurueck']], schlag: Schlag.WurfZurueck },
+      { name: 'zugWurfHoch', druck: [GRIFF, ['hoch']], schlag: Schlag.WurfHoch },
+      { name: 'zugWurfTief', druck: [GRIFF, ['runter']], schlag: Schlag.WurfTief },
+    ],
+    spezial: [
+      { name: 'zugLicht', druck: [['spezial']], schlag: Schlag.SpezialStand, hilfe: 'hilfeLicht' },
+      { name: 'zugSturm', druck: [['vor', 'spezial']], schlag: Schlag.SpezialSeite, hilfe: 'hilfeSturm' },
+      { name: 'zugHorn', druck: [['hoch', 'spezial']], schlag: Schlag.SpezialHoch, hilfe: 'hilfeHorn' },
+      { name: 'zugFalle', druck: [['runter', 'spezial']], schlag: Schlag.SpezialTief, hilfe: 'hilfeFalle' },
+    ],
+    kombos: [
+      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 60], onno: [0, 105] }, probe: ['Leicht', 'Nachschlag'] },
+      { name: 'komboHimmel', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [0, 105], onno: [0, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
+      { name: 'komboWirbel', druck: [GRIFF, ['hoch'], ['springen'], ['angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftNeutral], gegen: { tilda: [0, 60], onno: [0, 105] }, probe: ['WurfHoch', 'LuftNeutral'] },
+      { name: 'komboAbraeumer', druck: [GRIFF, ['runter'], ['vor', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Seite], gegen: { tilda: [0, 45], onno: [0, 105] }, probe: ['WurfTief', 'Seite'] },
     ],
   },
 };
@@ -70,11 +115,11 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
 const PFEILE = { hoch: '↑', runter: '↓', vor: '→', zurueck: '←' };
 /** Aufschrift je Gerät. Namen aus der Texttabelle stehen mit @ davor. */
 const TASTEN: Record<Geraet, Record<Zeichen, string>> = {
-  tastatur: { hoch: 'W', runter: 'S', vor: 'D', zurueck: 'A', springen: '@leertaste', angriff: 'J', schild: 'L' },
-  links: { hoch: 'W', runter: 'S', vor: 'D', zurueck: 'A', springen: '@leertaste', angriff: 'F', schild: 'H' },
-  rechts: { ...PFEILE, springen: 'M', angriff: ',', schild: '@minustaste' },
-  controller: { ...PFEILE, springen: 'Y', angriff: 'A', schild: 'RB' },
-  finger: { ...PFEILE, springen: '@springen', angriff: '@angriff', schild: '@schild' },
+  tastatur: { hoch: 'W', runter: 'S', vor: 'D', zurueck: 'A', springen: '@leertaste', angriff: 'J', spezial: 'K', schild: 'L' },
+  links: { hoch: 'W', runter: 'S', vor: 'D', zurueck: 'A', springen: '@leertaste', angriff: 'F', spezial: 'G', schild: 'H' },
+  rechts: { ...PFEILE, springen: 'M', angriff: ',', spezial: '.', schild: '@minustaste' },
+  controller: { ...PFEILE, springen: 'Y', angriff: 'A', spezial: 'B', schild: 'RB' },
+  finger: { ...PFEILE, springen: '@springen', angriff: '@angriff', spezial: '@spezial', schild: '@schild' },
 };
 
 function el(art: string, klasse = '', inhalt = ''): HTMLElement {
@@ -86,7 +131,7 @@ function el(art: string, klasse = '', inhalt = ''): HTMLElement {
 const et = (art: string, klasse: string, s: TextSchluessel) => beschrifte(el(art, klasse), s);
 
 /** Baut die beiden Bereiche und gibt zurück, wie die Figur heißt. */
-export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Geraet, immer: boolean, schalte: () => void): TextSchluessel {
+export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: FigurName, geraet: Geraet, immer: boolean, schalte: () => void): TextSchluessel {
   const a = ANLEITUNGEN[figur], w = FIGUREN[figur];
   const taste = (z: Zeichen) => {
     const s = TASTEN[geraet][z], k = `taste ${z}`;
@@ -103,7 +148,11 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Gerae
     if (halten) f.append(et('em', '', 'halten'));
     return f;
   };
-  const schaden = (n: number) => (n >= Schlag.WurfVorn ? w.wuerfe[n - Schlag.WurfVorn]! : w.angriffe[n]!).schaden;
+  const schaden = (n: number) => {
+    const s = w.spezial[n - Schlag.SpezialStand];
+    return s ? s.schaden || (s.wirft !== undefined ? GESCHOSSE[s.wirft]!.schaden : 0) : schlagschaden(n);
+  };
+  const schlagschaden = (n: number) => (n >= Schlag.WurfVorn ? w.wuerfe[n - Schlag.WurfVorn]! : w.angriffe[n]!).schaden;
   /** Bereich zum Auf- und Zuklappen. Was offen ist, bleibt es auch beim Wechsel des Geräts. */
   const bereich = (name: 'moves' | 'kombos', ueber: TextSchluessel, offen: boolean) => {
     const d = document.createElement('details'), s = et('summary', '', ueber);
@@ -136,20 +185,26 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Gerae
   schalter.setAttribute('aria-checked', String(immer));
   schalter.append(et('span', '', immer ? 'kombosImmer' : 'kombosSchaden'), el('i'));
   schalter.addEventListener('click', schalte);
-  kombos.append(schalter, et('p', 'hilfe', immer ? 'hilfeImmer' : 'hilfeSchaden'), et('p', 'hilfe', 'hilfeKombos'), ...a.kombos.map((k) => {
+  kombos.append(schalter, et('p', 'hilfe', immer ? 'hilfeImmer' : 'hilfeSchaden'), et('p', 'hilfe', 'hilfeKombos'), et('p', 'hilfe', gegner === 'onno' ? 'gegenOnno' : 'gegenTilda'), ...a.kombos.map((k) => {
     const r = reihe(k.name, k.druck, `${k.schlaege.reduce((s, n) => s + schaden(n), 0)} %`);
     r.classList.add('kombo');
     if (immer) return r;
+    const passt = k.gegen[gegner];
+    if (!passt) {
+      r.append(et('span', 'wann nie', gegner === 'onno' ? 'nieOnno' : 'nieTilda'));
+      return r;
+    }
     // Derselbe Farbverlauf wie im Balken über dem Kopf, hell ist der passende Bereich
     const b = el('span', 'bereich');
-    b.style.setProperty('--ab', `${(k.ab * 100) / w.rauswurfAb}%`);
-    b.style.setProperty('--bis', `${(k.bis * 100) / w.rauswurfAb}%`);
+    b.style.setProperty('--ab', `${(passt[0] * 100) / FIGUREN[gegner].rauswurfAb}%`);
+    b.style.setProperty('--bis', `${(passt[1] * 100) / FIGUREN[gegner].rauswurfAb}%`);
     const g = el('span', 'wann');
-    g.append(b, el('span', '', `${k.ab}–${k.bis} %`));
+    g.append(b, el('span', '', `${passt[0]}–${passt[1]} %`));
     r.append(g);
     return r;
   }));
   teil('teilBoden', null, a.boden.map(zug));
+  teil('teilSpezial', null, a.spezial.flatMap((z) => [zug(z), et('p', 'hilfe wozu', z.hilfe)]));
   teil('teilGriff', 'hilfeGriff', [reihe('zugPacken', [GRIFF]), reihe('zugStoss', [GRIFF, ['angriff']], `${WERTE_GRIFF.stossSchaden} %`), ...a.griff.map(zug)]);
   teil('teilAbwehr', null, [
     reihe('zugSchild', [['schild']], '', true),

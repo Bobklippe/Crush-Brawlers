@@ -1,5 +1,9 @@
-import { aendere, einstellungen, STAERKEN } from './einstellungen';
-import { baueAnleitung, GERAETE, type FigurName, type Geraet } from './anleitung';
+import { aendere, einstellungen, STAERKEN, WAHL } from './einstellungen';
+import bildTilda from './bild/bildnis-tilda.webp';
+import bildTilda2 from './bild/bildnis-tilda2.webp';
+import bildOnno from './bild/bildnis-onno.webp';
+import bildOnno2 from './bild/bildnis-onno2.webp';
+import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
 import { SCHAEDEN, TEMPI, VERHALTEN, type Uebung } from './regeln/uebung';
 import { beschrifte, fremdUebersetzt, text, uebersetze, type TextSchluessel } from './texte';
 
@@ -15,6 +19,8 @@ function et<K extends keyof HTMLElementTagNameMap>(art: K, klasse: string, ...s:
   return beschrifte(el(art, klasse) as HTMLElement, ...s) as HTMLElementTagNameMap[K];
 }
 
+const BILDNIS = { tilda: [bildTilda, bildTilda2], onno: [bildOnno, bildOnno2] } as const;
+
 export type Modus = 'computer' | 'zwei' | 'ueben';
 
 /** Werte für die Anzeige unten im Bild. */
@@ -28,6 +34,13 @@ export class Oberflaeche {
   private readonly wahl = el('div', 'auswahl');
   /** Leicht, Mittel, Schwer: kommt nach „Gegen den Computer“. */
   private readonly staerke = el('div', 'auswahl staerke');
+  /** Wer kämpft mit wem? Letzter Schritt vor jeder Runde. */
+  private readonly besetzung = el('div', 'auswahl besetzung');
+  private readonly karten: HTMLButtonElement[][] = [];
+  private readonly gegenName = el('span', 'seite');
+  private readonly deinName = el('span', 'seite');
+  private schritt: 'modus' | 'staerke' | 'figuren' = 'modus';
+  private naechster: Modus = 'ueben';
   private readonly kampf = el('div', 'kampf');
   /** Nur in „Frei üben“: Einstellungen der Übungsfigur und Trefferzähler. */
   private readonly leiste = el('div', 'leiste');
@@ -49,8 +62,6 @@ export class Oberflaeche {
   private modus: Modus = 'ueben';
   /** Womit zuletzt gespielt wurde. Danach richtet sich die Anleitung. */
   geraet: 'tastatur' | 'controller' | 'finger' = matchMedia('(pointer: coarse)').matches ? 'finger' : 'tastatur';
-  /** Wer welche Figur spielt. */
-  private readonly figuren: readonly [FigurName, FigurName] = ['tilda', 'tilda'];
   offen = false;
 
   constructor(private readonly wurzel: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void) {
@@ -63,22 +74,23 @@ export class Oberflaeche {
     for (const [m, s] of [['computer', 'modusComputer'], ['zwei', 'modusZwei'], ['ueben', 'modusUeben']] as const) {
       const k = et('button', m, s);
       k.type = 'button';
-      k.addEventListener('click', () => (m === 'computer' ? this.zeigeStaerke(true) : this.beiStart(m)));
+      k.addEventListener('click', () => (m === 'computer' ? this.zeige('staerke') : this.waehleFiguren(m)));
       this.wahl.append(k);
     }
     for (const s of STAERKEN) {
       const k = et('button', s, s);
       k.type = 'button';
-      k.addEventListener('click', () => { aendere({ gegner: s }); this.beiStart('computer'); });
+      k.addEventListener('click', () => { aendere({ gegner: s }); this.waehleFiguren('computer'); });
       this.staerke.append(k);
     }
     const zurueck = et('button', 'zurueck', 'zurueck');
     zurueck.type = 'button';
-    zurueck.addEventListener('click', () => this.zeigeStaerke(false));
+    zurueck.addEventListener('click', () => this.zeige('modus'));
     this.staerke.append(zurueck);
+    this.baueBesetzung();
     this.staerke.setAttribute('role', 'group');
     this.staerke.dataset.label = 'gegner';
-    this.titel.append(logo, et('p', 'unter', 'untertitel'), et('p', 'unter frage', 'gegner'), this.start, lade, this.wahl, this.staerke);
+    this.titel.append(logo, et('p', 'unter', 'untertitel'), et('p', 'unter frage', 'gegner'), this.start, lade, this.wahl, this.staerke, et('p', 'unter figurfrage', 'figurfrage'), this.besetzung);
     this.tafeln = [0, 1].map((i) => {
       const t = el('div', `tafel t${i + 1}`);
       const bild = el('i', 'bildnis'), name = el('span', 'name'), zahl = el('b', 'zahl', '0%'), leben = el('span', 'leben');
@@ -108,7 +120,7 @@ export class Oberflaeche {
     addEventListener('keydown', (e) => {
       if (this.offen || !this.knoepfe().length || e.ctrlKey || e.altKey || e.metaKey) return;
       const r = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(e.code) ? 1 : ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(e.code) ? -1 : 0;
-      if (e.code === 'Escape' && this.titel.classList.contains('waehlt')) this.zeigeStaerke(false);
+      if (e.code === 'Escape' && this.schritt !== 'modus') this.zurueck();
       else if (r) this.wandere(r);
       else if (['Space', 'Enter', 'NumpadEnter'].includes(e.code) && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.classList.contains('rad'))) { if (!e.repeat) this.druecke(); }
       else return;
@@ -129,18 +141,67 @@ export class Oberflaeche {
   private knoepfe(): HTMLButtonElement[] {
     const w = this.wurzel.classList;
     if (!w.contains('bereit')) return [];
-    const wo = !w.contains('spielt') ? (this.titel.classList.contains('waehlt') ? this.staerke : this.wahl) : w.contains('geschafft') ? this.ende : null;
+    const wo = !w.contains('spielt') ? ({ modus: this.wahl, staerke: this.staerke, figuren: this.besetzung })[this.schritt] : w.contains('geschafft') ? this.ende : null;
     return wo ? [...wo.querySelectorAll('button')].filter((b) => b.offsetParent !== null) : [];
   }
   get waehlt(): boolean { return this.knoepfe().length > 0; }
   private waehleErsten(): void { this.knoepfe()[0]?.focus({ preventScroll: true }); }
 
   /** Vor dem Kampf gegen den Computer: Wie stark soll er sein? */
-  private zeigeStaerke(an: boolean): void {
-    this.titel.classList.toggle('waehlt', an);
-    if (an) this.staerke.querySelector<HTMLElement>(`.${einstellungen.gegner}`)?.focus({ preventScroll: true });
+  private zeige(s: 'modus' | 'staerke' | 'figuren'): void {
+    this.schritt = s;
+    this.titel.classList.toggle('waehlt', s === 'staerke');
+    this.titel.classList.toggle('besetzt', s === 'figuren');
+    if (s === 'staerke') this.staerke.querySelector<HTMLElement>(`.${einstellungen.gegner}`)?.focus({ preventScroll: true });
+    else if (s === 'figuren') this.besetzung.querySelector<HTMLElement>('.kampflos')?.focus({ preventScroll: true });
     else this.waehleErsten();
   }
+  private zurueck(): void { this.zeige(this.schritt === 'figuren' && this.naechster === 'computer' ? 'staerke' : 'modus'); }
+
+  private waehleFiguren(m: Modus): void {
+    this.naechster = m;
+    beschrifte(this.deinName, m === 'zwei' ? 'spieler1' : 'du');
+    beschrifte(this.gegenName, m === 'zwei' ? 'spieler2' : m === 'ueben' ? 'uebungsfigur' : 'computer');
+    this.maleKarten();
+    this.zeige('figuren');
+  }
+
+  private baueBesetzung(): void {
+    for (const seite of [0, 1]) {
+      const g = el('div', `seite t${seite + 1}`);
+      g.append(seite ? this.gegenName : this.deinName);
+      this.karten.push(WAHL.map((f) => {
+        const k = el('button', `karte ${f}`);
+        k.type = 'button';
+        k.append(el('i'), et('span', '', ANLEITUNGEN[f].kurz));
+        k.addEventListener('click', () => {
+          const neu: typeof einstellungen.figuren = [...einstellungen.figuren];
+          neu[seite] = f;
+          aendere({ figuren: neu });
+          this.maleKarten();
+        });
+        g.append(k);
+        return k;
+      }));
+      this.besetzung.append(g);
+    }
+    const los = et('button', 'kampflos', 'kampflos'), zurueck = et('button', 'zurueck', 'zurueck');
+    los.type = zurueck.type = 'button';
+    los.addEventListener('click', () => this.beiStart(this.naechster));
+    zurueck.addEventListener('click', () => this.zurueck());
+    const unten = el('div', 'unten');
+    unten.append(los, zurueck);
+    this.besetzung.append(unten);
+  }
+  private maleKarten(): void {
+    this.karten.forEach((s, i) => s.forEach((k, n) => {
+      const f = WAHL[n]!;
+      k.setAttribute('aria-pressed', String(einstellungen.figuren[i] === f));
+      k.querySelector('i')!.style.backgroundImage = `url(${this.bildnis(i, f)})`;
+    }));
+  }
+  /** Spielen beide dieselbe Figur, hat die zweite andere Farben. */
+  private bildnis(i: number, f = einstellungen.figuren[i]!): string { return BILDNIS[f][i === 1 && einstellungen.figuren[0] === f ? 1 : 0]; }
 
   wandere(r: number): void {
     const k = this.knoepfe();
@@ -166,15 +227,15 @@ export class Oberflaeche {
       beschrifte(t.name, namen[i] === 'computer' ? einstellungen.gegner : namen[i]!);
       beschrifte(t.marke, namen[i]!);
       t.prozent = t.stand = -1;
+      t.el.querySelector<HTMLElement>('.bildnis')!.style.backgroundImage = `url(${this.bildnis(i)})`;
     });
     this.rufe('');
   }
 
   zeigeTitel(): void {
     this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf', 'uebt');
-    this.titel.classList.remove('waehlt');
     this.rufe('');
-    this.waehleErsten();
+    this.zeige('modus');
   }
 
   private baueLeiste(): void {
@@ -346,7 +407,7 @@ export class Oberflaeche {
 
   private zeigeZuege(): void {
     const g = this.tastenWahl.value as Geraet;
-    beschrifte(this.werSpielt, baueAnleitung(this.zuege, this.figuren[g === 'rechts' ? 1 : 0], g, einstellungen.kombosImmer, () => {
+    beschrifte(this.werSpielt, baueAnleitung(this.zuege, einstellungen.figuren[g === 'rechts' ? 1 : 0], einstellungen.figuren[g === 'rechts' ? 0 : 1], g, einstellungen.kombosImmer, () => {
       aendere({ kombosImmer: !einstellungen.kombosImmer });
       this.zeigeZuege();
       this.zuege.querySelector<HTMLElement>('.schalter')?.focus();

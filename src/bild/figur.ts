@@ -4,10 +4,11 @@ import {
 } from 'three';
 import { DACHGARTEN } from '../regeln/arena';
 import { Schlag } from '../regeln/angriffe';
-import { ausweichZeiten, Lage, unverwundbar, type Ereignis, type Kaempfer } from '../regeln/spiel';
-import { FIGUREN, GRIFF, KAMPF, KANTE, SCHILD } from '../regeln/werte';
+import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer } from '../regeln/spiel';
+import { FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, type FigurWerte } from '../regeln/werte';
 import { einstellungen } from '../einstellungen';
 import { Form, type Teilchensystem } from './effekte';
+import { Kette } from './kette';
 import { Klingenbogen } from './klingenbogen';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
@@ -17,21 +18,61 @@ import { WEICH, Weiches } from './weich';
 const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden', 'haengen', 'hochziehen',
   'leicht', 'nach', 'seite', 'hoch', 'tief', 'lauf', 'lneutral', 'lvorn', 'lhinten', 'lhoch', 'ltief', 'wseite', 'whoch', 'wtief',
   'getroffen', 'taumeln', 'liegen', 'sieg',
-  'schild', 'rolle', 'ausweichen', 'luftweichen', 'greifen', 'halten', 'stossen', 'gehalten', 'benommen', 'wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief'] as const;
+  'schild', 'rolle', 'ausweichen', 'luftweichen', 'greifen', 'halten', 'stossen', 'gehalten', 'benommen', 'wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief',
+  'sstand', 'sseite', 'shoch', 'stief'] as const;
 type Name = (typeof NAMEN)[number];
 
+type Waffe = 'hammer' | 'faust' | 'fuss';
+type Schlagbild = readonly [Name, Waffe | null];
+export type FigurName = keyof typeof FIGUREN;
+
 /** Bewegung und Waffe zu jedem Angriff, in der Reihenfolge aus den Regeln. */
-const SCHLAEGE: readonly (readonly [Name, 'hammer' | 'faust' | 'fuss'])[] = [
+const TILDAS_SCHLAEGE: readonly Schlagbild[] = [
   ['leicht', 'faust'], ['nach', 'fuss'], ['seite', 'hammer'], ['hoch', 'hammer'], ['tief', 'fuss'], ['lauf', 'fuss'], ['lneutral', 'hammer'], ['lvorn', 'hammer'],
   ['lhinten', 'fuss'], ['lhoch', 'hammer'], ['ltief', 'hammer'], ['wseite', 'hammer'], ['whoch', 'hammer'], ['wtief', 'hammer'],
 ];
-/** In diesem Einzelbild ist sie bei Wuchtschlägen fertig ausgeholt (siehe tilda_bewegung.py). */
-const AUSGEHOLT = 7;
+const ONNOS_SCHLAEGE: readonly Schlagbild[] = [
+  ['leicht', 'faust'], ['nach', 'hammer'], ['seite', 'hammer'], ['hoch', 'hammer'], ['tief', 'hammer'], ['lauf', 'faust'], ['lneutral', 'hammer'], ['lvorn', 'hammer'],
+  ['lhinten', 'fuss'], ['lhoch', 'hammer'], ['ltief', 'hammer'], ['wseite', 'hammer'], ['whoch', 'hammer'], ['wtief', 'hammer'],
+];
+
+/** Was eine Figur im Bild ausmacht. Jede neue Figur bekommt hier einen Eintrag und einen in `WEICH`. */
+interface Aussehen {
+  schlaege: readonly Schlagbild[];
+  /** Im Stand, zur Seite, nach oben, nach unten. */
+  spezial: readonly Schlagbild[];
+  /** In diesem Einzelbild ist bei Wuchtschlägen fertig ausgeholt (siehe Bewegungsskripte). */
+  ausgeholt: number;
+  /** Knochen und Abstand für den Leuchtbogen, außen und innen. */
+  waffe: Record<Waffe, readonly [string, number, string, number]>;
+  /** Meter je Runde der Bewegung. */
+  rennt: number; geht: number;
+  /** Schulterbreite und Höhe über der Körpermitte für Balken und Namen. */
+  breite: number; kopf: number;
+  /** Schweres an einer Kette: Glieder von der Hand nach außen, Länge und Radius des Gewichts, Kugeln am Körper. */
+  kette?: { glieder: readonly string[]; ende: number; dick: number; koerper: readonly (readonly [string, number])[] };
+  /** Knochen und Abstand einer Lampe, die immer leuchtet. */
+  lampe?: readonly [string, number];
+}
+export const AUSSEHEN: Record<FigurName, Aussehen> = {
+  tilda: {
+    schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null]], ausgeholt: 7,
+    waffe: { hammer: ['hammer', 0.68, 'hammer', 0.20], faust: ['handR', 0.16, 'unterarmR', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
+    rennt: 3.7, geht: 1.75, breite: 0.86, kopf: 1.1,
+  },
+  onno: {
+    schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null]], ausgeholt: 10,
+    waffe: { hammer: ['kette6', 0.32, 'kette2', 0], faust: ['handL', 0.18, 'unterarmL', 0.02], fuss: ['fussR', 0.19, 'unterschenkelR', 0.04] },
+    rennt: 3.4, geht: 1.6, breite: 1.06, kopf: 1.3, lampe: ['kette6', 0.22],
+    kette: { glieder: [1, 2, 3, 4, 5, 6].map((i) => `kette${i}`), ende: 0.36, dick: 0.13, koerper: [['oberschenkelL', 0.15], ['oberschenkelR', 0.15], ['bauch', 0.24], ['brust', 0.25], ['kopf', 0.22]] },
+  },
+};
+const LAMPE = new Color(3.4, 1.9, 0.7);
 const WUERFE = ['wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief'] as const;
 const GOLD = new Color(4.2, 2.1, 0.7);
 const SCHWEIF = new Color(1.0, 0.72, 0.62);
 
-export class TildaBild {
+export class FigurBild {
   readonly gruppe = new Group();
   /** Mitte des Körpers, für Kamera und Schatten. */
   readonly mitte = new Vector3();
@@ -53,7 +94,14 @@ export class TildaBild {
   private letztX = 0;
   private spur = 0;
   private readonly bogen: Klingenbogen;
-  private readonly waffe: Record<'hammer' | 'faust' | 'fuss', { aussen: [Bone, number]; innen: [Bone, number] }>;
+  private readonly waffe: Record<Waffe, { aussen: [Bone, number]; innen: [Bone, number] }>;
+  readonly aussehen: Aussehen;
+  private readonly werte: FigurWerte;
+  private readonly knochen = new Map<string, Bone>();
+  private readonly lampe: [Bone, number] | null;
+  private readonly kette: Kette | null;
+  private straff = 0;
+  private bodenHoehe = -999;
   private readonly pa = new Vector3();
   private readonly pi = new Vector3();
   private blitz = 0;
@@ -62,9 +110,11 @@ export class TildaBild {
   private stoss = 9;
   private readonly blase: Schildblase;
 
-  constructor(figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34)) {
+  constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34)) {
     this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) } });
-    const knochen = new Map<string, Bone>();
+    const knochen = this.knochen, bild = AUSSEHEN[name];
+    this.aussehen = bild;
+    this.werte = FIGUREN[name];
     figur.traverse((o) => {
       if (o instanceof SkinnedMesh) {
         o.material = this.material;
@@ -80,22 +130,22 @@ export class TildaBild {
       if (!k) throw new Error(`Knochen fehlt: ${x}`);
       return k;
     });
-    this.weiches = new Weiches(knochen, WEICH.tilda);
+    this.weiches = new Weiches(knochen, WEICH[name]);
     const k = (n: string) => kette(n)[0]!;
-    this.waffe = {
-      hammer: { aussen: [k('hammer'), 0.68], innen: [k('hammer'), 0.20] },
-      faust: { aussen: [k('handR'), 0.16], innen: [k('unterarmR'), 0.05] },
-      fuss: { aussen: [k('fussR'), 0.17], innen: [k('unterschenkelR'), 0.06] },
-    };
+    const waffe = (w: Waffe) => { const [a, b, c, d] = bild.waffe[w]; return { aussen: [k(a), b] as [Bone, number], innen: [k(c), d] as [Bone, number] }; };
+    this.waffe = { hammer: waffe('hammer'), faust: waffe('faust'), fuss: waffe('fuss') };
+    const kt = bild.kette;
+    this.kette = kt ? new Kette(kette(...kt.glieder), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r }))) : null;
+    this.lampe = bild.lampe ? [k(bild.lampe[0]), bild.lampe[1]] : null;
     this.bogen = new Klingenbogen(farbe);
     this.gruppe.add(this.bogen.netz);
     this.blase = new Schildblase(farbe);
     this.gruppe.add(this.blase.netz);
     this.bogen.netz.matrixAutoUpdate = false;
     this.mixer = new AnimationMixer(figur);
-    const fest = /^(zopf|schal_)/;
+    const fest = /^(zopf|pony|locke|schal_|bart|mantel|kette)/;
     for (const n of NAMEN) {
-      const clip = clips.find((c) => c.name === n);
+      const clip = clips.find((c) => c.name === n)?.clone();
       if (!clip) throw new Error(`Bewegung fehlt: ${n}`);
       clip.tracks = clip.tracks.filter((t) => !fest.test(t.name));
       const a = this.mixer.clipAction(clip);
@@ -118,6 +168,14 @@ export class TildaBild {
     this.fleck.renderOrder = 20;
     this.gruppe.add(this.fleck);
   }
+
+  /** Ort eines Knochens in der Welt, `weit` Meter Richtung Spitze. */
+  ort(knochen: string, weit: number, ziel: Vector3): Vector3 {
+    const b = this.knochen.get(knochen);
+    return b ? ziel.set(0, weit, 0).applyMatrix4(b.matrixWorld) : ziel.copy(this.mitte);
+  }
+  /** Gier der Figur, damit Gegenstände in der Hand mitdrehen. */
+  get drehung(): number { return this.gier; }
 
   /** Kurzer Kniestoß, während sie jemanden festhält. */
   stosse(): void { this.stoss = 0; }
@@ -166,6 +224,7 @@ export class TildaBild {
         break;
       case 'erscheinen':
         this.weiches.loslassen();
+        this.kette?.loslassen();
         t.neu({ x, y: 8.6, z: -0.1, form: Form.Saeule, dreh: 0, streck: 0.24, g0: 9, g1: 10, dauer: 0.95, glut: 1 }, this.farbe, 0.8);
         t.funken(x, 6.4, 22, GOLD, 5);
         this.bogen.leere();
@@ -173,7 +232,7 @@ export class TildaBild {
       case 'schlag':
         this.salto = 9;
         this.lande = 9;
-        if (e.angriff >= Schlag.WuchtSeite) {
+        if (e.angriff >= Schlag.WuchtSeite && e.angriff <= Schlag.WuchtTief) {
           t.staub(x, y, 10, 1.1);
           this.stauchV = 3;
         }
@@ -262,8 +321,9 @@ export class TildaBild {
     const w: Partial<Record<Name, number>> = {};
     const luft = neu.boden < 0;
     let tempo = 22;
-    const s = neu.lage === Lage.Angriff ? SCHLAEGE[neu.angriff] : undefined;
-    const werte = FIGUREN.tilda.angriffe[neu.angriff];
+    const s = neu.lage === Lage.Angriff ? this.aussehen.schlaege[neu.angriff] ?? this.aussehen.spezial[neu.angriff - Schlag.SpezialStand] : undefined;
+    const werte = this.werte.angriffe[neu.angriff] ?? spezialVon(neu, this.werte);
+    const AUSGEHOLT = this.aussehen.ausgeholt;
     // Einzelbild im laufenden Angriff, auch zwischen zwei Schritten
     const gleich = alt.lage === neu.lage && alt.angriff === neu.angriff && neu.zeit >= alt.zeit;
     const z = gleich ? MathUtils.lerp(alt.zeit, neu.zeit, u) : neu.zeit;
@@ -307,7 +367,7 @@ export class TildaBild {
       tempo = 50;
       if (s) this.akt.stossen.time = (this.stoss / 0.2) * this.akt.stossen.getClip().duration * 0.99;
     } else if (neu.lage === Lage.Werfen) {
-      const nr = neu.angriff - Schlag.WurfVorn, n = WUERFE[nr] ?? 'wurfvorn', wurf = FIGUREN.tilda.wuerfe[nr];
+      const nr = neu.angriff - Schlag.WurfVorn, n = WUERFE[nr] ?? 'wurfvorn', wurf = this.werte.wuerfe[nr];
       w[n] = 1;
       tempo = 60;
       if (wurf) this.akt[n].time = Math.min(z / (wurf.anlauf + wurf.ende), 0.995) * this.akt[n].getClip().duration;
@@ -362,18 +422,23 @@ export class TildaBild {
     this.akt.hochziehen.time = Math.min(1, (neu.zeit + a) / KANTE.ziehDauer) * L('hochziehen') * 0.995;
     lauf('steigen', dt); lauf('gipfel', dt); lauf('fallen', dt * 1.4);
     if (weg < 1) {
-      lauf('rennen', (weg / 3.7) * L('rennen'));
-      lauf('gehen', (weg / 1.75) * L('gehen'));
+      lauf('rennen', (weg / this.aussehen.rennt) * L('rennen'));
+      lauf('gehen', (weg / this.aussehen.geht) * L('gehen'));
     }
-    this.akt.absprung.time = Math.min(1, (neu.zeit + a) / FIGUREN.tilda.absprungDauer) * L('absprung') * 0.98;
+    this.akt.absprung.time = Math.min(1, (neu.zeit + a) / this.werte.absprungDauer) * L('absprung') * 0.98;
     this.akt.salto.time = Math.min(this.salto / 0.44, 0.99) * L('salto');
     this.akt.landen.time = Math.min(this.lande / 0.56, 0.99) * L('landen');
     for (const n of NAMEN) this.akt[n].setEffectiveWeight(this.gewicht[n] / summe);
     // Bogen hinter der Waffe. Schnelle Schwünge werden zwischen den Bildern mehrfach abgetastet, damit sie rund sind.
-    const schwingt = s && werte && neu.laedt === 0 && z >= werte.anlauf - 2 && z <= werte.anlauf + werte.aktiv + 2;
+    const waffe = s?.[1];
+    const schwingt = s && waffe && werte && neu.laedt === 0 && z >= werte.anlauf - 2 && z <= werte.anlauf + werte.aktiv + 2;
     const altern = neu.starre > 0 ? 0 : dt;
+    // Kurz vor dem Treffer strafft sich die Kette, danach schwingt sie frei aus
+    const spannt = waffe === 'hammer' || (neu.lage === Lage.Angriff && neu.angriff === Schlag.SpezialStand);
+    this.straff = spannt && werte && neu.laedt === 0 && z >= werte.anlauf - 4 && z <= werte.anlauf + werte.aktiv + 1 ? 1 : Math.max(0, this.straff - dt * 9);
+    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenHoehe, gemeinsam.uWind.value);
     if (schwingt) {
-      const { aussen, innen } = this.waffe[s[1]];
+      const { aussen, innen } = this.waffe[waffe];
       const akt = this.akt[s[0]], ziel = akt.time;
       const von = this.schwungZeit >= 0 && this.schwungZeit < ziel ? this.schwungZeit : ziel;
       const teile = ziel - von > 0.001 ? 3 : 1;
@@ -381,6 +446,7 @@ export class TildaBild {
         akt.time = von + ((ziel - von) * i) / teile;
         this.mixer.update(0);
         this.gruppe.updateMatrixWorld(true);
+        pendle(altern / teile);
         this.pa.set(0, aussen[1], 0).applyMatrix4(aussen[0].matrixWorld);
         this.pi.set(0, innen[1], 0).applyMatrix4(innen[0].matrixWorld);
         this.bogen.schritt(altern / teile, this.pa, this.pi);
@@ -391,9 +457,17 @@ export class TildaBild {
       this.bogen.schritt(altern, null, null);
       this.mixer.update(0);
       this.gruppe.updateMatrixWorld(true);
+      pendle(altern);
     }
     // Leichte Brise von links, der Fahrtwind kommt von selbst dazu
     this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)), 0, 0));
+
+    // Die Laterne wirft immer einen warmen Schein, beim Aufladen einen großen
+    if (this.lampe && dt > 0) {
+      const p = this.pa.set(0, this.lampe[1], 0).applyMatrix4(this.lampe[0].matrixWorld);
+      const g = 1.15 + 0.07 * Math.sin(zeit * 13) + neu.ladung * (neu.laedt > 0 ? 0.03 : 0) + (neu.lage === Lage.Angriff && neu.angriff === Schlag.SpezialStand ? Math.min(z, 18) * 0.07 : 0);
+      this.teilchen.neu({ x: p.x, y: p.y, z: p.z + 0.12, form: Form.Weich, g0: g, g1: g, dauer: 0.03, glut: 1 }, LAMPE, 0.30);
+    }
 
     // Schweif im Flug, je schneller, desto dichter
     const v = Math.hypot(vx, vy);
@@ -464,6 +538,7 @@ export class TildaBild {
     for (const p of DACHGARTEN.plattformen) {
       if (x * 1000 >= p.links && x * 1000 <= p.rechts && p.oben <= neu.y + 60) boden = Math.max(boden, p.oben / 1000);
     }
+    this.bodenHoehe = boden;
     const hoch = y - boden;
     this.fleck.visible = hoch < 9;
     this.fleck.position.set(0, -hoch + 0.015, 0.02);

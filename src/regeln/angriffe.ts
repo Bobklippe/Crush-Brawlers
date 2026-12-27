@@ -4,6 +4,7 @@ export const Schlag = {
   LuftNeutral: 6, LuftVorn: 7, LuftHinten: 8, LuftHoch: 9, LuftTief: 10,
   WuchtSeite: 11, WuchtHoch: 12, WuchtTief: 13,
   WurfVorn: 14, WurfZurueck: 15, WurfHoch: 16, WurfTief: 17,
+  SpezialStand: 18, SpezialSeite: 19, SpezialHoch: 20, SpezialTief: 21,
 } as const;
 
 export interface Angriff {
@@ -34,8 +35,8 @@ export const TILDA_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 4, aktiv: 3, ende: 9, schaden: 4, kasten: [0, 1050, 750, 1550], stoss: [90, 40], basis: 70, wachs: 60, schub: 30, kombo: 30 },
   { anlauf: 4, aktiv: 3, ende: 13, schaden: 5, kasten: [0, 1150, 700, 1600], stoss: [80, 60], basis: 130, wachs: 110, schub: 45 },
   { anlauf: 6, aktiv: 4, ende: 14, schaden: 7, kasten: [0, 1350, 550, 1400], stoss: [84, 54], basis: 130, wachs: 150, schub: 40 },
-  { anlauf: 5, aktiv: 5, ende: 13, schaden: 6, kasten: [-450, 850, 1100, 2450], stoss: [15, 99], basis: 190, wachs: 130, kombo: 65 },
-  { anlauf: 4, aktiv: 4, ende: 12, schaden: 5, kasten: [0, 1350, 0, 500], stoss: [45, 89], basis: 165, wachs: 90, kombo: 90 },
+  { anlauf: 5, aktiv: 5, ende: 13, schaden: 6, kasten: [-450, 850, 1100, 2450], stoss: [15, 99], basis: 190, wachs: 130, kombo: 105 },
+  { anlauf: 4, aktiv: 4, ende: 12, schaden: 5, kasten: [0, 1350, 0, 500], stoss: [45, 89], basis: 165, wachs: 90, kombo: 150 },
   { anlauf: 6, aktiv: 9, ende: 15, schaden: 8, kasten: [-100, 1150, 0, 900], stoss: [60, 80], basis: 170, wachs: 130 },
   { anlauf: 5, aktiv: 10, ende: 9, schaden: 6, kasten: [-850, 850, 300, 1500], stoss: [80, 60], basis: 130, wachs: 140, beidseitig: true, landung: 6 },
   { anlauf: 7, aktiv: 5, ende: 13, schaden: 9, kasten: [0, 1350, 450, 1350], stoss: [82, 57], basis: 140, wachs: 185, landung: 9 },
@@ -66,4 +67,78 @@ export const TILDA_WUERFE: readonly Wurf[] = [
   { anlauf: 16, ende: 17, schaden: 9, stoss: [-84, 54], basis: 250, wachs: 125, bahn: [100, 1500, -950, 500] },
   { anlauf: 14, ende: 18, schaden: 7, stoss: [6, 100], basis: 260, wachs: 110, bahn: [500, 0, 250, 1150], kombo: 50 },
   { anlauf: 17, ende: 16, schaden: 6, stoss: [38, 92], basis: 215, wachs: 60, bahn: [500, 1500, 800, 0], kombo: 70 },
+];
+
+export const ONNO_ANGRIFFE: readonly Angriff[] = [
+  { anlauf: 7, aktiv: 3, ende: 15, schaden: 7, kasten: [0, 1250, 700, 1700], stoss: [92, 38], basis: 90, wachs: 38, schub: 30, kombo: 20 },
+  { anlauf: 6, aktiv: 4, ende: 16, schaden: 8, kasten: [0, 1400, 600, 1850], stoss: [80, 60], basis: 160, wachs: 120, schub: 45 },
+  { anlauf: 11, aktiv: 4, ende: 22, schaden: 10, kasten: [0, 1750, 450, 1600], stoss: [84, 54], basis: 160, wachs: 170, schub: 45 },
+  { anlauf: 10, aktiv: 4, ende: 26, schaden: 9, kasten: [-450, 950, 1200, 2700], stoss: [15, 99], basis: 215, wachs: 170 },
+  { anlauf: 9, aktiv: 4, ende: 18, schaden: 8, kasten: [0, 1600, 0, 550], stoss: [45, 89], basis: 175, wachs: 95 },
+  { anlauf: 9, aktiv: 8, ende: 19, schaden: 11, kasten: [-100, 1250, 200, 1700], stoss: [72, 69], basis: 185, wachs: 145 },
+  { anlauf: 8, aktiv: 9, ende: 12, schaden: 9, kasten: [-950, 950, 100, 1700], stoss: [80, 60], basis: 145, wachs: 150, beidseitig: true, landung: 9 },
+  { anlauf: 11, aktiv: 5, ende: 17, schaden: 13, kasten: [0, 1650, 250, 1750], stoss: [80, 60], basis: 155, wachs: 200, landung: 13 },
+  { anlauf: 10, aktiv: 4, ende: 17, schaden: 13, kasten: [-1600, 0, 450, 1550], stoss: [-84, 54], basis: 160, wachs: 205, landung: 13 },
+  { anlauf: 8, aktiv: 6, ende: 16, schaden: 11, kasten: [-700, 850, 1400, 2850], stoss: [12, 99], basis: 170, wachs: 170, landung: 11 },
+  { anlauf: 14, aktiv: 6, ende: 22, schaden: 14, kasten: [-550, 650, -500, 750], stoss: [15, -99], basis: 145, wachs: 175, landung: 19 },
+  { anlauf: 20, aktiv: 4, ende: 30, schaden: 19, kasten: [-100, 2250, 200, 2150], stoss: [77, 64], basis: 200, wachs: 345, wucht: true, schub: 70 },
+  { anlauf: 20, aktiv: 6, ende: 30, schaden: 17, kasten: [-1000, 1250, 900, 3400], stoss: [8, 100], basis: 205, wachs: 380, wucht: true },
+  { anlauf: 18, aktiv: 5, ende: 30, schaden: 16, kasten: [-1850, 1850, 0, 850], stoss: [80, 60], basis: 200, wachs: 310, wucht: true, beidseitig: true },
+];
+
+export const ONNO_WUERFE: readonly Wurf[] = [
+  { anlauf: 16, ende: 18, schaden: 11, stoss: [86, 50], basis: 260, wachs: 125, bahn: [250, 400, 1050, 500] },
+  { anlauf: 19, ende: 19, schaden: 12, stoss: [-84, 54], basis: 260, wachs: 145, bahn: [100, 1700, -1050, 600] },
+  { anlauf: 17, ende: 11, schaden: 8, stoss: [6, 100], basis: 360, wachs: 35, kombo: 30, bahn: [500, 0, 250, 1450] },
+  { anlauf: 20, ende: 7, schaden: 7, stoss: [38, 92], basis: 240, wachs: 35, kombo: 15, bahn: [500, 1700, 850, 0] },
+];
+
+/** Spezialangriff. Die Paare sind erstes und letztes Einzelbild. Schaden 0 heißt: trifft nicht selbst. */
+export interface Spezial extends Angriff {
+  /** Nummer in `GESCHOSSE`, fliegt nach dem Anlauf los. */
+  wirft?: number;
+  /** Steckt in dieser Zeit Treffer bis zu so viel Schaden weg, ohne zu fliegen. */
+  panzer?: readonly [number, number, number];
+  /** Macht sich so flach, dass hohe Schläge und Geschosse darüber hinweggehen. */
+  flach?: readonly [number, number];
+  /** Wirft Geschosse zurück. */
+  spiegelt?: readonly [number, number];
+  /** Bewegt sich in dieser Zeit mit festem Tempo nach vorn. */
+  sturm?: readonly [number, number, number];
+  /** Einzelbild, Tempo nach oben und zur Seite. Danach fällt man hilflos bis zur Landung oder Kante. */
+  hub?: readonly [number, number, number];
+}
+export interface GeschossArt extends Pick<Angriff, 'schaden' | 'stoss' | 'basis' | 'wachs' | 'kombo'> {
+  schlag: number;
+  vx: number; vy: number; schwerkraft: number;
+  /** Einzelbilder, bis es von allein vergeht. */
+  dauer: number;
+  /** Halbe Größe. */
+  halb: number;
+  start: readonly [number, number];
+  /** So viele darf eine Figur gleichzeitig haben. */
+  hoechstens: number;
+  /** Bleibt liegen, bis jemand hineinläuft. */
+  liegt?: boolean;
+  scharfAb?: number;
+}
+export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2 } as const;
+export const GESCHOSSE: readonly GeschossArt[] = [
+  { schlag: Schlag.SpezialStand, schaden: 5, stoss: [84, 54], basis: 90, wachs: 55, vx: 215, vy: 75, schwerkraft: 7, dauer: 90, halb: 200, start: [700, 1150], hoechstens: 2 },
+  { schlag: Schlag.SpezialStand, schaden: 7, stoss: [88, 47], basis: 120, wachs: 80, vx: 185, vy: 0, schwerkraft: 0, dauer: 32, halb: 330, start: [900, 1150], hoechstens: 1 },
+  { schlag: Schlag.SpezialTief, schaden: 11, stoss: [40, 92], basis: 205, wachs: 120, vx: 0, vy: 0, schwerkraft: 12, dauer: 720, halb: 520, start: [650, 300], hoechstens: 1, liegt: true, scharfAb: 40 },
+];
+
+/** Im Stand, zur Seite, nach oben, nach unten: in der Reihenfolge der Nummern ab SpezialStand. */
+export const TILDA_SPEZIAL: readonly Spezial[] = [
+  { anlauf: 11, aktiv: 1, ende: 22, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 8, wirft: Wurfding.Ziegel },
+  { anlauf: 11, aktiv: 13, ende: 32, schaden: 6, kasten: [-200, 900, 0, 750], stoss: [50, 87], basis: 170, wachs: 110, landung: 14, flach: [5, 27], sturm: [11, 25, 195] },
+  { anlauf: 9, aktiv: 9, ende: 16, schaden: 7, kasten: [-300, 800, 900, 2700], stoss: [25, 97], basis: 185, wachs: 110, landung: 16, hub: [10, 392, 130] },
+  { anlauf: 4, aktiv: 3, ende: 26, schaden: 3, kasten: [-300, 950, 300, 1600], stoss: [92, 40], basis: 170, wachs: 40, landung: 8, spiegelt: [3, 24] },
+];
+export const ONNO_SPEZIAL: readonly Spezial[] = [
+  { anlauf: 18, aktiv: 1, ende: 35, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Licht },
+  { anlauf: 17, aktiv: 14, ende: 30, schaden: 12, kasten: [-100, 1300, 300, 1700], stoss: [80, 60], basis: 190, wachs: 185, landung: 18, panzer: [8, 28, 12], sturm: [16, 31, 165] },
+  { anlauf: 13, aktiv: 8, ende: 20, schaden: 8, kasten: [-1100, 1100, -400, 1300], stoss: [72, 69], basis: 190, wachs: 120, beidseitig: true, landung: 20, hub: [14, 372, 45] },
+  { anlauf: 13, aktiv: 1, ende: 20, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Laterne },
 ];

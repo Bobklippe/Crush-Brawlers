@@ -69,7 +69,7 @@ describe('Der Computer lernt', () => {
     z.phase = Phase.Kampf;
     for (z.schritt = 1; z.schritt <= 960; z.schritt++) beobachte(g, z, [], 1);
     expect(g.vertraut[Masche.VonUnten]).toBeLessThan(vorher - 20);
-    expect(neuesGedaechtnis('mittel').vertraut).toEqual([0, 0, 0, 0, 0]);
+    expect(neuesGedaechtnis('mittel').vertraut).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
 

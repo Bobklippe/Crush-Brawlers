@@ -138,7 +138,7 @@ def gesicht(F, v):
     lid(-v["unten"], -100, r + .0026, [misch(HAUT, HAUT2, q) for q in (.45, .3, .2, .15, .1)], K)
     lid(v["oben"] - 2.5, v["oben"] + 5, r + .0056, DUNKEL, L, .004, 84, 13, 2)
     # Wimpern am äußeren Winkel
-    for hw, l in ((v["oben"] * .55, .017), (v["oben"] * .95, .012)):
+    for hw, l in () if v.get("kahl") else ((v["oben"] * .55, .017), (v["oben"] * .95, .012)):
         b, h = math.radians(66), math.radians(hw)
         a = M + (blick * math.cos(b) * math.cos(h) + quer * math.sin(b) + auf * math.cos(b) * math.sin(h) * 1.1) * (r + .004)
         F.schlauch([a, a + (quer * .7 + auf * .35 - blick * .1) * l * .55, a + (quer * .8 + auf * .75 - blick * .35) * l], [(.0036, .0022), (.0026, .0018), (.0005, .0005)], DUNKEL, 6, gewichte=L)
@@ -146,11 +146,11 @@ def gesicht(F, v):
     (x0, z0), (x1, z1), (x2, z2) = v["braue"]
     bahn = [vorn(q.x, q.y, v, .0035) for q in bez([(x0, z0, 0), (x1, 2 * z1 - (z0 + z2) / 2, 0), (x2, z2, 0)], 9)]
     prof = [.62, .92, 1, 1, .92, .78, .6, .4, .12]
-    F.schlauch(bahn, [(v["brd"] * q, .0036 * (.4 + .6 * q)) for q in prof], [misch(T.HAAR, T.HAAR2, .15 + .05 * i) for i in range(9)], 8, gewichte={"braue.L": 1}, quer=(0, 0, 1), eck=2.6)
+    F.schlauch(bahn, [(v["brd"] * q, .0036 * (.4 + .6 * q)) for q in prof], [misch(*v.get("haar", (T.HAAR, T.HAAR2)), .15 + .05 * i) for i in range(9)], 8, gewichte={"braue.L": 1}, quer=(0, 0, 1), eck=2.6)
     # ---- Ohr ----
     F.kugel((.142, .014, 1.563), (.013, .026, .037), misch(HAUT, ROUGE, .16), *((8, 5) if GROB else (12, 8)), gewichte=K)
     F.kugel((.151, .009, 1.564), (.007, .015, .024), misch(HAUT2, ROUGE, .25), *((6, 4) if GROB else (10, 6)), gewichte=K)
-    F.kugel((.152, .010, 1.521), .0075, MESSING, 8, 5, GLANZ, K)
+    if not v.get("kahl"): F.kugel((.152, .010, 1.521), .0075, MESSING, 8, 5, GLANZ, K)
     # ---- Sommersprossen ----
     rnd = random.Random(5)
     for i in range(v["sprossen"]):

@@ -16,7 +16,7 @@ const hoechste = (s, ms) => s.evaluate((d) => new Promise((r) => { let m = -1e9;
 async function tasten() {
   const s = await oeffne({ viewport: { width: 1280, height: 720 } });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
-  await s.click('.titel .ueben'); await s.waitForTimeout(300);
+  await s.click('.titel .ueben'); pruefe('Vor dem Kampf kommt die Figurenwahl', await s.isVisible('.besetzung .kampflos')); await s.click('.kampflos'); await s.waitForTimeout(300);
   let a = await f(s);
   await s.keyboard.down('KeyD'); await s.waitForTimeout(500); await s.keyboard.up('KeyD');
   let b = await f(s); pruefe('D läuft nach rechts', b.x > a.x + 2000);
@@ -53,7 +53,10 @@ async function tasten() {
 async function handy() {
   const s = await oeffne({ viewport: { width: 851, height: 393 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
-  await s.tap('.titel .ueben'); await s.waitForTimeout(900);
+  await s.tap('.titel .ueben'); await s.tap('.t1 .onno'); await s.tap('.t2 .tilda');
+  pruefe('Figurenwahl passt aufs Handy', await s.evaluate(() => [...document.querySelectorAll('.besetzung button')].every((k) => { const r = k.getBoundingClientRect(); return r.width >= 44 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })));
+  await s.tap('.kampflos'); await s.waitForTimeout(900);
+  pruefe('Gewählte Figuren stehen in der Arena', (await s.evaluate(() => window.runde().figuren.join())) === 'onno,tilda');
   pruefe('Gamepad erscheint', await s.evaluate(() => document.querySelector('.gamepad').classList.contains('an')));
   const c = await s.context().newCDPSession(s);
   const t = (type, ...p) => c.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y, id]) => ({ x, y, id })) });
@@ -69,7 +72,7 @@ async function handy() {
   await t('touchMove', [210, 260, 1], [m.angriff[0], m.angriff[1], 2]); pruefe('Daumen rutscht zu Angriff', (await gedr()) === 'angriff');
   await t('touchMove', [210, 260, 1], [(m.angriff[0] + m.schild[0]) / 2, (m.angriff[1] + m.schild[1]) / 2, 2]); pruefe('Zwischen Schild und Angriff gelten beide', (await gedr()) === 'angriff+schild');
   await t('touchEnd'); pruefe('Loslassen löst alles', (await gedr()) === '');
-  await s.waitForFunction(() => window.figur().boden === 0 && window.figur().lage === 0, null, { timeout: 8000 });
+  await s.waitForFunction(() => window.figur().boden >= 0 && window.figur().lage === 0, null, { timeout: 8000 });
   await t('touchStart', [(m.angriff[0] + m.schild[0]) / 2, (m.angriff[1] + m.schild[1]) / 2, 3]);
   pruefe('Ein Daumen zwischen Schild und Angriff greift', await s.waitForFunction(() => window.figur().lage === 21, null, { timeout: 1500 }).then(() => true, () => false)); await t('touchEnd');
   await s.waitForFunction(() => window.figur().lage === 0, null, { timeout: 4000 });
@@ -83,24 +86,27 @@ async function pad() {
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
   const k = (i, an) => s.evaluate(([n, w]) => { window.pad.buttons[n] = { pressed: w, value: +w }; }, [i, an]);
   await s.evaluate(() => { window.pad.axes[0] = -1; }); await s.waitForTimeout(120); await s.evaluate(() => { window.pad.axes[0] = 0; }); await s.waitForTimeout(120);
-  await k(0, true); await s.waitForTimeout(150); await k(0, false); await s.waitForTimeout(150);
+  for (let i = 0; i < 2; i++) { await k(0, true); await s.waitForTimeout(150); await k(0, false); await s.waitForTimeout(150); }
   pruefe('Controller startet das Spiel', await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt')));
   const a = await f(s); await s.evaluate(() => { window.pad.axes[0] = -0.95; });
   // Fünf Seiten laufen gleichzeitig: Zeit messen statt fest warten, damit ein kurzer Ruckler nicht als Fehler zählt
   const dauer = await s.evaluate((x) => new Promise((r) => { const t = performance.now(), g = () => { const d = performance.now() - t; window.figur().x < x - 1500 || d > 2000 ? r(Math.round(d)) : requestAnimationFrame(g); }; g(); }), a.x);
   pruefe('Linker Stick rennt', dauer < 1500, `${dauer} ms`);
-  await s.evaluate(() => { window.pad.axes[0] = 0; }); await k(3, true); pruefe('Y springt', (await hoechste(s, 500)) > 2500);
+  await s.evaluate(() => { window.pad.axes[0] = 0; }); await k(3, true); pruefe('Y springt', (await hoechste(s, 500)) > 2500); await k(3, false);
+  await s.waitForFunction(() => window.figur().boden >= 0 && window.figur().lage === 0, null, { timeout: 6000 }); await k(1, true);
+  pruefe('B wirft den Dachziegel', await s.waitForFunction(() => window.runde().geschosse === 1, null, { timeout: 1500 }).then(() => true, () => false));
 }
 /** Zu zweit an einer Tastatur: beide laufen, beide schlagen, eine ganze Runde bis zum Siegerbild und zurück. */
 async function zweit() {
   const s = await oeffne({ viewport: { width: 1280, height: 720 } });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
-  await s.keyboard.press('ArrowRight'); await s.keyboard.press('Space'); await s.waitForTimeout(300);
+  await s.keyboard.press('ArrowRight'); await s.keyboard.press('Space'); await s.waitForTimeout(80); await s.keyboard.press('Space'); await s.waitForTimeout(300);
   const g = (i) => s.evaluate((n) => window.figur(n), i);
   const a0 = await g(0), b0 = await g(1);
   await s.waitForFunction(() => window.runde().phase === 1, null, { timeout: 8000 });
   await s.keyboard.down('KeyD'); await s.keyboard.down('ArrowLeft'); const beide = await s.waitForFunction(([a, b]) => window.figur(0).x > a + 1000 && window.figur(1).x < b - 1000, [a0.x, b0.x], { timeout: 3000 }).then(() => true, () => false); await s.keyboard.up('KeyD'); await s.keyboard.up('ArrowLeft');
   pruefe('Zu zweit: beide laufen gleichzeitig', beide);
+  await s.keyboard.press('Period', { delay: 60 }); pruefe('Punkt: Spieler 2 schickt den Lichtstoß', await s.waitForFunction(() => window.runde().geschosse === 1, null, { timeout: 1500 }).then(() => true, () => false)); await s.waitForTimeout(1500);
   const heran = async (taste, langsam) => { // langsam gehen, bis der Schlag reicht
     await s.keyboard.down(langsam); await s.keyboard.down(taste);
     await s.waitForFunction(() => Math.abs(window.figur(0).x - window.figur(1).x) < 1050, null, { timeout: 5000 }).catch(() => {});
@@ -139,7 +145,7 @@ async function computer() {
   const wo = () => s2.evaluate(() => document.activeElement.className);
   await s2.keyboard.press('Enter'); pruefe('Mittel ist vorgewählt', (await wo()) === 'mittel');
   await s2.keyboard.press('Escape'); pruefe('Escape führt zurück', (await wo()) === 'computer');
-  await s2.keyboard.press('Enter'); await s2.keyboard.press('ArrowRight'); await s2.keyboard.press('Enter'); await s2.waitForTimeout(400);
+  await s2.keyboard.press('Enter'); await s2.keyboard.press('ArrowRight'); await s2.keyboard.press('Enter'); pruefe('Danach ist Kampf vorgewählt', (await wo()) === 'kampflos'); await s2.keyboard.press('Escape'); pruefe('Zurück zur Stufe', (await wo()) === 'schwer'); await s2.keyboard.press('Enter'); await s2.keyboard.press('Enter'); await s2.waitForTimeout(400);
   pruefe('Schwer startet mit der Tastatur', (await s2.evaluate(() => window.runde().gegner)) === 'schwer' && (await s2.textContent('.tafel.t2 .name')) === 'Hard');
   await s2.click('.rad'); await s2.selectOption('select.sprache', 'de'); await s2.reload(); await s2.waitForSelector('.titel.bereit', { timeout: 40000 });
   await s2.keyboard.press('Enter'); pruefe('Stufe und Sprache bleiben gemerkt', (await wo()) === 'schwer' && (await s2.textContent('.staerke .schwer')) === 'Schwer');
@@ -151,11 +157,11 @@ async function computer() {
   pruefe('Kein Fehlalarm wegen Übersetzung', !(await s2.$('.uebersetzer')));
   pruefe('Anleitung zeigt Kombos für die Tastatur', (await zt()) === '7,J', await zt());
   await s2.click('.schalter'); pruefe('Schalter „Kombos klappen immer“', (await s2.textContent('.schalter')) === 'Kombos klappen immer' && !(await s2.$('.bereich')) && (await s2.evaluate(() => JSON.parse(localStorage.getItem('crush-brawlers-einstellungen')).kombosImmer)));
-  await s2.click('.schalter'); pruefe('Und wieder aus', (await s2.textContent('.schalter')) === 'Kombos brauchen passenden Schaden' && !!(await s2.$('.bereich')));
+  await s2.click('.schalter'); pruefe('Unmögliche Kombos sind markiert', (await s2.locator('.nie').count()) === 3); pruefe('Und wieder aus', (await s2.textContent('.schalter')) === 'Kombos brauchen passenden Schaden' && !!(await s2.$('.bereich')));
   await s2.selectOption('select.geraet', 'controller'); pruefe('Und auf Wunsch für den Controller', (await zt()) === '7,A' && (await offen()) === '0,1');
   await s2.evaluate(() => { document.querySelector('.menue h2').textContent = 'Fremd'; });
   pruefe('Hinweis, wenn der Browser mitübersetzt', await s2.waitForSelector('.uebersetzer', { timeout: 5000 }).then(() => true, () => false)); await s2.close();
-  await s.tap('.titel .computer'); await s.tap('.staerke .mittel');
+  await s.tap('.titel .computer'); await s.tap('.staerke .mittel'); await s.tap('.kampflos');
   const getroffen = await s.waitForFunction(() => window.figur(0).prozent > 0, null, { timeout: 25000 }).then(() => true, () => false);
   pruefe('Der Computer greift an', getroffen);
 }

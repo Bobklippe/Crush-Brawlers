@@ -4,6 +4,7 @@ Winkel in Grad. Körper: + beugt nach vorn. Arme: + schwingt nach vorn. Füße: 
 Vorn ist -Y. Alle Bewegungen laufen auf der Stelle, das Tempo gibt das Spiel vor.
 """
 import math
+import os
 import bpy
 from mathutils import Vector, Matrix, Quaternion
 from gemeinsam import studio, kamera, bild, bogen, Form, farbe
@@ -51,6 +52,7 @@ RUHE = {
     "ellL": 15.0, "ellR": 15.0, "handL": (0, 0, 0), "handR": (0, 0, 0),
     "lid": 0.0, "braue": 0.0, "mund": 0.0, "wehen": 0.0,
     "hammer": 0.0, "gross": 1.0, "beide": 0.0,       # Hammer: 0 am Rücken, 1 in der rechten Hand; Größe; linke Hand mit am Stiel
+    "horn": 0.0,                                     # Nebelhorn in der linken Hand (nur Onno)
     "schulter": 0.0, "greifL": None, "greifR": None,                 # Handziel (seitlich, nach vorn, Höhe) statt Armwinkel
 }
 
@@ -193,7 +195,8 @@ def setze(ar, p):
         pb.location = M.to_translation() * h
         pb.rotation_quaternion = Quaternion((1, 0, 0, 0)).slerp(M.to_quaternion(), h)
         g = (p["gross"] - 1) * h
-        pb.scale = (1 + g * 1.7, 1 + g, 1 + g * 1.7)      # in der Wucht wird vor allem der Kopf dicker
+        pb.scale = (1 + g,) * 3 if "kette1" in ar.pose.bones else (1 + g * 1.7, 1 + g, 1 + g * 1.7)      # in der Wucht wird vor allem der Kopf dicker
+    if "horn" in ar.pose.bones: ar.pose.bones["horn"].scale = (max(p["horn"], .001),) * 3
     ar.pose.bones["huefte"].location = ruhe["huefte"].transposed() @ Vector(p["lage"])
     ar.pose.bones["braue.L"].location = ar.pose.bones["braue.R"].location = (0, 0, 0)
     for n in ("oberarm.L", "oberarm.R"):     # Schultern hochziehen, wenn sie sich streckt
@@ -611,6 +614,25 @@ wurftief = folge(33, (0, HALT, ""),
     (8, G(lage=(0, .02, -.02), dreh=(-10, 0, 0), brust=(-12, 0, 0), kopf=(-20, 0, 0), armL=(170, 4, 0), ellL=12, armR=(170, 4, 0), ellR=12, fussL=(.10, .22, 0, 10), fussR=(.10, -.18, 0, 24), **WUT), "aus"),
     (17, G(lage=(0, -.08, -.44), dreh=(56, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armL=(66, 0, 0), ellL=4, armR=(66, 0, 0), ellR=4, fussL=(.14, .30, 0, 0), fussR=(.14, -.30, 0, 30), braue=24, lid=0, mund=.9), "zu"),
     (23, G(lage=(0, -.08, -.44), dreh=(54, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armL=(60, 6, 0), ellL=8, armR=(60, 6, 0), ellR=8, fussL=(.14, .30, 0, 0), fussR=(.14, -.30, 0, 30), **WUT), ""), (33, G(), ""))
+# Spezialangriffe: Dachziegel, Schlittern, Seilhaken, Blech
+WIRFT = dict(fussL=(.10, .40, 0, 0), fussR=(.10, -.32, 0, 44))
+sstand = folge(34, (0, G(), ""),
+    (6, G(lage=(0, .12, -.18), dreh=(-6, 0, -60), brust=(-8, 0, -28), kopf=(-4, 0, 74), armR=(-70, 60, 0), ellR=60, armL=(86, 10, 0), ellL=10, fussL=(.08, .30, .10, -8), fussR=(.10, -.28, 0, 6), braue=20, lid=10), "aus"),
+    (11, G(lage=(0, -.16, -.18), dreh=(24, 0, 34), brust=(10, 0, 28), kopf=(-16, 0, -50), armR=(104, 8, 0), ellR=4, armL=(-40, 40, 0), ellL=60, **WIRFT, **WUT), "zu"),
+    (17, G(lage=(0, -.16, -.20), dreh=(28, 0, 52), brust=(12, 0, 34), kopf=(-16, 0, -70), armR=(70, -20, 0), ellR=16, armL=(-46, 40, 0), ellL=60, **WIRFT, **WUT), "aus"), (34, G(), ""))
+SCHLITTER = G(lage=(0, .20, -.68), dreh=(-44, 0, 20), bauch=(20, 0, 0), brust=(18, 0, 0), kopf=(20, 0, -14), fussL=(.06, .20, .08, 0), fussR=(-.02, .92, .07, -36), armL=(-96, 40, 0), ellL=12, armR=(40, 90, 0), ellR=30, **WUT)
+sseite = folge(56, (0, G(), ""),
+    (5, G(lage=(0, .04, -.36), dreh=(30, 0, -20), kopf=(-28, 0, 14), armL=(-40, 30, 0), armR=(-50, 30, 0), fussR=(.06, .10, .10, 10)), "aus"),
+    (11, SCHLITTER, "zu"), (25, {**SCHLITTER, "dreh": (-40, 0, 24), "armR": (50, 96, 0)}, ""),
+    (37, G(lage=(0, .06, -.44), dreh=(24, 0, -8), kopf=(-20, 0, 0), armL=(-30, 40, 0), ellL=30, fussR=(.06, .24, 0, 0), fussL=(.08, -.14, 0, 20)), ""), (56, G(), ""))
+shoch = folge(34, (0, FLUG(), ""),
+    (5, FLUG(lage=(0, .02, -.10), dreh=(16, 0, -20), kopf=(-36, 0, 10), armR=(-40, 30, 0), ellR=50, armL=(40, 20, 0), ellL=60), "aus"),
+    (9, FLUG(dreh=(-6, 0, 10), brust=(-12, 0, 6), kopf=(-34, 0, -8), armR=(176, 2, 0), ellR=2, armL=(120, 20, 0), ellL=60, fussL=(.03, .10, .10, 50, 1), fussR=(.03, -.10, .02, 60, 1), **WUT), "zu"),
+    (18, FLUG(dreh=(4, 0, 4), brust=(-6, 0, 0), kopf=(-26, 0, 0), armR=(172, 2, 0), ellR=40, armL=(164, 4, 0), ellL=60, fussL=(.02, .30, .54, 20, 1), fussR=(.02, -.10, .10, 60, 1), **WUT), ""), (34, FLUG(), ""))
+BLECH = G(lage=(0, .06, -.24), dreh=(12, 0, -20), brust=(4, 0, 0), kopf=(-12, 0, 16), armR=(88, 2, 0), ellR=26, armL=(84, 2, 0), ellL=36, fussL=(.12, .28, 0, 0), fussR=(.12, -.28, 0, 12), braue=22, lid=10, mund=.2)
+stief = folge(33, (0, G(), ""), (3, BLECH, "zu"), (6, {**BLECH, "lage": (0, -.04, -.24), "ellR": 8, "ellL": 16}, "zu"), (12, BLECH, ""), (24, {**BLECH, "brust": (6, 0, 0)}, ""), (33, G(), ""))
+SPEZIAL = (("sstand", sstand, 34), ("sseite", sseite, 56), ("shoch", shoch, 34), ("stief", stief, 33))
+
 ABWEHR = (("rolle", rolle, 31), ("ausweichen", ausweichen, 26), ("luftweichen", luftweichen, 44), ("greifen", greifen, 34), ("stossen", stossen, 12),
           ("wurfvorn", wurfvorn, 29), ("wurfzurueck", wurfzurueck, 33), ("wurfhoch", wurfhoch, 32), ("wurftief", wurftief, 33))
 ABWEHR_KREIS = (("schild", schild, 60), ("halten", halten, 40), ("gehalten", gehalten, 18), ("benommen", benommen, 54))
@@ -620,13 +642,13 @@ KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 24), ("hoc
          ("wseite", wseite, 41), ("whoch", whoch, 44), ("wtief", wtief, 40), ("getroffen", getroffen, 20), ("liegen", liegen, 26))
 # So viele Einzelbilder bis zum Treffer, für die Prüfbilder
 TRIFFT = dict(leicht=4, nach=4, seite=6, hoch=5, tief=4, lauf=6, lneutral=8, lvorn=7, lhinten=7, lhoch=5, ltief=10, wseite=13, whoch=13, wtief=12, getroffen=2, liegen=3,
-              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, wurfvorn=13, wurfzurueck=16, wurfhoch=14, wurftief=17)
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, sstand=11, sseite=12, shoch=10, stief=5, wurfvorn=13, wurfzurueck=16, wurfhoch=14, wurftief=17)
 
 ALLE = (("stehen", stehen, 72, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", absprung, 5, False),
         ("steigen", steigen, 12, True), ("gipfel", gipfel, 12, True), ("fallen", fallen, 14, True), ("landen", landen, 18, False),
         ("salto", salto, 16, False), ("wenden", wenden, 4, True),
         ("haengen", haengen, 60, True), ("hochziehen", hochziehen, 17, False),
-        ("taumeln", taumeln, 24, True), ("sieg", sieg, 40, True), *((n, f, d, False) for n, f, d in KAMPF + ABWEHR), *((n, f, d, True) for n, f, d in ABWEHR_KREIS))
+        ("taumeln", taumeln, 24, True), ("sieg", sieg, 40, True), *((n, f, d, False) for n, f, d in KAMPF + ABWEHR + SPEZIAL), *((n, f, d, True) for n, f, d in ABWEHR_KREIS))
 
 
 def alle(ar, gelenke):
@@ -644,18 +666,19 @@ def alle(ar, gelenke):
                 if pb.name in vorher and vorher[pb.name].dot(q) < 0:
                     pb.rotation_quaternion = q = -q
                 vorher[pb.name] = q.copy()
-                if not pb.name.startswith(("zopf", "pony", "locke", "schal")):       # bewegt das Spiel selbst
+                if not pb.name.startswith(("zopf", "pony", "locke", "schal", "bart", "mantel", "kette")):       # bewegt das Spiel selbst
                     pb.keyframe_insert("rotation_quaternion", frame=i)
             for kn in ("huefte", "oberarm.L", "oberarm.R", "hammer"): ar.pose.bones[kn].keyframe_insert("location", frame=i)
             ar.pose.bones["hammer"].keyframe_insert("scale", frame=i)
-            ar.pose.bones["mund"].keyframe_insert("scale", frame=i)
+            for kn in ("mund", "horn"):
+                if kn in ar.pose.bones: ar.pose.bones[kn].keyframe_insert("scale", frame=i)
     ar.animation_data.action = bpy.data.actions["stehen"]
 
 
 VIELE = ("rennen", "gehen", "salto", "landen", "hochziehen")
 
 
-def pruefen(ar):
+def pruefen(ar, wer="tilda"):
     studio(300, 340, 12)
     b = Form(); b.kasten((0, 0, -.05), (8, 8, .1), farbe("#6d6a80")); b.netz("Boden", strahlen=1)
     k = Form(); k.kasten((0, -ABSTAND - 1.5, TIEFE - .25), (3, 3, .5), farbe("#8d8577")); kiste = k.netz("Kiste", strahlen=1)
@@ -676,7 +699,7 @@ def pruefen(ar):
             kamera((-5.2, -3.0, 1.5), (0, 0, .98 + hoch * .8), 72)
             bild(f"b_{name}_{i}")
             namen.append(f"b_{name}_{i}")
-    bogen(namen, "tilda_bewegung", 8)
+    bogen(namen, wer + "_bewegung", 8)
 
 
 def pruefen_kampf(ar, nur=None):
@@ -685,14 +708,14 @@ def pruefen_kampf(ar, nur=None):
     b = Form(); b.kasten((0, 0, -.05), (8, 8, .1), farbe("#6d6a80")); b.netz("Boden", strahlen=1)
     ar.animation_data_create(); ar.animation_data.action = None
     namen = []
-    liste = [(n, f, d) for n, f, d in KAMPF + ABWEHR + ABWEHR_KREIS] + [("taumeln", taumeln, 24), ("sieg", sieg, 40)]
+    liste = [(n, f, d) for n, f, d in KAMPF + SPEZIAL + ABWEHR + ABWEHR_KREIS] + [("taumeln", taumeln, 24), ("sieg", sieg, 40)]
     for name, f, d in liste:
         if nur and name not in nur: continue
         a = TRIFFT.get(name, d // 4)
         for i, z in enumerate((a * .55, a, a + 3, a + 9)):
             setze(ar, f(min(z / d, 1)))
-            hoch = .55 if name[0] == "l" and name not in ("leicht", "lauf", "liegen") or name == "taumeln" else 0
+            hoch = .55 if name[0] == "l" and name not in ("leicht", "lauf", "liegen") or name in ("taumeln", "shoch") else 0
             ar.location = (0, 0, hoch)
-            kamera((-6.2, -3.0, 1.5), (0, -.15, 1.0 + hoch * .9), 74); bild(f"m_{name}_{i}"); namen.append(f"m_{name}_{i}")
+            kamera((-6.2, -3.0, 1.5), (0, -.15, 1.0 + hoch * .9), 74); q = os.environ.get("BOGEN", "m") + f"_{name}_{i}"; bild(q); namen.append(q)
     ar.location = (0, 0, 0)
-    bogen(namen, "kampf", 8)
+    bogen(namen, os.environ.get("BOGEN", "kampf"), 8)

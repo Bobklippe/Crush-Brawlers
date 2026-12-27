@@ -6,6 +6,8 @@ import { Matrix4, MathUtils, Quaternion, Vector3, type Bone, type Object3D } fro
  * Dadurch hängt sie im Stehen herunter, weht beim Laufen nach hinten, schlägt beim Drehen aus
  * und steht beim Fallen nach oben, ohne dass man dafür eigene Bewegungen bauen muss.
  *
+ * Schweres an einer Kette (Onnos Laterne) rechnet kette.ts.
+ *
  * Neue Figur: in Blender Ketten `name1`, `name2` … anlegen und hier in `WEICH` beschreiben.
  */
 export interface WeichesTeil {
@@ -34,6 +36,10 @@ const schal = (s: string, schwer: number): WeichesTeil =>
 const pony = (s: string): WeichesTeil =>
   ({ kette: [`pony_${s}1`, `pony_${s}2`], schwer: 2.5, luft: 3, reibung: 9, feder: [520, 210], knick: 48, flattern: 0.35, dick: 0 });
 
+/** Mantelschoß: schwerer Stoff, der im Stehen fast in seiner Form bleibt. */
+const schoss = (s: string): WeichesTeil =>
+  ({ kette: [1, 2, 3].map((i) => `mantel_${s}${i}`), schwer: 5, luft: 2.9, reibung: 6, feder: [95, 42, 20], knick: 40, flattern: 0.45, dick: 0.02 });
+
 export const WEICH = {
   tilda: {
     teile: [
@@ -48,6 +54,18 @@ export const WEICH = {
       { knochen: 'brust', ort: [0, 1.24, 0], r: 0.165 },
       { knochen: 'bauch', ort: [0, 1.07, 0], r: 0.155 },
       { knochen: 'huefte', ort: [0, 0.9, 0], r: 0.17 },
+    ],
+  },
+  onno: {
+    teile: [
+      { kette: ['bart1', 'bart2', 'bart3'], schwer: 6, luft: 4.6, reibung: 6, feder: [150, 45, 18], knick: 58, flattern: 0.25, dick: 0.05 },
+      schoss('vl'), schoss('vr'), schoss('hl'), schoss('hr'),
+    ],
+    koerper: [
+      { knochen: 'brust', ort: [0, 1.28, 0.02], r: 0.19 },
+      { knochen: 'huefte', ort: [0, 0.82, 0], r: 0.17 },
+      { knochen: 'oberschenkelL', ort: [0.135, 0.60, 0], r: 0.12 },
+      { knochen: 'oberschenkelR', ort: [-0.135, 0.60, 0], r: 0.12 },
     ],
   },
 } satisfies Record<string, WeicheFigur>;

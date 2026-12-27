@@ -49,6 +49,17 @@ html, body {
 .titel.bereit .auswahl { visibility: visible; }
 .titel .staerke, .titel .frage, .titel.waehlt .auswahl:not(.staerke), .titel.waehlt .unter:not(.frage) { display: none; }
 .titel.waehlt .staerke { display: flex; }
+.titel .besetzung, .titel .figurfrage, .titel.besetzt .auswahl:not(.besetzung), .titel.besetzt .unter:not(.figurfrage) { display: none; }
+.titel.besetzt .figurfrage { display: block; } .titel.besetzt .besetzung { display: flex; }
+.besetzung { align-items: flex-end; gap: 14px 26px; max-width: min(92vw, 640px); }
+.besetzung .seite { display: flex; flex-wrap: wrap; gap: 8px; } .besetzung span.seite { flex-basis: 100%; color: var(--papier); font-size: 18px; text-shadow: 0 2px 8px rgb(20 8 40 / 0.9); }
+.besetzung .t1 { --f: #d6432c; } .besetzung .t2 { --f: #2f7fe0; }
+.auswahl .karte { position: relative; padding: 0 0 5px; width: min(25vh, 112px); min-height: 0; overflow: hidden; border: 3px solid transparent; font-size: 18px; background: rgb(38 24 66 / 0.94); color: var(--papier); }
+.karte[aria-pressed=false] i { filter: saturate(0.45) brightness(0.62); }
+.karte i { display: block; aspect-ratio: 1.12; background: var(--nacht) center 22%/cover; margin-bottom: 4px; }
+.auswahl .karte[aria-pressed=true] { border-color: var(--f); background: var(--f); color: #fff; }
+.auswahl .karte:focus { outline: 3px solid var(--gold); outline-offset: 2px; }
+.besetzung .unten { display: flex; gap: 12px; flex-basis: 100%; }
 .titel.waehlt .frage { display: block; }
 .staerke .zurueck { margin-left: 14px; }
 .spielt .titel, .spielt .titel * { pointer-events: none; }
@@ -78,8 +89,7 @@ html, body {
   display: grid; grid-template: auto 1fr / clamp(52px, 7.4vw, 92px) 1fr; column-gap: 8px; padding: 5px 10px 3px 0;
 }
 .tafel.t1 { right: calc(50% + 10px); } .tafel.t2 { left: calc(50% + 10px); }
-.bildnis { grid-row: 1 / 3; align-self: center; justify-self: end; height: 122%; aspect-ratio: 1; margin-top: -9%; border-radius: 50%; border: 4px solid var(--f); background: var(--nacht) url(./bild/bildnis1.webp) center / cover; }
-.t2 .bildnis { background-image: url(./bild/bildnis2.webp); }
+.bildnis { grid-row: 1 / 3; align-self: center; justify-self: end; height: 122%; aspect-ratio: 1; margin-top: -9%; border-radius: 50%; border: 4px solid var(--f); background: var(--nacht) center / cover; }
 .tafel .name { font-size: clamp(14px, 2.5vh, 18px); line-height: 1.1; color: color-mix(in srgb, var(--f) 45%, var(--papier)); }
 .tafel .zahl { grid-row: 2; font: 400 clamp(25px, 5.2vh, 38px)/1 'Bowlby One', Impact, sans-serif; align-self: center; justify-self: start; transform-origin: 30% 60%; paint-order: stroke fill; -webkit-text-stroke: 5px var(--nacht); font-variant-numeric: tabular-nums; }
 .tafel .leben { position: absolute; right: 9px; top: 6px; display: flex; gap: 2px; }
@@ -207,3 +217,13 @@ html, body {
 @keyframes kippen { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) and (pointer: coarse) { .drehen { display: grid; } }
 @media (prefers-reduced-motion: reduce) { .drehen svg { animation: none !important; } .geschafft .ende { animation: none; } }
+
+.wann.nie { opacity: 0.7; font-size: 14px; }
+
+/* Flache Handys: Für die Figurenwahl macht der Schriftzug Platz */
+@media (max-height: 480px) {
+  .titel.besetzt h1 { display: none; }
+  .titel.besetzt .figurfrage { font-size: 24px; margin: 0 0 6px; }
+  .auswahl .karte { width: min(31vh, 124px); }
+}
+.besetzung .kampflos, .besetzung .kampflos:focus { background: var(--gold); color: #2a1740; }

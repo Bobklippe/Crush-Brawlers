@@ -4,7 +4,6 @@ import { Schlag } from '../src/regeln/angriffe';
 import { Lage, neuesSpiel, Phase, rechneSchritt, Taste, type Eingabe } from '../src/regeln/spiel';
 import { FIGUREN } from '../src/regeln/werte';
 
-const T = FIGUREN.tilda, W = [T, T];
 export const STARTER: Record<string, Eingabe[]> = {
   Leicht: [{ x: 0, y: 0, tasten: Taste.Angriff }], Seite: [{ x: 100, y: 0, tasten: Taste.Angriff }],
   Hoch: [{ x: 0, y: 100, tasten: Taste.Angriff }], Tief: [{ x: 0, y: -100, tasten: Taste.Angriff }],
@@ -18,7 +17,8 @@ export const FOLGEN: Record<string, { s: number; luft: boolean }> = {
 };
 
 /** Gibt zurück, wie viele Folgeschläge den noch wehrlosen Gegner trafen. `lenkt` -1 bis 1, `reaktion` in Einzelbildern. */
-export function spieleKombo(start: string, folgen: readonly string[], prozent: number, lenkt: number, reaktion: number, immer = false): number {
+export function spieleKombo(start: string, folgen: readonly string[], prozent: number, lenkt: number, reaktion: number, immer = false, figur: keyof typeof FIGUREN = 'tilda', gegen: keyof typeof FIGUREN = 'tilda'): number {
+  const T = FIGUREN[figur], W = [T, FIGUREN[gegen]];
   const z = neuesSpiel(DACHGARTEN, 7, 2), nichts: Eingabe = { x: 0, y: 0, tasten: 0 };
   while (z.phase !== Phase.Kampf) rechneSchritt(z, [nichts, nichts], DACHGARTEN, W);
   z.kombosImmer = immer ? 1 : 0;
