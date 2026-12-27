@@ -12,6 +12,9 @@ export const GRUND: Record<Grund, TextSchluessel> = {
   zufrueh: 'fehlerZufrueh', kuerzel: 'fehlerKuerzel', clanVergeben: 'fehlerClanVergeben', kuerzelVergeben: 'fehlerKuerzelVergeben', schonClan: 'fehlerSchonClan', schonDrin: 'fehlerSchonDrin', clanVoll: 'fehlerClanVoll', unbekannt: 'freundUnbekannt',
   eingabe: 'fehlerEingabe', name: 'fehlerName', gesperrt: 'fehlerGesperrt', mail: 'fehlerMail', passwort: 'fehlerPasswort', vergeben: 'fehlerVergeben', konto: 'fehlerKonto', falsch: 'fehlerFalsch', zuoft: 'fehlerZuoft', abgemeldet: 'fehlerAbgemeldet', netz: 'fehlerNetz' };
 
+/** Antworten auf eine Freundschaftsanfrage. */
+export const ANTWORT = { ok: 'freundOk', zuoft: 'fehlerZuoft', unbekannt: 'freundUnbekannt', selbst: 'freundSelbst', schon: 'freundSchon', voll: 'freundVoll' } as const;
+
 export function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', s?: TextSchluessel): HTMLElementTagNameMap[K] {
   const e = document.createElement(art);
   if (klasse) e.className = klasse;

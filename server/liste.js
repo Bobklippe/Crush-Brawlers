@@ -2,10 +2,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import { melde, pruefeAbo } from './push.js';
 import { pruefeText } from './filter.js';
-import { gleichform, istGesperrt, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
+import { gleichform, istFirma, istGesperrt, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
 
 const FIGUREN = ['tilda', 'onno'];
 const TAG = 86_400_000;
+/** So lange muss man nach einem neuen Namen warten. In der Testphase gar nicht. Bevor Fremde mitspielen: 30 * TAG. */
+const NAMENSPERRE = 0;
 /** So viele Farben und Schriften gibt es für Kürzel, siehe `src/namen.ts`. */
 const FARBEN = 12, SCHRIFTEN = 6, CLANGROESSE = 50;
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -81,7 +83,7 @@ export class Liste extends DurableObject {
     const w = this.werteVon(s.id), gespielt = FIGUREN.filter((f) => w[f].siege + w[f].niederlagen > 0);
     const beste = gespielt.length ? Math.max(...gespielt.map((f) => w[f].punkte)) : 0;
     const platz = beste ? this.eine('SELECT COUNT(*) AS n FROM (SELECT wer, MAX(punkte) AS p FROM wert GROUP BY wer) WHERE p > ?', beste).n + 1 : 0;
-    return { name: s.name, werte: w, platz, clan: this.clanVon(s.id), umbenennenAb: s.umbenannt ? s.umbenannt + 30 * TAG : 0 };
+    return { name: s.name, werte: w, platz, clan: this.clanVon(s.id), umbenennenAb: this.namensperre(s) };
   }
 
   /** Alle Anfragen außer den Räumen. */
@@ -124,7 +126,8 @@ export class Liste extends DurableObject {
   nenneUm(ich, k) {
     const name = pruefeName(k.name);
     if (!name) return fehler(istGesperrt(k.name) ? 'gesperrt' : 'name');
-    if (ich.umbenannt && Date.now() < ich.umbenannt + 30 * TAG) return fehler('zufrueh', 429);
+    if (!this.darf(`name ${ich.id}`, 20, 600_000)) return fehler('zuoft', 429);
+    if (Date.now() < this.namensperre(ich)) return fehler('zufrueh', 429);
     if (this.eine('SELECT 1 AS da FROM spieler WHERE form = ? AND id != ?', gleichform(name), ich.id)) return fehler('vergeben', 409);
     if (name === ich.name) return { status: 200, daten: this.profil(ich) };
     this.sql.exec('UPDATE spieler SET name = ?, form = ?, schlicht = ?, umbenannt = ? WHERE id = ?', name, gleichform(name), schlicht(name), Date.now(), ich.id);
@@ -136,6 +139,10 @@ export class Liste extends DurableObject {
 
   // ---- Clans: Jeder ist in höchstens einem. Das Kürzel steht überall vor dem Namen.
 
+  /** Ab wann ein neuer Name geht. 0 heißt: jederzeit. */
+  namensperre(s) { return NAMENSPERRE && s.umbenannt && !this.imTeam(s.id) ? s.umbenannt + NAMENSPERRE : 0; }
+  /** Wer im Clan der Firma ist, entwickelt mit und darf seinen Namen jederzeit ändern. Hinein kommt nur, wen der Chef einlädt. */
+  imTeam(wer) { const c = this.eine('SELECT c.name FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', wer); return !!c && istFirma(c.name); }
   /** Was andere davon sehen. */
   clanVon(wer) { return this.eine('SELECT c.kuerzel, c.farbe, c.schrift FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', wer) ?? null; }
   /** Etwas am Clan ist neu: Mitglieder, Eingeladene und deren Freunde sehen es sofort. */
@@ -200,7 +207,9 @@ export class Liste extends DurableObject {
       if (!name) return fehler(istGesperrt(k.name, true) ? 'gesperrt' : 'name');
       if (!kuerzel) return fehler('kuerzel');
       if (![[k.farbe, FARBEN], [k.schrift, SCHRIFTEN]].every(([n, bis]) => Number.isInteger(n) && n >= 0 && n < bis)) return fehler('eingabe');
-      if (this.eine('SELECT 1 AS da FROM clan WHERE form = ? AND id != ?', gleichform(name), id)) return fehler('clanVergeben', 409);
+      // Den Namen der Firma gibt es nur einmal, auch nicht verziert wie „→HenSoKai←“
+      const doppelt = istFirma(name) && this.sql.exec('SELECT name FROM clan WHERE id != ?', id).toArray().some((x) => istFirma(x.name));
+      if (doppelt || this.eine('SELECT 1 AS da FROM clan WHERE form = ? AND id != ?', gleichform(name), id)) return fehler('clanVergeben', 409);
       if (this.eine('SELECT 1 AS da FROM clan WHERE kform = ? AND id != ?', gleichform(kuerzel), id)) return fehler('kuerzelVergeben', 409);
       if (k.tat === 'neu') {
         this.sql.exec('INSERT INTO clan VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)', id, name, gleichform(name), kuerzel, gleichform(kuerzel), k.farbe, k.schrift, ich.id);
@@ -234,7 +243,7 @@ export class Liste extends DurableObject {
 
   /** Löscht wirklich alles zu diesem Konto. */
   async loesche(ich, k, netz) {
-    if (!this.darf(`weg ${netz}`, 10, 600_000)) return fehler('zuoft', 429);
+    if (netz !== 'lokal' && !this.darf(`weg ${netz}`, 10, 600_000)) return fehler('zuoft', 429);
     const s = this.eine('SELECT * FROM spieler WHERE id = ?', ich.id);
     if (!istHex(k.geheim) || !gleich(await summe(s.salz + k.geheim), s.schluessel)) return fehler('falsch', 403);
     this.verlasseClan(ich.id);

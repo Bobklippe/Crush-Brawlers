@@ -72,7 +72,7 @@ if (gaeste.length) {
 for (const s of [a, b]) {
   if (await s.evaluate(() => !!document.querySelector('.spielt'))) { await s.click('.rad'); await s.click('.menue .nurSpiel'); } else if (await s.evaluate(() => !!document.querySelector('.imRaum'))) await s.click('.raum .zurueck');
   await s.waitForSelector('.titel .rangknopf', { state: 'visible' }); await s.click('.titel .rangknopf'); await s.waitForSelector('.plaetze li'); if (s === a) { await s.waitForTimeout(400); await bild(a, 'rangliste'); }
-  await s.click('.konto .klein button:nth-child(2)'); await s.fill('.konto input[type=password]', 'nur zum Testen 1'); await s.click('.konto form .haupt');
+  await s.click('.konto .klein button:last-child'); await s.fill('.konto input[type=password]', 'nur zum Testen 1'); await s.click('.konto form .haupt');
   pruefe('Testkonto gelöscht', await warte(s, () => document.querySelector('.konto input[type=email]')));
 }
 await br.close(); process.exit(fehler ? 1 : 0);

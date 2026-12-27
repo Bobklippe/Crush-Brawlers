@@ -1,3 +1,4 @@
+import { ANTWORT } from './rangliste';
 import { aendere, einstellungen, WAHL, type Wahl } from './einstellungen';
 import { ANLEITUNGEN } from './anleitung';
 import { SPIELERFARBEN } from './farben';
@@ -252,7 +253,7 @@ export class Lobby {
     if (!freunde.freunde.length && !freunde.anfragen.length && !freunde.gefragt.length) d.append(el('p', 'hilfe', 'freundeLeer'));
     const a = freunde.antwort;
     this.antwort.className = `antwort${a === 'ok' ? ' gut' : ''}`;
-    if (a) beschrifte(this.antwort, ({ ok: 'freundOk', zuoft: 'fehlerZuoft', unbekannt: 'freundUnbekannt', selbst: 'freundSelbst', schon: 'freundSchon', voll: 'freundVoll' } as const)[a]);
+    if (a) beschrifte(this.antwort, ANTWORT[a]);
     else this.antwort.textContent = this.antwort.dataset.text = '';
     d.append(this.neuerFreund, this.antwort);
     const m = meldungen.lage;

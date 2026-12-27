@@ -45,7 +45,7 @@ export class Chat {
     if (!neu.length) return 0;
     this.liste.querySelector('.leer')?.remove();
     for (const z of neu) {
-      const li = document.createElement('li'), wer = schreibeName(document.createElement('span'), z.name, z.clan), was = document.createElement('bdi'), wann = document.createElement('time');
+      const li = document.createElement('li'), wer = schreibeName(document.createElement('span'), z.name, z.clan, true), was = document.createElement('bdi'), wann = document.createElement('time');
       if (z.ich) li.className = 'ich';
       wer.className = 'name';
       was.textContent = z.text;

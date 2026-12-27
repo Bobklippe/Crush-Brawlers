@@ -19,8 +19,10 @@ const KUERZEL_GESPERRT = ['kkk', 'nsu', 'ss', 'sa'];
 /** Die eigene Firma dürfen Clans im Namen tragen, einzelne Spieler nicht. */
 const FIRMA = ['hensokai', 'hensokaigames'];
 export const NAME_LAENGE = 24;
+/** Heißt dieser Clan wie die Firma? Davon gibt es nur einen, das ist das Entwicklerteam. */
+export const istFirma = (name) => FIRMA.includes(schlicht(name));
 /** Vergebene Begriffe: nicht anstößig, aber niemand soll sich als Spielleitung oder Firma ausgeben. */
-export const istGesperrt = (roh, clan = false) => typeof roh === 'string' && roh.length <= 200 && GESPERRT.includes(schlicht(roh)) && !(clan && FIRMA.includes(schlicht(roh)));
+export const istGesperrt = (roh, clan = false) => typeof roh === 'string' && roh.length <= 200 && GESPERRT.includes(schlicht(roh)) && !(clan && istFirma(roh));
 
 /** Einheitliche Form zum Vergleichen: „Max 1“, „max1“ und „MAX1“ gelten als derselbe Name, „=Max1=“ ist ein anderer. */
 export const gleichform = (name) => wieLatein(name).replace(/\s/g, '');

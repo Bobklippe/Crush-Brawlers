@@ -3,7 +3,7 @@ import type { Kuerzel } from '../namen';
 import { SERVER } from './adresse';
 
 export interface Wert { punkte: number; siege: number; niederlagen: number }
-export interface Profil { name: string; werte: Record<Wahl, Wert>; platz: number; clan: Kuerzel | null; /** Vorher geht Umbenennen nicht. 0 heißt: jederzeit. */ umbenennenAb: number }
+export interface Profil { name: string; werte: Record<Wahl, Wert>; platz: number; clan: Kuerzel | null; /** Vorher geht Umbenennen nicht. 0 heißt: jederzeit. */ umbenennenAb: number; }
 export interface ClanLadung extends Kuerzel { id: string; name: string; von: string }
 export interface ClanZeile { nr: number; name: string; text: string; zeit: number }
 export interface ClanStand {

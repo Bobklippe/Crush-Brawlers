@@ -19,12 +19,36 @@ export function kuerzel(c: Kuerzel): HTMLElement {
   return e;
 }
 
-/** Schreibt einen Spielernamen samt Kürzel. Namen dürfen fast alles enthalten, deshalb immer als reiner Text. */
-export function schreibeName<E extends HTMLElement>(e: E, name: string, clan?: Kuerzel | null): E {
+/** Kleiner als gut die Hälfte wird die Schrift nicht, sonst liest es niemand mehr. Dann kürzen drei Punkte. */
+const KLEINSTE = 0.55;
+/** Macht die Schrift eines Namens so klein, dass er in eine Zeile passt. */
+function passeEin(e: HTMLElement): void {
+  const n = e.querySelector<HTMLElement>(':scope > bdi');
+  if (!n) return;
+  n.style.fontSize = '';
+  if (n.clientWidth && n.scrollWidth > n.clientWidth) n.style.fontSize = `${Math.max(KLEINSTE, Math.floor((n.clientWidth / n.scrollWidth) * 97) / 100)}em`;
+  breite.set(e, e.clientWidth);
+}
+const breite = new WeakMap<Element, number>();
+const waechter = new ResizeObserver((l) => { for (const { target } of l) if (breite.get(target) !== target.clientWidth) passeEin(target as HTMLElement); });
+// Lädt eine Schrift erst später, stimmen die Breiten nicht mehr
+document.fonts.addEventListener('loadingdone', () => document.querySelectorAll<HTMLElement>('.schild').forEach(passeEin));
+
+/**
+ * Schreibt einen Namen, immer in eine Zeile, das Kürzel darüber. Mit `neben` steht es links davor, für Clannamen und Chats.
+ * Namen dürfen fast alles enthalten, deshalb immer als reiner Text.
+ */
+export function schreibeName<E extends HTMLElement>(e: E, name: string, clan?: Kuerzel | null, neben = false): E {
   delete e.dataset.text;
+  e.classList.add('schild');
+  e.classList.toggle('neben', neben);
   const n = document.createElement('bdi');
   n.textContent = name;
   e.replaceChildren(...(clan ? [kuerzel(clan)] : []), n);
+  // Neu beobachten heißt: gleich einmal messen, sobald es im Bild steht
+  breite.delete(e);
+  waechter.unobserve(e);
+  waechter.observe(e);
   return e;
 }
 

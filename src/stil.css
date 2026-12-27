@@ -345,8 +345,8 @@ html, body {
 .plaetze i, .rang .werte i { flex: none; width: 38px; height: 38px; border-radius: 50%; background-size: cover; background-position: 50% 20%; }
 .plaetze .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plaetze small, .rang .werte small { color: #c9b8df; font-size: 16px; }
-.plaetze b, .rang .werte b { font: 400 20px 'Bowlby One', Impact, sans-serif; color: var(--papier); }
-.plaetze .p1 { background: linear-gradient(100deg, #b9780f, #6a3b78); } .plaetze .p1 em, .plaetze .p1 b { color: #ffe39a; font-size: 24px; }
+.plaetze li > b, .rang .werte b { font: 400 20px 'Bowlby One', Impact, sans-serif; color: var(--papier); }
+.plaetze .p1 { background: linear-gradient(100deg, #b9780f, #6a3b78); } .plaetze .p1 em, .plaetze .p1 > b { color: #ffe39a; font-size: 24px; }
 .plaetze .p2 { background: linear-gradient(100deg, #77809c, #4d3a78); } .plaetze .p2 em { color: #eef3ff; }
 .plaetze .p3 { background: linear-gradient(100deg, #96532c, #4d3a78); } .plaetze .p3 em { color: #ffcfa6; }
 .plaetze .ich { outline: 2px solid var(--gold); outline-offset: -2px; }
@@ -389,6 +389,9 @@ html, body {
 /* Clan */
 .clanknopf.neues::after { content: ''; display: inline-block; width: 11px; height: 11px; margin-left: 9px; border-radius: 50%; background: #ff5a41; }
 .clanfenster .leute { display: grid; gap: 6px; align-content: start; } .clanfenster .freund button { padding: 0 10px; font-size: 16px; min-height: 40px; } .clanfenster .freund .ja { background: var(--gold); color: #2a1740; }
+.clanfenster .leute .freund { flex-wrap: wrap; padding: 4px 6px 4px 12px; } .clanfenster .leute .wer { flex: 1 0 130px; }
+.clanfenster .leute .viele .wer { flex-basis: 100%; } .clanfenster .leute .viele > :not(.wer) { flex: 1; text-align: center; white-space: nowrap; }
+.istFreund { padding: 0 8px; font-size: 16px; color: #8df26d; white-space: nowrap; } .istFreund.wartet { color: #cbb9e2; }
 .clanfenster .spalten { grid-template-columns: 1fr 1.1fr; } .clanfenster h3 { margin-bottom: 10px; font-size: 28px; }
 .zweifelder { display: grid; grid-template-columns: 1.8fr 1fr; gap: 10px; }
 .farbwahl { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; } .menue .farbwahl button { min-height: 40px; padding: 0; border: 3px solid transparent; } .menue .farbwahl [aria-pressed=true] { border-color: #281a45; outline: 3px solid var(--papier); }
@@ -398,14 +401,23 @@ html, body {
 
 /* Lange Namen */
 .tafel .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body .platz .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+/* Name immer in einer Zeile, das Kürzel darüber. `src/namen.ts` macht zu lange Namen kleiner */
+body .schild { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
+.schild > bdi { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+.schild > .kuerzel { margin: 0; font-size: 0.72em; line-height: 1.15; }
+body .schild.neben { flex-direction: row; align-items: baseline; } .schild.neben > .kuerzel { flex: none; margin-right: 0.45em; font-size: 1em; }
+body .platz .schild, body .marke.schild { align-items: center; }
+body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .raum .kaempfer { grid-template-columns: repeat(auto-fit, minmax(188px, 1fr)); }
 .clanfenster .neuerFreund { display: flex; } .clanfenster .neuerFreund button { flex: none; }
 @media (max-height: 480px) {
   .clanfenster { padding: 12px 18px; } .clanfenster h2 { display: none; } .clanfenster h3 { font-size: 23px; margin: 0 0 6px; }
   .clanfenster .chat ol { height: 40vh; } .clanfenster .fuss { bottom: -12px; margin: 4px -18px -12px; padding: 6px 18px 10px; }
+  .rang { padding: 12px 18px; } .rang h2 { display: none; } .rang .fuss { bottom: -12px; margin: 4px -18px -12px; padding: 6px 18px 10px; } .rang .werte { margin: 4px 0 8px; } .rang .konto h3 { font-size: 22px; }
   .clanfenster .chat li { font-size: 17px; } .post { font-size: 18px; }
 }
 /* Die Leben sitzen auf der oberen Kante, so bleibt der ganze Platz für Name und Prozent */
 @media (min-height: 481px) { .tafel .leben, .viele .tafel .leben { top: -9px; bottom: auto; right: 10px; left: auto; } .viele .tafel .leben { gap: 1px; right: 8px; } .viele .leben svg { width: 14px; } }
-.marke .kuerzel { margin: 0 6px 0 -5px; padding: 1px 6px; border-radius: 6px; background: rgb(20 10 40 / 0.78); }
+.marke > .kuerzel { margin: 2px 0 -1px; padding: 0 7px; border-radius: 6px; background: rgb(20 10 40 / 0.78); }
+/* Auf den Tafeln im Kampf sitzt das Kürzel auf der oberen Kante, links von den Leben */
+.tafel .schild > .kuerzel { position: absolute; top: -10px; left: calc(clamp(52px, 7.4vw, 92px) + 8px); padding: 0 7px; border-radius: 6px; font-size: 14px; line-height: 19px; background: rgb(20 10 40 / 0.9); } .viele .tafel .schild > .kuerzel { left: 46px; font-size: 12px; line-height: 16px; }

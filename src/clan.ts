@@ -3,7 +3,7 @@ import { ton } from './klang/ton';
 import { CLANFARBEN, CLANSCHRIFTEN, einsetzen, kuerzel, schreibeName, type Kuerzel } from './namen';
 import { Ablehnung, konto, type ClanStand, type ClanTat } from './netz/konto';
 import { freunde } from './netz/freunde';
-import { el, GRUND, knopf, zeigeMeldung } from './rangliste';
+import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { text, type TextSchluessel } from './texte';
 
 /** Der Clan-Bildschirm: Mitglieder, Chat, Einladungen, und für den Chef die Einstellungen. */
@@ -17,6 +17,7 @@ export class ClanFenster {
   private bearbeitet = false;
   private gesehen = '';
   private clanId = '';
+  private bekannte = '';
 
   constructor(private readonly h: { offen(an: boolean): void; anmelden(): void; geaendert(): void }) {
     const fuss = el('div', 'fuss');
@@ -28,6 +29,10 @@ export class ClanFenster {
     this.name.maxLength = 48;
     freunde.horche(() => {
       const id = freunde.clan?.id ?? '', neu = `${id} ${freunde.clan?.stand} ${freunde.clanLadungen.map((l) => l.id).join()}`;
+      // Freundschaft angefragt, angenommen oder abgelehnt: Die Knöpfe an den Mitgliedern ändern sich
+      const bekannte = JSON.stringify([freunde.freunde.map((f) => f.name), freunde.gefragt, freunde.anfragen]), zeigt = this.fenster.open && !this.bearbeitet && !!this.stand?.clan;
+      if (bekannte !== this.bekannte) { this.bekannte = bekannte; if (zeigt) this.male(); }
+      if (zeigt && freunde.antwort && freunde.antwort !== 'ok') { const a = freunde.antwort; freunde.antwort = null; zeigeMeldung(this.meldung, ANTWORT[a]); }
       if (id !== this.clanId) { this.clanId = id; this.chat.leere(); }
       if (neu === this.gesehen) return;
       this.gesehen = neu;
@@ -48,6 +53,7 @@ export class ClanFenster {
     this.stand = null;
     this.bearbeitet = false;
     this.meldung.textContent = '';
+    freunde.antwort = null;
     freunde.ungelesen(0);
     this.male();
     void this.lade();
@@ -86,7 +92,7 @@ export class ClanFenster {
     return this.stand!.ladungen.map((l) => {
       const z = el('div', 'freund neu'), wer = el('span', 'wer'), von = el('small');
       von.textContent = einsetzen(text('clanVon'), l.von);
-      wer.append(schreibeName(el('span', 'name'), l.name, l), von);
+      wer.append(schreibeName(el('span', 'name'), l.name, l, true), von);
       z.append(wer, knopf('ja', 'clanBeitreten', () => void this.tu({ tat: 'ja', id: l.id })), knopf('', 'ablehnen', () => void this.tu({ tat: 'nein', id: l.id })));
       return z;
     });
@@ -136,20 +142,28 @@ export class ClanFenster {
     return f;
   }
 
+  /** Aus dem Clan heraus Freunde werden. Der Knopf zeigt immer, wie es gerade steht. */
+  private freundKnopf(name: string): HTMLElement[] {
+    if (name === konto.profil?.name) return [];
+    if (freunde.freunde.some((f) => f.name === name)) return [el('span', 'istFreund', 'clanFreundIst')];
+    if (freunde.gefragt.includes(name)) return [el('span', 'istFreund wartet', 'clanFreundGefragt')];
+    return [knopf('ja', freunde.anfragen.includes(name) ? 'clanFreundJa' : 'clanFreundDazu', () => { delete this.meldung.dataset.text; this.meldung.textContent = ''; freunde.frage(name); })];
+  }
+
   private uebersicht(): HTMLElement[] {
-    const c = this.stand!.clan!, titel = schreibeName(el('h3'), c.name, c), spalten = el('div', 'spalten'), links = el('section', 'leute'), rechts = el('section');
+    const c = this.stand!.clan!, titel = schreibeName(el('h3'), c.name, c, true), spalten = el('div', 'spalten'), links = el('section', 'leute'), rechts = el('section');
     const frage = (s: TextSchluessel, name: string, t: ClanTat) => { if (confirm(einsetzen(text(s), name))) void this.tu(t); };
     for (const m of c.leute) {
-      const z = el('div', `freund ${m.da ? 'da' : 'weg'}`), wer = el('span', 'wer');
+      const z = el('div', `freund ${m.da ? 'da' : 'weg'}${c.chef && !m.chef ? ' viele' : ''}`), wer = el('span', 'wer');
       wer.append(schreibeName(el('span', 'name'), m.name), el('small', '', m.chef ? 'clanChef' : m.da ? 'freundDa' : 'freundWeg'));
-      z.append(wer);
+      z.append(wer, ...this.freundKnopf(m.name));
       if (c.chef && !m.chef) z.append(knopf('', 'clanBefoerdern', () => frage('clanFrageChef', m.name, { tat: 'chef', name: m.name })), knopf('', 'entfernen', () => frage('clanFrageRaus', m.name, { tat: 'raus', name: m.name })));
       links.append(z);
     }
     for (const n of c.geladen) {
       const z = el('div', 'freund weg'), wer = el('span', 'wer');
       wer.append(schreibeName(el('span', 'name'), n), el('small', '', 'eingeladen'));
-      z.append(wer);
+      z.append(wer, ...this.freundKnopf(n));
       if (c.chef) z.append(knopf('', 'entfernen', () => void this.tu({ tat: 'ladeNicht', name: n })));
       links.append(z);
     }
