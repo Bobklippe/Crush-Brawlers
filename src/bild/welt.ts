@@ -3,7 +3,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { einstellungen, type Stufe } from '../einstellungen';
-import { boe, Phase, verbuendet, type Ereignis, type Zustand } from '../regeln/spiel';
+import { Lage, boe, Phase, verbuendet, type Ereignis, type Zustand } from '../regeln/spiel';
 import { Schlag, Wurfding } from '../regeln/angriffe';
 import { FARBTON, LEUCHTFARBEN } from '../farben';
 import { faerbeUm } from './kleidung';
@@ -40,7 +40,10 @@ export class Welt {
   private figuren: FigurBild[] = [];
   /** Schon gebaute Figuren je Platz, damit eine neue Runde nicht stockt. */
   private readonly gebaut = new Map<string, FigurBild>();
-  private vorlagen!: Record<FigurName, GLTF>;
+  private vorlagen: Partial<Record<FigurName, GLTF>> = {};
+  private gewaehlt: { wahl: readonly FigurName[]; farben: readonly number[] } = { wahl: [], farben: [] };
+  /** Fertig, wenn alle Figuren da sind. */
+  nachgeladen: Promise<void> = Promise.resolve();
   private spezial!: Spezialbild;
   private gewalten!: Gewalten;
   private aktiv = 1;
@@ -54,6 +57,7 @@ export class Welt {
   private readonly blick = new Vector3(0, 2, 0);
   private abstand = 17;
   private dunkel = 0;
+  private nacht = 0;
   private boe = 0;
   private readonly blicke = Array.from({ length: 8 }, () => new Vector3());
   private sturm!: Group;
@@ -123,6 +127,7 @@ export class Welt {
     this.sturm = sturm({ niedrig: 200, mittel: 480, hoch: 900 }[this.stufe]);
     this.szene.add(this.teilchen.netz, treibgut(g.treibgut), this.sturm);
     this.vorlagen = { tilda, onno };
+    this.nachgeladen = this.ladeNach(lader, 'adnaya', g.dreiecke);
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
     this.spezial = new Spezialbild(sachen, g.schatten, this.teilchen);
@@ -140,11 +145,13 @@ export class Welt {
   private besetze(wahl: readonly FigurName[], farben: readonly number[] = wahl.map((_, i) => i)): void {
     // Nicht mehr gebrauchte Figuren wegräumen, sonst wächst der Speicher mit jeder neuen Aufstellung
     if (this.gebaut.size > 14) for (const [s, f] of this.gebaut) { this.szene.remove(f.gruppe); f.raeumeAuf(); this.gebaut.delete(s); }
-    this.figuren = wahl.map((name, i) => {
-      const art = wahl.slice(0, i).filter((n) => n === name).length, farbe = farben[i]!, s = `${name} ${art} ${farbe} ${art > 1 ? i : ''}`;
+    this.gewaehlt = { wahl, farben };
+    this.figuren = wahl.map((soll, i) => {
+      const name = this.vorlagen[soll] ? soll : 'tilda';
+      const art = wahl.slice(0, i).filter((n) => n === soll).length, farbe = farben[i]!, s = `${name} ${art} ${farbe} ${art > 1 ? i : ''}`;
       let f = this.gebaut.get(s);
       if (!f) {
-        const v = this.vorlagen[name], figur = clone(v.scene);
+        const v = this.vorlagen[name]!, figur = clone(v.scene);
         f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!));
         if (art) faerbeUm(figur, name, art, FARBTON[i]);
         this.gebaut.set(s, f);
@@ -186,6 +193,23 @@ export class Welt {
     this.aktiv = anzahl;
     this.nahZeit = 0;
     this.figuren.forEach((f, i) => { f.gruppe.visible = i < anzahl; });
+  }
+
+  /** Lädt im Hintergrund, was der erste Start nicht braucht. Bis dahin steht Tilda für die fehlende Figur da. */
+  private async ladeNach(lader: GLTFLoader, name: FigurName, dreiecke: number): Promise<void> {
+    for (let versuch = 0; versuch < 4; versuch++) {
+      try {
+        const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/${name}.glb`);
+        await machLeichter([{ wurzel: g.scene, fehler: 0.004 }], dreiecke);
+        this.vorlagen[name] = g;
+        if (this.gewaehlt.wahl.includes(name)) {
+          const sichtbar = this.figuren.map((f) => f.gruppe.visible);
+          this.besetze(this.gewaehlt.wahl, this.gewaehlt.farben);
+          this.figuren.forEach((f, i) => { f.gruppe.visible = sichtbar[i] ?? false; });
+        }
+        return;
+      } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
+    }
   }
 
   zumTitel(): void {
@@ -306,13 +330,13 @@ export class Welt {
       }
       if (e.art === 'schildbruch') {
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.28);
-        this.druckwelle(k.x / 1000, k.y / 1000 + 0.95, 0.03);
-        this.leuchte(k.x / 1000, k.y / 1000 + 0.95, f.farbe, 3, 0.45);
-        this.teilchen.glut(k.x / 1000, k.y / 1000 + 0.95, 14, f.farbe, 1.3);
+        this.druckwelle(k.x / 1000, f.mitte.y, 0.03);
+        this.leuchte(k.x / 1000, f.mitte.y, f.farbe, 3, 0.45);
+        this.teilchen.glut(k.x / 1000, f.mitte.y, 14, f.farbe, 1.3);
       }
       if (e.art === 'griffstoss') {
         this.figuren[e.von]?.stosse();
-        this.teilchen.einschlag(k.x / 1000, k.y / 1000 + 0.95, 0.04, k.blick * -100, 60, this.figuren[e.von]?.farbe ?? f.farbe, einstellungen.ruhig);
+        this.teilchen.einschlag(k.x / 1000, f.mitte.y, 0.04, k.blick * -100, 60, this.figuren[e.von]?.farbe ?? f.farbe, einstellungen.ruhig);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.025);
       }
       if (e.art === 'landung' && e.hart) {
@@ -374,6 +398,10 @@ export class Welt {
       this.dunkel = Math.max(this.dunkel, einstellungen.ruhig ? 0.12 : 0.36);
       if (!einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.022);
     }
+    // Vom ersten Schrei bis zum Aufschlag steht die Welt im Mondlicht
+    const mond = neu.geschosse.some((g) => g.art === Wurfding.Mond), holt = neu.kaempfer.some((k, i) => k.lage === Lage.Angriff && k.angriff === Schlag.Super && k.zeit < 46 && this.figuren[i]?.name === 'adnaya');
+    this.nacht = MathUtils.damp(this.nacht, mond || holt ? (einstellungen.ruhig ? 0.6 : 0.92) : 0, mond || holt ? 6 : 3.2, t);
+    if (mond && !einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.03);
     this.dunkel = Math.max(this.dunkel, this.gewalten.schritt(t, neu, a, this.figuren.slice(0, this.aktiv)));
     this.teilchen.schritt(t);
     this.fuehreKamera(echt, neu);
@@ -403,7 +431,7 @@ export class Welt {
     }
     const da = this.figuren.filter((f, i) => i < this.aktiv && f.gruppe.visible);
     if (da.length) this.schatten.figur(this.r, this.szene, da.map((f) => f.mitte));
-    this.nach.zeichne(this.szene, this.kamera, this.zeit, this.dunkel);
+    this.nach.zeichne(this.szene, this.kamera, this.zeit, this.dunkel, this.nacht);
   }
 
   /** Ausschnitt für mehrere Figuren: alle im Bild, unten Platz für die Anzeige. */

@@ -10,7 +10,7 @@ import { Oberflaeche, vollbild, type Modus } from './oberflaeche';
 import { denke } from './regeln/computer';
 import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
-import { einstellungen, type Wahl } from './einstellungen';
+import { WAHL, einstellungen, type Wahl } from './einstellungen';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
 import { ton } from './klang/ton';
@@ -132,7 +132,7 @@ function entscheidend(e: Ereignis): boolean {
 }
 
 const geschehen = new Geschehen();
-const wieFigur = (i: number): Wahl => (werte[i] === FIGUREN.onno ? 'onno' : 'tilda');
+const wieFigur = (i: number): Wahl => WAHL.find((f) => FIGUREN[f] === werte[i]) ?? 'tilda';
 /** Alles, was in den Regeln passiert, sieht und hört man. */
 function geschieht(liste: readonly Ereignis[], z: Zustand): void {
   welt?.ereignisse(liste, z);
@@ -507,7 +507,7 @@ async function los(): Promise<void> {
   const pruefen = frage.has('pruefen');
   if (frage.has('beobachten')) Object.assign(window, {
     gruppe: (n: number, art?: Wahl) => {
-      const f = Array.from({ length: n }, (_, i): Wahl => art ?? (i % 2 ? 'onno' : 'tilda'));
+      const f = Array.from({ length: n }, (_, i): Wahl => art ?? WAHL[i % WAHL.length]!);
       helfer = helfer.map(() => neuesGedaechtnis('mittel'));
       neueRunde('computer', 77, n, f, { leben: 5 });
       laeuft = true;

@@ -13,7 +13,7 @@ export class Schildblase {
   };
   private groesse = 1;
 
-  constructor(farbe: Color) {
+  constructor(farbe: Color, mitte: number, private readonly gross: number) {
     // Sattere Spielerfarbe: das Überstrahlen macht sie sonst blass
     const m = Math.max(farbe.r, farbe.g, farbe.b);
     this.u.uFarbe.value.setRGB((farbe.r / m) ** 1.35 * 2.6, (farbe.g / m) ** 1.35 * 2.6, (farbe.b / m) ** 1.35 * 2.6);
@@ -40,7 +40,7 @@ export class Schildblase {
     }));
     this.netz.layers.set(EBENE_WEICH);
     this.netz.renderOrder = 72;
-    this.netz.position.y = 0.94;
+    this.netz.position.y = mitte;
     this.netz.visible = false;
   }
 
@@ -65,7 +65,7 @@ export class Schildblase {
     const ziel = 0.60 + 0.52 * Math.sqrt(kraft);
     this.groesse += (ziel - this.groesse) * (1 - Math.exp(-dt * 18));
     // Ploppt beim Öffnen auf und gibt beim Treffer nach
-    const g = this.groesse * (0.8 + 0.2 * u.uAn.value) * (1 - 0.07 * u.uTreffer.value * u.uTreffer.value);
+    const g = this.gross * this.groesse * (0.8 + 0.2 * u.uAn.value) * (1 - 0.07 * u.uTreffer.value * u.uTreffer.value);
     this.netz.scale.set(g, g * 1.04, g);
     this.netz.visible = u.uAn.value > 0.02;
   }

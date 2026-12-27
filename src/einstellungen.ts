@@ -1,8 +1,8 @@
 import { LERNEN, type Staerke } from './regeln/lernen';
 
 export const STAERKEN = Object.keys(LERNEN) as Staerke[];
-export type Wahl = 'tilda' | 'onno';
-export const WAHL: readonly Wahl[] = ['tilda', 'onno'];
+export type Wahl = 'tilda' | 'onno' | 'adnaya';
+export const WAHL: readonly Wahl[] = ['tilda', 'onno', 'adnaya'];
 export type Stufe = 'niedrig' | 'mittel' | 'hoch';
 
 export interface Einstellungen {

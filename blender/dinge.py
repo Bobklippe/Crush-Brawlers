@@ -78,12 +78,59 @@ def schornstein():
     return F
 
 
+def mond():
+    """Adnayas Mond: Halbmesser 1, Krater und ein schlafendes Gesicht nach vorn (-y)."""
+    F = Form(); w = random.Random(11)
+    hell, mitte, tief = farbe("#ecd08c"), farbe("#c79a55"), farbe("#7a5243")
+    krater = [(Vector((math.sin(a) * math.cos(h), -math.cos(a) * math.cos(h), math.sin(h))), r) for a, h, r in
+              [(math.radians(x), math.radians(y), r) for x, y, r in ((-62, 38, .30), (30, 58, .22), (74, 8, .27), (-80, -14, .20), (52, -46, .24), (-28, -62, .26), (128, 24, .34), (-140, 6, .38), (176, -38, .32), (150, 62, .26), (-116, 56, .22), (100, -40, .22), (6, 74, .12), (-44, 14, .10))]]
+    def punkt(n):
+        ab, farb = 0.0, 0.0
+        for k, r in krater:
+            d = (n - k).length / r
+            if d < 1.35:
+                ab += r * .22 * (-(1 - (d / .85) ** 2) if d < .85 else .38 * math.sin((d - .85) / .5 * math.pi)); farb = max(farb, 1 - d if d < 1 else 0)
+        u = .5 + .5 * math.sin(n.x * 5 + 1.3) * math.sin(n.z * 6 + n.y * 3)
+        return n * (1 + ab), misch(misch(hell, mitte, .55 * u), tief, min(1, farb * 1.5))
+    R, C = [], []
+    for i in range(1, 24):
+        h = math.pi * i / 24 - math.pi / 2; ring = []
+        for j in range(40):
+            a = 2 * math.pi * j / 40; q, c = punkt(Vector((math.sin(a) * math.cos(h), -math.cos(a) * math.cos(h), math.sin(h))))
+            ring.append(q); C.append(c)
+        R.append(ring)
+    F.ringe(R, C, MATT, X)
+    vorn = lambda x, z, ab=.0: Vector((x, -math.sqrt(max(0, 1 - x * x - z * z)) - ab, z))
+    dunkel = farbe("#4a2630")
+    for s in (-1, 1):        # geschlossene Augen mit Wimpern, runde Bäckchen
+        F.schlauch([vorn(s * (.30 + .17 * math.cos(t)), .10 - .12 * math.sin(t), .015) for t in (math.pi * k / 10 for k in range(11))], [.012] + [.030] * 9 + [.012], dunkel, 6, MATT, X)
+        for t in (.25, .6): F.schlauch([vorn(s * (.30 + .17 * math.cos(t)), .10 - .12 * math.sin(t), .015), vorn(s * (.30 + .27 * math.cos(t)), .10 - .23 * math.sin(t), .02)], [.022, .006], dunkel, 5, MATT, X)
+        F.kugel(vorn(s * .50, -.16, -.055), (.13, .09, .10), farbe("#e2705e"), 12, 8, MATT, X)
+    F.kugel(vorn(0, -.06, -.01), (.085, .10, .075), misch(hell, mitte, .3), 12, 8, MATT, X)
+    F.schlauch([vorn(.21 * math.cos(t), -.26 - .13 * math.sin(t), .012) for t in (math.pi * k / 12 for k in range(13))], [.010] + [.028] * 11 + [.010], dunkel, 6, MATT, X)
+    return F
+
+
+def sichel():
+    """Kleine Mondsichel zum Schaukeln, offen nach oben, die Hände greifen unten bei z = 0. Ein Stern baumelt daran."""
+    F = Form(); gold, hell = farbe("#ffd45a"), farbe("#fff3c0"); R = []
+    for i in range(23):
+        t = math.radians(-205 + 230 * i / 22); u = math.sin(math.pi * i / 22) ** .8; r = .34 - .055 * u; b, d = .008 + .092 * u, .006 + .058 * u
+        m = Vector((math.cos(t) * r, 0, .36 + math.sin(t) * r)); n = Vector((math.cos(t), 0, math.sin(t)))
+        R.append([m + n * math.cos(a) * b + Vector((0, math.sin(a) * d, 0)) for a in (2 * math.pi * j / 10 for j in range(10))])
+    F.ringe(R, [hell if j in (0, 1, 9) else gold for _ in R for j in range(10)], GLANZ, X)
+    F.schlauch([R[-1][5], R[-1][5] + Vector((0, 0, -.12))], .006, hell, 5, GLANZ, X)
+    s = Vector(R[-1][5]) + Vector((0, 0, -.19)); z = [(s.x + math.sin(a) * (.082 if k % 2 == 0 else .036), s.z + math.cos(a) * (.082 if k % 2 == 0 else .036)) for k, a in ((k, math.pi * k / 5) for k in range(10))]
+    F.ringe([[(s.x, -.030, s.z)] * 10, [(x, 0, y) for x, y in z], [(s.x, .030, s.z)] * 10], [hell] * 10 + [gold] * 10 + [hell] * 10, GLANZ, X, deckel=(False, False))
+    return F
+
+
 if __name__ == "__main__":
     leeren()
-    for i, (n, f) in enumerate((("ziegel", ziegel), ("lampe", lampe), ("blech", blech), ("haken", haken), ("schornstein", schornstein))):
+    for i, (n, f) in enumerate((("ziegel", ziegel), ("lampe", lampe), ("blech", blech), ("haken", haken), ("schornstein", schornstein), ("mond", mond), ("sichel", sichel))):
         ob = f().netz(n, kante=60, schatten=.3)
         ob.vertex_groups.clear()
-        if "bilder" in sys.argv: ob.location = (i * .95 - 1.4, 0, .06 if n != "blech" else .45)
+        if "bilder" in sys.argv: ob.location = (i * .95 - 1.4 + 1.2 * (n == "sichel") + .7 * (n == "mond"), 0, 1 if n == "mond" else .06 if n != "blech" else .45)
     if "bilder" in sys.argv:
-        studio(1200, 460, 16); kamera((-1.2, -4.2, 1.6), (0, 0, .3), 60); bild("dinge")
+        studio(1200, 460, 16); kamera((.6, -7, 1.6), (1.6, 0, .6), 46); bild("dinge")
     if "export" in sys.argv: ausgeben("dinge")

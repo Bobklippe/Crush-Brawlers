@@ -4,7 +4,7 @@ import { melde, pruefeAbo } from './push.js';
 import { pruefeText } from './filter.js';
 import { gleichform, istFirma, istGesperrt, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
 
-const FIGUREN = ['tilda', 'onno'];
+const FIGUREN = ['tilda', 'onno', 'adnaya'];
 const TAG = 86_400_000;
 /** So lange muss man nach einem neuen Namen warten. In der Testphase gar nicht. Bevor Fremde mitspielen: 30 * TAG. */
 const NAMENSPERRE = 0;

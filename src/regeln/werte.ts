@@ -9,13 +9,15 @@ export const SCHRITTE_PRO_SEKUNDE = 60;
  */
 export const SPIELTEMPO = 80;
 
-import { ONNO_ANGRIFFE, ONNO_SPEZIAL, ONNO_WUERFE, TILDA_ANGRIFFE, TILDA_SPEZIAL, TILDA_WUERFE, type Angriff, type Spezial, type Wurf } from './angriffe';
+import { ADNAYA_ANGRIFFE, ADNAYA_SPEZIAL, ADNAYA_WUERFE, ONNO_ANGRIFFE, ONNO_SPEZIAL, ONNO_WUERFE, TILDA_ANGRIFFE, TILDA_SPEZIAL, TILDA_WUERFE, type Angriff, type Spezial, type Wurf } from './angriffe';
 
 export interface FigurWerte {
   angriffe: readonly Angriff[];
   wuerfe: readonly Wurf[];
   spezial: readonly Spezial[];
   gewicht: number;
+  /** Wie oft der Computer mit dieser Figur zuschlägt, in Prozent. Ohne Angabe zählt das Gewicht: Schwere schlagen seltener. */
+  eifer?: number;
   /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
   rauswurfAb: number;
   /** 100 ist normal. */
@@ -24,6 +26,8 @@ export interface FigurWerte {
   sprungKraft: number;
   kleinerSprungKraft: number;
   doppelsprungKraft: number;
+  /** So oft springt sie in der Luft noch einmal. */
+  luftspruenge: number;
   schwerkraft: number;
   fallTempo: number;
   schnellfallTempo: number;
@@ -35,7 +39,10 @@ export interface FigurWerte {
   luftBremse: number;
   halbeBreite: number;
   hoehe: number;
+  /** An der Kante: Ruhelage der Füße unter der Ecke, Abstand der Mitte, und zwischen welchen Tiefen sie zugreift. */
+  kante: { tiefe: number; abstand: number; oben: number; unten: number };
 }
+const GROSS_AN_KANTE = { tiefe: 1960, abstand: 340, oben: 1000, unten: 2650 };
 
 export const FIGUREN = {
   tilda: {
@@ -49,6 +56,7 @@ export const FIGUREN = {
     sprungKraft: 336,
     kleinerSprungKraft: 222,
     doppelsprungKraft: 322,
+    luftspruenge: 1,
     schwerkraft: 15,
     fallTempo: 215,
     schnellfallTempo: 335,
@@ -58,6 +66,7 @@ export const FIGUREN = {
     luftBremse: 2,
     halbeBreite: 340,
     hoehe: 1800,
+    kante: GROSS_AN_KANTE,
   },
   onno: {
     angriffe: ONNO_ANGRIFFE,
@@ -70,6 +79,7 @@ export const FIGUREN = {
     sprungKraft: 348,
     kleinerSprungKraft: 238,
     doppelsprungKraft: 312,
+    luftspruenge: 1,
     schwerkraft: 17,
     fallTempo: 245,
     schnellfallTempo: 370,
@@ -79,6 +89,31 @@ export const FIGUREN = {
     luftBremse: 2,
     halbeBreite: 450,
     hoehe: 2000,
+    kante: GROSS_AN_KANTE,
+  },
+  adnaya: {
+    angriffe: ADNAYA_ANGRIFFE,
+    wuerfe: ADNAYA_WUERFE,
+    spezial: ADNAYA_SPEZIAL,
+    gewicht: 66,
+    eifer: 168,
+    rauswurfAb: 120,
+    lauftempo: 128,
+    absprungDauer: 3,
+    sprungKraft: 346,
+    kleinerSprungKraft: 225,
+    doppelsprungKraft: 318,
+    luftspruenge: 2,
+    schwerkraft: 14,
+    fallTempo: 185,
+    schnellfallTempo: 325,
+    luftTempo: 172,
+    luftBeschleunigung: 15,
+    luftWende: 110,
+    luftBremse: 2,
+    halbeBreite: 270,
+    hoehe: 1000,
+    kante: { tiefe: 780, abstand: 230, oben: 150, unten: 1750 },
   },
 } satisfies Record<string, FigurWerte>;
 
@@ -115,14 +150,8 @@ export const EINGABE = {
 export const KANTE = {
   /** So weit seitlich darf die Körpermitte entfernt sein. */
   griffWeite: 950,
-  /** Die Füße hängen beim Zugreifen zwischen diesen Tiefen unter der Kante. */
-  griffOben: 1000,
-  griffUnten: 2650,
   /** Schneller als so steigend greift man noch nicht zu. */
   steigtHoechstens: 60,
-  /** Ruhelage beim Hängen: Füße so tief unter, Mitte so weit neben der Kante. */
-  tiefe: 1960,
-  abstand: 340,
   /** Vorher reagiert die Figur nicht, damit man den Griff sieht. */
   mindestens: 8,
   /** Wer die Richtung vom Flug her weiter hält, zieht sich erst nach dieser Zeit hoch. */
@@ -171,6 +200,9 @@ export const BLITZ = {
   basis: 215,
   wachs: 150,
 } as const;
+
+/** Adnayas Zielkreuz für den Mond. `gross` in Prozent: Je größer, desto schwächer. */
+export const MOND = { tempo: 150, weiteste: 11000, kleinster: 100, groesster: 240, anfang: 150, wechsel: 3, mindestens: 8, schwaechster: 45, /** Druckwelle beim Aufprall, in Prozent des Mondes. */ welle: 135 } as const;
 
 /** Superleiste. Sie füllt sich mit jedem Prozent, das man austeilt oder einsteckt, und bleibt nach einem Rauswurf erhalten. */
 export const SUPER = { voll: 1000, teiltAus: 6, stecktEin: 3 } as const;

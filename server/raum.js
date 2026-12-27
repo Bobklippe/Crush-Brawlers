@@ -9,7 +9,7 @@ const GROESSTE = 16_384;
 const PLAETZE = 8;
 /** So lange darf jemandem die Leitung fehlen, bevor er draußen ist. Mitten im Kampf hat er dann verloren. */
 const FRIST = 15_000;
-const FIGUREN = ['tilda', 'onno'];
+const FIGUREN = ['tilda', 'onno', 'adnaya'];
 
 export default {
   async fetch(anfrage, umgebung) {

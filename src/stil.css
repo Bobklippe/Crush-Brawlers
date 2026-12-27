@@ -73,10 +73,11 @@ html, body {
 .titel.waehlt .staerke { display: flex; }
 .titel .besetzung, .titel .figurfrage, .titel.besetzt .auswahl:not(.besetzung), .titel.besetzt .unter:not(.figurfrage) { display: none; }
 .titel.besetzt .figurfrage { display: block; } .titel.besetzt .besetzung { display: flex; }
-.besetzung { align-items: flex-end; gap: 14px 26px; max-width: min(92vw, 640px); }
+.besetzung { align-items: flex-end; gap: 14px 26px; max-width: min(92vw, 840px); }
 .besetzung .seite { display: flex; flex-wrap: wrap; gap: 8px; } .besetzung span.seite { flex-basis: 100%; color: var(--papier); font-size: 18px; text-shadow: 0 2px 8px rgb(20 8 40 / 0.9); }
+.besetzung .figuren { display: grid; grid-template-columns: repeat(3, auto); } .besetzung .figuren > span { grid-column: 1 / -1; }
 .besetzung .t1 { --f: #d6432c; } .besetzung .t2 { --f: #2f7fe0; }
-.auswahl .karte { position: relative; padding: 0 0 5px; width: min(25vh, 112px); min-height: 0; overflow: hidden; border: 3px solid transparent; font-size: 18px; background: rgb(38 24 66 / 0.94); color: var(--papier); }
+.auswahl .karte { position: relative; padding: 0 0 5px; width: min(25vh, 112px, 12.4vw); min-height: 0; overflow: hidden; border: 3px solid transparent; font-size: 18px; background: rgb(38 24 66 / 0.94); color: var(--papier); }
 .karte[aria-pressed=false] i { filter: saturate(0.45) brightness(0.62); }
 .karte i { display: block; aspect-ratio: 1.12; background: var(--nacht) center 22%/cover; margin-bottom: 4px; }
 .auswahl .karte[aria-pressed=true] { border-color: var(--f); background: var(--f); color: #fff; }
@@ -259,7 +260,7 @@ html, body {
 @media (max-height: 480px) {
   .titel.besetzt h1 { display: none; }
   .titel.besetzt .figurfrage { font-size: 24px; margin: 0 0 6px; }
-  .auswahl .karte { width: min(31vh, 124px); }
+  .auswahl .karte { width: min(31vh, 124px, 12.4vw); }
 }
 .besetzung .kampflos, .besetzung .kampflos:focus { background: var(--gold); color: #2a1740; }
 

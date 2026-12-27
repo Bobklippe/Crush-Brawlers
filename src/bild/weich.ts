@@ -43,6 +43,12 @@ const schoss = (s: string): WeichesTeil =>
 const haarkranz = (s: string): WeichesTeil =>
   ({ kette: [`haar_${s}1`, `haar_${s}2`], schwer: 9, luft: 1.8, reibung: 8, feder: [260, 80], knick: 48, flattern: 0.2, dick: 0 });
 
+/** Ringellocken: federn bei jedem Tapser auf und ab. */
+const locken = (s: string): WeichesTeil =>
+  ({ kette: [`haar_${s}1`, `haar_${s}2`], schwer: 10, luft: 2.5, reibung: 4.5, feder: [150, 48], knick: 64, flattern: 0.3, dick: 0 });
+const hemdsaum = (s: string): WeichesTeil =>
+  ({ kette: [`mantel_${s}1`, `mantel_${s}2`], schwer: 10, luft: 2.9, reibung: 5, feder: [120, 34], knick: 56, flattern: 0.4, dick: 0.01 });
+
 export const WEICH = {
   tilda: {
     teile: [
@@ -72,6 +78,14 @@ export const WEICH = {
       { knochen: 'oberschenkelR', ort: [-0.135, 0.66, 0], r: 0.17 },
       { knochen: 'unterschenkelL', ort: [0.147, 0.46, 0], r: 0.165 },
       { knochen: 'unterschenkelR', ort: [-0.147, 0.46, 0], r: 0.165 },
+    ],
+  },
+  adnaya: {
+    teile: [...['vl', 'sl', 'hl', 'vr', 'sr', 'hr'].map(locken), ...['v', 'l', 'h', 'r'].map(hemdsaum)],
+    koerper: [
+      { knochen: 'huefte', ort: [0, 0.32, 0.005], r: 0.10 },
+      { knochen: 'oberschenkelL', ort: [0.055, 0.25, 0], r: 0.075 },
+      { knochen: 'oberschenkelR', ort: [-0.055, 0.25, 0], r: 0.075 },
     ],
   },
 } satisfies Record<string, WeicheFigur>;

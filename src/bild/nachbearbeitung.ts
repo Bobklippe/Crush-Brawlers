@@ -44,7 +44,7 @@ export class Nachbearbeitung {
   readonly einschlagFarbe = new Color(1, 1, 1);
 
   constructor(private readonly r: WebGLRenderer) {
-    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel,boe; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
+    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel,boe,nacht; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
       vec3 film(vec3 x){ x*=.80; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       void main(){
         vec2 zug=vec2(0.); float kante=0.;
@@ -59,6 +59,8 @@ export class Nachbearbeitung {
         c=mix(c,c*vec3(.34,.27,.56),v*.9);
         // Sturmböe: Das Gold kippt in kaltes Stahlblau, nur die Lichter glühen weiter
         if(boe>0.){ float hell=smoothstep(.9,2.6,max(c.r,max(c.g,c.b))); float g=dot(c,vec3(.3,.55,.15)); c=mix(c,mix(vec3(g),c,.86)*mix(vec3(.36,.60,1.02),vec3(.92,.90,1.),hell),boe*.9); c*=1.-boe*.22*v; }
+        // Adnaya holt den Mond: Es wird Nacht, nur Lichter glühen weiter
+        if(nacht>0.){ float hell=smoothstep(1.1,2.8,max(c.r,max(c.g,c.b))); float g=dot(c,vec3(.3,.55,.15)); c=mix(c,mix(mix(vec3(g),c,.5)*vec3(.24,.33,.86),c*vec3(.62,.66,1.),hell),nacht); }
         c*=1.-dunkel*.7;
         if(einschlag.z>0.){ // Einschlagbild: zwei Farben und Strahlen, die alle auf den Treffer zeigen
           vec2 r=(u-einschlag.xy)*vec2(aus.x,1.); float d=length(r), w=atan(r.y,r.x)*21., n=floor(w), z=fract(sin(n*91.7+einschlag.w*37.)*4375.5), f=abs(fract(w)-.5);
@@ -74,7 +76,7 @@ export class Nachbearbeitung {
         c+=(fract(sin(dot(gl_FragCoord.xy+fract(zeit)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;
         gl_FragColor=vec4(c,1.);
       }`,
-      { t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, boe: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, wellen: { value: this.wellen }, einschlag: { value: this.einschlag }, einschlagFarbe: { value: this.einschlagFarbe } });
+      { t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, nacht: { value: 0 }, boe: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, wellen: { value: this.wellen }, einschlag: { value: this.einschlag }, einschlagFarbe: { value: this.einschlagFarbe } });
     this.buehne.add(this.flaeche);
     this.flaeche.frustumCulled = false;
   }
@@ -101,7 +103,7 @@ export class Nachbearbeitung {
     this.r.render(this.buehne, this.kamera);
   }
 
-  zeichne(welt: Scene, kamera: PerspectiveCamera, zeit: number, dunkel: number): void {
+  zeichne(welt: Scene, kamera: PerspectiveCamera, zeit: number, dunkel: number, nacht = 0): void {
     const s = this.szene;
     if (!s) return;
     const r = this.r;
@@ -139,6 +141,7 @@ export class Nachbearbeitung {
     u.mitStrahl!.value = this.strahl ? 1 : 0;
     u.zeit!.value = zeit;
     u.dunkel!.value = dunkel;
+    u.nacht!.value = nacht < 0.01 ? 0 : nacht;
     u.boe!.value = Math.abs(gemeinsam.uBoe.value);
     this.male(this.schluss, null);
   }

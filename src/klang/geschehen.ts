@@ -5,7 +5,7 @@ import type { Klang } from './marken';
 import { ton, type Art } from './ton';
 
 /** Wie viele Fassungen es von einem Klang gibt. */
-const FASSUNGEN = { schwung: 4, wucht: 3, kette: 3, leicht: 5, mittel: 4, schwer: 3, schritt: 5, block: 3 } as const;
+const FASSUNGEN = { ruf: 4, brabbeln: 3, schwung: 4, wucht: 3, kette: 3, leicht: 5, mittel: 4, schwer: 3, schritt: 5, block: 3 } as const;
 const zuletzt: Partial<Record<keyof typeof FASSUNGEN, number>> = {};
 /** Eine zufällige Fassung, aber nie dieselbe zweimal hintereinander. */
 const einer = (name: keyof typeof FASSUNGEN): Klang => {
@@ -16,16 +16,21 @@ const einer = (name: keyof typeof FASSUNGEN): Klang => {
 /** Leicht verschiedene Tonhöhe, damit nichts nach Maschine klingt. */
 const streue = (mitte = 1, um = 0.06) => mitte * (1 + (Math.random() * 2 - 1) * um);
 
+/** Tonhöhe je Figur: Onno ist schwer, Adnaya winzig. Das hört man an jeder Bewegung. Dazu die Schrittlänge. */
+const KOERPER: Record<Wahl, { hoehe: number; laut: number; schritt: number }> = { tilda: { hoehe: 1, laut: 0.9, schritt: 1300 }, onno: { hoehe: 0.8, laut: 1.15, schritt: 1500 }, adnaya: { hoehe: 1.32, laut: 0.65, schritt: 800 } };
+
 /** Übersetzt, was in den Regeln passiert, in Klänge. Spielt nur ab, entscheidet nichts. */
 export class Geschehen {
   private readonly weg: number[] = [];
   private readonly voll: boolean[] = [];
   private readonly laden: ((() => void) | null)[] = [];
+  /** So lange steht sie schon still, dann brabbelt sie vor sich hin. */
+  private readonly ruhe: number[] = [];
 
   /** Bei jeder neuen Runde. */
   neu(): void {
     this.laden.forEach((f) => f?.());
-    this.weg.length = this.voll.length = this.laden.length = 0;
+    this.weg.length = this.voll.length = this.laden.length = this.ruhe.length = 0;
     ton.hitze(0);
   }
 
@@ -44,18 +49,17 @@ export class Geschehen {
         continue;
       }
       if (!k) continue;
-      const onno = figur(e.wer) === 'onno', ort = ('x' in e ? e.x : k.x) / 19000;
-      // Onno ist schwerer, das hört man an jeder Bewegung
-      const spiele = (n: Klang, a: Art = {}) => ton.spiele(n, { ort, hoehe: streue(), ...a }), schwer = onno ? 0.8 : 1;
+      const wer = figur(e.wer), klein = wer === 'adnaya', ort = ('x' in e ? e.x : k.x) / 19000;
+      const spiele = (n: Klang, a: Art = {}) => ton.spiele(n, { ort, hoehe: streue(), ...a }), schwer = KOERPER[wer].hoehe;
       switch (e.art) {
         case 'sprung': spiele('sprung', { hoehe: streue(schwer) }); break;
-        case 'doppelsprung': spiele('doppelsprung', { hoehe: streue(schwer) }); break;
-        case 'landung': spiele(e.hart ? 'hart' : 'landung', { hoehe: streue(schwer), laut: onno ? 1.15 : 0.9 }); break;
+        case 'doppelsprung': spiele('doppelsprung', { hoehe: streue(schwer) }); if (klein && k.doppelsprungFrei === 0) spiele('kichern'); break;
+        case 'landung': spiele(e.hart ? 'hart' : 'landung', { hoehe: streue(schwer), laut: KOERPER[wer].laut }); break;
         case 'wende': case 'durchfall': spiele(einer('schritt'), { laut: 1.3, hoehe: streue(0.85) }); break;
         case 'schnellfall': spiele(einer('schwung'), { laut: 0.6, hoehe: streue(1.3) }); break;
         case 'kante': case 'hochziehen': spiele('kante', { hoehe: streue(schwer), laut: e.art === 'kante' ? 1 : 0.6 }); break;
         case 'erscheinen': if (z.phase === Phase.Kampf) spiele('erscheinen', { hoehe: 1 }); break;
-        case 'schlag': this.schlag(e.angriff, onno, spiele); break;
+        case 'schlag': this.schlag(e.angriff, wer, spiele); break;
         case 'superbereit': if (z.phase === Phase.Kampf) spiele('superbereit', { hoehe: 1 }); break;
         case 'laden':
           this.laden[e.wer]?.();
@@ -63,6 +67,7 @@ export class Geschehen {
           break;
         case 'treffer': {
           const kraft = Math.min(1, e.wucht / 560);
+          if (klein && kraft > 0.25 && !e.raus) spiele('aua', { hoehe: streue(1.05 - kraft * 0.15) });
           if (e.raus) { spiele('voll', { hoehe: 1 }); ton.ducke(0.25, 0.8); break; }
           spiele(kraft > 0.6 ? einer('schwer') : kraft > 0.3 ? einer('mittel') : einer('leicht'), { laut: 0.75 + kraft * 0.4, hoehe: streue(1.08 - Math.min(0.2, e.schaden * 0.012)) });
           if (kraft > 0.6) ton.ducke(0.55, 0.3);
@@ -78,8 +83,15 @@ export class Geschehen {
         case 'gepackt': spiele('griff'); break;
         case 'losgerissen': spiele('griff', { hoehe: streue(1.3) }); break;
         case 'wurf': spiele('wurf', { hoehe: streue(schwer) }); break;
-        case 'geworfen': if (e.was < 3) spiele((['ziegel', 'licht', 'falle'] as const)[e.was] ?? 'ziegel'); break;
+        case 'geworfen':
+          if (e.was === Wurfding.Schall) { spiele('schrei', { hoehe: streue(1.12 - k.ladung * 0.005), laut: 0.7 + k.ladung * 0.012 }); if (k.ladung > 24) ton.ducke(0.5, 0.4); }
+          if (e.was === Wurfding.Mond) { spiele('mondfall', { hoehe: 1 }); ton.ducke(0.35, 1.1); }
+          if (e.was < 3) spiele((['ziegel', 'licht', 'falle'] as const)[e.was] ?? 'ziegel'); break;
+        case 'zielt': spiele('mondruf', { hoehe: 1 }); ton.ducke(0.4, 1.2); break;
+        case 'mond': spiele('mondsturz', { hoehe: 1.1 - e.gross * 0.0009 }); ton.ducke(0.25, 0.9); break;
         case 'geschossEnde': {
+          if (e.was === Wurfding.Mond) break;
+          if (e.was === Wurfding.Schall) { if (e.wie !== 1) spiele(einer('leicht'), { hoehe: streue(1.3), laut: 0.6 }); break; }
           const hagel = e.was === Wurfding.Hagel;
           if (hagel && e.wie === 1) break;
           spiele(e.wie === 1 ? 'zisch' : hagel || e.was === Wurfding.Ziegel ? 'ziegelbruch' : e.was === Wurfding.Laterne ? 'explosion' : e.was === Wurfding.Schornstein ? 'schornstein' : 'zisch', hagel ? { laut: 0.55, hoehe: streue(1, 0.15) } : {});
@@ -92,7 +104,17 @@ export class Geschehen {
     }
   }
 
-  private schlag(a: number, onno: boolean, spiele: (n: Klang, art?: Art) => void): void {
+  private schlag(a: number, wer: Wahl, spiele: (n: Klang, art?: Art) => void): void {
+    if (wer === 'adnaya') {
+      if (a === Schlag.Super || a === Schlag.SpezialStand) return;      // ihr Schrei kommt mit `zielt` und `geworfen`
+      if (a === Schlag.SpezialSeite) return spiele('lachen');
+      if (a === Schlag.SpezialHoch) return spiele('sichel', { hoehe: 1 });
+      if (a === Schlag.SpezialTief) return spiele('trotz');
+      const w = a >= Schlag.WuchtSeite && a <= Schlag.WuchtTief;
+      spiele(w ? 'schrei' : einer('ruf'), { hoehe: streue(w ? 1.15 : 1, 0.09), laut: w ? 0.8 : 0.85 });
+      return;
+    }
+    const onno = wer === 'onno';
     if (a === Schlag.Super) { spiele(onno ? 'leuchtfeuer' : 'lawine', { hoehe: 1 }); ton.ducke(0.4, 1.2); return; }
     if (a === Schlag.SpezialSeite) return spiele(onno ? 'sturm' : 'schlittern');
     if (a === Schlag.SpezialHoch) return spiele(onno ? 'horn' : 'haken', { hoehe: 1 });
@@ -110,10 +132,12 @@ export class Geschehen {
     z.kaempfer.forEach((k, i) => {
       const laeuft = k.lage === Lage.Rennen || k.lage === Lage.Gehen;
       this.weg[i] = laeuft ? (this.weg[i] ?? 0) + Math.abs(k.vx) * dt * 60 : 700;
-      if (this.weg[i]! > (figur(i) === 'onno' ? 1500 : 1300)) {
+      if (this.weg[i]! > KOERPER[figur(i)].schritt) {
         this.weg[i] = 0;
-        ton.spiele(einer('schritt'), { ort: k.x / 19000, laut: k.lage === Lage.Rennen ? 0.9 : 0.45, hoehe: streue(figur(i) === 'onno' ? 0.72 : 1, 0.1) });
+        ton.spiele(einer('schritt'), { ort: k.x / 19000, laut: k.lage === Lage.Rennen ? 0.9 : 0.45, hoehe: streue(figur(i) === 'onno' ? 0.72 : KOERPER[figur(i)].hoehe, 0.1) });
       }
+      this.ruhe[i] = k.lage === Lage.Stehen ? (this.ruhe[i] ?? 0) + dt : 0;
+      if (this.ruhe[i]! > 3.2 && figur(i) === 'adnaya') { this.ruhe[i] = -2 - Math.random() * 4; ton.spiele(einer('brabbeln'), { ort: k.x / 19000, hoehe: streue(1, 0.12), laut: 0.8 }); }
       if (this.laden[i] && !(k.lage === Lage.Angriff && k.laedt > 0)) { this.laden[i]!(); this.laden[i] = null; }
       const voll = k.prozent >= ab(i) && k.lage !== Lage.Besiegt;
       if (voll && this.voll[i] === false && kampf) ton.spiele('warnung', { ort: k.x / 19000 });

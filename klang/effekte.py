@@ -176,6 +176,48 @@ sammelt = norm(np.sin(2 * np.pi * np.cumsum(180 + 900 * t ** 2.2) / R) + 0.5 * n
 strahl = zusammen((norm(band(rauschen(1.15), 300, 7000)), 0, 0.5), (obertoene(110, 1.15, 14, 0.9), 0, 0.6), (obertoene(110.9, 1.15, 14, 0.9), 0, 0.5), (gleiten(1.15, 1700, 1100, 2, "voll"), 0, 0.12))
 strahl = norm(strahl * np.interp(np.arange(len(strahl)) / R, [0, 0.02, 0.9, 1.15], [0, 1, 0.85, 0]) * (0.85 + 0.15 * np.sin(2 * np.pi * 24 * np.arange(len(strahl)) / R)))
 klang("leuchtfeuer", hall(saettige(zusammen((sammelt, 0, 0.4), (wisch(0.76, 300, 4800, 0.3, 0.98), 0, 0.45), (strahl, 0.75, 1), (horn, 0.75, 0.75), (K["schwer0"], 0.75, 0.9)), 1.7), 0.2, 1.1), 0.92)
+# Adnaya: berechnete Kinderstimme als Platzhalter, bis die echten Aufnahmen da sind
+VOKAL = {"a": (1050, 1700, 3500), "e": (760, 2600, 3800), "i": (440, 3300, 4300), "o": (680, 1200, 3400), "u": (470, 1050, 3300), "m": (330, 1300, 2900), "ä": (950, 2250, 3700)}
+
+
+def stimme(d, hoehe, laute, rauh=0.0, hauch=0.05, saat=1):
+    """`hoehe` und `laute`: Verlauf als Liste gleich weit entfernter Stützen. Obertöne, die von Formanten geformt werden."""
+    n = int(d * R)
+    u = np.linspace(0, 1, n)
+    f0 = np.interp(u, np.linspace(0, 1, len(hoehe)), hoehe)
+    zitter = np.interp(u, np.linspace(0, 1, max(4, int(d * 34))), np.random.default_rng(saat).normal(0, 1, max(4, int(d * 34))))
+    f0 = f0 * (1 + 0.012 * np.sin(2 * np.pi * 6.1 * u * d) + 0.012 * zitter)
+    ph = 2 * np.pi * np.cumsum(f0) / R
+    form = [np.interp(u, np.linspace(0, 1, len(laute)), [VOKAL[v][i] for v in laute]) for i in range(3)]
+    zu = np.interp(u, np.linspace(0, 1, len(laute)), [0.35 if v == "m" else 1 for v in laute])
+    y = np.zeros(n)
+    for h in range(1, 26):
+        f = f0 * h
+        y += sum(g / (1 + ((f - m) / b) ** 2) for m, b, g in zip(form, (130, 190, 320), (1, 0.62, 0.34))) * h ** -0.35 * np.sin(h * ph + 0.3 * h) * (f < 11000)
+    if rauh:
+        y = y * (1 - rauh * 0.5 + rauh * 0.5 * np.sin(ph / 2)) + rauh * 0.25 * np.max(np.abs(y)) * band(rauschen(d + 0.01)[:n], 1400, 6500)
+    y = y * zu + hauch * np.max(np.abs(y)) * band(rauschen(d + 0.01)[:n], 2200, 8000)
+    return norm(y * huelle(n, 0.012, min(0.12, d / 3)))
+
+
+KIND = dict(dauer=0.25, tief=400, hoch=8000)
+for i, (h, l, d) in enumerate((((430, 560, 420), "maa", 0.22), ((520, 610, 480), "uäa", 0.20), ((400, 640, 520), "aea", 0.24), ((560, 500, 390), "moo", 0.21))):
+    klang(f"ruf{i}", hall(zusammen((saettige(stimme(d, h, l, 0.25, saat=i), 1.5), 0, 1), (wisch(0.2, 900, 3200, 0.5, 0.3), 0, 0.3)), 0.12, 0.3, **{k: v for k, v in KIND.items() if k != "dauer"}), 0.62)
+klang("schrei", hall(saettige(zusammen((stimme(0.72, (470, 690, 720, 700, 610, 420), "aaaäa", 0.75, 0.10, 5), 0, 1), (stimme(0.62, (705, 1040, 1060, 900), "aäa", 0.5, 0.05, 6), 0.02, 0.35), (wisch(0.5, 500, 4200, 0.6, 0.12), 0, 0.45), (bauch(0.4, 260, 90, 9), 0, 0.5)), 2.0), 0.16, 0.6), 0.82)
+ha = lambda i: stimme(0.15, (640 - 30 * i, 560 - 30 * i, 420), "aa" if i % 2 else "äa", 0.12, 0.35, 20 + i)
+klang("lachen", hall(saettige(zusammen(*[(ha(i), 0.16 + 0.19 * i, 1) for i in range(3)], *[(a("stoff", "chop", 0, 0.05, 1.4), 0.16 + 0.19 * i, 0.3) for i in range(3)], (stimme(0.2, (520, 760), "ie", 0.1, 0.3, 9), 0.74, 0.5)), 1.4), 0.14, 0.4), 0.74)
+stampf = lambda i: zusammen((bauch(0.16, 190, 70, 20), 0, 0.9), (a("kenney", "Punch_heavy", i, 0.12, 0.9), 0, 0.8), (a("sammlung", "Wood-cracking", i, 0.05, 0.8, 500), 0, 0.3))
+klang("trotz", hall(saettige(zusammen(*[(stampf(i), 0.17 + 0.146 * i, 0.9) for i in range(3)], *[(stimme(0.14, (560, 660, 480), "maä" if i < 2 else "maa", 0.45, 0.1, 30 + i), 0.15 + 0.146 * i, 0.85) for i in range(3)]), 1.8), 0.12, 0.4), 0.8)
+for i, (h, l, d) in enumerate((((330, 420, 380, 460, 400, 350), "mamamoa", 0.8), ((380, 340, 480, 420, 520, 430), "uaiuaei", 0.75), ((300, 360, 420, 400, 500, 560), "momaäie", 0.9))):
+    klang(f"brabbeln{i}", hall(stimme(d, h, l, 0.0, 0.10, 40 + i), 0.14, 0.4), 0.42)
+klang("aua", hall(stimme(0.26, (620, 700, 430), "aou", 0.3, 0.1, 50), 0.12, 0.3), 0.5)
+klang("kichern", hall(zusammen(*[(stimme(0.08, (620 + 60 * i, 540 + 50 * i), "ie", 0, 0.35, 60 + i), 0.10 * i, 0.9) for i in range(4)]), 0.16, 0.4), 0.42)
+klang("sichel", hall(zusammen(*[(metall(0.6, f, GLOCKE[:4], 7), 0.045 * i, 0.5) for i, f in enumerate((784, 988, 1175, 1568, 1976, 2349))], (a("wisch", "~whoosh-medium", 1, zack=False, hoehe=1.3), 0, 0.5)), 0.3, 0.8), 0.6)
+klang("mondruf", hall(saettige(zusammen(*[(stampf(i), 0.1 + 0.125 * i, 0.55) for i in range(3)], (stimme(1.15, (420, 640, 780, 700, 800, 690, 560), "aäaaäa", 0.8, 0.12, 70), 0, 1), (stimme(1.0, (640, 960, 1180, 1050), "aia", 0.5, 0.08, 71), 0.05, 0.3)), 2.0), 0.2, 0.7), 0.78)
+fall = gleiten(0.95, 1900, 260, 1.6, "voll") * np.linspace(0.25, 1, int(0.95 * R))[:len(gleiten(0.95, 1900, 260, 1.6, "voll"))]
+klang("mondfall", hall(zusammen((norm(fall), 0, 0.45), (norm(band(rauschen(0.95), 200, 3000)) * np.linspace(0, 1, int(0.95 * R)) ** 2, 0, 0.7), *[(metall(0.5, f, GLOCKE[:3], 7), 0.12 * i, 0.22) for i, f in enumerate((1976, 1568, 1319, 988, 784, 659))]), 0.2, 0.6), 0.66)
+klang("mondsturz", hall(saettige(zusammen((a("sammlung", "^Explosion-01", 0, 1.1, 0.75), 0, 1), (a("sammlung", "^Rock-breaking-01", 0, 0.8, 0.7), 0, 0.8), (bauch(1.3, 150, 34, 3, 6), 0, 1.1), (a("wisch", "cinematic-metal-big", 0, 1.3, 0.8), 0, 0.6), *[(metall(1.1, f, GLOCKE[:4], 4), 0.03 + 0.05 * i, 0.25) for i, f in enumerate((988, 1319, 1661, 1976))]), 2.2), 0.2, 1.1), 0.96)
+
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):

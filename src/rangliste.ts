@@ -6,8 +6,9 @@ import { FASSUNG } from './netz/spielraum';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import bildTilda from './bild/bildnis-tilda.webp';
 import bildOnno from './bild/bildnis-onno.webp';
+import bildAdnaya from './bild/bildnis-adnaya.webp';
 
-const BILD = { tilda: bildTilda, onno: bildOnno };
+const BILD = { tilda: bildTilda, onno: bildOnno, adnaya: bildAdnaya };
 export const GRUND: Record<Grund, TextSchluessel> = {
   zufrueh: 'fehlerZufrueh', kuerzel: 'fehlerKuerzel', clanVergeben: 'fehlerClanVergeben', kuerzelVergeben: 'fehlerKuerzelVergeben', schonClan: 'fehlerSchonClan', schonDrin: 'fehlerSchonDrin', clanVoll: 'fehlerClanVoll', unbekannt: 'freundUnbekannt',
   eingabe: 'fehlerEingabe', name: 'fehlerName', gesperrt: 'fehlerGesperrt', mail: 'fehlerMail', passwort: 'fehlerPasswort', vergeben: 'fehlerVergeben', konto: 'fehlerKonto', falsch: 'fehlerFalsch', zuoft: 'fehlerZuoft', abgemeldet: 'fehlerAbgemeldet', netz: 'fehlerNetz' };

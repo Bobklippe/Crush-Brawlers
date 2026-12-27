@@ -84,7 +84,7 @@ describe('Gleiche Eingaben, gleiches Ergebnis', () => {
     const z = neuesSpiel(DACHGARTEN, 2026);
     // Alle Schritte zählen: Der Endstand allein ist nach dem letzten verlorenen Leben immer gleich
     const alle = spiele(z, wildeEingaben(2026, 6000)).reduce((h, p) => (Math.imul(h, 31) + p) | 0, 0);
-    expect(alle).toMatchInlineSnapshot(`-1661618970`);
+    expect(alle).toMatchInlineSnapshot(`1973114052`);
   });
 });
 
@@ -215,7 +215,7 @@ describe('Bewegung', () => {
         const z = faellt({ x: 9600 * s, blick: -s });
         const k = z.kaempfer[0]!;
         expect(halte(z, {}, 30).filter((e) => e.art === 'kante')).toHaveLength(1);
-        expect([k.lage, k.x, k.y, k.blick]).toEqual([Lage.Haengen, s * (9000 + KANTE.abstand), -KANTE.tiefe, -s]);
+        expect([k.lage, k.x, k.y, k.blick]).toEqual([Lage.Haengen, s * (9000 + FIGUREN.tilda.kante.abstand), -FIGUREN.tilda.kante.tiefe, -s]);
         expect(k.doppelsprungFrei).toBe(1);
       }
     });

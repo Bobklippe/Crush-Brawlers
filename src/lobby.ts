@@ -13,8 +13,9 @@ import type { ChatZeile, Mitglied } from './netz/verbindung';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import bildTilda from './bild/bildnis-tilda.webp';
 import bildOnno from './bild/bildnis-onno.webp';
+import bildAdnaya from './bild/bildnis-adnaya.webp';
 
-const BILD: Record<Wahl, string> = { tilda: bildTilda, onno: bildOnno };
+const BILD: Record<Wahl, string> = { tilda: bildTilda, onno: bildOnno, adnaya: bildAdnaya };
 const KRONE = '<svg viewBox="0 0 24 24"><path d="M3 18h18l1.5-11-5.5 4L12 4l-5 7-5.5-4z"/></svg>';
 const PLAETZE = 8;
 

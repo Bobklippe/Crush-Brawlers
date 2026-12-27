@@ -37,7 +37,7 @@ export function spieleKombo(start: string, folgen: readonly string[], prozent: n
     } else {
       const f = FOLGEN[folgen[n]!]!, a = T.angriffe[f.s]!, dx = o.x - k.x, zu = dx >= 0 ? 1 : -1;
       const t = a.anlauf + 2, wx = o.x + o.vx * t - (k.x + k.vx * t), wy = o.y + o.vy * t - 7 * t * t - (k.y + (f.luft ? k.vy * t - 7 * t * t : 0));
-      const trifft = wx * k.blick > a.kasten[0] - 250 && wx * k.blick < a.kasten[1] + 150 && wy + 1700 > a.kasten[2] && wy < a.kasten[3];
+      const trifft = wx * k.blick > a.kasten[0] - 250 && wx * k.blick < a.kasten[1] + 150 && wy + W[1]!.hoehe > a.kasten[2] && wy < a.kasten[3];
       if (warte > 0) warte--;
       else if (f.s === Schlag.Nachschlag) e = { x: 0, y: 0, tasten: frisch(Taste.Angriff) };
       else if (k.lage === Lage.Angriff || k.lage === Lage.Werfen) e = nichts;

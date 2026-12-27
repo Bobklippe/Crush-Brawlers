@@ -1,11 +1,12 @@
 import { BufferAttribute, Color, SkinnedMesh, SRGBColorSpace, type Object3D } from 'three';
+import type { FigurName } from './figur';
 
 /** Haarfarbe ab der dritten Ausführung: Farbton, Sättigung, Helligkeit im Verhältnis. */
 const HAAR = [[0.62, 0.14, 0.42], [0.09, 0.10, 1.75], [0.055, 0.45, 0.55], [0.975, 0.62, 0.85], [0.12, 0.85, 1.35], [0.07, 0.2, 0.75]] as const;
 
-/** Zweite Ausführung, wenn beide dieselbe Figur spielen. Tilda: blaues Tuch, weinrote Weste, helles Haar. Onno: blauer Ölmantel, roter Pullover.
+/** Zweite Ausführung, wenn beide dieselbe Figur spielen. Tilda: blaues Tuch, weinrote Weste, helles Haar. Onno: blauer Ölmantel, roter Pullover. Adnaya: grünes Hemd, pflaumenblaue Hose, gelbe Stiefel.
  * Ab der dritten trägt jeder seine Spielerfarbe, `ton` ist ihr Farbton. */
-export function faerbeUm(figur: Object3D, name: 'tilda' | 'onno', art = 1, ton = 0): void {
+export function faerbeUm(figur: Object3D, name: FigurName, art = 1, ton = 0): void {
   const haarfarbe = art > 1 ? HAAR[(art - 2) % HAAR.length]! : null;
   figur.traverse((o) => {
     if (!(o instanceof SkinnedMesh)) return;
@@ -18,6 +19,16 @@ export function faerbeUm(figur: Object3D, name: 'tilda' | 'onno', art = 1, ton =
       for (let j = 1; j < 4; j++) if (gew.getComponent(i, j) > gew.getComponent(i, staerkster)) staerkster = j;
       const knochen = o.skeleton.bones[haut.getComponent(i, staerkster)]?.name ?? '';
       const rot = h.h < 0.016 || h.h > 0.93;
+      if (name === 'adnaya') {
+        const amKopf = /^(kopf|hals|haar|mund|lid|braue)/.test(knochen);
+        if (/^haar|^kopf/.test(knochen) && haarfarbe && h.h > 0.03 && h.h < 0.13 && h.s > 0.72 && h.l < 0.68) c.setHSL(haarfarbe[0], haarfarbe[1], Math.min(0.86, h.l * haarfarbe[2]), SRGBColorSpace);
+        else if (!amKopf && h.h > 0.66 && h.h < 0.78 && h.s > 0.3) c.setHSL(art > 1 ? ton : 0.44, art > 1 ? 0.6 : 0.52, h.l * 0.86, SRGBColorSpace);
+        else if (!amKopf && h.h > 0.52 && h.h < 0.63 && h.s > 0.3) c.setHSL(art > 1 ? ton + 0.5 : 0.86, 0.34, h.l * 0.92, SRGBColorSpace);
+        else if (!amKopf && rot && h.s > 0.45) c.setHSL(art > 1 ? ton + 0.12 : 0.125, 0.86, h.l * 1.02, SRGBColorSpace);
+        neu[i * n] = c.r; neu[i * n + 1] = c.g; neu[i * n + 2] = c.b;
+        if (n > 3) neu[i * n + 3] = 1;
+        continue;
+      }
       if (name === 'onno') {
         const amMann = !/^(hammer|horn|mund|lid|braue)/.test(knochen);
         if (amMann && h.h > 0.078 && h.h < 0.14 && h.s > 0.6) c.setHSL(art > 1 ? ton : 0.545, art > 1 ? 0.72 : 0.62, h.l * 0.72, SRGBColorSpace);

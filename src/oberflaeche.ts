@@ -5,6 +5,8 @@ import bildTilda from './bild/bildnis-tilda.webp';
 import bildTilda2 from './bild/bildnis-tilda2.webp';
 import bildOnno from './bild/bildnis-onno.webp';
 import bildOnno2 from './bild/bildnis-onno2.webp';
+import bildAdnaya from './bild/bildnis-adnaya.webp';
+import bildAdnaya2 from './bild/bildnis-adnaya2.webp';
 import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
 import { ClanFenster } from './clan';
 import { einsetzen, schreibeName, type Kuerzel } from './namen';
@@ -27,7 +29,7 @@ function et<K extends keyof HTMLElementTagNameMap>(art: K, klasse: string, ...s:
   return beschrifte(el(art, klasse) as HTMLElement, ...s) as HTMLElementTagNameMap[K];
 }
 
-const BILDNIS = { tilda: [bildTilda, bildTilda2], onno: [bildOnno, bildOnno2] } as const;
+const BILDNIS = { tilda: [bildTilda, bildTilda2], onno: [bildOnno, bildOnno2], adnaya: [bildAdnaya, bildAdnaya2] } as const;
 
 export type Modus = 'computer' | 'zwei' | 'ueben' | 'online';
 
@@ -237,7 +239,7 @@ export class Oberflaeche {
 
   private baueBesetzung(): void {
     for (const seite of [0, 1]) {
-      const g = el('div', `seite t${seite + 1}`);
+      const g = el('div', `seite figuren t${seite + 1}`);
       g.append(seite ? this.gegenName : this.deinName);
       this.karten.push(WAHL.map((f) => {
         const k = el('button', `karte ${f}`);

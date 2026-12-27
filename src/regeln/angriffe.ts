@@ -113,6 +113,10 @@ export interface Spezial extends Angriff {
   folge?: Pick<Angriff, 'schaden' | 'stoss' | 'basis' | 'wachs'> & { alle: number };
   /** Bis zu diesem Einzelbild steht die Figur still, auch in der Luft und im Sturm. */
   steht?: number;
+  /** Bis zu so viele Einzelbilder hält man die Taste für einen größeren Wurf. */
+  halten?: number;
+  /** Ab diesem Einzelbild wird gezielt: höchstens so lange, dann geht es weiter. */
+  zielt?: readonly [number, number];
   /** Lässt nach dem Anlauf Ziegel und zuletzt einen Schornstein vom Himmel fallen. */
   lawine?: number;
 }
@@ -131,14 +135,20 @@ export interface GeschossArt extends Pick<Angriff, 'schaden' | 'stoss' | 'basis'
   /** Lässt sich weder zerschlagen noch zurückwerfen. */
   fest?: boolean;
   scharfAb?: number;
+  /** Wächst je Schritt um so viel Prozent. */
+  waechst?: number;
+  /** Fliegt durch alle hindurch, trifft jeden einmal und endet erst auf festem Boden. */
+  durch?: boolean;
 }
-export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2, Hagel: 3, Schornstein: 4 } as const;
+export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2, Hagel: 3, Schornstein: 4, Schall: 5, Mond: 6 } as const;
 export const GESCHOSSE: readonly GeschossArt[] = [
   { schlag: Schlag.SpezialStand, schaden: 5, stoss: [84, 54], basis: 90, wachs: 55, vx: 215, vy: 75, schwerkraft: 7, dauer: 90, halb: 200, start: [700, 1150], hoechstens: 2 },
   { schlag: Schlag.SpezialStand, schaden: 7, stoss: [88, 47], basis: 120, wachs: 80, vx: 185, vy: 0, schwerkraft: 0, dauer: 32, halb: 330, start: [900, 1150], hoechstens: 1 },
   { schlag: Schlag.SpezialTief, schaden: 11, stoss: [40, 92], basis: 205, wachs: 120, vx: 0, vy: 0, schwerkraft: 12, dauer: 720, halb: 520, start: [650, 300], hoechstens: 1, liegt: true, scharfAb: 40 },
   { schlag: Schlag.Super, schaden: 4, stoss: [30, 95], basis: 105, wachs: 20, vx: 22, vy: -225, schwerkraft: 1, dauer: 240, halb: 260, start: [900, 9500], hoechstens: 99 },
   { schlag: Schlag.Super, schaden: 16, stoss: [62, 78], basis: 235, wachs: 235, vx: 8, vy: -210, schwerkraft: 1, dauer: 240, halb: 720, start: [900, 9500], hoechstens: 99, fest: true },
+  { schlag: Schlag.SpezialStand, schaden: 5, stoss: [86, 51], basis: 95, wachs: 60, vx: 175, vy: 0, schwerkraft: 0, dauer: 32, halb: 270, start: [450, 640], hoechstens: 2, waechst: 2 },
+  { schlag: Schlag.Super, schaden: 30, stoss: [66, 75], basis: 250, wachs: 230, vx: 0, vy: -240, schwerkraft: 0, dauer: 200, halb: 900, start: [0, 11000], hoechstens: 1, fest: true, durch: true },
 ];
 
 /** Im Stand, zur Seite, nach oben, nach unten, Super: in der Reihenfolge der Nummern ab SpezialStand. */
@@ -156,4 +166,38 @@ export const ONNO_SPEZIAL: readonly Spezial[] = [
   { anlauf: 13, aktiv: 1, ende: 20, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Laterne },
   { anlauf: 36, aktiv: 45, ende: 30, schaden: 14, kasten: [500, 40000, 450, 2650], stoss: [84, 54], basis: 240, wachs: 225, landung: 14, panzer: [0, 82, 99], steht: 81,
     folge: { alle: 8, schaden: 4, stoss: [97, 12], basis: 50, wachs: 0 } },
+];
+
+/** Adnaya: kurze Arme, dafür trägt ihre Stimme. Fast jeder Schlag ist eine Schallwelle. */
+export const ADNAYA_ANGRIFFE: readonly Angriff[] = [
+  { anlauf: 4, aktiv: 3, ende: 9, schaden: 3, kasten: [0, 1000, 150, 1200], stoss: [88, 45], basis: 65, wachs: 55, schub: 30, kombo: 30 },
+  { anlauf: 4, aktiv: 3, ende: 13, schaden: 4, kasten: [0, 1100, 100, 1300], stoss: [80, 60], basis: 125, wachs: 105, schub: 40 },
+  { anlauf: 7, aktiv: 4, ende: 14, schaden: 6, kasten: [0, 1300, 50, 1300], stoss: [84, 54], basis: 125, wachs: 140, schub: 30 },
+  { anlauf: 5, aktiv: 5, ende: 13, schaden: 5, kasten: [-550, 750, 500, 2000], stoss: [12, 99], basis: 185, wachs: 120, kombo: 105 },
+  { anlauf: 5, aktiv: 4, ende: 12, schaden: 4, kasten: [-650, 1150, 0, 450], stoss: [45, 89], basis: 160, wachs: 85, kombo: 150 },
+  { anlauf: 6, aktiv: 10, ende: 16, schaden: 7, kasten: [-150, 900, 0, 850], stoss: [62, 78], basis: 165, wachs: 120 },
+  { anlauf: 4, aktiv: 12, ende: 9, schaden: 5, kasten: [-780, 780, -50, 1100], stoss: [78, 62], basis: 120, wachs: 130, beidseitig: true, landung: 5 },
+  { anlauf: 7, aktiv: 5, ende: 12, schaden: 8, kasten: [0, 1300, 0, 1150], stoss: [82, 57], basis: 135, wachs: 175, landung: 8 },
+  { anlauf: 7, aktiv: 4, ende: 14, schaden: 9, kasten: [-1100, 100, 0, 950], stoss: [-86, 51], basis: 150, wachs: 195, landung: 9 },
+  { anlauf: 5, aktiv: 6, ende: 12, schaden: 6, kasten: [-620, 620, 550, 1950], stoss: [10, 99], basis: 155, wachs: 150, landung: 7 },
+  { anlauf: 9, aktiv: 8, ende: 17, schaden: 9, kasten: [-450, 450, -500, 400], stoss: [12, -99], basis: 125, wachs: 150, landung: 14 },
+  { anlauf: 15, aktiv: 4, ende: 24, schaden: 12, kasten: [-50, 1950, -50, 1550], stoss: [78, 63], basis: 185, wachs: 330, wucht: true, schub: -40 },
+  { anlauf: 14, aktiv: 6, ende: 25, schaden: 11, kasten: [-900, 900, 450, 2750], stoss: [6, 100], basis: 195, wachs: 365, wucht: true },
+  { anlauf: 12, aktiv: 5, ende: 24, schaden: 10, kasten: [-1550, 1550, 0, 700], stoss: [80, 60], basis: 185, wachs: 295, wucht: true, beidseitig: true },
+];
+export const ADNAYA_WUERFE: readonly Wurf[] = [
+  { anlauf: 13, ende: 16, schaden: 7, stoss: [86, 50], basis: 250, wachs: 100, bahn: [250, 250, 900, 350] },
+  { anlauf: 16, ende: 17, schaden: 8, stoss: [-84, 54], basis: 250, wachs: 120, bahn: [100, 1200, -850, 400] },
+  { anlauf: 14, ende: 18, schaden: 6, stoss: [6, 100], basis: 260, wachs: 105, bahn: [450, 0, 200, 850], kombo: 50 },
+  { anlauf: 17, ende: 16, schaden: 5, stoss: [38, 92], basis: 215, wachs: 60, bahn: [450, 1200, 750, 0], kombo: 70 },
+];
+/** Schrei, Lachanfall, Mondsichel, Trotzanfall, Mondsturz. */
+export const ADNAYA_SPEZIAL: readonly Spezial[] = [
+  { anlauf: 12, aktiv: 1, ende: 22, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 8, wirft: Wurfding.Schall, halten: 44 },
+  { anlauf: 8, aktiv: 27, ende: 22, schaden: 5, kasten: [-450, 1250, 0, 1250], stoss: [74, 67], basis: 170, wachs: 115, landung: 14, sturm: [8, 34, 150],
+    folge: { alle: 9, schaden: 2, stoss: [97, 25], basis: 75, wachs: 0 } },
+  { anlauf: 8, aktiv: 13, ende: 15, schaden: 5, kasten: [-500, 700, 200, 1650], stoss: [22, 97], basis: 170, wachs: 95, landung: 14, hub: [9, 398, 145] },
+  { anlauf: 9, aktiv: 21, ende: 20, schaden: 5, kasten: [-1500, 1500, 0, 750], stoss: [70, 71], basis: 175, wachs: 110, beidseitig: true, landung: 10,
+    folge: { alle: 7, schaden: 2, stoss: [15, 60], basis: 60, wachs: 0 } },
+  { anlauf: 44, aktiv: 1, ende: 26, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, panzer: [0, 46, 99], steht: 45, zielt: [20, 144] },
 ];

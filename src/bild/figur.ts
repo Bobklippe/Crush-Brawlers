@@ -20,7 +20,9 @@ const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fa
   'leicht', 'nach', 'seite', 'hoch', 'tief', 'lauf', 'lneutral', 'lvorn', 'lhinten', 'lhoch', 'ltief', 'wseite', 'whoch', 'wtief',
   'getroffen', 'taumeln', 'liegen', 'sieg',
   'schild', 'rolle', 'ausweichen', 'luftweichen', 'greifen', 'halten', 'stossen', 'gehalten', 'benommen', 'wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief',
-  'sstand', 'sseite', 'shoch', 'stief', 'super'] as const;
+  'sstand', 'sseite', 'shoch', 'stief', 'super', 'zielen'] as const;
+/** Diese Bewegungen hat nicht jede Figur. */
+const NUR_MANCHE: readonly string[] = ['zielen'];
 type Name = (typeof NAMEN)[number];
 
 type Waffe = 'hammer' | 'faust' | 'fuss';
@@ -37,6 +39,12 @@ const ONNOS_SCHLAEGE: readonly Schlagbild[] = [
   ['lhinten', 'fuss'], ['lhoch', 'hammer'], ['ltief', 'hammer'], ['wseite', 'hammer'], ['whoch', 'hammer'], ['wtief', 'hammer'],
 ];
 
+/** Bei Adnaya sieht man statt eines Bogens den Schall, siehe schall.ts. */
+const ADNAYAS_SCHLAEGE: readonly Schlagbild[] = [
+  ['leicht', null], ['nach', null], ['seite', null], ['hoch', null], ['tief', 'fuss'], ['lauf', null], ['lneutral', null], ['lvorn', null],
+  ['lhinten', null], ['lhoch', null], ['ltief', null], ['wseite', null], ['whoch', null], ['wtief', null],
+];
+
 /** Was eine Figur im Bild ausmacht. Jede neue Figur bekommt hier einen Eintrag und einen in `WEICH`. */
 interface Aussehen {
   schlaege: readonly Schlagbild[];
@@ -50,6 +58,12 @@ interface Aussehen {
   rennt: number; geht: number;
   /** Schulterbreite und Höhe über der Körpermitte für Balken und Namen. */
   breite: number; kopf: number;
+  /** Höhe der Körpermitte in Metern und Größe im Verhältnis zu Tilda. */
+  mitte: number; gross: number;
+  /** Kämpft mit der Stimme: Beim Schlagen steht der Mund weit offen. */
+  ruft?: boolean;
+  /** So weit dreht sie sich vom Betrachter weg, 1 ist normal. */
+  weg?: number;
   mund: MundOrt;
   /** Schweres an einer Kette: Glieder von der Hand nach außen, Länge und Radius des Gewichts, Kugeln am Körper. */
   kette?: { glieder: readonly string[]; ende: number; dick: number; koerper: readonly (readonly [string, number])[] };
@@ -60,13 +74,18 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
   tilda: {
     schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null], ['super', null]], ausgeholt: 7,
     waffe: { hammer: ['hammer', 0.68, 'hammer', 0.20], faust: ['handR', 0.16, 'unterarmR', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
-    rennt: 3.7, geht: 1.75, breite: 0.86, kopf: 1.1, mund: { y: 1.503, z: 0.170, neigt: 0.45, breit: 0.031, hoch: 0.036 },
+    rennt: 3.7, geht: 1.75, breite: 0.86, kopf: 1.1, mitte: 0.95, gross: 1, mund: { y: 1.503, z: 0.170, neigt: 0.45, breit: 0.031, hoch: 0.036 },
   },
   onno: {
     schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null], ['super', null]], ausgeholt: 10,
     waffe: { hammer: ['kette6', 0.32, 'kette2', 0], faust: ['handL', 0.18, 'unterarmL', 0.02], fuss: ['fussR', 0.19, 'unterschenkelR', 0.04] },
-    rennt: 3.4, geht: 1.6, breite: 1.06, kopf: 1.3, mund: { y: 1.588, z: 0.226, neigt: 0.1, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
+    rennt: 3.4, geht: 1.6, breite: 1.06, kopf: 1.3, mitte: 0.95, gross: 1, mund: { y: 1.588, z: 0.226, neigt: 0.1, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
     kette: { glieder: [1, 2, 3, 4, 5, 6].map((i) => `kette${i}`), ende: 0.36, dick: 0.13, koerper: [['oberschenkelL', 0.15], ['oberschenkelR', 0.15], ['bauch', 0.24], ['brust', 0.25], ['kopf', 0.22]] },
+  },
+  adnaya: {
+    schlaege: ADNAYAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', null], ['shoch', null], ['stief', null], ['super', null]], ausgeholt: 7,
+    waffe: { hammer: ['handR', 0.08, 'unterarmR', 0], faust: ['handR', 0.08, 'unterarmR', 0], fuss: ['fussR', 0.10, 'unterschenkelR', 0] },
+    rennt: 1.9, geht: 0.72, breite: 0.70, kopf: 0.60, mitte: 0.52, gross: 0.56, mund: { y: 0.613, z: 0.150, neigt: 0.35, breit: 0.030, hoch: 0.040 }, ruft: true, weg: 0.74,
   },
 };
 const LAMPE = new Color(3.4, 1.9, 0.7);
@@ -92,6 +111,7 @@ export class FigurBild {
   private staucht = 1;
   private stauchV = 0;
   private salto = 9;
+  private kreiselt = false;
   private lande = 9;
   private landeStaerke = 0;
   private schrittWeg = 0;
@@ -155,13 +175,13 @@ export class FigurBild {
     this.lampe = bild.lampe ? [k(bild.lampe[0]), bild.lampe[1]] : null;
     this.bogen = new Klingenbogen(farbe);
     this.gruppe.add(this.bogen.netz);
-    this.blase = new Schildblase(farbe);
+    this.blase = new Schildblase(farbe, bild.mitte, 0.4 + 0.6 * bild.gross);
     this.gruppe.add(this.blase.netz);
     this.bogen.netz.matrixAutoUpdate = false;
     this.mixer = new AnimationMixer(figur);
     const fest = /^(zopf|pony|locke|schal_|bart|mantel|kette|haar_)/;
     for (const n of NAMEN) {
-      const clip = clips.find((c) => c.name === n)?.clone();
+      const clip = (clips.find((c) => c.name === n) ?? (NUR_MANCHE.includes(n) ? clips.find((c) => c.name === 'stehen') : undefined))?.clone();
       if (!clip) throw new Error(`Bewegung fehlt: ${n}`);
       clip.tracks = clip.tracks.filter((t) => !fest.test(t.name));
       const a = this.mixer.clipAction(clip);
@@ -210,7 +230,7 @@ export class FigurBild {
 
   ereignis(e: Ereignis, k: Kaempfer): void {
     const x = k.x / 1000, y = k.y / 1000;
-    const t = this.teilchen;
+    const t = this.teilchen, m = this.aussehen.mitte;
     switch (e.art) {
       case 'sprung':
         this.stauchV = 5.5;
@@ -219,6 +239,8 @@ export class FigurBild {
         break;
       case 'doppelsprung':
         this.salto = 0;
+        // Der letzte von mehreren Luftsprüngen ist eine Pirouette
+        this.kreiselt = this.werte.luftspruenge > 1 && k.doppelsprungFrei === 0;
         this.stauchV = 5;
         t.ring(new Vector3(x, y + 0.1, 0), GOLD, 2.6, 0.32, 3.2);
         t.funken(x, y + 0.4, 12, GOLD, 4.2);
@@ -248,7 +270,7 @@ export class FigurBild {
         t.funken(e.x / 1000, e.y / 1000 + 0.05, 5, GOLD, 2.2);
         break;
       case 'hochziehen':
-        t.staub(x + k.blick * 0.4, y + KANTE.tiefe / 1000, 4, 0.5, -k.blick);
+        t.staub(x + k.blick * 0.4, y + this.werte.kante.tiefe / 1000, 4, 0.5, -k.blick);
         break;
       case 'erscheinen':
         this.weiches.loslassen();
@@ -266,7 +288,7 @@ export class FigurBild {
         }
         break;
       case 'superbereit':
-        t.ring(new Vector3(x, y + 0.95, 0.3), this.farbe, 4.2, 0.4);
+        t.ring(new Vector3(x, y + m, 0.3), this.farbe, 4.2, 0.4);
         t.ring(new Vector3(x, y + 0.05, 0.3), GOLD, 4.4, 0.45, 5);
         t.funken(x, y + 1, 20, GOLD, 6);
         this.blitz = 0.6;
@@ -284,22 +306,22 @@ export class FigurBild {
       case 'schild':
         this.salto = this.lande = 9;
         this.stauchV = -2;
-        t.ring(new Vector3(x, y + 0.95, 0.3), this.farbe, 2.8, 0.2);
+        t.ring(new Vector3(x, y + m, 0.3), this.farbe, 2.8 * this.aussehen.gross, 0.2);
         break;
       case 'block':
-        this.blase.treffer(e.x / 1000 - x, e.y / 1000 - y - 0.94, e.perfekt);
+        this.blase.treffer(e.x / 1000 - x, e.y / 1000 - y - this.aussehen.mitte, e.perfekt);
         this.stauchV = -1.6;
         this.ausdruck.treffer(-k.blick, 0, Math.min(0.6, e.schaden * 0.03), k.blick);
         break;
       case 'schildbruch':
         this.blase.weg();
         this.blitz = 1;
-        t.scherben(x, y + 0.95, this.farbe);
+        t.scherben(x, y + m, this.farbe);
         break;
       case 'ausweichen':
         this.salto = this.lande = 9;
         this.stauchV = 2.5;
-        if (e.luft) t.ring(new Vector3(x, y + 0.9, 0.2), new Color(2.4, 2.8, 3.6), 2.4, 0.26);
+        if (e.luft) t.ring(new Vector3(x, y + m, 0.2), new Color(2.4, 2.8, 3.6), 2.4, 0.26);
         else t.staub(x, y, 8, 0.8, k.lage === Lage.Rolle ? -k.weichtAus : 0);
         break;
       case 'griff':
@@ -308,7 +330,7 @@ export class FigurBild {
       case 'gepackt':
         this.salto = this.lande = 9;
         this.stauchV = 2.5;
-        t.funken(x, y + 1.25, 8, GOLD, 3);
+        t.funken(x, y + m * 1.3, 8, GOLD, 3);
         break;
       case 'griffstoss':
         this.blitz = 0.6;
@@ -329,6 +351,8 @@ export class FigurBild {
     this.jubel = Math.max(0, this.jubel - dt);
     let m: Miene | null = null;
     if (L === Lage.Getroffen) m = k.starre > 0 || k.zeit < 12 ? MIENE.schmerz : k.taumelt ? MIENE.schreck : MIENE.schmerz;
+    else if (L === Lage.Schild && this.aussehen.ruft) m = MIENE.zugekniffen;
+    else if (L === Lage.Angriff && this.aussehen.ruft) m = k.laedt > 0 || (k.angriff === Schlag.SpezialStand && k.zeit < 10) ? MIENE.luftholen : k.zielRest > 0 ? MIENE.schrei : k.zeit <= ende + 4 || k.zeit < 16 ? (k.angriff === Schlag.SpezialSeite || k.angriff === Schlag.SpezialHoch ? MIENE.lachen : MIENE.schrei) : null;
     else if (L === Lage.Angriff) m = k.laedt > 0 ? MIENE.anstrengung : k.zeit <= ende + 4 ? ((k.angriff >= Schlag.WuchtSeite && k.angriff <= Schlag.WuchtTief) || k.angriff === Schlag.Super ? MIENE.schrei : MIENE.anstrengung) : null;
     else if (L === Lage.Gehalten) m = MIENE.schreck;
     else if (L === Lage.Liegen) m = MIENE.schmerz;
@@ -363,7 +387,7 @@ export class FigurBild {
     // Drehen geht immer über vorn, damit man ihr Gesicht sieht
     // An der Kante dreht sie sich fast ganz zur Wand
     const amRand = neu.lage === Lage.Haengen || neu.lage === Lage.Hochziehen;
-    this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? 1.34 : neu.lage === Lage.Sieg ? 0.5 : 1.12) - this.gier) * (1 - Math.exp(-dt * 20));
+    this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? 1.34 : neu.lage === Lage.Sieg ? 0.5 : 1.12) * (amRand ? 1 : this.aussehen.weg ?? 1) - this.gier) * (1 - Math.exp(-dt * 20));
     this.dreh.rotation.y = this.gier;
     // Über dem Kopf der Werferin liegt man quer
     const quert = neu.lage === Lage.Gehalten && neu.boden < 0;
@@ -390,8 +414,10 @@ export class FigurBild {
       this.kipp.rotation.z = -this.lehnt * neu.blick;
       this.gruppe.position.x += this.lehnt * neu.blick * 0.42;
     }
-    const quer = 1 / Math.sqrt(this.staucht);
-    this.dreh.scale.set(quer, this.staucht, quer);
+    // Vor dem großen Schrei bläst sie sich auf
+    const luftig = this.aussehen.ruft && neu.lage === Lage.Angriff && neu.ladung > 0 && (neu.laedt > 0 || (neu.angriff === Schlag.SpezialStand && neu.zeit < 9)) ? Math.min(44, neu.ladung) * 0.0042 : 0;
+    const quer = 1 / Math.sqrt(this.staucht) + luftig;
+    this.dreh.scale.set(quer, this.staucht + luftig * 0.5, quer);
 
     // Welche Bewegung wie stark?
     const w: Partial<Record<Name, number>> = {};
@@ -403,7 +429,10 @@ export class FigurBild {
     // Einzelbild im laufenden Angriff, auch zwischen zwei Schritten
     const gleich = alt.lage === neu.lage && alt.angriff === neu.angriff && neu.zeit >= alt.zeit;
     const z = gleich ? MathUtils.lerp(alt.zeit, neu.zeit, u) : neu.zeit;
-    if (s && werte) {
+    if (neu.lage === Lage.Angriff && neu.angriff === Schlag.Super && neu.zielRest > 0) {
+      w.zielen = 1;
+      tempo = 20;
+    } else if (s && werte) {
       const dauer = werte.anlauf + werte.aktiv + werte.ende;
       let bildNr = z;
       if (werte.wucht) bildNr = neu.laedt > 0 ? Math.min(neu.ladung, AUSGEHOLT) : z < werte.anlauf ? AUSGEHOLT + (z * (werte.anlauf - AUSGEHOLT)) / werte.anlauf : z;
@@ -455,7 +484,7 @@ export class FigurBild {
       tempo = 38;
     } else if (luft) {
       if (this.salto < 0.42) {
-        w.salto = 1;
+        w[this.kreiselt ? 'lneutral' : 'salto'] = 1;
         tempo = 40;
       } else {
         const auf = MathUtils.smoothstep(vy, 1.5, 9), ab = MathUtils.smoothstep(-vy, 0.5, 8);
@@ -494,6 +523,7 @@ export class FigurBild {
     lauf('stehen', dt);
     lauf('haengen', dt);
     lauf('sieg', dt);
+    lauf('zielen', dt);
     lauf('schild', dt); lauf('halten', dt); lauf('gehalten', dt); lauf('benommen', dt);
     this.akt.hochziehen.time = Math.min(1, (neu.zeit + a) / KANTE.ziehDauer) * L('hochziehen') * 0.995;
     lauf('steigen', dt); lauf('gipfel', dt); lauf('fallen', dt * 1.4);
@@ -503,6 +533,7 @@ export class FigurBild {
     }
     this.akt.absprung.time = Math.min(1, (neu.zeit + a) / this.werte.absprungDauer) * L('absprung') * 0.98;
     this.akt.salto.time = Math.min(this.salto / 0.44, 0.99) * L('salto');
+    if (this.kreiselt && this.salto < 0.42) this.akt.lneutral.time = Math.min(this.salto / 0.44, 0.99) * L('lneutral');
     this.akt.landen.time = Math.min(this.lande / 0.56, 0.99) * L('landen');
     for (const n of NAMEN) this.akt[n].setEffectiveWeight(this.gewicht[n] / summe);
     // Bogen hinter der Waffe. Schnelle Schwünge werden zwischen den Bildern mehrfach abgetastet, damit sie rund sind.
@@ -549,13 +580,14 @@ export class FigurBild {
       this.teilchen.neu({ x: p.x, y: p.y, z: p.z + 0.12, form: Form.Weich, g0: g, g1: g, dauer: 0.03, glut: 1 }, LAMPE, 0.30);
     }
 
+    const gr = this.aussehen.gross;
     // Schweif im Flug, je schneller, desto dichter
     const v = Math.hypot(vx, vy);
     if (neu.lage === Lage.Getroffen && neu.taumelt && neu.starre === 0 && v > 9) {
       this.spur -= dt;
       if (this.spur <= 0) {
         this.spur = 0.016;
-        const ho = y + 0.9;
+        const ho = y + this.aussehen.mitte;
         this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.3, y: ho + (Math.random() - 0.5) * 0.3, z: -0.25, vx: vx * 0.05, vy: vy * 0.05, form: Form.Staub, g0: 0.75, g1: 1.25, zug: 1, dauer: 0.42, vd: 2 }, SCHWEIF, 0.5);
         this.teilchen.neu({ x, y: ho + (Math.random() - 0.5) * 0.7, z: -0.2, vx: vx * 0.25, vy: vy * 0.25, form: Form.Funke, g0: 0.16, g1: 0.03, streck: 12, zug: 1, dauer: 0.26, glut: 1 }, this.farbe, 0.9);
       }
@@ -565,7 +597,7 @@ export class FigurBild {
       if (this.spur <= 0) {
         this.spur = 0.045;
         const w0 = Math.random() * 6.28, r = 1.1;
-        this.teilchen.neu({ x: x + Math.cos(w0) * r, y: y + 1 + Math.sin(w0) * r, z: 0.3, vx: -Math.cos(w0) * 4.4, vy: -Math.sin(w0) * 4.4, form: Form.Funke, g0: 0.06, g1: 0.05, streck: 7, zug: 0.5, dauer: 0.22, glut: 1 }, GOLD, 0.9);
+        this.teilchen.neu({ x: x + Math.cos(w0) * r, y: y + this.aussehen.mitte + Math.sin(w0) * r, z: 0.3, vx: -Math.cos(w0) * 4.4, vy: -Math.sin(w0) * 4.4, form: Form.Funke, g0: 0.06, g1: 0.05, streck: 7, zug: 0.5, dauer: 0.22, glut: 1 }, GOLD, 0.9);
       }
     }
 
@@ -577,7 +609,7 @@ export class FigurBild {
         this.auraZeit = 0.045;
         const w0 = zeit * 4.4, s = Math.random() * 2 - 1;
         this.teilchen.neu({ x: x + s * 0.55, y: y + 0.05, z: Math.random() * 0.6 - 0.3, vx: -s * 0.4, vy: 2.4 + Math.random() * 2.2, form: Form.Funke, streck: 7, zug: 0.5, g0: 0.09, g1: 0.02, dauer: 0.55, glut: 1 }, this.farbe, 0.85);
-        for (const v of [0, Math.PI]) this.teilchen.neu({ x: x + Math.cos(w0 + v) * 0.62, y: y + 0.9 + Math.sin(w0 * 0.7 + v) * 0.55, z: Math.sin(w0 + v) * 0.6, form: Form.Weich, g0: 0.24, g1: 0.05, dauer: 0.32, glut: 1 }, GOLD, 0.8);
+        for (const v of [0, Math.PI]) this.teilchen.neu({ x: x + Math.cos(w0 + v) * 0.62, y: y + this.aussehen.mitte + Math.sin(w0 * 0.7 + v) * 0.55 * gr, z: Math.sin(w0 + v) * 0.6, form: Form.Weich, g0: 0.24, g1: 0.05, dauer: 0.32, glut: 1 }, GOLD, 0.8);
       }
     }
 
@@ -588,7 +620,7 @@ export class FigurBild {
         this.spur = 0.02;
         for (let i = 0; i < 3; i++) {
           const w0 = zeit * 5.2 + i * 2.094;
-          this.teilchen.neu({ x: x + neu.blick * 0.30 + Math.cos(w0) * 0.46, y: y + 1.66 + Math.sin(w0) * 0.12, z: Math.sin(w0) * 0.4 + 0.45, form: Form.Funke, streck: 1, g0: 0.30, g1: 0.05, dauer: 0.26, glut: 1 }, GOLD, 1);
+          this.teilchen.neu({ x: x + neu.blick * 0.30 + Math.cos(w0) * 0.46 * (0.4 + 0.6 * gr), y: y + 1.66 * (0.2 + 0.8 * gr) + Math.sin(w0) * 0.12, z: Math.sin(w0) * 0.4 + 0.45, form: Form.Funke, streck: 1, g0: 0.30, g1: 0.05, dauer: 0.26, glut: 1 }, GOLD, 1);
         }
       }
     }
@@ -597,7 +629,7 @@ export class FigurBild {
       this.spur -= dt;
       if (this.spur <= 0) {
         this.spur = 0.024;
-        this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.4, y: y + 0.25 + Math.random() * 1.3, z: -0.2, vx: vx * 0.35 + 0.001, vy: vy * 0.35, form: Form.Funke, streck: 11, g0: 0.07, g1: 0.02, dauer: 0.22, glut: 0.9 }, this.farbe, 0.7);
+        this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.4, y: y + 0.25 * gr + Math.random() * 1.3 * gr, z: -0.2, vx: vx * 0.35 + 0.001, vy: vy * 0.35, form: Form.Funke, streck: 11, g0: 0.07, g1: 0.02, dauer: 0.22, glut: 0.9 }, this.farbe, 0.7);
       }
     }
 
@@ -612,10 +644,10 @@ export class FigurBild {
     this.spur -= dt;
     if (neu.schnellfall && this.spur <= 0) {
       this.spur = 0.022;
-      this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.6, y: y + 1.9 + Math.random() * 0.4, z: -0.2, vy: -3, vx: 0.001, form: Form.Funke, streck: 9, g0: 0.10, g1: 0.02, dauer: 0.24, glut: 0.9 }, this.farbe, 0.7);
+      this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.6, y: y + 1.9 * gr + Math.random() * 0.4, z: -0.2, vy: -3, vx: 0.001, form: Form.Funke, streck: 9, g0: 0.10, g1: 0.02, dauer: 0.24, glut: 0.9 }, this.farbe, 0.7);
     }
     this.letztX = x;
-    this.mitte.set(x, y + 0.95, 0);
+    this.mitte.set(x, y + this.aussehen.mitte, 0);
 
     const erscheint = neu.lage === Lage.Erscheinen;
     const zeitE = erscheint ? 1 - Math.min(1, neu.zeit / 32) : 0;
@@ -634,7 +666,7 @@ export class FigurBild {
     const hoch = y - boden;
     this.fleck.visible = hoch < 9;
     this.fleck.position.set(0, -hoch + 0.015, 0.02);
-    const g = 1 + hoch * 0.10;
+    const g = (1 + hoch * 0.10) * (0.35 + 0.65 * this.aussehen.gross);
     this.fleck.scale.set(g, 1, g);
     (this.fleck.material as MeshBasicMaterial).opacity = 0.62 / (1 + hoch * 0.42);
   }

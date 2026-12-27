@@ -38,12 +38,15 @@ interface Koennen {
   blitz: number;
   /** Wie oft er den vollen Superangriff einsetzt, wenn es gerade passt. */
   super: number;
+  /** So weit liegt sein Zielkreuz beim Mondsturz höchstens daneben, und so groß lässt er den Mond. */
+  daneben: number;
+  mond: number;
 }
 /** Gemessen mit `werkzeuge/staerke.vorlage.ts`: Die Stufen teilen gegen Menschen ein Viertel weniger aus als zuerst. */
 export const KOENNEN: Record<Staerke, Koennen> = {
-  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 17, strafe: 16, wucht: 12, schild: 17, konter: 38, griffSchild: 16, griff: 2, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 2, blitz: 45, super: 4 },
-  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 15, strafe: 15, wucht: 12, schild: 29, konter: 75, griffSchild: 20, griff: 2, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 80, super: 10 },
-  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 16, strafe: 21, wucht: 11, schild: 38, konter: 75, griffSchild: 23, griff: 2, ausweichen: 29, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 95, super: 20 },
+  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 17, strafe: 16, wucht: 12, schild: 17, konter: 38, griffSchild: 16, griff: 2, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 2, blitz: 45, super: 4, daneben: 2200, mond: 170 },
+  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 15, strafe: 15, wucht: 12, schild: 29, konter: 75, griffSchild: 20, griff: 2, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 80, super: 10, daneben: 1100, mond: 160 },
+  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 16, strafe: 21, wucht: 11, schild: 38, konter: 75, griffSchild: 23, griff: 2, ausweichen: 29, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 95, super: 20, daneben: 500, mond: 140 },
 };
 
 /** In so vielen Schritten trifft das nächste fremde Geschoss, sonst 999. */
@@ -158,7 +161,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   if (!ziel || !haupt) return KEINE_EINGABE;
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
   /** Schwere Figuren treffen härter, dafür schlägt der Computer mit ihnen seltener zu als mit leichten. */
-  const eifer = (n: number) => (n * 100 / w.gewicht) | 0;
+  const eifer = (n: number) => (n * (w.eifer ?? 10000 / w.gewicht) / 100) | 0;
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
   const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);
@@ -197,6 +200,14 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   const seite = dx >= 0 ? 1 : -1, weit = Math.abs(dx);
 
   if (k.lage === Lage.Angriff) {
+    // Mondsturz: das Kreuz dorthin schieben, wo der andere gleich ist
+    if (k.zielRest > 0) {
+      const wohin = ziel.x + ziel.vx * 14 + (wurf((z.schritt >> 5) + laune, wer + 230, 201) - 100) * (kann.daneben / 100 | 0), fehlt = wohin - k.zielX;
+      const y = k.zielGross < kann.mond - 6 ? 100 : k.zielGross > kann.mond + 6 ? -100 : 0;
+      return { x: Math.abs(fehlt) < 250 ? 0 : fehlt > 0 ? 100 : -100, y, tasten: k.zielRest < 115 && Math.abs(fehlt) < 400 && !y ? frisch(Taste.Angriff) : 0 };
+    }
+    // Schrei: je weiter weg der andere ist, desto tiefer der Atemzug
+    if (k.angriff === Schlag.SpezialStand && w.spezial[0]?.halten) return { x: 0, y: 0, tasten: weit > 2600 && k.ladung < ruhig * 45 / 100 ? Taste.Spezial : 0 };
     // Aufladen: je nach Laune früher oder später loslassen
     // Beim gezielten Kontern bleibt keine Zeit zum Aufladen
     // und bei vollem Balken des anderen genügt jeder schnelle Treffer
@@ -211,9 +222,18 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
     const r = k.x > haupt.rechts - 1800 ? -1 : k.x < haupt.links + 1800 ? 1 : vomBlitz >= 0 ? 1 : -1;
     return { x: r * 100, y: 0, tasten: 0 };
   }
+  // Unter dem Zielkreuz oder dem fallenden Mond: nichts wie weg, im letzten Moment Schild hoch
+  let mondX = 0, mondNah = 0, mondFaellt = false;
+  z.kaempfer.forEach((o, i) => { if (z.teams[i] !== z.teams[wer] && o.zielRest > 0 && o.zielRest < 124) { mondX = o.zielX; mondNah = o.zielGross; } });
+  for (const q of z.geschosse) if (q.art === Wurfding.Mond && z.teams[q.wer] !== z.teams[wer]) { mondX = q.x; mondNah = q.gross; mondFaellt = q.y - k.y < 3600; }
+  if (mondNah && Math.abs(k.x - mondX) < mondNah * 14 + 700 && k.lage !== Lage.Greifen && wurf((z.schritt >> 6) + laune, wer + 240, 100) < kann.blitz) {
+    if (mondFaellt && k.boden >= 0) return { x: 0, y: 0, tasten: Taste.Schild };
+    const r = k.x > haupt.rechts - 1800 ? -1 : k.x < haupt.links + 1800 ? 1 : k.x >= mondX ? 1 : -1;
+    return { x: r * 100, y: 0, tasten: 0 };
+  }
   // Lawine über dem Kopf oder Leuchtfeuer voraus: Schild hoch
   const ueberMir = z.geschosse.some((q) => (q.art === Wurfding.Hagel || q.art === Wurfding.Schornstein) && z.teams[q.wer] !== z.teams[wer] && Math.abs(q.x - k.x) < 1100 && q.y > k.y && q.y - k.y < 4200);
-  const superDroht = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.Super && dx * ziel.blick < 0 && dy > -2600 && dy < 1500;
+  const superDroht = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.Super && ziel.zielGross === 0 && dx * ziel.blick < 0 && dy > -2600 && dy < 1500;
   if ((ueberMir || superDroht) && k.boden >= 0 && k.schild > 600 && wurf((z.schritt >> 6) + laune, wer + 210, 100) < kann.schild + 30) return { x: 0, y: 0, tasten: Taste.Schild };
 
   // Rollen und Wegducken beginnen im Schild, deshalb kommt die Antwort hier zuerst dran

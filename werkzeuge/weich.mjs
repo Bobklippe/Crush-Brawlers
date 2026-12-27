@@ -5,6 +5,7 @@ const figur = process.argv[3] ?? 'tilda';
 /** Je Figur: Name, Ansatz, Spitze, so tief hängt es im Stehen, so hoch steht es im Fallen. */
 const TEILE = {
   tilda: [['zopf', 'zopf1', 'zopf5', -40, 25], ['schal', 'schal_a1', 'schal_a4', -60, 35], ['pony', 'pony_l1', 'pony_l2', -20, null]],
+  adnaya: [['locke_vorn', 'haar_vl1', 'haar_vl2', -40, null], ['locke_seite', 'haar_sl1', 'haar_sl2', -40, null], ['locke_hinten', 'haar_hl1', 'haar_hl2', -40, null], ['saum', 'mantel_h1', 'mantel_h2', -40, null]],
   onno: [['bart', 'bart1', 'bart3', -45, -20], ['mantel_vorn', 'mantel_vr1', 'mantel_vr4', -55, null], ['mantel_seite', 'mantel_sr1', 'mantel_sr4', -55, -25], ['mantel_hinten', 'mantel_hr1', 'mantel_hr4', -55, -25], ['kette', 'kette1', 'kette6', -60, null]],
 }[figur];
 const br = await starteBrowser(true);
@@ -32,7 +33,7 @@ await lauf(40, { x: 100 }); await bild('2_rennen', { x: 100 });
 await lauf(5, { x: -100 }); await bild('3_wenden', { x: -100 }); await lauf(5, { x: -100 }); await bild('4_wende2', { x: -100 });
 await lauf(60); await lauf(16, { tasten: 1 }); const steigt = await bild('5_steigen', { tasten: 1 });
 await lauf(4); await lauf(20, { tasten: 1 }); let fall;
-for (let i = 0; i < 60; i++) { const k = await lauf(1); if (k.vy < -190) break; }
+for (let i = 0; i < 60; i++) { const k = await lauf(1); if (k.vy < (figur === 'adnaya' ? -170 : -190)) break; }
 fall = await bild('6_fallen'); await lauf(1, { y: -100 }); await lauf(3, { y: -100 }); await bild('7_schnellfall', { y: -100 });
 await lauf(12); await bild('8_landen'); await lauf(150); const ruhe = await bild('9_ruhe');
 // Knall links und rechts: Alles muss vom Knall wegfliegen (die Beine halten den vorderen Mantel in einer Richtung auf)

@@ -13,6 +13,9 @@ export const MIENE = {
   schreck: { braue: -24, lid: -14, mund: 1 },
   sorge: { braue: -14, lid: 4, mund: 0.18 },
   freude: { braue: -9, lid: 26, mund: 0.5 },
+  zugekniffen: { braue: 26, lid: 62, mund: 0.12 },
+  luftholen: { braue: 16, lid: 22, mund: 0.22 },
+  lachen: { braue: -14, lid: 44, mund: 0.95 },
   wach: { braue: 10, lid: 0, mund: 0 },
 } satisfies Record<string, Miene>;
 
