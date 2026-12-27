@@ -80,7 +80,7 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 
 ## Firma
 
-- HenSoKai Games. Logo und Quellen liegen in `marke/`, der Vorspann in `src/vorspann.ts`.
+- HenSoKai Studio. Logo und Quellen liegen in `marke/`, der Vorspann in `src/vorspann.ts`.
 
 ## Technik
 

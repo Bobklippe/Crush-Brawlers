@@ -3,7 +3,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { einstellungen, type Stufe } from '../einstellungen';
-import { boe, Phase, type Ereignis, type Zustand } from '../regeln/spiel';
+import { boe, Phase, verbuendet, type Ereignis, type Zustand } from '../regeln/spiel';
+import { Schlag } from '../regeln/angriffe';
 import { FARBTON, LEUCHTFARBEN } from '../farben';
 import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
@@ -52,6 +53,7 @@ export class Welt {
   private abstand = 17;
   private dunkel = 0;
   private boe = 0;
+  private readonly blicke = Array.from({ length: 8 }, () => new Vector3());
   private sturm!: Group;
   private readonly mitte = new Vector3();
   private readonly wellen = [0, 1, 2].map(() => ({ ort: new Vector3(), alter: 9, kraft: 0 }));
@@ -249,6 +251,7 @@ export class Welt {
       }
       if (e.art === 'treffer') {
         const x = e.x / 1000, y = e.y / 1000, kraft = Math.min(1, e.wucht / 560);
+        if (e.angriff < Schlag.SpezialStand) this.figuren[e.von]?.trifft(kraft);
         this.teilchen.einschlag(x, y, kraft, e.stossX, e.stossY, this.figuren[e.von]?.farbe ?? f.farbe, einstellungen.ruhig);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.03 + kraft * 0.30);
         // Der Treffer mit vollem Balken: Die Welt wird kurz dunkel, noch bevor die Figur hinausfliegt
@@ -300,6 +303,7 @@ export class Welt {
         this.arena.aufscheuchen(k.x / 1000, k.y / 1000);
       }
       if (e.art === 'hinaus') {
+        z.kaempfer.forEach((o, i) => { if (i !== e.wer && o.leben > 0 && !verbuendet(z, i, e.wer)) this.figuren[i]?.freue(); });
         this.dunkel = einstellungen.ruhig ? 0.3 : 1;
         // Die Säule kommt vom Bildrand herein, dort wo sie verschwunden ist
         const x = MathUtils.clamp(e.x / 1000, -14.5, 14.5), y = MathUtils.clamp(e.y / 1000, -5.5, 11);
@@ -332,6 +336,16 @@ export class Welt {
     this.himmel.schritt(t, einstellungen.ruhig);
     this.arena.schritt(t, this.zeit, neu.windLage, neu.windRichtung);
     druck.schritt(t);
+    this.figuren.forEach((f, i) => {
+      // Jeder sieht den nächsten Gegner an
+      let nah = 1e9;
+      f.schau = null;
+      this.figuren.forEach((o, j) => {
+        if (i === j || j >= this.aktiv || !o.gruppe.visible || verbuendet(neu, i, j)) return;
+        const d = f.mitte.distanceTo(o.mitte);
+        if (d < nah) { nah = d; f.schau = this.blicke[i]!.copy(o.mitte); f.schau.y += 0.55; }
+      });
+    });
     neu.kaempfer.forEach((kn, i) => {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });

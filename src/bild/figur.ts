@@ -7,6 +7,7 @@ import { Schlag } from '../regeln/angriffe';
 import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer } from '../regeln/spiel';
 import { SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, type FigurWerte } from '../regeln/werte';
 import { einstellungen } from '../einstellungen';
+import { Ausdruck, MIENE, type Miene, type MundOrt } from './ausdruck';
 import { Form, type Teilchensystem } from './effekte';
 import { Kette } from './kette';
 import { Klingenbogen } from './klingenbogen';
@@ -49,6 +50,7 @@ interface Aussehen {
   rennt: number; geht: number;
   /** Schulterbreite und Höhe über der Körpermitte für Balken und Namen. */
   breite: number; kopf: number;
+  mund: MundOrt;
   /** Schweres an einer Kette: Glieder von der Hand nach außen, Länge und Radius des Gewichts, Kugeln am Körper. */
   kette?: { glieder: readonly string[]; ende: number; dick: number; koerper: readonly (readonly [string, number])[] };
   /** Knochen und Abstand einer Lampe, die immer leuchtet. */
@@ -58,12 +60,12 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
   tilda: {
     schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null]], ausgeholt: 7,
     waffe: { hammer: ['hammer', 0.68, 'hammer', 0.20], faust: ['handR', 0.16, 'unterarmR', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
-    rennt: 3.7, geht: 1.75, breite: 0.86, kopf: 1.1,
+    rennt: 3.7, geht: 1.75, breite: 0.86, kopf: 1.1, mund: { y: 1.503, z: 0.170, neigt: 0.45, breit: 0.031, hoch: 0.036 },
   },
   onno: {
     schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null]], ausgeholt: 10,
     waffe: { hammer: ['kette6', 0.32, 'kette2', 0], faust: ['handL', 0.18, 'unterarmL', 0.02], fuss: ['fussR', 0.19, 'unterschenkelR', 0.04] },
-    rennt: 3.4, geht: 1.6, breite: 1.06, kopf: 1.3, lampe: ['kette6', 0.22],
+    rennt: 3.4, geht: 1.6, breite: 1.06, kopf: 1.3, mund: { y: 1.588, z: 0.226, neigt: 0.1, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
     kette: { glieder: [1, 2, 3, 4, 5, 6].map((i) => `kette${i}`), ende: 0.36, dick: 0.13, koerper: [['oberschenkelL', 0.15], ['oberschenkelR', 0.15], ['bauch', 0.24], ['brust', 0.25], ['kopf', 0.22]] },
   },
 };
@@ -77,6 +79,8 @@ export class FigurBild {
   /** Mitte des Körpers, für Kamera und Schatten. */
   readonly mitte = new Vector3();
   private readonly dreh = new Group();
+  /** Kippt die ganze Figur in der Bildebene. */
+  private readonly kipp = new Group();
   private readonly mixer: AnimationMixer;
   private readonly akt = {} as Record<Name, AnimationAction>;
   private readonly gewicht = {} as Record<Name, number>;
@@ -109,6 +113,15 @@ export class FigurBild {
   private taumel = 0;
   private stoss = 9;
   private readonly blase: Schildblase;
+  private readonly ausdruck: Ausdruck;
+  /** Ausholen und Nachschwingen des ganzen Körpers: Neigung und Versatz, beide federn. */
+  private lehnt = 0;
+  private lehntV = 0;
+  /** Freut sich so viele Sekunden über einen Rauswurf. */
+  private jubel = 0;
+  private vxAlt = 0;
+  /** Diesen Punkt sieht sie an, meist den nächsten Gegner. */
+  schau: Vector3 | null = null;
 
   constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34)) {
     this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) } });
@@ -124,13 +137,15 @@ export class FigurBild {
       if ((o as Bone).isBone) knochen.set(o.name, o as Bone);
     });
     this.dreh.add(figur);
-    this.gruppe.add(this.dreh);
+    this.kipp.add(this.dreh);
+    this.gruppe.add(this.kipp);
     const kette = (...n: string[]) => n.map((x) => {
       const k = knochen.get(x);
       if (!k) throw new Error(`Knochen fehlt: ${x}`);
       return k;
     });
     this.weiches = new Weiches(knochen, WEICH[name]);
+    this.ausdruck = new Ausdruck(knochen, figur, this.material, bild.mund);
     const k = (n: string) => kette(n)[0]!;
     const waffe = (w: Waffe) => { const [a, b, c, d] = bild.waffe[w]; return { aussen: [k(a), b] as [Bone, number], innen: [k(c), d] as [Bone, number] }; };
     this.waffe = { hammer: waffe('hammer'), faust: waffe('faust'), fuss: waffe('fuss') };
@@ -183,6 +198,11 @@ export class FigurBild {
   }
   /** Gier der Figur, damit Gegenstände in der Hand mitdrehen. */
   get drehung(): number { return this.gier; }
+
+  /** Sie hat jemanden getroffen: Der Aufprall läuft durch ihren Körper. */
+  trifft(kraft: number): void { this.ausdruck.rueckstoss(kraft); this.lehntV -= 1.2 + kraft * 2.6; }
+  /** Sie hat jemanden hinausgeworfen. */
+  freue(): void { this.jubel = 1.7; }
 
   /** Kurzer Kniestoß, während sie jemanden festhält. */
   stosse(): void { this.stoss = 0; }
@@ -248,6 +268,7 @@ export class FigurBild {
         this.salto = 9;
         this.lande = 9;
         this.taumel = 0;
+        this.ausdruck.treffer(e.stossX, e.stossY, Math.min(1, e.wucht / 560), k.blick);
         this.blitz = 1;
         this.stauchV = -3.5;
         this.blase.weg();
@@ -260,6 +281,7 @@ export class FigurBild {
       case 'block':
         this.blase.treffer(e.x / 1000 - x, e.y / 1000 - y - 0.94, e.perfekt);
         this.stauchV = -1.6;
+        this.ausdruck.treffer(-k.blick, 0, Math.min(0.6, e.schaden * 0.03), k.blick);
         break;
       case 'schildbruch':
         this.blase.weg();
@@ -283,6 +305,7 @@ export class FigurBild {
       case 'griffstoss':
         this.blitz = 0.6;
         this.stauchV = -2;
+        this.ausdruck.treffer(-k.blick, 0.4, 0.2, k.blick);
         break;
       case 'losgerissen':
         t.ring(new Vector3(x + k.blick * 0.36, y + 1, 0.3), GOLD, 2.6, 0.24);
@@ -290,6 +313,27 @@ export class FigurBild {
         break;
       default:
     }
+  }
+
+  /** Blick, Haltung und Gesicht über der laufenden Bewegung. */
+  private zeigeAusdruck(dt: number, zeit: number, k: Kaempfer, vx: number, vy: number, ende: number): void {
+    const L = k.lage, voll = Math.min(1, k.prozent / this.werte.rauswurfAb), ruht = L === Lage.Stehen || L === Lage.Gehen || L === Lage.Schild;
+    this.jubel = Math.max(0, this.jubel - dt);
+    let m: Miene | null = null;
+    if (L === Lage.Getroffen) m = k.starre > 0 || k.zeit < 12 ? MIENE.schmerz : k.taumelt ? MIENE.schreck : MIENE.schmerz;
+    else if (L === Lage.Angriff) m = k.laedt > 0 ? MIENE.anstrengung : k.zeit <= ende + 4 ? (k.angriff >= Schlag.WuchtSeite && k.angriff <= Schlag.WuchtTief ? MIENE.schrei : MIENE.anstrengung) : null;
+    else if (L === Lage.Gehalten) m = MIENE.schreck;
+    else if (L === Lage.Liegen) m = MIENE.schmerz;
+    else if (L === Lage.Sieg || this.jubel > 0) m = MIENE.freude;
+    else if (L === Lage.Haengen || L === Lage.Hochziehen || L === Lage.Halten) m = MIENE.anstrengung;
+    else if (k.boden < 0 && (k.y < -900 || vy < -17)) m = MIENE.schreck;
+    else if (voll >= 1) m = MIENE.sorge;
+    const folgt = ruht || L === Lage.Landen || L === Lage.Wenden ? 1 : L === Lage.Luft || L === Lage.Rennen || L === Lage.Absprung ? 0.75 : L === Lage.Angriff ? 0.25 : 0;
+    // Tempoänderung in Blickrichtung. Sprünge durch Treffer oder Schritte zurück zählen nicht.
+    const takt = SCHRITTE_PRO_SEKUNDE * (SPIELTEMPO / 100), dv = Math.abs(vx - this.vxAlt) < 9 && dt > 0 ? (vx - this.vxAlt) / Math.max(dt, 1 / takt) : 0;
+    this.vxAlt = vx;
+    const muede = ruht ? MathUtils.smoothstep(voll, 0.45, 1) : 0;
+    this.ausdruck.schritt(k.starre > 0 ? dt * 0.35 : dt, zeit, L === Lage.Getroffen ? 0 : dv * k.blick, this.schau, folgt, muede, m, L === Lage.Haengen || L === Lage.Hochziehen ? 0.3 : 1);
   }
 
   schritt(dt: number, zeit: number, alt: Kaempfer, neu: Kaempfer, a: number): void {
@@ -321,6 +365,23 @@ export class FigurBild {
     const ziel = amRand ? 1 : neu.lage === Lage.Absprung ? 0.90 : neu.boden < 0 ? 1 + Math.min(0.10, Math.abs(vy) * 0.0055) : 1;
     this.stauchV += ((ziel - this.staucht) * 420 - this.stauchV * 26) * Math.min(dt, 1 / 40);
     this.staucht = MathUtils.clamp(this.staucht + this.stauchV * Math.min(dt, 1 / 40), 0.74, 1.24);
+    // Ausholen, zustoßen, nachschwingen: Der ganze Körper geht mit, schwere Schläge weiter
+    const hieb = neu.lage === Lage.Angriff ? this.werte.angriffe[neu.angriff] ?? spezialVon(neu, this.werte) : undefined;
+    let lehnZiel = 0;
+    if (hieb && hieb.schaden > 0 && neu.angriff !== Schlag.SpezialHoch) {
+      const wucht = hieb.wucht ? 1 : 0.55, hin = neu.angriff === Schlag.LuftHinten ? -1 : 1;
+      if (neu.laedt > 0) lehnZiel = -0.10 - neu.ladung * 0.0014;
+      else if (neu.zeit < hieb.anlauf - 2) lehnZiel = -0.15 * wucht * hin;
+      else if (neu.zeit <= hieb.anlauf + hieb.aktiv + 2) lehnZiel = 0.24 * wucht * hin;
+    }
+    const lh = neu.starre > 0 ? 0 : Math.min(dt, 1 / 40);
+    this.lehntV += ((lehnZiel - this.lehnt) * 520 - this.lehntV * 25) * lh;
+    this.lehnt = MathUtils.clamp(this.lehnt + this.lehntV * lh, -0.4, 0.4);
+    this.kipp.rotation.z = 0;
+    if (!amRand) {
+      this.kipp.rotation.z = -this.lehnt * neu.blick;
+      this.gruppe.position.x += this.lehnt * neu.blick * 0.42;
+    }
     const quer = 1 / Math.sqrt(this.staucht);
     this.dreh.scale.set(quer, this.staucht, quer);
 
@@ -469,6 +530,7 @@ export class FigurBild {
       this.gruppe.updateMatrixWorld(true);
       pendle(altern);
     }
+    this.zeigeAusdruck(dt, zeit, neu, vx, vy, hieb ? hieb.anlauf + hieb.aktiv : 0);
     // Leichte Brise von links, der Fahrtwind kommt von selbst dazu
     this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)) + gemeinsam.uBoe.value * (8.5 + 2.5 * Math.sin(zeit * 9 + this.mitte.x)), 0, 0), sog * MathUtils.smoothstep(vy, -2, 3));
 
