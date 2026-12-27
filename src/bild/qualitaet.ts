@@ -9,6 +9,7 @@ export interface Guete {
   strahlen: boolean;
   glanzStufen: number;
   teilchen: number;
+  treibgut: number;
   stadt: number;
   laub: boolean;
   /** Anteil der Dreiecke, der von großen Netzen übrig bleibt. */
@@ -16,9 +17,9 @@ export interface Guete {
 }
 
 export const GUETE: Record<Stufe, Guete> = {
-  niedrig: { aufloesung: 1.0, kantenglaettung: 2, schatten: 1, schattenFest: 1024, schattenNah: 512, strahlen: false, glanzStufen: 3, teilchen: 90, stadt: 0.55, laub: true, dreiecke: 0.5 },
-  mittel: { aufloesung: 1.5, kantenglaettung: 4, schatten: 1, schattenFest: 2048, schattenNah: 1024, strahlen: true, glanzStufen: 4, teilchen: 160, stadt: 0.8, laub: true, dreiecke: 0.7 },
-  hoch: { aufloesung: 2, kantenglaettung: 4, schatten: 2, schattenFest: 2048, schattenNah: 2048, strahlen: true, glanzStufen: 5, teilchen: 260, stadt: 1, laub: true, dreiecke: 1 },
+  niedrig: { aufloesung: 1.0, kantenglaettung: 2, schatten: 1, schattenFest: 1024, schattenNah: 512, strahlen: false, glanzStufen: 3, teilchen: 130, treibgut: 38, stadt: 0.55, laub: true, dreiecke: 0.5 },
+  mittel: { aufloesung: 1.5, kantenglaettung: 4, schatten: 1, schattenFest: 2048, schattenNah: 1024, strahlen: true, glanzStufen: 4, teilchen: 260, treibgut: 67, stadt: 0.8, laub: true, dreiecke: 0.7 },
+  hoch: { aufloesung: 2, kantenglaettung: 4, schatten: 2, schattenFest: 2048, schattenNah: 2048, strahlen: true, glanzStufen: 5, teilchen: 420, treibgut: 109, stadt: 1, laub: true, dreiecke: 1 },
 };
 
 const MERKER = 'crush-brawlers-stufe';

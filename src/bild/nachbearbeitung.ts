@@ -1,5 +1,5 @@
 import {
-  HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4,
+  Color, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer,
 } from 'three';
 import { SONNE_HIMMEL } from './licht';
@@ -37,21 +37,32 @@ export class Nachbearbeitung {
       for(int i=0;i<20;i++){ c+=min(texture2D(t,p).rgb,vec3(2.5))*w; w*=.94; p+=d; } gl_FragColor=vec4(c*an/13.,1.); }`,
     { t: { value: null }, ort: { value: new Vector2() }, an: { value: 0 } });
   private readonly schluss;
-  /** Druckwelle: Ort im Bild (0..1), Radius, Stärke. */
-  readonly welle = new Vector4();
+  /** Druckwellen: Ort im Bild (0..1), Radius, Stärke. */
+  readonly wellen = [new Vector4(), new Vector4(), new Vector4()];
+  /** Einschlagbild: Ort im Bild, Stärke 0 bis 1 und ein Zufallswert für die Strahlen. */
+  readonly einschlag = new Vector4();
+  readonly einschlagFarbe = new Color(1, 1, 1);
 
   constructor(private readonly r: WebGLRenderer) {
-    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel; uniform vec2 aus; uniform vec4 welle;
+    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
       vec3 film(vec3 x){ x*=.80; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       void main(){
-        vec2 uw=u; if(welle.w>0.){ vec2 r=(u-welle.xy)*vec2(aus.x,1.); float d=length(r), b=(d-welle.z)/.055; uw-=normalize(r+1e-5)/vec2(aus.x,1.)*exp(-b*b)*welle.w; }
-        vec3 c=texture2D(t,uw).rgb;
+        vec2 zug=vec2(0.); float kante=0.;
+        for(int i=0;i<3;i++) if(wellen[i].w>0.){ vec2 r=(u-wellen[i].xy)*vec2(aus.x,1.); float d=length(r), b=(d-wellen[i].z)/.055, e=exp(-b*b)*wellen[i].w; zug-=normalize(r+1e-5)/vec2(aus.x,1.)*e; b=(d-wellen[i].z-.025)/.012; kante+=exp(-b*b)*wellen[i].w; }
+        vec3 c=texture2D(t,u+zug).rgb;
+        // Am Rand der Welle zerfällt das Licht in Farben, wie in dickem Glas
+        if(dot(zug,zug)>1e-7){ c.r=texture2D(t,u+zug*1.45).r; c.b=texture2D(t,u+zug*.55).b; c+=c*kante*14.; }
         c+=texture2D(g,u).rgb*.55;
         if(mitStrahl>.5) c+=texture2D(s,u).rgb*vec3(1.,.72,.45)*.55;
         // Randabdunklung ins Violette
         vec2 q=(u-.5)*vec2(1.,.92); float v=smoothstep(.28,.80,length(q));
         c=mix(c,c*vec3(.34,.27,.56),v*.9);
         c*=1.-dunkel*.7;
+        if(einschlag.z>0.){ // Einschlagbild: zwei Farben und Strahlen, die alle auf den Treffer zeigen
+          vec2 r=(u-einschlag.xy)*vec2(aus.x,1.); float d=length(r), w=atan(r.y,r.x)*21., n=floor(w), z=fract(sin(n*91.7+einschlag.w*37.)*4375.5), f=abs(fract(w)-.5);
+          float strahl=step(.38,z)*smoothstep(.5*z,.0,f)*smoothstep(.16+z*.22,.62,d);
+          float h=smoothstep(.10,.42,dot(c,vec3(.3,.59,.11))*.5); vec3 e=mix(vec3(.035,.012,.07),einschlagFarbe,h);
+          e=mix(e,vec3(1.9,1.75,1.5),max(strahl,smoothstep(.17,.05,d)*.55)); c=mix(c,e,einschlag.z); }
         c=film(c);
         float l=dot(c,vec3(.25,.62,.13));
         c=mix(vec3(l),c,1.10);
@@ -61,7 +72,7 @@ export class Nachbearbeitung {
         c+=(fract(sin(dot(gl_FragCoord.xy+fract(zeit)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;
         gl_FragColor=vec4(c,1.);
       }`,
-      { t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, welle: { value: this.welle } });
+      { t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, wellen: { value: this.wellen }, einschlag: { value: this.einschlag }, einschlagFarbe: { value: this.einschlagFarbe } });
     this.buehne.add(this.flaeche);
     this.flaeche.frustumCulled = false;
   }

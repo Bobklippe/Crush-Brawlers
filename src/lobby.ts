@@ -2,6 +2,7 @@ import { aendere, einstellungen, WAHL, type Wahl } from './einstellungen';
 import { ANLEITUNGEN } from './anleitung';
 import { SPIELERFARBEN } from './farben';
 import { Chat } from './chat';
+import { ton } from './klang/ton';
 import { einsetzen, schreibeName, type Kuerzel } from './namen';
 import { konto } from './netz/konto';
 import { freunde } from './netz/freunde';
@@ -84,6 +85,7 @@ export class Lobby {
   chatte(zeilen: readonly ChatZeile[] | null): void {
     if (!zeilen) return this.chat.zuSchnell();
     const neu = this.chat.dazu(zeilen.map((z) => ({ ...z, name: nameVon(z.name, z.sitz), ich: z.sitz === this.raum?.stand?.ich }))), z = zeilen.at(-1);
+    if (neu) ton.spiele('meldung', { laut: 0.6 });
     if (this.seite === 'chat' || !neu || !z) return;
     this.ungelesen += neu;
     // Wer gerade woanders ist, sieht die Nachricht kurz oben
@@ -334,6 +336,7 @@ export class Post {
     const e = this.stumm ? undefined : freunde.einladungen[0], a = this.stumm || e ? undefined : freunde.anfragen.find((n) => !this.weg.has(n));
     for (const n of this.weg) if (!freunde.anfragen.includes(n) && !freunde.clanLadungen.some((l) => n === `clan ${l.id}`)) this.weg.delete(n);
     const c = this.stumm || e || a ? undefined : freunde.clanLadungen.find((l) => !this.weg.has(`clan ${l.id}`));
+    if ((e || a || c) && !this.el.classList.contains('an')) ton.spiele('meldung');
     this.el.classList.toggle('an', !!e || !!a || !!c);
     if (e) {
       this.el.replaceChildren(wort('p', '', einsetzen(text('einladungVon'), e.von)),

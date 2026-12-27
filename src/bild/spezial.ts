@@ -7,7 +7,7 @@ import type { FigurBild } from './figur';
 import { EBENE_FIGUR, EBENE_WEICH } from './licht';
 import { gemaelde } from './material';
 
-const WARM = new Color(4.2, 2.3, 0.75), WEISS = new Color(5, 4.4, 3.2), TON = new Color(2.6, 0.75, 0.28), STAHL = new Color(2.2, 2.9, 3.8), RUSS = new Color(0.30, 0.20, 0.26);
+const WARM = new Color(4.2, 2.3, 0.75), WEISS = new Color(5, 4.4, 3.2), TON = new Color(2.6, 0.75, 0.28), FEUER = new Color(4.4, 1.55, 0.32), STAHL = new Color(2.2, 2.9, 3.8), RUSS = new Color(0.30, 0.20, 0.26);
 const HOCH = new Vector3(0, 1, 0);
 
 /** Alles, was bei den Spezialangriffen fliegt, liegt oder in der Hand gehalten wird. */
@@ -54,7 +54,7 @@ export class Spezialbild {
   }
 
   /** Gibt die Stärke der Druckwelle zurück, 0 heißt keine. */
-  ereignis(e: Ereignis, k: Kaempfer, farbe: Color): { x: number; y: number; welle: number; ruck: number } | null {
+  ereignis(e: Ereignis, k: Kaempfer, farbe: Color): { x: number; y: number; welle: number; ruck: number; /** Lichtblitz: Farbe, Stärke, Dauer. */ licht?: Color; hell?: number; dauer?: number } | null {
     const t = this.teilchen, r = einstellungen.ruhig, x = k.x / 1000, y = k.y / 1000;
     const ring = (rx: number, ry: number, g: number, dauer: number, f: Color, a = 0.85, streck = 1) =>
       t.neu({ x: rx, y: ry, z: 0.45, form: Form.Ring, dreh: 0, streck, g0: g * 0.2, g1: g, dauer, glut: 0.9 }, f, a);
@@ -65,7 +65,8 @@ export class Spezialbild {
           t.neu({ x: mx, y: my, z: 0.5, form: Form.Weich, g0: 2.6, g1: 1.0, dauer: 0.13, glut: 1 }, WARM, r ? 0.2 : 0.5);
           ring(mx, my, 3.6, 0.28, WARM); ring(mx, my, 2.0, 0.2, WEISS, 0.8, 0.45);
           t.funken(mx, my, 22, WARM, 7);
-          return { x: mx, y: my, welle: 0.016, ruck: 0.08 };
+          if (!r) t.streifen(mx, my, 8, WARM, 0.7, 0.2);
+          return { x: mx, y: my, welle: 0.016, ruck: 0.08, licht: WARM, hell: 0.9, dauer: 0.35 };
         }
         if (e.was === Wurfding.Laterne) t.staub(x + k.blick * 0.65, y, 6, 0.6);
         else t.funken(x + k.blick * 0.7, y + 1.2, 6, TON, 3);
@@ -79,26 +80,29 @@ export class Spezialbild {
         }
         if (e.was === Wurfding.Licht) {
           t.funken(gx, gy, e.wie === 1 ? 10 : 26, WARM, e.wie === 1 ? 2.5 : 8);
-          if (e.wie !== 1) { ring(gx, gy, 3.2, 0.3, WARM); return { x: gx, y: gy, welle: 0.014, ruck: 0.05 }; }
+          if (e.wie !== 1) { ring(gx, gy, 3.2, 0.3, WARM); t.feuer(gx, gy, 0.55, FEUER, 0.38, 4); t.glut(gx, gy, 8, WARM); return { x: gx, y: gy, welle: 0.014, ruck: 0.05, licht: WARM, hell: 0.8 }; }
           return null;
         }
         if (e.wie === 1) { t.funken(gx, gy + 0.2, 10, WARM, 2.5); return null; }
         // Laterne zerspringt: Stichflamme, Rauch, Glas und zwei Ringe
-        if (!r) t.neu({ x: gx, y: gy + 0.4, z: 0.55, form: Form.Weich, g0: 4.6, g1: 5.6, dauer: 0.15, glut: 1 }, WARM, 0.7);
-        for (let i = 0; i < 16; i++) {
-          const a = Math.PI * (0.08 + 0.84 * (i / 15)), v = 3 + Math.random() * 6;
-          t.neu({ x: gx, y: gy + 0.2, z: 0.35, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (Math.random() - 0.5) * 2, form: Form.Staub, zug: 5, g0: 0.55, g1: 1.3, dauer: 0.26 + Math.random() * 0.2, glut: 0.75, vd: 3 }, i % 3 ? WARM : WEISS, 0.75);
+        if (!r) t.neu({ x: gx, y: gy + 0.4, z: 0.55, form: Form.Weich, g0: 3.6, g1: 4.4, dauer: 0.07, glut: 1 }, FEUER, 0.4);
+        for (let i = 0; i < 9; i++) {
+          const a = Math.PI * (0.08 + 0.84 * (i / 8)), v = 3 + Math.random() * 6;
+          t.neu({ x: gx, y: gy + 0.2, z: 0.35, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (Math.random() - 0.5) * 2, form: Form.Staub, zug: 5, g0: 0.55, g1: 1.3, dauer: 0.2 + Math.random() * 0.15, glut: 0.75, vd: 3 }, FEUER, 0.35);
           if (i % 2) t.neu({ x: gx, y: gy + 0.3, z: -0.1, vx: Math.cos(a) * v * 0.6, vy: Math.sin(a) * v * 0.7, form: Form.Staub, zug: 3, schwer: -2.5, g0: 0.5, g1: 1.9, dauer: 0.75 + Math.random() * 0.4, vd: 1 }, RUSS, 0.6);
         }
+        t.feuer(gx, gy + 0.55, 1.2, FEUER, 0.95, 9);
+        t.glut(gx, gy + 0.4, 26, FEUER, 1.5);
+        if (!r) t.streifen(gx, gy + 0.5, 20, FEUER, 0.7, 0.22);
         this.splitter(gx, gy + 0.2, WEISS, 18, 9);
-        ring(gx, gy + 0.3, 5.2, 0.34, WARM); ring(gx, gy + 0.05, 6.5, 0.3, WARM, 0.5, 5);
+        ring(gx, gy + 0.3, 4.6, 0.26, FEUER, 0.4); ring(gx, gy + 0.05, 1.9, 0.3, FEUER, 0.5, 5);
         t.staub(gx, gy - 0.1, 12, 1.4);
-        return { x: gx, y: gy + 0.3, welle: 0.036, ruck: 0.2 };
+        return { x: gx, y: gy + 0.5, welle: 0.04, ruck: 0.24, licht: FEUER, hell: 2.2, dauer: 0.7 };
       }
       case 'gespiegelt':
         ring(e.x / 1000, e.y / 1000, 2.8, 0.24, STAHL);
         t.funken(e.x / 1000, e.y / 1000, 24, STAHL, 8);
-        return { x: e.x / 1000, y: e.y / 1000, welle: 0.014, ruck: 0.07 };
+        return { x: e.x / 1000, y: e.y / 1000, welle: 0.014, ruck: 0.07, licht: STAHL, hell: 0.8 };
       case 'panzer':
         ring(e.x / 1000, e.y / 1000, 2.4, 0.2, WARM);
         t.funken(e.x / 1000, e.y / 1000, 16, WARM, 6);

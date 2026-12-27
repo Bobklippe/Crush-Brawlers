@@ -12,6 +12,8 @@ import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { einstellungen, type Wahl } from './einstellungen';
 import { meldungen } from './netz/meldungen';
+import { Geschehen } from './klang/geschehen';
+import { ton } from './klang/ton';
 import { einsetzen } from './namen';
 import { konto } from './netz/konto';
 import { SERVER } from './netz/adresse';
@@ -50,6 +52,8 @@ const ohneTouch = (geraet: 'tastatur' | 'controller') => () => { touch.zeige(fal
 const tastatur = new Tastatur(ohneTouch('tastatur'));
 const controller = new Controller(ohneTouch('controller'));
 
+document.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('button, select, input[type=checkbox]')) ton.spiele('klick'); }, { capture: true });
+
 // Der Browser soll im Spiel nicht dazwischenfunken
 for (const n of ['contextmenu', 'selectstart', 'gesturestart', 'dblclick']) {
   document.addEventListener(n, (e) => { if (!(e.target instanceof HTMLElement && e.target.closest('.menue'))) e.preventDefault(); });
@@ -74,6 +78,8 @@ let gedaechtnis = neuesGedaechtnis();
 let helfer = SPIELERFARBEN.map(() => neuesGedaechtnis());
 let uebung = neueUebung();
 let zeitlupe = 0;
+/** Zuletzt angesagte Zahl vor dem Kampf. */
+let gezaehlt = 0;
 let ausgeteilt: number[] = [];
 let endeGezeigt = false;
 let jetzt: Zustand = neuesSpiel(DACHGARTEN, 20260101);
@@ -125,6 +131,22 @@ function entscheidend(e: Ereignis): boolean {
   return false;
 }
 
+const geschehen = new Geschehen();
+const wieFigur = (i: number): Wahl => (werte[i] === FIGUREN.onno ? 'onno' : 'tilda');
+/** Alles, was in den Regeln passiert, sieht und hört man. */
+function geschieht(liste: readonly Ereignis[], z: Zustand): void {
+  welt?.ereignisse(liste, z);
+  if (laeuft) geschehen.hoere(liste, z, wieFigur);
+}
+
+/** Musik passend zum Ort: ruhig auf dem Titel und beim Üben, treibend im Kampf, Stille für den Siegerruf. */
+function toene(dt: number, steht: boolean): void {
+  const kampf = laeuft && modus !== 'ueben';
+  ton.spieleMusik(!kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : 'kampf');
+  ton.daempfe(kampf && (steht || zeitlupe > 0));
+  if (laeuft && !steht) geschehen.begleite(jetzt, (i) => werte[i]!.rauswurfAb, wieFigur, kampf, dt * SPIELTEMPO / 100);
+}
+
 /** Treffer spürt man am Handy auch in der Hand, eigene Schmerzen stärker als ausgeteilte. */
 function ruettle(e: Ereignis): void {
   if (!mitFinger || einstellungen.ruhig || !touch.sichtbar || e.art !== 'treffer') return;
@@ -151,13 +173,13 @@ function onlineEingabe(): Eingabe {
 function zeigeSicheres(liste: readonly Ereignis[]): void {
   for (const x of liste) {
     if (x.art === 'treffer' || x.art === 'griffstoss') ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
-    if (x.art === 'hinaus') welt?.ereignisse([x], jetzt);
+    if (x.art === 'hinaus') geschieht([x], jetzt);
     if (x.art === 'vorbei') raum?.meldeEnde(jetzt.sieger);
-    if (x.art === 'vorbei') { welt?.ereignisse([x], jetzt); oberflaeche.rufe(text('vorbei'), true); }
+    if (x.art === 'vorbei') { geschieht([x], jetzt); oberflaeche.rufe(text('vorbei'), true); }
   }
 }
 function zeigeSofort(liste: readonly Ereignis[]): void {
-  welt?.ereignisse(liste, jetzt);
+  geschieht(liste, jetzt);
   for (const x of liste) {
     ruettle(x);
     if (x.art === 'kampf') oberflaeche.rufe(text('los'));
@@ -303,7 +325,7 @@ function rechne(e: readonly Eingabe[]): void {
   const ereignisse = rechneSchritt(jetzt, e, DACHGARTEN, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
   if (modus === 'computer' || (modus === 'ueben' && uebung.verhalten === 'kaempft')) beobachte(gedaechtnis, jetzt, ereignisse, 1);
-  welt?.ereignisse(ereignisse, jetzt);
+  geschieht(ereignisse, jetzt);
   for (const x of ereignisse) {
     ruettle(x);
     if (x.art === 'kampf') oberflaeche.rufe(text('los'));
@@ -335,10 +357,15 @@ function zeigeStand(): void {
   orte.forEach((o, i) => oberflaeche.marke(i, o));
   if (jetzt.phase === Phase.Bereit) {
     const n = Math.ceil((KAMPF.bereitDauer - jetzt.phaseZeit) / (KAMPF.bereitDauer / 3));
-    if (n >= 1 && n <= 3 && jetzt.phaseZeit > 0) oberflaeche.rufe(String(n));
+    if (n >= 1 && n <= 3 && jetzt.phaseZeit > 0) {
+      oberflaeche.rufe(String(n));
+      if (n !== gezaehlt) ton.spiele('zaehl', { hoehe: 1 + (3 - n) * 0.06 });
+      gezaehlt = n;
+    }
   }
   if (jetzt.phase === Phase.Vorbei && jetzt.phaseZeit > 80 && !endeGezeigt) {
     endeGezeigt = true;
+    ton.spiele('sieg');
     const s = jetzt.sieger;
     const sek = Math.round((jetzt.schritt - jetzt.phaseZeit - KAMPF.bereitDauer) / SCHRITTE_PRO_SEKUNDE / (SPIELTEMPO / 100));
     const dauer = [['dauer'], `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`] as const;
@@ -397,6 +424,7 @@ function bild(t: number): void {
   }
   welt.zeichne(dt, online ? verschoben(davor) : davor, online ? verschoben(jetzt) : jetzt, steht ? 1 : rest / SCHRITT, true, steht ? 0 : tempo);
   zeigeStand();
+  toene(dt, steht);
 }
 
 /** Kopie für die Anzeige, in der die Figuren noch zur berichtigten Stelle gleiten. */
@@ -428,6 +456,8 @@ function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[
   rest = zeitlupe = 0;
   ausgeteilt = [];
   endeGezeigt = false;
+  gezaehlt = 0;
+  geschehen.neu();
 }
 
 function starte(m: Modus = 'ueben'): void {
@@ -475,7 +505,7 @@ async function los(): Promise<void> {
       laeuft = true;
       oberflaeche.spielt('online', f, 0, { namen: f.map((_, i) => `Spieler ${i + 1}`), clans: f.map((_, i) => (i % 3 ? { kuerzel: ['ABC', '=★→', 'Zx9'][i % 3]!, farbe: i, schrift: i % 6 } : null)), farben: f.map((_, i) => i), leben: 5 });
       w.starte(n, f);
-    }, figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
+    }, ton: () => ton.info(), figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {
@@ -500,6 +530,7 @@ async function los(): Promise<void> {
     requestAnimationFrame((t) => { letzte = t; bild(t); });
   }
   oberflaeche.geladen();
+  void ton.lade();
   await vorspann.bisMenue();
   oberflaeche.bereit();
   await meldungen.pruefe().catch(() => undefined);

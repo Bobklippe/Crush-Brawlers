@@ -13,6 +13,9 @@ export interface Einstellungen {
   gespiegelt: boolean;
   /** Sichtbarkeit der Schadensbalken über den Figuren, 0 blendet sie aus. */
   balken: number;
+  /** Lautstärke von 0 bis 1. */
+  musikLaut: number;
+  geraeuschLaut: number;
   /** Zeigt oben links, wie flüssig das Spiel läuft. */
   bildrate: boolean;
   sprache: 'de' | 'en';
@@ -27,7 +30,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kombosImmer: false, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kombosImmer: false, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -45,6 +48,8 @@ function lade(): Einstellungen {
       e.gegner = STAERKEN.find((s) => s === r.gegner) ?? e.gegner;
       if (Array.isArray(r.figuren) && r.figuren.length === 2 && r.figuren.every((f) => WAHL.includes(f as Wahl))) e.figuren = [...r.figuren] as [Wahl, Wahl];
       if (typeof r.balken === 'number') e.balken = Math.min(1, Math.max(0, r.balken));
+      if (typeof r.musikLaut === 'number') e.musikLaut = Math.min(1, Math.max(0, r.musikLaut));
+      if (typeof r.geraeuschLaut === 'number') e.geraeuschLaut = Math.min(1, Math.max(0, r.geraeuschLaut));
       if (typeof r.knopfGroesse === 'number') e.knopfGroesse = Math.min(1.5, Math.max(0.9, r.knopfGroesse));
       if (typeof r.knopfDeckkraft === 'number') e.knopfDeckkraft = Math.min(1, Math.max(0.2, r.knopfDeckkraft));
     }

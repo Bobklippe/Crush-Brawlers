@@ -47,6 +47,14 @@ nur in den Einstellungen, Englisch ist voreingestellt.
   beurteilen, mindestens dreimal nachbessern und danach im laufenden Spiel prüfen.
 - Nur eigene Entwürfe, keine Figuren, Namen, Musik oder Arenen aus anderen Spielen.
 
+## Klang und Effekte
+
+- Geräusche und Musik entstehen aus Skripten in `klang/` (mit dem Python von Blender: `effekte.py`, `musik.py`) und landen in `public/klang/`.
+  Nur eigene Kompositionen, keine fremden Aufnahmen. `src/klang/marken.ts` schreibt das Skript selbst.
+- `src/klang/geschehen.ts` ordnet jedem Ereignis der Regeln einen Klang zu. Neue Figur, neuer Angriff: Klang mitdenken. Leichte Treffer
+  kurz und hell, schwere dumpf und lang, auch auf Handylautsprechern hörbar. Prüfen mit `node werkzeuge/klang.mjs`.
+- Große Effekte mit `node werkzeuge/knall.mjs` Bild für Bild ansehen. Feuer lodert hinter den Kämpfern, damit man sie immer erkennt.
+
 ## Anleitung im Spiel
 
 - Jede Figur bekommt in `src/anleitung.ts` alle Angriffe und Kombos, auf Deutsch und Englisch.

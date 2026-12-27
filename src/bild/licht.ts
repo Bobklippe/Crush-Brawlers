@@ -1,6 +1,6 @@
 import {
   Color, DepthTexture, LessEqualCompare, LinearFilter, Matrix4, MeshBasicMaterial, NearestFilter, OrthographicCamera,
-  Scene, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, DoubleSide, type Texture, type WebGLRenderer,
+  Scene, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, DoubleSide, type Texture, type WebGLRenderer,
 } from 'three';
 
 /** Richtung zur Sonne, wie sie die Figuren und Häuser beleuchtet. */
@@ -21,6 +21,9 @@ export const gemeinsam = {
   uDunstWarm: { value: new Color(1.02, 0.34, 0.13) },
   uDunstKalt: { value: new Color(0.060, 0.070, 0.225) },
   uBlitz: { value: 0 },
+  /** Licht von Treffern und Explosionen: Ort und Stärke, dazu die Farbe. */
+  uKnall: { value: [new Vector4(), new Vector4(), new Vector4()] },
+  uKnallfarbe: { value: [new Color(), new Color(), new Color()] },
   uPinsel: { value: null as Texture | null },
   uSchattenFest: { value: null as Texture | null },
   uSchattenFestM: { value: new Matrix4() },

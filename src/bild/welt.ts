@@ -23,6 +23,7 @@ const STUFEN: Stufe[] = ['niedrig', 'mittel', 'hoch'];
 
 /** Hält alles zusammen, was man sieht. Bekommt nur fertige Zustände aus den Regeln. */
 const PERFEKT = new Color(4.6, 3.4, 1.5);
+const WEISS = new Color(5, 4.6, 3.8);
 
 export class Welt {
   stufe: Stufe;
@@ -51,9 +52,10 @@ export class Welt {
   private abstand = 17;
   private dunkel = 0;
   private readonly mitte = new Vector3();
-  private readonly wellenOrt = new Vector3();
-  private wellenAlter = 9;
-  private wellenKraft = 0;
+  private readonly wellen = [0, 1, 2].map(() => ({ ort: new Vector3(), alter: 9, kraft: 0 }));
+  private readonly lichter = [0, 1, 2].map(() => ({ alter: 9, dauer: 1, kraft: 0 }));
+  private einschlagZeit = 0;
+  private readonly einschlagOrt = new Vector3();
   /** Nahaufnahme beim entscheidenden Treffer: Restzeit und Ort. */
   private nahZeit = 0;
   private readonly nahOrt = new Vector3();
@@ -112,7 +114,7 @@ export class Welt {
     this.arena = baueArena(arena.scene, g.schatten);
     this.szene.add(this.arena.gruppe);
     this.teilchen = new Teilchensystem(g.teilchen);
-    this.szene.add(this.teilchen.netz, treibgut(Math.round(g.teilchen * 0.42)));
+    this.szene.add(this.teilchen.netz, treibgut(g.treibgut));
     this.vorlagen = { tilda, onno };
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
@@ -207,9 +209,19 @@ export class Welt {
   private druckwelle(x: number, y: number, kraft: number): void {
     druck.stoss(x, y, 16 + kraft * 750, 2.6 + kraft * 70);     // Haare, Stoff und Ketten fliegen immer mit
     if (einstellungen.ruhig) return;
-    this.wellenOrt.set(x, y, 0);
-    this.wellenAlter = 0;
-    this.wellenKraft = kraft;
+    // Die älteste macht Platz
+    const w = this.wellen.reduce((a, b) => (b.alter > a.alter ? b : a));
+    w.ort.set(x, y, 0);
+    w.alter = 0;
+    w.kraft = kraft;
+  }
+
+  /** Lichtblitz, der die Umgebung wirklich beleuchtet. */
+  private leuchte(x: number, y: number, farbe: Color, kraft: number, dauer: number): void {
+    const i = this.lichter.reduce((b, l, j) => (l.alter / l.dauer > this.lichter[b]!.alter / this.lichter[b]!.dauer ? j : b), 0), l = this.lichter[i]!;
+    l.alter = 0; l.dauer = dauer; l.kraft = kraft * (einstellungen.ruhig ? 0.3 : 1);
+    gemeinsam.uKnall.value[i]!.set(x, y, 0.9, l.kraft);
+    gemeinsam.uKnallfarbe.value[i]!.copy(farbe);
   }
 
   ereignisse(liste: readonly Ereignis[], z: Zustand): void {
@@ -223,6 +235,7 @@ export class Welt {
       const s = this.spezial.ereignis(e, k, f.farbe);
       if (s) {
         if (s.welle > 0) this.druckwelle(s.x, s.y, s.welle);
+        if (s.licht) this.leuchte(s.x, s.y, s.licht, s.hell ?? 2, s.dauer ?? 0.35);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : s.ruck);
       }
       if (e.art === 'treffer') {
@@ -230,7 +243,27 @@ export class Welt {
         this.teilchen.einschlag(x, y, kraft, e.stossX, e.stossY, this.figuren[e.von]?.farbe ?? f.farbe, einstellungen.ruhig);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.03 + kraft * 0.30);
         // Der Treffer mit vollem Balken: Die Welt wird kurz dunkel, noch bevor die Figur hinausfliegt
-        if (e.raus) this.dunkel = einstellungen.ruhig ? 0.25 : 0.8;
+        if (e.raus) {
+          this.dunkel = einstellungen.ruhig ? 0.25 : 0.8;
+          if (!einstellungen.ruhig) {
+            this.einschlagZeit = 0.11;
+            this.einschlagOrt.set(x, y, 0);
+            const c = this.figuren[e.von]?.farbe ?? f.farbe, m = Math.max(c.r, c.g, c.b, 0.01);
+            this.nach.einschlagFarbe.setRGB(c.r / m, c.g / m, c.b / m).multiplyScalar(1.1);
+            this.nach.einschlag.w = Math.random();
+          }
+        }
+        const von = this.figuren[e.von]?.farbe ?? f.farbe;
+        this.leuchte(x, y, von, 0.5 + kraft * 2.4, 0.16 + kraft * 0.3);
+        if (kraft > 0.5 || e.raus) {
+          const g = e.raus ? 1 : kraft;
+          this.teilchen.feuer(x, y, 0.42 + g * 0.5, von, 0.34 + g * 0.2, 5);
+          this.teilchen.glut(x, y, Math.round(8 + g * 14), von, 1.2);
+          if (!einstellungen.ruhig) {
+            this.teilchen.streifen(x, y, 6 + g * 12, von, 0.8, 0.22);
+            this.teilchen.streifen(x, y, 3 + g * 6, WEISS, 0.9, 0.16);
+          }
+        }
         if (kraft > 0.36) this.druckwelle(x, y, 0.012 + kraft * 0.03);
         else druck.stoss(x, y, 7 + kraft * 26, 1.9);
         if (kraft > 0.5) this.arena.aufscheuchen(x, y);
@@ -239,11 +272,14 @@ export class Welt {
         const x = e.x / 1000, y = e.y / 1000, r = einstellungen.ruhig;
         this.teilchen.einschlag(x, y, e.perfekt ? 0.42 : 0.10 + e.schaden * 0.012, (k.x - (z.kaempfer[e.von]?.x ?? 0)) * -1, 260, e.perfekt ? PERFEKT : f.farbe, r);
         this.ruck = Math.max(this.ruck, r ? 0 : 0.03 + e.schaden * 0.004);
-        if (e.perfekt) this.druckwelle(x, y, 0.02);
+        if (e.perfekt) { this.druckwelle(x, y, 0.02); if (!r) this.teilchen.streifen(x, y, 9, PERFEKT, 0.9, 0.24); }
+        this.leuchte(x, y, e.perfekt ? PERFEKT : f.farbe, e.perfekt ? 2.5 : 0.7, 0.25);
       }
       if (e.art === 'schildbruch') {
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.28);
         this.druckwelle(k.x / 1000, k.y / 1000 + 0.95, 0.03);
+        this.leuchte(k.x / 1000, k.y / 1000 + 0.95, f.farbe, 3, 0.45);
+        this.teilchen.glut(k.x / 1000, k.y / 1000 + 0.95, 14, f.farbe, 1.3);
       }
       if (e.art === 'griffstoss') {
         this.figuren[e.von]?.stosse();
@@ -262,6 +298,10 @@ export class Welt {
         this.teilchen.rauswurf(x, y, -x / l, (2 - y) / l, f.farbe, einstellungen.ruhig);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.34);
         this.druckwelle(x, y, 0.045);
+        this.leuchte(MathUtils.clamp(x, -9, 9), MathUtils.clamp(y, 0.5, 7), f.farbe, 9, 0.9);
+        const rx = -x / l, ry = (2 - y) / l;
+        this.teilchen.feuer(x + rx * 1.5, y + ry * 1.5, 1.7, f.farbe, 0.8, 8);
+        this.teilchen.glut(x + rx * 2, y + ry * 2, 34, f.farbe, 2.6);
       }
     }
   }
@@ -282,12 +322,23 @@ export class Welt {
     this.spezial.schritt(t, this.zeit, neu, a, this.figuren);
     this.teilchen.schritt(t);
     this.fuehreKamera(echt, neu);
-    this.wellenAlter += t;
-    const w = this.wellenAlter / 0.42;
-    if (w < 1) {
-      const p = this.t.copy(this.wellenOrt).project(this.kamera);
-      this.nach.welle.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, 0.05 + w * 0.42, this.wellenKraft * (1 - w) ** 1.5);
-    } else this.nach.welle.w = 0;
+    this.wellen.forEach((o, i) => {
+      o.alter += t;
+      const w = o.alter / 0.42, ziel = this.nach.wellen[i]!;
+      if (w >= 1) { ziel.w = 0; return; }
+      const p = this.t.copy(o.ort).project(this.kamera);
+      ziel.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, 0.05 + w * 0.42, o.kraft * (1 - w) ** 1.5);
+    });
+    this.lichter.forEach((l, i) => {
+      l.alter += t;
+      gemeinsam.uKnall.value[i]!.w = l.alter < l.dauer ? l.kraft * (1 - l.alter / l.dauer) ** 2 : 0;
+    });
+    // Läuft in echter Zeit, sonst stünde das Bild in der Zeitlupe
+    if (this.einschlagZeit > 0) {
+      this.einschlagZeit -= echt;
+      const p = this.t.copy(this.einschlagOrt).project(this.kamera);
+      this.nach.einschlag.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, this.einschlagZeit > 0 ? Math.min(1, this.einschlagZeit / 0.045) : 0, this.nach.einschlag.w);
+    } else this.nach.einschlag.z = 0;
     this.dunkel *= Math.exp(-t * 5);
 
     this.szene.updateMatrixWorld();

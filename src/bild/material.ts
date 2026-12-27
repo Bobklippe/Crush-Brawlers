@@ -60,6 +60,9 @@ varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; v
 uniform float uZeit, uBlitz; uniform vec3 uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
 uniform sampler2D uPinsel;
 uniform float uTreffer;
+#ifndef ART_STADT
+uniform vec4 uKnall[3]; uniform vec3 uKnallfarbe[3];
+#endif
 #ifdef ART_FIGUR
 uniform vec3 uKante;
 #endif
@@ -154,6 +157,19 @@ void main() {
     vec3 gh = vWelt - vec3(-4.2, 1.0, -2.3);
     c += basis * vec3(1.9, 0.78, 0.20) * exp(-dot(gh, gh) * 0.22) * (0.4 + 0.6 * ao);
     c += basis * vec3(0.55, 0.24, 0.07) * smoothstep(2.5, 6.0, vWelt.y) * smoothstep(4.0, 0.0, abs(vWelt.z + 1.4)) * ao;
+  #endif
+
+  #ifndef ART_STADT
+    // Treffer und Explosionen beleuchten für einen Augenblick alles ringsum
+    for (int i = 0; i < 3; i++) if (uKnall[i].w > 0.0) {
+      vec3 hin = uKnall[i].xyz - vWelt; float weg2 = dot(hin, hin);
+      #if defined(ART_LAUB) || defined(ART_STOFF)
+        float trifft = 0.65;
+      #else
+        float trifft = 0.25 + 0.75 * max(0.0, dot(N, hin / sqrt(weg2 + 0.01)));
+      #endif
+      c += (basis + 0.03) * uKnallfarbe[i] * (uKnall[i].w * trifft / (1.0 + weg2 * 0.55)) * mix(0.4, 1.0, ao);
+    }
   #endif
 
   // Heller Rand gegen den Hintergrund

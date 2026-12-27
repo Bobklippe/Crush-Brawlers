@@ -7,6 +7,7 @@ import bildOnno2 from './bild/bildnis-onno2.webp';
 import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
 import { ClanFenster } from './clan';
 import { einsetzen, schreibeName, type Kuerzel } from './namen';
+import { ton } from './klang/ton';
 import { freunde } from './netz/freunde';
 import { Rangliste } from './rangliste';
 import { SPIELERFARBEN } from './farben';
@@ -598,14 +599,17 @@ export class Oberflaeche {
       h.addEventListener('change', () => { aendere({ [k]: h.checked }); if (k === 'gespiegelt') this.probe(h); });
       zeile(s, h);
     };
-    haken('ruhig', 'ruhig');
-    const regler = (s: TextSchluessel, k: 'knopfGroesse' | 'knopfDeckkraft' | 'balken', min: number, max: number) => {
+    const regler = (s: TextSchluessel, k: 'knopfGroesse' | 'knopfDeckkraft' | 'balken' | 'musikLaut' | 'geraeuschLaut', min: number, max: number) => {
       const r = el('input');
       Object.assign(r, { type: 'range', min: String(min), max: String(max), step: '0.05' });
       r.value = String(einstellungen[k]);
-      r.addEventListener('input', () => { aendere({ [k]: Number(r.value) }); if (k !== 'balken') this.probe(r); });
+      r.addEventListener('input', () => { aendere({ [k]: Number(r.value) }); if (k.startsWith('knopf')) this.probe(r); });
+      if (k === 'geraeuschLaut') r.addEventListener('change', () => ton.spiele('mittel0'));
       zeile(s, r);
     };
+    regler('musikLaut', 'musikLaut', 0, 1);
+    regler('geraeuschLaut', 'geraeuschLaut', 0, 1);
+    haken('ruhig', 'ruhig');
     regler('balken', 'balken', 0, 1);
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);

@@ -1,0 +1,26 @@
+// Prüft im echten Browser, ob Ton startet, Musik wechselt und im Kampf Klänge kommen. Aufruf: node werkzeuge/klang.mjs [adresse]
+import { starteBrowser } from './browser.mjs';
+const [adresse = 'http://localhost:5173/'] = process.argv.slice(2);
+const br = await starteBrowser(true); let fehler = 0;
+const pruefe = (n, ok, m = '') => { console.log(ok ? 'ok    ' : 'FEHLER', n, ok ? '' : JSON.stringify(m)); if (!ok) fehler++; };
+const s = await (await br.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+s.on('pageerror', (e) => pruefe('Kein Absturz', false, e.message)); s.on('console', (m) => { if (m.text().includes('Ton nicht')) pruefe('Ton lädt', false, m.text()); });
+// Misst mit, was wirklich aus dem Lautsprecher käme, und zählt jedes Geräusch
+await s.addInitScript(() => {
+  const echt = AudioNode.prototype.connect; window.__n = {}; window.__max = 0;
+  AudioNode.prototype.connect = function (z, ...r) { if (z instanceof AudioDestinationNode && !window.__a) { window.__a = z.context.createAnalyser(); window.__a.fftSize = 2048; echt.call(this, window.__a); const d = new Float32Array(2048); setInterval(() => { window.__a.getFloatTimeDomainData(d); window.__pegel = Math.max(...d.map(Math.abs)); window.__max = Math.max(window.__max, window.__pegel); }, 40); } return echt.call(this, z, ...r); };
+  const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const k = this.loop ? 'schleife' : a[1].toFixed(2); window.__n[k] = (window.__n[k] ?? 0) + 1; return st.apply(this, a); };
+});
+const ton = () => s.evaluate(() => window.ton()), warte = (f, t = 15000) => s.waitForFunction(f, null, { timeout: t }).then(() => true, () => false);
+await s.goto(`${adresse}?beobachten`); await s.waitForSelector('.titel.bereit', { timeout: 60000 });
+pruefe('Alle vier Dateien geladen', await warte(() => window.ton().stuecke.length === 3), await ton());
+console.log('       Versatz durch MP3:', (await ton()).versatz, 's');
+await s.mouse.click(900, 200); pruefe('Nach dem ersten Klick läuft die Titelmusik', await warte(() => window.ton().musik === 'titel' && window.__pegel > 0.01), await ton());
+await s.evaluate(() => { window.__n = {}; window.gruppe(2); });
+pruefe('Kampfmusik mit zweiter Spur', await warte(() => window.ton().musik === 'kampf' && window.__n.schleife === 2), await ton());
+await s.waitForTimeout(3500);
+for (let i = 0; i < 26; i++) { await s.keyboard.press(['KeyJ', 'KeyK', 'Space', 'KeyJ'][i % 4]); await s.waitForTimeout(260); if (i % 6 === 0) { await s.keyboard.down('KeyD'); await s.waitForTimeout(350); await s.keyboard.up('KeyD'); } }
+const n = await s.evaluate(() => Object.keys(window.__n).length); pruefe('Viele verschiedene Klänge im Kampf', n > 12, n); console.log('       Verschiedene Klänge:', n, 'lauteste Spitze:', (await s.evaluate(() => window.__max)).toFixed(2));
+pruefe('Nichts übersteuert', await s.evaluate(() => window.__max) < 1.0, await s.evaluate(() => window.__max));
+pruefe('Keine Stimme bleibt hängen', await s.evaluate(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await new Promise((r) => setTimeout(r, 3500)); return window.ton().stimmen; }) < 8, await ton());
+await br.close(); process.exit(fehler ? 1 : 0);

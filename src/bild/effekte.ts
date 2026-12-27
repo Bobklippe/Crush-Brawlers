@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { gemeinsam } from './licht';
 
-export const Form = { Weich: 0, Blatt: 1, Funke: 2, Staub: 3, Ring: 4, Saeule: 5 } as const;
+export const Form = { Weich: 0, Blatt: 1, Funke: 2, Staub: 3, Ring: 4, Saeule: 5, Feuer: 6 } as const;
 
 interface Teilchen {
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
@@ -38,7 +38,7 @@ export class Teilchensystem {
       ...mischung,
       uniforms: { uPinsel: gemeinsam.uPinsel },
       vertexShader: /* glsl */ `attribute vec4 aOrt, aFarbe, aArt; varying vec2 vU; varying vec4 vF; varying vec4 vA;
-        void main(){ vU=uv*2.-1.; vF=aFarbe; vA=aArt; float c=cos(aArt.y), s=sin(aArt.y); vec2 p=position.xy*vec2(aArt.z,1.); p=mat2(c,s,-s,c)*p;
+        void main(){ vU=uv*2.-1.; vF=aFarbe; vA=aArt; float c=cos(aArt.y), s=sin(aArt.y); vec2 p=position.xy*vec2(aArt.x>5.5?1.:aArt.z,1.); p=mat2(c,s,-s,c)*p;
           vec4 v=viewMatrix*vec4(aOrt.xyz,1.); v.xy+=p*aOrt.w; gl_Position=projectionMatrix*v; }`,
       fragmentShader: /* glsl */ `varying vec2 vU; varying vec4 vF; varying vec4 vA; uniform sampler2D uPinsel;
         void main(){ float f=vA.x, d=length(vU), a=0.; vec3 c=vF.rgb; float n=texture2D(uPinsel,vU*.22+vA.y*.13).r;
@@ -47,6 +47,11 @@ export class Teilchensystem {
           else if(f<2.5) a=pow(max(1.-abs(vU.x),0.),.7)*pow(max(1.-abs(vU.y),0.),2.);
           else if(f<3.5){ float r=d+(n-.5)*1.5; a=smoothstep(.92,.35,r); c*=.7+.6*smoothstep(.7,-.8,vU.y*.8+vU.x*.5+(n-.5)); }
           else if(f<4.5) a=smoothstep(.13,.0,abs(d-.84))*(.5+n);
+          else if(f>5.5){ // Feuer: Rauschen frisst sich mit dem Alter (vA.z) durch den Ball, die Farbe kühlt von Weiß zu Rauch ab
+            float al=vA.z; vec2 w=vU*.30+vA.y*.17; float m=texture2D(uPinsel,w+vec2(0.,-al*.22)).r, k=texture2D(uPinsel,w*2.3+vec2(al*.12,-al*.4)).r;
+            float dicht=1.-d*(.82+.25*al)+(m-.5)*1.7+(k-.5)*.9-al*al*1.05; a=smoothstep(.0,.22,dicht)*smoothstep(1.,.78,d);
+            float heiss=clamp(dicht*1.05+.36-al*.95,0.,1.); vec3 rauch=vec3(.15,.09,.17)*(.6+1.1*k); vec3 ton=vF.rgb/max(vF.r,max(vF.g,vF.b));
+            c=mix(rauch,ton*ton*vec3(.85,.62,.62),smoothstep(.06,.26,heiss)); c=mix(c,ton*(1.05+m*.8),smoothstep(.26,.58,heiss)); c=mix(c,ton*1.3+vec3(1.5,1.35,1.1),smoothstep(.70,1.,heiss)*(1.-al)); a*=mix(.62,1.,smoothstep(.0,.3,heiss)); }
           else a=pow(max(1.-abs(vU.x),0.),2.)*smoothstep(-1.,-.8,vU.y)*smoothstep(1.,.1,vU.y);
           a*=vF.a; if(a<.004) discard; gl_FragColor=vec4(c*a,a*(1.-vA.w)); }`,
     }));
@@ -77,9 +82,9 @@ export class Teilchensystem {
       const u = t.alter / t.dauer;
       const gr = t.g0 + (t.g1 - t.g0) * (1 - (1 - u) ** 2.2);
       this.ort.setXYZW(n, t.x, t.y, t.z, gr);
-      const aus = t.form === Form.Staub ? (1 - u) ** 1.3 * Math.min(1, u * 14) : 1 - u * u;
+      const aus = t.form === Form.Feuer ? Math.min(1, (1 - u) * 3) : t.form === Form.Staub ? (1 - u) ** 1.3 * Math.min(1, u * 14) : 1 - u * u;
       this.farbe.setXYZW(n, t.r, t.g, t.b, t.a * aus);
-      this.art.setXYZW(n, t.form, t.form === Form.Funke ? Math.atan2(t.vy, t.vx) : t.dreh, t.streck, t.glut);
+      this.art.setXYZW(n, t.form, t.form === Form.Funke ? Math.atan2(t.vy, t.vx) : t.dreh, t.form === Form.Feuer ? u : t.streck, t.glut);
       n++;
     }
     this.geo.instanceCount = n;
@@ -121,6 +126,29 @@ export class Teilchensystem {
     }
     this.neu({ x, y, z: 0.4, form: Form.Ring, g0: 0.3, g1: 1.4 + kraft * 3.4, dreh: 0, dauer: 0.2 + kraft * 0.12, glut: 0.9 }, farbe, 0.8);
     if (kraft > 0.45) for (let i = 0; i < 7; i++) this.neu({ x, y, z: -0.3, vx: (rx / l) * -2 + (Math.random() - 0.5) * 5, vy: (Math.random() - 0.3) * 4, form: Form.Staub, zug: 4, g0: 0.4, g1: 1.5, dauer: 0.5 }, new Color(1, 0.6, 0.42), 0.5);
+  }
+
+  /** Feuerball aus einem großen Kern und kleineren Ballen, die nach außen und oben quellen. `g` ist etwa der Radius in Metern. */
+  feuer(x: number, y: number, g: number, farbe: Color, dauer = 0.6, ballen = 6): void {
+    // Der Kern lodert hinter den Kämpfern, so bleiben sie davor als Umriss zu erkennen
+    this.neu({ x, y, z: -0.75, vy: g * 0.7, form: Form.Feuer, zug: 3, g0: g * 1.2, g1: g * 2.8, dauer, vd: 0.4 }, farbe, 1);
+    for (let i = 0; i < ballen; i++) {
+      const a = (i / ballen) * 6.283 + Math.random() * 0.8, v = g * (2.2 + Math.random() * 2.6);
+      this.neu({ x: x + Math.cos(a) * g * 0.3, y: y + Math.sin(a) * g * 0.3, z: -0.55 - Math.random() * 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v + g * 1.1, form: Form.Feuer, zug: 4, schwer: -1.6, g0: g * 0.6, g1: g * (1.3 + Math.random() * 0.7), dauer: dauer * (0.65 + Math.random() * 0.5), vd: Math.random() - 0.5 }, farbe, 1);
+    }
+  }
+
+  /** Glut, die noch eine Weile mit dem Wind davonzieht. */
+  glut(x: number, y: number, menge: number, farbe: Color, wucht = 1): void {
+    for (let i = 0; i < menge; i++) {
+      const a = Math.random() * 6.283, v = (1 + Math.random() * 4) * wucht;
+      this.neu({ x, y, z: (Math.random() - 0.3) * 1.4, vx: Math.cos(a) * v + 0.8, vy: Math.sin(a) * v + 1.6, vz: (Math.random() - 0.5) * 1.5, form: Form.Weich, zug: 1.5, schwer: -0.5 - Math.random() * 0.9, g0: 0.13 + Math.random() * 0.1, g1: 0.05, dauer: 0.8 + Math.random() * 1.1, glut: 1 }, farbe, 1);
+    }
+  }
+
+  /** Lichtstreifen quer durchs Bild, wie in einer Kameralinse. */
+  streifen(x: number, y: number, lang: number, farbe: Color, a = 1, dauer = 0.2, dreh = Math.PI / 2): void {
+    this.neu({ x, y, z: 0.6, form: Form.Funke, vx: Math.sin(dreh) * 0.001, vy: Math.cos(dreh) * 0.001, zug: 0, streck: lang / 0.42, g0: 0.42, g1: 0.10, dauer, glut: 1 }, farbe, a);
   }
 
   /** Lichtsäule vom Bildrand herein, wenn jemand hinausfliegt. */

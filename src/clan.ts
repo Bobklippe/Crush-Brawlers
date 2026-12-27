@@ -1,4 +1,5 @@
 import { Chat } from './chat';
+import { ton } from './klang/ton';
 import { CLANFARBEN, CLANSCHRIFTEN, einsetzen, kuerzel, schreibeName, type Kuerzel } from './namen';
 import { Ablehnung, konto, type ClanStand, type ClanTat } from './netz/konto';
 import { freunde } from './netz/freunde';
@@ -36,7 +37,7 @@ export class ClanFenster {
     freunde.beiClanChat = (z) => {
       if (!z) return this.chat.zuSchnell();
       const ich = z.name === konto.profil?.name;
-      this.chat.dazu([{ ...z, ich }]);
+      if (this.chat.dazu([{ ...z, ich }])) ton.spiele('meldung', { laut: 0.6 });
       if (!this.fenster.open && !ich) freunde.ungelesen(freunde.clanUngelesen + 1);
     };
   }
