@@ -5,7 +5,7 @@ import {
 import { DACHGARTEN } from '../regeln/arena';
 import { Schlag } from '../regeln/angriffe';
 import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer } from '../regeln/spiel';
-import { SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, type FigurWerte } from '../regeln/werte';
+import { SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, SUPER, type FigurWerte } from '../regeln/werte';
 import { einstellungen } from '../einstellungen';
 import { Ausdruck, MIENE, type Miene, type MundOrt } from './ausdruck';
 import { Form, type Teilchensystem } from './effekte';
@@ -20,7 +20,7 @@ const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fa
   'leicht', 'nach', 'seite', 'hoch', 'tief', 'lauf', 'lneutral', 'lvorn', 'lhinten', 'lhoch', 'ltief', 'wseite', 'whoch', 'wtief',
   'getroffen', 'taumeln', 'liegen', 'sieg',
   'schild', 'rolle', 'ausweichen', 'luftweichen', 'greifen', 'halten', 'stossen', 'gehalten', 'benommen', 'wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief',
-  'sstand', 'sseite', 'shoch', 'stief'] as const;
+  'sstand', 'sseite', 'shoch', 'stief', 'super'] as const;
 type Name = (typeof NAMEN)[number];
 
 type Waffe = 'hammer' | 'faust' | 'fuss';
@@ -40,7 +40,7 @@ const ONNOS_SCHLAEGE: readonly Schlagbild[] = [
 /** Was eine Figur im Bild ausmacht. Jede neue Figur bekommt hier einen Eintrag und einen in `WEICH`. */
 interface Aussehen {
   schlaege: readonly Schlagbild[];
-  /** Im Stand, zur Seite, nach oben, nach unten. */
+  /** Im Stand, zur Seite, nach oben, nach unten, Super. */
   spezial: readonly Schlagbild[];
   /** In diesem Einzelbild ist bei Wuchtschlägen fertig ausgeholt (siehe Bewegungsskripte). */
   ausgeholt: number;
@@ -58,12 +58,12 @@ interface Aussehen {
 }
 export const AUSSEHEN: Record<FigurName, Aussehen> = {
   tilda: {
-    schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null]], ausgeholt: 7,
+    schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null], ['super', null]], ausgeholt: 7,
     waffe: { hammer: ['hammer', 0.68, 'hammer', 0.20], faust: ['handR', 0.16, 'unterarmR', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
     rennt: 3.7, geht: 1.75, breite: 0.86, kopf: 1.1, mund: { y: 1.503, z: 0.170, neigt: 0.45, breit: 0.031, hoch: 0.036 },
   },
   onno: {
-    schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null]], ausgeholt: 10,
+    schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null], ['super', null]], ausgeholt: 10,
     waffe: { hammer: ['kette6', 0.32, 'kette2', 0], faust: ['handL', 0.18, 'unterarmL', 0.02], fuss: ['fussR', 0.19, 'unterschenkelR', 0.04] },
     rennt: 3.4, geht: 1.6, breite: 1.06, kopf: 1.3, mund: { y: 1.588, z: 0.226, neigt: 0.1, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
     kette: { glieder: [1, 2, 3, 4, 5, 6].map((i) => `kette${i}`), ende: 0.36, dick: 0.13, koerper: [['oberschenkelL', 0.15], ['oberschenkelR', 0.15], ['bauch', 0.24], ['brust', 0.25], ['kopf', 0.22]] },
@@ -97,10 +97,11 @@ export class FigurBild {
   private schrittWeg = 0;
   private letztX = 0;
   private spur = 0;
+  private auraZeit = 0;
   private readonly bogen: Klingenbogen;
   private readonly waffe: Record<Waffe, { aussen: [Bone, number]; innen: [Bone, number] }>;
   readonly aussehen: Aussehen;
-  private readonly werte: FigurWerte;
+  readonly werte: FigurWerte;
   private readonly knochen = new Map<string, Bone>();
   private readonly lampe: [Bone, number] | null;
   private readonly kette: Kette | null;
@@ -264,12 +265,19 @@ export class FigurBild {
           this.stauchV = 3;
         }
         break;
+      case 'superbereit':
+        t.ring(new Vector3(x, y + 0.95, 0.3), this.farbe, 4.2, 0.4);
+        t.ring(new Vector3(x, y + 0.05, 0.3), GOLD, 4.4, 0.45, 5);
+        t.funken(x, y + 1, 20, GOLD, 6);
+        this.blitz = 0.6;
+        break;
       case 'treffer':
         this.salto = 9;
         this.lande = 9;
         this.taumel = 0;
         this.ausdruck.treffer(e.stossX, e.stossY, Math.min(1, e.wucht / 560), k.blick);
-        this.blitz = 1;
+        // Bei vielen schnellen Treffern hintereinander bliebe sie sonst nur noch weiß
+        this.blitz = e.angriff === Schlag.Super && e.wucht < 200 ? 0.35 : 1;
         this.stauchV = -3.5;
         this.blase.weg();
         break;
@@ -321,7 +329,7 @@ export class FigurBild {
     this.jubel = Math.max(0, this.jubel - dt);
     let m: Miene | null = null;
     if (L === Lage.Getroffen) m = k.starre > 0 || k.zeit < 12 ? MIENE.schmerz : k.taumelt ? MIENE.schreck : MIENE.schmerz;
-    else if (L === Lage.Angriff) m = k.laedt > 0 ? MIENE.anstrengung : k.zeit <= ende + 4 ? (k.angriff >= Schlag.WuchtSeite && k.angriff <= Schlag.WuchtTief ? MIENE.schrei : MIENE.anstrengung) : null;
+    else if (L === Lage.Angriff) m = k.laedt > 0 ? MIENE.anstrengung : k.zeit <= ende + 4 ? ((k.angriff >= Schlag.WuchtSeite && k.angriff <= Schlag.WuchtTief) || k.angriff === Schlag.Super ? MIENE.schrei : MIENE.anstrengung) : null;
     else if (L === Lage.Gehalten) m = MIENE.schreck;
     else if (L === Lage.Liegen) m = MIENE.schmerz;
     else if (L === Lage.Sieg || this.jubel > 0) m = MIENE.freude;
@@ -502,7 +510,7 @@ export class FigurBild {
     const schwingt = s && waffe && werte && neu.laedt === 0 && z >= werte.anlauf - 2 && z <= werte.anlauf + werte.aktiv + 2;
     const altern = neu.starre > 0 ? 0 : dt;
     // Kurz vor dem Treffer strafft sich die Kette, danach schwingt sie frei aus
-    const spannt = waffe === 'hammer' || (neu.lage === Lage.Angriff && neu.angriff === Schlag.SpezialStand);
+    const spannt = waffe === 'hammer' || (neu.lage === Lage.Angriff && (neu.angriff === Schlag.SpezialStand || neu.angriff === Schlag.Super));
     this.straff = spannt && werte && neu.laedt === 0 && z >= werte.anlauf - 4 && z <= werte.anlauf + werte.aktiv + 1 ? 1 : Math.max(0, this.straff - dt * 9);
     // Tempoänderung im freien Flug, in m/s²: zieht beim Steigen auch an allem Weichen. Beim Fallen lässt der Zug nach, dann bläst der Fahrtwind es hoch
     const takt = SCHRITTE_PRO_SEKUNDE * (SPIELTEMPO / 100);
@@ -561,6 +569,18 @@ export class FigurBild {
       }
     }
 
+    // Volle Superleiste: Funken steigen in ihrer Farbe auf, zwei Lichter umkreisen sie
+    const bereit = neu.super >= SUPER.voll && neu.leben > 0 && neu.lage !== Lage.Erscheinen;
+    if (bereit && dt > 0) {
+      this.auraZeit -= dt;
+      if (this.auraZeit <= 0) {
+        this.auraZeit = 0.045;
+        const w0 = zeit * 4.4, s = Math.random() * 2 - 1;
+        this.teilchen.neu({ x: x + s * 0.55, y: y + 0.05, z: Math.random() * 0.6 - 0.3, vx: -s * 0.4, vy: 2.4 + Math.random() * 2.2, form: Form.Funke, streck: 7, zug: 0.5, g0: 0.09, g1: 0.02, dauer: 0.55, glut: 1 }, this.farbe, 0.85);
+        for (const v of [0, Math.PI]) this.teilchen.neu({ x: x + Math.cos(w0 + v) * 0.62, y: y + 0.9 + Math.sin(w0 * 0.7 + v) * 0.55, z: Math.sin(w0 + v) * 0.6, form: Form.Weich, g0: 0.24, g1: 0.05, dauer: 0.32, glut: 1 }, GOLD, 0.8);
+      }
+    }
+
     // Sterne kreisen um den Kopf, solange sie benommen ist
     if (neu.lage === Lage.Benommen) {
       this.spur -= dt;
@@ -603,7 +623,7 @@ export class FigurBild {
     const schutz = neu.schutz > 0 && neu.lage !== Lage.Haengen ? 0.035 + 0.035 * Math.sin(zeit * 26) : 0;
     const weicht = neu.lage >= Lage.Ausweichen && neu.lage <= Lage.LuftAusweichen && unverwundbar(neu) ? 0.028 : 0;
     const glut = neu.laedt > 0 ? (0.012 + neu.ladung * 0.0009) * (1 + Math.sin(zeit * 50)) : 0;
-    this.material.uniforms.uTreffer!.value = Math.max(zeitE * 0.9, this.blitz * (einstellungen.ruhig ? 0.15 : 0.42), schutz, glut, weicht);
+    this.material.uniforms.uTreffer!.value = Math.max(zeitE * 0.9, this.blitz * (einstellungen.ruhig ? 0.15 : 0.42), schutz, glut, weicht, bereit ? 0.012 + 0.012 * Math.sin(zeit * 7) : 0);
 
     // Kontaktschatten auf der nächsten Fläche darunter
     let boden = -999;

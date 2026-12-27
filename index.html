@@ -14,10 +14,10 @@
     <link rel="apple-touch-icon" href="./symbol-180.png" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d1233'/%3E%3Cpath d='M4 19L16 7l12 12h-4v7H8v-7z' fill='%23ffc861'/%3E%3Cpath d='M13 26v-6h6v6z' fill='%23e3202b'/%3E%3C/svg%3E" />
     <title>Crush Brawlers</title>
-    <style>#vorspann { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0d081a; } #vorspann img { opacity: 0; }</style>
+    <style>#vorspann { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #000; }</style>
   </head>
   <body>
-    <div id="vorspann"><img src="./hensokai-studio.webp" width="904" height="332" alt="HenSoKai Studio" fetchpriority="high" /></div>
+    <div id="vorspann"><video src="./src/vorspann.mp4" preload="auto" playsinline disablepictureinpicture aria-label="HenSoKai Studio"></video></div>
     <main id="spiel"><canvas id="bild"></canvas></main>
     <script type="module" src="/src/main.ts"></script>
   </body>

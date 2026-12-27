@@ -3,7 +3,7 @@ import type { Arena } from './arena';
 import { denke } from './computer';
 import type { Gedaechtnis } from './lernen';
 import { KEINE_EINGABE, Lage, Taste, type Eingabe, type Ereignis, type Zustand } from './spiel';
-import { KAMPF, type FigurWerte } from './werte';
+import { KAMPF, SUPER, type FigurWerte } from './werte';
 
 export const VERHALTEN = ['steht', 'lenkt', 'schildet', 'springt', 'kaempft'] as const;
 export type Verhalten = (typeof VERHALTEN)[number];
@@ -57,7 +57,8 @@ export function werteAus(u: Uebung, davor: Zustand, z: Zustand, ereignisse: read
     u.summe = wehrlos ? u.summe + e.schaden : e.schaden;
     u.ruhe = 0;
   }
-  for (const x of z.kaempfer) x.leben = KAMPF.leben;
+  // Zum Üben ist der Superangriff immer bereit
+  for (const x of z.kaempfer) { x.leben = KAMPF.leben; if (x.lage !== Lage.Angriff) x.super = SUPER.voll; }
   if (u.schaden >= 0 && k.lage !== Lage.Getroffen && k.starre === 0 && k.prozent !== u.schaden) {
     k.prozent = u.schaden;
     k.amEnde = 0;

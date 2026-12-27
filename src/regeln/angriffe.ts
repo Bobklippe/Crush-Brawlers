@@ -4,7 +4,9 @@ export const Schlag = {
   LuftNeutral: 6, LuftVorn: 7, LuftHinten: 8, LuftHoch: 9, LuftTief: 10,
   WuchtSeite: 11, WuchtHoch: 12, WuchtTief: 13,
   WurfVorn: 14, WurfZurueck: 15, WurfHoch: 16, WurfTief: 17,
-  SpezialStand: 18, SpezialSeite: 19, SpezialHoch: 20, SpezialTief: 21,
+  SpezialStand: 18, SpezialSeite: 19, SpezialHoch: 20, SpezialTief: 21, Super: 22,
+  /** Kein Angriff einer Figur: der Blitz im Sturm. */
+  Blitz: 23,
 } as const;
 
 export interface Angriff {
@@ -107,6 +109,12 @@ export interface Spezial extends Angriff {
   sturm?: readonly [number, number, number];
   /** Einzelbild, Tempo nach oben und zur Seite. Danach fällt man hilflos bis zur Landung oder Kante. */
   hub?: readonly [number, number, number];
+  /** Trifft mehrfach: alle so viele Einzelbilder mit diesen Werten, erst der letzte Treffer zählt voll. */
+  folge?: Pick<Angriff, 'schaden' | 'stoss' | 'basis' | 'wachs'> & { alle: number };
+  /** Bis zu diesem Einzelbild steht die Figur still, auch in der Luft und im Sturm. */
+  steht?: number;
+  /** Lässt nach dem Anlauf Ziegel und zuletzt einen Schornstein vom Himmel fallen. */
+  lawine?: number;
 }
 export interface GeschossArt extends Pick<Angriff, 'schaden' | 'stoss' | 'basis' | 'wachs' | 'kombo'> {
   schlag: number;
@@ -120,25 +128,32 @@ export interface GeschossArt extends Pick<Angriff, 'schaden' | 'stoss' | 'basis'
   hoechstens: number;
   /** Bleibt liegen, bis jemand hineinläuft. */
   liegt?: boolean;
+  /** Lässt sich weder zerschlagen noch zurückwerfen. */
+  fest?: boolean;
   scharfAb?: number;
 }
-export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2 } as const;
+export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2, Hagel: 3, Schornstein: 4 } as const;
 export const GESCHOSSE: readonly GeschossArt[] = [
   { schlag: Schlag.SpezialStand, schaden: 5, stoss: [84, 54], basis: 90, wachs: 55, vx: 215, vy: 75, schwerkraft: 7, dauer: 90, halb: 200, start: [700, 1150], hoechstens: 2 },
   { schlag: Schlag.SpezialStand, schaden: 7, stoss: [88, 47], basis: 120, wachs: 80, vx: 185, vy: 0, schwerkraft: 0, dauer: 32, halb: 330, start: [900, 1150], hoechstens: 1 },
   { schlag: Schlag.SpezialTief, schaden: 11, stoss: [40, 92], basis: 205, wachs: 120, vx: 0, vy: 0, schwerkraft: 12, dauer: 720, halb: 520, start: [650, 300], hoechstens: 1, liegt: true, scharfAb: 40 },
+  { schlag: Schlag.Super, schaden: 4, stoss: [30, 95], basis: 105, wachs: 20, vx: 22, vy: -225, schwerkraft: 1, dauer: 240, halb: 260, start: [900, 9500], hoechstens: 99 },
+  { schlag: Schlag.Super, schaden: 16, stoss: [62, 78], basis: 235, wachs: 235, vx: 8, vy: -210, schwerkraft: 1, dauer: 240, halb: 720, start: [900, 9500], hoechstens: 99, fest: true },
 ];
 
-/** Im Stand, zur Seite, nach oben, nach unten: in der Reihenfolge der Nummern ab SpezialStand. */
+/** Im Stand, zur Seite, nach oben, nach unten, Super: in der Reihenfolge der Nummern ab SpezialStand. */
 export const TILDA_SPEZIAL: readonly Spezial[] = [
   { anlauf: 11, aktiv: 1, ende: 22, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 8, wirft: Wurfding.Ziegel },
   { anlauf: 11, aktiv: 13, ende: 32, schaden: 6, kasten: [-200, 900, 0, 750], stoss: [50, 87], basis: 170, wachs: 110, landung: 14, flach: [5, 27], sturm: [11, 25, 195] },
   { anlauf: 9, aktiv: 9, ende: 16, schaden: 7, kasten: [-300, 800, 900, 2700], stoss: [25, 97], basis: 185, wachs: 110, landung: 16, hub: [10, 392, 130] },
   { anlauf: 4, aktiv: 3, ende: 26, schaden: 3, kasten: [-300, 950, 300, 1600], stoss: [92, 40], basis: 170, wachs: 40, landung: 8, spiegelt: [3, 24] },
+  { anlauf: 26, aktiv: 1, ende: 22, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, panzer: [0, 28, 99], steht: 27, lawine: 14 },
 ];
 export const ONNO_SPEZIAL: readonly Spezial[] = [
   { anlauf: 18, aktiv: 1, ende: 35, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Licht },
   { anlauf: 17, aktiv: 14, ende: 30, schaden: 12, kasten: [-100, 1300, 300, 1700], stoss: [80, 60], basis: 190, wachs: 185, landung: 18, panzer: [8, 28, 12], sturm: [16, 31, 165] },
   { anlauf: 13, aktiv: 8, ende: 20, schaden: 8, kasten: [-1100, 1100, -400, 1300], stoss: [72, 69], basis: 190, wachs: 120, beidseitig: true, landung: 20, hub: [14, 372, 45] },
   { anlauf: 13, aktiv: 1, ende: 20, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Laterne },
+  { anlauf: 36, aktiv: 45, ende: 30, schaden: 14, kasten: [500, 40000, 450, 2650], stoss: [84, 54], basis: 240, wachs: 225, landung: 14, panzer: [0, 82, 99], steht: 81,
+    folge: { alle: 8, schaden: 4, stoss: [97, 12], basis: 50, wachs: 0 } },
 ];

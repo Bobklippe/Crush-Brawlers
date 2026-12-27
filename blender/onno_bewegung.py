@@ -138,6 +138,21 @@ stief = folge(34, (0, G(), ""),
     (13, G(lage=(0, -.04, -.40), dreh=(44, 0, -12), bauch=(16, 0, 0), brust=(12, 0, -8), kopf=(-20, 0, 10), armL=(64, 4, 0), ellL=6, armR=(-10, 40, 0), ellR=60, fussL=(.16, .30, 0, 0), fussR=(.16, -.26, 0, 26), braue=16), "zu"),
     (18, G(lage=(0, .0, -.34), dreh=(36, 0, -10), bauch=(12, 0, 0), brust=(10, 0, -6), kopf=(-20, 0, 10), armL=(56, 10, 0), ellL=24, armR=(-10, 40, 0), ellR=60, fussL=(.16, .30, 0, 0), fussR=(.16, -.26, 0, 26), braue=16), ""), (34, G(), ""))
 
+# Leuchtfeuer: Er stemmt die Laterne hoch über den Kopf, holt Licht, und hält dann mit beiden Händen gegen den Strahl
+_halt = dict(lage=(0, -.10, -.26), bauch=(8, 0, 0), brust=(6, 0, 8), armR=(78, 4, 0), ellR=12, handR=(6, 0, 0), beide=1, fussL=(.15, .50, 0, 0), fussR=(.15, -.44, 0, 44), braue=26, lid=4, mund=1)
+def super_(t):
+    z = t * 111
+    h = folge(111, (0, G(), ""),
+        (9, G(lage=(0, .08, -.30), dreh=(16, 0, -30), brust=(8, 0, -8), kopf=(-10, 0, 30), armR=(-20, 34, 0), ellR=70, handR=(10, 0, 0), armL=(20, 34, 0), ellL=70, gross=1.1, fussL=(.15, .28, 0, 0), fussR=(.15, -.28, 0, 8), braue=22, lid=20), "aus"),
+        (19, G(lage=(0, .02, .0), dreh=(-8, 0, -10), bauch=(-6, 0, 0), brust=(-12, 0, 0), kopf=(-30, 0, 6), armR=(158, 14, 0), ellR=10, handR=(132, 0, 0), armL=(150, 40, 0), ellL=16, gross=1.35, fussL=(.15, .18, 0, 0), fussR=(.15, -.18, 0, 6), braue=24, mund=.7), "aus"),
+        (30, G(lage=(0, .06, -.06), dreh=(-12, 0, -16), bauch=(-8, 0, 0), brust=(-14, 0, -4), kopf=(-24, 0, 12), armR=(164, 16, 0), ellR=14, handR=(134, 0, 0), armL=(154, 40, 0), ellL=18, gross=1.55, fussL=(.15, .22, 0, 0), fussR=(.15, -.24, 0, 8), braue=26, mund=1), ""),
+        (37, G(**_halt, dreh=(20, 0, 8), kopf=(-20, 0, -12), gross=1.7), "zu"),
+        (80, G(**{**_halt, "lage": (0, .10, -.30), "fussR": (.15, -.40, 0, 30)}, dreh=(8, 0, 8), kopf=(-10, 0, -12), gross=1.7), ""),
+        (90, G(lage=(0, .04, -.22), dreh=(20, 0, 0), kopf=(6, 0, 0), armR=(44, 14, 0), ellR=20, handR=(20, 0, 0), armL=(24, 24, 0), ellL=30, fussL=(.15, .36, 0, 0), fussR=(.15, -.28, 0, 10), braue=4, lid=30, mund=.5), "aus"), (111, G(), ""))(t)
+    if 37 < z < 81:      # der Strahl rüttelt an ihm
+        r = math.sin(z * 2.4); l = h["lage"]; h["lage"] = (l[0] + .008 * r, l[1], l[2] + .010 * math.sin(z * 1.7)); b = h["brust"]; h["brust"] = (b[0] + 1.6 * r, b[1], b[2])
+    return h
+
 W = lambda f, a, akt, ende, a1, akt1, ende1: zeit(f, (0, 7, a, a + akt, a + akt + ende), (0, AUSGEHOLT, a1, a1 + akt1, a1 + akt1 + ende1), FACKEL)
 S = lambda f, a, akt, ende, a1, akt1, ende1, tr=FACKEL: zeit(f, (0, a, a + akt, a + akt + ende), (0, a1, a1 + akt1, a1 + akt1 + ende1), tr)
 KAMPF = (("leicht", leicht0, 25), ("nach", nach, 26), ("seite", S(B.seite, 6, 4, 14, 11, 4, 22), 37), ("hoch", S(B.hoch, 5, 5, 13, 10, 4, 26), 40), ("tief", tief, 31), ("lauf", lauf, 36),
@@ -145,13 +160,13 @@ KAMPF = (("leicht", leicht0, 25), ("nach", nach, 26), ("seite", S(B.seite, 6, 4,
          ("lhoch", S(B.lhoch, 5, 6, 13, 8, 6, 16), 30), ("ltief", S(B.ltief, 10, 6, 17, 14, 6, 22), 42),
          ("wseite", W(B.wseite, 13, 4, 24, 20, 4, 30), 54), ("whoch", W(B.whoch, 13, 6, 25, 20, 6, 30), 56), ("wtief", W(B.wtief, 11, 5, 24, 18, 5, 30), 53),
          ("getroffen", traegt(B.getroffen), 20), ("liegen", traegt(B.liegen, hammer=0), 26))
-SPEZIAL = (("sstand", sstand, 54), ("sseite", sseite, 61), ("shoch", shoch, 41), ("stief", stief, 34))
+SPEZIAL = (("super", super_, 111), ("sstand", sstand, 54), ("sseite", sseite, 61), ("shoch", shoch, 41), ("stief", stief, 34))
 wurf = lambda f, a, e, a1, e1: zeit(f, (0, a, a + e), (0, a1, a1 + e1))
 ABWEHR = (("rolle", lambda t: breit(B.rolle(t)), 31), ("ausweichen", traegt(B.ausweichen), 26), ("luftweichen", lambda t: breit(B.luftweichen(t)), 44), ("greifen", lambda t: breit(B.greifen(t)), 34),
           ("stossen", lambda t: breit(B.stossen(t)), 12), ("wurfvorn", wurf(B.wurfvorn, 13, 16, 16, 18), 34), ("wurfzurueck", wurf(B.wurfzurueck, 16, 17, 19, 19), 38),
           ("wurfhoch", wurf(B.wurfhoch, 14, 18, 17, 19), 36), ("wurftief", wurf(B.wurftief, 17, 16, 20, 18), 38))
 ABWEHR_KREIS = (("schild", schild, 60), ("halten", lambda t: breit(B.halten(t)), 40), ("gehalten", lambda t: breit(B.gehalten(t)), 18), ("benommen", traegt(B.benommen, armR=(24, 20, 0), ellR=20), 54))
-TRIFFT = dict(leicht=7, nach=6, seite=11, hoch=10, tief=9, lauf=9, lneutral=11, lvorn=11, lhinten=10, lhoch=8, ltief=14, wseite=20, whoch=20, wtief=19, getroffen=2, liegen=3, sstand=18, sseite=18, shoch=14, stief=13,
+TRIFFT = dict(super=38, leicht=7, nach=6, seite=11, hoch=10, tief=9, lauf=9, lneutral=11, lvorn=11, lhinten=10, lhoch=8, ltief=14, wseite=20, whoch=20, wtief=19, getroffen=2, liegen=3, sstand=18, sseite=18, shoch=14, stief=13,
               rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, wurfvorn=16, wurfzurueck=19, wurfhoch=17, wurftief=20)
 
 

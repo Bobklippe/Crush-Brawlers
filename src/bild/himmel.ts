@@ -112,6 +112,14 @@ export class Himmel {
     gemeinsam.uBlitz.value = this.u.uBlitz.value * 0.16;
   }
 
+  /** Ein Blitz schlägt in der Arena ein: Der ganze Himmel leuchtet mit auf. */
+  einschlag(): void {
+    this.rest = 0.22;
+    this.naechster = Math.max(this.naechster, 1.2);
+    this.staerke = 1.5;
+    this.u.uBlitzArt.value = Math.random() * 0.4;
+  }
+
   /** Für Prüfbilder: Blitz an fester Stelle. */
   blitz(): void {
     this.rest = 0.5;

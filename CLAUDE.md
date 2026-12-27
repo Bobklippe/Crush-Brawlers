@@ -59,6 +59,8 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - Große Effekte mit `node werkzeuge/knall.mjs` Bild für Bild ansehen. Feuer lodert hinter den Kämpfern, damit man sie immer erkennt.
 
 - Sturmböen: Regeln in `src/regeln/spiel.ts` (`WIND` in `werte.ts`), Bild mit `node werkzeuge/wind.mjs` prüfen. Der Boden wird dabei nass (`uNass`).
+- Blitze im Sturm (`BLITZ`) und Superleiste (`SUPER`) stehen in `werte.ts`, ihre Bilder in `src/bild/gewalten.ts`. Prüfen mit `node werkzeuge/gewalten.mjs` und `super.mjs`.
+- Jede Figur hat einen Superangriff, der zu ihrem Stil passt: fünfter Eintrag in ihren Spezialangriffen, Bewegung `super` in Blender, eigener Klang. Auslösen mit Schild und Spezial.
 - Mienen, Blick zum Gegner, Ausholen und Nachschwingen legt `src/bild/ausdruck.ts` über jede Bewegung. Jede neue Figur braucht dafür die
   Knochen `braue`, `lid`, `mund` und einen Eintrag `mund` in `src/bild/figur.ts`. Prüfen mit `node werkzeuge/bewegung.mjs`.
 
@@ -86,7 +88,7 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 
 ## Firma
 
-- HenSoKai Studio. Logo und Quellen liegen in `marke/`, der Vorspann in `src/vorspann.ts`.
+- HenSoKai Studio. Logo, Logofilm und Quellen liegen in `marke/`, der Vorspann in `src/vorspann.ts`.
 
 ## Technik
 

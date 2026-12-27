@@ -1,4 +1,5 @@
 import { aendere, einstellungen, STAERKEN, WAHL, type Wahl } from './einstellungen';
+import { SUPER } from './regeln/werte';
 import { SERVER } from './netz/adresse';
 import bildTilda from './bild/bildnis-tilda.webp';
 import bildTilda2 from './bild/bildnis-tilda2.webp';
@@ -31,9 +32,9 @@ const BILDNIS = { tilda: [bildTilda, bildTilda2], onno: [bildOnno, bildOnno2] } 
 export type Modus = 'computer' | 'zwei' | 'ueben' | 'online';
 
 /** Werte für die Anzeige unten im Bild. */
-export interface Stand { prozent: number; leben: number }
+export interface Stand { prozent: number; leben: number; super: number }
 
-interface Tafel { el: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: HTMLElement; marke: HTMLElement; balken: HTMLElement; prozent: number; stand: number }
+interface Tafel { el: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: HTMLElement; marke: HTMLElement; balken: HTMLElement; kraft: HTMLElement; prozent: number; stand: number; super: number }
 
 const HERZ = '<svg viewBox="0 0 32 32"><path d="M4 18L16 6l12 12h-4v8H8v-8z"/></svg>';
 
@@ -132,15 +133,15 @@ export class Oberflaeche {
     this.kampf.append(this.reihe);
     this.tafeln = SPIELERFARBEN.map((farbe, i) => {
       const t = el('div', `tafel t${i + 1}`);
-      const bild = el('i', 'bildnis'), name = el('span', 'name'), zahl = el('b', 'zahl', '0%'), leben = el('span', 'leben');
-      t.append(bild, name, zahl, leben);
+      const bild = el('i', 'bildnis'), name = el('span', 'name'), zahl = el('b', 'zahl', '0%'), leben = el('span', 'leben'), kraft = el('span', 'kraft');
+      t.append(bild, name, zahl, leben, kraft);
       this.reihe.append(t);
       t.style.setProperty('--f', farbe);
       const marke = el('div', `marke t${i + 1}`);
       marke.style.setProperty('--f', farbe);
       const balken = el('div', 'schadensbalken');
       this.kampf.append(balken, marke);
-      return { el: t, zahl, leben, name, marke, balken, prozent: -1, stand: -1 };
+      return { el: t, zahl, leben, name, marke, balken, kraft, prozent: -1, stand: -1, super: -1 };
     });
     this.ruf.setAttribute('aria-live', 'polite');
     const drehen = el('div', 'drehen');
@@ -398,6 +399,12 @@ export class Oberflaeche {
         [...t.leben.children].forEach((h, n) => h.classList.toggle('weg', n >= s.leben));
         t.el.classList.toggle('aus', s.leben <= 0);
         t.stand = s.leben;
+      }
+      if (s.super !== t.super) {
+        const voll = s.super >= SUPER.voll, teil = `${((s.super * 100) / SUPER.voll).toFixed(1)}%`;
+        for (const e of [t.kraft, t.balken]) { e.style.setProperty('--super', teil); e.classList.toggle('superbereit', voll); }
+        t.kraft.textContent = voll ? 'SUPER' : '';
+        t.super = s.super;
       }
     });
   }

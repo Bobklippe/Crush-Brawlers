@@ -1,11 +1,12 @@
-"""Gegenstände für die Spezialangriffe: Dachziegel, Sturmlaterne, Blech, Seilhaken.
+"""Gegenstände für die Spezialangriffe: Dachziegel, Sturmlaterne, Blech, Seilhaken, Schornstein.
 Aufruf: python blender/dinge.py [bilder] [export]"""
-import math, os, sys
+import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gemeinsam import *
 import onno
 
 ZIEGEL, ZIEGEL2, ZINN, ZINN2, SEIL = farbe("#d8552f"), farbe("#8f2f1c"), farbe("#a9bccb"), farbe("#5f7486"), farbe("#c9a266")
+FUGE, STEIN, RUSS, EFEU = farbe("#6b5148"), farbe("#c7ab8c"), farbe("#1b1418"), farbe("#4c7a32")
 X = {"x": 1}
 
 
@@ -52,9 +53,34 @@ def haken():
     return F
 
 
+def schornstein():
+    """Gemauerter Schornstein mit Hut und zwei Töpfen, fällt mit dem Fuß voran. Mitte bei z = 0."""
+    F = Form(); w = random.Random(4)
+    F.kasten((0, 0, 0), (.62, .52, .96), FUGE, .012, MATT, X)
+    for r in range(8):
+        z = -.42 + r * .12
+        for s in (-1, 1):
+            for i in range(3):
+                t = -.23 + .23 * i + (.055 if r % 2 else -.02)
+                F.kasten((t, s * .268, z), (.205, .05, .098), misch(ZIEGEL2, ZIEGEL, w.random()), .012, MATT, X)
+            for i in range(2):
+                t = -.125 + .25 * i + (.04 if r % 2 else -.03)
+                F.kasten((s * .318, t, z), (.05, .215, .098), misch(ZIEGEL2, ZIEGEL, w.random()), .012, MATT, X)
+    for z, b, h, f in ((.51, .80, .075, STEIN), (.57, .72, .06, misch(STEIN, FUGE, .4)), (-.50, .74, .07, FUGE)):
+        F.kasten((0, 0, z), (b, b * .86, h), f, .016, MATT, X)
+    for x in (-.16, .16):
+        F.schlauch([(x, 0, .58), (x, 0, .70), (x, 0, .84), (x, 0, .88)], [.115, .095, .100, .122], misch(ZIEGEL, farbe("#f08a4c"), .3), 12, MATT, X)
+        F.schlauch([(x, 0, .879), (x, 0, .886)], [.088, .088], RUSS, 12, MATT, X)
+    for a, b in (((-.30, -.27, -.46), (-.12, -.30, -.10)), ((.33, .1, .40), (.33, -.14, .05))):      # Efeu
+        F.schlauch([a, tuple((p + q) / 2 + .02 for p, q in zip(a, b)), b], .014, EFEU, 5, MATT, X)
+        for k in range(5):
+            u = k / 4; F.kugel(tuple(p + (q - p) * u + w.uniform(-.04, .04) for p, q in zip(a, b)), (.05, .035, .05), misch(EFEU, farbe("#7fa63a"), w.random()), 6, 4, MATT, X)
+    return F
+
+
 if __name__ == "__main__":
     leeren()
-    for i, (n, f) in enumerate((("ziegel", ziegel), ("lampe", lampe), ("blech", blech), ("haken", haken))):
+    for i, (n, f) in enumerate((("ziegel", ziegel), ("lampe", lampe), ("blech", blech), ("haken", haken), ("schornstein", schornstein))):
         ob = f().netz(n, kante=60, schatten=.3)
         ob.vertex_groups.clear()
         if "bilder" in sys.argv: ob.location = (i * .95 - 1.4, 0, .06 if n != "blech" else .45)

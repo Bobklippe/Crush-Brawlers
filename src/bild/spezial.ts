@@ -7,14 +7,19 @@ import type { FigurBild } from './figur';
 import { EBENE_FIGUR, EBENE_WEICH } from './licht';
 import { gemaelde } from './material';
 
-const WARM = new Color(4.2, 2.3, 0.75), WEISS = new Color(5, 4.4, 3.2), TON = new Color(2.6, 0.75, 0.28), FEUER = new Color(4.4, 1.55, 0.32), STAHL = new Color(2.2, 2.9, 3.8), RUSS = new Color(0.30, 0.20, 0.26);
+const WARM = new Color(4.2, 2.3, 0.75), WEISS = new Color(5, 4.4, 3.2), TON = new Color(2.6, 0.75, 0.28), FEUER = new Color(4.4, 1.55, 0.32), STAHL = new Color(2.2, 2.9, 3.8), RUSS = new Color(0.30, 0.20, 0.26), STEIN = new Color(0.95, 0.74, 0.55);
 const HOCH = new Vector3(0, 1, 0);
 
 /** Alles, was bei den Spezialangriffen fliegt, liegt oder in der Hand gehalten wird. */
 export class Spezialbild {
   readonly gruppe = new Group();
-  private readonly vorrat: Record<number, Mesh[]> = { 0: [], 1: [], 2: [] };
-  private readonly inHand: { ziegel: Mesh; blech: Mesh; haken: Mesh; seil: Mesh }[];
+  /** Schon gebaute Netze je Art. Wächst, wenn viele Spieler zugleich werfen. */
+  private readonly vorrat: Mesh[][] = [[], [], [], [], []];
+  /** Ziegel, die nur zum Schauen hinter den Kämpfern mit herunterkommen. */
+  private readonly beiwerk: Mesh[] = [];
+  private readonly baue: Record<number, () => Mesh>;
+  private readonly inHand: { ziegel: Mesh; blech: Mesh; haken: Mesh; seil: Mesh }[] = [];
+  private readonly hand: () => { ziegel: Mesh; blech: Mesh; haken: Mesh; seil: Mesh };
   private readonly p = new Vector3();
   private readonly q = new Vector3();
   private readonly d = new Quaternion();
@@ -31,26 +36,28 @@ export class Spezialbild {
       this.gruppe.add(m);
       return m;
     };
-    for (let i = 0; i < 4; i++) this.vorrat[Wurfding.Ziegel]!.push(netz('ziegel'));
-    for (let i = 0; i < 2; i++) this.vorrat[Wurfding.Laterne]!.push(netz('lampe'));
     const tau = new CylinderGeometry(0.02, 0.02, 1, 6).translate(0, 0.5, 0);
-    this.inHand = [0, 1].map(() => {
+    this.hand = () => {
       const seil = new Mesh(tau, new MeshBasicMaterial({ color: new Color(0.62, 0.36, 0.16) }));
       seil.layers.set(EBENE_WEICH);
       seil.visible = false;
       this.gruppe.add(seil);
       return { ziegel: netz('ziegel'), blech: netz('blech'), haken: netz('haken'), seil };
-    });
+    };
     // Leuchtender Kern des Lichtstoßes
     const kern = new CylinderGeometry(0.02, 0.30, 1.5, 14, 1, true).rotateZ(Math.PI / 2);
-    for (let i = 0; i < 2; i++) {
+    const strahl = () => {
       const m = new Mesh(kern, new MeshBasicMaterial({ color: new Color(3.6, 2.2, 0.9), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 }));
       m.layers.set(EBENE_WEICH);
       m.renderOrder = 78;
       m.visible = false;
       this.gruppe.add(m);
-      this.vorrat[Wurfding.Licht]!.push(m);
-    }
+      return m;
+    };
+    this.baue = { [Wurfding.Ziegel]: () => netz('ziegel'), [Wurfding.Licht]: strahl, [Wurfding.Laterne]: () => netz('lampe'), [Wurfding.Hagel]: () => netz('ziegel'), [Wurfding.Schornstein]: () => netz('schornstein') };
+    // Ein paar im Voraus, damit im Kampf nichts stockt
+    for (const [art, menge] of [[0, 4], [1, 2], [2, 2], [3, 14], [4, 1]] as const) for (let i = 0; i < menge; i++) this.vorrat[art]!.push(this.baue[art]!());
+    for (let i = 0; i < 42; i++) this.beiwerk.push(netz('ziegel'));
   }
 
   /** Gibt die Stärke der Druckwelle zurück, 0 heißt keine. */
@@ -68,6 +75,12 @@ export class Spezialbild {
           if (!r) t.streifen(mx, my, 8, WARM, 0.7, 0.2);
           return { x: mx, y: my, welle: 0.016, ruck: 0.08, licht: WARM, hell: 0.9, dauer: 0.35 };
         }
+        if (e.was === Wurfding.Hagel) {
+          // Der Pfiff steigt auf, oben kommt das Dach ins Rutschen
+          for (let i = 0; i < 16; i++) t.neu({ x: x + (Math.random() - 0.5) * 0.5, y: y + 1.6, z: 0.2, vx: k.blick * (2 + Math.random() * 5), vy: 9 + Math.random() * 15, form: Form.Funke, zug: 0.8, streck: 10, g0: 0.12, g1: 0.02, dauer: 0.5, glut: 1 }, i % 3 ? TON : WEISS, 1);
+          ring(x, y + 1.3, 4.6, 0.26, farbe, 0.4); t.staub(x, y, 14, 1.3);
+          return { x, y: y + 1.2, welle: 0.02, ruck: 0.14, licht: TON, hell: 1.2, dauer: 0.4 };
+        }
         if (e.was === Wurfding.Laterne) t.staub(x + k.blick * 0.65, y, 6, 0.6);
         else t.funken(x + k.blick * 0.7, y + 1.2, 6, TON, 3);
         return null;
@@ -77,6 +90,28 @@ export class Spezialbild {
           this.splitter(gx, gy, TON, 14, 5);
           t.staub(gx, gy - 0.1, 7, 0.8);
           return { x: gx, y: gy, welle: 0, ruck: 0.03 };
+        }
+        if (e.was === Wurfding.Hagel) {
+          if (e.wie === 1) return null;
+          this.splitter(gx, gy, TON, 7, 5);
+          t.staub(gx, gy - 0.1, 3, 0.8);
+          return { x: gx, y: gy, welle: 0, ruck: 0.05 };
+        }
+        if (e.was === Wurfding.Schornstein) {
+          if (e.wie === 1) return null;
+          // Der Schornstein zerbirst: Ziegel, Ruß und eine breite Staubwelle
+          if (!r) t.neu({ x: gx, y: gy + 0.4, z: 0.5, form: Form.Weich, g0: 3.4, g1: 4.4, dauer: 0.08, glut: 1 }, FEUER, 0.4);
+          this.splitter(gx, gy + 0.3, TON, 40, 11);
+          this.splitter(gx, gy + 0.6, STEIN, 14, 8);
+          for (let i = 0; i < 16; i++) {
+            const w = Math.PI * (0.05 + 0.9 * (i / 15)), v = 3 + Math.random() * 5;
+            t.neu({ x: gx, y: gy + 0.2, z: i % 2 ? -0.4 : -0.9, vx: Math.cos(w) * v, vy: Math.sin(w) * v * 0.7, form: Form.Staub, zug: 3, schwer: -1.2, g0: 0.7, g1: 2.3, dauer: 0.7 + Math.random() * 0.5, vd: 1 }, i % 3 ? RUSS : STEIN, 0.6);
+          }
+          t.feuer(gx, gy + 0.5, 0.8, FEUER, 0.55, 6);
+          t.staub(gx, gy, 30, 2.4);
+          ring(gx, gy + 0.2, 5.6, 0.32, TON, 0.6); if (gy < 0.4) ring(gx, gy + 0.05, 1.7, 0.4, TON, 0.6, 5);
+          if (!r) t.streifen(gx, gy + 0.3, 16, FEUER, 0.6, 0.2);
+          return { x: gx, y: gy + 0.4, welle: 0.042, ruck: 0.34, licht: FEUER, hell: 2.2, dauer: 0.55 };
         }
         if (e.was === Wurfding.Licht) {
           t.funken(gx, gy, e.wie === 1 ? 10 : 26, WARM, e.wie === 1 ? 2.5 : 8);
@@ -137,10 +172,12 @@ export class Spezialbild {
   }
 
   schritt(dt: number, zeit: number, z: Zustand, a: number, figuren: readonly FigurBild[]): void {
-    const zahl = [0, 0, 0], t = this.teilchen;
+    const zahl = [0, 0, 0, 0, 0], t = this.teilchen;
+    let bei = 0;
     for (const g of z.geschosse) {
-      const art = GESCHOSSE[g.art], m = this.vorrat[g.art]?.[zahl[g.art]!++];
-      if (!m || !art) continue;
+      const art = GESCHOSSE[g.art], reihe = this.vorrat[g.art];
+      if (!art || !reihe) continue;
+      const m = (reihe[zahl[g.art]!++] ??= this.baue[g.art]!());
       const x = (g.x - (g.liegt < 0 ? g.vx * (1 - a) : 0)) / 1000, y = (g.y - (g.liegt < 0 ? g.vy * (1 - a) : 0)) / 1000;
       const zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1;
       m.visible = true;
@@ -149,6 +186,31 @@ export class Spezialbild {
         m.rotation.set(0.5, 0, -r * zz * 0.42);
         m.scale.setScalar(1.35);
         if (dt > 0) t.neu({ x: x - r * 0.25, y, z: -0.1, vx: g.vx * 0.012, vy: g.vy * 0.012, form: Form.Funke, streck: 8, g0: 0.12, g1: 0.03, dauer: 0.2, glut: 0.9 }, TON, 0.7);
+      } else if (g.art === Wurfding.Hagel) {
+        const w = g.x * 0.013;
+        m.position.set(x, y, Math.sin(w * 7) * 0.35);
+        m.rotation.set(zz * 0.23 + w, w * 3, -r * zz * 0.31);
+        m.scale.setScalar(2.1);
+        for (let j = 0; j < 3; j++) {
+          const h = Math.sin(w * 17 + j * 5.1) * 43.7, zufall = h - Math.floor(h), b = this.beiwerk[bei], by = y + 1.5 + zufall * 3 - j * 1.4;
+          if (!b || by < 0.1) continue;
+          bei++;
+          b.visible = true;
+          b.position.set(x + (zufall - 0.5) * 9, by, -1.3 - j * 1.1);
+          b.rotation.set(zz * 0.2 + h, h, zz * 0.27);
+          b.scale.setScalar(1.5 + zufall);
+        }
+        if (dt > 0) t.neu({ x, y: y + 0.5, z: -0.1, vx: g.vx * 0.012, vy: g.vy * 0.03, form: Form.Funke, streck: 16, g0: 0.20, g1: 0.03, dauer: 0.18, glut: 0.9 }, TON, 0.7);
+      } else if (g.art === Wurfding.Schornstein) {
+        m.position.set(x, y, 0);
+        m.rotation.set(Math.sin(zz * 0.05) * 0.12, 0.5 + zz * 0.012, Math.sin(zz * 0.06) * 0.16);
+        m.scale.setScalar(1.5);
+        if (dt > 0) {
+          t.neu({ x: x + (Math.random() - 0.5) * 0.5, y: y + 1.1, z: -0.4, vy: -4, form: Form.Staub, zug: 1, g0: 0.6, g1: 1.7, dauer: 0.5, vd: 2 }, RUSS, 0.55);
+          for (const s of [-0.5, 0.5]) t.neu({ x: x + s, y: y + 0.8, z: 0.1, vy: -9, vx: 0.001, form: Form.Funke, streck: 18, g0: 0.14, g1: 0.03, dauer: 0.16, glut: 0.9 }, FEUER, 0.7);
+          // Ring am Boden: Dort kommt er herunter
+          if (g.zeit % 6 === 0 && y > 1) t.neu({ x: x + (g.vx * y) / Math.abs(g.vy), y: 0.04, z: 0.3, form: Form.Ring, dreh: 0, streck: 5, g0: 0.42, g1: 0.16, dauer: 0.22, glut: 0.9 }, FEUER, 0.9);
+        }
       } else if (g.art === Wurfding.Licht) {
         const rest = Math.min(1, (art.dauer - zz) / 9), puls = 1 + 0.12 * Math.sin(zz * 1.7);
         m.position.set(x - r * 0.55, y, 0.1);
@@ -171,11 +233,12 @@ export class Spezialbild {
         if (dt > 0 && scharf && g.zeit % 40 === 0) t.neu({ x, y: y + 0.03, z: 0.3, form: Form.Ring, dreh: 0, streck: 5, g0: 0.05, g1: 0.27, dauer: 0.55, glut: 0.9 }, z.kaempfer[g.wer] ? figuren[g.wer]?.farbe ?? WARM : WARM, 0.8);
       }
     }
-    for (const n of [0, 1, 2]) for (let i = zahl[n]!; i < this.vorrat[n]!.length; i++) this.vorrat[n]![i]!.visible = false;
-    this.inHand.forEach((h, i) => {
-      const k = z.kaempfer[i], f = figuren[i];
+    for (; bei < this.beiwerk.length; bei++) this.beiwerk[bei]!.visible = false;
+    this.vorrat.forEach((v, n) => { for (let i = zahl[n]!; i < v.length; i++) v[i]!.visible = false; });
+    z.kaempfer.forEach((k, i) => {
+      const f = figuren[i], h = (this.inHand[i] ??= this.hand());
       h.ziegel.visible = h.blech.visible = h.haken.visible = h.seil.visible = false;
-      if (!k || f?.name !== 'tilda' || k.lage !== Lage.Angriff || !f.gruppe.visible) return;
+      if (f?.name !== 'tilda' || k.lage !== Lage.Angriff || !f.gruppe.visible) return;
       if (k.angriff === Schlag.SpezialStand && k.zeit < 11) {
         h.ziegel.visible = true;
         f.ort('handR', 0.14, h.ziegel.position);

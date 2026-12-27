@@ -141,11 +141,41 @@ def heulen(d, von, bis, saat):
     return (norm(laut) * 0.6 + braus * 0.65) * kraft ** 1.5 * schwankt
 
 
-# Sturmböe: erst frischt es auf und der Wetterhahn quietscht, dann heult es vier Sekunden lang
+# Sturmböe: erst frischt es auf und der Wetterhahn quietscht, dann heult es zwanzig Sekunden lang
 quietsch = sum(np.sin(2 * np.pi * np.cumsum(f * (1 + 0.10 * np.sin(2 * np.pi * 2.6 * np.arange(int(0.9 * R)) / R))) / R) * g for f, g in ((1240, 1), (2510, 0.5), (3890, 0.3)))
 quietsch = quietsch * np.clip(np.sin(2 * np.pi * 2.6 * np.arange(int(0.9 * R)) / R + 0.6), 0, 1) ** 2
 klang("boewarnung", hall(zusammen((heulen(2.6, (0, 1.6, 2.6), (0.05, 0.6, 0.3), 1), 0, 0.8), (norm(quietsch), 0.1, 0.16), (norm(quietsch), 1.05, 0.10), (a("sammlung", "^Metal-sheet-02", 0, 0.3), 0.05, 0.14)), 0.2, 0.8), 0.5)
-klang("boe", heulen(10.8, (0, 0.5, 2.6, 4.4, 6.5, 9.4, 10.8), (0.1, 1, 0.78, 1, 0.82, 0.95, 0), 4), 0.62)
+klang("boe", heulen(20.8, (0, 0.5, 2.6, 4.4, 6.5, 9.4, 11.6, 14, 16.5, 19.4, 20.8), (0.1, 1, 0.78, 1, 0.82, 0.98, 0.8, 1, 0.84, 0.95, 0), 4), 0.62)
+
+# Blitz im Sturm: erst knistert und summt die Luft immer höher (1,75 s bis zum Einschlag), dann kracht es
+def knistern(d, dicht, saat):
+    n, w = int(d * R), np.random.default_rng(saat)
+    x = np.zeros(n)
+    for ort in np.sort(w.random(int(d * dicht))) ** 0.6 * (n - 400):
+        x[int(ort):int(ort) + 300] += w.normal(size=300) * np.exp(-np.arange(300) / w.uniform(15, 70)) * w.uniform(0.3, 1)
+    return norm(band(x, 1500, 12000))
+
+
+t = zeit(1.75) / 1.75
+summ = np.sign(np.sin(2 * np.pi * np.cumsum(95 + 210 * t ** 2) / R)) * (0.55 + 0.45 * np.sin(2 * np.pi * np.cumsum(14 + 30 * t) / R))
+klang("blitzwarnung", hall((knistern(1.75, 60, 7) * 0.8 + norm(band(summ, 250, 5200)) * 0.42) * (0.12 + 0.88 * t ** 1.4), 0.12, 0.5), 0.5)
+riss = norm(band(rauschen(0.5), 900, 14000)) * np.exp(-np.arange(int(0.5 * R)) / R * 13)
+klang("blitz", hall(saettige(zusammen((riss, 0, 1), (knistern(0.7, 130, 3), 0.02, 0.6), (a("sammlung", "^Bang-05", 0, 0.3), 0, 0.7), (a("sammlung", "^Thunder-01", 0, 2.6), 0.03, 1), (a("wisch", "cinematic-thunder-big", 0, 2.4), 0.02, 0.6), (bauch(0.9, 150, 34, 4.5, 9), 0, 0.9)), 2.2), 0.2, 1.3), 0.96)
+
+# Superangriffe
+klang("superbereit", hall(zusammen(*[(metall(0.7, f, GLOCKE[:4], 6), 0.07 * i, 0.6) for i, f in enumerate((659, 988, 1319, 1976))], (wisch(0.45, 700, 5200, 0.5, 0.8), 0, 0.35), (kraftakkord(note("E3"), 0.7, 6), 0.2, 0.4)), 0.25, 0.8), 0.6)
+# Dachlawine: Pfiff auf zwei Fingern, dann poltert das ganze Dach
+pfiff = np.concatenate([gleiten(0.16, 1500, 2500, 20, "voll"), gleiten(0.22, 2500, 1750, 9, "voll")])
+pfiff = pfiff * huelle(len(pfiff), 0.02, 0.05) + band(rauschen(len(pfiff) / R + 0.01)[:len(pfiff)], 1500, 4000) * 0.12
+poltern = zusammen(*[(a("sammlung", "^Rock-falling", i, 0.7, 0.85 + 0.05 * (i % 4)), 0.62 + 0.24 * i, 0.4 + 0.05 * i) for i in range(9)], (norm(band(rauschen(2.3), 70, 420)) * np.interp(np.linspace(0, 1, int(2.3 * R)), [0, 0.3, 0.9, 1], [0, 0.7, 1, 0]), 0.6, 0.55))
+klang("lawine", hall(saettige(zusammen((norm(pfiff), 0.16, 0.55), (K["wucht1"], 0.5, 0.8), (poltern, 0, 0.9)), 1.5), 0.14, 0.9), 0.82)
+klang("schornstein", hall(saettige(zusammen((K["explosion"][:int(1.0 * R)], 0, 0.7), (a("sammlung", "^Rock-breaking-01", 0, 0.8, 0.75), 0, 1), (a("sammlung", "^Rock-breaking-02", 0, 0.8, 0.8), 0.03, 0.8), (a("sammlung", "^Rock-falling-03", 0, 0.8), 0.25, 0.6), (a("sammlung", "^Rock-falling-07", 0, 0.8), 0.45, 0.4), (bauch(0.8, 140, 36, 5, 10), 0, 1)), 2.0), 0.14, 0.9), 0.96)
+# Leuchtfeuer: Licht sammelt sich (0,75 s), dann brüllt der Strahl eine Sekunde lang mit dem Nebelhorn darunter
+t = zeit(0.76) / 0.76
+sammelt = norm(np.sin(2 * np.pi * np.cumsum(180 + 900 * t ** 2.2) / R) + 0.5 * np.sin(2 * np.pi * np.cumsum(271 + 1350 * t ** 2.2) / R)) * t ** 1.5
+strahl = zusammen((norm(band(rauschen(1.15), 300, 7000)), 0, 0.5), (obertoene(110, 1.15, 14, 0.9), 0, 0.6), (obertoene(110.9, 1.15, 14, 0.9), 0, 0.5), (gleiten(1.15, 1700, 1100, 2, "voll"), 0, 0.12))
+strahl = norm(strahl * np.interp(np.arange(len(strahl)) / R, [0, 0.02, 0.9, 1.15], [0, 1, 0.85, 0]) * (0.85 + 0.15 * np.sin(2 * np.pi * 24 * np.arange(len(strahl)) / R)))
+klang("leuchtfeuer", hall(saettige(zusammen((sammelt, 0, 0.4), (wisch(0.76, 300, 4800, 0.3, 0.98), 0, 0.45), (strahl, 0.75, 1), (horn, 0.75, 0.75), (K["schwer0"], 0.75, 0.9)), 1.7), 0.2, 1.1), 0.92)
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):

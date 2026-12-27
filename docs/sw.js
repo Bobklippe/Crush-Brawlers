@@ -34,11 +34,21 @@ self.addEventListener('notificationclick', (e) => {
 /** Dateien mit Prüfsumme im Namen ändern sich nie. */
 async function fest(a) {
   const lager = await caches.open(LAGER);
-  const da = await lager.match(a);
-  if (da) return da;
+  const da = await lager.match(a.url), stueck = a.headers.get('range');
+  if (da) return stueck ? ausschnitt(da, stueck) : da;
   const neu = await fetch(a);
+  // Filme holt der Browser in Stücken. Für den Start ohne Netz wird danach das Ganze abgelegt
+  if (stueck) { void lager.add(a.url).catch(() => undefined); return neu; }
   if (neu.ok) await lager.put(a, neu.clone());
   return neu;
+}
+
+/** Safari spielt Filme nur, wenn es genau das verlangte Stück bekommt. */
+async function ausschnitt(ganz, wunsch) {
+  const alles = await ganz.arrayBuffer(), n = alles.byteLength, [, von = '0', bis] = /bytes=(\d+)-(\d*)/.exec(wunsch) ?? [];
+  const ab = +von, ende = bis ? Math.min(+bis, n - 1) : n - 1;
+  if (ab > ende) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${n}` } });
+  return new Response(alles.slice(ab, ende + 1), { status: 206, headers: { 'Content-Type': ganz.headers.get('Content-Type') ?? 'video/mp4', 'Content-Range': `bytes ${ab}-${ende}/${n}`, 'Content-Length': String(ende + 1 - ab), 'Accept-Ranges': 'bytes' } });
 }
 
 /** Alles andere: beim Server nachfragen. Unverändertes wird dabei nicht noch einmal geladen. */
@@ -66,6 +76,6 @@ async function raeumeAuf(lager, html) {
   const alles = [...gebraucht].join('');
   for (const k of await lager.keys()) {
     const name = k.url.split('/').pop();
-    if (/\/assets\/.*\.(js|css)$/.test(k.url) && !alles.includes(name)) await lager.delete(k);
+    if (/\/assets\/.*\.(js|css|mp4)$/.test(k.url) && !alles.includes(name)) await lager.delete(k);
   }
 }

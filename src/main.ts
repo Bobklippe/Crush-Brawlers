@@ -25,7 +25,7 @@ import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
 import { DACHGARTEN } from './regeln/arena';
 import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, plaetze, rechneSchritt, verbuendet, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
-import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO } from './regeln/werte';
+import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, SUPER } from './regeln/werte';
 import { text } from './texte';
 import { Vorspann } from './vorspann';
 
@@ -142,7 +142,7 @@ function geschieht(liste: readonly Ereignis[], z: Zustand): void {
 /** Musik passend zum Ort: ruhig auf dem Titel und beim Üben, treibend im Kampf, Stille für den Siegerruf. */
 function toene(dt: number, steht: boolean): void {
   const kampf = laeuft && modus !== 'ueben';
-  ton.spieleMusik(!kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : 'kampf');
+  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : 'kampf');
   ton.daempfe(kampf && (steht || zeitlupe > 0));
   if (laeuft && !steht) geschehen.begleite(jetzt, (i) => werte[i]!.rauswurfAb, wieFigur, kampf, dt * SPIELTEMPO / 100);
 }
@@ -172,7 +172,8 @@ function onlineEingabe(): Eingabe {
 /** Zeigt, was endgültig passiert ist: Rauswurf, Ende und Schadenszähler. */
 function zeigeSicheres(liste: readonly Ereignis[]): void {
   for (const x of liste) {
-    if (x.art === 'treffer' || x.art === 'griffstoss') ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
+    // Vom Blitz getroffen: `von` ist man dann selbst, das zählt für niemanden
+    if ((x.art === 'treffer' || x.art === 'griffstoss') && x.von !== x.wer) ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
     if (x.art === 'hinaus') geschieht([x], jetzt);
     if (x.art === 'vorbei') raum?.meldeEnde(plaetze(jetzt));
     if (x.art === 'vorbei') { geschieht([x], jetzt); oberflaeche.rufe(text('vorbei'), true); }
@@ -334,7 +335,7 @@ function rechne(e: readonly Eingabe[]): void {
     if (x.art === 'kampf') oberflaeche.rufe(text('los'));
     if (x.art === 'vorbei') oberflaeche.rufe(text('vorbei'), true);
     if (x.art !== 'treffer' && x.art !== 'griffstoss') continue;
-    ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
+    if (x.von !== x.wer) ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
     if (x.art === 'treffer' && entscheidend(x)) {
       zeitlupe = 0.95;
       welt?.finale(x.x, x.y);
@@ -347,6 +348,9 @@ function zeigeStand(): void {
   if (!welt || !laeuft) return;
   if (modus === 'ueben') oberflaeche.kombo(uebung);
   oberflaeche.stand(jetzt.kaempfer);
+  const voll = (i: number) => (jetzt.kaempfer[i]?.super ?? 0) >= SUPER.voll, meins = voll(modus === 'online' ? ich : 0);
+  tastatur.superBereit = [meins, modus === 'zwei' ? voll(1) : meins];
+  touch.setzeSuper(meins);
   oberflaeche.wind(jetzt.windLage, jetzt.windRichtung);
   const orte = jetzt.kaempfer.map((_, i) => (jetzt.phase === Phase.Vorbei ? null : welt!.ueberKopf(i)));
   orte.forEach((o, i) => oberflaeche.schadensbalken(i, o, jetzt.kaempfer[i]!.prozent, werte[i]!.rauswurfAb));

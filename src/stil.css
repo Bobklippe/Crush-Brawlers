@@ -43,9 +43,10 @@ html, body {
 .bereit .balken, .fehler .balken, .geladen .start, .geladen .balken { display: none; }
 
 /* Vorspann: Firmenlogo, dann der Spielname groß in der Mitte, dann das Menü */
-#vorspann { transition: opacity 1.1s ease; }
-#vorspann img { width: min(74vw, 200vh, 900px); height: auto; opacity: 0; transform: scale(0.96); filter: brightness(1.9) blur(5px); transition: opacity 0.7s ease-in, transform 0.7s, filter 0.7s; }
-#vorspann.an img { opacity: 1; transform: scale(1.03); filter: none; transition: opacity 1.4s ease-out, transform 4.6s cubic-bezier(0.2, 0.6, 0.4, 1), filter 1.5s ease-out; }
+#vorspann { transition: opacity 0.9s ease; }
+#vorspann video { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 0.25s; }
+#vorspann.an video { opacity: 1; }
+#vorspann.blendet video { opacity: 0; transition: opacity 0.7s ease-in; }
 #vorspann.weg { opacity: 0; pointer-events: none; }
 .spielname .titel { align-items: center; padding-bottom: 6vh; }
 .spielname .titel > :not(h1) { display: none; }
@@ -122,6 +123,16 @@ html, body {
 /* Der Rand bleibt klarer als die Füllung, damit man die Länge auch vor Pflanzen erkennt */
 .schadensbalken::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgb(20 8 40 / var(--rand, 1)); }
 .schadensbalken.voll::after { animation: warnen 0.7s ease-in-out infinite alternate; }
+/* Superleiste: dünn unter dem Schadensbalken und unten in der Tafel */
+.schadensbalken::before { content: ''; position: absolute; left: 0; right: 0; top: calc(100% + 1px); height: 5px; border-radius: 3px; background: linear-gradient(90deg, #ffd45e var(--super, 0%), rgb(20 8 40 / 0.6) var(--super, 0%)); opacity: var(--rand, 1); }
+.schadensbalken.superbereit::before { background: #fff0b8; box-shadow: 0 0 8px 2px #ffb52e; animation: superpuls 0.5s ease-in-out infinite alternate; }
+.kraft { position: absolute; left: 0; right: 0; bottom: -5px; height: 5px; border-radius: 0 0 10px 10px; background: linear-gradient(90deg, #ffd45e var(--super, 0%), transparent var(--super, 0%)); font: 400 13px/17px 'Bowlby One', Impact, sans-serif; color: #3a1c00; text-align: center; }
+.kraft.superbereit { left: auto; right: 8px; bottom: -8px; width: 66px; height: 17px; border-radius: 9px; background: #ffd45e; box-shadow: 0 0 12px 2px #ff9d2e; animation: superpuls 0.5s ease-in-out infinite alternate; }
+.viele .kraft.superbereit { width: 52px; font-size: 10px; line-height: 14px; height: 14px; right: 4px; }
+@keyframes superpuls { from { filter: brightness(0.92); } to { filter: brightness(1.25); } }
+.superknopf { position: absolute; left: calc(50% - var(--r) * 0.74); top: calc(50% - var(--r) * 0.74); width: calc(var(--r) * 1.48); height: calc(var(--r) * 1.48); border-radius: 50%; display: grid; place-content: center; background: #ffab1f; border: 2.5px solid #fff6e0; box-shadow: 0 0 22px 7px rgb(255 160 30 / 0.95); opacity: 0; scale: 0.4; transition: opacity 0.15s, scale 0.25s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.superknopf.an { opacity: 1; scale: 1; animation: superpuls 0.5s ease-in-out infinite alternate; }
+.superknopf svg { width: calc(var(--r) * 0.8); fill: #7a2f00; }
 @keyframes warnen { from { border-color: rgb(20 8 40); } to { border-color: #fff3dc; } }
 .leiste { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: 76px; display: none; flex-wrap: wrap; gap: 8px; }
 .uebt .leiste { display: flex; }
@@ -149,7 +160,8 @@ html, body {
 
 /* Gamepad */
 .gamepad { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
-.gamepad.an { opacity: var(--deck, 0.75); }
+.gamepad.an { opacity: 1; }
+.gamepad.an :is(.stick, .knopf) { opacity: var(--deck, 0.75); }
 .stick { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0.55; }
 .stick.aktiv { opacity: 1; }
 .stick::before { content: ''; position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; background: rgb(29 18 51 / 0.34); border: 2.5px solid rgb(255 241 218 / 0.5); }
@@ -166,6 +178,8 @@ html, body {
 }
 .knopf svg { width: calc(var(--r) * 0.92); fill: var(--papier); }
 .knopf span { font-size: 13px; line-height: 1; color: var(--papier); text-shadow: 0 1px 3px rgb(20 8 40 / 0.9); }
+/* Heißt wie das Namensschild, soll aber nicht so aussehen */
+.knopf.schild { display: grid; place-content: center; justify-items: center; gap: 0; }
 .springen { --f: #1f8f7c; } .angriff { --f: #d2352f; } .spezial { --f: #d98a1e; } .schild { --f: #3f5fb0; }
 .knopf.gedrueckt { background: var(--papier); box-shadow: 0 0 0 5px color-mix(in srgb, var(--f) 60%, transparent), 0 0 26px var(--f); }
 .knopf.gedrueckt svg { fill: var(--f); }

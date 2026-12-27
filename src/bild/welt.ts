@@ -4,7 +4,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { einstellungen, type Stufe } from '../einstellungen';
 import { boe, Phase, verbuendet, type Ereignis, type Zustand } from '../regeln/spiel';
-import { Schlag } from '../regeln/angriffe';
+import { Schlag, Wurfding } from '../regeln/angriffe';
 import { FARBTON, LEUCHTFARBEN } from '../farben';
 import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
@@ -19,6 +19,7 @@ import { GUETE, merkeStufe, schaetze, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
 import { FigurBild, type FigurName } from './figur';
 import { Spezialbild } from './spezial';
+import { BLITZLICHT, Gewalten } from './gewalten';
 
 const STUFEN: Stufe[] = ['niedrig', 'mittel', 'hoch'];
 
@@ -41,6 +42,7 @@ export class Welt {
   private readonly gebaut = new Map<string, FigurBild>();
   private vorlagen!: Record<FigurName, GLTF>;
   private spezial!: Spezialbild;
+  private gewalten!: Gewalten;
   private aktiv = 1;
   private teilchen!: Teilchensystem;
   private zeit = 0;
@@ -124,7 +126,8 @@ export class Welt {
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
     this.spezial = new Spezialbild(sachen, g.schatten, this.teilchen);
-    this.szene.add(this.spezial.gruppe);
+    this.gewalten = new Gewalten(this.teilchen);
+    this.szene.add(this.spezial.gruppe, this.gewalten.gruppe);
     this.besetze(['tilda', 'onno']);
     this.figuren[1]!.gruppe.visible = false;
     for (const m of [this.himmel.netz, this.teilchen.netz]) m.layers.set(EBENE_WEICH);
@@ -239,6 +242,17 @@ export class Welt {
         if (e.was === 2 && !einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.1);
         continue;
       }
+      if (e.art === 'blitz') {
+        if (e.was === 1) continue;       // die Warnung malt `Gewalten` aus dem Spielstand
+        const x = e.x / 1000;
+        this.gewalten.schlageEin(x);
+        this.himmel.einschlag();
+        this.leuchte(x, 1.2, BLITZLICHT, 1.8, 0.45);
+        this.druckwelle(x, 0.3, 0.04);
+        this.arena.aufscheuchen(x, 0);
+        this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.3);
+        continue;
+      }
       const k = z.kaempfer[e.wer];
       if (!k) continue;
       const f = this.figuren[e.wer];
@@ -252,8 +266,10 @@ export class Welt {
       }
       if (e.art === 'treffer') {
         const x = e.x / 1000, y = e.y / 1000, kraft = Math.min(1, e.wucht / 560);
+        const von = e.angriff === Schlag.Blitz ? BLITZLICHT : this.figuren[e.von]?.farbe ?? f.farbe;
         if (e.angriff < Schlag.SpezialStand) this.figuren[e.von]?.trifft(kraft);
-        this.teilchen.einschlag(x, y, kraft, e.stossX, e.stossY, this.figuren[e.von]?.farbe ?? f.farbe, einstellungen.ruhig);
+        const gross = e.angriff !== Schlag.Blitz;      // Beim Blitz macht schon der Einschlag das ganze Licht
+        this.teilchen.einschlag(x, y, gross ? kraft : 0.2, e.stossX, e.stossY, von, einstellungen.ruhig);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.03 + kraft * 0.30);
         // Der Treffer mit vollem Balken: Die Welt wird kurz dunkel, noch bevor die Figur hinausfliegt
         if (e.raus) {
@@ -261,14 +277,13 @@ export class Welt {
           if (!einstellungen.ruhig) {
             this.einschlagZeit = 0.11;
             this.einschlagOrt.set(x, y, 0);
-            const c = this.figuren[e.von]?.farbe ?? f.farbe, m = Math.max(c.r, c.g, c.b, 0.01);
+            const c = von, m = Math.max(c.r, c.g, c.b, 0.01);
             this.nach.einschlagFarbe.setRGB(c.r / m, c.g / m, c.b / m).multiplyScalar(1.1);
             this.nach.einschlag.w = Math.random();
           }
         }
-        const von = this.figuren[e.von]?.farbe ?? f.farbe;
-        this.leuchte(x, y, von, 0.5 + kraft * 2.4, 0.16 + kraft * 0.3);
-        if (kraft > 0.5 || e.raus) {
+        if (gross) this.leuchte(x, y, von, 0.5 + kraft * 2.4, 0.16 + kraft * 0.3);
+        if (gross && (kraft > 0.5 || e.raus)) {
           const g = e.raus ? 1 : kraft;
           this.teilchen.feuer(x, y, 0.42 + g * 0.5, von, 0.34 + g * 0.2, 5);
           this.teilchen.glut(x, y, Math.round(8 + g * 14), von, 1.2);
@@ -277,6 +292,7 @@ export class Welt {
             this.teilchen.streifen(x, y, 3 + g * 6, WEISS, 0.9, 0.16);
           }
         }
+        if (!gross) continue;
         if (kraft > 0.36) this.druckwelle(x, y, 0.012 + kraft * 0.03);
         else druck.stoss(x, y, 7 + kraft * 26, 1.9);
         if (kraft > 0.5) this.arena.aufscheuchen(x, y);
@@ -353,6 +369,12 @@ export class Welt {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });
     this.spezial.schritt(t, this.zeit, neu, a, this.figuren);
+    // Solange das Dach herunterkommt, wird es düster und die Erde bebt
+    if (neu.geschosse.some((g) => g.art === Wurfding.Hagel || g.art === Wurfding.Schornstein)) {
+      this.dunkel = Math.max(this.dunkel, einstellungen.ruhig ? 0.12 : 0.36);
+      if (!einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.022);
+    }
+    this.dunkel = Math.max(this.dunkel, this.gewalten.schritt(t, neu, a, this.figuren.slice(0, this.aktiv)));
     this.teilchen.schritt(t);
     this.fuehreKamera(echt, neu);
     this.wellen.forEach((o, i) => {

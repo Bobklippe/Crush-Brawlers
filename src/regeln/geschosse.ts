@@ -1,5 +1,5 @@
 /** Alles, was fliegt oder liegt: Dachziegel, Lichtstoß und Laternenfalle. */
-import { GESCHOSSE, Schlag } from './angriffe';
+import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import type { Arena } from './arena';
 import { blocke, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Zustand, verbuendet } from './spiel';
 import type { FigurWerte } from './werte';
@@ -12,6 +12,21 @@ export function wirf(z: Zustand, wer: number, art: number, ereignisse: Ereignis[
   if (eigene.length >= a.hoechstens) z.geschosse.splice(z.geschosse.indexOf(eigene[0]!), 1);
   z.geschosse.push({ art, wer, x: k.x + k.blick * a.start[0], y: k.y + a.start[1], vx: k.blick * a.vx, vy: a.vy, zeit: 0, staerke: 100, liegt: -1 });
   ereignisse.push({ art: 'geworfen', wer, was: art });
+}
+
+/** Tildas Superangriff: Ziegel prasseln rund um den nächsten Gegner vor ihr herab, zuletzt fällt dort ein Schornstein. Alles zielt auf die Stelle, an der er beim Wurf stand. */
+export function lawine(z: Zustand, wer: number, anzahl: number, ereignisse: Ereignis[]): void {
+  const k = z.kaempfer[wer], a = GESCHOSSE[Wurfding.Hagel]!, s = GESCHOSSE[Wurfding.Schornstein]!;
+  if (!k) return;
+  const neu = (art: number, weit: number, hoch: number, g: typeof a) => z.geschosse.push({ art, wer, x: k.x + k.blick * weit, y: Math.max(0, k.y) + hoch, vx: k.blick * g.vx, vy: g.vy, zeit: 0, staerke: 100, liegt: -1 });
+  let weit = 4200;
+  z.kaempfer.forEach((o, i) => {
+    const d = (o.x - k.x) * k.blick;
+    if (o.leben > 0 && !verbuendet(z, i, wer) && d > 600 && d < 9000 && (weit === 4200 || d < weit)) weit = d;
+  });
+  for (let i = 0; i < anzahl; i++) neu(Wurfding.Hagel, weit - 700 + (((i * 5) % anzahl) * 2 - anzahl) * 160, a.start[1] + i * 1000, a);
+  neu(Wurfding.Schornstein, weit, s.start[1] + (anzahl + 1) * 1000, s);
+  ereignisse.push({ art: 'geworfen', wer, was: Wurfding.Hagel });
 }
 
 const beruehrt = (g: Geschoss, halb: number, x0: number, x1: number, y0: number, y1: number) =>
@@ -40,7 +55,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
     if (!weg && g.liegt < 0) for (const p of arena.plattformen) if (!p.durchlaessig && g.y < p.oben - 100 && g.x > p.links && g.x < p.rechts) weg = 2;
 
     // Aus der Luft schlagen
-    if (!weg && kampf && g.zeit > 2) z.kaempfer.forEach((k, von) => {
+    if (!weg && kampf && g.zeit > 2 && !a.fest) z.kaempfer.forEach((k, von) => {
       const w = werte[von] ?? werte[0];
       if (weg || verbuendet(z, von, g.wer) || !w || k.lage !== Lage.Angriff || k.laedt > 0 || k.starre > 0) return;
       const s = k.angriff >= Schlag.SpezialStand ? spezialVon(k, w) : w.angriffe[k.angriff];
@@ -56,7 +71,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
       if (!beruehrt(g, a.halb, o.x - w.halbeBreite, o.x + w.halbeBreite, o.y, o.y + hoeheVon(o, w))) return;
       const schaden = (a.schaden * g.staerke / 100) | 0;
       const s = o.lage === Lage.Angriff ? spezialVon(o, w) : undefined;
-      if (s?.spiegelt && !a.liegt && o.zeit >= s.spiegelt[0] && o.zeit <= s.spiegelt[1]) {
+      if (s?.spiegelt && !a.liegt && !a.fest && o.zeit >= s.spiegelt[0] && o.zeit <= s.spiegelt[1]) {
         g.wer = auf;
         g.vx = (-g.vx * 13 / 10) | 0;
         if (g.vx * o.blick < 0) o.blick = -o.blick;

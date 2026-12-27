@@ -4,8 +4,8 @@
  */
 import type { Arena } from './arena';
 import { Schlag, type Angriff, type Spezial } from './angriffe';
-import { bewegeGeschosse, wirf } from './geschosse';
-import { AUSWEICHEN, BODEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, SCHILD, WIND, type FigurWerte } from './werte';
+import { bewegeGeschosse, lawine, wirf } from './geschosse';
+import { AUSWEICHEN, BLITZ, BODEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, SCHILD, SUPER, WIND, type FigurWerte } from './werte';
 
 export const Taste = {
   Springen: 1,
@@ -137,6 +137,9 @@ export interface Kaempfer {
   seiteFrei: number;
   /** 1 nach dem Spezial nach oben: Bis zur Landung oder Kante geht nur noch lenken. */
   hilflos: number;
+  /** Superleiste, voll bei `SUPER.voll`. */
+  super: number;
+  superVorgemerkt: number;
 }
 
 export interface Geschoss {
@@ -171,6 +174,9 @@ export interface Zustand {
   windRest: number;
   /** Wohin es weht: 1 rechts, -1 links. */
   windRichtung: number;
+  /** Schritte bis zum nächsten Blitz, 0 heißt keiner. Ab `BLITZ.warnung` steht fest, wo. */
+  blitzRest: number;
+  blitzX: number;
   kaempfer: Kaempfer[];
   geschosse: Geschoss[];
   /** Je Kämpfer die Nummer seines Teams. Jeder für sich heißt: lauter verschiedene. Ändert sich im Kampf nie. */
@@ -214,6 +220,10 @@ export type Ereignis =
   | { art: 'losgerissen'; wer: number; von: number }
   /** `was`: 1 angekündigt, 2 geht los, 0 vorbei. */
   | { art: 'wind'; wer: number; was: number; richtung: number }
+  /** `was`: 1 kündigt sich an, 2 schlägt ein. */
+  | { art: 'blitz'; wer: number; was: number; x: number }
+  /** Die Superleiste ist voll. */
+  | { art: 'superbereit'; wer: number }
   | { art: 'kampf'; wer: number }
   | { art: 'vorbei'; wer: number };
 
@@ -268,6 +278,8 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     spezialVorgemerkt: 0,
     seiteFrei: 1,
     hilflos: 0,
+    super: 0,
+    superVorgemerkt: 0,
     serie: 0,
     gebannt: 0,
   };
@@ -288,6 +300,8 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
     windLage: 0,
     windRest: WIND.erste,
     windRichtung: 1,
+    blitzRest: 0,
+    blitzX: 0,
     kaempfer: Array.from({ length: anzahl }, (_, i) => {
       const k = neuerKaempfer(arena);
       if (anzahl > 1) {
@@ -326,7 +340,7 @@ export function pruefsumme(z: Zustand): number {
   nimm(z.schritt);
   nimm(z.zufall);
   nimm(z.phase); nimm(z.phaseZeit); nimm(z.sieger); nimm(z.kombosImmer);
-  nimm(z.windAn); nimm(z.windLage); nimm(z.windRest); nimm(z.windRichtung);
+  nimm(z.windAn); nimm(z.windLage); nimm(z.windRest); nimm(z.windRichtung); nimm(z.blitzRest); nimm(z.blitzX);
   for (const t of z.teams) nimm(t);
   for (const k of z.kaempfer) {
     nimm(k.x); nimm(k.y); nimm(k.vx); nimm(k.vy); nimm(k.blick); nimm(k.lage); nimm(k.zeit);
@@ -337,7 +351,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
-    nimm(k.spezialVorgemerkt); nimm(k.seiteFrei); nimm(k.hilflos);
+    nimm(k.spezialVorgemerkt); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt);
   }
   for (const g of z.geschosse) {
     nimm(g.art); nimm(g.wer); nimm(g.x); nimm(g.y); nimm(g.vx); nimm(g.vy); nimm(g.zeit); nimm(g.staerke); nimm(g.liegt);
@@ -377,14 +391,50 @@ function springe(k: Kaempfer, kraft: number): void {
 
 /** Kündigt Böen an, lässt sie wehen und abflauen. */
 function wetter(z: Zustand, ereignisse: Ereignis[]): void {
-  if (!z.windAn) { z.windLage = 0; return; }
+  if (!z.windAn) { z.windLage = z.blitzRest = 0; return; }
   // Nach dem letzten Treffer fängt keine neue mehr an
   if (z.phase !== Phase.Kampf && z.windLage === 0) return;
   if (--z.windRest > 0) return;
   z.windLage = (z.windLage + 1) % 3;
   if (z.windLage === 1) z.windRichtung = (z.zufall >>> 7) & 1 ? 1 : -1;
   z.windRest = z.windLage === 1 ? WIND.warnung : z.windLage === 2 ? WIND.dauer : WIND.pause + (z.zufall >>> 9) % WIND.streuung;
+  z.blitzRest = z.windLage === 2 ? BLITZ.erster : 0;
   ereignisse.push({ art: 'wind', wer: -1, was: z.windLage, richtung: z.windRichtung });
+}
+
+/** Blitze im Sturm: Erst leuchtet die Stelle auf, dann schlägt es dort ein. */
+function gewitter(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+  const haupt = arena.plattformen[0];
+  if (z.blitzRest <= 0 || !haupt) return;
+  if (--z.blitzRest === BLITZ.warnung) {
+    // Jeder zweite zielt auf jemanden, die anderen fallen irgendwo
+    const da = z.kaempfer.filter((k) => k.leben > 0), n = z.zufall >>> 5, ziel = n & 1 ? da[(n >>> 1) % da.length] : undefined;
+    const rand = haupt.rechts - 500;
+    z.blitzX = begrenze(ziel ? ziel.x : ((n >>> 3) % (rand * 2)) - rand, -rand, rand);
+    ereignisse.push({ art: 'blitz', wer: -1, was: 1, x: z.blitzX });
+  }
+  if (z.blitzRest > 0) return;
+  ereignisse.push({ art: 'blitz', wer: -1, was: 2, x: z.blitzX });
+  z.kaempfer.forEach((o, auf) => {
+    const w = werte[auf] ?? werte[0];
+    if (!w || unverwundbar(o) || o.y < -600 || Math.abs(o.x - z.blitzX) > BLITZ.halb + w.halbeBreite) return;
+    // Niemand hat ihn geworfen: `von` ist der Getroffene selbst
+    const t: Hieb = { fern: true, von: auf, auf, a: BLITZ, schaden: BLITZ.schaden, richtung: o.x >= z.blitzX ? 1 : -1, angriff: Schlag.Blitz, x: o.x, y: o.y + 1000 };
+    if (!blocke(o, o, t, ereignisse)) schleudere(z, t, w, arena, ereignisse);
+  });
+  z.blitzRest = z.windRest > BLITZ.takt ? BLITZ.takt : 0;
+}
+
+/** Füllt die Superleiste. */
+function lade(z: Zustand, wer: number, punkte: number, ereignisse: Ereignis[]): void {
+  const k = z.kaempfer[wer]!, davor = k.super;
+  k.super = Math.min(SUPER.voll, k.super + punkte);
+  if (davor < SUPER.voll && k.super === SUPER.voll) ereignisse.push({ art: 'superbereit', wer });
+}
+/** Nach jedem Schaden: beide Leisten steigen. Der Superangriff selbst lädt die eigene nicht wieder auf. */
+function ladeBeide(z: Zustand, von: number, auf: number, schaden: number, angriff: number, ereignisse: Ereignis[]): void {
+  lade(z, auf, schaden * SUPER.stecktEin, ereignisse);
+  if (von !== auf && angriff !== Schlag.Super) lade(z, von, schaden * SUPER.teiltAus, ereignisse);
 }
 
 /** Stärke der Böe in Hundertsteln, mit Vorzeichen. Schwillt an und wieder ab. */
@@ -396,7 +446,7 @@ export function boe(z: Zustand): number {
 /** Schub der Böe auf eine Figur in diesem Schritt. Leichte trägt es weiter als schwere. */
 function schub(k: Kaempfer, z: Zustand, w: FigurWerte): number {
   const b = boe(z);
-  if (!b) return 0;
+  if (!b || (k.lage === Lage.Angriff && k.zeit <= (spezialVon(k, w)?.steht ?? -1))) return 0;
   const kraft = k.boden < 0 ? WIND.luft : k.lage === Lage.Schild || k.lage === Lage.Liegen ? WIND.schild : WIND.boden;
   return ((b * kraft * 2) / (100 + w.gewicht)) | 0;
 }
@@ -437,6 +487,7 @@ export function rechneSchritt(
     if (frei) {
       treffer(z, werte, arena, ereignisse);
       griffe(z, werte, arena, ereignisse);
+      gewitter(z, werte, arena, ereignisse);
       for (const k of z.kaempfer) if (k.leben <= 0 && !k.ausSeit) k.ausSeit = z.schritt;
       const uebrig = z.kaempfer.filter((k) => k.leben > 0);
       if (new Set(uebrig.map((k) => z.teams[z.kaempfer.indexOf(k)])).size < 2) {
@@ -482,7 +533,11 @@ function treffer(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigni
   alle.forEach((k, von) => {
     if (k.lage !== Lage.Angriff || k.laedt > 0 || k.starre > 0) return;
     const wk = werte[von] ?? werte[0];
-    const a = wk && (spezialVon(k, wk) ?? wk.angriffe[k.angriff]);
+    const s = wk && spezialVon(k, wk), voll = s ?? wk?.angriffe[k.angriff];
+    // Mehrfachtreffer: In jedem Takt trifft es wieder jeden, der letzte ist der starke
+    const takt = s?.folge ? k.zeit - s.anlauf - 1 : 0, letzter = !s?.folge || takt >= s.aktiv - (s.aktiv % s.folge.alle || s.folge.alle);
+    if (s?.folge && takt % s.folge.alle === 0) k.getroffen = 0;
+    const a = voll && s?.folge && !letzter ? { ...voll, ...s.folge } : voll;
     if (!a || a.schaden === 0 || k.zeit <= a.anlauf || k.zeit > a.anlauf + a.aktiv) return;
     const links = k.x + (k.blick > 0 ? a.kasten[0] : -a.kasten[1]);
     const rechts = k.x + (k.blick > 0 ? a.kasten[1] : -a.kasten[0]);
@@ -496,7 +551,7 @@ function treffer(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigni
       const schaden = a.schaden + ((a.schaden * KAMPF.ladeBonus * k.ladung) / (100 * KAMPF.ladenHoechstens) | 0);
       const richtung = a.beidseitig ? (o.x === k.x ? k.blick : o.x > k.x ? 1 : -1) : k.blick;
       liste.push({
-        von, auf, a, schaden, richtung, angriff: k.angriff,
+        fern: !!s?.folge, von, auf, a, schaden, richtung, angriff: k.angriff,
         x: (Math.max(links, o.x - w.halbeBreite) + Math.min(rechts, o.x + w.halbeBreite)) >> 1,
         y: (Math.max(unten, o.y) + Math.min(oben, o.y + w.hoehe)) >> 1,
       });
@@ -525,6 +580,7 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
     if (o.prozent >= w.rauswurfAb) o.amEnde = 1;
     o.starre = 3;
     if (!t.fern) k.starre = Math.max(k.starre, 6);
+    ladeBeide(z, t.von, t.auf, t.schaden, t.angriff, ereignisse);
     ereignisse.push({ art: 'panzer', wer: t.auf, von: t.von, x: t.x, y: t.y, schaden: t.schaden });
     return;
   }
@@ -570,6 +626,7 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
   if (raus) freieBahn(o, arena);
   wechsle(o, Lage.Getroffen);
   ereignisse.push({ art: 'treffer', wer: t.auf, von: t.von, x: t.x, y: t.y, schaden: t.schaden, wucht, angriff: t.angriff, stossX: o.vx, stossY: o.vy, raus });
+  ladeBeide(z, t.von, t.auf, t.schaden, t.angriff, ereignisse);
 }
 
 /** Werte des laufenden Spezialangriffs. */
@@ -749,6 +806,8 @@ function fuehreSpezial(k: Kaempfer, wer: number, x: number, w: FigurWerte, z: Zu
   const s = spezialVon(k, w);
   if (!s) return;
   if (s.wirft !== undefined && k.zeit === s.anlauf + 1) wirf(z, wer, s.wirft, ereignisse);
+  if (s.lawine && k.zeit === s.anlauf + 1) lawine(z, wer, s.lawine, ereignisse);
+  if (s.steht && k.zeit <= s.steht) k.vx = k.vy = 0;
   if (s.hub) {
     // Holt kurz in der Luft Schwung
     if (k.zeit < s.hub[0] && k.boden < 0) k.vy = Math.max(k.vy, -45);
@@ -848,6 +907,9 @@ function bewege(
   if (neu & Taste.Schild) k.schildVorgemerkt = (tasten & Taste.Touch ? EINGABE.vormerkenHandy : EINGABE.vormerkenPc) + 1;
   if (neu & Taste.Angriff) k.angriffVorgemerkt = (tasten & Taste.Touch ? EINGABE.vormerkenHandy : EINGABE.vormerkenPc) + 1;
   if (neu & Taste.Spezial) k.spezialVorgemerkt = (tasten & Taste.Touch ? EINGABE.vormerkenHandy : EINGABE.vormerkenPc) + 1;
+  // Schild und Spezial zusammen, egal was zuerst kommt
+  const beide = Taste.Schild | Taste.Spezial;
+  if (k.super >= SUPER.voll && (neu & beide) && (tasten & beide) === beide) k.superVorgemerkt = (tasten & Taste.Touch ? EINGABE.vormerkenHandy : EINGABE.vormerkenPc) + 1;
   k.gehalten = tasten & Taste.Angriff ? Math.min(k.gehalten + 1, 1000) : 0;
   const unten = y <= -EINGABE.runterAb;
   // Antippen: Der Stick war eben noch neutral und ist jetzt ganz unten.
@@ -863,6 +925,7 @@ function bewege(
     return;
   }
   k.zeit = Math.min(k.zeit + 1, 1_000_000);
+  if (k.superVorgemerkt > 0) k.superVorgemerkt--;
   if (k.schutz > 0) k.schutz--;
   if (k.griffSperre > 0) k.griffSperre--;
   if (k.muedeZeit > 0 && --k.muedeZeit === 0) k.muede = 0;
@@ -878,7 +941,7 @@ function bewege(
     return;
   }
   if (k.lage === Lage.Halten) {
-    halte(k, wer, x, y, alle, ereignisse);
+    halte(k, wer, x, y, alle, ereignisse, z);
     return;
   }
   if (k.lage === Lage.Werfen) {
@@ -913,13 +976,22 @@ function bewege(
   const bereit = k.boden >= 0
     ? k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen || k.lage === Lage.Wenden || (k.lage === Lage.Landen && k.zeit >= k.landeDauer)
     : k.lage === Lage.Luft && k.hilflos === 0;
-  const spezial = bereit && k.spezialVorgemerkt > 0 ? waehleSpezial(k, x, y) : -1;
+  // Die eine Taste war einen Hauch früher: Was sie begonnen hat, wird noch zum Superangriff
+  const nochFrueh = k.zeit <= 4 && k.hilflos === 0 && (k.lage === Lage.LuftAusweichen || (k.lage === Lage.Angriff && k.angriff >= Schlag.SpezialStand && k.angriff < Schlag.Super));
+  if (k.superVorgemerkt > 0 && (bereit || nochFrueh || k.lage === Lage.Senken || (k.lage === Lage.Schild && k.betaeubt === 0))) {
+    if (k.lage === Lage.LuftAusweichen) k.luftAusweichenFrei = 1;
+    if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
+    k.super = k.superVorgemerkt = k.schildVorgemerkt = k.sprungVorgemerkt = 0;
+    k.schnellfall = 0;
+    schlage(k, wer, Schlag.Super, ereignisse);
+  }
+  const spezial = bereit && k.lage !== Lage.Angriff && k.spezialVorgemerkt > 0 ? waehleSpezial(k, x, y) : -1;
   // Angriff und Schild fast gleichzeitig: Aus dem Schlag wird noch ein Griff
   if (k.boden >= 0 && k.lage === Lage.Angriff && k.laedt === 0 && k.zeit <= 3 && k.angriff <= Schlag.Lauf && (neu & Taste.Schild)) packe(k, wer, 0, ereignisse);
-  else if (bereit && k.boden >= 0 && k.angriffVorgemerkt > 0 && (tasten & Taste.Schild)) {
+  else if (bereit && k.lage !== Lage.Angriff && k.boden >= 0 && k.angriffVorgemerkt > 0 && (tasten & Taste.Schild)) {
     if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
     packe(k, wer, 0, ereignisse);
-  } else if (bereit && k.boden >= 0 && k.sprungVorgemerkt === 0 && (tasten & Taste.Schild)) {
+  } else if (bereit && k.lage !== Lage.Angriff && k.boden >= 0 && k.sprungVorgemerkt === 0 && (tasten & Taste.Schild)) {
     k.schildVorgemerkt = 0;
     k.stickFrei = 0;
     k.betaeubt = 0;
@@ -930,7 +1002,7 @@ function bewege(
     if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
     if (spezial === Schlag.SpezialSeite && k.boden < 0) k.seiteFrei = 0;
     schlage(k, wer, spezial, ereignisse);
-  } else if (bereit && k.angriffVorgemerkt > 0) {
+  } else if (bereit && k.lage !== Lage.Angriff && k.angriffVorgemerkt > 0) {
     if (k.boden >= 0 && Math.abs(x) >= 40 && k.lage !== Lage.Rennen) k.blick = x > 0 ? 1 : -1;
     schlage(k, wer, waehleAngriff(k, x, y), ereignisse);
   }
@@ -1036,6 +1108,7 @@ function bewege(
       boden: -1,
       lage: Lage.Erscheinen,
       letzteTasten: tastenDavor,
+      super: k.super,
     });
     if (leben <= 0) {
       k.lage = Lage.Besiegt;
@@ -1281,7 +1354,7 @@ function schildSteuerung(k: Kaempfer, wer: number, x: number, unten: boolean, ta
 }
 
 /** Jemanden festhalten: Angriffstaste stößt zu, eine Richtung wirft. */
-function halte(k: Kaempfer, wer: number, x: number, y: number, alle: readonly Kaempfer[], ereignisse: Ereignis[]): void {
+function halte(k: Kaempfer, wer: number, x: number, y: number, alle: readonly Kaempfer[], ereignisse: Ereignis[], z: Zustand): void {
   const o = alle[k.partner];
   k.vx = 0;
   if (k.sprungVorgemerkt > 0) k.sprungVorgemerkt--;
@@ -1303,6 +1376,7 @@ function halte(k: Kaempfer, wer: number, x: number, y: number, alle: readonly Ka
     k.stossPause = GRIFF.stossPause;
     o.prozent = Math.min(o.prozent + GRIFF.stossSchaden, 999);
     ereignisse.push({ art: 'griffstoss', wer: k.partner, von: wer, schaden: GRIFF.stossSchaden });
+    ladeBeide(z, wer, k.partner, GRIFF.stossSchaden, -1, ereignisse);
   }
   if (k.angriffVorgemerkt > 0) k.angriffVorgemerkt--;
 }

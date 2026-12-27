@@ -2,11 +2,11 @@
  * Einfacher Computergegner. Er sieht nur den Spielzustand und liefert Eingaben wie ein Mensch.
  * Nur ganze Zahlen. Was er in der Runde lernt, steht in `lernen.ts`: Gleiche Runden ergeben immer gleiche Eingaben.
  */
-import { GESCHOSSE, Schlag } from './angriffe';
+import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import type { Arena, Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand } from './spiel';
-import { FIGUREN, GRIFF, KAMPF, SCHILD, type FigurWerte } from './werte';
+import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, SUPER, type FigurWerte } from './werte';
 
 /** Wie gut der Gegner spielt. Alle Anteile in Prozent. */
 interface Koennen {
@@ -34,12 +34,16 @@ interface Koennen {
   lenkt: number;
   /** Wie oft er aus der Ferne wirft oder heranstürmt. */
   spezial: number;
+  /** Wie oft er dem Blitz ausweicht. */
+  blitz: number;
+  /** Wie oft er den vollen Superangriff einsetzt, wenn es gerade passt. */
+  super: number;
 }
 /** Gemessen mit `werkzeuge/staerke.vorlage.ts`: Die Stufen teilen gegen Menschen ein Viertel weniger aus als zuerst. */
 export const KOENNEN: Record<Staerke, Koennen> = {
-  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 17, strafe: 16, wucht: 12, schild: 17, konter: 38, griffSchild: 16, griff: 2, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 2 },
-  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 15, strafe: 15, wucht: 12, schild: 29, konter: 75, griffSchild: 20, griff: 2, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 3 },
-  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 16, strafe: 21, wucht: 11, schild: 38, konter: 75, griffSchild: 23, griff: 2, ausweichen: 29, rueckkehr: 100, lenkt: 100, spezial: 3 },
+  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 17, strafe: 16, wucht: 12, schild: 17, konter: 38, griffSchild: 16, griff: 2, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 2, blitz: 45, super: 4 },
+  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 15, strafe: 15, wucht: 12, schild: 29, konter: 75, griffSchild: 20, griff: 2, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 80, super: 10 },
+  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 16, strafe: 21, wucht: 11, schild: 38, konter: 75, griffSchild: 23, griff: 2, ausweichen: 29, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 95, super: 20 },
 };
 
 /** In so vielen Schritten trifft das nächste fremde Geschoss, sonst 999. */
@@ -200,6 +204,18 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
     return { x: seite * 100, y: 0, tasten: halten ? Taste.Angriff : 0 };
   }
 
+  // Weg von der Stelle, an der es gleich einschlägt
+  const vomBlitz = k.x - z.blitzX;
+  if (z.blitzRest > 0 && z.blitzRest < BLITZ.warnung - 14 && Math.abs(vomBlitz) < BLITZ.halb + 700 && k.lage !== Lage.Greifen && wurf(z.blitzX + laune, wer + 200, 100) < kann.blitz) {
+    if (z.blitzRest < 7 && k.boden >= 0 && Math.abs(vomBlitz) < BLITZ.halb + 450) return { x: 0, y: 0, tasten: Taste.Schild };
+    const r = k.x > haupt.rechts - 1800 ? -1 : k.x < haupt.links + 1800 ? 1 : vomBlitz >= 0 ? 1 : -1;
+    return { x: r * 100, y: 0, tasten: 0 };
+  }
+  // Lawine über dem Kopf oder Leuchtfeuer voraus: Schild hoch
+  const ueberMir = z.geschosse.some((q) => (q.art === Wurfding.Hagel || q.art === Wurfding.Schornstein) && z.teams[q.wer] !== z.teams[wer] && Math.abs(q.x - k.x) < 1100 && q.y > k.y && q.y - k.y < 4200);
+  const superDroht = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.Super && dx * ziel.blick < 0 && dy > -2600 && dy < 1500;
+  if ((ueberMir || superDroht) && k.boden >= 0 && k.schild > 600 && wurf((z.schritt >> 6) + laune, wer + 210, 100) < kann.schild + 30) return { x: 0, y: 0, tasten: Taste.Schild };
+
   // Rollen und Wegducken beginnen im Schild, deshalb kommt die Antwort hier zuerst dran
   const blockt = k.lage === Lage.Schild || k.lage === Lage.Senken;
   const ausSchild = g && ((g.masche === Masche.AmBoden && g.antwort === Antwort.Rollen) || (g.masche === Masche.Griff && g.antwort === Antwort.Wegducken) || (g.masche === Masche.Schild && g.antwort === Antwort.Packen));
@@ -211,6 +227,9 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   }
 
   const unangreifbar = ziel.schutz > 20 || ziel.lage === Lage.Erscheinen || ziel.lage === Lage.Liegen;
+  // Superangriff, wenn der andere davor steht und sich nicht schon schützt
+  if (k.super >= SUPER.voll && k.boden >= 0 && !unangreifbar && ziel.amEnde < 2 && ziel.lage !== Lage.Schild && ziel.lage !== Lage.Haengen && weit > 900 && weit < 7500 && dy > -1200 && dy < 1900
+    && wurf((z.schritt / 14 | 0) + laune, wer + 170, 100) < kann.super) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Spezial) };
   const stuermt = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.SpezialSeite;
   const wirft = ziel.lage === Lage.Angriff && (ziel.angriff === Schlag.SpezialStand ? ziel.zeit > 18 || weit < 1100 : ziel.angriff === Schlag.SpezialTief);
   /** Er kann sich gerade nicht wehren. */

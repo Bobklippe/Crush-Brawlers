@@ -1,5 +1,5 @@
 /** Anleitung in den Einstellungen: alle Angriffe und Kombos der gespielten Figur, passend zum benutzten Gerät. */
-import { GESCHOSSE, Schlag } from './regeln/angriffe';
+import { GESCHOSSE, Schlag, Wurfding } from './regeln/angriffe';
 import { FIGUREN, GRIFF as WERTE_GRIFF } from './regeln/werte';
 import { beschrifte, type TextSchluessel } from './texte';
 
@@ -59,6 +59,7 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugSchlittern', druck: [['vor', 'spezial']], schlag: Schlag.SpezialSeite, hilfe: 'hilfeSchlittern' },
       { name: 'zugHaken', druck: [['hoch', 'spezial']], schlag: Schlag.SpezialHoch, hilfe: 'hilfeHaken' },
       { name: 'zugBlech', druck: [['runter', 'spezial']], schlag: Schlag.SpezialTief, hilfe: 'hilfeBlech' },
+      { name: 'zugLawine', druck: [['schild', 'spezial']], schlag: Schlag.Super, hilfe: 'hilfeLawine' },
     ],
     kombos: [
       { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 60], onno: [0, 105] }, probe: ['Leicht', 'Nachschlag'] },
@@ -102,6 +103,7 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugSturm', druck: [['vor', 'spezial']], schlag: Schlag.SpezialSeite, hilfe: 'hilfeSturm' },
       { name: 'zugHorn', druck: [['hoch', 'spezial']], schlag: Schlag.SpezialHoch, hilfe: 'hilfeHorn' },
       { name: 'zugFalle', druck: [['runter', 'spezial']], schlag: Schlag.SpezialTief, hilfe: 'hilfeFalle' },
+      { name: 'zugLeuchtfeuer', druck: [['schild', 'spezial']], schlag: Schlag.Super, hilfe: 'hilfeLeuchtfeuer' },
     ],
     kombos: [
       { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 60], onno: [0, 105] }, probe: ['Leicht', 'Nachschlag'] },
@@ -150,6 +152,8 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: Figur
   };
   const schaden = (n: number) => {
     const s = w.spezial[n - Schlag.SpezialStand];
+    if (s?.folge) return s.schaden + Math.floor((s.aktiv - 1) / s.folge.alle) * s.folge.schaden;
+    if (s?.lawine) return GESCHOSSE[Wurfding.Schornstein]!.schaden;
     return s ? s.schaden || (s.wirft !== undefined ? GESCHOSSE[s.wirft]!.schaden : 0) : schlagschaden(n);
   };
   const schlagschaden = (n: number) => (n >= Schlag.WurfVorn ? w.wuerfe[n - Schlag.WurfVorn]! : w.angriffe[n]!).schaden;
@@ -172,7 +176,7 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: Figur
     r.append(et('span', 'wie', name), folge(druck, halten), el('b', '', zahl));
     return r;
   };
-  const zug = (z: Zug) => reihe(z.name, z.druck, `${schaden(z.schlag!)}${z.halten ? '+' : ''} %`, z.halten);
+  const zug = (z: Zug) => reihe(z.name, z.druck, `${schaden(z.schlag!)}${z.halten || z.schlag === Schlag.Super ? '+' : ''} %`, z.halten);
 
   ziel.replaceChildren(moves, kombos);
   moves.append(et('p', 'hilfe', a.stil), et('p', 'hilfe', 'lesehilfe'));
@@ -204,7 +208,9 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: Figur
     return r;
   }));
   teil('teilBoden', null, a.boden.map(zug));
-  teil('teilSpezial', null, a.spezial.flatMap((z) => [zug(z), et('p', 'hilfe wozu', z.hilfe)]));
+  const mitHilfe = (superangriff: boolean) => a.spezial.filter((z) => (z.schlag === Schlag.Super) === superangriff).flatMap((z) => [zug(z), et('p', 'hilfe wozu', z.hilfe)]);
+  teil('teilSpezial', null, mitHilfe(false));
+  teil('teilSuper', 'hilfeSuper', mitHilfe(true));
   teil('teilGriff', 'hilfeGriff', [reihe('zugPacken', [GRIFF]), reihe('zugStoss', [GRIFF, ['angriff']], `${WERTE_GRIFF.stossSchaden} %`), ...a.griff.map(zug)]);
   teil('teilAbwehr', null, [
     reihe('zugSchild', [['schild']], '', true),
@@ -219,6 +225,6 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: Figur
     reihe('zugFallen', [['runter']]),
     reihe('zugHochziehen', [['hoch']]),
   ]);
-  moves.append(et('p', 'hilfe', 'hilfeKante'), et('p', 'hilfe', 'hilfeBalken'));
+  moves.append(et('p', 'hilfe', 'hilfeKante'), et('p', 'hilfe', 'hilfeBalken'), et('p', 'hilfe', 'hilfeBlitz'));
   return a.titel;
 }

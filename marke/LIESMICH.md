@@ -1,6 +1,7 @@
 # HenSoKai Studio
 
-- `hensokai-logo.png`: Firmenlogo mit durchsichtigem Hintergrund, 1024 × 1024. Daraus ist `public/hensokai-studio.webp` für den Vorspann zugeschnitten.
-- Folgt noch: Symbol, Animation für das Logo, Animation für das Symbol.
+- `hensokai-logo.png`: Firmenlogo mit durchsichtigem Hintergrund, 1024 × 1024.
+- `hensokai-vorspann.mp4`: Animation des Logos mit Ton, 848 × 478, 6,4 Sekunden. Dieselbe Datei liegt als `src/vorspann.mp4` im Spiel.
+- Folgt noch: Symbol und Animation für das Symbol.
 
-Der Vorspann steht in `src/vorspann.ts`. Eine Animation (WebM oder MP4) ersetzt dort das Bild.
+Der Vorspann steht in `src/vorspann.ts`, der Film selbst in `index.html`. Browser erlauben Ton ohne Antippen nicht immer, dann läuft er stumm.

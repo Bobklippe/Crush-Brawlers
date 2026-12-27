@@ -66,7 +66,13 @@ export const MARKEN = {
   meldung: [51.1985, 1.3100],
   warnung: [52.5685, 0.2400],
   boewarnung: [52.8685, 3.4000],
-  boe: [56.3285, 10.8000],
-  sieg: [67.1885, 4.6000],
+  boe: [56.3285, 20.8000],
+  blitzwarnung: [77.1885, 2.2500],
+  blitz: [79.4985, 3.9300],
+  superbereit: [83.4885, 1.7500],
+  lawine: [85.2985, 4.1400],
+  schornstein: [89.4985, 1.9000],
+  leuchtfeuer: [91.4585, 3.0000],
+  sieg: [94.5185, 4.6000],
 } as const;
 export type Klang = keyof typeof MARKEN;

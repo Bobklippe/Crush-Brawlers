@@ -1,8 +1,12 @@
+import { einstellungen } from './einstellungen';
+
 /**
- * Vorspann: erst das Firmenlogo, dann der Spielname über der Arena, dann das Hauptmenü. Unter dem Logo lädt schon das
- * Spiel. Antippen oder eine Taste überspringt. Das Logo steht direkt in `index.html`, damit es sofort da ist.
+ * Vorspann: erst der Film mit dem Firmenlogo, dann der Spielname über der Arena, dann das Hauptmenü. Darunter lädt schon das
+ * Spiel. Antippen oder eine Taste überspringt. Der Film steht direkt in `index.html`, damit er sofort
+ * lädt. Ton gibt es nur, wenn der Browser das ohne Antippen erlaubt, sonst läuft er stumm.
  */
-const LOGO = 3400;
+/** Kommt der Film so lange nicht voran, geht es ohne ihn weiter. */
+const GEDULD = 5000;
 const TITEL = 3000;
 const BLENDE = 700;
 
@@ -11,6 +15,8 @@ export class Vorspann {
   private readonly logo: Promise<void>;
   private weiter: (() => void) | null = null;
   private readonly uebersprungen: boolean;
+  /** Solange der Film läuft, schweigt die Musik. */
+  zeigtFilm = false;
 
   constructor(private readonly spielfeld: HTMLElement) {
     const frage = new URLSearchParams(location.search);
@@ -32,13 +38,27 @@ export class Vorspann {
     });
   }
   private async zeigeLogo(): Promise<void> {
-    const e = this.el, bild = e?.querySelector('img');
-    if (this.uebersprungen || !e || !bild) return;
-    await bild.decode().catch(() => undefined);
-    e.classList.add('an');
-    await this.pause(LOGO);
-    e.classList.remove('an');
-    await new Promise((r) => setTimeout(r, BLENDE));
+    const e = this.el, film = e?.querySelector('video');
+    if (this.uebersprungen || !e || !film) return;
+    this.zeigtFilm = true;
+    const laut = film.volume = Math.min(1, einstellungen.geraeuschLaut);
+    film.muted = laut <= 0;
+    const weiter = () => this.weiter?.();
+    let zuletzt = -1;
+    // Steckt er fest, weil das Netz hängt, wartet niemand ewig
+    const wacht = setInterval(() => { if (film.currentTime === zuletzt) weiter(); zuletzt = film.currentTime; }, GEDULD);
+    film.addEventListener('ended', weiter);
+    film.addEventListener('error', weiter);
+    film.addEventListener('playing', () => e.classList.add('an'), { once: true });
+    const vorbei = this.pause(60000);
+    film.play().catch(() => { film.muted = true; return film.play(); }).catch(weiter);
+    await vorbei;
+    clearInterval(wacht);
+    e.classList.add('blendet');
+    // Der Ton blendet mit aus
+    for (let i = 9; i >= 0; i--) { film.volume = (laut * i) / 10; await new Promise((r) => setTimeout(r, BLENDE / 10)); }
+    film.pause();
+    this.zeigtFilm = false;
     e.classList.add('weg');
     setTimeout(() => e.remove(), 1200);
   }

@@ -146,10 +146,10 @@ export const ERSCHEINEN_DAUER = 40;
 export const WIND = {
   /** Ruhe bis zur ersten Böe und zwischen zweien, dazu bis zu `streuung` Schritte mehr. */
   erste: 1100,
-  pause: 1390,
+  pause: 910,
   streuung: 480,
   warnung: 144,
-  dauer: 480,
+  dauer: 960,
   /** So lange schwillt die Böe an und ab. */
   rampe: 28,
   /** Schub je Schritt bei Gewicht 100: am Boden, geduckt hinter dem Schild, in der Luft und für Geworfenes. */
@@ -157,6 +157,23 @@ export const WIND = {
   schild: 24,
   luft: 138,
 } as const;
+
+/** Blitze im Sturm. Die Stelle leuchtet erst auf, dann schlägt es ein. Trifft jeden in der Säule, ein Schild hält ihn ab. */
+export const BLITZ = {
+  /** Schritte vom Beginn der Böe bis zum ersten Einschlag und danach zwischen zweien. */
+  erster: 130,
+  takt: 240,
+  warnung: 84,
+  /** Halbe Breite der Säule. */
+  halb: 950,
+  schaden: 18,
+  stoss: [42, 91],
+  basis: 215,
+  wachs: 150,
+} as const;
+
+/** Superleiste. Sie füllt sich mit jedem Prozent, das man austeilt oder einsteckt, und bleibt nach einem Rauswurf erhalten. */
+export const SUPER = { voll: 1000, teiltAus: 6, stecktEin: 3 } as const;
 
 export const KAMPF = {
   leben: 3,

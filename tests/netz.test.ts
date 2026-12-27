@@ -63,8 +63,9 @@ describe('Online im Gleichlauf', () => {
         if (x.schritt > Math.min(r.gegeben[0]!.length, r.gegeben[1]!.length)) continue;
         expect(pruefsumme(x.jetzt)).toBe(pruefsumme(vergleich(r.gegeben, x.schritt).z));
       }
-      const { alle } = vergleich(r.gegeben, 3900);
-      for (const s of r.sicher) for (const art of ['treffer', 'hinaus', 'vorbei']) expect(Math.abs(zaehle(s, art) - zaehle(alle, art))).toBeLessThanOrEqual(3);
+      // Die Geräte stehen am Ende nicht im selben Schritt: Erlaubt ist, was in dieser Zeit wirklich passiert ist
+      const { alle } = vergleich(r.gegeben, 3900), frueh = vergleich(r.gegeben, 3800).alle, spaet = vergleich(r.gegeben, Math.max(a.schritt, b.schritt)).alle;
+      for (const s of r.sicher) for (const art of ['treffer', 'hinaus', 'vorbei']) expect(Math.abs(zaehle(s, art) - zaehle(alle, art)), art).toBeLessThanOrEqual(3 + zaehle(spaet, art) - zaehle(frueh, art));
       expect(r.sofort.flat().some((e) => NUR_SICHER.has(e.art))).toBe(false);
       expect(r.weiteste).toBeLessThanOrEqual(26);
     });

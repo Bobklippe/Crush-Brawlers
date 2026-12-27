@@ -1,5 +1,5 @@
 import type { Wahl } from '../einstellungen';
-import { Schlag } from '../regeln/angriffe';
+import { Schlag, Wurfding } from '../regeln/angriffe';
 import { Lage, Phase, type Ereignis, type Zustand } from '../regeln/spiel';
 import type { Klang } from './marken';
 import { ton, type Art } from './ton';
@@ -38,6 +38,11 @@ export class Geschehen {
         if (e.was) ton.spiele(e.was === 1 ? 'boewarnung' : 'boe', { ort: e.richtung * -0.35 });
         continue;
       }
+      if (e.art === 'blitz') {
+        ton.spiele(e.was === 1 ? 'blitzwarnung' : 'blitz', { ort: e.x / 19000, hoehe: streue() });
+        if (e.was === 2) ton.ducke(0.4, 0.5);
+        continue;
+      }
       if (!k) continue;
       const onno = figur(e.wer) === 'onno', ort = ('x' in e ? e.x : k.x) / 19000;
       // Onno ist schwerer, das hört man an jeder Bewegung
@@ -51,6 +56,7 @@ export class Geschehen {
         case 'kante': case 'hochziehen': spiele('kante', { hoehe: streue(schwer), laut: e.art === 'kante' ? 1 : 0.6 }); break;
         case 'erscheinen': if (z.phase === Phase.Kampf) spiele('erscheinen', { hoehe: 1 }); break;
         case 'schlag': this.schlag(e.angriff, onno, spiele); break;
+        case 'superbereit': if (z.phase === Phase.Kampf) spiele('superbereit', { hoehe: 1 }); break;
         case 'laden':
           this.laden[e.wer]?.();
           this.laden[e.wer] = spiele('laden', { hoehe: schwer });
@@ -72,8 +78,14 @@ export class Geschehen {
         case 'gepackt': spiele('griff'); break;
         case 'losgerissen': spiele('griff', { hoehe: streue(1.3) }); break;
         case 'wurf': spiele('wurf', { hoehe: streue(schwer) }); break;
-        case 'geworfen': spiele((['ziegel', 'licht', 'falle'] as const)[e.was] ?? 'ziegel'); break;
-        case 'geschossEnde': spiele(e.wie === 1 ? 'zisch' : e.was === 0 ? 'ziegelbruch' : e.was === 2 ? 'explosion' : 'zisch'); break;
+        case 'geworfen': if (e.was < 3) spiele((['ziegel', 'licht', 'falle'] as const)[e.was] ?? 'ziegel'); break;
+        case 'geschossEnde': {
+          const hagel = e.was === Wurfding.Hagel;
+          if (hagel && e.wie === 1) break;
+          spiele(e.wie === 1 ? 'zisch' : hagel || e.was === Wurfding.Ziegel ? 'ziegelbruch' : e.was === Wurfding.Laterne ? 'explosion' : e.was === Wurfding.Schornstein ? 'schornstein' : 'zisch', hagel ? { laut: 0.55, hoehe: streue(1, 0.15) } : {});
+          if (e.was === Wurfding.Schornstein) ton.ducke(0.4, 0.5);
+          break;
+        }
         case 'gespiegelt': spiele('spiegel'); break;
         case 'hinaus': spiele('hinaus', { hoehe: 1 }); ton.ducke(0.4, 0.5); if (z.phase === Phase.Kampf) ton.belohne(); break;
       }
@@ -81,6 +93,7 @@ export class Geschehen {
   }
 
   private schlag(a: number, onno: boolean, spiele: (n: Klang, art?: Art) => void): void {
+    if (a === Schlag.Super) { spiele(onno ? 'leuchtfeuer' : 'lawine', { hoehe: 1 }); ton.ducke(0.4, 1.2); return; }
     if (a === Schlag.SpezialSeite) return spiele(onno ? 'sturm' : 'schlittern');
     if (a === Schlag.SpezialHoch) return spiele(onno ? 'horn' : 'haken', { hoehe: 1 });
     if (a === Schlag.SpezialTief && !onno) return spiele('blech');
