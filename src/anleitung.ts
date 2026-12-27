@@ -57,7 +57,7 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
     ],
     kombos: [
       { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], ab: 0, bis: 60, probe: ['Leicht', 'Nachschlag'] },
-      { name: 'komboKette', druck: [['hoch', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch], ab: 0, bis: 60, probe: ['Hoch', 'Hoch'] },
+      { name: 'komboKette', druck: [['hoch', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch], ab: 0, bis: 45, probe: ['Hoch', 'Hoch'] },
       { name: 'komboHimmel', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], ab: 15, bis: 105, probe: ['WurfHoch', 'LuftHoch'] },
       { name: 'komboWurfHaken', druck: [GRIFF, ['runter'], ['hoch', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch], ab: 30, bis: 105, probe: ['WurfTief', 'Hoch'] },
       { name: 'komboFeger', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], ab: 60, bis: 105, probe: ['Tief', 'Hoch'] },
@@ -86,7 +86,7 @@ function el(art: string, klasse = '', inhalt = ''): HTMLElement {
 const et = (art: string, klasse: string, s: TextSchluessel) => beschrifte(el(art, klasse), s);
 
 /** Baut die beiden Bereiche und gibt zurück, wie die Figur heißt. */
-export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Geraet): TextSchluessel {
+export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Geraet, immer: boolean, schalte: () => void): TextSchluessel {
   const a = ANLEITUNGEN[figur], w = FIGUREN[figur];
   const taste = (z: Zeichen) => {
     const s = TASTEN[geraet][z], k = `taste ${z}`;
@@ -128,9 +128,18 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, geraet: Gerae
   ziel.replaceChildren(moves, kombos);
   moves.append(et('p', 'hilfe', a.stil), et('p', 'hilfe', 'lesehilfe'));
   if (geraet === 'links' || geraet === 'rechts') moves.append(et('p', 'hilfe', 'hilfeZwei'));
-  kombos.append(et('p', 'hilfe', 'hilfeKombos'), ...a.kombos.map((k) => {
+  // Der Schalter sagt selbst, was gerade gilt
+  const schalter = document.createElement('button');
+  schalter.type = 'button';
+  schalter.className = 'schalter';
+  schalter.setAttribute('role', 'switch');
+  schalter.setAttribute('aria-checked', String(immer));
+  schalter.append(et('span', '', immer ? 'kombosImmer' : 'kombosSchaden'), el('i'));
+  schalter.addEventListener('click', schalte);
+  kombos.append(schalter, et('p', 'hilfe', immer ? 'hilfeImmer' : 'hilfeSchaden'), et('p', 'hilfe', 'hilfeKombos'), ...a.kombos.map((k) => {
     const r = reihe(k.name, k.druck, `${k.schlaege.reduce((s, n) => s + schaden(n), 0)} %`);
     r.classList.add('kombo');
+    if (immer) return r;
     // Derselbe Farbverlauf wie im Balken über dem Kopf, hell ist der passende Bereich
     const b = el('span', 'bereich');
     b.style.setProperty('--ab', `${(k.ab * 100) / w.rauswurfAb}%`);

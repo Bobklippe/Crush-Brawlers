@@ -18,9 +18,10 @@ export const FOLGEN: Record<string, { s: number; luft: boolean }> = {
 };
 
 /** Gibt zurück, wie viele Folgeschläge den noch wehrlosen Gegner trafen. `lenkt` -1 bis 1, `reaktion` in Einzelbildern. */
-export function spieleKombo(start: string, folgen: readonly string[], prozent: number, lenkt: number, reaktion: number): number {
+export function spieleKombo(start: string, folgen: readonly string[], prozent: number, lenkt: number, reaktion: number, immer = false): number {
   const z = neuesSpiel(DACHGARTEN, 7, 2), nichts: Eingabe = { x: 0, y: 0, tasten: 0 };
   while (z.phase !== Phase.Kampf) rechneSchritt(z, [nichts, nichts], DACHGARTEN, W);
+  z.kombosImmer = immer ? 1 : 0;
   const [k, o] = z.kaempfer as [typeof z.kaempfer[0] & object, typeof z.kaempfer[0] & object];
   for (const f of [k, o]) Object.assign(f, { y: 0, vx: 0, vy: 0, boden: 0, lage: Lage.Stehen, zeit: 0, schutz: 0 });
   Object.assign(k, { x: -3000, blick: 1 });
@@ -48,7 +49,7 @@ export function spieleKombo(start: string, folgen: readonly string[], prozent: n
       }
     }
     const wehrlos = o.lage === Lage.Getroffen && o.betaeubt > 0;
-    for (const q of rechneSchritt(z, [e, { x: lenkt * 100, y: 0, tasten: 0 }], DACHGARTEN, W)) {
+    for (const q of rechneSchritt(z, [e, { x: n < 0 ? 0 : lenkt * 100, y: 0, tasten: 0 }], DACHGARTEN, W)) {
       if (q.art !== 'treffer' || q.von !== 0) continue;
       if (n >= 0 && (!wehrlos || q.angriff !== FOLGEN[folgen[n]!]!.s)) return n;
       n++;

@@ -68,7 +68,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
       weg = 3;
       const hieb: Hieb = { von: g.wer, auf, a, schaden, richtung: a.liegt ? (o.x >= g.x ? 1 : -1) : g.vx < 0 ? -1 : 1, angriff: a.schlag, x: a.liegt ? (g.x + o.x) >> 1 : g.x, y: a.liegt ? g.y + 500 : g.y, fern: true };
       const k = z.kaempfer[g.wer];
-      if (k && !blocke(o, k, hieb, ereignisse)) schleudere(z.kaempfer, hieb, w, arena, ereignisse);
+      if (k && !blocke(o, k, hieb, ereignisse)) schleudere(z, hieb, w, arena, ereignisse);
     });
     const e = arena.grenze;
     if (g.x < e.links || g.x > e.rechts || g.y < e.unten) weg = 1;

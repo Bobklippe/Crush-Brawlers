@@ -346,7 +346,11 @@ export class Oberflaeche {
 
   private zeigeZuege(): void {
     const g = this.tastenWahl.value as Geraet;
-    beschrifte(this.werSpielt, baueAnleitung(this.zuege, this.figuren[g === 'rechts' ? 1 : 0], g));
+    beschrifte(this.werSpielt, baueAnleitung(this.zuege, this.figuren[g === 'rechts' ? 1 : 0], g, einstellungen.kombosImmer, () => {
+      aendere({ kombosImmer: !einstellungen.kombosImmer });
+      this.zeigeZuege();
+      this.zuege.querySelector<HTMLElement>('.schalter')?.focus();
+    }));
   }
 
   private baueMenue(beiQualitaet: () => void): void {

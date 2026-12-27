@@ -124,6 +124,10 @@ export interface Kaempfer {
   griffSperre: number;
   letzteRichtung: number;
   kantenGriffe: number;
+  /** Treffer am Stück, ohne sich wehren zu können. */
+  serie: number;
+  /** 1: Dieser Flug lässt sich nicht verbiegen, siehe `kombosImmer`. */
+  gebannt: number;
   spezialVorgemerkt: number;
   /** 1, solange der Spezialangriff zur Seite in der Luft noch frei ist. */
   seiteFrei: number;
@@ -153,6 +157,8 @@ export interface Zustand {
   phaseZeit: number;
   /** Nummer des Siegers, sonst -1. */
   sieger: number;
+  /** 1: Kombos klappen bei jedem Schaden, siehe `kombo` in angriffe.ts. */
+  kombosImmer: number;
   kaempfer: Kaempfer[];
   geschosse: Geschoss[];
 }
@@ -242,6 +248,8 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     spezialVorgemerkt: 0,
     seiteFrei: 1,
     hilflos: 0,
+    serie: 0,
+    gebannt: 0,
   };
 }
 
@@ -254,6 +262,7 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1): Zustand
     phaseZeit: 0,
     sieger: -1,
     geschosse: [],
+    kombosImmer: 0,
     kaempfer: Array.from({ length: anzahl }, (_, i) => {
       const k = neuerKaempfer(arena);
       if (anzahl > 1) {
@@ -278,7 +287,7 @@ export function pruefsumme(z: Zustand): number {
   };
   nimm(z.schritt);
   nimm(z.zufall);
-  nimm(z.phase); nimm(z.phaseZeit); nimm(z.sieger);
+  nimm(z.phase); nimm(z.phaseZeit); nimm(z.sieger); nimm(z.kombosImmer);
   for (const k of z.kaempfer) {
     nimm(k.x); nimm(k.y); nimm(k.vx); nimm(k.vy); nimm(k.blick); nimm(k.lage); nimm(k.zeit);
     nimm(k.boden); nimm(k.doppelsprungFrei); nimm(k.schnellfall); nimm(k.durchfallen); nimm(k.gnade);
@@ -287,7 +296,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.prozent); nimm(k.leben); nimm(k.angriff); nimm(k.angriffVorgemerkt); nimm(k.gehalten); nimm(k.laedt); nimm(k.ladung);
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
-    nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe);
+    nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
     nimm(k.spezialVorgemerkt); nimm(k.seiteFrei); nimm(k.hilflos);
   }
   for (const g of z.geschosse) {
@@ -353,8 +362,8 @@ export function rechneSchritt(
   if (z.kaempfer.length > 1) {
     draengle(z.kaempfer, arena);
     if (frei) {
-      treffer(z.kaempfer, werte, arena, ereignisse);
-      griffe(z.kaempfer, werte, arena, ereignisse);
+      treffer(z, werte, arena, ereignisse);
+      griffe(z, werte, arena, ereignisse);
       const uebrig = z.kaempfer.filter((k) => k.leben > 0);
       if (uebrig.length < 2) {
         z.phase = Phase.Vorbei;
@@ -393,7 +402,8 @@ function draengle(alle: Kaempfer[], arena: Arena): void {
 }
 
 /** Prüft alle Trefferflächen auf einmal, damit sich auch beide gleichzeitig treffen können. */
-function treffer(alle: Kaempfer[], werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+function treffer(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+  const alle = z.kaempfer;
   const liste: Hieb[] = [];
   alle.forEach((k, von) => {
     if (k.lage !== Lage.Angriff || k.laedt > 0 || k.starre > 0) return;
@@ -419,20 +429,21 @@ function treffer(alle: Kaempfer[], werte: readonly FigurWerte[], arena: Arena, e
     });
   });
   for (const t of liste) {
-    if (!blocke(alle[t.auf]!, alle[t.von]!, t, ereignisse)) schleudere(alle, t, (werte[t.auf] ?? werte[0])!, arena, ereignisse);
+    if (!blocke(alle[t.auf]!, alle[t.von]!, t, ereignisse)) schleudere(z, t, (werte[t.auf] ?? werte[0])!, arena, ereignisse);
   }
 }
 
 export interface Hieb {
   /** Aus der Ferne: Wer geworfen hat, spürt nichts vom Aufprall. */
   fern?: boolean;
-  von: number; auf: number; a: Pick<Angriff, 'stoss' | 'basis' | 'wachs'>; schaden: number; richtung: number; angriff: number; x: number; y: number;
+  von: number; auf: number; a: Pick<Angriff, 'stoss' | 'basis' | 'wachs' | 'kombo'>; schaden: number; richtung: number; angriff: number; x: number; y: number;
 }
 
 /** Der Getroffene nimmt Schaden und fliegt. Gilt für Schläge und Würfe. */
-export function schleudere(alle: Kaempfer[], t: Hieb, w: FigurWerte, arena: Arena, ereignisse: Ereignis[]): void {
-  const o = alle[t.auf]!, k = alle[t.von]!;
+export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ereignisse: Ereignis[]): void {
+  const alle = z.kaempfer, o = alle[t.auf]!, k = alle[t.von]!;
   loese(o, alle);
+  o.serie = o.lage === Lage.Getroffen && o.betaeubt > 0 ? o.serie + 1 : 1;
   const raus = o.amEnde > 0 || o.prozent >= w.rauswurfAb;
   const p = o.lage === Lage.Angriff ? spezialVon(o, w)?.panzer : undefined;
   if (p && !raus && o.zeit >= p[0] && o.zeit <= p[1] && t.schaden <= p[2]) {
@@ -445,7 +456,11 @@ export function schleudere(alle: Kaempfer[], t: Hieb, w: FigurWerte, arena: Aren
   }
   const ladung = t.fern ? 0 : k.ladung;
   o.prozent = Math.min(o.prozent + t.schaden, 999);
-  const voll = t.a.basis + ((o.prozent * t.a.wachs) / 100 | 0) + ((t.a.basis * KAMPF.ladeBonus * ladung) / (200 * KAMPF.ladenHoechstens) | 0);
+  // Endlos geht das nicht: Nach ein paar Treffern am Stück zählt wieder der echte Schaden
+  const hilft = z.kombosImmer > 0 && t.a.kombo !== undefined && o.serie <= KAMPF.komboHoechstens;
+  o.gebannt = hilft ? 1 : 0;
+  const wie = hilft ? t.a.kombo! : o.prozent;
+  const voll = t.a.basis + ((wie * t.a.wachs) / 100 | 0) + ((t.a.basis * KAMPF.ladeBonus * ladung) / (200 * KAMPF.ladenHoechstens) | 0);
   const wucht = raus ? KAMPF.rauswurfTempo : Math.min((voll * 200 / (100 + w.gewicht)) | 0, KAMPF.wuchtHoechstens);
   const starre = raus ? KAMPF.starreHoechstens : Math.min(KAMPF.starreGrund + (t.schaden >> 1), KAMPF.starreHoechstens);
   if (!t.fern) k.starre = Math.max(k.starre, starre);
@@ -476,7 +491,7 @@ export function schleudere(alle: Kaempfer[], t: Hieb, w: FigurWerte, arena: Aren
   }
   o.vy = vy;
   o.taumelt = wucht >= KAMPF.taumeltAb ? 1 : 0;
-  o.betaeubt = Math.min(KAMPF.betaeubtGrund + ((wucht / KAMPF.betaeubtTeiler) | 0), KAMPF.betaeubtHoechstens);
+  o.betaeubt = Math.min(KAMPF.betaeubtGrund + ((wucht / KAMPF.betaeubtTeiler) | 0), KAMPF.betaeubtHoechstens) + (hilft ? KAMPF.komboZeit : 0);
   o.amEnde = raus ? 2 : o.prozent >= w.rauswurfAb ? 1 : 0;
   if (raus) freieBahn(o, arena);
   wechsle(o, Lage.Getroffen);
@@ -552,7 +567,8 @@ function loese(k: Kaempfer, alle: readonly Kaempfer[]): void {
 }
 
 /** Zupacken, festhalten und werfen. Läuft nach den Schlägen: Wer beim Greifen getroffen wird, packt nicht mehr zu. */
-function griffe(alle: Kaempfer[], werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+  const alle = z.kaempfer;
   const paare: [Kaempfer, number, Kaempfer, number][] = [];
   alle.forEach((k, von) => {
     if (k.lage !== Lage.Greifen || k.starre > 0 || k.zeit <= GRIFF.anlauf || k.zeit > GRIFF.anlauf + GRIFF.aktiv) return;
@@ -622,7 +638,7 @@ function griffe(alle: Kaempfer[], werte: readonly FigurWerte[], arena: Arena, er
     const auf = k.partner;
     k.partner = o.partner = -1;
     o.griffSperre = GRIFF.sperre;
-    schleudere(alle, { von, auf, a: w, schaden: w.schaden, richtung: k.blick, angriff: k.angriff, x: o.x, y: o.y + 900 }, (werte[auf] ?? werte[0])!, arena, ereignisse);
+    schleudere(z, { von, auf, a: w, schaden: w.schaden, richtung: k.blick, angriff: k.angriff, x: o.x, y: o.y + 900 }, (werte[auf] ?? werte[0])!, arena, ereignisse);
   });
 }
 
@@ -905,6 +921,7 @@ function bewege(
     if (k.boden >= 0) k.vx = naehere(k.vx, 0, 7);
     else {
       // Mit dem Stick verbiegt man seine Flugbahn. Die Bremse darf das Lenken nicht aufheben.
+      if (k.gebannt) x = 0;
       const lenkt = x !== 0 && k.vx * x >= 0 && Math.abs(k.vx) < KAMPF.lenkTempo;
       k.vx = (lenkt ? k.vx : naehere(k.vx, 0, KAMPF.flugBremse)) + ((x * KAMPF.lenken) / 100 | 0);
       k.vy = Math.max(k.vy - w.schwerkraft, -w.fallTempo);
