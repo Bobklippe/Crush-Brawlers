@@ -1,0 +1,12 @@
+name = "crush-brawlers"
+main = "raum.js"
+compatibility_date = "2026-10-01"
+
+[[durable_objects.bindings]]
+name = "RAEUME"
+class_name = "Raum"
+
+# Auf dem kostenlosen Plan gibt es nur Räume mit SQLite-Speicher
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Raum"]

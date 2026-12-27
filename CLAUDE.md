@@ -52,6 +52,14 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - Jede Figur bekommt in `src/anleitung.ts` alle Angriffe und Kombos, auf Deutsch und Englisch.
 - Nur Kombos aufnehmen, die wirklich treffen: mit `werkzeuge/kombos.vorlage.ts` suchen, Bereiche je Gegner angeben, `tests/anleitung.test.ts` prüft sie.
 
+## Online
+
+- `src/netz/gleichlauf.ts` rechnet beide Geräte im Gleichlauf: nur Eingaben gehen hin und her, Falschgeratenes wird neu
+  gerechnet. Jeder neue Wert im Spielzustand gehört in `kopiere` und `pruefsumme`, sonst laufen die Geräte auseinander.
+- `server/` ist die Vermittlung (Cloudflare Worker, speichert nichts). Lokal: dort `npm install`, dann `npm run lokal`.
+  Die Adresse steht in `src/netz/adresse.ts`. Zugangsdaten und Kontonummer kommen nie ins Repository.
+- Prüfen mit `tests/netz.test.ts` und `node werkzeuge/online.mjs <adresse> direkt`, dann `server` und `schlecht`.
+
 ## Technik
 
 - TypeScript (streng), Three.js, Vite, Vitest. Keine Spiel-Engine, keine Physik-Engine.

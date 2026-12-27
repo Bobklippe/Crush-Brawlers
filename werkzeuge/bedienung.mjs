@@ -116,7 +116,7 @@ async function pad() {
 async function zweit() {
   const s = await oeffne({ viewport: { width: 1280, height: 720 } });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
-  await s.keyboard.press('ArrowRight'); await s.keyboard.press('Space'); await s.waitForTimeout(80); await s.keyboard.press('Space'); await s.waitForTimeout(300);
+  await s.focus('.auswahl .zwei'); await s.keyboard.press('Space'); await s.waitForTimeout(80); await s.keyboard.press('Space'); await s.waitForTimeout(300);
   const g = (i) => s.evaluate((n) => window.figur(n), i);
   const a0 = await g(0), b0 = await g(1);
   await s.waitForFunction(() => window.runde().phase === 1, null, { timeout: 8000 });

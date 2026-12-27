@@ -21,3 +21,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.log
+
+# Lokaler Stand des Servers
+.wrangler/
+.dev.vars
