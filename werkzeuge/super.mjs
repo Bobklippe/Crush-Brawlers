@@ -1,5 +1,6 @@
 // Prüft im Browser: Vorspannfilm, Supertaste E, Stern am Handy, Anleitung. Aufruf: node werkzeuge/super.mjs [adresse]
-import { starteBrowser } from './browser.mjs';
+process.env.TON_GESPERRT = '1';      // wie bei echten Spielern: Ton erst nach einer Berührung
+const { starteBrowser } = await import('./browser.mjs');
 const adresse = process.argv[2] ?? 'http://localhost:5173/', br = await starteBrowser(true);
 let schlecht = 0;
 const pruefe = (n, ok, mehr = '') => { console.log(ok ? 'ok  ' : 'FEHLT', n, mehr); if (!ok) schlecht++; };
@@ -12,9 +13,12 @@ const neu = async (o, gespeichert = {}) => {
 // Vorspann
 let s = await neu({ viewport: { width: 1280, height: 720 } }, { qualitaet: 'mittel' });
 await s.goto(`${adresse}?vorspann`);
+const bitte = (x) => x.waitForSelector('#vorspann p', { timeout: 15000 });
+await bitte(s); await s.waitForTimeout(1500); await s.screenshot({ path: 'pruefbilder/vorspann_bitte.png' });
+await s.keyboard.press('Space');
 const film = () => s.evaluate(() => { const v = document.querySelector('#vorspann video'); return v && { zeit: v.currentTime, laeuft: !v.paused, stumm: v.muted, breit: v.videoWidth, fehler: v.error?.message }; });
 await s.waitForFunction(() => (document.querySelector('#vorspann video')?.currentTime ?? 0) > 1, null, { timeout: 15000 }).catch(() => undefined);
-const f = await film(); pruefe('Vorspann läuft', !!f?.laeuft && f.breit === 848, JSON.stringify(f));
+const f = await film(); pruefe('Vorspann läuft mit Ton', !!f?.laeuft && f.breit === 848 && !f.stumm, JSON.stringify(f));
 await s.waitForFunction(() => (document.querySelector('#vorspann video')?.currentTime ?? 9) > 3.6, null, { timeout: 15000 }).catch(() => undefined);
 await s.screenshot({ path: 'pruefbilder/vorspann.png' });
 const da = await s.waitForSelector('.titel.bereit', { timeout: 40000 }).then(() => true, () => false);
@@ -22,9 +26,15 @@ pruefe('danach kommt das Menü', da && !(await film()));
 await s.close();
 // Antippen überspringt
 s = await neu({ viewport: { width: 1280, height: 720 } });
-await s.goto(`${adresse}?vorspann`); await s.waitForFunction(() => (document.querySelector('#vorspann video')?.currentTime ?? 0) > 0.5, null, { timeout: 15000 });
+await s.goto(`${adresse}?vorspann`); await bitte(s); await s.mouse.click(600, 300); await s.waitForFunction(() => (document.querySelector('#vorspann video')?.currentTime ?? 0) > 0.5, null, { timeout: 15000 });
 await s.mouse.click(600, 300); await s.waitForTimeout(2300);
 pruefe('Antippen überspringt den Film', !(await film()));
+await s.close();
+// Handy: Antippen startet mit Ton
+s = await neu({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+await s.goto(`${adresse}?vorspann`); await bitte(s); await s.waitForTimeout(1500); await s.screenshot({ path: 'pruefbilder/vorspann_handy.png' });
+await s.touchscreen.tap(400, 200); await s.waitForTimeout(1500);
+const h = await film(); pruefe('Am Handy läuft er nach dem Antippen mit Ton', !!h?.laeuft && !h.stumm && h.zeit > 0.5, JSON.stringify(h));
 await s.close();
 // Tastatur und Handy
 const kampf = async (s) => {
