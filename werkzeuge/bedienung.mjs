@@ -101,7 +101,8 @@ async function pad() {
   await s.addInitScript(() => { window.pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]; });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
   const k = (i, an) => s.evaluate(([n, w]) => { window.pad.buttons[n] = { pressed: w, value: +w }; }, [i, an]);
-  await s.evaluate(() => { window.pad.axes[0] = -1; }); await s.waitForTimeout(120); await s.evaluate(() => { window.pad.axes[0] = 0; }); await s.waitForTimeout(120);
+  // Zweimal nach links: über „Rangliste“ zu „Frei üben“
+  for (let i = 0; i < 2; i++) { await s.evaluate(() => { window.pad.axes[0] = -1; }); await s.waitForTimeout(120); await s.evaluate(() => { window.pad.axes[0] = 0; }); await s.waitForTimeout(120); }
   for (let i = 0; i < 2; i++) { await k(0, true); await s.waitForTimeout(150); await k(0, false); await s.waitForTimeout(150); }
   pruefe('Controller startet das Spiel', await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt')));
   const a = await f(s); await s.evaluate(() => { window.pad.axes[0] = -0.95; });
@@ -134,7 +135,7 @@ async function zweit() {
   await heran('ArrowLeft', 'ShiftRight');
   await s.keyboard.press('Comma', { delay: 50 }); await s.waitForTimeout(600); pruefe('Komma trifft Spieler 1', (await g(0)).prozent > 0);
   pruefe('Anzeige zeigt den Schaden', (await s.textContent('.tafel.t2 .zahl')) === `${(await g(1)).prozent}%`);
-  const balken = await s.evaluate(() => [...document.querySelectorAll('.schadensbalken')].map((b, i) => ({ soll: Math.min(100, window.figur(i).prozent / 1.2), ist: parseFloat(b.style.getPropertyValue('--voll')), an: b.style.opacity === '1', breite: b.offsetWidth })));
+  const balken = await s.evaluate(() => [...document.querySelectorAll('.schadensbalken')].slice(0, 2).map((b, i) => ({ soll: Math.min(100, window.figur(i).prozent / 1.2), ist: parseFloat(b.style.getPropertyValue('--voll')), an: b.style.opacity === '1', breite: b.offsetWidth })));
   pruefe('Balken über beiden Köpfen passen zum Schaden', balken.length === 2 && balken.every((b) => b.an && b.breite >= 30 && Math.abs(b.soll - b.ist) < 0.2), balken.map((b) => `${b.ist}%`).join(' '));
   await s.waitForTimeout(300); await s.keyboard.down('KeyF'); await s.waitForTimeout(350); pruefe('Halten lädt den Wuchtschlag auf', (await g(0)).laedt === 1); await s.keyboard.up('KeyF');
   await s.waitForFunction(() => [0, 1].every((i) => window.figur(i).lage === 0), null, { timeout: 5000 }).catch(() => {});

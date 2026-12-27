@@ -1,0 +1,296 @@
+// Konten und Rangliste. Von der E-Mail-Adresse kommt nur ein Prüfwert an, vom Passwort nur ein daraus berechneter Schlüssel.
+import { DurableObject } from 'cloudflare:workers';
+import { melde, pruefeAbo } from './push.js';
+import { gleichform, pruefeName, START, werte } from './wertung.js';
+
+const FIGUREN = ['tilda', 'onno'];
+const TAG = 86_400_000;
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+const summe = async (t) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+const zufall = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const istHex = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
+const gleich = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % b.length); return d === 0; };
+const fehler = (grund, status = 400) => ({ status, daten: { fehler: grund } });
+
+export class Liste extends DurableObject {
+  constructor(ctx, umgebung) {
+    super(ctx, umgebung);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS spieler (id TEXT PRIMARY KEY, mail TEXT UNIQUE NOT NULL, name TEXT NOT NULL, form TEXT UNIQUE NOT NULL, salz TEXT NOT NULL, schluessel TEXT NOT NULL, seit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS sitzung (zeichen TEXT PRIMARY KEY, wer TEXT NOT NULL, bis INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS wert (wer TEXT NOT NULL, figur TEXT NOT NULL, punkte INTEGER NOT NULL, siege INTEGER NOT NULL, niederlagen INTEGER NOT NULL, PRIMARY KEY (wer, figur));
+      CREATE INDEX IF NOT EXISTS nachPunkten ON wert (punkte DESC);
+      CREATE TABLE IF NOT EXISTS duell (paar TEXT NOT NULL, tag INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (paar, tag));
+      CREATE TABLE IF NOT EXISTS versuch (was TEXT PRIMARY KEY, n INTEGER NOT NULL, bis INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS suche (wer TEXT PRIMARY KEY, punkte INTEGER NOT NULL, fassung TEXT NOT NULL, seit INTEGER NOT NULL, zuletzt INTEGER NOT NULL, raum TEXT);
+      CREATE TABLE IF NOT EXISTS freund (a TEXT NOT NULL, b TEXT NOT NULL, ja INTEGER NOT NULL, PRIMARY KEY (a, b));
+      CREATE INDEX IF NOT EXISTS freundB ON freund (b);
+      CREATE TABLE IF NOT EXISTS einladung (an TEXT NOT NULL, von TEXT NOT NULL, raum TEXT NOT NULL, bis INTEGER NOT NULL, PRIMARY KEY (an, raum));
+      CREATE TABLE IF NOT EXISTS abo (url TEXT PRIMARY KEY, wer TEXT NOT NULL, sitzung TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, sprache TEXT NOT NULL, seit INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS aboWer ON abo (wer);
+    `);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
+  }
+
+  eine(sql, ...w) { return this.sql.exec(sql, ...w).toArray()[0]; }
+
+  /** Bremst Durchprobieren. Gibt false zurück, wenn es zu viel war. */
+  darf(was, hoechstens, dauer) {
+    const jetzt = Date.now();
+    this.sql.exec('DELETE FROM versuch WHERE bis < ?', jetzt);
+    this.sql.exec('INSERT INTO versuch VALUES (?, 1, ?) ON CONFLICT (was) DO UPDATE SET n = n + 1', was, jetzt + dauer);
+    return this.eine('SELECT n FROM versuch WHERE was = ?', was).n <= hoechstens;
+  }
+
+  async sitzung(wer) {
+    const zeichen = zufall(32), jetzt = Date.now();
+    this.sql.exec('DELETE FROM sitzung WHERE bis < ?', jetzt);
+    this.sql.exec('INSERT INTO sitzung VALUES (?, ?, ?)', await summe(zeichen), wer, jetzt + 180 * TAG);
+    return zeichen;
+  }
+  async wer(zeichen) {
+    if (!istHex(zeichen)) return null;
+    return this.eine('SELECT s.id, s.name FROM sitzung t JOIN spieler s ON s.id = t.wer WHERE t.zeichen = ? AND t.bis > ?', await summe(zeichen), Date.now()) ?? null;
+  }
+
+  werteVon(wer) {
+    return Object.fromEntries(FIGUREN.map((f) => [f, this.eine('SELECT punkte, siege, niederlagen FROM wert WHERE wer = ? AND figur = ?', wer, f) ?? { punkte: START, siege: 0, niederlagen: 0 }]));
+  }
+  profil(s) {
+    const w = this.werteVon(s.id), gespielt = FIGUREN.filter((f) => w[f].siege + w[f].niederlagen > 0);
+    const beste = gespielt.length ? Math.max(...gespielt.map((f) => w[f].punkte)) : 0;
+    const platz = beste ? this.eine('SELECT COUNT(*) AS n FROM (SELECT wer, MAX(punkte) AS p FROM wert GROUP BY wer) WHERE p > ?', beste).n + 1 : 0;
+    return { name: s.name, werte: w, platz };
+  }
+
+  /** Alle Anfragen außer den Räumen. */
+  async anfrage(weg, k, zeichen, netz) {
+    if (weg === 'liste') return { status: 200, daten: this.liste(k.figur) };
+    if (weg === 'neu') return this.neu(k, netz);
+    if (weg === 'an') return this.an(k, netz);
+    const ich = await this.wer(zeichen);
+    if (!ich) return fehler('abgemeldet', 401);
+    if (weg === 'ich') return { status: 200, daten: this.profil(ich) };
+    if (weg === 'ab') { const s = await summe(zeichen); this.sql.exec('DELETE FROM sitzung WHERE zeichen = ?', s); this.sql.exec('DELETE FROM abo WHERE sitzung = ?', s); return { status: 200, daten: {} }; }
+    if (weg === 'weg') return this.loesche(ich, k, netz);
+    if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
+    return fehler('unbekannt', 404);
+  }
+
+  async neu(k, netz) {
+    const name = pruefeName(k.name);
+    if (!istHex(k.mail) || !istHex(k.geheim)) return fehler('eingabe');
+    if (!name) return fehler('name');
+    if (netz !== 'lokal' && !this.darf(`neu ${netz}`, 8, 3_600_000)) return fehler('zuoft', 429);
+    if (this.eine('SELECT 1 AS da FROM spieler WHERE form = ?', gleichform(name))) return fehler('vergeben', 409);
+    const id = zufall(12), salz = zufall(16), schluessel = await summe(salz + k.geheim);
+    try { this.sql.exec('INSERT INTO spieler VALUES (?, ?, ?, ?, ?, ?, ?)', id, await summe(`mail ${k.mail}`), name, gleichform(name), salz, schluessel, Date.now()); }
+    catch { return fehler('konto', 409); }
+    return { status: 200, daten: { zeichen: await this.sitzung(id), ...this.profil({ id, name }) } };
+  }
+
+  async an(k, netz) {
+    if (!istHex(k.mail) || !istHex(k.geheim)) return fehler('eingabe');
+    if (!this.darf(`an ${netz}`, 30, 600_000) || !this.darf(`konto ${k.mail}`, 10, 600_000)) return fehler('zuoft', 429);
+    const s = this.eine('SELECT * FROM spieler WHERE mail = ?', await summe(`mail ${k.mail}`));
+    if (!s || !gleich(await summe(s.salz + k.geheim), s.schluessel)) return fehler('falsch', 403);
+    this.sql.exec('DELETE FROM versuch WHERE was = ?', `konto ${k.mail}`);
+    return { status: 200, daten: { zeichen: await this.sitzung(s.id), ...this.profil(s) } };
+  }
+
+  /** Löscht wirklich alles zu diesem Konto. */
+  async loesche(ich, k, netz) {
+    if (!this.darf(`weg ${netz}`, 10, 600_000)) return fehler('zuoft', 429);
+    const s = this.eine('SELECT * FROM spieler WHERE id = ?', ich.id);
+    if (!istHex(k.geheim) || !gleich(await summe(s.salz + k.geheim), s.schluessel)) return fehler('falsch', 403);
+    for (const t of ['sitzung', 'wert', 'suche', 'abo']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);
+    this.sql.exec('DELETE FROM duell WHERE paar LIKE ?', `%${ich.id}%`);
+    const freunde = this.sql.exec('SELECT a, b FROM freund WHERE a = ?1 OR b = ?1', ich.id).toArray().map((f) => (f.a === ich.id ? f.b : f.a));
+    this.sql.exec('DELETE FROM freund WHERE a = ?1 OR b = ?1', ich.id);
+    this.sql.exec('DELETE FROM einladung WHERE an = ?1 OR von = ?1', ich.id);
+    this.sql.exec('DELETE FROM spieler WHERE id = ?', ich.id);
+    for (const w of this.geraete(ich.id)) w.close(4002, 'abgemeldet');
+    for (const f of freunde) this.zeigeFreunde(f);
+    return { status: 200, daten: {} };
+  }
+
+  liste(figur) {
+    const eine = FIGUREN.includes(figur);
+    // Bei „Alle“ zählt die stärkste Figur
+    const zeilen = this.sql.exec(`SELECT s.name, w.figur, MAX(w.punkte) AS punkte, w.siege, w.niederlagen FROM wert w JOIN spieler s ON s.id = w.wer ${eine ? 'WHERE w.figur = ?' : ''} GROUP BY w.wer ORDER BY punkte DESC, w.siege DESC LIMIT 100`, ...(eine ? [figur] : [])).toArray();
+    return { zeilen, spieler: this.eine('SELECT COUNT(*) AS n FROM spieler').n };
+  }
+
+  /** Gegnersuche: Der Browser fragt alle paar Sekunden nach, bis jemand Passendes da ist. */
+  suche(ich, k) {
+    const jetzt = Date.now(), fassung = String(k.fassung ?? '').slice(0, 60);
+    this.sql.exec('DELETE FROM suche WHERE zuletzt < ?', jetzt - 9000);
+    if (k.ende) { this.sql.exec('DELETE FROM suche WHERE wer = ?', ich.id); return {}; }
+    const figur = FIGUREN.includes(k.figur) ? k.figur : 'tilda', punkte = this.werteVon(ich.id)[figur].punkte;
+    const da = this.eine('SELECT * FROM suche WHERE wer = ?', ich.id);
+    if (da?.raum) { this.sql.exec('DELETE FROM suche WHERE wer = ?', ich.id); return { raum: da.raum }; }
+    const seit = da?.seit ?? jetzt;
+    // Je länger man wartet, desto weiter darf der andere entfernt sein
+    const weit = 150 + (jetzt - seit) / 40;
+    const er = this.eine('SELECT * FROM suche WHERE wer != ? AND raum IS NULL AND fassung = ? AND ABS(punkte - ?) <= ? ORDER BY ABS(punkte - ?) LIMIT 1', ich.id, fassung, punkte, weit, punkte);
+    if (er) {
+      const zeichen = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', raum = [...crypto.getRandomValues(new Uint8Array(10))].map((b) => zeichen[b % 32]).join('');
+      this.sql.exec('UPDATE suche SET raum = ? WHERE wer = ?', raum, er.wer);
+      this.sql.exec('DELETE FROM suche WHERE wer = ?', ich.id);
+      return { raum };
+    }
+    this.sql.exec('INSERT INTO suche VALUES (?, ?, ?, ?, ?, NULL) ON CONFLICT (wer) DO UPDATE SET punkte = excluded.punkte, zuletzt = excluded.zuletzt, fassung = excluded.fassung', ich.id, punkte, fassung, seit, jetzt);
+    return { suchen: this.eine('SELECT COUNT(*) AS n FROM suche').n };
+  }
+
+  /** Vom Raum: Wer ist das? */
+  async ausweis(zeichen) {
+    const s = await this.wer(zeichen);
+    return s && { id: s.id, name: s.name, werte: this.werteVon(s.id) };
+  }
+
+  /** Vom Raum: Ein Kampf ist entschieden. Gibt je Person alte und neue Punktzahl zurück. */
+  gewertet(sieger, verlierer) {
+    for (const s of [sieger, verlierer]) if (!this.eine('SELECT 1 AS da FROM spieler WHERE id = ?', s.id) || !FIGUREN.includes(s.figur)) return null;
+    const tag = Math.floor(Date.now() / TAG), paar = [sieger.id, verlierer.id].sort().join(' ');
+    this.sql.exec('DELETE FROM duell WHERE tag < ?', tag);
+    const heute = this.eine('SELECT n FROM duell WHERE paar = ? AND tag = ?', paar, tag)?.n ?? 0;
+    this.sql.exec('INSERT INTO duell VALUES (?, ?, 1) ON CONFLICT (paar, tag) DO UPDATE SET n = n + 1', paar, tag);
+    const a = this.werteVon(sieger.id)[sieger.figur], b = this.werteVon(verlierer.id)[verlierer.figur];
+    const [na, nb] = werte(a, b, heute);
+    const setze = (s, alt, neu, sieg) => this.sql.exec('INSERT INTO wert VALUES (?, ?, ?, ?, ?) ON CONFLICT (wer, figur) DO UPDATE SET punkte = excluded.punkte, siege = excluded.siege, niederlagen = excluded.niederlagen', s.id, s.figur, neu, alt.siege + sieg, alt.niederlagen + 1 - sieg);
+    setze(sieger, a, na, 1);
+    setze(verlierer, b, nb, 0);
+    return { sieger: [a.punkte, na], verlierer: [b.punkte, nb] };
+  }
+
+  // ---- Freundesliste: Jedes angemeldete Gerät hält eine Leitung offen. Darüber sieht man, wer da ist.
+
+  async fetch() {
+    const [aussen, innen] = Object.values(new WebSocketPair());
+    // Der Ausweis kommt als erste Nachricht, damit er nie in einer Adresse steht
+    this.ctx.acceptWebSocket(innen);
+    return new Response(null, { status: 101, webSocket: aussen });
+  }
+  sage(w, n) { try { w.send(JSON.stringify(n)); } catch { /* gerade weg */ } }
+  geraete(wer) { return this.ctx.getWebSockets().filter((w) => w.readyState === 1 && w.deserializeAttachment()?.wer === wer); }
+  anIhn(wer, n) { for (const w of this.geraete(wer)) this.sage(w, n); }
+
+  /** Kämpft jemand auf einem Gerät, gilt das. Sonst zählt, dass er da ist. */
+  lage(wer) {
+    const l = this.geraete(wer).map((w) => w.deserializeAttachment().lage);
+    return !l.length ? 'weg' : l.includes('kampf') ? 'kampf' : l.includes('lobby') ? 'lobby' : 'da';
+  }
+  /** Hat er das Spiel gerade vor Augen? Dann reicht der Hinweis im Spiel. */
+  schautHin(wer) { return this.geraete(wer).some((w) => w.deserializeAttachment().wach); }
+  abos(wer) { return this.sql.exec('SELECT a.* FROM abo a JOIN sitzung t ON t.zeichen = a.sitzung WHERE a.wer = ? AND t.bis > ?', wer, Date.now()).toArray(); }
+  async meldeEinladung(wer, von, raum) {
+    if (this.schautHin(wer) || !this.darf(`meldung ${wer} ${von}`, 5, 600_000)) return;
+    await Promise.all(this.abos(wer).map(async (a) => {
+      const da = await melde(a, { art: 'einladung', von, raum, sprache: a.sprache }, raum, this.env.PUSH_GEHEIM).catch(() => true);
+      if (!da) this.sql.exec('DELETE FROM abo WHERE url = ?', a.url);
+    }));
+  }
+  freundeVon(wer) { return this.sql.exec('SELECT s.id, s.name FROM freund f JOIN spieler s ON s.id = CASE WHEN f.a = ?1 THEN f.b ELSE f.a END WHERE (f.a = ?1 OR f.b = ?1) AND f.ja = 1', wer).toArray(); }
+  zeigeFreunde(wer) {
+    if (!this.geraete(wer).length) return;
+    const jetzt = Date.now();
+    this.sql.exec('DELETE FROM einladung WHERE bis < ?', jetzt);
+    this.anIhn(wer, {
+      art: 'freunde',
+      freunde: this.freundeVon(wer).map((f) => ({ name: f.name, lage: this.lage(f.id), meldung: this.abos(f.id).length > 0 })),
+      anfragen: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.a WHERE f.b = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
+      gefragt: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.b WHERE f.a = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
+      einladungen: this.sql.exec('SELECT s.name AS von, e.raum FROM einladung e JOIN spieler s ON s.id = e.von WHERE e.an = ?', wer).toArray(),
+    });
+  }
+  /** Meine Lage hat sich geändert: Das sehen alle Freunde. */
+  zeigeLage(wer) { for (const f of this.freundeVon(wer)) this.zeigeFreunde(f.id); }
+
+  async webSocketMessage(w, t) {
+    if (typeof t !== 'string' || t.length > 2000) return;
+    let n;
+    try { n = JSON.parse(t); } catch { return; }
+    const a = w.deserializeAttachment();
+    if (n?.art === '#ich') {
+      const s = await this.wer(n.zeichen);
+      if (!s) return w.close(4002, 'abgemeldet');
+      const davor = this.lage(s.id);
+      w.serializeAttachment({ wer: s.id, name: s.name, lage: ['lobby', 'kampf'].includes(n.lage) ? n.lage : 'da', wach: n.wach !== false, sitzung: await summe(n.zeichen) });
+      this.zeigeFreunde(s.id);
+      if (davor !== this.lage(s.id)) this.zeigeLage(s.id);
+      return;
+    }
+    if (!a?.wer || !this.eine('SELECT 1 AS da FROM spieler WHERE id = ?', a.wer)) return;
+    if (n?.art === '#lage' && ['da', 'lobby', 'kampf'].includes(n.lage)) {
+      const davor = this.lage(a.wer);
+      w.serializeAttachment({ ...a, lage: n.lage, wach: n.wach !== false });
+      if (davor !== this.lage(a.wer)) this.zeigeLage(a.wer);
+    } else if (n?.art === '#abo') {
+      const abo = pruefeAbo(n.abo);
+      if (!abo) return;
+      const neu = !this.abos(a.wer).length;
+      // Höchstens zehn Geräte je Konto. Meldet sich auf einem Gerät jemand anderes an, gehört es ihm.
+      this.sql.exec('INSERT OR REPLACE INTO abo VALUES (?, ?, ?, ?, ?, ?, ?)', abo.url, a.wer, a.sitzung, abo.p256dh, abo.auth, n.sprache === 'de' ? 'de' : 'en', Date.now());
+      this.sql.exec('DELETE FROM abo WHERE wer = ?1 AND url NOT IN (SELECT url FROM abo WHERE wer = ?1 ORDER BY seit DESC LIMIT 10)', a.wer);
+      if (neu) this.zeigeLage(a.wer);
+    } else if (n?.art === '#aboWeg') {
+      this.sql.exec('DELETE FROM abo WHERE wer = ? AND sitzung = ?', a.wer, a.sitzung);
+      this.zeigeLage(a.wer);
+    } else if (n?.art === '#freund') this.frage(w, a, n.name);
+    else if (n?.art === '#freundWeg') {
+      const er = this.sucheName(n.name);
+      if (!er) return;
+      this.sql.exec('DELETE FROM freund WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)', a.wer, er.id);
+      this.zeigeFreunde(a.wer);
+      this.zeigeFreunde(er.id);
+    } else if (n?.art === '#absage' && typeof n.raum === 'string') {
+      const da = this.eine('SELECT 1 AS da FROM einladung WHERE an = ? AND raum = ?', a.wer, n.raum);
+      this.sql.exec('DELETE FROM einladung WHERE an = ? AND raum = ?', a.wer, n.raum);
+      this.zeigeFreunde(a.wer);
+      if (da && n.nein) await this.env.RAEUME.get(this.env.RAEUME.idFromName(n.raum)).abgesagt(a.wer);
+    }
+  }
+  sucheName(name) { return typeof name === 'string' && name.length < 40 ? this.eine('SELECT id, name FROM spieler WHERE form = ?', gleichform(name.trim())) : null; }
+
+  /** Freundschaft anfragen. Hat der andere schon gefragt, seid ihr sofort Freunde. */
+  frage(w, a, name) {
+    const nein = (grund) => this.sage(w, { art: 'freundFehler', grund });
+    if (!this.darf(`freund ${a.wer}`, 30, 600_000)) return nein('zuoft');
+    const er = this.sucheName(name);
+    if (!er) return nein('unbekannt');
+    if (er.id === a.wer) return nein('selbst');
+    if (this.eine('SELECT 1 AS da FROM freund WHERE a = ?1 AND b = ?2 OR (a = ?2 AND b = ?1 AND ja = 1)', a.wer, er.id)) return nein('schon');
+    if (this.eine('SELECT COUNT(*) AS n FROM freund WHERE a = ?1 OR b = ?1', a.wer).n >= 100) return nein('voll');
+    if (this.eine('SELECT 1 AS da FROM freund WHERE a = ? AND b = ?', er.id, a.wer)) this.sql.exec('UPDATE freund SET ja = 1 WHERE a = ? AND b = ?', er.id, a.wer);
+    else this.sql.exec('INSERT INTO freund VALUES (?, ?, 0)', a.wer, er.id);
+    this.sage(w, { art: 'freundOk', name: er.name });
+    this.zeigeFreunde(a.wer);
+    this.zeigeFreunde(er.id);
+  }
+
+  webSocketClose(w) {
+    const a = w.deserializeAttachment();
+    w.serializeAttachment(null);
+    try { w.close(1000); } catch { /* schon zu */ }
+    if (a?.wer) this.zeigeLage(a.wer);
+  }
+  webSocketError(w) { this.webSocketClose(w); }
+
+  /** Vom Raum: Einladung an einen Freund. */
+  lade(von, name, raum) {
+    const er = this.sucheName(name);
+    if (!er || !this.eine('SELECT 1 AS da FROM freund WHERE ja = 1 AND ((a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1))', von, er.id)) return null;
+    this.sql.exec('INSERT OR REPLACE INTO einladung VALUES (?, ?, ?, ?)', er.id, von, raum, Date.now() + 600_000);
+    this.zeigeFreunde(er.id);
+    this.ctx.waitUntil(this.meldeEinladung(er.id, this.eine('SELECT name FROM spieler WHERE id = ?', von).name, raum));
+    return { wer: er.id, name: er.name };
+  }
+  ladeNicht(wer, raum) { this.sql.exec('DELETE FROM einladung WHERE an = ? AND raum = ?', wer, raum); this.zeigeFreunde(wer); }
+  raumZu(raum) {
+    const an = this.sql.exec('SELECT an FROM einladung WHERE raum = ?', raum).toArray();
+    this.sql.exec('DELETE FROM einladung WHERE raum = ?', raum);
+    for (const x of an) this.zeigeFreunde(x.an);
+  }
+}

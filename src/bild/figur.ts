@@ -169,6 +169,13 @@ export class FigurBild {
     this.gruppe.add(this.fleck);
   }
 
+  /** Gibt den Speicher frei. Was sich Figuren teilen, bleibt. */
+  raeumeAuf(): void {
+    this.mixer.stopAllAction();
+    this.material.dispose();
+    this.gruppe.traverse((o) => { if (o instanceof SkinnedMesh) { o.skeleton.dispose(); if (o.userData.eigen) o.geometry.dispose(); } });
+  }
+
   /** Ort eines Knochens in der Welt, `weit` Meter Richtung Spitze. */
   ort(knochen: string, weit: number, ziel: Vector3): Vector3 {
     const b = this.knochen.get(knochen);

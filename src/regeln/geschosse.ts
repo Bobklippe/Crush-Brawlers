@@ -1,7 +1,7 @@
 /** Alles, was fliegt oder liegt: Dachziegel, Lichtstoß und Laternenfalle. */
 import { GESCHOSSE, Schlag } from './angriffe';
 import type { Arena } from './arena';
-import { blocke, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Zustand } from './spiel';
+import { blocke, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Zustand, verbuendet } from './spiel';
 import type { FigurWerte } from './werte';
 
 /** Neues Geschoss vor der Figur. Sind schon zu viele unterwegs, verschwindet das älteste. */
@@ -42,7 +42,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
     // Aus der Luft schlagen
     if (!weg && kampf && g.zeit > 2) z.kaempfer.forEach((k, von) => {
       const w = werte[von] ?? werte[0];
-      if (weg || von === g.wer || !w || k.lage !== Lage.Angriff || k.laedt > 0 || k.starre > 0) return;
+      if (weg || verbuendet(z, von, g.wer) || !w || k.lage !== Lage.Angriff || k.laedt > 0 || k.starre > 0) return;
       const s = k.angriff >= Schlag.SpezialStand ? spezialVon(k, w) : w.angriffe[k.angriff];
       if (!s || s.schaden === 0 || k.zeit <= s.anlauf || k.zeit > s.anlauf + s.aktiv) return;
       if (!a.liegt && 'spiegelt' in s && s.spiegelt) return;     // das Blech zerschlägt nichts, es wirft zurück
@@ -52,7 +52,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
 
     if (!weg && kampf && g.zeit > (a.scharfAb ?? 0)) z.kaempfer.forEach((o, auf) => {
       const w = werte[auf] ?? werte[0];
-      if (weg || auf === g.wer || !w || unverwundbar(o)) return;
+      if (weg || verbuendet(z, auf, g.wer) || !w || unverwundbar(o)) return;
       if (!beruehrt(g, a.halb, o.x - w.halbeBreite, o.x + w.halbeBreite, o.y, o.y + hoeheVon(o, w))) return;
       const schaden = (a.schaden * g.staerke / 100) | 0;
       const s = o.lage === Lage.Angriff ? spezialVon(o, w) : undefined;

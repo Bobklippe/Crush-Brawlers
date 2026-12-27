@@ -5,6 +5,8 @@ import bildTilda2 from './bild/bildnis-tilda2.webp';
 import bildOnno from './bild/bildnis-onno.webp';
 import bildOnno2 from './bild/bildnis-onno2.webp';
 import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
+import { Rangliste } from './rangliste';
+import { SPIELERFARBEN } from './farben';
 import { SCHAEDEN, TEMPI, VERHALTEN, type Uebung } from './regeln/uebung';
 import { beschrifte, fremdUebersetzt, text, uebersetze, type TextSchluessel } from './texte';
 
@@ -24,11 +26,6 @@ const BILDNIS = { tilda: [bildTilda, bildTilda2], onno: [bildOnno, bildOnno2] } 
 
 export type Modus = 'computer' | 'zwei' | 'ueben' | 'online';
 
-/** Was der Warteraum zeigt. */
-export interface RaumStand { link: string; hinweis: TextSchluessel; da: boolean; bereit: boolean; kannBereit: boolean; andere: Wahl | null }
-/** Was man im Warteraum tun kann. */
-export interface RaumTaten { oeffne(): void; figur(): void; bereit(an: boolean): void; verlasse(): void }
-
 /** Werte für die Anzeige unten im Bild. */
 export interface Stand { prozent: number; leben: number }
 
@@ -45,22 +42,19 @@ export class Oberflaeche {
   private readonly karten: HTMLButtonElement[][] = [];
   private readonly gegenName = el('span', 'seite');
   private readonly deinName = el('span', 'seite');
-  /** Warteraum für das Spiel über einen Link. */
-  private readonly raum = el('div', 'auswahl raum');
-  private readonly raumText = el('p', 'hinweis');
-  private readonly raumLink = el('div', 'einladung');
-  private readonly raumBereit = et('button', 'kampflos', 'bereit');
-  private readonly raumKarten: HTMLButtonElement[] = [];
-  private readonly raumAndere = el('div', 'seite t2');
-  private raumStand: RaumStand | null = null;
+  /** Lobby für das Online-Spiel, siehe `lobby.ts`. */
+  private readonly raum: HTMLElement;
   private readonly netz = el('p', 'netz');
-  taten: RaumTaten | null = null;
-  /** Wer gerade kämpft. Online ist das nicht dasselbe wie die gespeicherte Wahl. */
-  private paar: readonly [Wahl, Wahl] = einstellungen.figuren;
-  private ich = 0;
+  private rang: Rangliste | null = null;
   private schritt: 'modus' | 'staerke' | 'figuren' | 'raum' = 'modus';
   private naechster: Modus = 'ueben';
   private readonly kampf = el('div', 'kampf');
+  private readonly reihe = el('div', 'tafeln');
+  /** So viele kämpfen gerade. */
+  private zahl = 2;
+  /** Wer gerade kämpft, für die Anleitung. Online ist das nicht dasselbe wie die gespeicherte Wahl. */
+  private paar: readonly Wahl[] = einstellungen.figuren;
+  private ich = 0;
   /** Nur in „Frei üben“: Einstellungen der Übungsfigur und Trefferzähler. */
   private readonly leiste = el('div', 'leiste');
   private readonly zaehler = el('div', 'zaehler');
@@ -83,7 +77,9 @@ export class Oberflaeche {
   geraet: 'tastatur' | 'controller' | 'finger' = matchMedia('(pointer: coarse)').matches ? 'finger' : 'tastatur';
   offen = false;
 
-  constructor(private readonly wurzel: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void) {
+  constructor(private readonly wurzel: HTMLElement, raum: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void,
+    private readonly online: { oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void }) {
+    this.raum = raum;
     const [a = '', b = ''] = text('titel').split(' ');
     const logo = el('h1');
     logo.append(el('span', 'zeile', a), el('span', 'zeile zwei', b));
@@ -99,10 +95,14 @@ export class Oberflaeche {
     if (SERVER) {
       const k = et('button', 'online', 'modusOnline');
       k.type = 'button';
-      k.addEventListener('click', () => this.taten?.oeffne());
+      k.addEventListener('click', () => online.oeffne());
       this.wahl.firstElementChild!.after(k);
+      const r = this.rang = new Rangliste({ offen: (an) => { this.offen = an; }, raum: online.gefunden, konto: online.konto });
+      const l = et('button', 'rangknopf', 'rangliste');
+      l.type = 'button';
+      l.addEventListener('click', () => r.oeffne());
+      this.wahl.append(l);
     }
-    this.baueRaum();
     for (const s of STAERKEN) {
       const k = et('button', s, s);
       k.type = 'button';
@@ -117,13 +117,15 @@ export class Oberflaeche {
     this.staerke.setAttribute('role', 'group');
     this.staerke.dataset.label = 'gegner';
     this.titel.append(logo, et('p', 'unter', 'untertitel'), et('p', 'unter frage', 'gegner'), this.start, lade, this.wahl, this.staerke, et('p', 'unter figurfrage', 'figurfrage'), this.besetzung, et('p', 'unter raumfrage', 'onlineTitel'), this.raum);
-    this.tafeln = [0, 1].map((i) => {
+    this.kampf.append(this.reihe);
+    this.tafeln = SPIELERFARBEN.map((farbe, i) => {
       const t = el('div', `tafel t${i + 1}`);
       const bild = el('i', 'bildnis'), name = el('span', 'name'), zahl = el('b', 'zahl', '0%'), leben = el('span', 'leben');
-      leben.innerHTML = HERZ.repeat(3);
       t.append(bild, name, zahl, leben);
-      this.kampf.append(t);
+      this.reihe.append(t);
+      t.style.setProperty('--f', farbe);
       const marke = el('div', `marke t${i + 1}`);
+      marke.style.setProperty('--f', farbe);
       const balken = el('div', 'schadensbalken');
       this.kampf.append(balken, marke);
       return { el: t, zahl, leben, name, marke, balken, prozent: -1, stand: -1 };
@@ -140,10 +142,12 @@ export class Oberflaeche {
     this.baueMenue(beiQualitaet);
     this.baueLeiste();
     wurzel.append(this.titel, this.kampf, this.leiste, this.zaehler, this.ruf, this.netz, this.ende, rad, this.menue, drehen);
+    if (this.rang) wurzel.append(this.rang.fenster);
     uebersetze();
     this.achteAufUebersetzer(wurzel);
     // Pfeiltasten wandern durch die Knöpfe, Leertaste drückt
     addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement) return;
       if (this.offen || !this.knoepfe().length || e.ctrlKey || e.altKey || e.metaKey) return;
       const r = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(e.code) ? 1 : ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(e.code) ? -1 : 0;
       if (e.code === 'Escape' && this.schritt !== 'modus') this.zurueck();
@@ -155,6 +159,9 @@ export class Oberflaeche {
   }
 
   fortschritt(t: number): void { this.balken.style.transform = `scaleX(${t})`; }
+
+  /** Fertig geladen, aber das Hauptmenü kommt erst nach dem Vorspann. */
+  geladen(): void { this.wurzel.classList.add('geladen'); }
 
   bereit(): void {
     this.start.textContent = this.start.dataset.text = '';
@@ -183,78 +190,18 @@ export class Oberflaeche {
     else if (s === 'figuren') this.besetzung.querySelector<HTMLElement>('.kampflos')?.focus({ preventScroll: true });
     else this.waehleErsten();
   }
-  private baueRaum(): void {
-    const teilen = et('button', 'teilen', 'linkTeilen'), adresse = el('span', 'adresse');
-    teilen.type = this.raumBereit.type = 'button';
-    teilen.addEventListener('click', () => {
-      const url = this.raumStand?.link ?? '';
-      const kopiere = () => navigator.clipboard.writeText(url).then(() => { beschrifte(teilen, 'kopiert'); setTimeout(() => beschrifte(teilen, 'linkTeilen'), 1600); }, () => getSelection()?.selectAllChildren(adresse));
-      if (matchMedia('(pointer: coarse)').matches && 'share' in navigator) navigator.share({ title: text('titel'), url }).catch((e: Error) => { if (e.name !== 'AbortError') void kopiere(); });
-      else void kopiere();
-    });
-    this.raumLink.append(adresse, teilen);
-    const meine = el('div', 'seite t1');
-    meine.append(et('span', 'seite', 'deineFigur'));
-    for (const f of WAHL) {
-      const k = el('button', `karte ${f}`);
-      k.type = 'button';
-      k.append(el('i'), et('span', '', ANLEITUNGEN[f].kurz));
-      k.querySelector('i')!.style.backgroundImage = `url(${BILDNIS[f][0]})`;
-      k.addEventListener('click', () => {
-        if (this.raumStand?.bereit) return;
-        aendere({ figuren: [f, einstellungen.figuren[1]] });
-        this.maleRaum();
-        this.taten?.figur();
-      });
-      this.raumKarten.push(k);
-      meine.append(k);
-    }
-    this.raumBereit.addEventListener('click', () => this.taten?.bereit(!this.raumStand?.bereit));
-    const zurueck = et('button', 'zurueck', 'zurueck');
-    zurueck.type = 'button';
-    zurueck.addEventListener('click', () => this.zurueck());
-    const unten = el('div', 'unten');
-    unten.append(this.raumBereit, zurueck);
-    this.raum.append(this.raumText, this.raumLink, meine, this.raumAndere, unten);
-  }
-
-  /** Warteraum zeigen oder auffrischen. */
-  zeigeRaum(s: RaumStand): void {
-    this.raumStand = s;
-    this.maleRaum();
-    if (this.schritt === 'raum') return;
-    this.zeige('raum');
-    (s.da ? this.raumBereit : this.raumLink.querySelector('button'))?.focus({ preventScroll: true });
-  }
-  private maleRaum(): void {
-    const s = this.raumStand;
-    if (!s) return;
-    beschrifte(this.raumText, s.hinweis);
-    this.raumLink.hidden = s.da || !s.link;
-    this.raumLink.querySelector('.adresse')!.textContent = s.link.replace(/^https?:\/\//, '');
-    this.raumKarten.forEach((k, i) => k.setAttribute('aria-pressed', String(einstellungen.figuren[0] === WAHL[i])));
-    this.raumAndere.hidden = !s.da || !s.andere;
-    if (s.andere) {
-      const k = el('div', 'karte');
-      k.setAttribute('aria-pressed', 'true');
-      const bild = el('i');
-      bild.style.backgroundImage = `url(${BILDNIS[s.andere][s.andere === einstellungen.figuren[0] ? 1 : 0]})`;
-      k.append(bild, et('span', '', ANLEITUNGEN[s.andere].kurz));
-      this.raumAndere.replaceChildren(et('span', 'seite', 'gegenspieler'), k);
-    }
-    this.raumBereit.hidden = !s.da;
-    this.raumBereit.disabled = !s.kannBereit;
-    beschrifte(this.raumBereit, s.bereit ? 'dochNicht' : 'bereit');
-  }
+  /** Lobby aufschlagen, falls sie nicht schon zu sehen ist. */
+  zeigeRaum(): void { if (this.schritt !== 'raum') this.zeige('raum'); }
+  oeffneRangliste(): void { this.rang?.oeffne(); }
 
   /** Hinweis mitten im Online-Kampf, zum Beispiel wenn die Leitung hakt. */
-  netzHinweis(s: TextSchluessel | null): void {
-    if ((this.netz.dataset.text ?? '') === (s ?? '')) return;
-    if (s) beschrifte(this.netz, s); else this.netz.dataset.text = '';
-    this.netz.classList.toggle('an', s !== null);
+  netzHinweis(t: string | null): void {
+    if (this.netz.textContent === (t ?? '') || (!t && !this.netz.classList.contains('an'))) return;
+    if (t) this.netz.textContent = t;
+    this.netz.classList.toggle('an', !!t);
   }
 
-  private zurueck(): void { if (this.schritt === 'raum') this.taten?.verlasse(); this.zeige(this.schritt === 'figuren' && this.naechster === 'computer' ? 'staerke' : 'modus'); }
+  private zurueck(): void { if (this.schritt === 'raum') this.online.verlasse(); this.zeige(this.schritt === 'figuren' && this.naechster === 'computer' ? 'staerke' : 'modus'); }
 
   private waehleFiguren(m: Modus): void {
     this.naechster = m;
@@ -312,9 +259,11 @@ export class Oberflaeche {
     (k.find((b) => b === document.activeElement) ?? k[0])?.click();
   }
 
-  spielt(modus: Modus, paar: readonly [Wahl, Wahl] = einstellungen.figuren, ich = 0): void {
+  /** `namen` sind online die Namen aller Kämpfer, `teams` ihre Farben. */
+  spielt(modus: Modus, figuren: readonly Wahl[] = einstellungen.figuren, ich = 0, online: { namen: readonly string[]; farben: readonly number[]; leben: number } | null = null): void {
     this.modus = modus;
-    this.paar = paar;
+    this.zahl = figuren.length;
+    this.paar = figuren;
     this.ich = ich;
     this.netzHinweis(null);
     (document.activeElement as HTMLElement | null)?.blur();
@@ -323,18 +272,33 @@ export class Oberflaeche {
     w.remove('geschafft');
     w.add('mitKampf');
     w.toggle('uebt', modus === 'ueben');
-    const namen = modus === 'online' ? (ich ? (['gegenspieler', 'du'] as const) : (['du', 'gegenspieler'] as const)) : modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : modus === 'ueben' ? (['du', 'uebungsfigur'] as const) : (['du', 'computer'] as const);
+    w.toggle('viele', this.zahl > 2);
+    const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : modus === 'ueben' ? (['du', 'uebungsfigur'] as const) : (['du', 'computer'] as const);
     this.tafeln.forEach((t, i) => {
-      beschrifte(t.name, namen[i] === 'computer' ? einstellungen.gegner : namen[i]!);
-      beschrifte(t.marke, namen[i]!);
+      t.el.hidden = i >= this.zahl;
+      t.marke.style.opacity = t.balken.style.opacity = '0';
+      const f = figuren[i];
+      if (!f) return;
+      const farbe = SPIELERFARBEN[online?.farben[i] ?? i]!;
+      t.el.style.setProperty('--f', farbe);
+      t.marke.style.setProperty('--f', farbe);
+      t.el.classList.toggle('ich', !!online && i === ich);
+      if (online) {
+        for (const e of [t.name, t.marke]) { e.dataset.text = ''; e.textContent = online.namen[i]!; }
+        if (i === ich) beschrifte(t.marke, 'du');
+      } else {
+        beschrifte(t.name, namen[i] === 'computer' ? einstellungen.gegner : namen[i]!);
+        beschrifte(t.marke, namen[i]!);
+      }
+      t.leben.innerHTML = HERZ.repeat(online?.leben ?? 3);
       t.prozent = t.stand = -1;
-      t.el.querySelector<HTMLElement>('.bildnis')!.style.backgroundImage = `url(${this.bildnis(i, paar[i]!, paar[0])})`;
+      t.el.querySelector<HTMLElement>('.bildnis')!.style.backgroundImage = `url(${BILDNIS[f][figuren.slice(0, i).includes(f) ? 1 : 0]})`;
     });
     this.rufe('');
   }
 
   zeigeTitel(): void {
-    this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf', 'uebt');
+    this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf', 'uebt', 'viele');
     this.rufe('');
     this.netzHinweis(null);
     this.zeige('modus');
@@ -458,32 +422,30 @@ export class Oberflaeche {
   }
 
   /** Siegerbild mit Knöpfen. */
-  geschafft(ueberschrift: TextSchluessel, sieger: number, zeilen: readonly (readonly [readonly TextSchluessel[], string])[], modus: Modus, revanche = true): void {
+  geschafft(ueberschrift: TextSchluessel, farbe: string, zeilen: readonly (readonly [readonly TextSchluessel[] | string, string])[], modus: Modus, name = ''): void {
     this.netzHinweis(null);
     this.rufe('');
-    const nochmal = et('button', 'haupt', 'nochmal'), titel = et('button', '', 'zumTitel');
+    const nochmal = et('button', 'haupt', modus === 'online' ? 'zurLobby' : 'nochmal'), titel = et('button', '', 'zumTitel');
     nochmal.type = titel.type = 'button';
-    nochmal.addEventListener('click', () => {
-      if (modus !== 'online') return this.beiStart(modus);
-      nochmal.disabled = true;
-      beschrifte(nochmal, 'revancheWartet');
-      titel.focus({ preventScroll: true });
-      this.taten?.bereit(true);
-    });
+    nochmal.addEventListener('click', () => (modus === 'online' ? this.online.zurueck() : this.beiStart(modus)));
     titel.addEventListener('click', () => this.beiTitel());
     const liste = el('dl');
-    for (const [a, b] of zeilen) liste.append(et('dt', '', ...a), el('dd', '', b));
+    for (const [a, b] of zeilen) liste.append(typeof a === 'string' ? el('dt', '', a) : et('dt', '', ...a), el('dd', '', b));
     const knoepfe = el('div', 'auswahl');
-    if (revanche) knoepfe.append(nochmal);
-    knoepfe.append(titel);
-    this.ende.className = `ende t${sieger + 1}`;
-    this.ende.replaceChildren(et('h2', '', ueberschrift), liste, knoepfe);
+    knoepfe.append(nochmal, titel);
+    this.ende.style.setProperty('--f', farbe);
+    this.ende.replaceChildren(name ? el('h2', name.length > 9 ? 'lang' : '', text(ueberschrift).replace('{}', name)) : et('h2', '', ueberschrift), liste, knoepfe);
     this.wurzel.classList.add('geschafft');
     this.waehleErsten();
   }
 
-  /** Nach dem Kampf ist der andere weg: keine Revanche mehr. */
-  ohneRevanche(): void { this.ende.querySelector('.auswahl .haupt')?.remove(); }
+  /** Neue Punktzahl für die Rangliste, kommt kurz nach dem Siegerbild vom Server. */
+  zeigePunkte([alt, neu]: readonly [number, number]): void {
+    const liste = this.ende.querySelector('dl');
+    if (!liste || liste.querySelector('.punkte')) return;
+    const d = el('dd', `punkte ${neu >= alt ? 'plus' : 'minus'}`, `${neu} (${neu >= alt ? '+' : '−'}${Math.abs(neu - alt)})`);
+    liste.append(et('dt', '', 'punkte'), d);
+  }
 
   fehler(): void {
     beschrifte(this.start, 'fehler');
@@ -556,7 +518,7 @@ export class Oberflaeche {
   /** Deine Figur (0) oder die des Gegners (1). */
   private kaempft(i: 0 | 1): Wahl {
     const online = this.modus === 'online' && this.wurzel.classList.contains('spielt');
-    return online ? this.paar[i ^ this.ich]! : einstellungen.figuren[i]!;
+    return online ? (i ? this.paar.find((_, n) => n !== this.ich)! : this.paar[this.ich]!) : einstellungen.figuren[i]!;
   }
 
   private zeigeZuege(): void {

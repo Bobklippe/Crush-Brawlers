@@ -1,0 +1,94 @@
+import { konto } from './konto';
+import { meldungen } from './meldungen';
+import { Serverleitung } from './verbindung';
+
+export type Lage = 'weg' | 'da' | 'lobby' | 'kampf';
+export interface Freund { name: string; lage: Lage; /** Bekommt eine Meldung, auch wenn das Spiel zu ist. */ meldung: boolean }
+export interface Einladung { von: string; raum: string }
+type Fehler = 'zuoft' | 'unbekannt' | 'selbst' | 'schon' | 'voll';
+type VomServer =
+  | { art: 'freunde'; freunde: Freund[]; anfragen: string[]; gefragt: string[]; einladungen: Einladung[] }
+  | { art: 'freundFehler'; grund: Fehler }
+  | { art: 'freundOk'; name: string };
+
+const REIHE: Record<Lage, number> = { da: 0, lobby: 1, kampf: 2, weg: 3 };
+
+/** Freundesliste: Solange man angemeldet ist, bleibt eine Leitung offen. Freunde sehen daran, dass man da ist. */
+class Freundesliste {
+  freunde: Freund[] = [];
+  /** Wollen mit mir befreundet sein. */
+  anfragen: string[] = [];
+  /** Habe ich gefragt, Antwort steht aus. */
+  gefragt: string[] = [];
+  einladungen: Einladung[] = [];
+  antwort: Fehler | 'ok' | null = null;
+  private leitung: Serverleitung | null = null;
+  private lage: Lage = 'da';
+  private readonly horcher = new Set<() => void>();
+
+  constructor() {
+    document.addEventListener('visibilitychange', () => this.sageLage());
+    addEventListener('pagehide', () => this.sageLage(false));
+  }
+  private sageLage(wach = !document.hidden): void { this.leitung?.sage({ art: '#lage', lage: this.lage, wach }); }
+
+  horche(tu: () => void): void { this.horcher.add(tu); }
+  private melde(): void { this.horcher.forEach((h) => h()); }
+
+  /** Nach dem Anmelden, Abmelden und beim Start aufrufen. */
+  richteEin(): void {
+    this.leitung?.schliesse();
+    this.leitung = null;
+    this.freunde = [];
+    this.anfragen = [];
+    this.gefragt = [];
+    this.einladungen = [];
+    this.antwort = null;
+    if (konto.angemeldet) {
+      const l: Serverleitung = this.leitung = new Serverleitung(() => '/freunde', {
+        offen: () => {
+          l.sage({ art: '#ich', zeichen: konto.zeichen, lage: this.lage, wach: !document.hidden });
+          if (meldungen.nachricht) l.sage(meldungen.nachricht);
+        },
+        text: (n) => this.lies(n as VomServer),
+        zu: (code) => code === 4002,
+      });
+    }
+    this.melde();
+  }
+
+  private lies(n: VomServer): void {
+    if (n.art === 'freunde') {
+      this.freunde = n.freunde.sort((a, b) => REIHE[a.lage] - REIHE[b.lage] || a.name.localeCompare(b.name));
+      this.anfragen = n.anfragen;
+      this.gefragt = n.gefragt;
+      this.einladungen = n.einladungen;
+      if (this.antwort === 'ok' && !n.gefragt.length) this.antwort = null;
+    } else this.antwort = n.art === 'freundOk' ? 'ok' : n.grund;
+    this.melde();
+  }
+
+  zeigeLage(l: Lage): void {
+    if (l === this.lage) return;
+    this.lage = l;
+    this.sageLage();
+  }
+  /** Meldungen auf diesem Gerät an- oder abschalten. */
+  async schalteMeldungen(an: boolean): Promise<void> {
+    meldungen.wartet = true;
+    this.melde();
+    await (an ? meldungen.schalteEin() : meldungen.schalteAus());
+    meldungen.wartet = false;
+    this.leitung?.sage(meldungen.nachricht ?? { art: '#aboWeg' });
+    this.melde();
+  }
+  frage(name: string): void { this.antwort = null; this.leitung?.sage({ art: '#freund', name }); }
+  entferne(name: string): void { this.leitung?.sage({ art: '#freundWeg', name }); }
+  /** Einladung erledigt: angenommen oder abgelehnt. */
+  erledigt(raum: string, nein: boolean): void {
+    this.einladungen = this.einladungen.filter((e) => e.raum !== raum);
+    this.leitung?.sage({ art: '#absage', raum, nein });
+    this.melde();
+  }
+}
+export const freunde = new Freundesliste();

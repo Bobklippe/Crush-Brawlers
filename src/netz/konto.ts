@@ -1,0 +1,68 @@
+import type { Wahl } from '../einstellungen';
+import { SERVER } from './adresse';
+
+export interface Wert { punkte: number; siege: number; niederlagen: number }
+export interface Profil { name: string; werte: Record<Wahl, Wert>; platz: number }
+export interface Zeile { name: string; figur: Wahl; punkte: number; siege: number; niederlagen: number }
+/** Gründe, aus denen der Server ablehnt. `netz` heißt: nicht erreichbar. */
+export type Grund = 'eingabe' | 'name' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz';
+export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
+
+const SCHLUESSEL = 'crush-brawlers-konto';
+const bytes = (t: string) => new TextEncoder().encode(t);
+const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+/** Weder Adresse noch Passwort verlassen das Gerät, nur diese daraus berechneten Werte. */
+async function pruefwerte(mail: string, passwort: string): Promise<{ mail: string; geheim: string }> {
+  const m = mail.trim().toLowerCase(), roh = await crypto.subtle.importKey('raw', bytes(passwort.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+  return {
+    mail: hex(await crypto.subtle.digest('SHA-256', bytes(`crush-brawlers mail ${m}`))),
+    geheim: hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(`crush-brawlers ${m}`), iterations: 600_000 }, roh, 256)),
+  };
+}
+
+/** Das Spielerkonto auf diesem Gerät. */
+class Konto {
+  profil: Profil | null = null;
+  zeichen = '';
+  private mail = '';
+
+  constructor() {
+    try {
+      const r = JSON.parse(localStorage.getItem(SCHLUESSEL) ?? '{}') as { zeichen?: unknown; mail?: unknown };
+      if (typeof r.zeichen === 'string') this.zeichen = r.zeichen;
+      if (typeof r.mail === 'string') this.mail = r.mail;
+    } catch { /* kein Speicher: nur bis zum Schließen angemeldet */ }
+  }
+  get angemeldet(): boolean { return this.zeichen !== ''; }
+
+  private async ruf<T>(weg: string, k: object = {}): Promise<T> {
+    let r: Response;
+    try {
+      r = await fetch(`${SERVER.replace(/^ws/, 'http')}/konto/${weg}`, { method: 'POST', headers: { Authorization: `Bearer ${this.zeichen}` }, body: JSON.stringify(k), signal: AbortSignal.timeout(12_000) });
+    } catch { throw new Ablehnung('netz'); }
+    const daten = await r.json().catch(() => ({})) as T & { fehler?: Grund };
+    if (r.ok) return daten;
+    if (r.status === 401) this.merke('', '');
+    throw new Ablehnung(daten.fehler ?? 'netz');
+  }
+  private merke(zeichen: string, mail: string): void {
+    this.zeichen = zeichen;
+    this.mail = mail;
+    if (!zeichen) this.profil = null;
+    try { if (zeichen) localStorage.setItem(SCHLUESSEL, JSON.stringify({ zeichen, mail })); else localStorage.removeItem(SCHLUESSEL); } catch { /* siehe oben */ }
+  }
+
+  async anmelden(mail: string, passwort: string, name?: string): Promise<void> {
+    const w = await pruefwerte(mail, passwort);
+    const r = await this.ruf<Profil & { zeichen: string }>(name === undefined ? 'an' : 'neu', { ...w, name });
+    this.merke(r.zeichen, mail.trim().toLowerCase());
+    this.profil = r;
+  }
+  async lade(): Promise<void> { if (this.angemeldet) this.profil = await this.ruf<Profil>('ich'); }
+  async abmelden(): Promise<void> { await this.ruf('ab').catch(() => undefined); this.merke('', ''); }
+  async loesche(passwort: string): Promise<void> { await this.ruf('weg', { geheim: (await pruefwerte(this.mail, passwort)).geheim }); this.merke('', ''); }
+  liste(figur: Wahl | 'alle'): Promise<{ zeilen: Zeile[]; spieler: number }> { return this.ruf('liste', { figur }); }
+  suche(figur: Wahl, fassung: string, ende = false): Promise<{ raum?: string; suchen?: number }> { return this.ruf('suche', { figur, fassung, ende }); }
+}
+export const konto = new Konto();

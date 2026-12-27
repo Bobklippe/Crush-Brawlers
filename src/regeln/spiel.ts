@@ -14,6 +14,8 @@ export const Taste = {
   Schild: 8,
   /** Kein Knopf: sagt den Regeln, dass am Touchscreen gespielt wird (längeres Vormerken). */
   Touch: 16,
+  /** Auch kein Knopf: Wer online geht, scheidet mit diesem Schritt aus. So bleibt es auf allen Geräten gleich. */
+  Aufgabe: 32,
 } as const;
 
 /** Stick in ganzen Hundertsteln, -100 bis 100. */
@@ -161,7 +163,12 @@ export interface Zustand {
   kombosImmer: number;
   kaempfer: Kaempfer[];
   geschosse: Geschoss[];
+  /** Je Kämpfer die Nummer seines Teams. Jeder für sich heißt: lauter verschiedene. Ändert sich im Kampf nie. */
+  teams: readonly number[];
 }
+
+/** Wer im selben Team ist, kann sich nicht treffen. */
+export const verbuendet = (z: Zustand, a: number, b: number): boolean => z.teams[a] === z.teams[b];
 
 export type Ereignis =
   | { art: 'sprung'; wer: number }
@@ -253,8 +260,9 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
   };
 }
 
-export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1): Zustand {
+export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: { leben?: number; teams?: readonly number[] } = {}): Zustand {
   return {
+    teams: regeln.teams ? [...regeln.teams] : Array.from({ length: anzahl }, (_, i) => i),
     schritt: 0,
     zufall: startwert | 0 || 1,
     // Allein ist es freies Üben ohne Vorlauf und ohne Leben zu verlieren.
@@ -269,6 +277,12 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1): Zustand
         k.blick = i % 2 ? -1 : 1;
         k.x = -k.blick * arena.abstandStart;
       }
+      if (anzahl > 2) {
+        // Gleichmäßig über die Hauptfläche verteilt, alle schauen zur Mitte
+        k.x = (-7600 + (15200 * i) / (anzahl - 1)) | 0;
+        k.blick = k.x > 0 ? -1 : 1;
+      }
+      if (regeln.leben) k.leben = regeln.leben;
       return k;
     }),
   };
@@ -288,6 +302,7 @@ export function pruefsumme(z: Zustand): number {
   nimm(z.schritt);
   nimm(z.zufall);
   nimm(z.phase); nimm(z.phaseZeit); nimm(z.sieger); nimm(z.kombosImmer);
+  for (const t of z.teams) nimm(t);
   for (const k of z.kaempfer) {
     nimm(k.x); nimm(k.y); nimm(k.vx); nimm(k.vy); nimm(k.blick); nimm(k.lage); nimm(k.zeit);
     nimm(k.boden); nimm(k.doppelsprungFrei); nimm(k.schnellfall); nimm(k.durchfallen); nimm(k.gnade);
@@ -352,6 +367,12 @@ export function rechneSchritt(
     ereignisse.push({ art: 'kampf', wer: -1 });
   }
   const frei = z.phase === Phase.Kampf;
+  if (frei) z.kaempfer.forEach((k, wer) => {
+    if (!((eingaben[wer]?.tasten ?? 0) & Taste.Aufgabe) || k.leben <= 0) return;
+    loese(k, z.kaempfer);
+    ereignisse.push({ art: 'hinaus', wer, x: k.x, y: k.y });
+    Object.assign(k, neuerKaempfer(arena), { leben: 0, y: 5600, boden: -1, lage: Lage.Besiegt });
+  });
   z.kaempfer.forEach((k, wer) => {
     const w = werte[wer] ?? werte[0];
     // Nach dem Ende zieht sich der Sieger von selbst an der Kante hoch
@@ -365,7 +386,7 @@ export function rechneSchritt(
       treffer(z, werte, arena, ereignisse);
       griffe(z, werte, arena, ereignisse);
       const uebrig = z.kaempfer.filter((k) => k.leben > 0);
-      if (uebrig.length < 2) {
+      if (new Set(uebrig.map((k) => z.teams[z.kaempfer.indexOf(k)])).size < 2) {
         z.phase = Phase.Vorbei;
         z.phaseZeit = 0;
         z.sieger = uebrig[0] ? z.kaempfer.indexOf(uebrig[0]) : -1;
@@ -415,7 +436,7 @@ function treffer(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigni
     const unten = k.y + a.kasten[2], oben = k.y + a.kasten[3];
     alle.forEach((o, auf) => {
       const bit = 1 << auf;
-      if (auf === von || (k.getroffen & bit) || unverwundbar(o)) return;
+      if (verbuendet(z, auf, von) || (k.getroffen & bit) || unverwundbar(o)) return;
       const w = werte[auf] ?? werte[0];
       if (!w || o.x + w.halbeBreite < links || o.x - w.halbeBreite > rechts || o.y + hoeheVon(o, w) < unten || o.y > oben) return;
       k.getroffen |= bit;
@@ -576,20 +597,21 @@ function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
     const links = k.x + (k.blick > 0 ? hinten : -vorn), rechts = k.x + (k.blick > 0 ? vorn : -hinten);
     alle.forEach((o, auf) => {
       const w = werte[auf] ?? werte[0];
-      if (auf === von || !w || o.boden !== k.boden || o.boden < 0 || o.griffSperre > 0 || o.partner >= 0 || unverwundbar(o) || o.lage === Lage.Getroffen) return;
+      if (verbuendet(z, auf, von) || !w || o.boden !== k.boden || o.boden < 0 || o.griffSperre > 0 || o.partner >= 0 || unverwundbar(o) || o.lage === Lage.Getroffen) return;
       if (o.x + w.halbeBreite < links || o.x - w.halbeBreite > rechts || o.y + w.hoehe < k.y + unten || o.y > k.y + oben) return;
       paare.push([k, von, o, auf]);
     });
   });
   // Greifen beide im selben Moment, prallen sie ab
-  if (paare.length > 1) {
-    for (const [k] of paare) {
+  const strittig = paare.filter(([, von, , auf], i) => paare.some(([, v, , a], j) => i !== j && (v === auf || a === von || a === auf || v === von)));
+  if (strittig.length) {
+    for (const [k] of strittig) {
       k.vx = -k.blick * 90;
       k.landeDauer = 16;
       wechsle(k, Lage.Landen);
     }
-  } else if (paare[0]) {
-    const [k, von, o, auf] = paare[0];
+  }
+  for (const [k, von, o, auf] of paare.filter((p) => !strittig.includes(p))) {
     k.partner = auf;
     o.partner = von;
     k.vx = o.vx = o.vy = 0;
@@ -955,7 +977,7 @@ function bewege(
     const leben = mehrere ? k.leben - 1 : k.leben;
     Object.assign(k, neuerKaempfer(arena), {
       leben,
-      x: mehrere ? (wer % 2 ? 1500 : -1500) : 0,
+      x: alle.length > 2 ? (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
       blick: mehrere && wer % 2 ? -1 : 1,
       y: 5600,
       boden: -1,

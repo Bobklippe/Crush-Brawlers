@@ -32,10 +32,10 @@ const TEILEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
 
 /** iPad und iPhone. Das iPad gibt sich als Mac aus, hat aber einen Touchscreen. */
-function istApfelgeraet(): boolean {
+export function istApfelgeraet(): boolean {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
-function laeuftAlsApp(): boolean {
+export function laeuftAlsApp(): boolean {
   return matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 

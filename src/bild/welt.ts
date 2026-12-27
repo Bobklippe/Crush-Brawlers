@@ -4,6 +4,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { einstellungen, type Stufe } from '../einstellungen';
 import { Phase, type Ereignis, type Zustand } from '../regeln/spiel';
+import { FARBTON, LEUCHTFARBEN } from '../farben';
 import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
 import { rauch, Teilchensystem, treibgut } from './effekte';
@@ -125,15 +126,17 @@ export class Welt {
     fortschritt(1);
   }
 
-  /** Stellt die gewählten Figuren auf. Spielen beide dieselbe, trägt die zweite andere Farben. */
-  private besetze(wahl: readonly [FigurName, FigurName]): void {
+  /** Stellt die gewählten Figuren auf. Spielen mehrere dieselbe, trägt jede andere Farben. */
+  private besetze(wahl: readonly FigurName[], farben: readonly number[] = wahl.map((_, i) => i)): void {
+    // Nicht mehr gebrauchte Figuren wegräumen, sonst wächst der Speicher mit jeder neuen Aufstellung
+    if (this.gebaut.size > 14) for (const [s, f] of this.gebaut) { this.szene.remove(f.gruppe); f.raeumeAuf(); this.gebaut.delete(s); }
     this.figuren = wahl.map((name, i) => {
-      const um = i === 1 && wahl[0] === name, s = `${name}${i}${um}`;
+      const art = wahl.slice(0, i).filter((n) => n === name).length, farbe = farben[i]!, s = `${name} ${art} ${farbe} ${art > 1 ? i : ''}`;
       let f = this.gebaut.get(s);
       if (!f) {
         const v = this.vorlagen[name], figur = clone(v.scene);
-        f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, i ? new Color(0.5, 1.7, 4.6) : new Color(4.4, 0.95, 0.45));
-        if (um) faerbeUm(figur, name);
+        f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!));
+        if (art) faerbeUm(figur, name, art, FARBTON[i]);
         this.gebaut.set(s, f);
         this.szene.add(f.gruppe);
       }
@@ -166,8 +169,8 @@ export class Welt {
   }
 
   /** Neue Runde mit so vielen Figuren. */
-  starte(anzahl = 1, wahl: readonly [FigurName, FigurName] = ['tilda', 'onno']): void {
-    this.besetze(wahl);
+  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[]): void {
+    this.besetze(wahl, farben);
     this.gestartet = true;
     this.aktiv = anzahl;
     this.nahZeit = 0;
@@ -293,10 +296,7 @@ export class Welt {
       this.schattenAlt = false;
     }
     const da = this.figuren.filter((f, i) => i < this.aktiv && f.gruppe.visible);
-    const [f1, f2] = da;
-    if (f1 && f2) {
-      this.schatten.figur(this.r, this.szene, this.t.copy(f1.mitte).lerp(f2.mitte, 0.5), f1.mitte);
-    } else if (f1) this.schatten.figur(this.r, this.szene, f1.mitte);
+    if (da.length) this.schatten.figur(this.r, this.szene, da.map((f) => f.mitte));
     this.nach.zeichne(this.szene, this.kamera, this.zeit, this.dunkel);
   }
 

@@ -1,0 +1,181 @@
+import { einstellungen, WAHL, type Wahl } from './einstellungen';
+import { ANLEITUNGEN } from './anleitung';
+import { Ablehnung, konto, type Grund, type Zeile } from './netz/konto';
+import { FASSUNG } from './netz/spielraum';
+import { beschrifte, text, type TextSchluessel } from './texte';
+import bildTilda from './bild/bildnis-tilda.webp';
+import bildOnno from './bild/bildnis-onno.webp';
+
+const BILD = { tilda: bildTilda, onno: bildOnno };
+const GRUND: Record<Grund, TextSchluessel> = { eingabe: 'fehlerEingabe', name: 'fehlerName', vergeben: 'fehlerVergeben', konto: 'fehlerKonto', falsch: 'fehlerFalsch', zuoft: 'fehlerZuoft', abgemeldet: 'fehlerAbgemeldet', netz: 'fehlerNetz' };
+
+function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', s?: TextSchluessel): HTMLElementTagNameMap[K] {
+  const e = document.createElement(art);
+  if (klasse) e.className = klasse;
+  if (s) beschrifte(e as HTMLElement, s);
+  return e;
+}
+function knopf(klasse: string, s: TextSchluessel, tu: () => void): HTMLButtonElement {
+  const k = el('button', klasse, s);
+  k.type = 'button';
+  k.addEventListener('click', tu);
+  return k;
+}
+
+/** Fenster mit Rangliste, Konto und Gegnersuche. */
+export class Rangliste {
+  readonly fenster = el('dialog', 'menue rang');
+  private readonly tafel = el('ol', 'plaetze');
+  private readonly konto = el('section', 'konto');
+  private readonly reiter: HTMLButtonElement[] = [];
+  private figur: Wahl | 'alle' = 'alle';
+  private neu = false;
+  private sucht = 0;
+  private zuletzt = konto.zeichen;
+
+  constructor(private readonly h: { offen(an: boolean): void; raum(code: string): void; konto(): void }) {
+    const wahl = el('div', 'reiterwahl');
+    for (const f of ['alle', ...WAHL] as const) {
+      const k = knopf('', 'alle', () => { this.figur = f; void this.ladeListe(); });
+      if (f !== 'alle') beschrifte(k, ANLEITUNGEN[f].kurz);
+      this.reiter.push(k);
+      wahl.append(k);
+    }
+    const links = el('section', 'tabelle'), fuss = el('div', 'fuss');
+    links.append(wahl, this.tafel);
+    fuss.append(knopf('haupt', 'zurueck', () => this.fenster.close()));
+    const beide = el('div', 'spalten');
+    beide.append(links, this.konto);
+    this.fenster.append(el('h2', '', 'rangliste'), beide, fuss);
+    this.fenster.addEventListener('close', () => { this.beende(); h.offen(false); });
+  }
+
+  oeffne(): void {
+    this.h.offen(true);
+    this.fenster.showModal();
+    this.male();
+    void this.ladeListe();
+    if (konto.angemeldet) konto.lade().then(() => this.male(), (e: unknown) => { if (!konto.angemeldet) this.male(); else this.melde(e); });
+  }
+
+  private async ladeListe(): Promise<void> {
+    const f = this.figur;
+    this.reiter.forEach((k, i) => k.setAttribute('aria-selected', String((['alle', ...WAHL] as const)[i] === f)));
+    let zeilen: Zeile[];
+    try { zeilen = (await konto.liste(f)).zeilen; } catch { this.tafel.replaceChildren(el('p', 'leer', 'fehlerNetz')); return; }
+    if (f !== this.figur) return;
+    this.tafel.replaceChildren(...zeilen.map((z, i) => {
+      const li = el('li', `p${i + 1}${z.name === konto.profil?.name ? ' ich' : ''}`), bild = el('i'), name = el('span', 'name'), zahl = el('b'), bilanz = el('small'), platz = el('em');
+      platz.textContent = String(i + 1);
+      bild.style.backgroundImage = `url(${BILD[z.figur]})`;
+      name.textContent = z.name;
+      zahl.textContent = String(z.punkte);
+      bilanz.textContent = `${z.siege}–${z.niederlagen}`;
+      li.append(platz, bild, name, bilanz, zahl);
+      return li;
+    }));
+    if (!zeilen.length) this.tafel.append(el('p', 'leer', 'rangLeer'));
+  }
+
+  private readonly meldung = el('p', 'meldung');
+  private melde(e: unknown): void { beschrifte(this.meldung, GRUND[e instanceof Ablehnung ? e.grund : 'netz']); }
+
+  private male(): void {
+    this.meldung.textContent = this.meldung.dataset.text = '';
+    this.konto.replaceChildren(...(konto.angemeldet ? this.profil() : this.formular()));
+    if (konto.zeichen !== this.zuletzt) { this.zuletzt = konto.zeichen; this.h.konto(); }
+  }
+
+  private profil(): HTMLElement[] {
+    const p = konto.profil, name = el('h3'), platz = el('p', 'hilfe'), werte = el('div', 'werte');
+    name.textContent = p?.name ?? '…';
+    if (p) {
+      if (p.platz) platz.textContent = `${text('platz')} ${p.platz}`; else beschrifte(platz, 'nochKeinPlatz');
+      for (const f of WAHL) {
+        const w = p.werte[f], d = el('div'), i = el('i'), b = el('b'), s = el('small');
+        i.style.backgroundImage = `url(${BILD[f]})`;
+        b.textContent = String(w.punkte);
+        s.textContent = `${w.siege}–${w.niederlagen}`;
+        d.append(i, b, s);
+        werte.append(d);
+      }
+    }
+    const suche = knopf('haupt suche', 'gegnerSuchen', () => { if (this.sucht) this.beende(); else this.suche(suche); });
+    const unten = el('div', 'klein');
+    unten.append(knopf('', 'abmelden', () => { this.beende(); void konto.abmelden().then(() => { this.male(); void this.ladeListe(); }); }), knopf('', 'kontoLoeschen', () => this.frageLoeschen()));
+    return [name, platz, werte, suche, this.meldung, el('p', 'hilfe', 'rangHilfe'), unten];
+  }
+
+  private frageLoeschen(): void {
+    this.beende();
+    const f = el('form'), p = this.feld('passwort', 'password', 'current-password'), ja = el('button', 'haupt', 'kontoLoeschen');
+    f.append(el('p', 'hilfe', 'loeschFrage'), p.zeile, this.meldung, ja, knopf('', 'zurueck', () => this.male()));
+    this.sende(f, ja, () => konto.loesche(p.ein.value));
+    this.konto.replaceChildren(f);
+    p.ein.focus();
+  }
+
+  private feld(s: TextSchluessel, art: string, merkt: AutoFill): { zeile: HTMLElement; ein: HTMLInputElement } {
+    const zeile = el('label', 'feld'), ein = el('input');
+    Object.assign(ein, { type: art, autocomplete: merkt, required: true });
+    zeile.append(el('span', '', s), ein);
+    return { zeile, ein };
+  }
+
+  private formular(): HTMLElement[] {
+    const f = el('form'), neu = this.neu;
+    const wahl = el('div', 'reiterwahl');
+    for (const [n, s] of [[false, 'anmelden'], [true, 'kontoNeu']] as const) {
+      const k = knopf('', s, () => { this.neu = n; this.male(); });
+      k.setAttribute('aria-selected', String(n === neu));
+      wahl.append(k);
+    }
+    const name = this.feld('spielername', 'text', 'off'), mail = this.feld('email', 'email', 'username'), pass = this.feld('passwort', 'password', neu ? 'new-password' : 'current-password');
+    name.ein.minLength = 3;
+    name.ein.maxLength = 14;
+    if (neu) pass.ein.minLength = 8;
+    const los = el('button', 'haupt', neu ? 'kontoAnlegen' : 'anmelden');
+    if (neu) f.append(name.zeile);
+    f.append(mail.zeile, pass.zeile, this.meldung, los, el('p', 'hilfe', neu ? 'datenschutz' : 'kontoWozu'));
+    this.sende(f, los, () => konto.anmelden(mail.ein.value, pass.ein.value, neu ? name.ein.value : undefined));
+    return [wahl, f];
+  }
+
+  /** Formular abschicken: Knopf sperren, warten, Fehler verständlich zeigen. */
+  private sende(f: HTMLFormElement, k: HTMLButtonElement, tu: () => Promise<void>): void {
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (k.disabled) return;
+      k.disabled = true;
+      beschrifte(this.meldung, 'moment');
+      tu().then(() => { this.male(); void this.ladeListe(); }, (e: unknown) => { k.disabled = false; this.melde(e); });
+    });
+  }
+
+  private suche(k: HTMLButtonElement): void {
+    const seit = Date.now(), lauf = ++this.lauf;
+    const frage = async (): Promise<void> => {
+      try {
+        const r = await konto.suche(einstellungen.figuren[0], FASSUNG);
+        if (lauf !== this.lauf) return;
+        if (r.raum) { this.sucht = 0; this.lauf++; this.fenster.close(); this.h.raum(r.raum); return; }
+        const s = Math.round((Date.now() - seit) / 1000);
+        k.dataset.text = '';
+        k.textContent = `${text('sucht')} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        beschrifte(this.meldung, 'suchtHinweis');
+        this.sucht = window.setTimeout(() => void frage(), 2500);
+      } catch (e) { if (lauf === this.lauf) { this.beende(); this.male(); this.melde(e); } }
+    };
+    this.sucht = -1;
+    void frage();
+  }
+  private lauf = 0;
+  private beende(): void {
+    if (!this.sucht) return;
+    clearTimeout(this.sucht);
+    this.sucht = 0;
+    this.lauf++;
+    void konto.suche('tilda', FASSUNG, true).catch(() => undefined);
+    if (konto.angemeldet) this.male();
+  }
+}

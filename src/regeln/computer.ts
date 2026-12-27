@@ -149,7 +149,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   const k = z.kaempfer[wer];
   if (!k || z.phase !== 1) return KEINE_EINGABE;
   let ziel = null;
-  for (const o of z.kaempfer) if (o !== k && o.leben > 0 && (!ziel || Math.abs(o.x - k.x) < Math.abs(ziel.x - k.x))) ziel = o;
+  for (const o of z.kaempfer) if (z.teams[z.kaempfer.indexOf(o)] !== z.teams[wer] && o.leben > 0 && (!ziel || Math.abs(o.x - k.x) < Math.abs(ziel.x - k.x))) ziel = o;
   const haupt = arena.plattformen[0];
   if (!ziel || !haupt) return KEINE_EINGABE;
   const kann = KOENNEN[g?.stufe ?? 'mittel'];

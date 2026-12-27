@@ -1,73 +1,330 @@
-// Vermittlung für das Online-Spiel, läuft als Cloudflare Worker. Zwei Spieler mit demselben Link landen im selben Raum.
-// Der Server kennt keine Spielregeln und speichert nichts: Er reicht Nachrichten nur an den anderen weiter.
+// Vermittlung für das Online-Spiel, läuft als Cloudflare Worker. Bis zu acht Spieler mit demselben Link landen in derselben
+// Lobby. Der Raum führt nur die Lobby, das Spiel rechnen die Geräte. Zählt ein Kampf, meldet er das Ergebnis an `liste.js`.
 import { DurableObject } from 'cloudflare:workers';
+export { Liste } from './liste.js';
 
 const HERKUNFT = [/^https:\/\/bobklippe\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const GROESSTE = 16_384;
+const PLAETZE = 8;
+/** So lange darf jemandem die Leitung fehlen, bevor er draußen ist. Mitten im Kampf hat er dann verloren. */
+const FRIST = 15_000;
+const FIGUREN = ['tilda', 'onno'];
 
 export default {
   async fetch(anfrage, umgebung) {
-    const url = new URL(anfrage.url), raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1];
-    if (!raum) return new Response('Crush Brawlers', { status: url.pathname === '/' ? 200 : 404 });
-    if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
-    if (!HERKUNFT.some((h) => h.test(anfrage.headers.get('Origin') ?? ''))) return new Response('Nicht erlaubt', { status: 403 });
-    return umgebung.RAEUME.get(umgebung.RAEUME.idFromName(raum)).fetch(anfrage);
+    const url = new URL(anfrage.url), herkunft = anfrage.headers.get('Origin') ?? '';
+    const erlaubt = HERKUNFT.some((h) => h.test(herkunft));
+    const raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1], weg = /^\/konto\/([a-z]{2,6})$/.exec(url.pathname)?.[1];
+    if (raum) {
+      if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
+      if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
+      return umgebung.RAEUME.get(umgebung.RAEUME.idFromName(raum)).fetch(anfrage);
+    }
+    if (url.pathname === '/freunde') {
+      if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
+      if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
+      return umgebung.LISTE.get(umgebung.LISTE.idFromName('alle')).fetch(anfrage);
+    }
+    if (!weg) return new Response('Crush Brawlers', { status: url.pathname === '/' ? 200 : 404 });
+    if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
+    const kopf = { 'Access-Control-Allow-Origin': herkunft, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin', 'Cache-Control': 'no-store' };
+    if (anfrage.method === 'OPTIONS') return new Response(null, { status: 204, headers: kopf });
+    if (anfrage.method !== 'POST') return new Response('Nur POST', { status: 405, headers: kopf });
+    let k = {};
+    try { const t = await anfrage.text(); if (t.length < 2000) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
+    // Die Netzadresse nur als Prüfwert, sie dient allein der Bremse gegen Durchprobieren
+    const ort = anfrage.headers.get('CF-Connecting-IP') ?? '';       // setzt online immer Cloudflare selbst
+    const netz = ['127.0.0.1', '::1'].includes(ort) ? 'lokal' : [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`netz ${ort}`)))].slice(0, 8).join('.');
+    const { status, daten } = await umgebung.LISTE.get(umgebung.LISTE.idFromName('alle')).anfrage(weg, typeof k === 'object' ? k : {}, (anfrage.headers.get('Authorization') ?? '').replace('Bearer ', ''), netz);
+    return Response.json(daten, { status, headers: kopf });
   },
 };
 
+const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', modus: 'alle', leben: 3, karte: 'dachgarten', kampf: null, nr: 0, runde: 0 });
+
+/**
+ * Eine Lobby. Was mit # beginnt, ist für den Server, alles andere geht mit `an` an einen einzelnen Mitspieler.
+ * Der Anführer („Chef“) ist, wer zuerst da war. Geht er, übernimmt von selbst, wer am längsten dabei ist.
+ */
 export class Raum extends DurableObject {
   constructor(ctx, umgebung) {
     super(ctx, umgebung);
     // Lebenszeichen beantwortet Cloudflare selbst, der Raum schläft dabei weiter
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
+    this.code = '';
+    ctx.blockConcurrencyWhile(async () => {
+      this.l = (await ctx.storage.get('lobby')) ?? leer();
+      this.code = (await ctx.storage.get('code')) ?? '';
+    });
   }
 
-  /** Offene Leitungen mit Platz, jede Person höchstens einmal. */
-  belegt(ausser) {
-    return this.ctx.getWebSockets().filter((w) => w !== ausser && w.readyState === 1 && w.deserializeAttachment());
+  get liste() { return this.env.LISTE.get(this.env.LISTE.idFromName('alle')); }
+  sage(w, n) { try { w?.send(typeof n === 'string' ? n : JSON.stringify(n)); } catch { /* gerade weg */ } }
+  leitung(sitz) { return this.ctx.getWebSockets().find((w) => w.readyState === 1 && w.deserializeAttachment()?.sitz === sitz); }
+  mitglied(sitz) { return this.l.leute.find((m) => m.sitz === sitz); }
+  anAlle(n) { const t = JSON.stringify(n); for (const m of this.l.leute) this.sage(this.leitung(m.sitz), t); }
+
+  /** Zählt ein Kampf mit diesen Leuten? Genau zwei verschiedene Konten, jeder gegen jeden, drei Leben. */
+  wertet() {
+    const [a, b, c] = this.l.leute;
+    return !!a?.wer && !!b?.wer && !c && a.wer !== b.wer && this.l.modus === 'alle' && this.l.leben === 3;
+  }
+
+  /** Speichert und zeigt allen den neuen Stand. */
+  async neuerStand() {
+    const l = this.l;
+    await this.ctx.storage.put({ lobby: l, code: this.code });
+    const n = {
+      art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wertet: this.wertet(),
+      geladen: l.geladen.map((g) => g.name), laeuft: l.leute.some((m) => m.kaempft),
+      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung })),
+    };
+    for (const m of l.leute) this.sage(this.leitung(m.sitz), { ...n, ich: m.sitz });
+    await this.wecke();
+  }
+  /** Der nächste Zeitpunkt, an dem jemand zu lange weg ist. */
+  async wecke() {
+    const weg = this.l.leute.filter((m) => !m.da).map((m) => m.seit + FRIST);
+    if (weg.length) await this.ctx.storage.setAlarm(Math.min(...weg)); else await this.ctx.storage.deleteAlarm();
   }
 
   async fetch(anfrage) {
-    const ich = (new URL(anfrage.url).searchParams.get('ich') ?? '').slice(0, 40);
+    const url = new URL(anfrage.url), ich = (url.searchParams.get('ich') ?? '').slice(0, 40);
+    this.code = url.pathname.split('/').pop();
     const [aussen, innen] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(innen);
-    let platz = -1;
-    for (const w of this.belegt(innen)) {
-      const a = w.deserializeAttachment();
-      if (ich && a.ich === ich) {           // Dieselbe Person nach einem Funkloch: alte Leitung ersetzen
-        platz = a.platz;
-        w.serializeAttachment(null);
-        w.close(4001, 'ersetzt');
-      }
-    }
-    const andere = this.belegt(innen);
-    if (platz < 0) platz = [0, 1].find((p) => !andere.some((w) => w.deserializeAttachment().platz === p)) ?? -1;
-    if (platz < 0) {
-      innen.send(JSON.stringify({ art: 'voll' }));
-      innen.close(4000, 'voll');
-      return new Response(null, { status: 101, webSocket: aussen });
-    }
-    innen.serializeAttachment({ ich, platz });
-    innen.send(JSON.stringify({ art: 'platz', platz, da: andere.length > 0 }));
-    for (const w of andere) w.send(JSON.stringify({ art: 'da' }));
+    innen.serializeAttachment({ ich, sitz: -1 });
     return new Response(null, { status: 101, webSocket: aussen });
   }
 
-  webSocketMessage(w, nachricht) {
-    if (!w.deserializeAttachment()) return;
+  async webSocketMessage(w, nachricht) {
+    const a = w.deserializeAttachment();
+    if (!a) return;
     if ((typeof nachricht === 'string' ? nachricht.length : nachricht.byteLength) > GROESSTE) return w.close(1009, 'zu gross');
-    for (const a of this.belegt(w)) { try { a.send(nachricht); } catch { /* gerade weg */ } }
+    if (typeof nachricht !== 'string') return this.verteile(a.sitz, new Uint8Array(nachricht));
+    let n;
+    try { n = JSON.parse(nachricht); } catch { return; }
+    if (!n || typeof n.art !== 'string') return;
+    if (n.art === '#hallo') return this.hallo(w, a, n);
+    const m = this.mitglied(a.sitz);
+    if (!m) return;
+    if (!n.art.startsWith('#')) return Number.isInteger(n.an) && this.sage(this.leitung(n.an), { ...n, von: a.sitz });
+    const tat = { '#setze': this.setze, '#regeln': this.regeln, '#krone': this.gibKrone, '#kroneAntwort': this.kroneAntwort, '#raus': this.wirfRaus, '#lade': this.lade, '#ladeNicht': this.ladeNicht, '#start': this.start, '#ausstieg': this.ausstieg, '#ende': this.ende, '#zurueck': this.zurueck, '#tschuess': (x) => this.entferne(x) }[n.art];
+    await tat?.call(this, m, n);
   }
 
-  webSocketClose(w) {
-    this.weg(w);
+  /** Spielpakete für alle, die nicht direkt erreichbar sind: Sitz, Länge (2 Bytes), Inhalt, und so weiter. */
+  verteile(von, p) {
+    if (von < 0) return;
+    for (let i = 0; i + 3 <= p.length;) {
+      const zahl = p[i + 1] * 256 + p[i + 2], teil = new Uint8Array(zahl + 1);
+      if (i + 3 + zahl > p.length) return;
+      teil[0] = von;
+      teil.set(p.subarray(i + 3, i + 3 + zahl), 1);
+      this.sage2(this.leitung(p[i]), teil);
+      i += 3 + zahl;
+    }
+  }
+  sage2(w, b) { try { w?.send(b); } catch { /* gerade weg */ } }
+
+  /** Jemand kommt herein oder ist nach einem Funkloch wieder da. */
+  async hallo(w, a, n) {
+    const s = n.zeichen ? await this.liste.ausweis(n.zeichen) : null, l = this.l;
+    let m = this.mitglied(a.sitz) ?? l.leute.find((x) => a.ich && x.ich === a.ich);
+    if (m) {
+      const alt = this.leitung(m.sitz);
+      if (alt && alt !== w) { alt.serializeAttachment(null); alt.close(4001, 'ersetzt'); }
+    } else {
+      const sitz = Array.from({ length: PLAETZE }, (_, i) => i).filter((i) => !this.mitglied(i)).sort((x, y) => Number(!!l.kampf?.sitze.includes(x)) - Number(!!l.kampf?.sitze.includes(y)))[0];
+      if (sitz === undefined) return w.close(4000, 'voll');
+      if (!l.leute.length) { Object.assign(l, leer(), { nr: l.nr, runde: l.runde, geladen: l.geladen }); if (n.schnell) l.schritt = 'kampf'; }
+      const eins = l.leute.filter((x) => x.team === 0).length;
+      m = { sitz, nr: ++l.nr, ich: a.ich, bereit: false, kaempft: false, team: eins * 2 > l.leute.length ? 1 : 0, figur: 'tilda' };
+      l.leute.push(m);
+      if (l.chef < 0) l.chef = sitz;
+    }
+    w.serializeAttachment({ ich: a.ich, sitz: m.sitz });
+    Object.assign(m, { da: true, seit: 0, wer: s?.id ?? null, name: s?.name ?? null, werte: s?.werte ?? null, fassung: String(n.fassung ?? '').slice(0, 60) });
+    if (FIGUREN.includes(n.figur)) m.figur = n.figur;
+    if (s && l.geladen.some((g) => g.wer === s.id)) {
+      l.geladen = l.geladen.filter((g) => g.wer !== s.id);
+      // Kam er über die Meldung oder den Link, ist die Einladung damit auch erledigt
+      await this.liste.ladeNicht(s.id, this.code);
+    }
+    // Der Startschuss oder ein Ausscheiden ging im Funkloch verloren
+    const k = l.kampf;
+    if (k && m.kaempft) {
+      if (n.kampf !== k.id) this.sage(w, k.start);
+      for (const x of k.ausstiege) this.sage(w, x);
+    }
+    await this.neuerStand();
+  }
+
+  async setze(m, n) {
+    if (FIGUREN.includes(n.figur)) m.figur = n.figur;
+    if (n.team === 0 || n.team === 1) m.team = n.team;
+    if (typeof n.bereit === 'boolean') m.bereit = n.bereit;
+    await this.neuerStand();
+  }
+  async zurueck(m) { m.kaempft = false; await this.neuerStand(); }
+
+  /** Ab hier: nur der Anführer. */
+  async regeln(m, n) {
+    const l = this.l;
+    if (m.sitz !== l.chef) return;
+    if (['lobby', 'kampf'].includes(n.schritt)) l.schritt = n.schritt;
+    if (['alle', 'teams'].includes(n.modus)) l.modus = n.modus;
+    if (Number.isInteger(n.leben) && n.leben >= 1 && n.leben <= 5) l.leben = n.leben;
+    if (n.karte === 'dachgarten') l.karte = n.karte;
+    await this.neuerStand();
+  }
+  async gibKrone(m, n) {
+    if (m.sitz !== this.l.chef) return;
+    this.l.krone = n.sitz !== m.sitz && this.mitglied(n.sitz) ? n.sitz : -1;
+    await this.neuerStand();
+  }
+  async kroneAntwort(m, n) {
+    const l = this.l;
+    if (l.krone !== m.sitz) return;
+    if (n.ja) l.chef = m.sitz;
+    else this.sage(this.leitung(l.chef), { art: 'hinweis', was: 'kroneNein', name: m.name, sitz: m.sitz });
+    l.krone = -1;
+    await this.neuerStand();
+  }
+  async wirfRaus(m, n) {
+    const o = this.mitglied(n.sitz);
+    if (m.sitz !== this.l.chef || !o || o === m) return;
+    const w = this.leitung(o.sitz);
+    if (w) { w.serializeAttachment(null); w.close(4003, 'raus'); }
+    await this.entferne(o);
+  }
+
+  /** Einladen darf jeder, aber nur eigene Freunde. */
+  async lade(m, n) {
+    if (!m.wer || this.l.leute.length + this.l.geladen.length >= PLAETZE) return;
+    const r = await this.liste.lade(m.wer, n.name, this.code);
+    if (!r) return;
+    if (!this.l.geladen.some((g) => g.wer === r.wer) && !this.l.leute.some((x) => x.wer === r.wer)) this.l.geladen.push(r);
+    await this.neuerStand();
+  }
+  async ladeNicht(m, n) {
+    const g = this.l.geladen.find((x) => x.name === n.name);
+    if (!g || !m.wer) return;
+    this.l.geladen = this.l.geladen.filter((x) => x !== g);
+    await this.liste.ladeNicht(g.wer, this.code);
+    await this.neuerStand();
+  }
+  /** Von `liste.js`: Der Eingeladene möchte nicht. */
+  async abgesagt(wer) {
+    const g = this.l.geladen.find((x) => x.wer === wer);
+    if (!g) return;
+    this.l.geladen = this.l.geladen.filter((x) => x !== g);
+    this.anAlle({ art: 'hinweis', was: 'absage', name: g.name, sitz: -1 });
+    await this.neuerStand();
+  }
+
+  /** Alle bereit? Dann legt der Server die Aufstellung fest, damit wirklich alle dieselbe bekommen. */
+  async start(m, n) {
+    const l = this.l, chef = this.mitglied(l.chef);
+    if (m !== chef || l.leute.length < 2 || l.leute.some((x) => !x.da || x.kaempft || x.fassung !== chef.fassung || (x !== chef && !x.bereit))) return;
+    const teams = l.modus === 'teams', auf = [...l.leute].sort((a, b) => (teams ? a.team - b.team : 0) || a.nr - b.nr);
+    if (teams && new Set(auf.map((x) => x.team)).size < 2) return;
+    const wertet = this.wertet(), id = (crypto.getRandomValues(new Uint32Array(1))[0] & 0xfffff) + 1;
+    l.runde = (l.runde % 250) + 1;
+    const start = {
+      art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name),
+      teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, kombosImmer: n.kombosImmer && !wertet ? 1 : 0, wertet,
+    };
+    l.kampf = { id, sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x) => x.wer), figur: start.figuren, sagt: [null, null] } : null };
+    for (const x of l.leute) { x.bereit = false; x.kaempft = true; }
+    this.anAlle(start);
+    await this.neuerStand();
+  }
+
+  /** Jemand fehlt im Kampf. Die erste Meldung gilt für alle, damit alle ihn beim selben Schritt ausscheiden lassen. */
+  async ausstieg(m, n) {
+    const k = this.l.kampf;
+    if (!k || k.id !== n.kampf || k.nrn[k.sitze.indexOf(m.sitz)] !== m.nr || !Number.isInteger(n.wer) || k.sitze[n.wer] === undefined) return;
+    if (k.ausstiege.some((x) => x.wer === n.wer) || !Number.isInteger(n.ab) || !Array.isArray(n.letzte) || n.letzte.length > 60) return;
+    const x = { art: 'ausstieg', kampf: k.id, wer: n.wer, ab: n.ab, letzte: n.letzte };
+    k.ausstiege.push(x);
+    this.anAlle(x);
+    await this.ctx.storage.put('lobby', this.l);
+  }
+
+  /** Eine Niederlage gibt man selbst zu. Behaupten beide den Sieg, zählt der Kampf nicht. */
+  async ende(m, n) {
+    const k = this.l.kampf, w = k?.wertung;
+    if (!w || k.id !== n.kampf || ![0, 1, -1].includes(n.sieger)) return;
+    const ich = w.wer.indexOf(m.wer);
+    if (ich < 0 || k.nrn[ich] !== m.nr) return;
+    w.sagt[ich] = n.sieger;
+    if (n.sieger === 1 - ich) return this.werte(n.sieger, false);
+    if (w.sagt[0] !== null && w.sagt[1] !== null) k.wertung = null;
+    await this.ctx.storage.put('lobby', this.l);
+  }
+
+  async werte(sieger, abbruch) {
+    const k = this.l.kampf, w = k.wertung;
+    k.wertung = null;                       // zuerst, damit es nie doppelt zählt
+    const s = (p) => ({ id: w.wer[p], figur: w.figur[p] });
+    const r = await this.liste.gewertet(s(sieger), s(1 - sieger));
+    if (!r) return;
+    const punkte = sieger ? [r.verlierer, r.sieger] : [r.sieger, r.verlierer];
+    for (const m of this.l.leute) { const p = w.wer.indexOf(m.wer); if (p >= 0 && m.werte?.[w.figur[p]]) m.werte[w.figur[p]].punkte = punkte[p][1]; }
+    this.anAlle({ art: 'gewertet', kampf: k.id, punkte, abbruch });
+    await this.neuerStand();
+  }
+
+  async alarm() {
+    const jetzt = Date.now();
+    for (const m of this.l.leute.filter((x) => !x.da && x.seit + FRIST <= jetzt + 200)) await this.entferne(m);
+    await this.wecke();
+  }
+
+  async webSocketClose(w) {
+    await this.weg(w);
     try { w.close(1000); } catch { /* schon zu */ }
   }
-  webSocketError(w) { this.weg(w); }
-
-  weg(w) {
-    if (!w.deserializeAttachment()) return;
+  webSocketError(w) { return this.weg(w); }
+  /** Leitung weg: erst einmal nur grau. Vielleicht ist es ein Funkloch. */
+  async weg(w) {
+    const m = this.mitglied(w.deserializeAttachment()?.sitz ?? -1);
     w.serializeAttachment(null);
-    for (const a of this.belegt(w)) { try { a.send(JSON.stringify({ art: 'weg' })); } catch { /* auch weg */ } }
+    if (!m || !m.da) return;
+    m.da = false;
+    m.bereit = false;
+    m.seit = Date.now();
+    await this.neuerStand();
+  }
+
+  /** Endgültig draußen. */
+  async entferne(m) {
+    const l = this.l, k = l.kampf;
+    if (!l.leute.includes(m)) return;
+    const w = this.leitung(m.sitz);
+    w?.serializeAttachment(null);
+    l.leute = l.leute.filter((x) => x !== m);
+    if (l.krone === m.sitz) l.krone = -1;
+    if (l.chef === m.sitz) {
+      const erben = [...l.leute].sort((a, b) => Number(b.da) - Number(a.da) || a.nr - b.nr);
+      l.chef = erben[0]?.sitz ?? -1;
+      if (l.krone === l.chef) l.krone = -1;
+      if (erben[0]) this.anAlle({ art: 'hinweis', was: 'neuerChef', name: erben[0].name, sitz: erben[0].sitz });
+    }
+    if (!l.leute.length) {
+      this.l = leer();
+      await this.ctx.storage.deleteAll();
+      await this.ctx.storage.deleteAlarm();
+      if (l.geladen.length) await this.liste.raumZu(this.code);
+    }
+    const p = k?.wertung ? k.wertung.wer.indexOf(m.wer) : -1;
+    if (p >= 0 && k.nrn[p] === m.nr && k.wertung.sagt[p] === null) {
+      this.l = l;
+      await this.werte(1 - p, true);
+      if (!l.leute.length) { this.l = leer(); await this.ctx.storage.deleteAll(); }
+      return;
+    }
+    if (l.leute.length) await this.neuerStand();
   }
 }

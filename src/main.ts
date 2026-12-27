@@ -11,21 +11,37 @@ import { denke } from './regeln/computer';
 import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { einstellungen, type Wahl } from './einstellungen';
+import { meldungen } from './netz/meldungen';
+import { konto } from './netz/konto';
 import { SERVER } from './netz/adresse';
 import { Gleichlauf } from './netz/gleichlauf';
+import { freunde } from './netz/freunde';
 import { Spielraum, type Start } from './netz/spielraum';
+import { Lobby, nameVon, Post } from './lobby';
+import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
 import { DACHGARTEN } from './regeln/arena';
-import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, rechneSchritt, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
+import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, rechneSchritt, verbuendet, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
 import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO } from './regeln/werte';
 import { text } from './texte';
+import { Vorspann } from './vorspann';
 
 const SCHRITT = 1 / SCHRITTE_PRO_SEKUNDE;
 const spielfeld = document.querySelector<HTMLElement>('#spiel')!;
 const flaeche = document.querySelector<HTMLCanvasElement>('#bild')!;
 
+const vorspann = new Vorspann(spielfeld);
 let welt: Welt | null = null;
-const oberflaeche = new Oberflaeche(spielfeld, () => welt?.neueStufe(), starte, zumTitel);
+const lobby = new Lobby({ verlasse: zumTitel, anmelden: () => oberflaeche.oeffneRangliste(), vollbild: vollbildBeiFinger });
+const post = new Post({ beitreten: (code) => { zumTitel(); betrete(code); } });
+const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe(), starte, zumTitel, {
+  oeffne: () => betrete(neuerRaum()),
+  verlasse: verlasseRaum,
+  zurueck: zurLobby,
+  gefunden: (code) => betrete(code, true),
+  konto: () => { freunde.richteEin(); raum?.meldeDich(); },
+});
+spielfeld.append(post.el);
 const touch = new TouchGamepad(spielfeld);
 const ohneTouch = (geraet: 'tastatur' | 'controller') => () => { touch.zeige(false); oberflaeche.geraet = geraet; };
 const tastatur = new Tastatur(ohneTouch('tastatur'));
@@ -51,9 +67,11 @@ let modus: Modus = 'ueben';
 let laune = 0;
 /** Was der Computer in dieser Runde über dich gelernt hat. */
 let gedaechtnis = neuesGedaechtnis();
+/** Für mehrere Computergegner auf einmal, bisher nur zum Prüfen. */
+let helfer = SPIELERFARBEN.map(() => neuesGedaechtnis());
 let uebung = neueUebung();
 let zeitlupe = 0;
-let ausgeteilt = [0, 0];
+let ausgeteilt: number[] = [];
 let endeGezeigt = false;
 let jetzt: Zustand = neuesSpiel(DACHGARTEN, 20260101);
 titelbild(jetzt);
@@ -64,11 +82,12 @@ let werte = [FIGUREN.tilda, FIGUREN.onno];
 /** Online-Spiel: Warteraum, laufende Runde und eigener Platz. */
 let raum: Spielraum | null = null;
 let gleich: Gleichlauf | null = null;
-let ich: 0 | 1 = 0;
+let ich = 0;
 let stockt = 0;
 let paketPause = 0;
+let namen: string[] = [];
 /** Nach einer Berichtigung gleiten die Figuren an die richtige Stelle, statt zu springen. */
-const versatz = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+const versatz = SPIELERFARBEN.map(() => ({ x: 0, y: 0 }));
 
 function zusammen(...alle: (Eingabe | undefined)[]): Eingabe {
   const e = { x: 0, y: 0, tasten: 0 };
@@ -86,6 +105,7 @@ function liesEingaben(): Eingabe[] {
   if (!laeuft || oberflaeche.offen) return [KEINE_EINGABE, KEINE_EINGABE];
   // Ein einzelner Controller gehört zu zweit dem zweiten Spieler
   if (modus === 'zwei') return pads.length > 1 ? [zusammen(links, finger, pads[0]), zusammen(rechts, pads[1])] : [zusammen(links, finger), zusammen(rechts, pads[0])];
+  if (jetzt.kaempfer.length > 2) return jetzt.kaempfer.map((_, i) => (i ? denke(jetzt, i, DACHGARTEN, laune + i, helfer[i]!, werte[i]) : zusammen(links, rechts, finger, ...pads)));
   return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, DACHGARTEN, laune, gedaechtnis, werte[1]) : uebe(uebung, jetzt, DACHGARTEN, laune, gedaechtnis, werte[1])];
 }
 
@@ -129,6 +149,7 @@ function zeigeSicheres(liste: readonly Ereignis[]): void {
   for (const x of liste) {
     if (x.art === 'treffer' || x.art === 'griffstoss') ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
     if (x.art === 'hinaus') welt?.ereignisse([x], jetzt);
+    if (x.art === 'vorbei') raum?.meldeEnde(jetzt.sieger);
     if (x.art === 'vorbei') { welt?.ereignisse([x], jetzt); oberflaeche.rufe(text('vorbei'), true); }
   }
 }
@@ -166,33 +187,55 @@ function onlineBild(dt: number): void {
     neu = true;
   }
   paketPause += dt;
-  if (neu || paketPause > 0.05) { raum.sende(g.paket()); paketPause = 0; }
+  if (neu || paketPause > 0.05) {
+    jetzt.kaempfer.forEach((_, i) => { if (i !== ich) raum!.sende(i, g.paket(i)); });
+    raum.schub();
+    paketPause = 0;
+  }
   stockt = neu ? 0 : stockt + dt;
+  if (jetzt.phase !== Phase.Vorbei) schliesseAus(g);
   if (endeGezeigt) return;
+  const w = g.wartetAuf;
   if (g.auseinander) onlineEnde('netzAuseinander');
-  else if (raum.gegangen && jetzt.phase !== Phase.Vorbei) onlineEnde('netzGegangen');
-  else if (stockt > 30) onlineEnde('netzWeg');
-  else oberflaeche.netzHinweis(stockt > 0.7 ? 'netzWartet' : null);
+  else if (stockt > 40) onlineEnde('netzWeg');
+  else if (stockt > 0.7) oberflaeche.netzHinweis(w < 0 ? text('netzWartet') : text('netzWartetAuf').replace('{}', namen[w]!));
+  else oberflaeche.netzHinweis(performance.now() < meldungBis ? meldung : null);
+}
+let meldung = '';
+let meldungBis = 0;
+const gemeldet = new Set<number>();
+/**
+ * Wer die Lobby verlässt oder viel zu lange stumm bleibt, scheidet aus. Damit das bei allen im selben Schritt passiert,
+ * legt es der erste noch Anwesende fest. Der Server lässt nur eine Festlegung gelten und schickt sie an alle.
+ */
+function schliesseAus(g: Gleichlauf): void {
+  const r = raum;
+  if (!r?.stand || !r.kampf) return;
+  const stumm = stockt > 15 ? g.wartetAuf : -1;
+  const fehlt = jetzt.kaempfer.map((_, i) => i).filter((i) => i !== ich && !g.istWeg(i) && (!r.dabei(i) || i === stumm));
+  if (!fehlt.length || jetzt.kaempfer.some((_, i) => i < ich && !g.istWeg(i) && !fehlt.includes(i) && r.dabei(i)?.da)) return;
+  for (const i of fehlt) {
+    if (gemeldet.has(i)) continue;
+    const x = g.schliesseAus(i);
+    if (!x) continue;
+    gemeldet.add(i);
+    r.sage({ art: '#ausstieg', kampf: r.kampf.startwert, ...x });
+  }
 }
 
-/** Der Kampf bricht ab, weil der andere fehlt. */
-function onlineEnde(grund: 'netzWeg' | 'netzGegangen' | 'netzAuseinander'): void {
+/** Der Kampf bricht für uns ab. Die Lobby bleibt. */
+function onlineEnde(grund: 'netzWeg' | 'netzAuseinander'): void {
   endeGezeigt = true;
-  oberflaeche.geschafft(grund, -1, [], 'online', false);
+  oberflaeche.geschafft(grund, SPIELERFARBEN[0], [], 'online');
   touch.zeige(false);
 }
 
-function zeigeWarteraum(): void {
+function zeigeLobby(): void {
   const r = raum;
   if (!r) return;
-  if (laeuft) {
-    if (!endeGezeigt || modus !== 'online') return;
-    if (r.gegangen) { oberflaeche.ohneRevanche(); oberflaeche.netzHinweis('netzGegangen'); }
-    else oberflaeche.netzHinweis(!r.da ? 'netzWartet' : r.andereBereit ? 'revanche' : null);
-    return;
-  }
-  const hinweis = r.voll ? 'raumVoll' : !r.verbunden ? 'raumSucht' : r.andereFassung && r.da ? 'raumFassung' : r.da ? (r.bereit ? 'raumDuBereit' : r.andereBereit ? 'raumErBereit' : 'raumDa') : 'raumWartet';
-  oberflaeche.zeigeRaum({ link: r.voll || !r.verbunden ? '' : r.link, hinweis, da: r.da, bereit: r.bereit, kannBereit: r.da && !r.andereFassung && !r.voll, andere: r.andereFigur });
+  lobby.zeige(r);
+  if (r.stand?.leute.some((m) => m.fassung !== r.ich?.fassung) && !laeuft) void pruefeFassung(() => !laeuft);
+  if (laeuft) { if (endeGezeigt && modus === 'online' && r.punkte) oberflaeche.zeigePunkte(r.punkte); } else oberflaeche.zeigeRaum();
 }
 
 function merkeRaum(code: string | null): void {
@@ -200,12 +243,20 @@ function merkeRaum(code: string | null): void {
   if (code) u.searchParams.set('raum', code); else u.searchParams.delete('raum');
   history.replaceState(null, '', u);
 }
-function betrete(code: string): void {
+function betrete(code: string, schnell = false): void {
   raum?.verlasse();
   merkeRaum(code);
-  raum = new Spielraum(code, { aendert: () => { zeigeWarteraum(); if (raum?.andereFassung && !laeuft) void pruefeFassung(() => !laeuft); }, start: starteOnline, paket: (p) => { gleich?.empfange(p); } });
-  raum.laeuft = () => laeuft && !endeGezeigt;
-  zeigeWarteraum();
+  raum = new Spielraum(code, schnell, {
+    aendert: zeigeLobby,
+    start: starteOnline,
+    paket: (platz, p) => { gleich?.empfange(platz, p); },
+    ausstieg: (x) => {
+      if (x.wer === ich) { if (laeuft && !endeGezeigt) { raum?.meldeEnde(1 - ich); onlineEnde('netzWeg'); } return; }
+      if (gleich?.scheide(x)) { meldung = text('gegangen').replace('{}', namen[x.wer]!); meldungBis = performance.now() + 3500; }
+    },
+    hinweis: (n) => lobby.hinweis(text(({ kroneNein: 'kroneAbgelehnt', absage: 'absageVon', neuerChef: 'neuerAnfuehrer' } as const)[n.was]).replace('{}', nameVon(n.name, n.sitz))),
+  });
+  zeigeLobby();
 }
 function verlasseRaum(): void {
   raum?.verlasse();
@@ -213,28 +264,32 @@ function verlasseRaum(): void {
   ich = 0;
   merkeRaum(null);
 }
-oberflaeche.taten = {
-  oeffne: () => betrete(neuerRaum()),
-  figur: () => raum?.setze(false),
-  bereit: (an) => {
-    // Vollbild erlaubt der Browser nur direkt beim Antippen
-    if (an && mitFinger && matchMedia('(pointer: coarse)').matches) void vollbild();
-    raum?.setze(an);
-  },
-  verlasse: verlasseRaum,
-};
+/** Vollbild erlaubt der Browser nur direkt beim Antippen. */
+function vollbildBeiFinger(): void { if (mitFinger && matchMedia('(pointer: coarse)').matches) void vollbild(); }
 
-function starteOnline(s: Start, platz: 0 | 1): void {
-  if (!welt) return;
-  neueRunde('online', s.startwert, 2, s.figuren);
+/** Nach dem Kampf zurück zu den anderen. */
+function zurLobby(): void {
+  if (!raum) return zumTitel();
+  gleich = null;
+  zeigeTitelbild();
+  raum.sage({ art: '#zurueck' });
+  zeigeLobby();
+}
+
+function starteOnline(s: Start, platz: number): void {
+  if (!welt || platz < 0) return;
+  neueRunde('online', s.startwert, s.figuren.length, s.figuren, { leben: s.leben, teams: s.teams });
   ich = platz;
   jetzt.kombosImmer = s.kombosImmer;
   gleich = new Gleichlauf(platz, s.runde, jetzt, DACHGARTEN, werte);
-  stockt = paketPause = 0;
+  stockt = paketPause = meldungBis = 0;
+  gemeldet.clear();
   for (const v of versatz) v.x = v.y = 0;
   laeuft = true;
-  oberflaeche.spielt('online', s.figuren, platz);
-  welt.starte(2, s.figuren);
+  namen = s.namen.map((n, i) => nameVon(n, s.sitze[i]!));
+  const farben = s.modus === 'teams' ? s.teams : s.figuren.map((_, i) => i);
+  oberflaeche.spielt('online', s.figuren, platz, { namen, farben, leben: s.leben });
+  welt.starte(s.figuren.length, s.figuren, farben);
   if (mitFinger) touch.zeige(true);
 }
 
@@ -263,16 +318,17 @@ function zeigeStand(): void {
   if (!welt || !laeuft) return;
   if (modus === 'ueben') oberflaeche.kombo(uebung);
   oberflaeche.stand(jetzt.kaempfer);
-  const [a, b] = [welt.ueberKopf(0), welt.ueberKopf(1)];
-  [a, b].forEach((o, i) => oberflaeche.schadensbalken(i, jetzt.phase === Phase.Vorbei ? null : o, jetzt.kaempfer[i]?.prozent ?? 0, werte[i]!.rauswurfAb));
-  // Stehen beide dicht zusammen, rücken die Namensschilder auseinander
-  const eng = a && b ? 0.09 - Math.abs(a.x - b.x) : 0;
-  if (a && b && eng > 0 && Math.abs(a.y - b.y) < 0.08) {
+  const orte = jetzt.kaempfer.map((_, i) => (jetzt.phase === Phase.Vorbei ? null : welt!.ueberKopf(i)));
+  orte.forEach((o, i) => oberflaeche.schadensbalken(i, o, jetzt.kaempfer[i]!.prozent, werte[i]!.rauswurfAb));
+  // Stehen welche dicht zusammen, rücken die Namensschilder auseinander
+  orte.forEach((a, i) => orte.slice(i + 1).forEach((b) => {
+    const eng = a && b ? 0.09 - Math.abs(a.x - b.x) : 0;
+    if (!a || !b || eng <= 0 || Math.abs(a.y - b.y) >= 0.08) return;
     const r = a.x <= b.x ? 1 : -1;
     a.x -= (r * eng) / 2;
     b.x += (r * eng) / 2;
-  }
-  [a, b].forEach((o, i) => oberflaeche.marke(i, jetzt.phase === Phase.Vorbei ? null : o));
+  }));
+  orte.forEach((o, i) => oberflaeche.marke(i, o));
   if (jetzt.phase === Phase.Bereit) {
     const n = Math.ceil((KAMPF.bereitDauer - jetzt.phaseZeit) / (KAMPF.bereitDauer / 3));
     if (n >= 1 && n <= 3 && jetzt.phaseZeit > 0) oberflaeche.rufe(String(n));
@@ -280,14 +336,18 @@ function zeigeStand(): void {
   if (jetzt.phase === Phase.Vorbei && jetzt.phaseZeit > 80 && !endeGezeigt) {
     endeGezeigt = true;
     const s = jetzt.sieger;
-    const satz = s < 0 ? 'unentschieden' : modus === 'online' ? (s === ich ? 'siegDu' : 'siegGegner') : modus === 'zwei' ? (s === 0 ? 'sieg1' : 'sieg2') : s === 0 ? 'siegDu' : 'siegComputer';
     const sek = Math.round((jetzt.schritt - jetzt.phaseZeit - KAMPF.bereitDauer) / SCHRITTE_PRO_SEKUNDE / (SPIELTEMPO / 100));
-    const namen = modus === 'online' ? (ich ? (['gegenspieler', 'du'] as const) : (['du', 'gegenspieler'] as const)) : modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
-    oberflaeche.geschafft(satz, s, [
-      [['dauer'], `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`],
-      ...namen.map((n, i) => [['ausgeteilt', n], `${ausgeteilt[i]}%`] as const),
-    ], modus);
-    if (modus === 'online') zeigeWarteraum();
+    const dauer = [['dauer'], `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`] as const;
+    if (modus === 'online') {
+      const teams = raum?.kampf?.modus === 'teams', meins = s >= 0 && verbuendet(jetzt, s, ich);
+      const satz = s < 0 ? 'unentschieden' : teams ? (jetzt.teams[s] ? 'siegBlau' : 'siegRot') : meins ? 'siegDu' : 'gewinnt';
+      oberflaeche.geschafft(satz, SPIELERFARBEN[Math.max(0, teams ? jetzt.teams[s] ?? 0 : s)]!, [dauer, ...namen.map((n, i) => [`${text('ausgeteilt')} ${n}`, `${ausgeteilt[i] ?? 0}%`] as const)], modus, satz === 'gewinnt' ? namen[s] : '');
+      zeigeLobby();
+    } else {
+      const satz = s < 0 ? 'unentschieden' : modus === 'zwei' ? (s === 0 ? 'sieg1' : 'sieg2') : s === 0 ? 'siegDu' : 'siegComputer';
+      const wer = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
+      oberflaeche.geschafft(satz, SPIELERFARBEN[Math.max(0, s)]!, [dauer, ...wer.map((n, i) => [['ausgeteilt', n], `${ausgeteilt[i] ?? 0}%`] as const)], modus);
+    }
     touch.zeige(false);
   }
 }
@@ -309,6 +369,8 @@ function bild(t: number): void {
   const dt = Math.max(0, (t - letzte) / 1000);
   letzte = t;
   if (!welt) return;
+  freunde.zeigeLage(laeuft && modus !== 'ueben' ? 'kampf' : raum ? 'lobby' : 'da');
+  post.ruhe(laeuft && modus === 'online' && !endeGezeigt);
   welt.frei = touch.freierBereich();
   if (oberflaeche.waehlt && !oberflaeche.offen) padMenue();
   const tempo = (SPIELTEMPO / 100) * (laeuft && modus === 'ueben' ? uebung.tempo / 100 : 1) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
@@ -344,13 +406,13 @@ function titelbild(z: Zustand): void {
   Object.assign(z.kaempfer[0]!, { x: 2300, blick: -1 });
 }
 
-function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly [Wahl, Wahl] = einstellungen.figuren): void {
+function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[] = einstellungen.figuren, regeln: { leben?: number; teams?: readonly number[] } = {}): void {
   modus = m;
   // Auf dem Titelbild steht immer Tilda
   werte = anzahl > 1 ? paar.map((f) => FIGUREN[f]) : [FIGUREN.tilda];
   laune = startwert;
   gedaechtnis = neuesGedaechtnis(einstellungen.gegner);
-  jetzt = neuesSpiel(DACHGARTEN, startwert, anzahl);
+  jetzt = neuesSpiel(DACHGARTEN, startwert, anzahl, regeln);
   uebung = neueUebung(uebung);
   if (m === 'ueben') {
     jetzt.phase = Phase.Kampf;
@@ -360,7 +422,7 @@ function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly [Wahl
   }
   davor = kopiere(jetzt);
   rest = zeitlupe = 0;
-  ausgeteilt = [0, 0];
+  ausgeteilt = [];
   endeGezeigt = false;
 }
 
@@ -380,8 +442,12 @@ function starte(m: Modus = 'ueben'): void {
 
 function zumTitel(): void {
   if (!welt) return;
-  laeuft = false;
   if (raum) verlasseRaum();
+  zeigeTitelbild();
+}
+function zeigeTitelbild(): void {
+  if (!welt) return;
+  laeuft = false;
   void pruefeFassung(() => !laeuft);
   neueRunde('ueben', 20260101, 1);
   titelbild(jetzt);
@@ -397,7 +463,15 @@ async function los(): Promise<void> {
   welt = w;
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');
-  if (frage.has('beobachten')) Object.assign(window, { figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt }) });
+  if (frage.has('beobachten')) Object.assign(window, {
+    gruppe: (n: number, art?: Wahl) => {
+      const f = Array.from({ length: n }, (_, i): Wahl => art ?? (i % 2 ? 'onno' : 'tilda'));
+      helfer = helfer.map(() => neuesGedaechtnis('mittel'));
+      neueRunde('computer', 77, n, f, { leben: 5 });
+      laeuft = true;
+      oberflaeche.spielt('online', f, 0, { namen: f.map((_, i) => `Spieler ${i + 1}`), farben: f.map((_, i) => i), leben: 5 });
+      w.starte(n, f);
+    }, figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {
@@ -421,7 +495,17 @@ async function los(): Promise<void> {
     addEventListener('resize', () => w.passeAn());
     requestAnimationFrame((t) => { letzte = t; bild(t); });
   }
+  oberflaeche.geladen();
+  await vorspann.bisMenue();
   oberflaeche.bereit();
+  await meldungen.pruefe().catch(() => undefined);
+  freunde.richteEin();
+  // Eine Meldung wurde angetippt, während das Spiel schon offen war
+  navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<{ raum?: unknown }>) => {
+    const c = typeof e.data?.raum === 'string' ? e.data.raum : null;
+    if (SERVER && istRaum(c) && raum?.code !== c) { zumTitel(); betrete(c); }
+  });
+  if (konto.angemeldet) void konto.lade().catch(() => undefined);
   const code = frage.get('raum');
   if (SERVER && istRaum(code)) betrete(code);
 }

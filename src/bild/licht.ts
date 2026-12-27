@@ -58,6 +58,7 @@ export class Schatten {
   private readonly kFest = new OrthographicCamera(-13, 13, 10, -10, 1, 60);
   private readonly kNah = new OrthographicCamera(-1.7, 1.7, 1.7, -1.7, 1, 60);
   private readonly hilf = new Vector3();
+  private readonly mitte = new Vector3();
   private readonly material = new MeshBasicMaterial({ colorWrite: false, side: DoubleSide });
 
   constructor(gross: number, klein: number) {
@@ -89,12 +90,17 @@ export class Schatten {
   }
 
   /**
-   * `eine`: eine der beiden Figuren neben der Mitte. Der Ausschnitt wird aus Sicht der Sonne so knapp wie möglich
-   * gewählt, sonst werden die Schatten grob und zackig, sobald die Kämpfer weit auseinanderstehen.
+   * Der Ausschnitt umfasst alle Figuren und wird aus Sicht der Sonne so knapp wie möglich gewählt, sonst werden die Schatten grob und zackig, sobald die Kämpfer weit auseinanderstehen.
    */
-  figur(r: WebGLRenderer, szene: Scene, mitte: Vector3, eine = mitte): void {
-    const k = this.kNah, d = this.hilf.copy(eine).sub(mitte);
-    const quer = Math.min(9, Math.abs(d.dot(QUER)) + 1.7), auf = Math.min(9, Math.abs(d.dot(AUF)) + 1.7);
+  figur(r: WebGLRenderer, szene: Scene, orte: readonly Vector3[]): void {
+    const k = this.kNah, mitte = this.mitte.copy(orte[0]!);
+    let q0 = 0, q1 = 0, a0 = 0, a1 = 0;
+    for (const o of orte) {
+      const d = this.hilf.copy(o).sub(orte[0]!), q = d.dot(QUER), a = d.dot(AUF);
+      q0 = Math.min(q0, q); q1 = Math.max(q1, q); a0 = Math.min(a0, a); a1 = Math.max(a1, a);
+    }
+    mitte.addScaledVector(QUER, (q0 + q1) / 2).addScaledVector(AUF, (a0 + a1) / 2);
+    const quer = Math.min(9, (q1 - q0) / 2 + 1.7), auf = Math.min(9, (a1 - a0) / 2 + 1.7);
     k.left = -quer; k.right = quer;
     k.bottom = -auf; k.top = auf;
     k.updateProjectionMatrix();

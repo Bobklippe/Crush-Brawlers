@@ -1,0 +1,322 @@
+import { aendere, einstellungen, WAHL, type Wahl } from './einstellungen';
+import { ANLEITUNGEN } from './anleitung';
+import { SPIELERFARBEN } from './farben';
+import { konto } from './netz/konto';
+import { freunde } from './netz/freunde';
+import { meldungen } from './netz/meldungen';
+import { FASSUNG, type Spielraum } from './netz/spielraum';
+import type { Mitglied } from './netz/verbindung';
+import { beschrifte, text, type TextSchluessel } from './texte';
+import bildTilda from './bild/bildnis-tilda.webp';
+import bildOnno from './bild/bildnis-onno.webp';
+
+const BILD: Record<Wahl, string> = { tilda: bildTilda, onno: bildOnno };
+const KRONE = '<svg viewBox="0 0 24 24"><path d="M3 18h18l1.5-11-5.5 4L12 4l-5 7-5.5-4z"/></svg>';
+const PLAETZE = 8;
+
+function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', s?: TextSchluessel): HTMLElementTagNameMap[K] {
+  const e = document.createElement(art);
+  if (klasse) e.className = klasse;
+  if (s) beschrifte(e as HTMLElement, s);
+  return e;
+}
+/** Name von Menschen: nie über die Texttabelle, immer als reiner Text. */
+function wort<K extends keyof HTMLElementTagNameMap>(art: K, klasse: string, t: string): HTMLElementTagNameMap[K] {
+  const e = el(art, klasse);
+  e.textContent = t;
+  return e;
+}
+function knopf(klasse: string, s: TextSchluessel, merk: string, tu: () => void): HTMLButtonElement {
+  const k = el('button', klasse, s);
+  k.type = 'button';
+  k.dataset.merk = merk;
+  k.addEventListener('click', tu);
+  return k;
+}
+export const nameVon = (name: string | null, sitz: number): string => name ?? `${text('gast')} ${sitz + 1}`;
+
+/** Lobby mit zwei Seiten: „Leute“ zum Einladen und „Kampf“ für Regeln, Figuren und Start. */
+export class Lobby {
+  readonly el = el('div', 'auswahl raum');
+  private raum: Spielraum | null = null;
+  /** Welche Seite man gerade ansieht. Drückt der Anführer auf Weiter, gehen alle mit. */
+  private seite: 'lobby' | 'kampf' = 'lobby';
+  private schritt = '';
+  private readonly neuerFreund = el('form', 'neuerFreund');
+  private readonly name = el('input');
+  private readonly antwort = el('p', 'antwort');
+  private hinweisText = '';
+  private hinweisUhr = 0;
+
+  constructor(private readonly h: { verlasse(): void; anmelden(): void; vollbild(): void }) {
+    Object.assign(this.name, { type: 'text', autocomplete: 'off', maxLength: 14, enterKeyHint: 'send' });
+    this.name.spellcheck = false;
+    this.name.dataset.platzhalter = 'freundName';
+    const k = el('button', '', 'freundDazu');
+    this.neuerFreund.append(this.name, k);
+    this.neuerFreund.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (this.name.value.trim()) freunde.frage(this.name.value.trim());
+    });
+    freunde.horche(() => {
+      if (freunde.antwort === 'ok') this.name.value = '';
+      this.male();
+    });
+  }
+
+  zeige(r: Spielraum | null): void {
+    if (r !== this.raum) { this.seite = 'lobby'; this.schritt = ''; this.hinweisText = ''; freunde.antwort = null; }
+    this.raum = r;
+    const s = r?.stand;
+    if (s && s.schritt !== this.schritt) this.seite = this.schritt = s.schritt;
+    this.male();
+  }
+
+  /** Kurze Meldung oben in der Lobby, zum Beispiel wer jetzt Anführer ist. */
+  hinweis(t: string): void {
+    this.hinweisText = t;
+    clearTimeout(this.hinweisUhr);
+    this.hinweisUhr = window.setTimeout(() => { this.hinweisText = ''; this.male(); }, 6000);
+    this.male();
+  }
+
+  /** Baut alles neu auf. Worauf der Finger oder die Tastatur gerade war, bleibt ausgewählt. */
+  private male(): void {
+    const r = this.raum;
+    if (!r) return;
+    const aktiv = document.activeElement as HTMLElement | null, drin = !!aktiv && this.el.contains(aktiv), merk = aktiv?.dataset.merk;
+    const rollte = this.el.querySelector('.freunde')?.scrollTop ?? 0;
+    const s = r.stand;
+    if (r.zu || !s) this.el.replaceChildren(el('p', 'hinweis', r.zu === 'voll' ? 'raumVoll' : r.zu ? (r.zu === 'raus' ? 'raumRaus' : 'raumErsetzt') : 'raumSucht'), this.unten([knopf('zurueck', 'zurueck', 'abbruch', () => this.h.verlasse())]));
+    else this.el.replaceChildren(this.kopf(), ...(this.seite === 'lobby' ? this.leuteSeite() : this.kampfSeite()));
+    const f = this.el.querySelector('.freunde');
+    if (f) f.scrollTop = rollte;
+    this.name.placeholder = text('freundName');
+    if (!drin) return;
+    if (aktiv === this.name) this.name.focus({ preventScroll: true });
+    else (this.el.querySelector<HTMLElement>(`[data-merk="${CSS.escape(merk ?? '')}"]:not(:disabled)`) ?? this.el.querySelector<HTMLElement>('.kampflos:not(:disabled)'))?.focus({ preventScroll: true });
+  }
+
+  private get chef(): boolean { const s = this.raum?.stand; return !!s && s.chef === s.ich; }
+  private unten(k: HTMLElement[]): HTMLElement { const d = el('div', 'unten'); d.append(...k); return d; }
+
+  private kopf(): HTMLElement {
+    const r = this.raum!, s = r.stand!, kopf = el('div', 'kopf'), reiter = el('div', 'reiterwahl');
+    for (const [seite, t] of [['lobby', 'lobbyLeute'], ['kampf', 'lobbyKampf']] as const) {
+      const k = knopf('', t, `seite ${seite}`, () => { this.seite = seite; this.male(); });
+      k.setAttribute('aria-selected', String(this.seite === seite));
+      reiter.append(k);
+    }
+    kopf.append(reiter);
+    if (s.krone === s.ich) {
+      kopf.classList.add('fragt');
+      const f = el('div', 'kronenfrage'), chef = s.leute.find((m) => m.sitz === s.chef);
+      const p = wort('p', '', text('kroneFrage').replace('{}', nameVon(chef?.name ?? null, s.chef)));
+      f.append(p, knopf('ja', 'annehmen', 'krone ja', () => r.sage({ art: '#kroneAntwort', ja: true })), knopf('', 'ablehnen', 'krone nein', () => r.sage({ art: '#kroneAntwort', ja: false })));
+      kopf.append(f);
+    } else kopf.append(this.lage());
+    return kopf;
+  }
+
+  /** Ein Satz: Worauf warten wir? */
+  private lage(): HTMLElement {
+    const s = this.raum!.stand!, chef = s.leute.find((m) => m.sitz === s.chef);
+    if (this.hinweisText) return wort('p', 'hinweis neu', this.hinweisText);
+    if (s.leute.some((m) => m.fassung !== FASSUNG)) return el('p', 'hinweis', 'raumFassung');
+    if (s.leute.length < 2) return el('p', 'hinweis', konto.angemeldet ? 'raumAllein' : 'raumWartet');
+    if (s.leute.some((m) => m.kaempft && m.sitz !== s.ich)) return el('p', 'hinweis', 'raumKaempft');
+    if (this.seite === 'lobby') return this.chef ? el('p', 'hinweis', 'raumWeiter') : wort('p', 'hinweis', text('raumWartetChef').replace('{}', nameVon(chef?.name ?? null, s.chef)));
+    if (s.modus === 'teams' && new Set(s.leute.map((m) => m.team)).size < 2) return el('p', 'hinweis', 'raumTeams');
+    if (this.chef) return el('p', 'hinweis', this.kannLos() ? 'raumAlleBereit' : 'raumNochNicht');
+    return this.raum!.ich?.bereit ? wort('p', 'hinweis', text('raumBereitWartet').replace('{}', nameVon(chef?.name ?? null, s.chef))) : el('p', 'hinweis', 'raumWaehle');
+  }
+  private kannLos(): boolean {
+    const s = this.raum!.stand!;
+    return s.leute.length > 1 && s.leute.every((m) => m.da && m.fassung === FASSUNG && (m.sitz === s.chef || (m.bereit && !m.kaempft))) && (s.modus === 'alle' || new Set(s.leute.map((m) => m.team)).size > 1);
+  }
+
+  private teilen(): HTMLElement {
+    const k = knopf('teilen', 'linkTeilen', 'teilen', () => {
+      const url = this.raum!.link;
+      const kopiere = () => navigator.clipboard.writeText(url).then(() => this.hinweis(text('kopiert')), () => this.hinweis(url));
+      if (matchMedia('(pointer: coarse)').matches && 'share' in navigator) navigator.share({ title: text('titel'), url }).catch((e: Error) => { if (e.name !== 'AbortError') void kopiere(); });
+      else void kopiere();
+    });
+    return k;
+  }
+
+  // ---- Seite „Leute“
+
+  private leuteSeite(): HTMLElement[] {
+    const r = this.raum!, s = r.stand!, plaetze = el('div', 'plaetze8');
+    for (const m of s.leute) plaetze.append(this.platz(m));
+    for (const name of s.geladen) {
+      const p = el('div', 'platz geladen');
+      p.append(wort('span', 'name', name), el('small', '', 'eingeladen'));
+      if (konto.angemeldet) p.append(this.kreuz('ladeNicht', `nicht ${name}`, () => r.sage({ art: '#ladeNicht', name })));
+      plaetze.append(p);
+    }
+    for (let i = s.leute.length + s.geladen.length; i < PLAETZE; i++) plaetze.append(el('div', 'platz frei', 'platzFrei'));
+    const links = el('div', 'links'), k: HTMLElement[] = [];
+    links.append(plaetze);
+    k.push(this.chef
+      ? knopf('kampflos', 'lobbyWeiter', 'weiter', () => { this.seite = 'kampf'; r.sage({ art: '#regeln', schritt: 'kampf' }); this.male(); })
+      : knopf('kampflos', 'lobbyWeiter', 'weiter', () => { this.seite = 'kampf'; this.male(); }));
+    k.push(this.teilen(), knopf('zurueck', 'lobbyVerlassen', 'raus', () => this.h.verlasse()));
+    links.append(this.unten(k));
+    const spalten = el('div', 'spalten');
+    spalten.append(links, this.freundeliste());
+    return [spalten];
+  }
+
+  private kreuz(s: TextSchluessel, merk: string, tu: () => void): HTMLElement {
+    const k = wort('button', 'kreuz', '×');
+    k.type = 'button';
+    k.dataset.merk = merk;
+    k.title = text(s);
+    k.setAttribute('aria-label', text(s));
+    k.addEventListener('click', tu);
+    return k;
+  }
+
+  private platz(m: Mitglied): HTMLElement {
+    const r = this.raum!, s = r.stand!, p = el('div', `platz${m.da ? '' : ' weg'}${m.sitz === s.ich ? ' ich' : ''}`), bild = el('i');
+    bild.style.backgroundImage = `url(${BILD[m.figur]})`;
+    p.append(bild, wort('span', 'name', nameVon(m.name, m.sitz)));
+    p.append(el('small', '', m.sitz === s.chef ? 'anfuehrer' : m.sitz === s.krone ? 'kroneGefragt' : !m.da ? 'platzWeg' : m.kaempft && m.sitz !== s.ich ? 'platzKaempft' : m.sitz === s.ich ? 'du' : 'platzDa'));
+    if (m.sitz === s.chef) p.insertAdjacentHTML('afterbegin', `<b class="krone">${KRONE}</b>`);
+    if (this.chef && m.sitz !== s.ich) {
+      const gib = el('button', 'gibKrone');
+      gib.type = 'button';
+      gib.innerHTML = KRONE;
+      gib.dataset.merk = `krone ${m.sitz}`;
+      gib.title = text('kroneGeben');
+      gib.setAttribute('aria-label', `${text('kroneGeben')}: ${nameVon(m.name, m.sitz)}`);
+      gib.setAttribute('aria-pressed', String(s.krone === m.sitz));
+      gib.addEventListener('click', () => r.sage({ art: '#krone', sitz: s.krone === m.sitz ? s.chef : m.sitz }));
+      p.append(gib, this.kreuz('entfernen', `raus ${m.sitz}`, () => r.sage({ art: '#raus', sitz: m.sitz })));
+    }
+    return p;
+  }
+
+  private freundeliste(): HTMLElement {
+    const r = this.raum!, s = r.stand!, d = el('div', 'freunde');
+    d.append(el('h3', '', 'freunde'));
+    if (!konto.angemeldet) {
+      d.append(el('p', 'hilfe', 'freundeOhneKonto'), knopf('ja', 'kontoAnmelden', 'anmelden', () => this.h.anmelden()));
+      return d;
+    }
+    const zeile = (klasse: string, name: string, s2: TextSchluessel, ...k: HTMLElement[]) => {
+      const z = el('div', `freund ${klasse}`), wer = el('span', 'wer');
+      wer.append(wort('span', 'name', name), el('small', '', s2));
+      z.append(wer, ...k);
+      return z;
+    };
+    for (const n of freunde.anfragen) d.append(zeile('neu', n, 'freundWill', knopf('ja', 'annehmen', `ja ${n}`, () => freunde.frage(n)), this.kreuz('ablehnen', `nein ${n}`, () => freunde.entferne(n))));
+    const voll = s.leute.length + s.geladen.length >= PLAETZE;
+    for (const f of freunde.freunde) {
+      const drin = s.leute.some((m) => m.name === f.name), geladen = s.geladen.includes(f.name);
+      const k = knopf('ja', drin ? 'istDrin' : geladen ? 'eingeladen' : 'einladen', `lade ${f.name}`, () => r.sage({ art: '#lade', name: f.name }));
+      const nurWeg = f.lage === 'weg' && !f.meldung && !geladen;
+      k.disabled = drin || geladen || voll || nurWeg;
+      d.append(zeile(f.lage, f.name, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k])));
+    }
+    for (const n of freunde.gefragt) d.append(zeile('weg', n, 'freundGefragt', this.kreuz('entfernen', `weg ${n}`, () => freunde.entferne(n))));
+    if (!freunde.freunde.length && !freunde.anfragen.length && !freunde.gefragt.length) d.append(el('p', 'hilfe', 'freundeLeer'));
+    const a = freunde.antwort;
+    this.antwort.className = `antwort${a === 'ok' ? ' gut' : ''}`;
+    if (a) beschrifte(this.antwort, ({ ok: 'freundOk', zuoft: 'fehlerZuoft', unbekannt: 'freundUnbekannt', selbst: 'freundSelbst', schon: 'freundSchon', voll: 'freundVoll' } as const)[a]);
+    else this.antwort.textContent = this.antwort.dataset.text = '';
+    d.append(this.neuerFreund, this.antwort);
+    const m = meldungen.lage;
+    if (m === 'aus' || m === 'an') {
+      const k = knopf('meldeknopf', meldungen.wartet ? 'meldungenMoment' : m === 'an' ? 'meldungenAn' : 'meldungenAus', 'meldungen', () => void freunde.schalteMeldungen(m === 'aus'));
+      k.disabled = meldungen.wartet;
+      d.append(k);
+    }
+    if (meldungen.fehler && m === 'aus') d.append(el('p', 'hilfe', 'meldungenFehler'));
+    if (m === 'gesperrt' || m === 'erstApp') d.append(el('p', 'hilfe', m === 'gesperrt' ? 'meldungenGesperrt' : 'meldungenErstApp'));
+    return d;
+  }
+
+  // ---- Seite „Kampf“
+
+  private kampfSeite(): HTMLElement[] {
+    const r = this.raum!, s = r.stand!, ich = r.ich!, chef = this.chef;
+    const regeln = el('div', 'regeln');
+    const gruppe = (titel: TextSchluessel, ...k: HTMLElement[]) => { const g = el('div', 'gruppe'), w = el('div', 'wahl'); w.append(...k); g.append(el('span', '', titel), w); regeln.append(g); };
+    const wahl = (k: HTMLButtonElement, an: boolean) => { k.setAttribute('aria-pressed', String(an)); k.disabled = !chef; return k; };
+    gruppe('regelModus', ...(['alle', 'teams'] as const).map((m) => wahl(knopf('', m === 'alle' ? 'modusAlle' : 'modusTeams', `modus ${m}`, () => r.sage({ art: '#regeln', modus: m })), s.modus === m)));
+    gruppe('regelLeben', ...[1, 2, 3, 4, 5].map((n) => { const k = wort('button', '', String(n)); k.type = 'button'; k.dataset.merk = `leben ${n}`; k.addEventListener('click', () => r.sage({ art: '#regeln', leben: n })); return wahl(k, s.leben === n); }));
+    gruppe('regelKarte', wahl(knopf('', 'karteDachgarten', 'karte', () => r.sage({ art: '#regeln', karte: 'dachgarten' })), true));
+
+    const meine = el('div', 'meine');
+    for (const f of WAHL) {
+      const k = el('button', `karte ${f}`);
+      k.type = 'button';
+      k.dataset.merk = `figur ${f}`;
+      k.append(el('i'), el('span', '', ANLEITUNGEN[f].kurz));
+      k.querySelector('i')!.style.backgroundImage = `url(${BILD[f]})`;
+      k.setAttribute('aria-pressed', String(ich.figur === f));
+      k.addEventListener('click', () => { aendere({ figuren: [f, einstellungen.figuren[1]] }); r.sage({ art: '#setze', figur: f, bereit: false }); });
+      meine.append(k);
+    }
+    if (s.modus === 'teams') {
+      const t = el('div', 'teamwahl');
+      for (const n of [0, 1] as const) {
+        const k = knopf(`team${n}`, n ? 'teamBlau' : 'teamRot', `team ${n}`, () => r.sage({ art: '#setze', team: n, bereit: false }));
+        k.setAttribute('aria-pressed', String(ich.team === n));
+        t.append(k);
+      }
+      meine.append(t);
+    }
+
+    if (s.wertet) meine.append(el('p', 'wertet', 'zaehltMit'));
+
+    const alle = el('div', 'kaempfer'), folge = [...s.leute].sort((a, b) => (s.modus === 'teams' ? a.team - b.team : 0) || a.nr - b.nr);
+    folge.forEach((m, i) => {
+      const fertig = m.bereit || m.sitz === s.chef, c = el('div', `chip${fertig ? ' bereit' : ''}${m.da ? '' : ' weg'}`), b = el('i');
+      c.style.setProperty('--f', SPIELERFARBEN[s.modus === 'teams' ? m.team : i]!);
+      b.style.backgroundImage = `url(${BILD[m.figur]})`;
+      c.append(b, wort('span', 'name', nameVon(m.name, m.sitz)));
+      if (s.wertet) c.append(wort('small', '', String(m.punkte || 1000)));
+      if (m.sitz === s.chef) c.insertAdjacentHTML('beforeend', `<b class="krone">${KRONE}</b>`);
+      else c.append(wort('b', 'haken', fertig ? '✓' : '…'));
+      alle.append(c);
+    });
+
+    const los = chef
+      ? knopf('kampflos', 'kampfStarten', 'los', () => { this.h.vollbild(); r.sage({ art: '#start', kombosImmer: einstellungen.kombosImmer ? 1 : 0 }); })
+      : knopf('kampflos', ich.bereit ? 'dochNicht' : 'bereit', 'los', () => { if (!ich.bereit) this.h.vollbild(); r.sage({ art: '#setze', bereit: !ich.bereit }); });
+    los.disabled = chef ? !this.kannLos() : s.leute.length < 2;
+    const seite: HTMLElement[] = [regeln, meine, alle];
+    seite.push(this.unten([los, knopf('', 'lobbyEinladen', 'zurLobby', () => { this.seite = 'lobby'; this.male(); }), knopf('zurueck', 'lobbyVerlassen', 'raus', () => this.h.verlasse())]));
+    return seite;
+  }
+}
+
+/** Einladungen und Freundschaftsanfragen, oben im Bild. Wartet, solange man online kämpft. */
+export class Post {
+  readonly el = el('div', 'post');
+  private stumm = false;
+  private readonly weg = new Set<string>();
+  constructor(private readonly h: { beitreten(raum: string): void }) {
+    this.el.setAttribute('role', 'status');
+    freunde.horche(() => this.male());
+  }
+  ruhe(an: boolean): void { if (an !== this.stumm) { this.stumm = an; this.male(); } }
+  private male(): void {
+    const e = this.stumm ? undefined : freunde.einladungen[0], a = this.stumm || e ? undefined : freunde.anfragen.find((n) => !this.weg.has(n));
+    for (const n of this.weg) if (!freunde.anfragen.includes(n)) this.weg.delete(n);
+    this.el.classList.toggle('an', !!e || !!a);
+    if (e) {
+      this.el.replaceChildren(wort('p', '', text('einladungVon').replace('{}', e.von)),
+        knopf('ja', 'annehmen', 'post ja', () => { freunde.erledigt(e.raum, false); this.h.beitreten(e.raum); }),
+        knopf('', 'ablehnen', 'post nein', () => freunde.erledigt(e.raum, true)));
+    } else if (a) {
+      this.el.replaceChildren(wort('p', '', text('anfrageVon').replace('{}', a)),
+        knopf('ja', 'annehmen', 'post ja', () => freunde.frage(a)),
+        knopf('', 'spaeter', 'post nein', () => { this.weg.add(a); this.male(); }));
+    }
+  }
+}

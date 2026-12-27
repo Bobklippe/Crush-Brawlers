@@ -11,6 +11,26 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(url.pathname.includes('/assets/') ? fest(a) : frisch(a));
 });
 
+// Einladung von einem Freund, auch wenn das Spiel zu ist. Antippen öffnet das Spiel direkt in der Lobby.
+self.addEventListener('push', (e) => {
+  let n = {};
+  try { n = e.data.json(); } catch { /* dann ohne Einzelheiten */ }
+  const de = n.sprache === 'de', von = String(n.von ?? '').slice(0, 20);
+  e.waitUntil(self.registration.showNotification(de ? `${von || 'Ein Freund'} lädt dich ein` : `${von || 'A friend'} invites you`, {
+    body: de ? 'Antippen und direkt in die Lobby.' : 'Tap to jump right into the lobby.',
+    icon: 'symbol-192.png', badge: 'symbol-192.png', tag: 'einladung', renotify: true, data: { raum: /^[A-Z0-9]{4,16}$/.test(n.raum) ? n.raum : '' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const raum = e.notification.data?.raum ?? '';
+  e.waitUntil((async () => {
+    const offen = (await self.clients.matchAll({ type: 'window' })).find((c) => !c.url.includes('diashow'));
+    if (offen) { offen.postMessage({ raum }); return offen.focus(); }
+    return self.clients.openWindow(raum ? `./?raum=${raum}` : './');
+  })());
+});
+
 /** Dateien mit Prüfsumme im Namen ändern sich nie. */
 async function fest(a) {
   const lager = await caches.open(LAGER);
