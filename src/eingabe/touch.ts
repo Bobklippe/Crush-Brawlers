@@ -12,8 +12,8 @@ const ZEICHEN: Record<Knopfname, string> = {
   schild: '<path d="M12 3l7.500 2.600v5.600c0 4.700-3.200 8.100-7.500 9.800-4.300-1.700-7.500-5.100-7.500-9.800V5.600z"/>',
 };
 
-/** Ort der Supertaste neben der Raute, in Tastenabständen nach links und oben. */
-const SUPERORT = 0.98;
+/** Mitte des Menüknopfs oben rechts. Auf halbem Weg von dort zur äußeren Taste liegt die Supertaste. */
+const MENUE_Y = 34;
 
 /** Gamepad auf dem Bildschirm: Stick unter dem linken Daumen, vier Tasten als Raute rechts. */
 export class TouchGamepad {
@@ -33,9 +33,11 @@ export class TouchGamepad {
   private frisch = 0;
   private r = 34;
   sichtbar = false;
-  /** Leuchtet neben Schild und Spezial, sobald die Superleiste voll ist, und drückt beide zugleich. */
+  /** Leuchtet am Bildrand über den Tasten, sobald die Superleiste voll ist, und drückt beide zugleich. */
   private readonly stern = document.createElement('div');
   private bereit = false;
+  private sternX = 0;
+  private sternY = 0;
 
   constructor(eltern: HTMLElement) {
     this.el.className = 'gamepad';
@@ -95,13 +97,17 @@ export class TouchGamepad {
     for (const k of this.knoepfe) {
       k.el.style.transform = `translate(${k.dx * weite}px, ${k.dy * weite}px)`;
     }
-    this.stern.style.transform = `translate(${-SUPERORT * weite}px, ${-SUPERORT * weite}px)`;
     const f = this.feld.getBoundingClientRect();
     const mx = f.left + f.width / 2, my = f.top + f.height / 2;
     for (const k of this.knoepfe) {
       k.x = mx + k.dx * weite;
       k.y = my + k.dy * weite;
     }
+    // Genau über der äußeren Taste. Auf hohen Bildschirmen bleibt der Stern in Reichweite des Daumens
+    const hoch = Math.max(weite * 1.6, Math.min(weite * 2.6, (my - MENUE_Y) / 2)), seite = e.gespiegelt ? -weite : weite;
+    this.stern.style.transform = `translate(${seite}px, ${-hoch}px)`;
+    this.sternX = mx + seite;
+    this.sternY = my - hoch;
     // Der Schild ragt am höchsten ins Bild, neben ihm soll niemand verschwinden
     this.feldRand = (e.gespiegelt ? mx + this.r + 6 : mx - this.r - 6) / innerWidth;
     this.feldOben = (my - this.r - 6) / innerHeight;
@@ -128,10 +134,7 @@ export class TouchGamepad {
 
   /** Welche Tasten deckt dieser Finger ab? Zwischen Schild und Angriff zählen beide (Griff). */
   private treffer(x: number, y: number): number {
-    if (this.bereit) {
-      const s = this.knoepfe[3]!, l = this.knoepfe[2]!, w = this.r * 1.86;
-      if (Math.hypot(x - (s.x - SUPERORT * w), y - (l.y - SUPERORT * w)) < this.r * 0.9) return Taste.Schild | Taste.Spezial;
-    }
+    if (this.bereit && Math.hypot(x - this.sternX, y - this.sternY) < this.r * 1.1) return Taste.Schild | Taste.Spezial;
     let bester: Knopf | null = null, weit = this.r * 1.75;
     for (const k of this.knoepfe) {
       const d = Math.hypot(x - k.x, y - k.y);
