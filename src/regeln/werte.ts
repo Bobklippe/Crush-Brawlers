@@ -9,11 +9,12 @@ export const SCHRITTE_PRO_SEKUNDE = 60;
  */
 export const SPIELTEMPO = 80;
 
-import { TILDA_ANGRIFFE, TILDA_WUERFE, type Angriff, type Wurf } from './angriffe';
+import { ONNO_ANGRIFFE, ONNO_SPEZIAL, ONNO_WUERFE, TILDA_ANGRIFFE, TILDA_SPEZIAL, TILDA_WUERFE, type Angriff, type Spezial, type Wurf } from './angriffe';
 
 export interface FigurWerte {
   angriffe: readonly Angriff[];
   wuerfe: readonly Wurf[];
+  spezial: readonly Spezial[];
   gewicht: number;
   /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
   rauswurfAb: number;
@@ -40,6 +41,7 @@ export const FIGUREN = {
   tilda: {
     angriffe: TILDA_ANGRIFFE,
     wuerfe: TILDA_WUERFE,
+    spezial: TILDA_SPEZIAL,
     gewicht: 85,
     rauswurfAb: 120,
     lauftempo: 120,
@@ -56,6 +58,27 @@ export const FIGUREN = {
     luftBremse: 2,
     halbeBreite: 340,
     hoehe: 1800,
+  },
+  onno: {
+    angriffe: ONNO_ANGRIFFE,
+    wuerfe: ONNO_WUERFE,
+    spezial: ONNO_SPEZIAL,
+    gewicht: 120,
+    rauswurfAb: 130,
+    lauftempo: 80,
+    absprungDauer: 5,
+    sprungKraft: 348,
+    kleinerSprungKraft: 238,
+    doppelsprungKraft: 312,
+    schwerkraft: 17,
+    fallTempo: 245,
+    schnellfallTempo: 370,
+    luftTempo: 128,
+    luftBeschleunigung: 9,
+    luftWende: 90,
+    luftBremse: 2,
+    halbeBreite: 450,
+    hoehe: 2000,
   },
 } satisfies Record<string, FigurWerte>;
 
@@ -148,6 +171,8 @@ export const KAMPF = {
   schutzNachLiegen: 14,
   schutzNachErscheinen: 110,
   schutzAnKante: 24,
+  /** Starre bei der Landung, wenn man nach dem Spezial nach oben hilflos fällt. */
+  hilflosLandung: 14,
   /** Zwei Figuren schieben sich auseinander, wenn sie sich so nah kommen. */
   abstand: 820,
 };

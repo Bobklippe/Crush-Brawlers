@@ -2,11 +2,11 @@
  * Einfacher Computergegner. Er sieht nur den Spielzustand und liefert Eingaben wie ein Mensch.
  * Nur ganze Zahlen. Was er in der Runde lernt, steht in `lernen.ts`: Gleiche Runden ergeben immer gleiche Eingaben.
  */
-import { Schlag } from './angriffe';
+import { GESCHOSSE, Schlag } from './angriffe';
 import type { Arena, Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand } from './spiel';
-import { GRIFF, KAMPF, SCHILD } from './werte';
+import { FIGUREN, GRIFF, KAMPF, SCHILD, type FigurWerte } from './werte';
 
 /** Wie gut der Gegner spielt. Alle Anteile in Prozent. */
 interface Koennen {
@@ -32,22 +32,44 @@ interface Koennen {
   rueckkehr: number;
   /** Wie oft er im Flug gegenlenkt. */
   lenkt: number;
+  /** Wie oft er aus der Ferne wirft oder heranstürmt. */
+  spezial: number;
 }
 export const KOENNEN: Record<Staerke, Koennen> = {
-  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 34, strafe: 32, wucht: 24, schild: 22, konter: 50, griffSchild: 32, griff: 3, ausweichen: 0, rueckkehr: 80, lenkt: 50 },
-  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 42, strafe: 42, wucht: 34, schild: 38, konter: 100, griffSchild: 55, griff: 5, ausweichen: 0, rueckkehr: 100, lenkt: 100 },
-  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 45, strafe: 58, wucht: 31, schild: 50, konter: 100, griffSchild: 63, griff: 5, ausweichen: 38, rueckkehr: 100, lenkt: 100 },
+  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 34, strafe: 32, wucht: 24, schild: 22, konter: 50, griffSchild: 32, griff: 3, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 4 },
+  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 42, strafe: 42, wucht: 34, schild: 38, konter: 100, griffSchild: 55, griff: 5, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 7 },
+  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 45, strafe: 58, wucht: 31, schild: 50, konter: 100, griffSchild: 63, griff: 5, ausweichen: 38, rueckkehr: 100, lenkt: 100, spezial: 8 },
 };
 
+/** In so vielen Schritten trifft das nächste fremde Geschoss, sonst 999. */
+export function ankunft(z: Zustand, wer: number): number {
+  const k = z.kaempfer[wer];
+  let t = 999;
+  if (k) for (const g of z.geschosse) {
+    const dx = k.x - g.x;
+    if (g.wer === wer || g.liegt >= 0 || g.vx * dx <= 0) continue;
+    const n = (Math.max(0, Math.abs(dx) - 500) / Math.abs(g.vx)) | 0, y = g.y + g.vy * n - (((GESCHOSSE[g.art]?.schwerkraft ?? 0) * n * n) >> 1);
+    if (y > k.y - 300 && y < k.y + 2200) t = Math.min(t, n);
+  }
+  // Wer gerade ausholt, wirft gleich: Das sieht auch ein Mensch kommen
+  if (k) for (const o of z.kaempfer) {
+    const dx = k.x - o.x, weit = Math.abs(dx);
+    if (o === k || o.lage !== Lage.Angriff || o.angriff !== Schlag.SpezialStand || o.zeit > 17 || dx * o.blick < 0 || weit > 7000 || Math.abs(k.y - o.y) > 1200) continue;
+    t = Math.min(t, 17 - o.zeit + (Math.max(0, weit - 1300) / 190 | 0));
+  }
+  return t;
+}
+
 /** Hinter dem Schild: halten, solange es gefährlich ist, und die Lücke danach nutzen. */
-function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: number, konter: boolean, frisch: (t: number) => number): Eingabe {
+function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: number, konter: boolean, frisch: (t: number) => number, naht: boolean): Eingabe {
   const dx = ziel.x - k.x, weit = Math.abs(dx), zu = dx >= 0 ? 1 : -1;
   const halten = { x: 0, y: 0, tasten: Taste.Schild as number };
   if (k.lage === Lage.Senken) return KEINE_EINGABE;
-  if (k.betaeubt > 0) return halten;
+  if (k.betaeubt > 0 || naht) return halten;
   if (ziel.lage === Lage.Greifen && weit < 1700) return { x: 0, y: -100, tasten: Taste.Schild };
   // Sein Schlag ist vorbei und er steht noch lange genug offen
-  const offen = ziel.lage === Lage.Angriff && ziel.laedt === 0 && ziel.zeit > 9 && ziel.zeit < (ziel.angriff >= Schlag.WuchtSeite ? 30 : 19);
+  const spez = ziel.angriff >= Schlag.SpezialStand;
+  const offen = ziel.lage === Lage.Angriff && ziel.laedt === 0 && ziel.zeit > (spez ? 23 : 9) && ziel.zeit < (spez ? 42 : ziel.angriff >= Schlag.WuchtSeite ? 30 : 19);
   if (konter && ziel.boden === k.boden && weit < 1550 && (ziel.lage === Lage.Schild || offen)) return { x: zu * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
   // Schild fast leer: wegrollen, am liebsten zur Mitte
   if (k.schild < 1300) return { x: (k.x > haupt.rechts - 3500 ? -1 : k.x < haupt.links + 3500 ? 1 : -zu) * 100, y: 0, tasten: Taste.Schild };
@@ -56,13 +78,20 @@ function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: numb
 }
 
 /** Gezielte Antwort auf eine erkannte Masche. Ohne Ergebnis spielt er wie gewohnt weiter. */
-function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number): Eingabe | null {
+function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number, naht: number, w: FigurWerte): Eingabe | null {
   const dx = ziel.x - k.x, dy = ziel.y - k.y, weit = Math.abs(dx), zu = dx >= 0 ? 1 : -1;
   const schlag = (x: number, y: number): Eingabe => ({ x, y, tasten: frisch(Taste.Angriff) });
   const lauf = (x: number): Eingabe => ({ x: (k.x > haupt.rechts - 900 && x > 0) || (k.x < haupt.links + 900 && x < 0) ? 0 : x, y: 0, tasten: 0 });
   /** Abstand und Höhe des anderen in sechs Schritten. */
   const bald = Math.abs(dx + (ziel.vx - k.vx) * 6), hoch = dy + (ziel.vy - k.vy) * 6;
 
+  if (g.masche === Masche.Fern) {
+    if (k.boden < 0) return null;
+    if (w.spezial[3]?.spiegelt && naht < 12) return naht > 3 ? { x: 0, y: -100, tasten: frisch(Taste.Spezial) } : { x: 0, y: 0, tasten: Taste.Schild };
+    if (g.antwort === Antwort.Drueberspringen) return naht < 15 ? { x: zu * 100, y: 0, tasten: Taste.Springen } : lauf(zu * 100);
+    if (g.antwort === Antwort.Abblocken) return naht < 9 ? { x: 0, y: 0, tasten: Taste.Schild } : lauf(zu * 100);
+    return naht < 5 && naht > 1 ? schlag(zu * 100, 0) : lauf(zu * 100);
+  }
   if (g.masche === Masche.VonUnten) {
     if (k.boden >= 0) return lauf(g.seite * 100);
     if (g.antwort === Antwort.LuftAusweichen && k.vy < 0 && dy > -2600 && k.luftAusweichenFrei > 0) return { x: g.seite * 100, y: 0, tasten: frisch(Taste.Schild) };
@@ -83,6 +112,7 @@ function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform,
       if (bald < 1700 && hoch > -1500) return g.antwort === Antwort.Fussfeger ? schlag(0, 0) : schlag(zu * 100, 0);
       return { x: zu * 40, y: 0, tasten: 0 };
     }
+    if (ziel.lage === Lage.Angriff && ziel.angriff === Schlag.SpezialSeite && ziel.zeit < 26) return weit < 3400 ? (g.antwort === Antwort.Ueberspringen && ziel.zeit > 7 ? { x: zu * 100, y: 0, tasten: Taste.Springen } : { x: 0, y: 0, tasten: Taste.Schild }) : null;
     // Sein Schlag ging ins Leere: jetzt ist er offen
     if (ziel.lage === Lage.Angriff && ziel.zeit > 10 && weit < 1900) return schlag(zu * 100, 0);
     if (g.antwort === Antwort.Blocken) return bald < 1900 ? { x: 0, y: 0, tasten: Taste.Schild } : null;
@@ -114,7 +144,7 @@ function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform,
 }
 
 /** `laune` ist der Startwert der Runde, damit sich nicht jede gleich spielt. */
-export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Gedaechtnis): Eingabe {
+export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
   const k = z.kaempfer[wer];
   if (!k || z.phase !== 1) return KEINE_EINGABE;
   let ziel = null;
@@ -127,6 +157,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);
   const frisch = (t: number) => (k.letzteTasten & t ? 0 : t);
   const zurMitte = k.x > 0 ? -1 : 1;
+  const naht = ankunft(z, wer);
 
   // Festgehalten oder benommen: zappeln, aber nicht so schnell wie ein Uhrwerk
   if (k.lage === Lage.Gehalten || k.lage === Lage.Benommen) return { x: 0, y: 0, tasten: ((z.schritt >> 2) + (flink > 70 ? 1 : 0)) & 1 ? Taste.Angriff : 0 };
@@ -146,6 +177,12 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   const draussen = k.x < haupt.links || k.x > haupt.rechts;
   if (k.boden < 0 && draussen) {
     const springen = k.vy <= 0 && k.y < -400 && k.doppelsprungFrei > 0 && wurf((z.schritt >> 7) + laune, wer + 80, 100) < kann.rueckkehr;
+    // Erst der Doppelsprung, dann zur Seite, zuletzt nach oben
+    if (k.lage === Lage.Luft && k.doppelsprungFrei === 0 && k.hilflos === 0 && k.vy < 0 && wurf((z.schritt >> 6) + laune, wer + 90, 100) < kann.rueckkehr) {
+      const fehlt = Math.abs(k.x) - haupt.rechts;
+      if (k.seiteFrei > 0 && fehlt > 2600 && k.y > -1800) return { x: zurMitte * 100, y: 0, tasten: frisch(Taste.Spezial) };
+      if (k.y < -1300 || (fehlt > 1200 && k.y < 300)) return { x: zurMitte * 100, y: 100, tasten: frisch(Taste.Spezial) };
+    }
     return { x: zurMitte * 100, y: 0, tasten: springen ? frisch(Taste.Springen) : 0 };
   }
 
@@ -163,24 +200,32 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   // Rollen und Wegducken beginnen im Schild, deshalb kommt die Antwort hier zuerst dran
   const blockt = k.lage === Lage.Schild || k.lage === Lage.Senken;
   const ausSchild = g && ((g.masche === Masche.AmBoden && g.antwort === Antwort.Rollen) || (g.masche === Masche.Griff && g.antwort === Antwort.Wegducken) || (g.masche === Masche.Schild && g.antwort === Antwort.Packen));
-  if (blockt && !(ausSchild && k.schild > SCHILD.voll / 5 && k.betaeubt === 0)) return hinterSchild(k, ziel, haupt, ruhig, ruhig < kann.konter, frisch);
+  if (blockt && !(ausSchild && k.schild > SCHILD.voll / 5 && k.betaeubt === 0)) return hinterSchild(k, ziel, haupt, ruhig, ruhig < kann.konter, frisch, naht < 16);
 
   if (g && g.masche >= 0) {
-    const a = antworte(g, k, ziel, haupt, frisch);
+    const a = antworte(g, k, ziel, haupt, frisch, naht, w);
     if (a) return a;
   }
 
   const unangreifbar = ziel.schutz > 20 || ziel.lage === Lage.Erscheinen || ziel.lage === Lage.Liegen;
+  const stuermt = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.SpezialSeite;
+  const wirft = ziel.lage === Lage.Angriff && (ziel.angriff === Schlag.SpezialStand ? ziel.zeit > 18 || weit < 1100 : ziel.angriff === Schlag.SpezialTief);
   /** Er kann sich gerade nicht wehren. */
-  const offen = ziel.lage === Lage.Benommen || ziel.lage === Lage.Landen || (ziel.lage === Lage.Angriff && ziel.laedt === 0 && ziel.zeit > 12);
-  const nah = weit < 1300 && dy > -900 && dy < 1500;
+  const offen = ziel.lage === Lage.Benommen || ziel.lage === Lage.Landen || (ziel.lage === Lage.Angriff && ziel.laedt === 0 && (stuermt ? ziel.zeit > 26 : ziel.zeit > 12 || wirft));
+  const reich = w.angriffe[Schlag.Seite]!.kasten[1] - 50;
+  const nah = weit < reich && dy > -900 && dy < 1500;
   if (k.boden >= 0 && !unangreifbar) {
     if (ziel.lage === Lage.Greifen && weit < 1700 && flink < kann.ausweichen) return { x: 0, y: k.lage === Lage.Schild ? -100 : 0, tasten: k.lage === Lage.Schild ? Taste.Schild : frisch(Taste.Springen) };
     // Er holt gerade aus: manchmal rechtzeitig den Schild heben
     const holtAus = ziel.lage === Lage.Angriff && (ziel.laedt > 0 ? ziel.ladung > 4 : ziel.zeit < 6);
-    if (holtAus && weit < 2300 && Math.abs(dy) < 2200 && flink < kann.schild) return { x: 0, y: 0, tasten: Taste.Schild };
+    if (stuermt && ziel.zeit < 26 && weit < 3300 && dx * ziel.blick < 0 && flink < kann.schild + 25) return { x: 0, y: 0, tasten: Taste.Schild };
+    if (holtAus && !wirft && weit < 2300 && Math.abs(dy) < 2200 && flink < kann.schild) return { x: 0, y: 0, tasten: Taste.Schild };
     // Den Schild hebelt man mit einem Griff aus
     if (ziel.boden === k.boden && weit < 1250 && ziel.griffSperre === 0 && flink < (ziel.lage === Lage.Schild ? kann.griffSchild : kann.griff)) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
+  }
+  if (k.boden >= 0 && naht < 13 && !(wirft && nah) && flink < kann.schild + 25) {
+    if (w.spezial[3]?.spiegelt && naht > 3) return { x: 0, y: -100, tasten: frisch(Taste.Spezial) };
+    return ruhig < 50 ? { x: seite * 100, y: 0, tasten: Taste.Springen } : { x: 0, y: 0, tasten: Taste.Schild };
   }
   if (kann.untaetig && k.boden >= 0 && wurf((z.schritt >> 6) + laune, wer + 120, 100) < kann.untaetig) return KEINE_EINGABE;
   if (nah && !unangreifbar && flink < (offen ? kann.strafe : kann.angriff)) {
@@ -189,8 +234,19 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
     return { x, y, tasten: frisch(Taste.Angriff) };
   }
 
+  if (k.boden >= 0 && !unangreifbar && Math.abs(dy) < 1000 && k.blick === seite) {
+    const eigene = (art: number) => z.geschosse.some((q) => q.wer === wer && q.art === art);
+    const lust = wurf((z.schritt / 14 | 0) + laune, wer + 160, 100), fern = w.spezial[0]?.wirft, falle = w.spezial[3]?.wirft;
+    if (weit > 2700 && weit < 7500 && fern !== undefined && !eigene(fern) && lust < kann.spezial * 2) return { x: 0, y: 0, tasten: frisch(Taste.Spezial) };
+    // Nicht über die Kante hinausstürmen
+    if (weit > 1500 && weit < 3300 && Math.abs(k.x + seite * 3600) < haupt.rechts + 600 && lust >= 50 && lust < 50 + kann.spezial * (ziel.lage === Lage.Schild ? 0 : 1)) return { x: seite * 100, y: 0, tasten: frisch(Taste.Spezial) };
+    if (falle !== undefined && weit > 2300 && weit < 6000 && !eigene(falle) && lust >= 90 && lust < 90 + kann.spezial) return { x: 0, y: -100, tasten: frisch(Taste.Spezial) };
+    // Eine fremde Falle auf dem Weg: drüber
+    if (z.geschosse.some((q) => q.wer !== wer && q.liegt === k.boden && (q.x - k.x) * seite > 0 && Math.abs(q.x - k.x) < 1500) && ruhig < kann.schild + 45) return { x: seite * 100, y: 0, tasten: Taste.Springen };
+  }
+
   let x = 0, y = 0, tasten = 0;
-  const abstand = unangreifbar ? 3200 : 900;
+  const abstand = unangreifbar ? 3200 : reich - 400;
   if (weit > abstand + 200) x = seite * Math.min(kann.lauf, weit > 2400 ? 100 : 62);
   else if (unangreifbar && weit < abstand - 600) x = -seite * 62;
   // Nicht hinter jemandem her in die Tiefe springen

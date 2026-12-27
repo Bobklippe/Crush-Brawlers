@@ -81,3 +81,23 @@ export function traege(m: Masche, spaet = 11): Masche {
     return m({ ...z, kaempfer: [z.kaempfer[0]!, gedacht] }, a);
   };
 }
+/** Bleibt weit weg und wirft nur. */
+export const werfer: Masche = (z) => {
+  const k = z.kaempfer[0]!, o = z.kaempfer[1]!;
+  if (k.lage === Lage.Angriff || k.lage === Lage.Getroffen) return leer;
+  if (k.lage === Lage.Haengen) return { x: 0, y: 100, tasten: 0 };
+  if (k.boden < 0) return uppercut(z, null as never);
+  const s = o.x >= k.x ? 1 : -1;
+  if (k.blick !== s) return { x: s * 45, y: 0, tasten: 0 };
+  return { x: 0, y: 0, tasten: k.letzteTasten & Taste.Spezial ? 0 : Taste.Spezial };
+};
+/** Rennt heran und benutzt immer den Spezialangriff zur Seite. */
+export const stuermer: Masche = (z) => {
+  const k = z.kaempfer[0]!, o = z.kaempfer[1]!;
+  if (k.lage === Lage.Angriff || k.lage === Lage.Getroffen) return leer;
+  if (k.lage === Lage.Haengen) return { x: 0, y: 100, tasten: 0 };
+  if (k.boden < 0) return uppercut(z, null as never);
+  const dx = o.x - k.x, s = Math.sign(dx) || 1;
+  if (Math.abs(dx) < 3000 && Math.abs(o.y - k.y) < 1200) return { x: s * 100, y: 0, tasten: k.letzteTasten & Taste.Spezial ? 0 : Taste.Spezial };
+  return (k.x > 8000 && s > 0) || (k.x < -8000 && s < 0) ? leer : { x: s * 100, y: 0, tasten: 0 };
+};

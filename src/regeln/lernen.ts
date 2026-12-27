@@ -23,6 +23,8 @@ export const Masche = {
   Schild: 3,
   /** Er greift und wirft. */
   Griff: 4,
+  /** Er wirft aus der Ferne. */
+  Fern: 5,
 } as const;
 
 /** Antworten je Masche, die Zahl ist der Platz in der jeweiligen Liste. */
@@ -31,6 +33,7 @@ export const Antwort = {
   Zurueckweichen: 0, Ueberspringen: 1, Zuvorkommen: 2, Fussfeger: 3, Blocken: 4, Rollen: 5,
   Abfangen: 0, Ausweichen: 1, Unterlaufen: 2, Entgegenspringen: 3, Abschirmen: 4,
   Packen: 0, Abwarten: 1,
+  Drueberspringen: 0, Abblocken: 1, Zerschlagen: 2,
   Draufhauen: 0, Weghuepfen: 1, Wegducken: 2,
 } as const;
 
@@ -76,7 +79,7 @@ export interface Gedaechtnis {
 /** Für jede Runde ein frisches. */
 export function neuesGedaechtnis(stufe: Staerke = 'mittel'): Gedaechtnis {
   return {
-    stufe, vertraut: [0, 0, 0, 0, 0], erfolg: [[60, 55, 45, 40, 50], [50, 45, 50, 45, 55, 40], [55, 45, 45, 40, 50], [65, 40], [55, 45, 50]],
+    stufe, vertraut: [0, 0, 0, 0, 0, 0], erfolg: [[60, 55, 45, 40, 50], [50, 45, 50, 45, 55, 40], [55, 45, 45, 40, 50], [65, 40], [55, 45, 50], [55, 50, 40]],
     letzte: -1, masche: -1, antwort: -1, seit: 0, vorbei: 0, seite: 1, entschieden: -1, stand: 1,
   };
 }
@@ -90,22 +93,25 @@ export function wurf(a: number, b: number, n: number): number {
 }
 
 function mascheVon(angriff: number, beideUnten: boolean): number {
+  if (angriff === Schlag.SpezialStand || angriff === Schlag.SpezialTief) return Masche.Fern;
   if (beideUnten) return Masche.AmBoden;
-  if (angriff === Schlag.Hoch || angriff === Schlag.LuftHoch || angriff === Schlag.WuchtHoch) return Masche.VonUnten;
+  if (angriff === Schlag.Hoch || angriff === Schlag.LuftHoch || angriff === Schlag.WuchtHoch || angriff === Schlag.SpezialHoch) return Masche.VonUnten;
   return angriff >= Schlag.LuftNeutral && angriff <= Schlag.LuftTief ? Masche.AusDerLuft : Masche.AmBoden;
 }
 
 /** Welche Masche könnte jetzt kommen? */
-function drohend(g: Gedaechtnis, ich: Kaempfer, er: Kaempfer): number {
+function drohend(g: Gedaechtnis, ich: Kaempfer, er: Kaempfer, z: Zustand): number {
   const weit = Math.abs(er.x - ich.x), hoch = ich.y - er.y;
   if (er.leben <= 0 || er.schutz > 60) return -1;
+  if (ich.boden >= 0 && z.geschosse.some((q) => q.liegt < 0 && z.kaempfer[q.wer] === er && (ich.x - q.x) * q.vx > 0 && Math.abs(ich.x - q.x) < 6000)) return Masche.Fern;
   const beideUnten = ich.boden >= 0 && er.boden >= 0 && Math.abs(hoch) < 900;
   if (beideUnten && (er.lage === Lage.Schild || er.lage === Lage.Senken) && weit < 2200) return Masche.Schild;
   // Knapp über dem Boden drohen Schläge nach vorn und nach oben: Es zählt, was er öfter erlebt hat
   if (ich.boden < 0 && er.boden >= 0 && hoch > -900 && weit < 2700 && (hoch <= 500 || (hoch < 1900 && g.vertraut[Masche.AmBoden]! > g.vertraut[Masche.VonUnten]!))) return Masche.AmBoden;
   if (ich.boden < 0 && hoch > 500 && weit < 2400) return Masche.VonUnten;
   if (er.boden < 0 && hoch < 400 && weit < 3400) return Masche.AusDerLuft;
-  if (beideUnten && weit < 2700) return g.vertraut[Masche.Griff]! > g.vertraut[Masche.AmBoden]! ? Masche.Griff : Masche.AmBoden;
+  const stuermt = er.lage === Lage.Angriff && er.angriff === Schlag.SpezialSeite;
+  if (beideUnten && weit < (stuermt ? 3800 : 2700)) return g.vertraut[Masche.Griff]! > g.vertraut[Masche.AmBoden]! ? Masche.Griff : Masche.AmBoden;
   return -1;
 }
 
@@ -127,7 +133,7 @@ export function beobachte(g: Gedaechtnis, z: Zustand, ereignisse: readonly Ereig
     if (e.art === 'block' && !abgeprallt && g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, 8);
     // Würfe zählen schon beim Packen
     if (!abgeprallt && e.art !== 'treffer' && e.art !== 'gepackt') continue;
-    if (e.art === 'treffer' && e.wer === wer && e.angriff >= Schlag.WurfVorn) continue;
+    if (e.art === 'treffer' && e.wer === wer && e.angriff >= Schlag.WurfVorn && e.angriff <= Schlag.WurfTief) continue;
     if (!abgeprallt && e.wer !== wer) {
       if (g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, 20);
       continue;
@@ -143,7 +149,7 @@ export function beobachte(g: Gedaechtnis, z: Zustand, ereignisse: readonly Ereig
   }
 
   g.stand = ich.boden >= 0 ? 1 : 0;
-  const droht = ich.leben > 0 ? drohend(g, ich, er) : -1;
+  const droht = ich.leben > 0 ? drohend(g, ich, er, z) : -1;
   if (g.masche >= 0) {
     g.seit++;
     g.vorbei = droht === g.masche ? 0 : g.vorbei + 1;

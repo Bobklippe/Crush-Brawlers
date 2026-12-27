@@ -3,7 +3,7 @@ import type { Arena } from './arena';
 import { denke } from './computer';
 import type { Gedaechtnis } from './lernen';
 import { KEINE_EINGABE, Lage, Taste, type Eingabe, type Ereignis, type Zustand } from './spiel';
-import { KAMPF } from './werte';
+import { KAMPF, type FigurWerte } from './werte';
 
 export const VERHALTEN = ['steht', 'lenkt', 'schildet', 'springt', 'kaempft'] as const;
 export type Verhalten = (typeof VERHALTEN)[number];
@@ -27,10 +27,10 @@ export function neueUebung(alt?: Uebung): Uebung {
 }
 
 /** Was die Übungsfigur in diesem Schritt drückt. */
-export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Gedaechtnis): Eingabe {
+export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Gedaechtnis, w?: FigurWerte): Eingabe {
   const k = z.kaempfer[1], du = z.kaempfer[0], haupt = arena.plattformen[0];
   if (!k || !du || !haupt) return KEINE_EINGABE;
-  if (u.verhalten === 'kaempft') return denke(z, 1, arena, laune, g);
+  if (u.verhalten === 'kaempft') return denke(z, 1, arena, laune, g, w);
   const zurMitte = k.x > 0 ? -1 : 1;
   if (k.lage === Lage.Getroffen) return u.verhalten === 'lenkt' ? { x: k.x >= du.x ? 100 : -100, y: 0, tasten: 0 } : KEINE_EINGABE;
   // Immer zurück zur Arena, damit man weiterüben kann
