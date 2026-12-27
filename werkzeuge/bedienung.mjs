@@ -32,7 +32,8 @@ async function tasten() {
   await s.waitForTimeout(700); pruefe('Bleibt hängen', (await f(s)).lage === 8);
   await s.keyboard.press('KeyW', { delay: 80 }); await s.waitForTimeout(900); b = await f(s); pruefe('W zieht hoch', b.boden >= 0 && b.y === 0);
   await s.keyboard.press('KeyR'); await s.waitForTimeout(150); await s.keyboard.press('Digit2'); await s.keyboard.press('Digit2');
-  await s.waitForTimeout(150); pruefe('Übungsfigur bekommt 30 % auf Tastendruck', (await s.evaluate(() => window.figur(1).prozent)) === 30);
+  const dreissig = await s.waitForFunction(() => window.figur(1).prozent === 30, null, { timeout: 2000 }).then(() => true, () => false);
+  pruefe('Übungsfigur bekommt 30 % auf Tastendruck', dreissig, await s.evaluate(() => window.figur(1).prozent));
   await s.keyboard.down('ShiftLeft'); await s.keyboard.down('KeyD'); await s.waitForFunction(() => Math.abs(window.figur(0).x - window.figur(1).x) < 1000, null, { timeout: 9000 }).catch(() => {});
   await s.keyboard.up('KeyD'); await s.keyboard.up('ShiftLeft'); await s.waitForTimeout(150);
   await s.keyboard.press('KeyJ', { delay: 40 }); await s.waitForFunction(() => window.figur(1).prozent > 30, null, { timeout: 1500, polling: 'raf' }).catch(() => {}); await s.keyboard.press('KeyJ', { delay: 40 });
@@ -101,9 +102,11 @@ async function pad() {
   await s.addInitScript(() => { window.pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]; });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
   const k = (i, an) => s.evaluate(([n, w]) => { window.pad.buttons[n] = { pressed: w, value: +w }; }, [i, an]);
+  /** So lange halten, dass das Spiel den Knopf in mehreren Bildern sieht, auch wenn es gerade noch lädt. */
+  const bilder = () => s.evaluate(() => new Promise((r) => { let n = 0; const g = () => (++n > 5 ? r() : requestAnimationFrame(g)); g(); }));
   // Dreimal nach links: über „Clan“ und „Rangliste“ zu „Frei üben“
-  for (let i = 0; i < 3; i++) { await s.evaluate(() => { window.pad.axes[0] = -1; }); await s.waitForTimeout(120); await s.evaluate(() => { window.pad.axes[0] = 0; }); await s.waitForTimeout(120); }
-  for (let i = 0; i < 2; i++) { await k(0, true); await s.waitForTimeout(150); await k(0, false); await s.waitForTimeout(150); }
+  for (let i = 0; i < 3; i++) { await s.evaluate(() => { window.pad.axes[0] = -1; }); await bilder(); await s.waitForTimeout(80); await s.evaluate(() => { window.pad.axes[0] = 0; }); await bilder(); await s.waitForTimeout(80); }
+  for (let i = 0; i < 2; i++) { await k(0, true); await bilder(); await s.waitForTimeout(100); await k(0, false); await bilder(); await s.waitForTimeout(100); }
   pruefe('Controller startet das Spiel', await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt')));
   const a = await f(s); await s.evaluate(() => { window.pad.axes[0] = -0.95; });
   // Fünf Seiten laufen gleichzeitig: Zeit messen statt fest warten, damit ein kurzer Ruckler nicht als Fehler zählt

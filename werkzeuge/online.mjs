@@ -24,19 +24,21 @@ async function oeffne(name, url, figur, optionen) {
   return s;
 }
 const HANDY = { viewport: { width: 740, height: 340 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
+/** Figur des zweiten Spielers, viertes Wort im Aufruf. */
+const zweite = process.argv[4] ?? 'onno';
 const a = await oeffne('PC', `${adresse}?beobachten`, 'tilda', { viewport: { width: 1100, height: 620 } });
 await a.click('.titel .online');
 await a.waitForSelector('.plaetze8');
 const link = await a.evaluate(() => location.href), raum = new URL(link).searchParams.get('raum');
 pruefe('Der Raum steht in der Adresse', /^[A-Z0-9]{8}$/.test(raum ?? ''), raum);
-const b = await oeffne('Handy', link, 'onno', HANDY), zahl = (n) => window.netz().lobby?.leute.length === n;
+const b = await oeffne('Handy', link, zweite, HANDY), zahl = (n) => window.netz().lobby?.leute.length === n;
 pruefe('Beide sehen sich', await warte(a, zahl, 2) && await warte(b, zahl, 2));
 await a.click('.raum .kampflos'); await b.waitForSelector('.regeln');
 await b.tap('.raum .kampflos'); await a.waitForSelector('.raum .kampflos:not(:disabled)');
 await a.click('.raum .kampflos');
 pruefe('Kampf startet auf beiden', await warte(a, () => window.netz().laeuft) && await warte(b, () => window.netz().laeuft));
-const paar = (s) => s.evaluate(() => [...document.querySelectorAll('.tafel')].filter((t) => t.offsetParent).map((t) => t.querySelector('.bildnis').style.backgroundImage.match(/tilda|onno/)[0]).join());
-pruefe('Figuren passen', (await paar(a)) === 'tilda,onno' && (await paar(b)) === 'tilda,onno', `${await paar(a)} | ${await paar(b)}`);
+const paar = (s) => s.evaluate(() => [...document.querySelectorAll('.tafel')].filter((t) => t.offsetParent).map((t) => t.querySelector('.bildnis').style.backgroundImage.match(/tilda|onno|adnaya/)[0]).join());
+pruefe('Figuren passen', (await paar(a)) === `tilda,${zweite}` && (await paar(b)) === `tilda,${zweite}`, `${await paar(a)} | ${await paar(b)}`);
 await warte(a, () => window.runde().phase === 1);
 if (weg !== 'server') pruefe('Geräte reden direkt miteinander', await warte(a, () => window.netz().direkt === true)); else pruefe('Alles läuft über den Server', await a.evaluate(() => !window.netz().direkt));
 
