@@ -35,7 +35,7 @@ async function tasten() {
   await s.waitForTimeout(150); pruefe('Übungsfigur bekommt 30 % auf Tastendruck', (await s.evaluate(() => window.figur(1).prozent)) === 30);
   await s.keyboard.down('ShiftLeft'); await s.keyboard.down('KeyD'); await s.waitForFunction(() => Math.abs(window.figur(0).x - window.figur(1).x) < 1000, null, { timeout: 9000 }).catch(() => {});
   await s.keyboard.up('KeyD'); await s.keyboard.up('ShiftLeft'); await s.waitForTimeout(150);
-  await s.keyboard.press('KeyJ', { delay: 40 }); await s.waitForTimeout(90); await s.keyboard.press('KeyJ', { delay: 40 });
+  await s.keyboard.press('KeyJ', { delay: 40 }); await s.waitForFunction(() => window.figur(1).prozent > 30, null, { timeout: 1500, polling: 'raf' }).catch(() => {}); await s.keyboard.press('KeyJ', { delay: 40 });
   pruefe('Kombozähler zeigt den Doppelschlag', await s.waitForFunction(() => /^2 hits · 9/.test(document.querySelector('.zaehler.an')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false));
   await s.waitForTimeout(700);
   const lage = (n) => s.waitForFunction((l) => window.figur().lage === l, n, { timeout: 1500 }).then(() => true, () => false);

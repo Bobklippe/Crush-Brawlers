@@ -35,10 +35,11 @@ interface Koennen {
   /** Wie oft er aus der Ferne wirft oder heranstürmt. */
   spezial: number;
 }
+/** Gemessen mit `werkzeuge/staerke.vorlage.ts`: Die Stufen teilen gegen Menschen ein Viertel weniger aus als zuerst. */
 export const KOENNEN: Record<Staerke, Koennen> = {
-  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 34, strafe: 32, wucht: 24, schild: 22, konter: 50, griffSchild: 32, griff: 3, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 4 },
-  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 42, strafe: 42, wucht: 34, schild: 38, konter: 100, griffSchild: 55, griff: 5, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 7 },
-  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 45, strafe: 58, wucht: 31, schild: 50, konter: 100, griffSchild: 63, griff: 5, ausweichen: 38, rueckkehr: 100, lenkt: 100, spezial: 8 },
+  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 17, strafe: 16, wucht: 12, schild: 17, konter: 38, griffSchild: 16, griff: 2, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 2 },
+  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 15, strafe: 15, wucht: 12, schild: 29, konter: 75, griffSchild: 20, griff: 2, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 3 },
+  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 16, strafe: 21, wucht: 11, schild: 38, konter: 75, griffSchild: 23, griff: 2, ausweichen: 29, rueckkehr: 100, lenkt: 100, spezial: 3 },
 };
 
 /** In so vielen Schritten trifft das nächste fremde Geschoss, sonst 999. */
@@ -152,6 +153,8 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   const haupt = arena.plattformen[0];
   if (!ziel || !haupt) return KEINE_EINGABE;
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
+  /** Schwere Figuren treffen härter, dafür schlägt der Computer mit ihnen seltener zu als mit leichten. */
+  const eifer = (n: number) => (n * 100 / w.gewicht) | 0;
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
   const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);
@@ -228,7 +231,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
     return ruhig < 50 ? { x: seite * 100, y: 0, tasten: Taste.Springen } : { x: 0, y: 0, tasten: Taste.Schild };
   }
   if (kann.untaetig && k.boden >= 0 && wurf((z.schritt >> 6) + laune, wer + 120, 100) < kann.untaetig) return KEINE_EINGABE;
-  if (nah && !unangreifbar && flink < (offen ? kann.strafe : kann.angriff)) {
+  if (nah && !unangreifbar && flink < eifer(offen ? kann.strafe : kann.angriff)) {
     const y = dy > 700 ? 100 : flink < 9 && k.boden >= 0 ? -100 : 0;
     const x = y ? 0 : flink % 3 === 0 && k.boden >= 0 ? 0 : seite * 100;
     return { x, y, tasten: frisch(Taste.Angriff) };
