@@ -1,4 +1,5 @@
-import { aendere, einstellungen } from './einstellungen';
+import { aendere, einstellungen, STAERKEN } from './einstellungen';
+import { baueAnleitung, GERAETE, type FigurName, type Geraet } from './anleitung';
 import { beschrifte, text, uebersetze, type TextSchluessel } from './texte';
 
 function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', inhalt = ''): HTMLElementTagNameMap[K] {
@@ -24,6 +25,8 @@ const HERZ = '<svg viewBox="0 0 32 32"><path d="M4 18L16 6l12 12h-4v8H8v-8z"/></
 
 export class Oberflaeche {
   private readonly wahl = el('div', 'auswahl');
+  /** Leicht, Mittel, Schwer: kommt nach „Gegen den Computer“. */
+  private readonly staerke = el('div', 'auswahl staerke');
   private readonly kampf = el('div', 'kampf');
   private readonly ruf = el('div', 'ruf');
   private readonly ende = el('div', 'ende');
@@ -33,6 +36,13 @@ export class Oberflaeche {
   private readonly start = el('p', 'start');
   private readonly balken = el('i');
   private readonly menue = el('dialog', 'menue');
+  private readonly zuege = el('div', 'reiter');
+  private readonly tastenWahl = el('select', 'geraet');
+  private modus: Modus = 'ueben';
+  /** Womit zuletzt gespielt wurde. Danach richtet sich die Anleitung. */
+  geraet: 'tastatur' | 'controller' | 'finger' = matchMedia('(pointer: coarse)').matches ? 'finger' : 'tastatur';
+  /** Wer welche Figur spielt. */
+  private readonly figuren: readonly [FigurName, FigurName] = ['tilda', 'tilda'];
   offen = false;
 
   constructor(private readonly wurzel: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void) {
@@ -45,10 +55,22 @@ export class Oberflaeche {
     for (const [m, s] of [['computer', 'modusComputer'], ['zwei', 'modusZwei'], ['ueben', 'modusUeben']] as const) {
       const k = et('button', m, s);
       k.type = 'button';
-      k.addEventListener('click', () => this.beiStart(m));
+      k.addEventListener('click', () => (m === 'computer' ? this.zeigeStaerke(true) : this.beiStart(m)));
       this.wahl.append(k);
     }
-    this.titel.append(logo, et('p', 'unter', 'untertitel'), this.start, lade, this.wahl);
+    for (const s of STAERKEN) {
+      const k = et('button', s, s);
+      k.type = 'button';
+      k.addEventListener('click', () => { aendere({ gegner: s }); this.beiStart('computer'); });
+      this.staerke.append(k);
+    }
+    const zurueck = et('button', 'zurueck', 'zurueck');
+    zurueck.type = 'button';
+    zurueck.addEventListener('click', () => this.zeigeStaerke(false));
+    this.staerke.append(zurueck);
+    this.staerke.setAttribute('role', 'group');
+    this.staerke.dataset.label = 'gegner';
+    this.titel.append(logo, et('p', 'unter', 'untertitel'), et('p', 'unter frage', 'gegner'), this.start, lade, this.wahl, this.staerke);
     this.tafeln = [0, 1].map((i) => {
       const t = el('div', `tafel t${i + 1}`);
       const bild = el('i', 'bildnis'), name = el('span', 'name'), zahl = el('b', 'zahl', '0%'), leben = el('span', 'leben');
@@ -76,7 +98,8 @@ export class Oberflaeche {
     addEventListener('keydown', (e) => {
       if (this.offen || !this.knoepfe().length || e.ctrlKey || e.altKey || e.metaKey) return;
       const r = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(e.code) ? 1 : ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(e.code) ? -1 : 0;
-      if (r) this.wandere(r);
+      if (e.code === 'Escape' && this.titel.classList.contains('waehlt')) this.zeigeStaerke(false);
+      else if (r) this.wandere(r);
       else if (['Space', 'Enter', 'NumpadEnter'].includes(e.code) && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.classList.contains('rad'))) { if (!e.repeat) this.druecke(); }
       else return;
       e.preventDefault();
@@ -96,11 +119,18 @@ export class Oberflaeche {
   private knoepfe(): HTMLButtonElement[] {
     const w = this.wurzel.classList;
     if (!w.contains('bereit')) return [];
-    const wo = !w.contains('spielt') ? this.wahl : w.contains('geschafft') ? this.ende : null;
+    const wo = !w.contains('spielt') ? (this.titel.classList.contains('waehlt') ? this.staerke : this.wahl) : w.contains('geschafft') ? this.ende : null;
     return wo ? [...wo.querySelectorAll('button')].filter((b) => b.offsetParent !== null) : [];
   }
   get waehlt(): boolean { return this.knoepfe().length > 0; }
   private waehleErsten(): void { this.knoepfe()[0]?.focus({ preventScroll: true }); }
+
+  /** Vor dem Kampf gegen den Computer: Wie stark soll er sein? */
+  private zeigeStaerke(an: boolean): void {
+    this.titel.classList.toggle('waehlt', an);
+    if (an) this.staerke.querySelector<HTMLElement>(`.${einstellungen.gegner}`)?.focus({ preventScroll: true });
+    else this.waehleErsten();
+  }
 
   wandere(r: number): void {
     const k = this.knoepfe();
@@ -114,6 +144,7 @@ export class Oberflaeche {
   }
 
   spielt(modus: Modus): void {
+    this.modus = modus;
     (document.activeElement as HTMLElement | null)?.blur();
     const w = this.wurzel.classList;
     w.add('spielt');
@@ -121,7 +152,7 @@ export class Oberflaeche {
     w.toggle('mitKampf', modus !== 'ueben');
     const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
     this.tafeln.forEach((t, i) => {
-      beschrifte(t.name, namen[i]!);
+      beschrifte(t.name, namen[i] === 'computer' ? einstellungen.gegner : namen[i]!);
       beschrifte(t.marke, namen[i]!);
       t.prozent = t.stand = -1;
     });
@@ -130,6 +161,7 @@ export class Oberflaeche {
 
   zeigeTitel(): void {
     this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf');
+    this.titel.classList.remove('waehlt');
     this.rufe('');
     this.waehleErsten();
   }
@@ -220,18 +252,41 @@ export class Oberflaeche {
   oeffne(): void {
     if (this.offen) return;
     this.offen = true;
+    this.tastenWahl.value = this.geraet === 'tastatur' && this.modus === 'zwei' && this.wurzel.classList.contains('spielt') ? 'links' : this.geraet;
+    this.zeigeZuege();
     this.menue.showModal();
   }
 
   schliesse(): void { this.menue.close(); }
 
+  private zeigeZuege(): void {
+    const g = this.tastenWahl.value as Geraet;
+    baueAnleitung(this.zuege, this.figuren[g === 'rechts' ? 1 : 0], g);
+  }
+
   private baueMenue(beiQualitaet: () => void): void {
     const m = this.menue;
-    m.append(et('h2', '', 'einstellungen'));
+    const allgemein = el('div', 'reiter'), anleitung = el('div', 'reiter'), reiter = el('div', 'reiterwahl');
+    reiter.setAttribute('role', 'tablist');
+    const seiten = [['reiterAllgemein', allgemein], ['reiterZuege', anleitung]] as const;
+    const knoepfe = seiten.map(([s], i) => {
+      const k = et('button', '', s);
+      k.type = 'button';
+      k.setAttribute('role', 'tab');
+      k.addEventListener('click', () => zeige(i));
+      return k;
+    });
+    const zeige = (n: number) => {
+      seiten.forEach(([, e], i) => { e.hidden = i !== n; knoepfe[i]!.setAttribute('aria-selected', String(i === n)); });
+      m.scrollTop = 0;
+    };
+    reiter.append(...knoepfe);
+    zeige(0);
+    m.append(et('h2', '', 'einstellungen'), reiter, allgemein, anleitung);
     const zeile = (s: TextSchluessel, ...kinder: HTMLElement[]) => {
       const l = el('label', 'zeile');
       l.append(et('span', '', s), ...kinder);
-      m.append(l);
+      allgemein.append(l);
     };
     const sprache = el('select', 'sprache');
     for (const [wert, name] of [['de', 'Deutsch'], ['en', 'English']] as const) {
@@ -276,7 +331,15 @@ export class Oberflaeche {
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);
     haken('gespiegelt', 'gespiegelt');
-    m.append(et('h3', '', 'steuerung'), ...(['hilfeTasten', 'hilfeZwei', 'hilfeController', 'hilfeTouch', 'hilfeSchild', 'hilfeAusweichen', 'hilfeGriff', 'hilfeKante', 'hilfeBalken'] as const).map((h) => et('p', 'hilfe', h)));
+    for (const g of GERAETE) {
+      const o = et('option', '', g);
+      o.value = g;
+      this.tastenWahl.append(o);
+    }
+    this.tastenWahl.addEventListener('change', () => this.zeigeZuege());
+    const fuer = el('label', 'zeile');
+    fuer.append(et('span', '', 'tastenFuer'), this.tastenWahl);
+    anleitung.append(fuer, this.zuege);
     const fuss = el('div', 'fuss');
     const raus = et('button', 'nurSpiel', 'zumTitel');
     raus.type = 'button';

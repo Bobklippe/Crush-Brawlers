@@ -3,7 +3,7 @@
 Eigenes Plattform-Kampfspiel im Browser für Handy und PC. Was gebaut wird und in welcher
 Reihenfolge, steht in `BAUPLAN.md` (nur lokal vorhanden). Immer nur den beauftragten Schritt umsetzen.
 Kommentare und Commits sind deutsch. Texte im Spiel gibt es immer auf Deutsch und Englisch, die Sprache wählt man
-nur in den Einstellungen, Deutsch ist voreingestellt.
+nur in den Einstellungen, Englisch ist voreingestellt.
 
 ## Look – das Wichtigste
 
@@ -42,6 +42,11 @@ nur in den Einstellungen, Deutsch ist voreingestellt.
 - Jedes Modell von vorn, von der Seite und schräg rendern (`pruefbilder/`, nicht im Repository), ehrlich
   beurteilen, mindestens dreimal nachbessern und danach im laufenden Spiel prüfen.
 - Nur eigene Entwürfe, keine Figuren, Namen, Musik oder Arenen aus anderen Spielen.
+
+## Anleitung im Spiel
+
+- Jede Figur bekommt in `src/anleitung.ts` alle Angriffe und Kombos, auf Deutsch und Englisch.
+- Nur Kombos aufnehmen, die wirklich treffen: mit `werkzeuge/kombos.vorlage.ts` suchen, `tests/anleitung.test.ts` prüft sie.
 
 ## Technik
 

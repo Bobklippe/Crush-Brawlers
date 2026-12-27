@@ -36,9 +36,9 @@ async function tasten() {
   await s.keyboard.down('KeyA'); pruefe('Schild und A rollt', await lage(19)); await s.keyboard.up('KeyA');
   await lage(15); await s.waitForTimeout(80); await s.keyboard.down('KeyS'); pruefe('Schild und S weicht aus', await lage(18)); await s.keyboard.up('KeyS'); await s.keyboard.up('KeyL');
   await lage(0); await s.keyboard.press('Space', { delay: 150 }); await s.keyboard.down('KeyL'); pruefe('Schild weicht in der Luft aus', await lage(20)); await s.keyboard.up('KeyL'); await lage(0);
-  await s.click('.rad'); await s.selectOption('select.sprache', 'en');
-  pruefe('Englisch gilt sofort', (await s.textContent('.menue h2')) === 'Settings' && (await s.evaluate(() => document.documentElement.lang)) === 'en');
-  await s.selectOption('select.sprache', 'de'); pruefe('Und zurück auf Deutsch', (await s.textContent('.menue h2')) === 'Einstellungen');
+  await s.click('.rad'); pruefe('Englisch ist voreingestellt', (await s.textContent('.menue h2')) === 'Settings');
+  await s.selectOption('select.sprache', 'de'); pruefe('Deutsch gilt sofort', (await s.textContent('.menue h2')) === 'Einstellungen');
+  await s.selectOption('select.sprache', 'en'); pruefe('Und zurück auf Englisch', (await s.textContent('.menue h2')) === 'Settings' && (await s.evaluate(() => document.documentElement.lang)) === 'en');
   a = await f(s); await s.keyboard.down('KeyA'); await s.waitForTimeout(300); await s.keyboard.up('KeyA'); b = await f(s);
   pruefe('Menü hält das Spiel an', a.x === b.x && a.y === b.y);
 }
@@ -115,7 +115,7 @@ async function zweit() {
   // Spieler 2 läuft dreimal in die Tiefe
   await s.keyboard.down('ArrowRight');
   const ende = await s.waitForSelector('.geschafft .ende h2', { timeout: 40000 }).then((e) => e.textContent(), () => '');
-  await s.keyboard.up('ArrowRight'); pruefe('Nach drei Leben kommt das Siegerbild', ende === 'Spieler 1 gewinnt!', ende);
+  await s.keyboard.up('ArrowRight'); pruefe('Nach drei Leben kommt das Siegerbild', ende === 'Player 1 wins!', ende);
   await s.waitForTimeout(500); await s.keyboard.press('Enter'); await s.waitForTimeout(300);
   const r = await s.evaluate(() => window.runde()); pruefe('Nochmal startet neu', r.phase === 0 && (await g(1)).leben === 3);
   await s.click('.rad'); await s.click('.nurSpiel'); await s.waitForTimeout(300); pruefe('Zum Titelbild', !(await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt'))));
@@ -124,7 +124,22 @@ async function computer() {
   const s = await oeffne({ viewport: { width: 851, height: 393 }, hasTouch: true, isMobile: true });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
   pruefe('Am Handy nur sinnvolle Knöpfe', !(await s.isVisible('.auswahl .zwei')));
-  await s.tap('.titel .computer');
+  const s2 = await oeffne({ viewport: { width: 1280, height: 720 } });
+  await s2.addInitScript(() => { if (!localStorage.length) localStorage.setItem('crush-brawlers-einstellungen', '{"sprache":"de","ruhig":true}'); });
+  await s2.goto(adresse); await s2.waitForSelector('.titel.bereit', { timeout: 40000 });
+  pruefe('Alte Einstellung hält nicht auf Deutsch fest', (await s2.textContent('.titel .computer')) === 'Versus Computer');
+  const wo = () => s2.evaluate(() => document.activeElement.className);
+  await s2.keyboard.press('Enter'); pruefe('Mittel ist vorgewählt', (await wo()) === 'mittel');
+  await s2.keyboard.press('Escape'); pruefe('Escape führt zurück', (await wo()) === 'computer');
+  await s2.keyboard.press('Enter'); await s2.keyboard.press('ArrowRight'); await s2.keyboard.press('Enter'); await s2.waitForTimeout(400);
+  pruefe('Schwer startet mit der Tastatur', (await s2.evaluate(() => window.runde().gegner)) === 'schwer' && (await s2.textContent('.tafel.t2 .name')) === 'Hard');
+  await s2.click('.rad'); await s2.selectOption('select.sprache', 'de'); await s2.reload(); await s2.waitForSelector('.titel.bereit', { timeout: 40000 });
+  await s2.keyboard.press('Enter'); pruefe('Stufe und Sprache bleiben gemerkt', (await wo()) === 'schwer' && (await s2.textContent('.staerke .schwer')) === 'Schwer');
+  await s2.click('.rad'); await s2.click('.reiterwahl button:nth-child(2)');
+  const zt = () => s2.evaluate(() => [document.querySelectorAll('.kombo').length, document.querySelector('.kombo .taste.angriff')?.textContent].join());
+  pruefe('Anleitung zeigt Kombos für die Tastatur', (await zt()) === '7,J', await zt());
+  await s2.selectOption('select.geraet', 'controller'); pruefe('Und auf Wunsch für den Controller', (await zt()) === '7,A'); await s2.close();
+  await s.tap('.titel .computer'); await s.tap('.staerke .mittel');
   const getroffen = await s.waitForFunction(() => window.figur(0).prozent > 0, null, { timeout: 25000 }).then(() => true, () => false);
   pruefe('Der Computer greift an', getroffen);
 }

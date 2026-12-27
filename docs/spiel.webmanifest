@@ -2,8 +2,8 @@
   "id": "./",
   "name": "Crush Brawlers",
   "short_name": "Crush Brawlers",
-  "description": "Plattform-Kampfspiel über den Dächern im aufziehenden Sturm",
-  "lang": "de",
+  "description": "Platform fighter above the rooftops as a storm rolls in",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
@@ -17,5 +17,5 @@
     { "src": "symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "shortcuts": [{ "name": "Dia-Show der Entwürfe", "url": "diashow.html" }]
+  "shortcuts": [{ "name": "Design slideshow", "url": "diashow.html" }]
 }

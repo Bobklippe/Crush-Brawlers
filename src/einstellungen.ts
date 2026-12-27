@@ -1,3 +1,6 @@
+import { LERNEN, type Staerke } from './regeln/lernen';
+
+export const STAERKEN = Object.keys(LERNEN) as Staerke[];
 export type Stufe = 'niedrig' | 'mittel' | 'hoch';
 
 export interface Einstellungen {
@@ -9,10 +12,14 @@ export interface Einstellungen {
   /** Sichtbarkeit der Schadensbalken über den Figuren, 0 blendet sie aus. */
   balken: number;
   sprache: 'de' | 'en';
+  /** Zuletzt gewählter Computergegner. */
+  gegner: Staerke;
+  /** Fassung der gespeicherten Werte. */
+  fassung: number;
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, sprache: 'de' };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, sprache: 'en', gegner: 'mittel', fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -23,7 +30,9 @@ function lade(): Einstellungen {
       if (['auto', 'niedrig', 'mittel', 'hoch'].includes(String(r.qualitaet))) e.qualitaet = r.qualitaet as Einstellungen['qualitaet'];
       if (typeof r.ruhig === 'boolean') e.ruhig = r.ruhig;
       if (typeof r.gespiegelt === 'boolean') e.gespiegelt = r.gespiegelt;
-      if (r.sprache === 'de' || r.sprache === 'en') e.sprache = r.sprache;
+      // Bis Fassung 1 wurde Deutsch ungefragt mitgespeichert, das war keine Wahl
+      if (r.fassung === 2 && (r.sprache === 'de' || r.sprache === 'en')) e.sprache = r.sprache;
+      e.gegner = STAERKEN.find((s) => s === r.gegner) ?? e.gegner;
       if (typeof r.balken === 'number') e.balken = Math.min(1, Math.max(0, r.balken));
       if (typeof r.knopfGroesse === 'number') e.knopfGroesse = Math.min(1.5, Math.max(0.9, r.knopfGroesse));
       if (typeof r.knopfDeckkraft === 'number') e.knopfDeckkraft = Math.min(1, Math.max(0.2, r.knopfDeckkraft));

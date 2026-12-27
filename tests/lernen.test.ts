@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DACHGARTEN } from '../src/regeln/arena';
 import { denke } from '../src/regeln/computer';
-import { beobachte, Masche, neuesGedaechtnis, type Gedaechtnis, type Lernstufe } from '../src/regeln/lernen';
+import { beobachte, Masche, neuesGedaechtnis, type Gedaechtnis, type Staerke } from '../src/regeln/lernen';
 import { Lage, neuesSpiel, Phase, pruefsumme, rechneSchritt, type Ereignis } from '../src/regeln/spiel';
 import { FIGUREN } from '../src/regeln/werte';
 import { seitschlag, traege, uppercut, type Masche as Spielweise } from './maschen';
@@ -9,7 +9,7 @@ import { seitschlag, traege, uppercut, type Masche as Spielweise } from './masch
 const WERTE = [FIGUREN.tilda, FIGUREN.tilda];
 
 /** Ein sturer Mensch gegen den Computer. */
-function runde(spielweise: Spielweise, stufe: Lernstufe | null, startwert: number) {
+function runde(spielweise: Spielweise, stufe: Staerke | null, startwert: number) {
   const z = neuesSpiel(DACHGARTEN, startwert, 2), mensch = traege(spielweise);
   const g = stufe ? neuesGedaechtnis(stufe) : undefined;
   let reihe = 0, laengste = 0;

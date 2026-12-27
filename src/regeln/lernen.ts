@@ -44,16 +44,16 @@ export interface LernWerte {
   /** Öfter als so viel Prozent reagiert er nie richtig. */
   hoechstens: number;
 }
-/** Bis es Schwierigkeitsgrade gibt, spielt der Computer mit „mittel“. */
+/** Leicht macht ständig dieselben Fehler, schwer hat eine Masche nach ein bis zwei Treffern durchschaut. */
 export const LERNEN = {
   leicht: { neu: 3, wieder: 8, vergisst: 8, hoechstens: 30 },
   mittel: { neu: 15, wieder: 35, vergisst: 6, hoechstens: 85 },
   schwer: { neu: 30, wieder: 50, vergisst: 3, hoechstens: 100 },
 } satisfies Record<string, LernWerte>;
-export type Lernstufe = keyof typeof LERNEN;
+export type Staerke = keyof typeof LERNEN;
 
 export interface Gedaechtnis {
-  stufe: Lernstufe;
+  stufe: Staerke;
   /** Je Masche 0 bis 100. */
   vertraut: number[];
   /** Je Masche und Antwort 0 bis 100. */
@@ -74,7 +74,7 @@ export interface Gedaechtnis {
 }
 
 /** Für jede Runde ein frisches. */
-export function neuesGedaechtnis(stufe: Lernstufe = 'mittel'): Gedaechtnis {
+export function neuesGedaechtnis(stufe: Staerke = 'mittel'): Gedaechtnis {
   return {
     stufe, vertraut: [0, 0, 0, 0, 0], erfolg: [[60, 55, 45, 40, 50], [50, 45, 50, 45, 55, 40], [55, 45, 45, 40, 50], [65, 40], [55, 45, 50]],
     letzte: -1, masche: -1, antwort: -1, seit: 0, vorbei: 0, seite: 1, entschieden: -1, stand: 1,

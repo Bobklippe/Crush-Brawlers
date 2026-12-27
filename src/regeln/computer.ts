@@ -4,12 +4,43 @@
  */
 import { Schlag } from './angriffe';
 import type { Arena, Plattform } from './arena';
-import { Antwort, Masche, wurf, type Gedaechtnis } from './lernen';
+import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand } from './spiel';
 import { GRIFF, KAMPF, SCHILD } from './werte';
 
+/** Wie gut der Gegner spielt. Alle Anteile in Prozent. */
+interface Koennen {
+  /** Entscheidungen gelten 2 hoch `traege` Schritte lang. */
+  traege: number;
+  /** Wie oft er nur dasteht. */
+  untaetig: number;
+  lauf: number;
+  /** Wie oft er zuschlägt, wenn jemand in Reichweite ist, und wenn der gerade offen steht. */
+  angriff: number;
+  strafe: number;
+  wucht: number;
+  /** Wie oft er vor einem Schlag den Schild hebt. */
+  schild: number;
+  /** Wie oft er aus dem Schild heraus zurückschlägt. */
+  konter: number;
+  /** Wie oft er greift: einen Schild und einfach so. */
+  griffSchild: number;
+  griff: number;
+  /** Wie oft er einem Griff ausweicht. */
+  ausweichen: number;
+  /** Wie sicher er zur Arena zurückfindet. */
+  rueckkehr: number;
+  /** Lenkt im Flug gegen. */
+  lenkt: boolean;
+}
+export const KOENNEN: Record<Staerke, Koennen> = {
+  leicht: { traege: 4, untaetig: 24, lauf: 66, angriff: 26, strafe: 22, wucht: 14, schild: 5, konter: 0, griffSchild: 8, griff: 1, ausweichen: 0, rueckkehr: 60, lenkt: false },
+  mittel: { traege: 3, untaetig: 0, lauf: 100, angriff: 42, strafe: 42, wucht: 34, schild: 38, konter: 100, griffSchild: 55, griff: 5, ausweichen: 0, rueckkehr: 100, lenkt: true },
+  schwer: { traege: 2, untaetig: 0, lauf: 100, angriff: 55, strafe: 95, wucht: 24, schild: 80, konter: 100, griffSchild: 85, griff: 8, ausweichen: 75, rueckkehr: 100, lenkt: true },
+};
+
 /** Hinter dem Schild: halten, solange es gefährlich ist, und die Lücke danach nutzen. */
-function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: number, frisch: (t: number) => number): Eingabe {
+function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: number, konter: boolean, frisch: (t: number) => number): Eingabe {
   const dx = ziel.x - k.x, weit = Math.abs(dx), zu = dx >= 0 ? 1 : -1;
   const halten = { x: 0, y: 0, tasten: Taste.Schild as number };
   if (k.lage === Lage.Senken) return KEINE_EINGABE;
@@ -17,7 +48,7 @@ function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: numb
   if (ziel.lage === Lage.Greifen && weit < 1700) return { x: 0, y: -100, tasten: Taste.Schild };
   // Sein Schlag ist vorbei und er steht noch lange genug offen
   const offen = ziel.lage === Lage.Angriff && ziel.laedt === 0 && ziel.zeit > 9 && ziel.zeit < (ziel.angriff >= Schlag.WuchtSeite ? 30 : 19);
-  if (ziel.boden === k.boden && weit < 1550 && (ziel.lage === Lage.Schild || offen)) return { x: zu * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
+  if (konter && ziel.boden === k.boden && weit < 1550 && (ziel.lage === Lage.Schild || offen)) return { x: zu * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
   // Schild fast leer: wegrollen, am liebsten zur Mitte
   if (k.schild < 1300) return { x: (k.x > haupt.rechts - 3500 ? -1 : k.x < haupt.links + 3500 ? 1 : -zu) * 100, y: 0, tasten: Taste.Schild };
   const gefahr = weit < 2300 && Math.abs(ziel.y - k.y) < 2600 && (ziel.lage === Lage.Angriff || k.zeit < 12 + (ruhig >> 2));
@@ -90,9 +121,10 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   for (const o of z.kaempfer) if (o !== k && o.leben > 0 && (!ziel || Math.abs(o.x - k.x) < Math.abs(ziel.x - k.x))) ziel = o;
   const haupt = arena.plattformen[0];
   if (!ziel || !haupt) return KEINE_EINGABE;
+  const kann = KOENNEN[g?.stufe ?? 'mittel'];
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
-  const flink = wurf((z.schritt >> 3) + laune, wer + 40, 100);
+  const flink = wurf((z.schritt >> kann.traege) + laune, wer + 40, 100);
   const frisch = (t: number) => (k.letzteTasten & t ? 0 : t);
   const zurMitte = k.x > 0 ? -1 : 1;
 
@@ -108,12 +140,12 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
 
   if (k.lage === Lage.Haengen) return k.zeit > 14 + (ruhig >> 2) ? { x: 0, y: 100, tasten: 0 } : KEINE_EINGABE;
   // Im Flug zur Mitte lenken, oder weg von dem, der unten schon wartet
-  if (k.lage === Lage.Getroffen) return { x: (g?.masche === Masche.VonUnten && Math.abs(k.x) < 6500 ? g.seite : zurMitte) * 100, y: 0, tasten: 0 };
+  if (k.lage === Lage.Getroffen) return !kann.lenkt ? KEINE_EINGABE : { x: (g?.masche === Masche.VonUnten && Math.abs(k.x) < 6500 ? g.seite : zurMitte) * 100, y: 0, tasten: 0 };
 
   // Zurück zur Arena
   const draussen = k.x < haupt.links || k.x > haupt.rechts;
   if (k.boden < 0 && draussen) {
-    const springen = k.vy <= 0 && k.y < -400 && k.doppelsprungFrei > 0;
+    const springen = k.vy <= 0 && k.y < -400 && k.doppelsprungFrei > 0 && wurf((z.schritt >> 7) + laune, wer + 80, 100) < kann.rueckkehr;
     return { x: zurMitte * 100, y: 0, tasten: springen ? frisch(Taste.Springen) : 0 };
   }
 
@@ -124,14 +156,14 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
     // Aufladen: je nach Laune früher oder später loslassen
     // Beim gezielten Kontern bleibt keine Zeit zum Aufladen
     // und bei vollem Balken des anderen genügt jeder schnelle Treffer
-    const halten = !(g && g.masche >= 0) && ziel.amEnde === 0 && ((k.laedt > 0 && k.ladung < 4 + ((ruhig * KAMPF.ladenHoechstens) / 220 | 0)) || (k.laedt === 0 && k.gehalten > 0 && ruhig < 34));
+    const halten = !(g && g.masche >= 0) && ziel.amEnde === 0 && ((k.laedt > 0 && k.ladung < 4 + ((ruhig * KAMPF.ladenHoechstens) / 220 | 0)) || (k.laedt === 0 && k.gehalten > 0 && ruhig < kann.wucht));
     return { x: seite * 100, y: 0, tasten: halten ? Taste.Angriff : 0 };
   }
 
   // Rollen und Wegducken beginnen im Schild, deshalb kommt die Antwort hier zuerst dran
   const blockt = k.lage === Lage.Schild || k.lage === Lage.Senken;
   const ausSchild = g && ((g.masche === Masche.AmBoden && g.antwort === Antwort.Rollen) || (g.masche === Masche.Griff && g.antwort === Antwort.Wegducken) || (g.masche === Masche.Schild && g.antwort === Antwort.Packen));
-  if (blockt && !(ausSchild && k.schild > SCHILD.voll / 5 && k.betaeubt === 0)) return hinterSchild(k, ziel, haupt, ruhig, frisch);
+  if (blockt && !(ausSchild && k.schild > SCHILD.voll / 5 && k.betaeubt === 0)) return hinterSchild(k, ziel, haupt, ruhig, ruhig < kann.konter, frisch);
 
   if (g && g.masche >= 0) {
     const a = antworte(g, k, ziel, haupt, frisch);
@@ -139,15 +171,19 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   }
 
   const unangreifbar = ziel.schutz > 20 || ziel.lage === Lage.Erscheinen || ziel.lage === Lage.Liegen;
+  /** Er kann sich gerade nicht wehren. */
+  const offen = ziel.lage === Lage.Benommen || ziel.lage === Lage.Landen || (ziel.lage === Lage.Angriff && ziel.laedt === 0 && ziel.zeit > 12);
   const nah = weit < 1300 && dy > -900 && dy < 1500;
   if (k.boden >= 0 && !unangreifbar) {
+    if (ziel.lage === Lage.Greifen && weit < 1700 && flink < kann.ausweichen) return { x: 0, y: k.lage === Lage.Schild ? -100 : 0, tasten: k.lage === Lage.Schild ? Taste.Schild : frisch(Taste.Springen) };
     // Er holt gerade aus: manchmal rechtzeitig den Schild heben
     const holtAus = ziel.lage === Lage.Angriff && (ziel.laedt > 0 ? ziel.ladung > 4 : ziel.zeit < 6);
-    if (holtAus && weit < 2300 && Math.abs(dy) < 2200 && flink < 38) return { x: 0, y: 0, tasten: Taste.Schild };
+    if (holtAus && weit < 2300 && Math.abs(dy) < 2200 && flink < kann.schild) return { x: 0, y: 0, tasten: Taste.Schild };
     // Den Schild hebelt man mit einem Griff aus
-    if (ziel.boden === k.boden && weit < 1250 && ziel.griffSperre === 0 && flink < (ziel.lage === Lage.Schild ? 55 : 5)) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
+    if (ziel.boden === k.boden && weit < 1250 && ziel.griffSperre === 0 && flink < (ziel.lage === Lage.Schild ? kann.griffSchild : kann.griff)) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
   }
-  if (nah && !unangreifbar && flink < 42) {
+  if (kann.untaetig && k.boden >= 0 && wurf((z.schritt >> 6) + laune, wer + 120, 100) < kann.untaetig) return KEINE_EINGABE;
+  if (nah && !unangreifbar && flink < (offen ? kann.strafe : kann.angriff)) {
     const y = dy > 700 ? 100 : flink < 9 && k.boden >= 0 ? -100 : 0;
     const x = y ? 0 : flink % 3 === 0 && k.boden >= 0 ? 0 : seite * 100;
     return { x, y, tasten: frisch(Taste.Angriff) };
@@ -155,7 +191,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
 
   let x = 0, y = 0, tasten = 0;
   const abstand = unangreifbar ? 3200 : 900;
-  if (weit > abstand + 200) x = seite * (weit > 2400 ? 100 : 62);
+  if (weit > abstand + 200) x = seite * Math.min(kann.lauf, weit > 2400 ? 100 : 62);
   else if (unangreifbar && weit < abstand - 600) x = -seite * 62;
   // Nicht hinter jemandem her in die Tiefe springen
   if (k.boden === 0 && ((k.x > haupt.rechts - 1200 && x > 0) || (k.x < haupt.links + 1200 && x < 0))) x = 0;

@@ -22,9 +22,9 @@ const flaeche = document.querySelector<HTMLCanvasElement>('#bild')!;
 let welt: Welt | null = null;
 const oberflaeche = new Oberflaeche(spielfeld, () => welt?.neueStufe(), starte, zumTitel);
 const touch = new TouchGamepad(spielfeld);
-const ohneTouch = () => touch.zeige(false);
-const tastatur = new Tastatur(ohneTouch);
-const controller = new Controller(ohneTouch);
+const ohneTouch = (geraet: 'tastatur' | 'controller') => () => { touch.zeige(false); oberflaeche.geraet = geraet; };
+const tastatur = new Tastatur(ohneTouch('tastatur'));
+const controller = new Controller(ohneTouch('controller'));
 
 // Der Browser soll im Spiel nicht dazwischenfunken
 for (const n of ['contextmenu', 'selectstart', 'gesturestart', 'dblclick']) {
@@ -34,6 +34,7 @@ document.addEventListener('touchmove', (e) => { if (!(e.target instanceof HTMLEl
 let mitFinger = false;
 spielfeld.addEventListener('pointerdown', (e) => {
   mitFinger = e.pointerType === 'touch';
+  if (mitFinger) oberflaeche.geraet = 'finger';
   if (mitFinger && laeuft && !oberflaeche.waehlt) touch.zeige(true);
 }, { capture: true });
 
@@ -178,7 +179,7 @@ function titelbild(z: Zustand): void {
 function neueRunde(m: Modus, startwert: number): void {
   modus = m;
   laune = startwert;
-  gedaechtnis = neuesGedaechtnis();
+  gedaechtnis = neuesGedaechtnis(einstellungen.gegner);
   jetzt = neuesSpiel(DACHGARTEN, startwert, m === 'ueben' ? 1 : 2);
   davor = kopiere(jetzt);
   rest = zeitlupe = 0;
@@ -217,14 +218,14 @@ async function los(): Promise<void> {
   welt = w;
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');
-  if (frage.has('beobachten')) Object.assign(window, { figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), runde: () => ({ phase: jetzt.phase, sieger: jetzt.sieger }) });
+  if (frage.has('beobachten')) Object.assign(window, { figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), runde: () => ({ phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {
       pruefung: {
         welt: w, starte, touch,
         zustand: () => jetzt,
-        denke: (wer: number) => denke(jetzt, wer, DACHGARTEN, laune),
+        denke: (wer: number) => denke(jetzt, wer, DACHGARTEN, laune, gedaechtnis),
         stand: zeigeStand,
         lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true, e2: Partial<Eingabe> = {}) {
           for (let i = 0; i < schritte; i++) {
