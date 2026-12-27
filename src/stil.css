@@ -99,6 +99,16 @@ html, body {
 .schadensbalken::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgb(20 8 40 / var(--rand, 1)); }
 .schadensbalken.voll::after { animation: warnen 0.7s ease-in-out infinite alternate; }
 @keyframes warnen { from { border-color: rgb(20 8 40); } to { border-color: #fff3dc; } }
+.leiste { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: 76px; display: none; flex-wrap: wrap; gap: 8px; }
+.uebt .leiste { display: flex; }
+.leiste button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 4px 13px; font: inherit; font-size: 17px; color: var(--papier); background: rgb(29 18 51 / 0.72); border: 0; border-radius: 12px; cursor: pointer; }
+.leiste button:hover { background: #43306b; }
+.leiste b { color: var(--gold); font-weight: inherit; }
+.leiste kbd { font: inherit; font-size: 14px; line-height: 1; padding: 4px 6px; border-radius: 5px; background: rgb(255 241 218 / 0.18); }
+@media (pointer: coarse) { .leiste kbd { display: none; } }
+.zaehler { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 58px); left: max(16px, env(safe-area-inset-left)); font: 400 clamp(22px, 6vh, 40px)/1.1 'Bowlby One', Impact, sans-serif; color: var(--gold); paint-order: stroke fill; -webkit-text-stroke: 6px var(--nacht); transform-origin: left; pointer-events: none; opacity: 0; transition: opacity 0.35s; }
+.zaehler.an { opacity: 1; transition: none; }
+.uebt .leben { visibility: hidden; }
 .ruf {
   position: absolute; inset: 0 0 18% 0; display: grid; place-content: center; pointer-events: none; opacity: 0;
   font: 400 min(25vh, 15vw)/1 'Bowlby One', Impact, sans-serif; color: var(--gold); paint-order: stroke fill; -webkit-text-stroke: 0.11em var(--nacht); filter: drop-shadow(0 0.05em 0 var(--rot));

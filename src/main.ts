@@ -8,6 +8,7 @@ import { Tastatur } from './eingabe/tastatur';
 import { TouchGamepad } from './eingabe/touch';
 import { Oberflaeche, vollbild, type Modus } from './oberflaeche';
 import { denke } from './regeln/computer';
+import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { einstellungen } from './einstellungen';
 import { DACHGARTEN } from './regeln/arena';
@@ -46,6 +47,7 @@ let modus: Modus = 'ueben';
 let laune = 0;
 /** Was der Computer in dieser Runde über dich gelernt hat. */
 let gedaechtnis = neuesGedaechtnis();
+let uebung = neueUebung();
 let zeitlupe = 0;
 let ausgeteilt = [0, 0];
 let endeGezeigt = false;
@@ -72,12 +74,12 @@ function liesEingaben(): Eingabe[] {
   if (!laeuft || oberflaeche.offen) return [KEINE_EINGABE, KEINE_EINGABE];
   // Ein einzelner Controller gehört zu zweit dem zweiten Spieler
   if (modus === 'zwei') return pads.length > 1 ? [zusammen(links, finger, pads[0]), zusammen(rechts, pads[1])] : [zusammen(links, finger), zusammen(rechts, pads[0])];
-  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, DACHGARTEN, laune, gedaechtnis) : KEINE_EINGABE];
+  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, DACHGARTEN, laune, gedaechtnis) : uebe(uebung, jetzt, DACHGARTEN, laune, gedaechtnis)];
 }
 
 /** Rechnet probeweise voraus: Beendet dieser Treffer die Runde? Dann gibt es Zeitlupe und Nahaufnahme. */
 function entscheidend(e: Ereignis): boolean {
-  if (e.art !== 'treffer' || e.wucht < 250 || jetzt.kaempfer[e.wer]?.leben !== 1) return false;
+  if (e.art !== 'treffer' || e.wucht < 250 || modus === 'ueben' || jetzt.kaempfer[e.wer]?.leben !== 1) return false;
   const probe = kopiere(jetzt);
   const k = probe.kaempfer[e.wer]!;
   for (let i = 0; i < 110; i++) {
@@ -91,7 +93,8 @@ function entscheidend(e: Ereignis): boolean {
 function rechne(e: readonly Eingabe[]): void {
   davor = kopiere(jetzt);
   const ereignisse = rechneSchritt(jetzt, e, DACHGARTEN, werte);
-  if (modus === 'computer') beobachte(gedaechtnis, jetzt, ereignisse, 1);
+  if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
+  if (modus === 'computer' || (modus === 'ueben' && uebung.verhalten === 'kaempft')) beobachte(gedaechtnis, jetzt, ereignisse, 1);
   welt?.ereignisse(ereignisse, jetzt);
   for (const x of ereignisse) {
     if (x.art === 'kampf') oberflaeche.rufe(text('los'));
@@ -107,7 +110,8 @@ function rechne(e: readonly Eingabe[]): void {
 
 /** Zahlen, Rufe und Siegerbild passend zum Spielstand. */
 function zeigeStand(): void {
-  if (!welt || !laeuft || modus === 'ueben') return;
+  if (!welt || !laeuft) return;
+  if (modus === 'ueben') oberflaeche.kombo(uebung);
   oberflaeche.stand(jetzt.kaempfer);
   const [a, b] = [welt.ueberKopf(0), welt.ueberKopf(1)];
   [a, b].forEach((o, i) => oberflaeche.schadensbalken(i, jetzt.phase === Phase.Vorbei ? null : o, jetzt.kaempfer[i]?.prozent ?? 0, werte[i]!.rauswurfAb));
@@ -155,7 +159,7 @@ function bild(t: number): void {
   letzte = t;
   if (!welt) return;
   if (oberflaeche.waehlt && !oberflaeche.offen) padMenue();
-  const tempo = (SPIELTEMPO / 100) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
+  const tempo = (SPIELTEMPO / 100) * (laeuft && modus === 'ueben' ? uebung.tempo / 100 : 1) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
   if (!oberflaeche.offen) {
     zeitlupe -= dt;
     // Nach einer langen Pause nicht alles nachholen
@@ -176,11 +180,18 @@ function titelbild(z: Zustand): void {
   Object.assign(z.kaempfer[0]!, { x: 2300, blick: -1 });
 }
 
-function neueRunde(m: Modus, startwert: number): void {
+function neueRunde(m: Modus, startwert: number, anzahl = 2): void {
   modus = m;
   laune = startwert;
   gedaechtnis = neuesGedaechtnis(einstellungen.gegner);
-  jetzt = neuesSpiel(DACHGARTEN, startwert, m === 'ueben' ? 1 : 2);
+  jetzt = neuesSpiel(DACHGARTEN, startwert, anzahl);
+  uebung = neueUebung(uebung);
+  if (m === 'ueben') {
+    jetzt.phase = Phase.Kampf;
+    // Etwas links der Mitte, damit am Handy keine Taste die Übungsfigur verdeckt
+    jetzt.kaempfer[0]!.x = -2700;
+    if (jetzt.kaempfer[1]) jetzt.kaempfer[1].x = 400;
+  }
   davor = kopiere(jetzt);
   rest = zeitlupe = 0;
   ausgeteilt = [0, 0];
@@ -193,7 +204,8 @@ function starte(m: Modus = 'ueben'): void {
   neueRunde(m, (Date.now() & 0xfffff) + 1);
   laeuft = true;
   oberflaeche.spielt(m);
-  welt.starte(m === 'ueben' ? 1 : 2);
+  if (m === 'ueben') oberflaeche.uebungsleiste(uebung, () => { neueRunde('ueben', laune); oberflaeche.uebungsleiste(uebung); });
+  welt.starte(2);
   if (mitFinger) {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
     touch.zeige(true);
@@ -204,7 +216,7 @@ function zumTitel(): void {
   if (!welt) return;
   laeuft = false;
   void pruefeFassung(() => !laeuft);
-  neueRunde('ueben', 20260101);
+  neueRunde('ueben', 20260101, 1);
   titelbild(jetzt);
   davor = kopiere(jetzt);
   touch.zeige(false);

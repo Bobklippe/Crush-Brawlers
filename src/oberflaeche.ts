@@ -1,5 +1,6 @@
 import { aendere, einstellungen, STAERKEN } from './einstellungen';
 import { baueAnleitung, GERAETE, type FigurName, type Geraet } from './anleitung';
+import { SCHAEDEN, TEMPI, VERHALTEN, type Uebung } from './regeln/uebung';
 import { beschrifte, text, uebersetze, type TextSchluessel } from './texte';
 
 function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', inhalt = ''): HTMLElementTagNameMap[K] {
@@ -28,6 +29,12 @@ export class Oberflaeche {
   /** Leicht, Mittel, Schwer: kommt nach „Gegen den Computer“. */
   private readonly staerke = el('div', 'auswahl staerke');
   private readonly kampf = el('div', 'kampf');
+  /** Nur in „Frei üben“: Einstellungen der Übungsfigur und Trefferzähler. */
+  private readonly leiste = el('div', 'leiste');
+  private readonly zaehler = el('div', 'zaehler');
+  private uebung: Uebung | null = null;
+  private vonVorn: () => void = () => {};
+  private zaehlt = '';
   private readonly ruf = el('div', 'ruf');
   private readonly ende = el('div', 'ende');
   private readonly tafeln: Tafel[];
@@ -92,7 +99,8 @@ export class Oberflaeche {
     rad.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
     rad.addEventListener('click', () => this.oeffne());
     this.baueMenue(beiQualitaet);
-    wurzel.append(this.titel, this.kampf, this.ruf, this.ende, rad, this.menue, drehen);
+    this.baueLeiste();
+    wurzel.append(this.titel, this.kampf, this.leiste, this.zaehler, this.ruf, this.ende, rad, this.menue, drehen);
     uebersetze();
     // Pfeiltasten wandern durch die Knöpfe, Leertaste drückt
     addEventListener('keydown', (e) => {
@@ -149,8 +157,9 @@ export class Oberflaeche {
     const w = this.wurzel.classList;
     w.add('spielt');
     w.remove('geschafft');
-    w.toggle('mitKampf', modus !== 'ueben');
-    const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
+    w.add('mitKampf');
+    w.toggle('uebt', modus === 'ueben');
+    const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : modus === 'ueben' ? (['du', 'uebungsfigur'] as const) : (['du', 'computer'] as const);
     this.tafeln.forEach((t, i) => {
       beschrifte(t.name, namen[i] === 'computer' ? einstellungen.gegner : namen[i]!);
       beschrifte(t.marke, namen[i]!);
@@ -160,10 +169,61 @@ export class Oberflaeche {
   }
 
   zeigeTitel(): void {
-    this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf');
+    this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf', 'uebt');
     this.titel.classList.remove('waehlt');
     this.rufe('');
     this.waehleErsten();
+  }
+
+  private baueLeiste(): void {
+    const knopf = (s: TextSchluessel, taste: string, wert: (() => TextSchluessel | string) | null, weiter: (u: Uebung) => void) => {
+      const k = el('button'), v = el('b');
+      k.type = 'button';
+      k.tabIndex = -1;
+      k.append(el('kbd', '', taste), et('span', '', s));
+      if (wert) k.append(v);
+      // Ohne Fokus, sonst würde die Leertaste den Knopf drücken statt zu springen
+      k.addEventListener('pointerdown', (e) => e.preventDefault());
+      k.addEventListener('mousedown', (e) => e.preventDefault());
+      const male = () => {
+        if (!wert || !this.uebung) return;
+        const w = wert();
+        if (w.endsWith('%')) { v.textContent = w; delete v.dataset.text; } else beschrifte(v, w as TextSchluessel);
+      };
+      k.addEventListener('click', () => { if (this.uebung) weiter(this.uebung); male(); });
+      this.malen.push(male);
+      this.leiste.append(k);
+      return k;
+    };
+    const naechster = <T>(liste: readonly T[], jetzt: T): T => liste[(liste.indexOf(jetzt) + 1) % liste.length]!;
+    const k = [
+      knopf('uebtVerhalten', '1', () => this.uebung!.verhalten, (u) => { u.verhalten = naechster(VERHALTEN, u.verhalten); }),
+      knopf('uebtSchaden', '2', () => (this.uebung!.schaden < 0 ? 'steigt' : `${this.uebung!.schaden} %`), (u) => { u.schaden = naechster<number>(SCHAEDEN, u.schaden); }),
+      knopf('uebtTempo', '3', () => `${this.uebung!.tempo} %`, (u) => { u.tempo = naechster<number>(TEMPI, u.tempo); }),
+      knopf('uebtNeu', 'R', null, () => this.vonVorn()),
+    ];
+    addEventListener('keydown', (e) => {
+      const i = ['Digit1', 'Digit2', 'Digit3', 'KeyR'].indexOf(e.code);
+      if (i >= 0 && !e.repeat && !this.offen && !e.ctrlKey && !e.metaKey && !e.altKey && this.wurzel.classList.contains('uebt')) k[i]!.click();
+    });
+  }
+  private readonly malen: (() => void)[] = [];
+
+  uebungsleiste(u: Uebung, vonVorn?: () => void): void {
+    this.uebung = u;
+    if (vonVorn) this.vonVorn = vonVorn;
+    this.malen.forEach((m) => m());
+  }
+
+  /** Zeigt ab zwei Treffern am Stück die Kombo an. */
+  kombo(u: Uebung): void {
+    const t = u.treffer > 1 && u.ruhe < 110 ? `${u.treffer} ${text('treffer')} · ${u.summe} %` : '';
+    if (t === this.zaehlt) return;
+    this.zaehlt = t;
+    this.zaehler.classList.toggle('an', t !== '');
+    if (!t) return;
+    this.zaehler.textContent = t;
+    this.zaehler.animate([{ transform: 'scale(1.35) rotate(-3deg)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
   }
 
   /** Schaden und Leben. Ändert die Seite nur, wenn sich wirklich etwas getan hat. */

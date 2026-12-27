@@ -31,6 +31,13 @@ async function tasten() {
   pruefe('Hält sich an der Kante fest', haengt);
   await s.waitForTimeout(700); pruefe('Bleibt hängen', (await f(s)).lage === 8);
   await s.keyboard.press('KeyW', { delay: 80 }); await s.waitForTimeout(900); b = await f(s); pruefe('W zieht hoch', b.boden >= 0 && b.y === 0);
+  await s.keyboard.press('KeyR'); await s.waitForTimeout(150); await s.keyboard.press('Digit2'); await s.keyboard.press('Digit2');
+  await s.waitForTimeout(150); pruefe('Übungsfigur bekommt 30 % auf Tastendruck', (await s.evaluate(() => window.figur(1).prozent)) === 30);
+  await s.keyboard.down('ShiftLeft'); await s.keyboard.down('KeyD'); await s.waitForFunction(() => Math.abs(window.figur(0).x - window.figur(1).x) < 1000, null, { timeout: 9000 }).catch(() => {});
+  await s.keyboard.up('KeyD'); await s.keyboard.up('ShiftLeft'); await s.waitForTimeout(150);
+  await s.keyboard.press('KeyJ', { delay: 40 }); await s.waitForTimeout(90); await s.keyboard.press('KeyJ', { delay: 40 });
+  pruefe('Kombozähler zeigt den Doppelschlag', await s.waitForFunction(() => /^2 hits · 9/.test(document.querySelector('.zaehler.an')?.textContent ?? ''), null, { timeout: 1500 }).then(() => true, () => false));
+  await s.waitForTimeout(700);
   const lage = (n) => s.waitForFunction((l) => window.figur().lage === l, n, { timeout: 1500 }).then(() => true, () => false);
   await s.keyboard.down('KeyL'); pruefe('L hebt den Schild', await lage(15));
   await s.keyboard.down('KeyA'); pruefe('Schild und A rollt', await lage(19)); await s.keyboard.up('KeyA');
