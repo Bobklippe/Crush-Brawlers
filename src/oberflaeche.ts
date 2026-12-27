@@ -320,9 +320,14 @@ export class Oberflaeche {
     const sicht = einstellungen.balken;
     t.balken.style.opacity = ort && sicht > 0 ? '1' : '0';
     if (!ort) return;
-    t.balken.style.setProperty('--s', String(sicht));
-    t.balken.style.setProperty('--rand', String(Math.min(1, sicht * 1.7)));
-    t.balken.style.width = `${Math.max(30, ort.breite * innerWidth).toFixed(1)}px`;
+    // Nur schreiben, was sich ändert: Jede Änderung lässt den Browser neu malen
+    if (t.balken.dataset.s !== String(sicht)) {
+      t.balken.dataset.s = String(sicht);
+      t.balken.style.setProperty('--s', String(sicht));
+      t.balken.style.setProperty('--rand', String(Math.min(1, sicht * 1.7)));
+    }
+    const breite = `${Math.round(Math.max(30, ort.breite * innerWidth) / 2) * 2}px`;
+    if (t.balken.style.width !== breite) t.balken.style.width = breite;
     t.balken.style.transform = `translate(${(ort.x * innerWidth).toFixed(1)}px, ${(ort.y * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
     const a = Math.min(1, prozent / voll);
     if (t.balken.dataset.a === String(a)) return;
@@ -381,6 +386,36 @@ export class Oberflaeche {
   }
 
   schliesse(): void { this.menue.close(); }
+
+  private probeEnde = 0;
+  /** Beim Einstellen der Tasten wird das Menü kurz durchsichtig, damit man sie gleich sieht. */
+  private probe(regler: HTMLElement): void {
+    const zeile = regler.closest('.zeile');
+    this.menue.querySelectorAll('.zeile.jetzt').forEach((z) => { if (z !== zeile) z.classList.remove('jetzt'); });
+    zeile?.classList.add('jetzt');
+    this.wurzel.classList.add('probe');
+    clearTimeout(this.probeEnde);
+    this.probeEnde = window.setTimeout(() => {
+      this.wurzel.classList.remove('probe');
+      zeile?.classList.remove('jetzt');
+    }, 1100);
+  }
+
+  private readonly rate = el('div', 'rate');
+  private rateZeit = 0;
+  private rateZahl = 0;
+  private rateLang = 0;
+  /** Bildrate der letzten Sekunde, dazu das langsamste Bild und die Auflösung. */
+  bildrate(dt: number, info: () => string): void {
+    if (!einstellungen.bildrate) { if (this.rate.isConnected) this.rate.remove(); return; }
+    if (!this.rate.isConnected) this.wurzel.append(this.rate);
+    this.rateZeit += dt;
+    this.rateZahl++;
+    this.rateLang = Math.max(this.rateLang, dt);
+    if (this.rateZeit < 1) return;
+    this.rate.textContent = `${Math.round(this.rateZahl / this.rateZeit)} ${text('bilder')} · ${text('langsamste')} ${Math.round(this.rateLang * 1000)} ms · ${info()}`;
+    this.rateZeit = this.rateZahl = this.rateLang = 0;
+  }
 
   /** Übersetzt der Browser trotz Sperre mit, hilft die Sprachwahl nicht. Dann sagt das Spiel, woran es liegt. */
   private achteAufUebersetzer(wurzel: HTMLElement): void {
@@ -462,11 +497,11 @@ export class Oberflaeche {
       beiQualitaet();
     });
     zeile('qualitaet', wahl);
-    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt') => {
+    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt' | 'bildrate') => {
       const h = el('input');
       h.type = 'checkbox';
       h.checked = einstellungen[k];
-      h.addEventListener('change', () => aendere({ [k]: h.checked }));
+      h.addEventListener('change', () => { aendere({ [k]: h.checked }); if (k === 'gespiegelt') this.probe(h); });
       zeile(s, h);
     };
     haken('ruhig', 'ruhig');
@@ -474,13 +509,14 @@ export class Oberflaeche {
       const r = el('input');
       Object.assign(r, { type: 'range', min: String(min), max: String(max), step: '0.05' });
       r.value = String(einstellungen[k]);
-      r.addEventListener('input', () => aendere({ [k]: Number(r.value) }));
+      r.addEventListener('input', () => { aendere({ [k]: Number(r.value) }); if (k !== 'balken') this.probe(r); });
       zeile(s, r);
     };
     regler('balken', 'balken', 0, 1);
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);
     haken('gespiegelt', 'gespiegelt');
+    haken('bildrate', 'bildrate');
     for (const g of GERAETE) {
       const o = et('option', '', g);
       o.value = g;

@@ -19,6 +19,10 @@ export class TouchGamepad {
   private readonly knauf = document.createElement('div');
   private readonly feld = document.createElement('div');
   private readonly knoepfe: Knopf[];
+  /** Rand des Tastenfelds zur Bildmitte hin, als Anteil der Breite. */
+  private feldRand = 0.76;
+  /** Oberkante der mittleren Tasten als Anteil der Höhe. */
+  private feldOben = 0.6;
   private daumen: { id: number; mx: number; my: number } | null = null;
   private readonly finger = new Map<number, number>();
   private x = 0;
@@ -82,7 +86,17 @@ export class TouchGamepad {
       k.x = mx + k.dx * weite;
       k.y = my + k.dy * weite;
     }
+    // Der Schild ragt am höchsten ins Bild, neben ihm soll niemand verschwinden
+    this.feldRand = (e.gespiegelt ? mx + this.r + 6 : mx - this.r - 6) / innerWidth;
+    this.feldOben = (my - this.r - 6) / innerHeight;
     if (!this.daumen) this.ruhestick();
+  }
+
+  /** Bereich zwischen Tasten und Bildrand, in dem Figuren gut zu sehen sind (Anteile der Breite), und ab welcher Höhe
+   *  außen Tasten beginnen. Null ohne Gamepad. */
+  freierBereich(): { von: number; bis: number; oben: number } | null {
+    if (!this.sichtbar || innerHeight > 600) return null;   // Auf Tablets liegen die Tasten weit unter dem Geschehen
+    return einstellungen.gespiegelt ? { von: this.feldRand, bis: 0.94, oben: this.feldOben } : { von: 0.06, bis: this.feldRand, oben: this.feldOben };
   }
 
   private ruhestick(): void {

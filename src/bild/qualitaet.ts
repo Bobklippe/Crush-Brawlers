@@ -11,16 +11,29 @@ export interface Guete {
   teilchen: number;
   stadt: number;
   laub: boolean;
+  /** Anteil der Dreiecke, der von großen Netzen übrig bleibt. */
+  dreiecke: number;
 }
 
 export const GUETE: Record<Stufe, Guete> = {
-  niedrig: { aufloesung: 1.0, kantenglaettung: 2, schatten: 1, schattenFest: 1024, schattenNah: 512, strahlen: false, glanzStufen: 3, teilchen: 90, stadt: 0.55, laub: true },
-  mittel: { aufloesung: 1.5, kantenglaettung: 4, schatten: 1, schattenFest: 2048, schattenNah: 1024, strahlen: true, glanzStufen: 4, teilchen: 160, stadt: 0.8, laub: true },
-  hoch: { aufloesung: 2, kantenglaettung: 4, schatten: 2, schattenFest: 2048, schattenNah: 2048, strahlen: true, glanzStufen: 5, teilchen: 260, stadt: 1, laub: true },
+  niedrig: { aufloesung: 1.0, kantenglaettung: 2, schatten: 1, schattenFest: 1024, schattenNah: 512, strahlen: false, glanzStufen: 3, teilchen: 90, stadt: 0.55, laub: true, dreiecke: 0.5 },
+  mittel: { aufloesung: 1.5, kantenglaettung: 4, schatten: 1, schattenFest: 2048, schattenNah: 1024, strahlen: true, glanzStufen: 4, teilchen: 160, stadt: 0.8, laub: true, dreiecke: 0.7 },
+  hoch: { aufloesung: 2, kantenglaettung: 4, schatten: 2, schattenFest: 2048, schattenNah: 2048, strahlen: true, glanzStufen: 5, teilchen: 260, stadt: 1, laub: true, dreiecke: 1 },
 };
+
+const MERKER = 'crush-brawlers-stufe';
+
+/** Das Gerät war mit der höheren Stufe zu langsam: eine Woche lang gleich passend starten. */
+export function merkeStufe(stufe: Stufe): void {
+  try { localStorage.setItem(MERKER, JSON.stringify({ stufe, bis: Date.now() + 7 * 864e5 })); } catch { /* privater Modus */ }
+}
 
 /** Erste Schätzung nach Gerät. Danach entscheidet die gemessene Bildrate. */
 export function schaetze(): Stufe {
+  try {
+    const m = JSON.parse(localStorage.getItem(MERKER) ?? 'null') as { stufe?: string; bis?: number } | null;
+    if (m && (m.bis ?? 0) > Date.now() && (m.stufe === 'niedrig' || m.stufe === 'mittel')) return m.stufe;
+  } catch { /* unlesbar: neu schätzen */ }
   const handy = matchMedia('(pointer: coarse)').matches;
   const kerne = navigator.hardwareConcurrency || 4;
   const speicher = (navigator as { deviceMemory?: number }).deviceMemory ?? 4;

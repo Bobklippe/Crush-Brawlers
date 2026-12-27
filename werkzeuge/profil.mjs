@@ -1,0 +1,30 @@
+// Zeigt, welche Funktionen im Kampf die Rechenzeit brauchen. Aufruf: node werkzeuge/profil.mjs <adresse> <stufe> [drossel]
+import { starteBrowser } from './browser.mjs';
+const [adresse = 'http://localhost:5173/', stufe = 'niedrig', drossel = '4'] = process.argv.slice(2);
+const br = await starteBrowser(false, true);
+const s = await (await br.newContext({ viewport: { width: 851, height: 393 }, deviceScaleFactor: 2.6 })).newPage();
+s.on('pageerror', (e) => console.log('FEHLER', e.message));
+await s.addInitScript((q) => localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ qualitaet: q })), stufe);
+await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
+const c = await s.context().newCDPSession(s);
+await c.send('Emulation.setCPUThrottlingRate', { rate: +drossel });
+await s.click('.titel .computer'); await s.click('.staerke .mittel'); await s.click('.kampflos'); await s.waitForTimeout(6000);
+await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 500 }); await c.send('Profiler.start');
+await s.keyboard.down('KeyD');
+const zeiten = await s.evaluate(() => new Promise((f) => { const l = []; let a = performance.now(); const e = a + 8000; const g = (n) => { l.push(n - a); a = n; n < e ? requestAnimationFrame(g) : f(l.slice(1)); }; requestAnimationFrame(g); }));
+const { profile } = await c.send('Profiler.stop');
+const selbst = new Map(), gesamt = new Map(), knoten = new Map(profile.nodes.map((n) => [n.id, n])), eltern = new Map();
+for (const n of profile.nodes) for (const k of n.children ?? []) eltern.set(k, n.id);
+const name = (n) => `${n.callFrame.functionName || '(namenlos)'} ${n.callFrame.url.split('/').pop().split('?')[0]}:${n.callFrame.lineNumber + 1}`;
+let summe = 0;
+profile.samples.forEach((id, i) => {
+  const d = profile.timeDeltas[i] / 1000; summe += d;
+  const n = knoten.get(id); selbst.set(name(n), (selbst.get(name(n)) ?? 0) + d);
+  const da = new Set(); for (let j = id; j !== undefined; j = eltern.get(j)) da.add(name(knoten.get(j)));
+  for (const x of da) gesamt.set(x, (gesamt.get(x) ?? 0) + d);
+});
+const oben = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).forEach(([k, v]) => console.log((v / zeiten.length).toFixed(2).padStart(7), 'ms je Bild', k));
+const z = [...zeiten].sort((a, b) => a - b);
+console.log(`${zeiten.length} Bilder, Mitte ${z[z.length >> 1].toFixed(1)} ms, 95 % ${z[Math.floor(z.length * 0.95)].toFixed(1)} ms, längstes ${z.at(-1).toFixed(1)} ms`);
+console.log('--- gesamt'); oben(gesamt, 34); console.log('--- selbst'); oben(selbst, 22);
+await br.close();

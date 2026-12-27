@@ -64,7 +64,7 @@ async function handy() {
   pruefe('Tasten mindestens 56 Pixel', Object.values(m).every((k) => k[2] >= 56), Math.round(m.springen[2]));
   pruefe('Tasten im Bild', Object.values(m).every(([x, y, w]) => x + w / 2 <= 851 && y + w / 2 <= 393 && y - w / 2 >= 0));
   let a = await f(s);
-  await t('touchStart', [150, 260, 1]); await t('touchMove', [210, 260, 1]); await s.waitForTimeout(350);
+  await t('touchStart', [150, 260, 1]); await t('touchMove', [210, 260, 1]); await s.waitForFunction((x) => window.figur().lage === 2 && window.figur().x > x + 1000, a.x, { timeout: 3000 }).catch(() => {});
   let b = await f(s); pruefe('Stick rennt', b.lage === 2 && b.x > a.x + 1000);
   await t('touchStart', [210, 260, 1], [m.springen[0], m.springen[1], 2]);
   const h = await hoechste(s, 450); b = await f(s); pruefe('Laufen und Springen zugleich', h > 2300 && b.vx > 80);
@@ -78,7 +78,23 @@ async function handy() {
   await s.waitForFunction(() => window.figur().lage === 0, null, { timeout: 4000 });
   await t('touchStart', [150, 260, 1]); await t('touchMove', [170, 260, 1]); await s.waitForTimeout(300); b = await f(s); pruefe('Leichtes Neigen geht', b.lage === 1, `Lage ${b.lage}`); await t('touchEnd');
   await s.keyboard.press('KeyA'); await s.waitForTimeout(50); pruefe('Tastatur blendet das Gamepad aus', await s.evaluate(() => !document.querySelector('.gamepad').classList.contains('an')));
+  // Tasten einstellen: Das Gamepad scheint durch das Menü
+  await s.tap('.rad'); await s.waitForTimeout(200);
+  const stelle = (name, wert) => s.evaluate(([n, w]) => { const r = [...document.querySelectorAll('.menue .zeile')].find((z) => z.textContent === n).querySelector('input'); if (r.type === 'checkbox') r.click(); else { r.value = w; r.dispatchEvent(new Event('input', { bubbles: true })); } }, [name, wert]);
+  await stelle('Button size', '1.2'); await s.waitForTimeout(350);
+  pruefe('Beim Einstellen sieht man die Tasten', await s.evaluate(() => +getComputedStyle(document.querySelector('.gamepad')).opacity > 0.5 && document.querySelector('.knopf.springen').getBoundingClientRect().width > 75));
+  await stelle('Button size', '1'); await stelle('Show frame rate'); await s.waitForTimeout(1400);
+  pruefe('Danach ist das Menü wieder da', await s.evaluate(() => !document.querySelector('.probe')));
+  await s.tap('.menue .haupt'); await s.waitForTimeout(1300);
+  pruefe('Bildrate wird angezeigt', /^\d+ fps/.test(await s.textContent('.rate')), await s.textContent('.rate'));
+  // Hochkant steht der Kampf still
+  await t('touchStart', [150, 260, 1]); await t('touchMove', [90, 260, 1]); await s.waitForTimeout(200);
   await s.setViewportSize({ width: 393, height: 851 }); pruefe('Hochkant kommt der Hinweis', await s.isVisible('.drehen'));
+  await s.waitForTimeout(200); a = await f(s); await s.waitForTimeout(500); b = await f(s); pruefe('Hochkant steht das Spiel still', a.x === b.x && a.zeit === b.zeit);
+  await t('touchEnd');
+  await s.setViewportSize({ width: 851, height: 393 }); await s.waitForTimeout(900);
+  await s.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  pruefe('App-Wechsel öffnet das Menü als Pause', await s.evaluate(() => document.querySelector('.menue').open));
 }
 async function pad() {
   const s = await oeffne({ viewport: { width: 1280, height: 720 } });

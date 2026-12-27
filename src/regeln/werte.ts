@@ -103,6 +103,8 @@ export const EINGABE = {
   runterAb: 55,
   /** So schnell muss der Stick nach unten kippen, damit es als Antippen zählt. */
   tippFenster: 5,
+  /** Ein Daumen auf Glas kippt langsamer als ein Stick. */
+  tippFensterHandy: 8,
   vormerkenPc: 6,
   vormerkenHandy: 9,
   /** Nach dem Verlassen einer Fläche darf man noch so lange normal abspringen. */

@@ -776,7 +776,7 @@ function bewege(
   k.gehalten = tasten & Taste.Angriff ? Math.min(k.gehalten + 1, 1000) : 0;
   const unten = y <= -EINGABE.runterAb;
   // Antippen: Der Stick war eben noch neutral und ist jetzt ganz unten.
-  const tippRunter = unten && k.seitUnten >= 0 && k.seitUnten <= EINGABE.tippFenster;
+  const tippRunter = unten && k.seitUnten >= 0 && k.seitUnten <= (tasten & Taste.Touch ? EINGABE.tippFensterHandy : EINGABE.tippFenster);
   if (y > -EINGABE.tot) k.seitUnten = 0;
   else if (unten && tippRunter) k.seitUnten = -1;
   else if (k.seitUnten >= 0) k.seitUnten = Math.min(k.seitUnten + 1, 60);

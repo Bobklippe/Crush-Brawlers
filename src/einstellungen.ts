@@ -13,6 +13,8 @@ export interface Einstellungen {
   gespiegelt: boolean;
   /** Sichtbarkeit der Schadensbalken über den Figuren, 0 blendet sie aus. */
   balken: number;
+  /** Zeigt oben links, wie flüssig das Spiel läuft. */
+  bildrate: boolean;
   sprache: 'de' | 'en';
   /** Zuletzt gewählter Computergegner. */
   gegner: Staerke;
@@ -25,7 +27,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kombosImmer: false, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kombosImmer: false, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -36,6 +38,7 @@ function lade(): Einstellungen {
       if (['auto', 'niedrig', 'mittel', 'hoch'].includes(String(r.qualitaet))) e.qualitaet = r.qualitaet as Einstellungen['qualitaet'];
       if (typeof r.ruhig === 'boolean') e.ruhig = r.ruhig;
       if (typeof r.kombosImmer === 'boolean') e.kombosImmer = r.kombosImmer;
+      if (typeof r.bildrate === 'boolean') e.bildrate = r.bildrate;
       if (typeof r.gespiegelt === 'boolean') e.gespiegelt = r.gespiegelt;
       // Bis Fassung 1 wurde Deutsch ungefragt mitgespeichert, das war keine Wahl
       if (r.fassung === 2 && (r.sprache === 'de' || r.sprache === 'en')) e.sprache = r.sprache;

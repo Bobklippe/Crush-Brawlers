@@ -90,6 +90,22 @@ function entscheidend(e: Ereignis): boolean {
   return false;
 }
 
+/** Treffer spürt man am Handy auch in der Hand, eigene Schmerzen stärker als ausgeteilte. */
+function ruettle(e: Ereignis): void {
+  if (!mitFinger || einstellungen.ruhig || !touch.sichtbar || e.art !== 'treffer') return;
+  const kraft = Math.min(1, e.wucht / 560);
+  if (e.wer !== 0 && e.von !== 0) return;
+  try { navigator.vibrate?.(Math.round(e.wer === 0 ? 22 + kraft * 60 : 12 + kraft * 28)); } catch { /* nicht jedes Gerät kann das */ }
+}
+
+/** Handy hochkant: Man sieht nur den Hinweis zum Drehen, also steht der Kampf so lange still. */
+const hochkant = matchMedia('(orientation: portrait) and (pointer: coarse)');
+let atempause = 0;
+// App gewechselt oder Bildschirm aus: Beim Zurückkommen wartet das Menü, statt dass man schon verprügelt wird
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && laeuft && !oberflaeche.waehlt && !endeGezeigt) oberflaeche.oeffne();
+});
+
 function rechne(e: readonly Eingabe[]): void {
   jetzt.kombosImmer = einstellungen.kombosImmer ? 1 : 0;
   davor = kopiere(jetzt);
@@ -98,6 +114,7 @@ function rechne(e: readonly Eingabe[]): void {
   if (modus === 'computer' || (modus === 'ueben' && uebung.verhalten === 'kaempft')) beobachte(gedaechtnis, jetzt, ereignisse, 1);
   welt?.ereignisse(ereignisse, jetzt);
   for (const x of ereignisse) {
+    ruettle(x);
     if (x.art === 'kampf') oberflaeche.rufe(text('los'));
     if (x.art === 'vorbei') oberflaeche.rufe(text('vorbei'), true);
     if (x.art !== 'treffer' && x.art !== 'griffstoss') continue;
@@ -159,9 +176,14 @@ function bild(t: number): void {
   const dt = Math.max(0, (t - letzte) / 1000);
   letzte = t;
   if (!welt) return;
+  welt.frei = touch.freierBereich();
   if (oberflaeche.waehlt && !oberflaeche.offen) padMenue();
   const tempo = (SPIELTEMPO / 100) * (laeuft && modus === 'ueben' ? uebung.tempo / 100 : 1) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
-  if (!oberflaeche.offen) {
+  oberflaeche.bildrate(dt, () => { const i = welt!.info(); return `${text(i.stufe)} ${i.pixel.join('×')}`; });
+  if (hochkant.matches && laeuft) atempause = 0.7;
+  else if (atempause > 0) atempause -= dt;
+  const steht = oberflaeche.offen || atempause > 0;
+  if (!steht) {
     zeitlupe -= dt;
     // Nach einer langen Pause nicht alles nachholen
     rest = Math.min(rest + dt * tempo, SCHRITT * 6);
@@ -172,7 +194,7 @@ function bild(t: number): void {
       rest -= SCHRITT;
     }
   }
-  welt.zeichne(dt, davor, jetzt, oberflaeche.offen ? 1 : rest / SCHRITT, true, oberflaeche.offen ? 0 : tempo);
+  welt.zeichne(dt, davor, jetzt, steht ? 1 : rest / SCHRITT, true, steht ? 0 : tempo);
   zeigeStand();
 }
 
@@ -244,6 +266,7 @@ async function los(): Promise<void> {
         stand: zeigeStand,
         lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true, e2: Partial<Eingabe> = {}) {
           for (let i = 0; i < schritte; i++) {
+            w.frei = touch.freierBereich();
             rechne([{ ...KEINE_EINGABE, ...e }, { ...KEINE_EINGABE, ...e2 }]);
             if (zeichnen || i === schritte - 1) w.zeichne(SCHRITT / (SPIELTEMPO / 100), davor, jetzt, 1, false);
           }

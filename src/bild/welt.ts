@@ -12,7 +12,8 @@ import { druck } from './druck';
 import { EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten } from './licht';
 import { Nachbearbeitung } from './nachbearbeitung';
 import { pinselstruktur } from './pinsel';
-import { GUETE, schaetze, Waechter } from './qualitaet';
+import { machLeichter } from './leichter';
+import { GUETE, merkeStufe, schaetze, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
 import { FigurBild, type FigurName } from './figur';
 import { Spezialbild } from './spezial';
@@ -41,6 +42,7 @@ export class Welt {
   private teilchen!: Teilchensystem;
   private zeit = 0;
   private schattenAlt = true;
+  private schattenArt = '';
   private ruck = 0;
   private einflug = 0;
   private gestartet = false;
@@ -54,6 +56,8 @@ export class Welt {
   /** Nahaufnahme beim entscheidenden Treffer: Restzeit und Ort. */
   private nahZeit = 0;
   private readonly nahOrt = new Vector3();
+  /** Am Handy: Bereich, den die Tasten nicht verdecken (Anteile der Breite). */
+  frei: { von: number; bis: number; oben: number } | null = null;
   /** Für Prüfbilder: feste Kamera. */
   fest: { auge: Vector3; ziel: Vector3 } | null = null;
 
@@ -70,6 +74,7 @@ export class Welt {
       const i = STUFEN.indexOf(this.stufe);
       if (einstellungen.qualitaet !== 'auto' || i <= 0) return false;
       this.stufe = STUFEN[i - 1]!;
+      merkeStufe(this.stufe);
       return true;
     }, () => this.passeAn());
     this.kamera.layers.enable(EBENE_WELT);
@@ -92,6 +97,7 @@ export class Welt {
       mit(lader.loadAsync(`${pfad}modelle/dinge.glb`), 0.02),
     ]);
     const g = GUETE[this.stufe];
+    await machLeichter([{ wurzel: arena.scene, fehler: 0.0005 }, { wurzel: tilda.scene, fehler: 0.004 }, { wurzel: onno.scene, fehler: 0.004 }], g.dreiecke);
     gemeinsam.uPinsel.value = pinselstruktur();
     this.himmel = new Himmel(wolken);
     this.szene.add(this.himmel.netz);
@@ -138,13 +144,16 @@ export class Welt {
 
   /** Größe, Auflösung und Stufe übernehmen. */
   passeAn(): void {
-    const g = GUETE[this.stufe];
+    const g = GUETE[this.stufe], schattenArt = `${g.schattenFest} ${g.schattenNah}`;
     const dpr = Math.min(window.devicePixelRatio || 1, g.aufloesung) * this.waechter.faktor;
     const b = Math.max(2, Math.round(this.flaeche.clientWidth * dpr));
     const h = Math.max(2, Math.round(this.flaeche.clientHeight * dpr));
     this.r.setSize(b, h, false);
     this.nach.groesse(b, h, g);
     this.kamera.aspect = b / h;
+    // Ändert sich nur die Auflösung, bleiben die Schatten. Neu rechnen würde mitten im Kampf stocken.
+    if (schattenArt === this.schattenArt) return;
+    this.schattenArt = schattenArt;
     this.schatten?.weg();
     this.schatten = new Schatten(g.schattenFest, g.schattenNah);
     this.schattenAlt = true;
@@ -303,10 +312,22 @@ export class Welt {
     }
     if (x0 > x1) return;
     let abstand = Math.max((y1 - y0) / 2 + 2.7, ((x1 - x0) / 2 + 2.9) / k.aspect) / tan;
+    const frei = sieger ? null : this.frei;
+    if (frei) abstand = Math.max(abstand, (x1 - x0 + 1.5) / (2 * k.aspect * tan * (frei.bis - frei.von)));
     abstand = sieger ? 8.2 : MathUtils.clamp(abstand, 11.6, 36);
     let x = (x0 + x1) / 2, y = (y0 + y1) / 2 + (sieger ? 0.25 : 0.35) - (sieger ? 0 : abstand * 0.022);
     if (sieger) x -= 1.5;     // Platz für die Schrift
     if (!sieger) { x *= 0.93; y = Math.max(y, 0.9 - abstand * 0.02); }
+    if (frei) {
+      // Die Kamera schwenkt gerade so weit, dass beide neben den Tasten stehen
+      const breit = 2 * abstand * tan * k.aspect;
+      x = Math.max(x, x1 + 0.75 - (frei.bis - 0.5) * breit);
+      x = Math.min(x, x0 - 0.75 + (0.5 - frei.von) * breit);
+      // Steht jemand außen auf der Tastenseite, rutscht das Bild hoch, bis die Füße über den Tasten sind
+      const rechts = frei.von < 1 - frei.bis, aussen = 0.5 + (rechts ? x1 - x : x - x0) / breit;
+      const fuss = y0 - 0.95 - (0.5 - frei.oben) * 2 * abstand * tan;
+      y -= Math.max(0, y - fuss) * MathUtils.smoothstep(aussen, 0.52, 0.68);
+    }
     let flink = abstand > this.abstand ? 5.5 : 2.2;
     if (this.nahZeit > 0) {
       this.nahZeit -= dt;

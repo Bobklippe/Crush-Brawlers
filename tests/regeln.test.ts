@@ -84,7 +84,7 @@ describe('Gleiche Eingaben, gleiches Ergebnis', () => {
     const z = neuesSpiel(DACHGARTEN, 2026);
     // Alle Schritte zählen: Der Endstand allein ist nach dem letzten verlorenen Leben immer gleich
     const alle = spiele(z, wildeEingaben(2026, 6000)).reduce((h, p) => (Math.imul(h, 31) + p) | 0, 0);
-    expect(alle).toMatchInlineSnapshot(`-1706943734`);
+    expect(alle).toMatchInlineSnapshot(`-161509204`);
   });
 });
 
@@ -161,6 +161,20 @@ describe('Bewegung', () => {
     expect(halte(z, { y: -100 }, 1).map((e) => e.art)).toContain('durchfall');
     halte(z, {}, 60);
     expect([k.boden, k.y]).toEqual([0, 0]);
+  });
+
+  it('lässt dem Daumen am Touchscreen mehr Zeit, um durch die Plattform zu fallen', () => {
+    const kippt = (tasten: number) => {
+      const z = neuesSpiel(DACHGARTEN, 1);
+      const k = z.kaempfer[0]!;
+      k.x = -4800;
+      halte(z, { tasten: Taste.Springen }, 25);
+      halte(z, { tasten }, 40);
+      expect(k.boden).toBe(1);
+      halte(z, { tasten, y: -40 }, 6);     // langsam nach unten geneigt, noch nicht unten
+      return halte(z, { tasten, y: -100 }, 1).some((e) => e.art === 'durchfall');
+    };
+    expect([kippt(0), kippt(Taste.Touch)]).toEqual([false, true]);
   });
 
   it('fällt nicht durch die Hauptfläche', () => {
