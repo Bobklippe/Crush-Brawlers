@@ -4,8 +4,8 @@ const adresse = process.argv[2] ?? 'http://localhost:5173/';
 const figur = process.argv[3] ?? 'tilda';
 /** Je Figur: Name, Ansatz, Spitze, so tief hängt es im Stehen, so hoch steht es im Fallen. */
 const TEILE = {
-  tilda: [['zopf', 'zopf1', 'zopf5', -40, 35], ['schal', 'schal_a1', 'schal_a4', -60, 35], ['pony', 'pony_l1', 'pony_l2', -20, null]],
-  onno: [['bart', 'bart1', 'bart3', -45, -20], ['mantel_vorn', 'mantel_vr1', 'mantel_vr3', -55, -35], ['mantel_hinten', 'mantel_hr1', 'mantel_hr3', -55, -35], ['kette', 'kette1', 'kette6', -60, null]],
+  tilda: [['zopf', 'zopf1', 'zopf5', -40, 25], ['schal', 'schal_a1', 'schal_a4', -60, 35], ['pony', 'pony_l1', 'pony_l2', -20, null]],
+  onno: [['bart', 'bart1', 'bart3', -45, -20], ['mantel_vorn', 'mantel_vr1', 'mantel_vr4', -55, -65], ['mantel_seite', 'mantel_sr1', 'mantel_sr4', -55, 0], ['mantel_hinten', 'mantel_hr1', 'mantel_hr4', -55, 0], ['kette', 'kette1', 'kette6', -60, null]],
 }[figur];
 const br = await starteBrowser(true);
 const s = await (await br.newContext({ viewport: { width: 640, height: 640 } })).newPage();
@@ -30,13 +30,23 @@ const pruefe = (ok, was) => console.log(ok ? 'ok    ' : 'FEHLER', was);
 await lauf(260); const steht = await bild('1_stehen');
 await lauf(40, { x: 100 }); await bild('2_rennen', { x: 100 });
 await lauf(5, { x: -100 }); await bild('3_wenden', { x: -100 }); await lauf(5, { x: -100 }); await bild('4_wende2', { x: -100 });
-await lauf(60); await lauf(12, { tasten: 1 }); await bild('5_steigen', { tasten: 1 });
+await lauf(60); await lauf(12, { tasten: 1 }); const steigt = await bild('5_steigen', { tasten: 1 });
 await lauf(4); await lauf(20, { tasten: 1 }); let fall;
 for (let i = 0; i < 60; i++) { const k = await lauf(1); if (k.vy < -190) break; }
 fall = await bild('6_fallen'); await lauf(1, { y: -100 }); await lauf(3, { y: -100 }); await bild('7_schnellfall', { y: -100 });
 await lauf(12); await bild('8_landen'); await lauf(150); const ruhe = await bild('9_ruhe');
+// Knall links und rechts: Alles muss vom Knall wegfliegen (die Beine halten den vorderen Mantel in einer Richtung auf)
+const spitze = () => s.evaluate((teile) => { const g = window.pruefung.welt.tilda.gruppe; return Object.fromEntries(teile.map(([n, , b]) => { const k = g.getObjectByName(b); return [n, k.localToWorld(k.position.clone().set(0, 0, 0)).x]; })); }, TEILE);
+const knall = {};
+for (const [seite, was] of [[-1, 'links'], [1, 'rechts']]) {
+  await lauf(150); const vor = await spitze();
+  await s.evaluate((q) => { const w = window.pruefung.welt, m = w.tilda.mitte; w.druckwelle(m.x + q * 1.1, m.y, 0.035); }, seite);
+  await lauf(5); await bild(`k_${was}`); const nach = await spitze(); knall[was] = Object.fromEntries(TEILE.map(([n]) => [n, nach[n] - vor[n]]));
+}
+for (const [n] of TEILE) pruefe(knall.links[n] - knall.rechts[n] > 0.1, `${n} fliegt vom Knall weg (${knall.links[n].toFixed(2)}, ${knall.rechts[n].toFixed(2)})`);
 for (const [n, , , tief, hoch] of TEILE) {
   pruefe(steht[n] < tief, `${n} hängt im Stehen`);
+  if (n !== 'kette') pruefe(steigt[n] < 5, `${n} zieht beim Hochspringen nach unten`);
   if (hoch !== null) pruefe(fall[n] > hoch, `${n} hebt sich beim Fallen`);
   pruefe(ruhe[n] < tief, `${n} hängt nach der Landung wieder`);
 }

@@ -69,7 +69,7 @@ def nase(x, z, v):
 
 def haut(d, v):
     p = KOPF + schaedel(d, v)
-    if d.y < 0: p.y -= nase(p.x, p.z, v) * glatt(0, -.4, d.y)
+    if d.y < 0: p.y -= v.get("nasenform", nase)(p.x, p.z, v) * glatt(0, -.4, d.y)
     return p
 
 
@@ -86,6 +86,7 @@ def vorn(x, z, v, ab=0.0):
 def gesicht(F, v):
     seg = 28 if GROB else 48
     winkel = [0, 16, 32, 47, 59, 69, 78, 86, 93, 97.5, 101, 104, 107, 110, 114, 119, 124, 130, 138, 150, 166] if GROB else [8.75 * i for i in range(8)] + [70 + 4.2 * i for i in range(6)] + [95 + 1.42 * i for i in range(12)] + [112 + 2.9 * i for i in range(8)] + [135 + 7.4 * i for i in range(7)]
+    if v.get("fein") and not GROB: winkel = [8.75 * i for i in range(8)] + [66 + 4 * i for i in range(5)] + [85 + 1.45 * i for i in range(29)] + [129 + 5.6 * i for i in range(10)]
     rund = [-math.pi / 2 + math.copysign(math.pi * abs(s) ** 1.6, s) for s in (-1 + 2 * j / seg for j in range(seg))]
     R, C = [], []
     for w in winkel:
@@ -95,7 +96,7 @@ def gesicht(F, v):
             d = Vector((math.sin(a) * math.cos(b), math.sin(a) * math.sin(b), math.cos(a)))
             p = haut(d, v); ring.append(p)
             r = .42 * (gauss(d, (.60, -.76, -.22), .20) + gauss(d, (-.60, -.76, -.22), .20))
-            if d.y < 0: r += .26 * math.exp(-(p.x / .017) ** 2 - ((p.z - v["spitze"]) / .013) ** 2)
+            if d.y < 0: r += v.get("nasenrot", .26) * math.exp(-(p.x / .017) ** 2 - ((p.z - v["spitze"]) / .013) ** 2)
             schatten = .30 * (gauss(d, (.38, -.9, .16), .13) + gauss(d, (-.38, -.9, .16), .13)) + .35 * glatt(-.62, -.95, d.z)
             C.append(misch(misch(HAUT, ROUGE, min(r, .5)), HAUT2, min(schatten, .6)))
         R.append(ring)

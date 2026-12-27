@@ -38,7 +38,10 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - Alles Weiche bewegt sich physikalisch mit: Haare, Zöpfe, Tücher, Mäntel, Bänder. Es hängt im Stehen, weht beim
   Laufen, schaukelt beim Drehen und steht beim Fallen nach oben. Dafür in Blender Knochenketten anlegen, in
   `src/bild/weich.ts` unter `WEICH` beschreiben und mit `node werkzeuge/weich.mjs` prüfen. Gilt für jede neue Figur.
+  „Physikalisch korrekt“ heißt immer alles: hängen, wehen, Fliehkraft beim Drehen, von Explosionen weggeblasen werden.
   Schweres an einer Kette (Onnos Laterne) rechnet `src/bild/kette.ts`.
+- Neue Figur: erst die Grundform bauen und spielbar machen. Danach ohne Nachfrage vier Köpfe A bis D (Gesicht, Haare,
+  Bart: richtige Nase, feine Strähnen, keine Knetwürste, ausgearbeitet wie die jetzige Tilda) in die Dia-Show stellen und wählen oder mischen lassen.
 - Export als GLB nach `public/modelle/`, höchstens etwa 15.000 Dreiecke pro Figur.
 - Jedes Modell von vorn, von der Seite und schräg rendern (`pruefbilder/`, nicht im Repository), ehrlich
   beurteilen, mindestens dreimal nachbessern und danach im laufenden Spiel prüfen.

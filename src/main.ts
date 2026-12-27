@@ -245,7 +245,7 @@ async function los(): Promise<void> {
         lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true, e2: Partial<Eingabe> = {}) {
           for (let i = 0; i < schritte; i++) {
             rechne([{ ...KEINE_EINGABE, ...e }, { ...KEINE_EINGABE, ...e2 }]);
-            if (zeichnen || i === schritte - 1) w.zeichne(SCHRITT, davor, jetzt, 1, false);
+            if (zeichnen || i === schritte - 1) w.zeichne(SCHRITT / (SPIELTEMPO / 100), davor, jetzt, 1, false);
           }
           zeigeStand();
           return jetzt.kaempfer[0];

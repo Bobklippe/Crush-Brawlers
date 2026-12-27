@@ -666,7 +666,7 @@ def alle(ar, gelenke):
                 if pb.name in vorher and vorher[pb.name].dot(q) < 0:
                     pb.rotation_quaternion = q = -q
                 vorher[pb.name] = q.copy()
-                if not pb.name.startswith(("zopf", "pony", "locke", "schal", "bart", "mantel", "kette")):       # bewegt das Spiel selbst
+                if not pb.name.startswith(("zopf", "pony", "locke", "schal", "bart", "mantel", "kette", "haar_")):       # bewegt das Spiel selbst
                     pb.keyframe_insert("rotation_quaternion", frame=i)
             for kn in ("huefte", "oberarm.L", "oberarm.R", "hammer"): ar.pose.bones[kn].keyframe_insert("location", frame=i)
             ar.pose.bones["hammer"].keyframe_insert("scale", frame=i)

@@ -14,9 +14,9 @@ export interface Guete {
 }
 
 export const GUETE: Record<Stufe, Guete> = {
-  niedrig: { aufloesung: 1.0, kantenglaettung: 2, schatten: 1, schattenFest: 1024, schattenNah: 256, strahlen: false, glanzStufen: 3, teilchen: 90, stadt: 0.55, laub: true },
-  mittel: { aufloesung: 1.5, kantenglaettung: 4, schatten: 1, schattenFest: 2048, schattenNah: 512, strahlen: true, glanzStufen: 4, teilchen: 160, stadt: 0.8, laub: true },
-  hoch: { aufloesung: 2, kantenglaettung: 4, schatten: 2, schattenFest: 2048, schattenNah: 1024, strahlen: true, glanzStufen: 5, teilchen: 260, stadt: 1, laub: true },
+  niedrig: { aufloesung: 1.0, kantenglaettung: 2, schatten: 1, schattenFest: 1024, schattenNah: 512, strahlen: false, glanzStufen: 3, teilchen: 90, stadt: 0.55, laub: true },
+  mittel: { aufloesung: 1.5, kantenglaettung: 4, schatten: 1, schattenFest: 2048, schattenNah: 1024, strahlen: true, glanzStufen: 4, teilchen: 160, stadt: 0.8, laub: true },
+  hoch: { aufloesung: 2, kantenglaettung: 4, schatten: 2, schattenFest: 2048, schattenNah: 2048, strahlen: true, glanzStufen: 5, teilchen: 260, stadt: 1, laub: true },
 };
 
 /** Erste Schätzung nach Gerät. Danach entscheidet die gemessene Bildrate. */

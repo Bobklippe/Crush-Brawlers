@@ -11,7 +11,11 @@ import { gemaelde } from '../bild/material';
 import { Nachbearbeitung } from '../bild/nachbearbeitung';
 import { pinselstruktur } from '../bild/pinsel';
 import { GUETE, schaetze } from '../bild/qualitaet';
+import { druck } from '../bild/druck';
+import { AUSSEHEN } from '../bild/figur';
+import { Kette } from '../bild/kette';
 import { WEICH, Weiches } from '../bild/weich';
+import type { Sammlung } from './sammlung';
 
 export type Wahl = Record<string, string>;
 /** Rechteck in CSS-Pixeln, von oben links gemessen. */
@@ -19,7 +23,7 @@ export interface Feld { x: number; y: number; b: number; h: number; /** So viel 
 export const BEWEGUNGEN = ['stehen', 'rennen', 'sieg'] as const;
 export type Bewegung = (typeof BEWEGUNGEN)[number];
 
-interface Figur { gruppe: Group; weiches: Weiches; mixer: AnimationMixer; akt: Map<string, AnimationAction>; kamera: PerspectiveCamera; netze: Object3D[]; feld: Feld }
+interface Figur { gruppe: Group; weiches: Weiches; kette: Kette | null; mixer: AnimationMixer; akt: Map<string, AnimationAction>; kamera: PerspectiveCamera; netze: Object3D[]; feld: Feld }
 
 const ABSTAND = 40;
 const ABENDLICHT = { uSonnenfarbe: new Color(2.55, 1.16, 0.42), uHimmelslicht: new Color(0.115, 0.19, 0.55), uBodenlicht: new Color(0.2, 0.075, 0.15) };
@@ -37,6 +41,8 @@ export class Buehne {
   private vorlage?: Object3D;
   private clips: AnimationClip[] = [];
   private teile: string[] = [];
+  private s!: Sammlung;
+  private seite = 1;
   private bewegung: Bewegung = 'stehen';
   private sichtbar = 0;
   private zeit = 0;
@@ -57,11 +63,12 @@ export class Buehne {
     this.nach = new Nachbearbeitung(this.r);
   }
 
-  async lade(modell: string, teile: string[]): Promise<void> {
+  async lade(s: Sammlung): Promise<void> {
+    this.s = s;
     const pfad = import.meta.env.BASE_URL;
     const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const [wolken, m] = await Promise.all([ladeWolken(`${pfad}wolken.webp`), lader.loadAsync(pfad + modell)]);
-    this.teile = teile;
+    const [wolken, m] = await Promise.all([ladeWolken(`${pfad}wolken.webp`), lader.loadAsync(pfad + s.modell)]);
+    this.teile = s.teile.map((t) => t.netz);
     const vorlage = m.scene;
     this.clips = m.animations;
     gemeinsam.uPinsel.value = pinselstruktur();
@@ -86,7 +93,9 @@ export class Buehne {
     this.szene.add(gruppe);
     const knochen = new Map<string, Bone>();
     innen.traverse((o) => { if ((o as Bone).isBone) knochen.set(o.name, o as Bone); });
-    const weiches = new Weiches(knochen, WEICH.tilda);
+    const weiches = new Weiches(knochen, WEICH[this.s.figur]);
+    const kt = AUSSEHEN[this.s.figur].kette, k = (n: string) => knochen.get(n)!;
+    const kette = kt ? new Kette(kt.glieder.map(k), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r }))) : null;
     const mixer = new AnimationMixer(innen);
     const akt = new Map(this.clips.map((c) => [c.name, mixer.clipAction(c)]));
     akt.get(this.bewegung)?.play();
@@ -94,7 +103,7 @@ export class Buehne {
     innen.traverse((o) => { if (o instanceof SkinnedMesh) netze.push(o); });
     const kamera = new PerspectiveCamera(16, 1, 0.5, 200);
     kamera.viewport = new Vector4();
-    const f = { gruppe, weiches, mixer, akt, kamera, netze, feld: { x: 0, y: 0, b: 1, h: 1 } };
+    const f = { gruppe, weiches, kette, mixer, akt, kamera, netze, feld: { x: 0, y: 0, b: 1, h: 1 } };
     this.alle.push(f);
     return f;
   }
@@ -132,6 +141,12 @@ export class Buehne {
     }
   }
 
+  /** Eine Druckwelle, abwechselnd von links und von rechts. */
+  windstoss(): void {
+    this.seite = -this.seite;
+    for (const f of this.alle.slice(0, this.sichtbar)) druck.stoss(f.gruppe.position.x + this.seite * 1.3, 1.25, 40, 5);
+  }
+
   bewege(b: Bewegung): void {
     if (b === this.bewegung) return;
     for (const f of this.alle) {
@@ -154,6 +169,7 @@ export class Buehne {
     this.naehe += (this.nah - this.naehe) * (1 - Math.exp(-dt * 9));
     const t = this.naehe * this.naehe * (3 - 2 * this.naehe);
     this.himmel.schritt(dt, true);
+    druck.schritt(dt);
     const ziel = new Vector3();
     for (const f of this.alle.slice(0, this.sichtbar)) {
       f.mixer.update(dt);
@@ -162,14 +178,15 @@ export class Buehne {
       // Beim Rennen auf der Stelle kommt der Fahrtwind von vorn
       const fahrt = this.bewegung === 'rennen' ? 7 : 0;
       f.weiches.schritt(dt, this.zeit, this.wind.set(-Math.sin(this.winkel) * fahrt + 0.4, 0, -Math.cos(this.winkel) * fahrt));
-      const k = f.kamera;
-      const hoch = 2.5 + (0.92 - 2.5) * t;      // sichtbare Höhe in Metern
-      const breit = 1.5 + (0.80 - 1.5) * t;
+      f.kette?.schritt(dt, 0, 0, 0.3);
+      const k = f.kamera, gr = this.s.gross;
+      const hoch = 2.5 + (0.92 * gr - 2.5) * t;      // sichtbare Höhe in Metern
+      const breit = 1.5 + (0.80 * gr - 1.5) * t;
       const frei = 1 - (f.feld.unten ?? 0) / f.feld.h;
       const sicht = Math.max(hoch / frei, breit / k.aspect) / this.zoom;
       const weit = sicht / 2 / Math.tan((k.fov * Math.PI) / 360);
       // Hohe schmale Felder: Kopf etwas nach oben rücken
-      ziel.set(f.gruppe.position.x, 1.02 + 0.52 * t - (sicht * (1 - frei)) / 2 - Math.max(0, sicht * frei - hoch) * 0.22 * t, 0);
+      ziel.set(f.gruppe.position.x, 1.02 + (0.52 + this.s.kopf) * t - (sicht * (1 - frei)) / 2 - Math.max(0, sicht * frei - hoch) * 0.22 * t, 0);
       k.position.set(ziel.x, ziel.y + Math.sin(this.neigung) * weit, Math.cos(this.neigung) * weit);
       k.lookAt(ziel);
       k.updateProjectionMatrix();

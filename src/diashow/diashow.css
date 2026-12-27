@@ -79,3 +79,21 @@ textarea::placeholder { color: #b9a9d6; }
   .reihe button { min-width: 34px; padding: 4px 7px; }
   [data-art=alle] .karte p { display: none; }
 }
+
+/* Welche Figur gezeigt wird */
+.figuren { display: flex; gap: 6px; margin-top: 6px; pointer-events: auto; }
+.figuren a { padding: 5px 14px; border-radius: 999px; background: rgb(29 18 51 / 0.72); color: #fff; font: 600 16px 'Barlow Condensed', sans-serif; text-decoration: none; }
+.figuren a[aria-current] { background: #ffc861; color: #1d1233; }
+@media (orientation: portrait) {
+  .figuren { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 14px; }
+  .werkzeug { gap: 6px; }
+  .werkzeug button { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
+}
+@media (max-height: 480px) {
+  .figuren { margin-top: 2px; }
+  .karte:has(.reihen) { gap: 10px; padding-inline: 8px; }
+  .karte .reihen { gap: 9px; }
+  .karte .reihe { gap: 2px; font-size: 16px; }
+  .karte .reihe button { min-width: 31px; padding: 5px 6px; }
+  .karte:has(.reihen) .haupt { padding-inline: 10px; white-space: nowrap; }
+}

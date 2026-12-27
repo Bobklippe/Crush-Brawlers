@@ -1,15 +1,16 @@
 /**
- * Was die Dia-Show zeigt. Für neue Entwürfe (Onno, Arenen …) hier eine Sammlung anlegen.
+ * Was die Dia-Show zeigt. Für neue Entwürfe (Figuren, Arenen …) hier eine Sammlung anlegen und unten eintragen.
  * Im Modell heißen die Netze `<teil>_<buchstabe>`, alles andere ist immer zu sehen.
  */
 export interface Variante { buchstabe: string; name: string; text: string }
 export interface Teil { netz: string; name: string; varianten: Record<string, string> }
-export interface Sammlung { /** Bild, mit dem die Dia-Show beginnt. */ start?: string; titel: string; frage: string; modell: string; varianten: Variante[]; teile: Teil[] }
+export interface Sammlung { figur: 'tilda' | 'onno'; /** So viel höher sitzt der Kopf, so viel größer ist er als bei Tilda. */ kopf: number; gross: number; /** Bild, mit dem die Dia-Show beginnt. */ start?: string; titel: string; frage: string; modell: string; varianten: Variante[]; teile: Teil[] }
 
 /** Buchstabe im Modell für den allerersten Entwurf. */
 export const JETZT = '0';
 
 export const TILDAS_KOPF: Sammlung = {
+  figur: 'tilda', kopf: 0, gross: 1,
   start: 'E',
   titel: 'Tildas Kopf',
   frage: 'Welcher Kopf passt zu Tilda?',
@@ -27,3 +28,25 @@ export const TILDAS_KOPF: Sammlung = {
     { netz: 'Haare', name: 'Haare', varianten: { A: 'Mittelscheitel', B: 'wild', C: 'Flechtzopf', D: 'kinnlang', E: 'Flechtzopf mit Pony von B', [JETZT]: 'erster Entwurf' } },
   ],
 };
+
+export const ONNOS_KOPF: Sammlung = {
+  figur: 'onno', kopf: 0.10, gross: 1.28,
+  titel: 'Onnos Kopf',
+  frage: 'Welcher Kopf passt zu Onno?',
+  modell: 'modelle/koepfe-onno.glb',
+  varianten: [
+    { buchstabe: 'A', name: 'Gutmütig', text: 'Runde Nase, warme blaue Augen, Lachfalten, langer weicher Vollbart, schulterlange Haare' },
+    { buchstabe: 'B', name: 'Sturmerprobt', text: 'Adlernase, schmale Augen, tiefe Falten, wilder Bart und zerzauste Haare' },
+    { buchstabe: 'C', name: 'Kapitän', text: 'Gerade Nase, klarer Blick, gestutzter Bart mit gezwirbeltem Schnauzer, kurze Haare' },
+    { buchstabe: 'D', name: 'Raubein', text: 'Einmal gebrochene Nase, Narbe, geflochtener Bart mit Messingringen, kleiner Zopf im Nacken' },
+    { buchstabe: JETZT, name: 'Grundform', text: 'Der jetzige Kopf zum Vergleich' },
+  ],
+  teile: [
+    { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'gutmütig', B: 'wettergegerbt', C: 'vornehm', D: 'Narbe und krumme Nase', [JETZT]: 'Grundform' } },
+    { netz: 'Bart', name: 'Bart', varianten: { A: 'lang und weich', B: 'wild', C: 'gestutzt, gezwirbelt', D: 'geflochten', [JETZT]: 'Grundform' } },
+    { netz: 'Haare', name: 'Haare', varianten: { A: 'schulterlang', B: 'zerzaust', C: 'kurz', D: 'kleiner Zopf', [JETZT]: 'Grundform' } },
+  ],
+};
+
+/** Die neueste Sammlung steht vorn und ist voreingestellt. Andere über `?figur=tilda`. */
+export const SAMMLUNGEN: readonly Sammlung[] = [ONNOS_KOPF, TILDAS_KOPF];

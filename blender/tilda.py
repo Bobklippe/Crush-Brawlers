@@ -499,7 +499,7 @@ def pruefen(vor=""):
 if __name__ == "__main__":
     leeren()
     Form.messen = 'messen' in sys.argv
-    ob = bauen(kopf="E").netz("Tilda_Netz", kante=66, schatten=.28)
+    ob = bauen(kopf="E").netz("Tilda_Netz", kante=66, schatten=.28, strahlen=96, ruhig=.045)
     ar = skelett(ob)
     if "bewegung" in sys.argv or "export" in sys.argv:
         import tilda_bewegung

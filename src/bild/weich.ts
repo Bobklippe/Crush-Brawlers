@@ -1,10 +1,11 @@
 import { Matrix4, MathUtils, Quaternion, Vector3, type Bone, type Object3D } from 'three';
+import { druck } from './druck';
 
 /**
  * Alles Weiche an einer Figur: Haare, Zöpfe, Tücher, Bänder, Mantelzipfel.
  * Jede Kette aus Knochen hängt mit einem Ende fest und bekommt sonst nur Schwerkraft, Fahrtwind und Trägheit.
- * Dadurch hängt sie im Stehen herunter, weht beim Laufen nach hinten, schlägt beim Drehen aus
- * und steht beim Fallen nach oben, ohne dass man dafür eigene Bewegungen bauen muss.
+ * Dadurch hängt sie im Stehen herunter, weht beim Laufen nach hinten, fliegt beim Drehen nach außen, wird von
+ * Explosionen weggeblasen (druck.ts) und steht beim Fallen nach oben, ohne dass man dafür eigene Bewegungen bauen muss.
  *
  * Schweres an einer Kette (Onnos Laterne) rechnet kette.ts.
  *
@@ -36,9 +37,11 @@ const schal = (s: string, schwer: number): WeichesTeil =>
 const pony = (s: string): WeichesTeil =>
   ({ kette: [`pony_${s}1`, `pony_${s}2`], schwer: 2.5, luft: 3, reibung: 9, feder: [520, 210], knick: 48, flattern: 0.35, dick: 0 });
 
-/** Mantelschoß: schwerer Stoff, der im Stehen fast in seiner Form bleibt. */
+/** Mantelschoß: schweres Öltuch. Hängt glatt, bläht sich beim Fallen wie ein Rock. */
 const schoss = (s: string): WeichesTeil =>
-  ({ kette: [1, 2, 3].map((i) => `mantel_${s}${i}`), schwer: 5, luft: 2.9, reibung: 6, feder: [95, 42, 20], knick: 40, flattern: 0.45, dick: 0.02 });
+  ({ kette: [1, 2, 3, 4].map((i) => `mantel_${s}${i}`), schwer: 8, luft: 3.8, reibung: 2.6, feder: [34, 9, 4, 2], knick: 54, flattern: 0.85, dick: 0.03 });
+const haarkranz = (s: string): WeichesTeil =>
+  ({ kette: [`haar_${s}1`, `haar_${s}2`], schwer: 5, luft: 3.2, reibung: 7, feder: [260, 80], knick: 48, flattern: 0.35, dick: 0 });
 
 export const WEICH = {
   tilda: {
@@ -59,29 +62,34 @@ export const WEICH = {
   onno: {
     teile: [
       { kette: ['bart1', 'bart2', 'bart3'], schwer: 6, luft: 4.6, reibung: 6, feder: [150, 45, 18], knick: 58, flattern: 0.25, dick: 0.05 },
-      schoss('vl'), schoss('vr'), schoss('hl'), schoss('hr'),
+      schoss('vl'), schoss('vr'), schoss('sl'), schoss('sr'), schoss('hl'), schoss('hr'),
+      haarkranz('l'), haarkranz('r'), haarkranz('h'),
     ],
     koerper: [
       { knochen: 'brust', ort: [0, 1.28, 0.02], r: 0.19 },
       { knochen: 'huefte', ort: [0, 0.82, 0], r: 0.17 },
-      { knochen: 'oberschenkelL', ort: [0.135, 0.60, 0], r: 0.12 },
-      { knochen: 'oberschenkelR', ort: [-0.135, 0.60, 0], r: 0.12 },
+      { knochen: 'oberschenkelL', ort: [0.135, 0.66, 0], r: 0.17 },
+      { knochen: 'oberschenkelR', ort: [-0.135, 0.66, 0], r: 0.17 },
+      { knochen: 'unterschenkelL', ort: [0.147, 0.46, 0], r: 0.165 },
+      { knochen: 'unterschenkelR', ort: [-0.147, 0.46, 0], r: 0.165 },
     ],
   },
 } satisfies Record<string, WeicheFigur>;
 
 interface Glied { knochen: Bone; ruhe: Quaternion; laenge: number; p: Vector3; v: Vector3; q: Quaternion }
-interface Kette { teil: WeichesTeil; eltern: Object3D; glieder: Glied[]; ort: Vector3; ortAlt: Vector3; dreh: Quaternion; drehAlt: Quaternion; mass: number; ph: number }
+interface Kette { teil: WeichesTeil; eltern: Object3D; glieder: Glied[]; ort: Vector3; ortAlt: Vector3; dreh: Quaternion; drehAlt: Quaternion; mitte: Vector3; wirbel: Vector3; mass: number; ph: number }
 interface Kugel { knochen: Bone; lokal: Vector3; r: number; ort: Vector3; alt: Vector3 }
 
 const TAKT = 1 / 120;
 const HOCH = new Vector3(0, 1, 0);
+/** Zuschlag auf die Fliehkraft: Die Reibung schluckt sonst zu viel davon. */
+const FLIEH = 0.7;
 
 export class Weiches {
   private readonly ketten: Kette[] = [];
   private readonly kugeln: Kugel[] = [];
   private neu = true;
-  private readonly t = { a: new Vector3(), b: new Vector3(), c: new Vector3(), s: new Vector3(), m: new Matrix4(), q: new Quaternion(), r: new Quaternion(), d: new Quaternion() };
+  private readonly t = { a: new Vector3(), b: new Vector3(), c: new Vector3(), s: new Vector3(), m: new Matrix4(), w: new Vector3(), f: new Vector3(), q: new Quaternion(), r: new Quaternion(), d: new Quaternion() };
 
   /** `knochen` in Ruhehaltung übergeben, also bevor eine Bewegung läuft. */
   constructor(knochen: ReadonlyMap<string, Bone>, figur: WeicheFigur) {
@@ -95,7 +103,7 @@ export class Weiches {
       const glieder = kn.map((b, i): Glied => ({
         knochen: b, ruhe: b.quaternion.clone(), laenge: (kn[i + 1] ?? b).position.length(), p: new Vector3(), v: new Vector3(), q: new Quaternion(),
       }));
-      this.ketten.push({ teil, eltern: kn[0]!.parent!, glieder, ort: new Vector3(), ortAlt: new Vector3(), dreh: new Quaternion(), drehAlt: new Quaternion(), mass: 1, ph: nr * 1.7 });
+      this.ketten.push({ teil, eltern: kn[0]!.parent!, glieder, ort: new Vector3(), ortAlt: new Vector3(), dreh: new Quaternion(), drehAlt: new Quaternion(), mitte: new Vector3(), wirbel: new Vector3(), mass: 1, ph: nr * 1.7 });
     });
     // Modellraum: alles oberhalb des Skeletts zählt nicht mit
     let wurzel: Object3D = k(figur.koerper[0]!.knochen);
@@ -113,9 +121,11 @@ export class Weiches {
   /** Nach einem Ortswechsel neu anfangen, statt quer durchs Bild zu peitschen. */
   loslassen(): void { this.neu = true; }
 
-  /** Nach der Bewegung des Körpers aufrufen, wenn alle Weltmatrizen stimmen. `wind` in m/s. */
-  schritt(dt: number, zeit: number, wind: Vector3): void {
-    const { a, b, c, s, q, r, d } = this.t;
+  /** Nach der Bewegung des Körpers aufrufen, wenn alle Weltmatrizen stimmen. `wind` in m/s.
+   * `sog` (0 oder negativ, m/s²): So stark bremst die Schwerkraft des Spiels die Figur in der Luft. Sie ist viel stärker
+   * als die echte und muss auch am Stoff ziehen, sonst flöge beim Hochspringen alles nach oben. */
+  schritt(dt: number, zeit: number, wind: Vector3, sog = 0): void {
+    const { a, b, c, s, q, r, d, w: luftzug, f: flieh } = this.t;
     for (const g of this.kugeln) {
       g.alt.copy(g.ort);
       g.ort.copy(g.lokal).applyMatrix4(g.knochen.matrixWorld);
@@ -125,6 +135,7 @@ export class Weiches {
       k.drehAlt.copy(k.dreh);
       k.eltern.matrixWorld.decompose(a, k.dreh, s);
       k.mass = s.y;
+      k.mitte.copy(a);
       k.ort.copy(k.glieder[0]!.knochen.position).applyMatrix4(k.eltern.matrixWorld);
       if (k.ort.distanceToSquared(k.ortAlt) > 9) this.neu = true;
     }
@@ -143,6 +154,13 @@ export class Weiches {
       const reib = teil.reibung, takt = h > 0 ? 1 / (h * n) : 0;
       const kx = (k.ort.x - k.ortAlt.x) * takt, ky = (k.ort.y - k.ortAlt.y) * takt, kz = (k.ort.z - k.ortAlt.z) * takt;
       const knick = MathUtils.degToRad(teil.knick);
+      // Drehung des Körpers in rad/s, kurz geglättet
+      d.copy(k.drehAlt).invert().premultiply(k.dreh);
+      if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+      c.set(d.x, d.y, d.z).multiplyScalar(2 * takt).clampLength(0, 15);
+      if (neu) k.wirbel.set(0, 0, 0); else k.wirbel.lerp(c, 1 - Math.exp(-zeitraum * 22));
+      luftzug.copy(wind);
+      druck.wehe(k.ort, luftzug);
       for (let j = 1; j <= (h > 0 ? n : 0); j++) {
         const u = j / n;
         a.lerpVectors(k.ortAlt, k.ort, u);         // Anfang des Glieds
@@ -161,9 +179,12 @@ export class Weiches {
           const fahrt = Math.min(1, 0.12 + g.v.length() * 0.10) * f * 9;
           const luft = teil.luft * (1 + i * 0.12), feder = teil.feder[i] ?? 0;
           c.copy(a).addScaledVector(form, l).sub(g.p).multiplyScalar(feder);
-          c.x += (wind.x - g.v.x) * luft + (kx - g.v.x) * reib + stoss * fahrt * 0.35;
-          c.y += (wind.y - g.v.y) * luft + (ky - g.v.y) * reib - teil.schwer + stoss * fahrt * 0.6;
-          c.z += (wind.z - g.v.z) * luft + (kz - g.v.z) * reib + Math.cos(w * 5.7 + k.ph - i) * fahrt * 0.6;
+          // Fliehkraft: von der Drehachse weg nach außen
+          flieh.copy(g.p).sub(k.mitte);
+          c.addScaledVector(flieh, FLIEH * k.wirbel.lengthSq()).addScaledVector(k.wirbel, -FLIEH * k.wirbel.dot(flieh));
+          c.x += (luftzug.x - g.v.x) * luft + (kx - g.v.x) * reib + stoss * fahrt * 0.35;
+          c.y += (luftzug.y - g.v.y) * luft + (ky - g.v.y) * reib - teil.schwer + sog + stoss * fahrt * 0.6;
+          c.z += (luftzug.z - g.v.z) * luft + (kz - g.v.z) * reib + Math.cos(w * 5.7 + k.ph - i) * fahrt * 0.6;
           s.copy(g.p);
           g.v.addScaledVector(c, h);
           g.p.addScaledVector(g.v, h);

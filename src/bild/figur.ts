@@ -5,7 +5,7 @@ import {
 import { DACHGARTEN } from '../regeln/arena';
 import { Schlag } from '../regeln/angriffe';
 import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer } from '../regeln/spiel';
-import { FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, type FigurWerte } from '../regeln/werte';
+import { SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, type FigurWerte } from '../regeln/werte';
 import { einstellungen } from '../einstellungen';
 import { Form, type Teilchensystem } from './effekte';
 import { Kette } from './kette';
@@ -143,7 +143,7 @@ export class FigurBild {
     this.gruppe.add(this.blase.netz);
     this.bogen.netz.matrixAutoUpdate = false;
     this.mixer = new AnimationMixer(figur);
-    const fest = /^(zopf|pony|locke|schal_|bart|mantel|kette)/;
+    const fest = /^(zopf|pony|locke|schal_|bart|mantel|kette|haar_)/;
     for (const n of NAMEN) {
       const clip = clips.find((c) => c.name === n)?.clone();
       if (!clip) throw new Error(`Bewegung fehlt: ${n}`);
@@ -436,7 +436,10 @@ export class FigurBild {
     // Kurz vor dem Treffer strafft sich die Kette, danach schwingt sie frei aus
     const spannt = waffe === 'hammer' || (neu.lage === Lage.Angriff && neu.angriff === Schlag.SpezialStand);
     this.straff = spannt && werte && neu.laedt === 0 && z >= werte.anlauf - 4 && z <= werte.anlauf + werte.aktiv + 1 ? 1 : Math.max(0, this.straff - dt * 9);
-    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenHoehe, gemeinsam.uWind.value);
+    // Tempoänderung im freien Flug, in m/s²: zieht beim Steigen auch an allem Weichen. Beim Fallen lässt der Zug nach, dann bläst der Fahrtwind es hoch
+    const takt = SCHRITTE_PRO_SEKUNDE * (SPIELTEMPO / 100);
+    const sog = neu.boden < 0 && neu.starre === 0 ? MathUtils.clamp((neu.vy - alt.vy) * 0.001 * takt * takt, -60, 0) * MathUtils.smoothstep(vy, -2, 3) : 0;
+    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenHoehe, gemeinsam.uWind.value, sog);
     if (schwingt) {
       const { aussen, innen } = this.waffe[waffe];
       const akt = this.akt[s[0]], ziel = akt.time;
@@ -460,7 +463,7 @@ export class FigurBild {
       pendle(altern);
     }
     // Leichte Brise von links, der Fahrtwind kommt von selbst dazu
-    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)), 0, 0));
+    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)), 0, 0), sog);
 
     // Die Laterne wirft immer einen warmen Schein, beim Aufladen einen großen
     if (this.lampe && dt > 0) {

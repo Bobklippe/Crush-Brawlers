@@ -8,6 +8,7 @@ import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
 import { rauch, Teilchensystem, treibgut } from './effekte';
 import { Himmel, ladeWolken } from './himmel';
+import { druck } from './druck';
 import { EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten } from './licht';
 import { Nachbearbeitung } from './nachbearbeitung';
 import { pinselstruktur } from './pinsel';
@@ -192,6 +193,7 @@ export class Welt {
   private readonly t = new Vector3();
 
   private druckwelle(x: number, y: number, kraft: number): void {
+    druck.stoss(x, y, 16 + kraft * 750, 2.6 + kraft * 70);     // Haare, Stoff und Ketten fliegen immer mit
     if (einstellungen.ruhig) return;
     this.wellenOrt.set(x, y, 0);
     this.wellenAlter = 0;
@@ -218,6 +220,7 @@ export class Welt {
         // Der Treffer mit vollem Balken: Die Welt wird kurz dunkel, noch bevor die Figur hinausfliegt
         if (e.raus) this.dunkel = einstellungen.ruhig ? 0.25 : 0.8;
         if (kraft > 0.36) this.druckwelle(x, y, 0.012 + kraft * 0.03);
+        else druck.stoss(x, y, 7 + kraft * 26, 1.9);
         if (kraft > 0.5) this.arena.aufscheuchen(x, y);
       }
       if (e.art === 'block') {
@@ -260,6 +263,7 @@ export class Welt {
     gemeinsam.uWind.value = 0.34 + 0.13 * Math.sin(this.zeit * 0.43) + 0.07 * Math.sin(this.zeit * 1.1);
     this.himmel.schritt(t, einstellungen.ruhig);
     this.arena.schritt(t, this.zeit);
+    druck.schritt(t);
     neu.kaempfer.forEach((kn, i) => {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });
@@ -282,8 +286,7 @@ export class Welt {
     const da = this.figuren.filter((f, i) => i < this.aktiv && f.gruppe.visible);
     const [f1, f2] = da;
     if (f1 && f2) {
-      const weit = f1.mitte.distanceTo(f2.mitte) / 2 + 1.7;
-      this.schatten.figur(this.r, this.szene, this.t.copy(f1.mitte).lerp(f2.mitte, 0.5), Math.min(weit, 9));
+      this.schatten.figur(this.r, this.szene, this.t.copy(f1.mitte).lerp(f2.mitte, 0.5), f1.mitte);
     } else if (f1) this.schatten.figur(this.r, this.szene, f1.mitte);
     this.nach.zeichne(this.szene, this.kamera, this.zeit, this.dunkel);
   }

@@ -29,6 +29,9 @@ export const gemeinsam = {
   uSchattenPixel: { value: new Vector2(1 / 2048, 1 / 512) },
 };
 
+/** Die Achsen der Schattenkamera. */
+const QUER = new Vector3(0, 1, 0).cross(SONNE).normalize(), AUF = SONNE.clone().cross(QUER);
+
 export const EBENE_WELT = 0;
 export const EBENE_FIGUR = 1;
 export const EBENE_WEICH = 2;
@@ -54,6 +57,7 @@ export class Schatten {
   private readonly nah: WebGLRenderTarget;
   private readonly kFest = new OrthographicCamera(-13, 13, 10, -10, 1, 60);
   private readonly kNah = new OrthographicCamera(-1.7, 1.7, 1.7, -1.7, 1, 60);
+  private readonly hilf = new Vector3();
   private readonly material = new MeshBasicMaterial({ colorWrite: false, side: DoubleSide });
 
   constructor(gross: number, klein: number) {
@@ -84,11 +88,15 @@ export class Schatten {
     this.zeichne(r, szene, this.kFest, this.fest, gemeinsam.uSchattenFestM.value, new Vector3(0, 0.5, 0));
   }
 
-  /** `weite`: halber Ausschnitt in Metern, so groß, dass alle Figuren hineinpassen. */
-  figur(r: WebGLRenderer, szene: Scene, mitte: Vector3, weite = 1.7): void {
-    const k = this.kNah;
-    k.left = k.bottom = -weite;
-    k.right = k.top = weite;
+  /**
+   * `eine`: eine der beiden Figuren neben der Mitte. Der Ausschnitt wird aus Sicht der Sonne so knapp wie möglich
+   * gewählt, sonst werden die Schatten grob und zackig, sobald die Kämpfer weit auseinanderstehen.
+   */
+  figur(r: WebGLRenderer, szene: Scene, mitte: Vector3, eine = mitte): void {
+    const k = this.kNah, d = this.hilf.copy(eine).sub(mitte);
+    const quer = Math.min(9, Math.abs(d.dot(QUER)) + 1.7), auf = Math.min(9, Math.abs(d.dot(AUF)) + 1.7);
+    k.left = -quer; k.right = quer;
+    k.bottom = -auf; k.top = auf;
     k.updateProjectionMatrix();
     this.zeichne(r, szene, this.kNah, this.nah, gemeinsam.uSchattenNahM.value, mitte);
   }

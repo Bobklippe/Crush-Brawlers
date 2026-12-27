@@ -1,4 +1,5 @@
 import { Quaternion, Vector3, type Bone } from 'three';
+import { druck } from './druck';
 
 /**
  * Eisenkette mit einem schweren Gewicht am Ende, zum Beispiel Onnos Laterne.
@@ -22,7 +23,7 @@ export class Kette {
   private readonly richtung = new Vector3();
   private readonly richtungAlt = new Vector3();
   private neu = true;
-  private readonly t = { a: new Vector3(), b: new Vector3(), s: new Vector3(), q: new Quaternion(), r: new Quaternion(), d: new Quaternion() };
+  private readonly t = { a: new Vector3(), b: new Vector3(), s: new Vector3(), w: new Vector3(), q: new Quaternion(), r: new Quaternion(), d: new Quaternion() };
 
   /** `glieder` von der Hand nach außen, das letzte trägt das Gewicht und ist `ende` Meter lang. `dick` ist der Radius des Gewichts. */
   constructor(private readonly glieder: readonly Bone[], ende: number, private readonly dick: number, private readonly hindernisse: readonly Hindernis[]) {
@@ -35,7 +36,7 @@ export class Kette {
   loslassen(): void { this.neu = true; }
 
   /** `straff` 0 bis 1 spannt die Kette in Richtung des Griffs, damit sie im Treffer dort ist, wo die Regeln ihn zählen. */
-  schritt(dt: number, straff: number, boden: number, wind: number): void {
+  schritt(dt: number, straff: number, boden: number, wind: number, sog = 0): void {
     const { a, b, s, q } = this.t, erstes = this.glieder[0]!, halter = erstes.parent!;
     this.davor.copy(this.hier);
     this.richtungAlt.copy(this.richtung);
@@ -57,6 +58,10 @@ export class Kette {
       this.neu = false;
     }
     const zeitraum = Math.min(dt, 1 / 15), teile = Math.ceil(zeitraum / TAKT - 0.01), h = teile > 0 ? zeitraum / teile : 0;
+    // Explosionen schieben die schwere Laterne an, aber weniger als Stoff und Haare
+    const zug = this.t.w.set(wind * 0.5, 0, 0);
+    druck.wehe(this.p[n - 1]!, zug);
+    zug.x *= 1.6; zug.y *= 1.6; zug.z *= 1.6;
     for (let j = 1; j <= teile; j++) {
       const u = j / teile, bremse = Math.exp(-LUFT * h);
       for (let i = 1; i < n; i++) {
@@ -66,16 +71,16 @@ export class Kette {
         a.clampLength(0, 45 * h);
         o.copy(p);
         p.add(a);
-        p.y -= SCHWER * h * h;
-        p.x += wind * 0.5 * h * h;
+        p.addScaledVector(zug, h * h);
+        p.y -= (SCHWER - sog) * h * h;
       }
       this.p[0]!.lerpVectors(this.davor, this.hier, u);
       if (straff > 0) {
         // Zug nach außen: sanft genug zum Ausschwingen, stark genug für den Treffer
-        const zug = 1 - Math.exp(-h * 70 * straff);
+        const spannt = 1 - Math.exp(-h * 70 * straff);
         b.lerpVectors(this.richtungAlt, this.richtung, u).normalize();
         a.copy(this.p[0]!);
-        for (let i = 1; i < n; i++) this.p[i]!.lerp(a.addScaledVector(b, this.laenge[i - 1]! * mass), zug);
+        for (let i = 1; i < n; i++) this.p[i]!.lerp(a.addScaledVector(b, this.laenge[i - 1]! * mass), spannt);
       }
       for (let r = 0; r < RUNDEN; r++) {
         for (let i = 1; i < n; i++) {

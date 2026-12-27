@@ -3,7 +3,10 @@ import '@fontsource/barlow-condensed/latin-600.css';
 import './diashow.css';
 import { haltAktuell } from '../aktuell';
 import { Buehne, BEWEGUNGEN, type Bewegung, type Feld, type Wahl } from './buehne';
-import { JETZT, TILDAS_KOPF as S } from './sammlung';
+import { JETZT, SAMMLUNGEN } from './sammlung';
+
+const gewuenscht = new URLSearchParams(location.search).get('figur');
+const S = SAMMLUNGEN.find((s) => s.figur === gewuenscht) ?? SAMMLUNGEN[0]!;
 
 type Seite = 'alle' | 'mischen' | (string & {});
 const MERK = `diashow:${S.titel}`;
@@ -15,9 +18,10 @@ const seiten: Seite[] = ['alle', ...S.varianten.map((v) => v.buchstabe), 'mische
 
 schau.insertAdjacentHTML('beforeend', `
   <div class="felder"></div>
-  <header><h1>${S.titel}</h1><p>${S.frage}</p></header>
+  <header><h1>${S.titel}</h1><p>${S.frage}</p>
+    <div class="figuren">${SAMMLUNGEN.map((s) => `<a href="?figur=${s.figur}"${s === S ? ' aria-current="page"' : ''}>${s.figur === 'onno' ? 'Onno' : 'Tilda'}</a>`).join('')}</div></header>
   <div class="werkzeug">
-    <button data-tu="nah"></button><button data-tu="bewegung"></button><button data-tu="licht"></button>
+    <button data-tu="nah"></button><button data-tu="bewegung"></button><button data-tu="licht"></button><button data-tu="wind">Windstoß</button>
   </div>
   <button class="pfeil links" data-tu="zurueck" aria-label="Vorheriges Bild">‹</button>
   <button class="pfeil rechts" data-tu="weiter" aria-label="Nächstes Bild">›</button>
@@ -29,7 +33,7 @@ schau.insertAdjacentHTML('beforeend', `
     <h2>Deine Antwort</h2>
     <p class="satz"></p>
     <label for="wunsch">Möglichkeit X: eigene Wünsche</label>
-    <textarea id="wunsch" rows="4" placeholder="Zum Beispiel: Augen etwas größer, Haare dunkler"></textarea>
+    <textarea id="wunsch" rows="4" placeholder="Zum Beispiel: ${S.figur === 'onno' ? 'Nase etwas größer, Bart dunkler' : 'Augen etwas größer, Haare dunkler'}"></textarea>
     <p class="hinweis">Kopieren und im Chat bei Claude einfügen.</p>
     <div class="knoepfe"><button data-tu="kopieren" class="haupt">Antwort kopieren</button><button data-tu="zu">Weiter ansehen</button></div>
   </dialog>
@@ -56,7 +60,7 @@ haltAktuell(() => !dialog.open);
 function satz(): string {
   const [erster] = S.teile;
   const b = mix[erster!.netz]!;
-  if (S.teile.every((t) => mix[t.netz] === b)) return b === JETZT ? 'erster Entwurf' : `${b} (${S.varianten.find((v) => v.buchstabe === b)!.name})`;
+  if (S.teile.every((t) => mix[t.netz] === b)) return b === JETZT ? (S.varianten.find((v) => v.buchstabe === JETZT)!.name) : `${b} (${S.varianten.find((v) => v.buchstabe === b)!.name})`;
   return S.teile.map((t) => `${t.name} ${kurz(mix[t.netz]!)}`).join(', ');
 }
 const antwort = () => `${S.titel}: ${satz()}${wunsch.value.trim() ? `\nMöglichkeit X: ${wunsch.value.trim()}` : ''}`;
@@ -129,6 +133,7 @@ const TUN: Record<string, (k: HTMLElement) => void> = {
   nah: () => { nah = !nah; buehne.nah = nah ? 1 : 0; male(); },
   bewegung: () => { bewegung = BEWEGUNGEN[(BEWEGUNGEN.indexOf(bewegung) + 1) % BEWEGUNGEN.length]!; buehne.bewege(bewegung); male(); },
   licht: () => { tag = !tag; buehne.licht(tag); male(); },
+  wind: () => buehne.windstoss(),
   zurueck: () => blaettere(-1), weiter: () => blaettere(1),
   nehmen: () => { mix = gleich(seite); fertig(); },
   fertig, kopieren: (k) => void kopiere(k), zu: () => dialog.close(),
@@ -182,7 +187,7 @@ wunsch.addEventListener('input', merke);
 addEventListener('resize', verteile);
 
 const pruefen = new URLSearchParams(location.search).has('pruefen');
-buehne.lade(S.modell, S.teile.map((t) => t.netz)).then(() => {
+buehne.lade(S).then(() => {
   schau.classList.add('bereit');
   male();
   void document.fonts.ready.then(verteile);

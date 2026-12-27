@@ -70,10 +70,13 @@ float schattenprobe(sampler2DShadow s, mat4 m, vec3 p, float px, float bias) {
   if (q.x < 0.002 || q.x > 0.998 || q.y < 0.002 || q.y > 0.998 || q.z > 1.0) return 1.0;
   q.z -= bias;
   #if SCHATTEN > 1
-    vec2 o = vec2(px) * 1.1;
-    return 0.2 * (texture(s, q) + texture(s, q + vec3(o.x, o.y * .4, 0.)) + texture(s, q + vec3(-o.x * .4, o.y, 0.)) + texture(s, q + vec3(-o.x, -o.y * .4, 0.)) + texture(s, q + vec3(o.x * .4, -o.y, 0.)));
+    // 3 x 3 Proben mit Gewicht zur Mitte: weiche, ruhige Schattenränder
+    vec3 x = vec3(px * 1.35, 0., 0.), y = vec3(0., px * 1.35, 0.);
+    return 0.25 * texture(s, q) + 0.125 * (texture(s, q + x) + texture(s, q - x) + texture(s, q + y) + texture(s, q - y))
+      + 0.0625 * (texture(s, q + x + y) + texture(s, q + x - y) + texture(s, q - x + y) + texture(s, q - x - y));
   #else
-    return texture(s, q);
+    vec3 x = vec3(px * .85, px * .85, 0.), y = vec3(px * .85, -px * .85, 0.);
+    return 0.25 * (texture(s, q + x) + texture(s, q - x) + texture(s, q + y) + texture(s, q - y));
   #endif
 }
 #endif
@@ -97,7 +100,11 @@ void main() {
   float strich = texture2D(uPinsel, puv).r - 0.5;
   float ao = vWerte.x;
   float mat = vWerte.y;
-  vec3 basis = vFarbe * (1.0 + strich * 0.62);
+  #ifdef ART_FIGUR
+    vec3 basis = vFarbe * (1.0 + strich * 0.30);
+  #else
+    vec3 basis = vFarbe * (1.0 + strich * 0.62);
+  #endif
   #ifdef ART_LAUB
     basis *= vec3(0.66, 0.74, 0.70);
   #endif
@@ -110,7 +117,12 @@ void main() {
     float durch = max(0.0, dot(-V, normalize(uSonneHimmel + vec3(0., .3, 0.))));
     ndl = mix(abs(ndl), 0.55, 0.35);
   #endif
-  float licht = smoothstep(-0.12, 0.62, ndl + strich * 0.55);
+  // Auf Figuren bleibt die Grenze zwischen Licht und Schatten glatt, sonst wirkt sie gestrichelt
+  #ifdef ART_FIGUR
+    float licht = smoothstep(-0.16, 0.66, ndl + strich * 0.10);
+  #else
+    float licht = smoothstep(-0.12, 0.62, ndl + strich * 0.55);
+  #endif
   #ifndef ART_STADT
     vec3 sp = vWelt + N * 0.035;
     float sch = schattenprobe(uSchattenFest, uSchattenFestM, sp, uSchattenPixel.x, 0.0012);

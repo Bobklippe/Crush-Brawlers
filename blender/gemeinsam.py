@@ -166,11 +166,11 @@ class Form:
         for fl in [fl for fl in self.f if von <= fl[0] < bis]:
             self.f.append(tuple(reversed([i - von + n for i in fl])))
 
-    def netz(self, name, kante=40, schatten=0.35, strahlen=40, boden=None, glatt=True, ao=None):
+    def netz(self, name, kante=40, schatten=0.35, strahlen=40, boden=None, glatt=True, ao=None, ruhig=0.0):
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.p, [], self.f)
         me.update()
-        ao = np.array(ao) if ao is not None else verschattung(self.p, me, self.f, schatten, strahlen, boden)
+        ao = np.array(ao) if ao is not None else verschattung(self.p, me, self.f, schatten, strahlen, boden, ruhig)
         ca = me.color_attributes.new("Farbe", "FLOAT_COLOR", "POINT")
         ca.data.foreach_set("color", np.array([(*c, 1.0) for c in self.c], dtype=np.float32).ravel())
         me.color_attributes.active_color = ca
@@ -201,7 +201,23 @@ class Form:
         return ob
 
 
-def verschattung(punkte, me, flaechen, weite, strahlen, boden=None):
+def beruhigt(punkte, normalen, ao, r):
+    """Mittelt die Verschattung mit nahen Punkten gleicher Richtung. Sonst zeichnen sich einzelne Dreiecke als Zacken ab."""
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(punkte))
+    for i, p in enumerate(punkte): kd.insert(p, i)
+    kd.balance()
+    aus = np.empty(len(punkte))
+    for i, p in enumerate(punkte):
+        su = ge = 0.0
+        for _, j, d in kd.find_range(p, r):
+            w = max(0.0, normalen[i].dot(normalen[j])) ** 2 * (1 - (d / r) ** 2) + (1e-6 if i == j else 0)
+            su += w * ao[j]; ge += w
+        aus[i] = su / ge
+    return aus
+
+
+def verschattung(punkte, me, flaechen, weite, strahlen, boden=None, ruhig=0.0):
     """Wie frei jeder Punkt liegt, mit Strahlen in die Umgebung gemessen."""
     tree = BVHTree.FromPolygons(punkte, flaechen)
     rnd = np.random.default_rng(7)
@@ -226,7 +242,7 @@ def verschattung(punkte, me, flaechen, weite, strahlen, boden=None):
             if t is not None:
                 summe += c * (1 - t / weite) ** 0.6
         aus[i] = 1 - summe / ges
-    return aus
+    return beruhigt([v.co for v in me.vertices], [v.normal.copy() for v in me.vertices], aus, ruhig) if ruhig else aus
 
 
 _mat = None
