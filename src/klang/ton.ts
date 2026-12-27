@@ -54,7 +54,15 @@ class Ton {
       const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
       const presse = ctx.createDynamicsCompressor();
       presse.threshold.value = -14; presse.ratio.value = 5; presse.attack.value = 0.002; presse.release.value = 0.16;
-      presse.connect(ctx.destination);
+      // Die Presse lässt kurze Spitzen durch. Dahinter rundet eine Kennlinie alles über 0,75 weich ab, sonst knackt es.
+      const halb = ctx.createGain(), rund = ctx.createWaveShaper(), linie = new Float32Array(4097);
+      halb.gain.value = 0.5;
+      for (let i = 0; i < linie.length; i++) {
+        const x = (i / 2048 - 1) * 2, b = Math.abs(x);
+        linie[i] = Math.sign(x) * (b < 0.75 ? b : 0.75 + 0.21 * Math.tanh((b - 0.75) / 0.21));
+      }
+      rund.curve = linie;
+      presse.connect(halb).connect(rund).connect(ctx.destination);
       this.effekte = ctx.createGain();
       this.effekte.connect(presse);
       this.musik = ctx.createGain();
