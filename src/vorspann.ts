@@ -49,7 +49,11 @@ export class Vorspann {
       film.play().then(() => { clearTimeout(uhr); fertig(true); }, (grund: DOMException) => {
         clearTimeout(uhr);
         if (grund.name !== 'NotAllowedError') { fertig(false); return; }
-        const bitte = beschrifte(document.createElement('p'), matchMedia('(pointer: coarse)').matches ? 'tippenStart' : 'tasteStart');
+        // Im Stil des Firmenlogos: japanische Zeile („Start“), Schrift mit Verlauf, Neonlinien darum
+        const bitte = document.createElement('p');
+        bitte.innerHTML = '<svg viewBox="0 0 600 170" aria-hidden="true"><g class="a"><path d="M52 62 66 26H222M548 108 534 144H392M250 144H96L84 128"/><path class="v" d="m150 40 5-9h6l-5 9zm13 0 5-9h6l-5 9zm13 0 5-9h6l-5 9z"/></g>'
+          + '<g class="b"><path d="M378 26H504L516 42M30 74 14 114H44M570 96 586 56H556M262 144h118"/><path class="v" d="m424 139 5-9h6l-5 9zm13 0 5-9h6l-5 9zm13 0 5-9h6l-5 9z"/></g></svg><span lang="ja" aria-hidden="true">スタート</span>';
+        bitte.append(beschrifte(document.createElement('b'), matchMedia('(pointer: coarse)').matches ? 'tippenStart' : 'tasteStart'));
         e.append(bitte);
         const los = (stummErlaubt: boolean): void => {
           film.play().catch((g: DOMException) => {
