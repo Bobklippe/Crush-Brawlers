@@ -4,13 +4,13 @@
  */
 export interface Variante { buchstabe: string; name: string; text: string }
 export interface Teil { netz: string; name: string; varianten: Record<string, string> }
-export interface Sammlung { figur: 'tilda' | 'onno'; /** So viel höher sitzt der Kopf, so viel größer ist er als bei Tilda. */ kopf: number; gross: number; /** Bild, mit dem die Dia-Show beginnt. */ start?: string; /** Im Spiel eingebaute Mischung, steht beim Mischen schon bereit. */ gewaehlt?: Record<string, string>; titel: string; frage: string; modell: string; varianten: Variante[]; teile: Teil[] }
+export interface Sammlung { figur: 'tilda' | 'onno' | 'adnaya'; name: string; /** Vorschlag im Feld für eigene Wünsche. */ beispiel: string; /** Körpermitte und sichtbare Höhe bei ganzer Figur, in Metern. */ mitte?: number; ganz?: number; /** So viel höher sitzt der Kopf, so viel größer ist er als bei Tilda. */ kopf: number; gross: number; /** Bild, mit dem die Dia-Show beginnt. */ start?: string; /** Im Spiel eingebaute Mischung, steht beim Mischen schon bereit. */ gewaehlt?: Record<string, string>; titel: string; frage: string; modell: string; varianten: Variante[]; teile: Teil[] }
 
 /** Buchstabe im Modell für den allerersten Entwurf. */
 export const JETZT = '0';
 
 export const TILDAS_KOPF: Sammlung = {
-  figur: 'tilda', kopf: 0, gross: 1,
+  figur: 'tilda', name: 'Tilda', beispiel: 'Augen etwas größer, Haare dunkler', kopf: 0, gross: 1,
   start: 'E',
   titel: 'Tildas Kopf',
   frage: 'Welcher Kopf passt zu Tilda?',
@@ -30,7 +30,7 @@ export const TILDAS_KOPF: Sammlung = {
 };
 
 export const ONNOS_KOPF: Sammlung = {
-  figur: 'onno', kopf: 0.10, gross: 1.28,
+  figur: 'onno', name: 'Onno', beispiel: 'Nase etwas größer, Bart dunkler', kopf: 0.10, gross: 1.28,
   start: 'mischen',
   gewaehlt: { Gesicht: 'B', Bart: 'D', Haare: 'D' },
   titel: 'Onnos Kopf',
@@ -50,5 +50,23 @@ export const ONNOS_KOPF: Sammlung = {
   ],
 };
 
+export const ADNAYAS_KOPF: Sammlung = {
+  figur: 'adnaya', name: 'Adnaya', beispiel: 'Haare etwas röter, Zöpfchen kleiner', kopf: -0.82, gross: 0.72, mitte: 0.5, ganz: 1.35,
+  titel: 'Adnayas Kopf',
+  frage: 'Welcher Kopf passt zu Adnaya?',
+  modell: 'modelle/koepfe-adnaya.glb',
+  varianten: [
+    { buchstabe: 'A', name: 'Verträumt', text: 'Riesige sanfte Augen, leises Lächeln, weiche große Locken bis über das Kinn' },
+    { buchstabe: 'B', name: 'Frech', text: 'Schiefes Grinsen, viele Sommersprossen, wild explodierte Locken' },
+    { buchstabe: 'C', name: 'Trotzig', text: 'Zusammengezogene Brauen, Schmollmund, zwei Lockenzöpfchen mit goldener Kugel' },
+    { buchstabe: 'D', name: 'Sonnenschein', text: 'Rundes Gesicht, breites Lächeln, dichte kleine Ringellocken mit goldener Mondspange' },
+    { buchstabe: JETZT, name: 'Grundform', text: 'So sieht sie im Moment im Spiel aus' },
+  ],
+  teile: [
+    { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'verträumt', B: 'frech', C: 'trotzig', D: 'strahlend', [JETZT]: 'Grundform' } },
+    { netz: 'Haare', name: 'Haare', varianten: { A: 'weiche Locken', B: 'explodiert', C: 'Lockenzöpfchen', D: 'Ringellocken mit Mondspange', [JETZT]: 'Grundform' } },
+  ],
+};
+
 /** Die neueste Sammlung steht vorn und ist voreingestellt. Andere über `?figur=tilda`. */
-export const SAMMLUNGEN: readonly Sammlung[] = [ONNOS_KOPF, TILDAS_KOPF];
+export const SAMMLUNGEN: readonly Sammlung[] = [ADNAYAS_KOPF, ONNOS_KOPF, TILDAS_KOPF];

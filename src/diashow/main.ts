@@ -19,7 +19,7 @@ const seiten: Seite[] = ['alle', ...S.varianten.map((v) => v.buchstabe), 'mische
 schau.insertAdjacentHTML('beforeend', `
   <div class="felder"></div>
   <header><h1>${S.titel}</h1><p>${S.frage}</p>
-    <div class="figuren">${SAMMLUNGEN.map((s) => `<a href="?figur=${s.figur}"${s === S ? ' aria-current="page"' : ''}>${s.figur === 'onno' ? 'Onno' : 'Tilda'}</a>`).join('')}</div></header>
+    <div class="figuren">${SAMMLUNGEN.map((s) => `<a href="?figur=${s.figur}"${s === S ? ' aria-current="page"' : ''}>${s.name}</a>`).join('')}</div></header>
   <div class="werkzeug">
     <button data-tu="nah"></button><button data-tu="bewegung"></button><button data-tu="licht"></button><button data-tu="wind">Windstoß</button>
   </div>
@@ -33,7 +33,7 @@ schau.insertAdjacentHTML('beforeend', `
     <h2>Deine Antwort</h2>
     <p class="satz"></p>
     <label for="wunsch">Möglichkeit X: eigene Wünsche</label>
-    <textarea id="wunsch" rows="4" placeholder="Zum Beispiel: ${S.figur === 'onno' ? 'Nase etwas größer, Bart dunkler' : 'Augen etwas größer, Haare dunkler'}"></textarea>
+    <textarea id="wunsch" rows="4" placeholder="Zum Beispiel: ${S.beispiel}"></textarea>
     <p class="hinweis">Kopieren und im Chat bei Claude einfügen.</p>
     <div class="knoepfe"><button data-tu="kopieren" class="haupt">Antwort kopieren</button><button data-tu="zu">Weiter ansehen</button></div>
   </dialog>

@@ -21,7 +21,7 @@ async function tasten() {
   await s.keyboard.down('KeyD'); await s.waitForTimeout(500); await s.keyboard.up('KeyD');
   let b = await f(s); pruefe('D läuft nach rechts', b.x > a.x + 2000);
   await s.waitForTimeout(400);
-  await s.keyboard.press('Space', { delay: 150 }); pruefe('Leertaste springt', (await hoechste(s, 500)) > 2500);
+  const sprung = hoechste(s, 1100); await s.keyboard.press('Space', { delay: 150 }); pruefe('Leertaste springt', (await sprung) > 2500);
   await s.waitForTimeout(700);
   await s.keyboard.press('Space', { delay: 120 }); await s.waitForTimeout(180); await s.keyboard.press('Space', { delay: 120 });
   pruefe('Zweimal Leertaste springt doppelt', (await hoechste(s, 600)) > 4600);
@@ -66,8 +66,8 @@ async function handy() {
   let a = await f(s);
   await t('touchStart', [150, 260, 1]); await t('touchMove', [210, 260, 1]); await s.waitForFunction((x) => window.figur().lage === 2 && window.figur().x > x + 1000, a.x, { timeout: 3000 }).catch(() => {});
   let b = await f(s); pruefe('Stick rennt', b.lage === 2 && b.x > a.x + 1000);
-  await t('touchStart', [210, 260, 1], [m.springen[0], m.springen[1], 2]);
-  const h = await hoechste(s, 450); b = await f(s); pruefe('Laufen und Springen zugleich', h > 2300 && b.vx > 80);
+  const beides = hoechste(s, 900); await t('touchStart', [210, 260, 1], [m.springen[0], m.springen[1], 2]);
+  const h = await beides; b = await f(s); pruefe('Laufen und Springen zugleich', h > 2300 && b.vx > 80);
   const gedr = () => s.evaluate(() => [...document.querySelectorAll('.gedrueckt')].map((k) => k.classList[1]).sort().join('+'));
   await t('touchMove', [210, 260, 1], [m.angriff[0], m.angriff[1], 2]); pruefe('Daumen rutscht zu Angriff', (await gedr()) === 'angriff');
   await t('touchMove', [210, 260, 1], [(m.angriff[0] + m.schild[0]) / 2, (m.angriff[1] + m.schild[1]) / 2, 2]); pruefe('Zwischen Schild und Angriff gelten beide', (await gedr()) === 'angriff+schild');
@@ -109,7 +109,7 @@ async function pad() {
   // Fünf Seiten laufen gleichzeitig: Zeit messen statt fest warten, damit ein kurzer Ruckler nicht als Fehler zählt
   const dauer = await s.evaluate((x) => new Promise((r) => { const t = performance.now(), g = () => { const d = performance.now() - t; window.figur().x < x - 1500 || d > 2000 ? r(Math.round(d)) : requestAnimationFrame(g); }; g(); }), a.x);
   pruefe('Linker Stick rennt', dauer < 1500, `${dauer} ms`);
-  await s.evaluate(() => { window.pad.axes[0] = 0; }); await k(3, true); pruefe('Y springt', (await hoechste(s, 500)) > 2500); await k(3, false);
+  await s.evaluate(() => { window.pad.axes[0] = 0; }); const hoehe = hoechste(s, 1000); await k(3, true); pruefe('Y springt', (await hoehe) > 2500); await k(3, false);
   await s.waitForFunction(() => window.figur().boden >= 0 && window.figur().lage === 0, null, { timeout: 6000 }); await k(1, true);
   pruefe('B wirft den Dachziegel', await s.waitForFunction(() => window.runde().geschosse === 1 || window.figur(1).prozent > 0, null, { timeout: 5000 }).then(() => true, () => false));
 }

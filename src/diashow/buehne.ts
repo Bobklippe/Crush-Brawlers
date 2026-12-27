@@ -180,13 +180,13 @@ export class Buehne {
       f.weiches.schritt(dt, this.zeit, this.wind.set(-Math.sin(this.winkel) * fahrt + 0.4, 0, -Math.cos(this.winkel) * fahrt));
       f.kette?.schritt(dt, 0, 0, 0.3);
       const k = f.kamera, gr = this.s.gross;
-      const hoch = 2.5 + (0.92 * gr - 2.5) * t;      // sichtbare Höhe in Metern
-      const breit = 1.5 + (0.80 * gr - 1.5) * t;
+      const ganz = this.s.ganz ?? 2.5, hoch = ganz + (0.92 * gr - ganz) * t;      // sichtbare Höhe in Metern
+      const breit = ganz * 0.6 + (0.80 * gr - ganz * 0.6) * t;
       const frei = 1 - (f.feld.unten ?? 0) / f.feld.h;
       const sicht = Math.max(hoch / frei, breit / k.aspect) / this.zoom;
       const weit = sicht / 2 / Math.tan((k.fov * Math.PI) / 360);
       // Hohe schmale Felder: Kopf etwas nach oben rücken
-      ziel.set(f.gruppe.position.x, 1.02 + (0.52 + this.s.kopf) * t - (sicht * (1 - frei)) / 2 - Math.max(0, sicht * frei - hoch) * 0.22 * t, 0);
+      ziel.set(f.gruppe.position.x, (this.s.mitte ?? 1.02) + (1.54 + this.s.kopf - (this.s.mitte ?? 1.02)) * t - (sicht * (1 - frei)) / 2 - Math.max(0, sicht * frei - hoch) * 0.22 * t, 0);
       k.position.set(ziel.x, ziel.y + Math.sin(this.neigung) * weit, Math.cos(this.neigung) * weit);
       k.lookAt(ziel);
       k.updateProjectionMatrix();

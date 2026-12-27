@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gemeinsam import *
 import tilda as T
 # Goldrotes Haar: koepfe.py liest die Töne von hier
-T.HAAR, T.HAAR2, T.HAAR3 = farbe("#8c2207"), farbe("#cf4a0c"), farbe("#f08a2c")
+T.HAAR, T.HAAR2, T.HAAR3 = farbe("#7d1c06"), farbe("#b93a08"), farbe("#de6c1a")
 import koepfe
 from tilda import bez, glatt
 sys.modules.setdefault("adnaya", sys.modules[__name__])
