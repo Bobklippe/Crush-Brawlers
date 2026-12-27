@@ -3,7 +3,7 @@ import { gemeinsam } from './licht';
 
 const FRAGMENT = /* glsl */ `
 varying vec3 vR;
-uniform sampler2D uWolken, uPinsel; uniform float uZeit, uBlitz, uBlitzArt; uniform vec3 uSonneHimmel, uBlitzOrt;
+uniform sampler2D uWolken, uPinsel; uniform float uZeit, uWeg, uBlitz, uBlitzArt; uniform vec3 uSonneHimmel, uBlitzOrt;
 float h(float n){ return fract(sin(n)*43758.5453); }
 float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h(i),h(i+1.),f); }
 // drei Graubilder untereinander: Sonne, Himmel, Deckkraft
@@ -38,7 +38,7 @@ void main(){
   // Zwei Lagen Wolkentürme, die hintere blasser und langsamer
   for(int i=0;i<2;i++){
     float nah=float(i);
-    vec2 uv=i==0?vec2(az*.78+.37+uZeit*.00045,(el+.035)*1.75):vec2(az*.50+.115+uZeit*.0010,(el+.075)*1.08);
+    vec2 uv=i==0?vec2(az*.78+.37-uWeg*.00028,(el+.035)*1.75):vec2(az*.50+.115-uWeg*.0006,(el+.075)*1.08);
     uv+=(texture2D(uPinsel,uv*vec2(5.,2.5)+uZeit*.0012).rg-.5)*.0045;
     vec3 w=wolke(uv); float A=smoothstep(.02,.98,w.z);
     float hoehe=clamp(uv.y*1.7,0.,1.);
@@ -81,7 +81,7 @@ export class Himmel {
 
   constructor(wolken: Texture) {
     this.u = {
-      uZeit: gemeinsam.uZeit, uPinsel: gemeinsam.uPinsel, uSonneHimmel: gemeinsam.uSonneHimmel,
+      uZeit: gemeinsam.uZeit, uWeg: gemeinsam.uWeg, uPinsel: gemeinsam.uPinsel, uSonneHimmel: gemeinsam.uSonneHimmel,
       uWolken: { value: wolken }, uBlitz: { value: 0 }, uBlitzArt: { value: 0 }, uBlitzOrt: { value: new Vector3(0.4, 0.15, -1).normalize() },
     };
     const m = new ShaderMaterial({
@@ -95,7 +95,7 @@ export class Himmel {
   }
 
   schritt(dt: number, ruhig: boolean): void {
-    this.naechster -= dt;
+    this.naechster -= dt * (1 + 3 * Math.abs(gemeinsam.uBoe.value));
     if (this.naechster <= 0) {
       this.naechster = 3 + Math.random() * 6;
       this.rest = 0.35 + Math.random() * 0.5;

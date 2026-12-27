@@ -304,7 +304,7 @@ function zurLobby(): void {
 
 function starteOnline(s: Start, platz: number): void {
   if (!welt || platz < 0) return;
-  neueRunde('online', s.startwert, s.figuren.length, s.figuren, { leben: s.leben, teams: s.teams });
+  neueRunde('online', s.startwert, s.figuren.length, s.figuren, { leben: s.leben, teams: s.teams, wind: !!s.wind });
   ich = platz;
   jetzt.kombosImmer = s.kombosImmer;
   gleich = new Gleichlauf(platz, s.runde, jetzt, DACHGARTEN, werte);
@@ -321,6 +321,8 @@ function starteOnline(s: Start, platz: number): void {
 
 function rechne(e: readonly Eingabe[]): void {
   jetzt.kombosImmer = einstellungen.kombosImmer ? 1 : 0;
+  // Beim Üben bleibt es windstill, sonst wären die Kombos Glückssache
+  jetzt.windAn = einstellungen.wind && modus !== 'ueben' && jetzt.kaempfer.length > 1 ? 1 : 0;
   davor = kopiere(jetzt);
   const ereignisse = rechneSchritt(jetzt, e, DACHGARTEN, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
@@ -344,6 +346,7 @@ function zeigeStand(): void {
   if (!welt || !laeuft) return;
   if (modus === 'ueben') oberflaeche.kombo(uebung);
   oberflaeche.stand(jetzt.kaempfer);
+  oberflaeche.wind(jetzt.windLage, jetzt.windRichtung);
   const orte = jetzt.kaempfer.map((_, i) => (jetzt.phase === Phase.Vorbei ? null : welt!.ueberKopf(i)));
   orte.forEach((o, i) => oberflaeche.schadensbalken(i, o, jetzt.kaempfer[i]!.prozent, werte[i]!.rauswurfAb));
   // Stehen welche dicht zusammen, rücken die Namensschilder auseinander
@@ -438,7 +441,7 @@ function titelbild(z: Zustand): void {
   Object.assign(z.kaempfer[0]!, { x: 2300, blick: -1 });
 }
 
-function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[] = einstellungen.figuren, regeln: { leben?: number; teams?: readonly number[] } = {}): void {
+function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[] = einstellungen.figuren, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean } = {}): void {
   modus = m;
   // Auf dem Titelbild steht immer Tilda
   werte = anzahl > 1 ? paar.map((f) => FIGUREN[f]) : [FIGUREN.tilda];
@@ -505,7 +508,7 @@ async function los(): Promise<void> {
       laeuft = true;
       oberflaeche.spielt('online', f, 0, { namen: f.map((_, i) => `Spieler ${i + 1}`), clans: f.map((_, i) => (i % 3 ? { kuerzel: ['ABC', '=★→', 'Zx9'][i % 3]!, farbe: i, schrift: i % 6 } : null)), farben: f.map((_, i) => i), leben: 5 });
       w.starte(n, f);
-    }, ton: () => ton.info(), figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
+    }, wetter: (richtung = 1) => { Object.assign(jetzt, { windLage: 1, windRest: 1, windRichtung: richtung }); }, ton: () => ton.info(), figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {

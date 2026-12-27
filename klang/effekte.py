@@ -123,6 +123,29 @@ klang("vorbei", hall(zusammen((a("orchester", "gong_hit_ff\\.", 0, 2.6), 0, 1), 
 klang("klick", zusammen((a("kenney", "Wood_light", 0, 0.08, 1.3), 0, 0.9), (a("stoff", "metalClick", 0, 0.05), 0, 0.25)), 0.28)
 klang("meldung", hall(zusammen((metall(0.5, 988, GLOCKE[:4], 7), 0, 0.7), (metall(0.6, 1319, GLOCKE[:4], 7), 0.11, 0.7)), 0.25, 0.6), 0.42)
 klang("warnung", zusammen(*[(abkling(obertoene(76, 0.11, 5, 1.2), 14), 0.13 * j, 0.8) for j in range(2)]), 0.32)
+
+
+def heulen(d, von, bis, saat):
+    """Wind: Rauschen, dessen Pfeifton langsam wandert, dazu tiefes Brausen."""
+    n, t = int(d * R), np.arange(int(d * R)) / R
+    kraft = np.interp(t, von, bis)
+    schwankt = 0.72 + 0.28 * np.sin(2 * np.pi * (0.43 * t + 0.09 * np.sin(4.1 * t + saat)))
+    laut = np.zeros(n)
+    for i, f in enumerate((340, 520, 790, 1180)):
+        # Schmales Rauschen als langsam zitternder Ton, seine Höhe folgt der Stärke
+        z = band(rauschen(d + 0.1)[:n], 0, 9 + 5 * i)
+        z2 = band(rauschen(d + 0.1)[:n], 0, 9 + 5 * i)
+        ph = 2 * np.pi * np.cumsum(f * (0.72 + 0.42 * kraft * schwankt)) / R
+        laut += (norm(z) * np.sin(ph) + norm(z2) * np.cos(ph)) * (0.55, 0.6, 0.4, 0.25)[i]
+    braus = norm(band(rauschen(d + 0.1)[:n], 180, 1500)) * 0.9 + norm(band(rauschen(d + 0.1)[:n], 1800, 6500)) * 0.35
+    return (norm(laut) * 0.6 + braus * 0.65) * kraft ** 1.5 * schwankt
+
+
+# Sturmböe: erst frischt es auf und der Wetterhahn quietscht, dann heult es vier Sekunden lang
+quietsch = sum(np.sin(2 * np.pi * np.cumsum(f * (1 + 0.10 * np.sin(2 * np.pi * 2.6 * np.arange(int(0.9 * R)) / R))) / R) * g for f, g in ((1240, 1), (2510, 0.5), (3890, 0.3)))
+quietsch = quietsch * np.clip(np.sin(2 * np.pi * 2.6 * np.arange(int(0.9 * R)) / R + 0.6), 0, 1) ** 2
+klang("boewarnung", hall(zusammen((heulen(2.6, (0, 1.6, 2.6), (0.05, 0.6, 0.3), 1), 0, 0.8), (norm(quietsch), 0.1, 0.16), (norm(quietsch), 1.05, 0.10), (a("sammlung", "^Metal-sheet-02", 0, 0.3), 0.05, 0.14)), 0.2, 0.8), 0.5)
+klang("boe", heulen(4.6, (0, 0.5, 3.3, 4.6), (0.1, 1, 0.95, 0), 4), 0.62)
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):

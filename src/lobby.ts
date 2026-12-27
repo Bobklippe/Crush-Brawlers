@@ -277,6 +277,7 @@ export class Lobby {
     gruppe('regelModus', ...(['alle', 'teams'] as const).map((m) => wahl(knopf('', m === 'alle' ? 'modusAlle' : 'modusTeams', `modus ${m}`, () => r.sage({ art: '#regeln', modus: m })), s.modus === m)));
     gruppe('regelLeben', ...[1, 2, 3, 4, 5].map((n) => { const k = wort('button', '', String(n)); k.type = 'button'; k.dataset.merk = `leben ${n}`; k.addEventListener('click', () => r.sage({ art: '#regeln', leben: n })); return wahl(k, s.leben === n); }));
     gruppe('regelKarte', wahl(knopf('', 'karteDachgarten', 'karte', () => r.sage({ art: '#regeln', karte: 'dachgarten' })), true));
+    gruppe('windKurz', ...[1, 0].map((n) => wahl(knopf('', n ? 'mitWind' : 'ohneWind', `wind ${n}`, () => r.sage({ art: '#regeln', wind: n })), s.wind === n)));
 
     const meine = el('div', 'meine');
     for (const f of WAHL) {
@@ -299,7 +300,7 @@ export class Lobby {
       meine.append(t);
     }
 
-    if (s.wertet) meine.append(el('p', 'wertet', 'zaehltMit'));
+    meine.append(el('p', `wertet${s.wertet ? '' : ' nicht'}`, s.wertet ? 'zaehltMit' : 'zaehltNicht'));
 
     const alle = el('div', 'kaempfer'), folge = [...s.leute].sort((a, b) => (s.modus === 'teams' ? a.team - b.team : 0) || a.nr - b.nr);
     folge.forEach((m, i) => {

@@ -5,8 +5,8 @@ import {
 import { EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
 
-const SCHWUNG = /* glsl */ `uniform float uZeit,uWind;
-  vec3 schwung(vec3 p,float tief,float ph){ float a=(sin(uZeit*1.35+ph)*.32+sin(uZeit*2.3+ph*2.)*.12)*(.45+uWind*1.4)+uWind*.25; return p+vec3(a*.35,1.-cos(a),a)*tief; }`;
+const SCHWUNG = /* glsl */ `uniform float uZeit,uWind,uBoe;
+  vec3 schwung(vec3 p,float tief,float ph){ float a=(sin(uZeit*1.35+ph)*.32+sin(uZeit*2.3+ph*2.)*.12)*(.45+abs(uWind)*.9)+abs(uWind)*.25+sin(uZeit*8.+ph*3.+p.x*.7)*.16*abs(uBoe); return p+vec3(a*.35+uBoe*(.75+.25*sin(uZeit*5.+ph)),1.-cos(a)+abs(uBoe)*.35,a)*tief; }`;
 
 function kette(a: Vector3, b: Vector3, durch: number, n: number): Vector3[] {
   return Array.from({ length: n + 1 }, (_, i) => {
@@ -20,7 +20,8 @@ function kette(a: Vector3, b: Vector3, durch: number, n: number): Vector3[] {
 export interface ArenaBild {
   gruppe: Group;
   hahn: Object3D | null;
-  schritt(dt: number, zeit: number): void;
+  /** `lage` und `richtung` der Böe, siehe `Zustand.windLage`. */
+  schritt(dt: number, zeit: number, lage?: number, richtung?: number): void;
   aufscheuchen(x: number, y: number): void;
 }
 
@@ -75,7 +76,7 @@ export function baueArena(wurzel: Object3D, guete: number): ArenaBild {
   spannen('kette_5', 0.35, 0.42);
   spannen('leine_1', 0.22, 0);
   const kabelmaterial = new ShaderMaterial({
-    uniforms: { uZeit: gemeinsam.uZeit, uWind: gemeinsam.uWind },
+    uniforms: { uZeit: gemeinsam.uZeit, uWind: gemeinsam.uWind, uBoe: gemeinsam.uBoe },
     vertexShader: `${SCHWUNG} attribute vec2 aS; void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(schwung(position,aS.x,aS.y),1.); }`,
     fragmentShader: 'void main(){ gl_FragColor=vec4(.10,.05,.07,1.); }',
   });
@@ -90,7 +91,7 @@ export function baueArena(wurzel: Object3D, guete: number): ArenaBild {
     g.setAttribute('aS', new InstancedBufferAttribute(new Float32Array(birnen.flatMap((b) => [b.t, b.ph])), 2));
     const m = new InstancedMesh(g, new ShaderMaterial({
       vertexColors: true,
-      uniforms: { uZeit: gemeinsam.uZeit, uWind: gemeinsam.uWind },
+      uniforms: { uZeit: gemeinsam.uZeit, uWind: gemeinsam.uWind, uBoe: gemeinsam.uBoe },
       vertexShader: `${SCHWUNG} attribute vec2 aS; varying vec3 vF; varying float vL; varying float vP;
         void main(){ vF=color.rgb; vL=step(.75,1.-uv.y); vP=instanceMatrix[3].x*3.; vec3 p=schwung(instanceMatrix[3].xyz,aS.x,aS.y); gl_Position=projectionMatrix*viewMatrix*vec4(p+position*1.15,1.); }`,
       fragmentShader: `varying vec3 vF; varying float vL; varying float vP; uniform float uZeit;
@@ -135,11 +136,20 @@ export function baueArena(wurzel: Object3D, guete: number): ArenaBild {
   }
   const m = new Matrix4(), q = new Quaternion(), auf = new Vector3(0, 1, 0), vor = new Vector3(), eins = new Vector3(1, 1, 1);
 
+  let hahnDreh = 0, hahnLage = 0;
   return {
     gruppe,
     hahn,
-    schritt(dt, zeit) {
-      hahn.rotation.y = 0.35 * Math.sin(zeit * 0.31) + 0.12 * Math.sin(zeit * 1.7);
+    schritt(dt, zeit, lage = 0, richtung = 1) {
+      // Bei Gefahr wirbelt der Wetterhahn herum und zeigt dann, wohin es gleich weht
+      const ziel = lage ? (richtung > 0 ? 0 : Math.PI) + (lage === 2 ? 0.16 * Math.sin(zeit * 17) : 0.05 * Math.sin(zeit * 9)) : 0.35 * Math.sin(zeit * 0.31) + 0.12 * Math.sin(zeit * 1.7);
+      if (lage === 1 && hahnLage === 0) hahnDreh = 17 * richtung;
+      hahnLage = lage;
+      let fehlt = ziel - hahn.rotation.y;
+      fehlt -= Math.round(fehlt / (2 * Math.PI)) * 2 * Math.PI;
+      const h = Math.min(dt, 1 / 30);
+      hahnDreh += (fehlt * (lage ? 60 : 9) - hahnDreh * (lage ? 3.4 : 4)) * h;
+      hahn.rotation.y += hahnDreh * h;
       if (!voegel || !daten) return;
       V.forEach((b, i) => {
         let amp = 0;

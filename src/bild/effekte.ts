@@ -1,6 +1,6 @@
 import {
-  AddEquation, Color, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor,
-  OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, type Vector3,
+  AddEquation, Color, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor,
+  OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, type BufferGeometry, type Vector3,
 } from 'three';
 import { gemeinsam } from './licht';
 
@@ -195,11 +195,11 @@ export function treibgut(anzahl: number): Mesh {
   g.instanceCount = anzahl;
   const m = new Mesh(g, new ShaderMaterial({
     ...mischung,
-    uniforms: { uZeit: gemeinsam.uZeit, uWind: gemeinsam.uWind },
-    vertexShader: /* glsl */ `attribute vec4 aD; varying vec2 vU; varying vec4 vF; varying float vArt; uniform float uZeit,uWind;
-      void main(){ vU=uv*2.-1.; vArt=step(.42,aD.w); float v=mix(.5,1.3,aD.y)*(1.1+uWind*2.);
-        vec3 p; p.x=mod(aD.x*38.+uZeit*v,38.)-19.; p.z=mix(-7.,4.6,aD.z);
-        p.y=mod(aD.y*61.+aD.x*13.-uZeit*mix(.10,.42,aD.w)*vArt+uZeit*.12*(1.-vArt),14.)-3.5+sin(uZeit*1.3*v+aD.x*40.)*.45;
+    uniforms: { uZeit: gemeinsam.uZeit, uWeg: gemeinsam.uWeg },
+    vertexShader: /* glsl */ `attribute vec4 aD; varying vec2 vU; varying vec4 vF; varying float vArt; uniform float uZeit,uWeg;
+      void main(){ vU=uv*2.-1.; vArt=step(.42,aD.w); float v=mix(.5,1.3,aD.y);
+        vec3 p; p.x=mod(aD.x*38.+uWeg*v,38.)-19.; p.z=mix(-7.,4.6,aD.z);
+        p.y=mod(aD.y*61.+aD.x*13.-uZeit*mix(.10,.42,aD.w)*vArt+uZeit*.12*(1.-vArt),14.)-3.5+sin(uZeit*2.3*v+aD.x*40.)*.45;
         p.z+=sin(uZeit*.9+aD.y*30.)*.5;
         float t=uZeit*(1.5+aD.x*3.)+aD.z*50.; float flach=abs(cos(t*.8))*.85+.15; vec2 q=position.xy*vec2(1.,flach); float c=cos(t),s=sin(t); q=mat2(c,s,-s,c)*q;
         float gr=mix(mix(.025,.055,aD.y),mix(.09,.19,aD.x),vArt);
@@ -213,6 +213,50 @@ export function treibgut(anzahl: number): Mesh {
   m.frustumCulled = false;
   m.renderOrder = 75;
   return m;
+}
+
+/** Sturmböe: Regen, gerissenes Laub und geschwungene Windlinien. Außerhalb der Böe unsichtbar und ohne Kosten. */
+export function sturm(regen: number): Group {
+  const g = new Group();
+  const uniforms = { uZeit: gemeinsam.uZeit, uBoe: gemeinsam.uBoe };
+  const netz = (geo: BufferGeometry, anzahl: number, vertexShader: string, fragmentShader: string) => {
+    const i = new InstancedBufferGeometry(), d = new Float32Array(anzahl * 4);
+    i.index = geo.index;
+    i.setAttribute('position', geo.getAttribute('position'));
+    i.setAttribute('uv', geo.getAttribute('uv'));
+    for (let n = 0; n < d.length; n++) d[n] = Math.random();
+    i.setAttribute('aD', new InstancedBufferAttribute(d, 4));
+    i.instanceCount = anzahl;
+    const m = new Mesh(i, new ShaderMaterial({ ...mischung, uniforms, vertexShader, fragmentShader }));
+    m.frustumCulled = false;
+    m.renderOrder = 76;
+    g.add(m);
+  };
+  const kopf = 'attribute vec4 aD; varying vec2 vU; varying float vA; varying vec3 vC; uniform float uZeit,uBoe;';
+  netz(new PlaneGeometry(1, 1), regen, /* glsl */ `${kopf}
+    void main(){ vU=uv*2.-1.; float r=sign(uBoe), st=abs(uBoe), v=mix(24.,36.,aD.y); vec2 d=normalize(vec2(r,-.34-.12*aD.w));
+      float z=mix(-9.,5.,aD.z); float x=mod(aD.x*52.+uZeit*v,52.)-26.; float y=mod(aD.w*19.-uZeit*v*.38,19.)-6.;
+      vec4 e=viewMatrix*vec4(x*r,y,z,1.); float l=mix(.7,1.9,aD.y); e.xy+=d*position.x*l+vec2(-d.y,d.x)*position.y*.032;
+      vA=smoothstep(.15+.6*aD.x,.4+.6*aD.x,st)*mix(.28,.70,aD.y); vC=vec3(.85,1.15,1.75); gl_Position=projectionMatrix*e; }`,
+    'varying vec2 vU; varying float vA; varying vec3 vC; void main(){ float a=(1.-vU.y*vU.y)*smoothstep(-1.,.8,vU.x)*smoothstep(1.,.85,vU.x)*vA; gl_FragColor=vec4(vC*a,a*.35); }');
+  netz(new PlaneGeometry(1, 1), 26 + (regen >> 3), /* glsl */ `${kopf}
+    void main(){ vU=uv*2.-1.; float r=sign(uBoe), st=abs(uBoe), v=mix(10.,17.,aD.y); float w=mod(aD.x*40.+uZeit*v,40.);
+      vec3 p=vec3((w-20.)*r, mix(-1.,8.5,aD.w)+sin(w*.5+aD.z*30.)*.8+sin(w*1.3+aD.x*9.)*.25, mix(-5.,3.4,aD.z));
+      float t=uZeit*(7.+aD.x*8.)+aD.z*50., f=abs(cos(t*.8))*.8+.2, c=cos(t), s=sin(t); vec2 q=mat2(c,s,-s,c)*(position.xy*vec2(1.25,f));
+      vA=smoothstep(.1+.5*aD.y,.3+.5*aD.y,st)*smoothstep(0.,3.,w)*smoothstep(40.,37.,w);
+      vC=(aD.x<.4?vec3(.95,.30,.10):aD.x<.7?vec3(1.15,.62,.12):vec3(.30,.42,.12))*(.45+.7*f);
+      vec4 e=viewMatrix*vec4(p,1.); e.xy+=q*mix(.16,.34,aD.y); gl_Position=projectionMatrix*e; }`,
+    'varying vec2 vU; varying float vA; varying vec3 vC; void main(){ float a=smoothstep(0.,.15,(1.-vU.x*vU.x)*.62-abs(vU.y))*vA; if(a<.01) discard; float rippe=1.-.35*smoothstep(.08,.0,abs(vU.y)); gl_FragColor=vec4(vC*rippe*a,a); }');
+  // Geschwungene Linien, die sich einmal überschlagen: So sieht man die Luft selbst
+  netz(new PlaneGeometry(1, 1, 40, 1), 9, /* glsl */ `${kopf}
+    vec2 bahn(float s,float l){ float a=smoothstep(.45,.80,s)*6.2832*step(.35,aD.y); float r=.30+.35*aD.x; return vec2(s*l+sin(a)*r,(1.-cos(a))*r+sin(s*5.+aD.z*20.)*.22); }
+    void main(){ float r=sign(uBoe), st=abs(uBoe); float takt=uZeit*mix(.55,.9,aD.w)+aD.x*7.; float lauf=fract(takt), nr=floor(takt); float h=fract(sin(nr*12.9+aD.y*78.)*4375.5);
+      float s=uv.x, l=mix(4.5,8.,aD.w); vec2 p=bahn(s,l), n=normalize(bahn(s+.01,l)-p); n=vec2(-n.y,n.x);
+      vec3 w=vec3((mix(-19.,12.,fract(h*7.3))+lauf*5.)*r+p.x*r, mix(-.6,7.5,h)+p.y, -1.4); w.xy+=vec2(n.x*r,n.y)*position.y*.075*sin(s*3.1416);
+      vU=vec2(s,uv.y*2.-1.); float k=lauf*1.7; vA=smoothstep(k-.75,k-.25,s)*smoothstep(k,k-.08,s)*smoothstep(.3,.8,st); vC=vec3(1.05,1.15,1.5);
+      gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+    'varying vec2 vU; varying float vA; varying vec3 vC; void main(){ float a=(1.-vU.y*vU.y)*vA*.62; gl_FragColor=vec4(vC*a,a*.5); }');
+  return g;
 }
 
 /** Rauchfahnen über den Schornsteinen. */
@@ -229,10 +273,10 @@ export function rauch(orte: Vector3[], proKamin: number): Mesh {
   g.instanceCount = o.length / 4;
   const m = new Mesh(g, new ShaderMaterial({
     ...mischung,
-    uniforms: { uZeit: gemeinsam.uZeit, uPinsel: gemeinsam.uPinsel, uDunstWarm: gemeinsam.uDunstWarm, uDunstKalt: gemeinsam.uDunstKalt },
-    vertexShader: /* glsl */ `attribute vec4 aO; varying vec2 vU; varying float vA; varying float vS; varying float vW; uniform float uZeit;
+    uniforms: { uZeit: gemeinsam.uZeit, uBoe: gemeinsam.uBoe, uPinsel: gemeinsam.uPinsel, uDunstWarm: gemeinsam.uDunstWarm, uDunstKalt: gemeinsam.uDunstKalt },
+    vertexShader: /* glsl */ `attribute vec4 aO; varying vec2 vU; varying float vA; varying float vS; varying float vW; uniform float uZeit,uBoe;
       void main(){ float gr=clamp(-aO.z*.045,.42,2.6); float l=fract(aO.w+uZeit*.085); vU=uv*2.-1.; vS=aO.w; 
-        vec3 p=aO.xyz; p.y+=l*4.2*gr; p.x+=(l*l*4.6+sin(l*7.+aO.x+uZeit*.4)*.28*l)*gr; 
+        vec3 p=aO.xyz; p.y+=l*4.2*gr; p.x+=(l*l*4.6+sin(l*7.+aO.x+uZeit*.4)*.28*l+uBoe*l*5.5)*gr; p.y-=abs(uBoe)*l*2.6*gr; 
         vA=smoothstep(0.,.12,l)*pow(1.-l,1.4); vW=clamp(.5-p.x*.012,0.,1.);
         vec4 e=viewMatrix*vec4(p,1.); e.xy+=position.xy*mix(.35,2.7,pow(l,.75))*gr; gl_Position=projectionMatrix*e; }`,
     fragmentShader: /* glsl */ `varying vec2 vU; varying float vA; varying float vS; varying float vW; uniform sampler2D uPinsel; uniform vec3 uDunstWarm,uDunstKalt;

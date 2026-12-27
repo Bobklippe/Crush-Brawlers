@@ -421,3 +421,19 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .marke > .kuerzel { margin: 2px 0 -1px; padding: 0 7px; border-radius: 6px; background: rgb(20 10 40 / 0.78); }
 /* Auf den Tafeln im Kampf sitzt das Kürzel auf der oberen Kante, links von den Leben */
 .tafel .schild > .kuerzel { position: absolute; top: -10px; left: calc(clamp(52px, 7.4vw, 92px) + 8px); padding: 0 7px; border-radius: 6px; font-size: 14px; line-height: 19px; background: rgb(20 10 40 / 0.9); } .viele .tafel .schild > .kuerzel { left: 46px; font-size: 12px; line-height: 16px; }
+
+/* Sturmböe: drei Pfeile laufen in die Windrichtung */
+.boe { position: absolute; left: 50%; top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px; transform: translateX(-50%); padding: 5px 18px; border-radius: 99px; background: rgb(18 26 64 / 0.72); color: #cfe4ff; font-size: 21px; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+.boe.an { opacity: 1; }
+.boe:not(.an) i { animation: none; }
+.boe .pfeile { display: flex; gap: 3px; }
+.boe i { width: 13px; height: 22px; background: currentColor; clip-path: polygon(0 0, 42% 0, 100% 50%, 42% 100%, 0 100%, 58% 50%); animation: boe 0.9s infinite; }
+.boe i:nth-child(2) { animation-delay: 0.13s; }
+.boe i:nth-child(3) { animation-delay: 0.26s; }
+.boe.links .pfeile { transform: scaleX(-1); }
+.boe.links { flex-direction: row; }
+.boe.rechts { flex-direction: row-reverse; }
+.boe.warnt { color: var(--gold); }
+.boe.weht i { animation-duration: 0.45s; }
+@keyframes boe { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+.raum .wertet.nicht { color: inherit; opacity: 0.75; }

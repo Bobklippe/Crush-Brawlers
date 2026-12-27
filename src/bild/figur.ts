@@ -446,7 +446,7 @@ export class FigurBild {
     // Tempoänderung im freien Flug, in m/s²: zieht beim Steigen auch an allem Weichen. Beim Fallen lässt der Zug nach, dann bläst der Fahrtwind es hoch
     const takt = SCHRITTE_PRO_SEKUNDE * (SPIELTEMPO / 100);
     const sog = neu.boden < 0 && neu.starre === 0 ? MathUtils.clamp((neu.vy - alt.vy) * 0.001 * takt * takt, -60, 0) : 0;
-    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenHoehe, gemeinsam.uWind.value, sog);     // Eisen bleibt auch im Fallen schwer
+    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenHoehe, gemeinsam.uWind.value + gemeinsam.uBoe.value * 9, sog);     // Eisen bleibt auch im Fallen schwer
     if (schwingt) {
       const { aussen, innen } = this.waffe[waffe];
       const akt = this.akt[s[0]], ziel = akt.time;
@@ -470,7 +470,7 @@ export class FigurBild {
       pendle(altern);
     }
     // Leichte Brise von links, der Fahrtwind kommt von selbst dazu
-    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)), 0, 0), sog * MathUtils.smoothstep(vy, -2, 3));
+    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)) + gemeinsam.uBoe.value * (8.5 + 2.5 * Math.sin(zeit * 9 + this.mitte.x)), 0, 0), sog * MathUtils.smoothstep(vy, -2, 3));
 
     // Die Laterne wirft immer einen warmen Schein, beim Aufladen einen großen
     if (this.lampe && dt > 0) {

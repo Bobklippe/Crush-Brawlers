@@ -1,13 +1,13 @@
-import { Color, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
+import { Color, type Group, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { einstellungen, type Stufe } from '../einstellungen';
-import { Phase, type Ereignis, type Zustand } from '../regeln/spiel';
+import { boe, Phase, type Ereignis, type Zustand } from '../regeln/spiel';
 import { FARBTON, LEUCHTFARBEN } from '../farben';
 import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
-import { rauch, Teilchensystem, treibgut } from './effekte';
+import { rauch, sturm, Teilchensystem, treibgut } from './effekte';
 import { Himmel, ladeWolken } from './himmel';
 import { druck } from './druck';
 import { EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten } from './licht';
@@ -51,6 +51,8 @@ export class Welt {
   private readonly blick = new Vector3(0, 2, 0);
   private abstand = 17;
   private dunkel = 0;
+  private boe = 0;
+  private sturm!: Group;
   private readonly mitte = new Vector3();
   private readonly wellen = [0, 1, 2].map(() => ({ ort: new Vector3(), alter: 9, kraft: 0 }));
   private readonly lichter = [0, 1, 2].map(() => ({ alter: 9, dauer: 1, kraft: 0 }));
@@ -114,7 +116,8 @@ export class Welt {
     this.arena = baueArena(arena.scene, g.schatten);
     this.szene.add(this.arena.gruppe);
     this.teilchen = new Teilchensystem(g.teilchen);
-    this.szene.add(this.teilchen.netz, treibgut(g.treibgut));
+    this.sturm = sturm({ niedrig: 200, mittel: 480, hoch: 900 }[this.stufe]);
+    this.szene.add(this.teilchen.netz, treibgut(g.treibgut), this.sturm);
     this.vorlagen = { tilda, onno };
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
@@ -227,6 +230,12 @@ export class Welt {
   ereignisse(liste: readonly Ereignis[], z: Zustand): void {
     this.spezial.merke(z, this.figuren);
     for (const e of liste) {
+      if (e.art === 'wind') {
+        // Vögel spüren es zuerst
+        if (e.was === 1) for (const x of [-6, 0, 6]) this.arena.aufscheuchen(x, 3);
+        if (e.was === 2 && !einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.1);
+        continue;
+      }
       const k = z.kaempfer[e.wer];
       if (!k) continue;
       const f = this.figuren[e.wer];
@@ -312,9 +321,16 @@ export class Welt {
     const echt = Math.min(dt, 0.1), t = echt * tempo;
     this.zeit += t;
     gemeinsam.uZeit.value = this.zeit;
-    gemeinsam.uWind.value = 0.34 + 0.13 * Math.sin(this.zeit * 0.43) + 0.07 * Math.sin(this.zeit * 1.1);
+    // Die Böe schwillt weich an. Schon während der Warnung frischt es auf.
+    const ziel = boe(neu) / 100 + (neu.windLage === 1 ? neu.windRichtung * 0.13 : 0);
+    this.boe = MathUtils.damp(this.boe, ziel, 5, t);
+    const s = Math.abs(this.boe) < 0.004 ? 0 : this.boe;
+    gemeinsam.uBoe.value = s;
+    gemeinsam.uWind.value = (0.34 + 0.13 * Math.sin(this.zeit * 0.43) + 0.07 * Math.sin(this.zeit * 1.1)) * (1 - Math.abs(s)) + s * 1.25;
+    gemeinsam.uWeg.value += t * (1.78 * (1 - Math.abs(s)) + s * 15);
+    this.sturm.visible = Math.abs(s) > 0.16;
     this.himmel.schritt(t, einstellungen.ruhig);
-    this.arena.schritt(t, this.zeit);
+    this.arena.schritt(t, this.zeit, neu.windLage, neu.windRichtung);
     druck.schritt(t);
     neu.kaempfer.forEach((kn, i) => {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);

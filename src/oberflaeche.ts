@@ -49,6 +49,7 @@ export class Oberflaeche {
   /** Lobby für das Online-Spiel, siehe `lobby.ts`. */
   private readonly raum: HTMLElement;
   private readonly netz = el('p', 'netz');
+  private readonly boe = el('div', 'boe');
   private rang: Rangliste | null = null;
   private clan: ClanFenster | null = null;
   private schritt: 'modus' | 'staerke' | 'figuren' | 'raum' = 'modus';
@@ -152,7 +153,10 @@ export class Oberflaeche {
     rad.addEventListener('click', () => this.oeffne());
     this.baueMenue(beiQualitaet);
     this.baueLeiste();
-    wurzel.append(this.titel, this.kampf, this.leiste, this.zaehler, this.ruf, this.netz, this.ende, rad, this.menue, drehen);
+    const pfeile = el('div', 'pfeile');
+    pfeile.append(el('i'), el('i'), el('i'));
+    this.boe.append(pfeile, et('span', '', 'boe'));
+    wurzel.append(this.titel, this.kampf, this.leiste, this.zaehler, this.ruf, this.boe, this.netz, this.ende, rad, this.menue, drehen);
     if (this.rang) wurzel.append(this.rang.fenster);
     if (this.clan) wurzel.append(this.clan.fenster);
     uebersetze();
@@ -212,6 +216,12 @@ export class Oberflaeche {
     if (this.netz.textContent === (t ?? '') || (!t && !this.netz.classList.contains('an'))) return;
     if (t) this.netz.textContent = t;
     this.netz.classList.toggle('an', !!t);
+  }
+
+  /** Pfeile oben im Bild: Es kommt eine Böe, und dorthin weht sie. */
+  wind(lage: number, richtung: number): void {
+    const s = lage ? `boe an ${lage === 1 ? 'warnt' : 'weht'} ${richtung > 0 ? 'rechts' : 'links'}` : this.boe.className.replace(' an', '');
+    if (s !== this.boe.className) this.boe.className = s;
   }
 
   private zurueck(): void { if (this.schritt === 'raum') this.online.verlasse(); this.zeige(this.schritt === 'figuren' && this.naechster === 'computer' ? 'staerke' : 'modus'); }
@@ -311,6 +321,7 @@ export class Oberflaeche {
   }
 
   zeigeTitel(): void {
+    this.wind(0, 1);
     this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf', 'uebt', 'viele');
     this.rufe('');
     this.netzHinweis(null);
@@ -592,7 +603,7 @@ export class Oberflaeche {
       beiQualitaet();
     });
     zeile('qualitaet', wahl);
-    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt' | 'bildrate') => {
+    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt' | 'bildrate' | 'wind') => {
       const h = el('input');
       h.type = 'checkbox';
       h.checked = einstellungen[k];
@@ -609,6 +620,7 @@ export class Oberflaeche {
     };
     regler('musikLaut', 'musikLaut', 0, 1);
     regler('geraeuschLaut', 'geraeuschLaut', 0, 1);
+    haken('wind', 'wind');
     haken('ruhig', 'ruhig');
     regler('balken', 'balken', 0, 1);
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);

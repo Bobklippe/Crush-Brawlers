@@ -41,7 +41,7 @@ export default {
   },
 };
 
-const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', chat: [], modus: 'alle', leben: 3, karte: 'dachgarten', kampf: null, nr: 0, runde: 0 });
+const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', chat: [], modus: 'alle', leben: 3, karte: 'dachgarten', wind: 1, kampf: null, nr: 0, runde: 0 });
 
 /**
  * Eine Lobby. Was mit # beginnt, ist für den Server, alles andere geht mit `an` an einen einzelnen Mitspieler.
@@ -76,7 +76,7 @@ export class Raum extends DurableObject {
     const l = this.l;
     await this.ctx.storage.put({ lobby: l, code: this.code });
     const n = {
-      art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wertet: this.wertet(),
+      art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, wertet: this.wertet(),
       geladen: l.geladen.map((g) => g.name), laeuft: l.leute.some((m) => m.kaempft),
       leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung })),
     };
@@ -178,6 +178,7 @@ export class Raum extends DurableObject {
     if (['alle', 'teams'].includes(n.modus)) l.modus = n.modus;
     if (Number.isInteger(n.leben) && n.leben >= 1 && n.leben <= 5) l.leben = n.leben;
     if (n.karte === 'dachgarten') l.karte = n.karte;
+    if (n.wind === 0 || n.wind === 1) l.wind = n.wind;
     await this.neuerStand();
   }
   async gibKrone(m, n) {
@@ -248,7 +249,7 @@ export class Raum extends DurableObject {
     l.runde = (l.runde % 250) + 1;
     const start = {
       art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
-      teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, kombosImmer: n.kombosImmer && !wertet ? 1 : 0, wertet,
+      teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, kombosImmer: n.kombosImmer && !wertet ? 1 : 0, wertet,
     };
     l.kampf = { id, sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x) => x.wer), figur: start.figuren, sagt: [null, null] } : null };
     for (const x of l.leute) { x.bereit = false; x.kaempft = true; }

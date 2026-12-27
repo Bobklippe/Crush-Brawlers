@@ -6,7 +6,7 @@ export type Art = 'fest' | 'figur' | 'laub' | 'stoff' | 'stadt' | 'vogel';
 const VERTEX = /* glsl */ `
 attribute vec4 aDaten;
 varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
-uniform float uZeit; uniform float uWind;
+uniform float uZeit; uniform float uWind; uniform float uBoe;
 #include <common>
 #include <skinning_pars_vertex>
 void main() {
@@ -38,15 +38,19 @@ void main() {
   #ifdef ART_LAUB
     float ph = dot(w.xyz, vec3(1.7, 2.3, 1.1));
     float boe = 0.6 + 0.4 * sin(uZeit * 0.7 - w.x * 0.35);
-    w.xyz += vec3(sin(uZeit * 2.1 + ph) + 0.5 * sin(uZeit * 5.3 + ph * 2.0), 0.45 * sin(uZeit * 2.7 + ph * 1.3), 0.6 * cos(uZeit * 1.9 + ph)) * 0.045 * uWind * boe * 2.0;
-    w.x += 0.05 * uWind * boe;
+    w.xyz += vec3(sin(uZeit * 2.1 + ph) + 0.5 * sin(uZeit * 5.3 + ph * 2.0), 0.45 * sin(uZeit * 2.7 + ph * 1.3), 0.6 * cos(uZeit * 1.9 + ph)) * 0.045 * abs(uWind) * boe * (2.0 - abs(uBoe) * 0.8);
+    w.x += 0.05 * uWind * boe + uBoe * (0.19 + 0.07 * sin(uZeit * 6.0 + ph * 0.6));
+    w.y -= abs(uBoe) * 0.05;
   #endif
   #ifdef ART_STOFF
     float tief = -position.y;
     float phs = uZeit * 2.4 + modelMatrix[3].x * 1.9;
     float well = sin(phs - tief * 3.2 + position.x * 2.2) + 0.45 * sin(phs * 2.1 - tief * 5.0 - position.x * 3.0);
-    w.z += well * tief * 0.16 * (0.4 + uWind) + tief * tief * 0.12 * uWind;
+    w.z += well * tief * 0.16 * (0.4 + abs(uWind) * (1.0 - 0.4 * abs(uBoe))) + tief * tief * 0.12 * abs(uWind);
     w.x += tief * tief * 0.30 * uWind * (1.0 + 0.4 * sin(uZeit * 0.9 + modelMatrix[3].x));
+    // Im Sturm steht die Wäsche fast waagerecht und knattert
+    w.x += uBoe * tief * (0.42 + 0.10 * sin(uZeit * 13.0 + position.x * 4.0 - tief * 5.0));
+    w.y += abs(uBoe) * tief * (0.36 + 0.10 * sin(uZeit * 11.0 - tief * 6.0 + modelMatrix[3].x));
     objectNormal = normalize(vec3(-0.35 * cos(phs - tief * 3.2 + position.x * 2.2), 0.25 * cos(phs - tief * 3.2), 1.0));
   #endif
   vWelt = w.xyz;
@@ -57,7 +61,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp sampler2DShadow;
 varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
-uniform float uZeit, uBlitz; uniform vec3 uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
+uniform float uZeit, uBlitz, uBoe; uniform vec3 uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
 uniform sampler2D uPinsel;
 uniform float uTreffer;
 #ifndef ART_STADT
@@ -227,6 +231,10 @@ void main() {
     c = mix(c, dunst + vec3(0.3, 0.35, 0.8) * uBlitz * 0.5, d);
   #endif
   c = mix(c, vec3(4.0), uTreffer);
+  #ifdef ART_FIGUR
+    // Im Sturm kippt das Bild ins Blaue. Die Kämpfer behalten ihre Farben und heben sich ab.
+    c *= mix(vec3(1.0), vec3(2.0, 1.42, 1.02), abs(uBoe));
+  #endif
   gl_FragColor = vec4(c, 1.0);
 }`;
 

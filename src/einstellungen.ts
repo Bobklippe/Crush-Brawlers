@@ -25,12 +25,14 @@ export interface Einstellungen {
   figuren: [Wahl, Wahl];
   /** Kombos klappen bei jedem Schaden des Gegners. */
   kombosImmer: boolean;
+  /** Sturmböen im Kampf. Online entscheidet der Anführer. */
+  wind: boolean;
   /** Fassung der gespeicherten Werte. */
   fassung: number;
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kombosImmer: false, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -41,6 +43,7 @@ function lade(): Einstellungen {
       if (['auto', 'niedrig', 'mittel', 'hoch'].includes(String(r.qualitaet))) e.qualitaet = r.qualitaet as Einstellungen['qualitaet'];
       if (typeof r.ruhig === 'boolean') e.ruhig = r.ruhig;
       if (typeof r.kombosImmer === 'boolean') e.kombosImmer = r.kombosImmer;
+      if (typeof r.wind === 'boolean') e.wind = r.wind;
       if (typeof r.bildrate === 'boolean') e.bildrate = r.bildrate;
       if (typeof r.gespiegelt === 'boolean') e.gespiegelt = r.gespiegelt;
       // Bis Fassung 1 wurde Deutsch ungefragt mitgespeichert, das war keine Wahl

@@ -5,7 +5,7 @@
 import type { Arena } from './arena';
 import { Schlag, type Angriff, type Spezial } from './angriffe';
 import { bewegeGeschosse, wirf } from './geschosse';
-import { AUSWEICHEN, BODEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, SCHILD, type FigurWerte } from './werte';
+import { AUSWEICHEN, BODEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, SCHILD, WIND, type FigurWerte } from './werte';
 
 export const Taste = {
   Springen: 1,
@@ -161,6 +161,14 @@ export interface Zustand {
   sieger: number;
   /** 1: Kombos klappen bei jedem Schaden, siehe `kombo` in angriffe.ts. */
   kombosImmer: number;
+  /** 1: Es gibt Böen. */
+  windAn: number;
+  /** 0 ruhig, 1 angekündigt, 2 die Böe weht. */
+  windLage: number;
+  /** Schritte bis zur nächsten Lage. */
+  windRest: number;
+  /** Wohin es weht: 1 rechts, -1 links. */
+  windRichtung: number;
   kaempfer: Kaempfer[];
   geschosse: Geschoss[];
   /** Je Kämpfer die Nummer seines Teams. Jeder für sich heißt: lauter verschiedene. Ändert sich im Kampf nie. */
@@ -202,6 +210,8 @@ export type Ereignis =
   /** Treffer weggesteckt, ohne zu fliegen. */
   | { art: 'panzer'; wer: number; von: number; x: number; y: number; schaden: number }
   | { art: 'losgerissen'; wer: number; von: number }
+  /** `was`: 1 angekündigt, 2 geht los, 0 vorbei. */
+  | { art: 'wind'; wer: number; was: number; richtung: number }
   | { art: 'kampf'; wer: number }
   | { art: 'vorbei'; wer: number };
 
@@ -260,7 +270,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
   };
 }
 
-export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: { leben?: number; teams?: readonly number[] } = {}): Zustand {
+export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean } = {}): Zustand {
   return {
     teams: regeln.teams ? [...regeln.teams] : Array.from({ length: anzahl }, (_, i) => i),
     schritt: 0,
@@ -271,6 +281,10 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
     sieger: -1,
     geschosse: [],
     kombosImmer: 0,
+    windAn: regeln.wind ? 1 : 0,
+    windLage: 0,
+    windRest: WIND.erste,
+    windRichtung: 1,
     kaempfer: Array.from({ length: anzahl }, (_, i) => {
       const k = neuerKaempfer(arena);
       if (anzahl > 1) {
@@ -302,6 +316,7 @@ export function pruefsumme(z: Zustand): number {
   nimm(z.schritt);
   nimm(z.zufall);
   nimm(z.phase); nimm(z.phaseZeit); nimm(z.sieger); nimm(z.kombosImmer);
+  nimm(z.windAn); nimm(z.windLage); nimm(z.windRest); nimm(z.windRichtung);
   for (const t of z.teams) nimm(t);
   for (const k of z.kaempfer) {
     nimm(k.x); nimm(k.y); nimm(k.vx); nimm(k.vy); nimm(k.blick); nimm(k.lage); nimm(k.zeit);
@@ -350,6 +365,32 @@ function springe(k: Kaempfer, kraft: number): void {
   wechsle(k, Lage.Luft);
 }
 
+/** Kündigt Böen an, lässt sie wehen und abflauen. */
+function wetter(z: Zustand, ereignisse: Ereignis[]): void {
+  if (!z.windAn) { z.windLage = 0; return; }
+  // Nach dem letzten Treffer fängt keine neue mehr an
+  if (z.phase !== Phase.Kampf && z.windLage === 0) return;
+  if (--z.windRest > 0) return;
+  z.windLage = (z.windLage + 1) % 3;
+  if (z.windLage === 1) z.windRichtung = (z.zufall >>> 7) & 1 ? 1 : -1;
+  z.windRest = z.windLage === 1 ? WIND.warnung : z.windLage === 2 ? WIND.dauer : WIND.pause + (z.zufall >>> 9) % WIND.streuung;
+  ereignisse.push({ art: 'wind', wer: -1, was: z.windLage, richtung: z.windRichtung });
+}
+
+/** Stärke der Böe in Hundertsteln, mit Vorzeichen. Schwillt an und wieder ab. */
+export function boe(z: Zustand): number {
+  if (z.windLage !== 2) return 0;
+  return z.windRichtung * ((Math.min(WIND.rampe, z.windRest, WIND.dauer - z.windRest + 1) * 100) / WIND.rampe | 0);
+}
+
+/** Schub der Böe auf eine Figur in diesem Schritt. Leichte trägt es weiter als schwere. */
+function schub(k: Kaempfer, z: Zustand, w: FigurWerte): number {
+  const b = boe(z);
+  if (!b) return 0;
+  const kraft = k.boden < 0 ? WIND.luft : k.lage === Lage.Schild || k.lage === Lage.Liegen ? WIND.schild : WIND.boden;
+  return ((b * kraft * 2) / (100 + w.gewicht)) | 0;
+}
+
 /** Rechnet genau einen Schritt weiter. Verändert `z` und meldet, was passiert ist. */
 export function rechneSchritt(
   z: Zustand,
@@ -366,6 +407,7 @@ export function rechneSchritt(
     z.phaseZeit = 0;
     ereignisse.push({ art: 'kampf', wer: -1 });
   }
+  wetter(z, ereignisse);
   const frei = z.phase === Phase.Kampf;
   if (frei) z.kaempfer.forEach((k, wer) => {
     if (!((eingaben[wer]?.tasten ?? 0) & Taste.Aufgabe) || k.leben <= 0) return;
@@ -966,7 +1008,7 @@ function bewege(
   if (k.lage === Lage.Getroffen && k.amEnde === 2) {
     k.x += k.vx;
     k.y += k.vy;
-  } else verschiebe(k, wer, unten && k.lage !== Lage.Getroffen, arena, w, ereignisse);
+  } else verschiebe(k, wer, unten && k.lage !== Lage.Getroffen, arena, w, ereignisse, schub(k, z, w));
   greife(k, wer, x, unten, arena, ereignisse, alle);
 
   const g = arena.grenze;
@@ -1295,14 +1337,17 @@ function fliege(
 }
 
 function verschiebe(
-  k: Kaempfer, wer: number, untenGehalten: boolean, arena: Arena, w: FigurWerte, ereignisse: Ereignis[],
+  k: Kaempfer, wer: number, untenGehalten: boolean, arena: Arena, w: FigurWerte, ereignisse: Ereignis[], wind = 0,
 ): void {
   const altX = k.x;
   const altY = k.y;
   k.x += k.vx;
 
-  if (k.boden >= 0) {
+  if (k.boden < 0) k.x += wind;
+  else {
     const p = arena.plattformen[k.boden];
+    // Über die Kante schiebt die Böe niemanden, der auf den Füßen steht
+    if (p && wind && k.x >= p.links && k.x <= p.rechts) k.x = begrenze(k.x + wind, p.links, p.rechts);
     if (p && k.x >= p.links && k.x <= p.rechts) return;
     // Beim Zuschlagen und Liegen rutscht man nicht über die Kante.
     if (p && (k.lage === Lage.Angriff || k.lage === Lage.Liegen || (k.lage >= Lage.Schild && k.lage !== Lage.LuftAusweichen))) {

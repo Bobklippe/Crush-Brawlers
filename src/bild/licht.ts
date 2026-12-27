@@ -12,6 +12,10 @@ export const SONNE_HIMMEL = new Vector3(-0.305, 0.158, -1).normalize();
 export const gemeinsam = {
   uZeit: { value: 0 },
   uWind: { value: 0.35 },
+  /** Sturmböe von -1 (nach links) bis 1 (nach rechts). */
+  uBoe: { value: 0 },
+  /** Weg, den der Wind schon zurückgelegt hat, in Metern. */
+  uWeg: { value: 0 },
   uSonne: { value: SONNE },
   uSonneHimmel: { value: SONNE_HIMMEL },
   uSonnenfarbe: { value: new Color(2.55, 1.16, 0.42) },

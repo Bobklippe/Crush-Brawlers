@@ -5,7 +5,7 @@
 import { GESCHOSSE, Schlag } from './angriffe';
 import type { Arena, Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
-import { KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand } from './spiel';
+import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand } from './spiel';
 import { FIGUREN, GRIFF, KAMPF, SCHILD, type FigurWerte } from './werte';
 
 /** Wie gut der Gegner spielt. Alle Anteile in Prozent. */
@@ -248,13 +248,15 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
     if (z.geschosse.some((q) => q.wer !== wer && q.liegt === k.boden && (q.x - k.x) * seite > 0 && Math.abs(q.x - k.x) < 1500) && ruhig < kann.schild + 45) return { x: seite * 100, y: 0, tasten: Taste.Springen };
   }
 
+  /** Weht es zu dieser Seite hinaus, hält er mehr Abstand vom Rand. */
+  const b = boe(z), rand = b * k.x > 0 || (z.windLage === 1 && z.windRichtung * k.x > 0) ? 1300 : 0;
   let x = 0, y = 0, tasten = 0;
   const abstand = unangreifbar ? 3200 : reich - 400;
   if (weit > abstand + 200) x = seite * Math.min(kann.lauf, weit > 2400 ? 100 : 62);
   else if (unangreifbar && weit < abstand - 600) x = -seite * 62;
   // Nicht hinter jemandem her in die Tiefe springen
-  if (k.boden === 0 && ((k.x > haupt.rechts - 1200 && x > 0) || (k.x < haupt.links + 1200 && x < 0))) x = 0;
-  if (k.boden < 0 && ((k.x > haupt.rechts - 1500 && x > 0) || (k.x < haupt.links + 1500 && x < 0))) x = zurMitte * 100;
+  if (k.boden === 0 && ((k.x > haupt.rechts - 1200 - rand && x > 0) || (k.x < haupt.links + 1200 + rand && x < 0))) x = 0;
+  if (k.boden < 0 && ((k.x > haupt.rechts - 1500 - rand && x >= 0) || (k.x < haupt.links + 1500 + rand && x <= 0))) x = zurMitte * 100;
 
   if (k.boden >= 0 && dy > 1700 && weit < 3200 && ruhig < 70) tasten = frisch(Taste.Springen) || Taste.Springen;
   else if (k.boden < 0 && dy > 900 && k.vy < 40 && k.doppelsprungFrei > 0) tasten = frisch(Taste.Springen);
