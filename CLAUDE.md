@@ -79,10 +79,11 @@ nur in den Einstellungen, Englisch ist voreingestellt.
   `src/bild/leuchtturm.ts` (Nacht, drei Scheibenteile), die Modelle `blender/leuchtturm.py`, den Himmel `src/bild/nachthimmel.ts`, das Licht je Arena `stimmeEin` in `licht.ts`,
   die Musik `klang/musik_leuchtturm.py`. Im Speicher liegt immer nur die Kampfmusik einer Arena. Auswahl in Kampfwahl und Lobby, `server/raum.js` muss den Namen kennen. Prüfen mit `node werkzeuge/leuchtturm.mjs`.
 
-- Adnayas Traummond (Kinderzimmer auf dem Mond, bisher grobe Fassung): Bauklötze, Schwerelosigkeit, fliegende Brocken und Absturz rechnet `src/regeln/traummond.ts`,
-  das Bild `src/bild/traummond.ts` mit den Formen in `spielzeug.ts`, den Himmel `mondhimmel.ts`. Prüfen mit `node werkzeuge/traummond.mjs`. Eigene Musik, Klänge und Blender-Modelle folgen nach dem Absegnen.
+- Adnayas Traummond (Kinderzimmer auf dem Mond): Bauklötze, Schwerelosigkeit, fliegende Brocken und Absturz rechnet `src/regeln/traummond.ts`, das Bild `src/bild/traummond.ts`,
+  die Modelle `blender/traummond.py` (`gelaende` dort und in `spielzeug.ts` müssen gleich bleiben), den Himmel `mondhimmel.ts`, die Musik `klang/musik_traummond.py`. Prüfen mit `node werkzeuge/traummond.mjs`.
   Vier Flächen, dazwischen drei Krater ohne Boden (`SCHLUND` in `spielzeug.ts` muss zu den Lücken in `arena.ts` passen). Mehr als zwei starten bei `mondplatz`.
   Hügel stehen als `profil` an der Plattform, Höhe immer mit `hoeheBei` aus `arena.ts` abfragen. `uGrau` schaltet die violetten Schatten ab und rechnet kleine Krater.
+- Arenen werden schon im Menü geladen und vorbereitet (`bereite` und `probiere` in `welt.ts`, `probe` in `nachbearbeitung.ts`), sonst stockt der Kampfstart. Neue Arena dort eintragen.
 - Vor jeder neuen Arena oder Figur zuerst echte Fotos und Vorbilder im Internet ansehen und die eigenen Bilder daran messen. Boden und Himmel müssen sich klar unterscheiden, nie alles in einer Farbe.
 
 ## Anleitung im Spiel

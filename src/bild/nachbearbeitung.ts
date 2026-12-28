@@ -105,12 +105,22 @@ export class Nachbearbeitung {
 
   /** Zeichnet einmal unsichtbar, damit der Grafikchip alles schon kennt. Übersetzt vorher im Hintergrund, was neu ist. */
   async probe(welt: Scene, kamera: PerspectiveCamera, davor: () => boolean, danach: () => void): Promise<void> {
-    const r = this.r;
-    if (!this.szene) return;
+    const r = this.r, pause = (ms: number) => new Promise((f) => setTimeout(f, ms));
+    // Einmal mit aufgestellter Arena übersetzen lassen, der Grafiktreiber arbeitet daran im Hintergrund
+    if (!this.szene || !davor()) return;
     r.setRenderTarget(this.szene);
     const fertig = r.compileAsync(welt, kamera);
     r.setRenderTarget(null);
+    danach();
     await fertig;
+    await pause(900);
+    // Erst diese Abfrage macht ein Programm wirklich fertig, auch für Effekte, die noch unsichtbar sind. Eines nach dem anderen, damit das Menü nicht stockt
+    for (const p of [...(r.info.programs ?? [])]) {
+      if (!davor()) return;
+      danach();
+      (p as unknown as { getUniforms(): unknown }).getUniforms();
+      await pause(30);
+    }
     if (!this.szene || !davor()) return;
     r.setRenderTarget(this.szene);
     r.render(welt, kamera);

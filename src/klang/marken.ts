@@ -106,6 +106,16 @@ export const MARKEN = {
   moewe0: [152.7522, 2.0800],
   moewe1: [154.8922, 2.5600],
   walgesang: [157.5122, 5.2000],
-  sieg: [162.7722, 4.6000],
+  mondwarnung: [162.7722, 3.2200],
+  schwerelos: [166.0522, 4.6000],
+  mondalarm: [170.7122, 3.6400],
+  mondkracht: [174.4122, 3.0200],
+  spieluhr0: [177.4922, 3.6200],
+  spieluhr1: [181.1722, 3.6200],
+  spieluhr2: [184.8522, 3.8800],
+  holzbahn: [188.7922, 3.8600],
+  funk: [192.7122, 1.9800],
+  quietsch: [194.7522, 1.5500],
+  sieg: [196.3622, 4.6000],
 } as const;
 export type Klang = keyof typeof MARKEN;

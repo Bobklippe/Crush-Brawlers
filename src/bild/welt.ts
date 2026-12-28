@@ -52,6 +52,8 @@ export class Welt {
   private schwebt = 0;
   /** Modelle des Leuchtturms, sobald sie geladen sind. */
   private turmteile: Map<string, BufferGeometry> | null = null;
+  private mondteile: Map<string, BufferGeometry> | null = null;
+  private mondLader: (() => Promise<void>) | null = null;
   private dach: Object3D[] = [];
   private ort: ArenaName = 'dachgarten';
   private figuren: FigurBild[] = [];
@@ -155,7 +157,8 @@ export class Welt {
     this.dach = [s.gruppe, qualm, this.arena.gruppe, blaetter];
     this.vorlagen = { tilda, onno };
     this.nachgeladen = this.ladeNach(lader, 'adnaya', g.dreiecke);
-    this.turmLader = () => this.ladeTurm(lader, g.dreiecke);
+    this.turmLader = () => this.ladeArena(lader, 'leuchtturm', g.dreiecke);
+    this.mondLader = () => this.ladeArena(lader, 'traummond', g.dreiecke);
     if (einstellungen.arena === 'leuchtturm') void this.nachgeladen.then(() => this.holeTurm());
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
@@ -216,18 +219,6 @@ export class Welt {
     this.passeAn();
   }
 
-  private mondFertig = false;
-  /** Ein Stück Traummond bauen, `true` heißt fertig. */
-  private baueMond(): boolean {
-    if (this.mondFertig) return true;
-    if (!this.mond) {
-      this.mond = new TraummondBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
-      this.mond.gruppe.visible = false;
-      this.szene.add(this.mond.gruppe);
-    }
-    return this.mondFertig = this.mond.weiter();
-  }
-
   private bereitet: ArenaName | null = null;
   /** Baut die gewählte Arena schon im Menü in kleinen Stücken, damit der Kampf ohne Hänger beginnt. */
   bereite(ort: ArenaName): void {
@@ -235,9 +226,7 @@ export class Welt {
     this.bereitet = ort;
     if (ort === 'leuchtturm') { if (this.turmteile) this.probiere(ort); else this.holeTurm(); }
     if (ort === 'dachgarten') setTimeout(() => this.probiere(ort), 300);
-    if (ort !== 'traummond') return;
-    const stueck = () => { if (this.baueMond()) this.probiere(ort); else setTimeout(stueck, 60); };
-    setTimeout(stueck, 300);
+    if (ort === 'traummond') { if (this.mondteile) this.probiere(ort); else this.holeMond(); }
   }
 
   /** Ein unsichtbares Bild der Arena. Sonst stünde das erste Bild im Kampf still, bis der Grafikchip alles eingerichtet hat. */
@@ -257,7 +246,12 @@ export class Welt {
     stimmeEin(ort);
     this.himmel.zeige(ort);
     gemeinsam.uNass.value = 0;
-    if (ort === 'traummond') while (!this.baueMond());
+    if (ort === 'traummond') this.holeMond();
+    if (ort === 'traummond' && !this.mond) {
+      this.mond = new TraummondBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
+      this.szene.add(this.mond.gruppe);
+      if (this.mondteile) this.mond.moebliere(this.mondteile);
+    }
     if (this.mond) this.mond.gruppe.visible = ort === 'traummond';
     if (ort === 'leuchtturm') this.holeTurm();
     if (ort === 'leuchtturm' && !this.turm) {
@@ -307,18 +301,24 @@ export class Welt {
     void lade?.();
   }
 
-  /** Wer schneller ist, kämpft so lange auf einfachen Klippen. */
-  private async ladeTurm(lader: GLTFLoader, dreiecke: number): Promise<void> {
+  holeMond(): void {
+    const lade = this.mondLader;
+    this.mondLader = null;
+    void lade?.();
+  }
+
+  /** Lädt die Modelle einer Arena. Wer schneller ist, kämpft so lange auf einfachen Felsen. */
+  private async ladeArena(lader: GLTFLoader, ort: 'leuchtturm' | 'traummond', dreiecke: number): Promise<void> {
     for (let versuch = 0; versuch < 4; versuch++) {
       try {
-        const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/leuchtturm.glb`);
+        const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/${ort}.glb`);
         await machLeichter([{ wurzel: g.scene, fehler: 0.0006 }], dreiecke);
         const teile = new Map<string, BufferGeometry>();
         g.scene.traverse((o) => { if (o instanceof Mesh) teile.set(o.name, o.geometry as BufferGeometry); });
-        this.turmteile = teile;
-        this.turm?.moebliere(teile);
+        if (ort === 'leuchtturm') { this.turmteile = teile; this.turm?.moebliere(teile); }
+        else { this.mondteile = teile; this.mond?.moebliere(teile); }
         this.schattenAlt = true;
-        if (this.bereitet === 'leuchtturm') this.probiere('leuchtturm');
+        if (this.bereitet === ort) this.probiere(ort);
         return;
       } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
     }

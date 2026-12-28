@@ -1,6 +1,6 @@
 // Prüft im echten Browser, ob Ton startet, Musik wechselt und im Kampf Klänge kommen. Aufruf: node werkzeuge/klang.mjs [adresse] [arena]
 import { starteBrowser } from './browser.mjs';
-const [adresse = 'http://localhost:5173/', arena = 'dachgarten'] = process.argv.slice(2), stueck = arena === 'dachgarten' ? 'kampf' : 'turm';
+const [adresse = 'http://localhost:5173/', arena = 'dachgarten'] = process.argv.slice(2), stueck = { dachgarten: 'kampf', leuchtturm: 'turm', traummond: 'mond' }[arena];
 const br = await starteBrowser(true); let fehler = 0;
 const pruefe = (n, ok, m = '') => { console.log(ok ? 'ok    ' : 'FEHLER', n, ok ? '' : JSON.stringify(m)); if (!ok) fehler++; };
 const s = await (await br.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
@@ -26,7 +26,7 @@ pruefe('Nichts übersteuert', await s.evaluate(() => window.__max) < 1.0, await 
 pruefe('Keine Stimme bleibt hängen', await s.evaluate(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await new Promise((r) => setTimeout(r, 3500)); return window.ton().stimmen; }) < 8, await ton());
 // Die Musik wächst mit dem Balken, und beim Rauswurf kommt die Belohnungsmelodie
 await s.evaluate(() => window.gruppe(2)); await s.waitForFunction(() => window.runde().phase === 1, null, { timeout: 15000 });
-const stand = async (p) => { for (let i = 0; i < 12; i++) { await s.evaluate((q) => { for (const j of [0, 1]) window.stelle(j, { prozent: q, x: (j ? 1 : -1) * (window.__stueck === 'turm' ? 2000 : 6000), vx: 0 }); }, p); await s.waitForTimeout(250); } return (await ton()).schichten; };
+const stand = async (p) => { for (let i = 0; i < 12; i++) { await s.evaluate((q) => { for (const j of [0, 1]) window.stelle(j, { prozent: q, x: (j ? 1 : -1) * ({ kampf: 6000, turm: 2000, mond: 3300 })[window.__stueck], vx: 0, ...(window.__stueck === 'mond' ? { y: 900, vy: 0 } : {}) }); }, p); await s.waitForTimeout(250); } return (await ton()).schichten; };
 const stufen = []; for (const p of [0, 30, 60, 115]) stufen.push(await stand(p));
 console.log('       Schichten bei 0, 30, 60, 115 %:', JSON.stringify(stufen));
 const zahl = stufen.map((x) => x.reduce((a, b) => a + b, 0)); pruefe('Je röter der Balken, desto mehr Instrumente', zahl.every((z, i) => !i || z > zahl[i - 1] + 0.3), zahl);

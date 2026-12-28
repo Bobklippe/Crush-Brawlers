@@ -5,7 +5,7 @@ import type { Klang } from './marken';
 import { ton, type Art } from './ton';
 
 /** Wie viele Fassungen es von einem Klang gibt. */
-const FASSUNGEN = { ruf: 4, brabbeln: 3, brandung: 3, moewe: 2, schwung: 4, wucht: 3, kette: 3, leicht: 5, mittel: 4, schwer: 3, schritt: 5, block: 3 } as const;
+const FASSUNGEN = { ruf: 4, brabbeln: 3, brandung: 3, moewe: 2, spieluhr: 3, schwung: 4, wucht: 3, kette: 3, leicht: 5, mittel: 4, schwer: 3, schritt: 5, block: 3 } as const;
 const zuletzt: Partial<Record<keyof typeof FASSUNGEN, number>> = {};
 /** Eine zufällige Fassung, aber nie dieselbe zweimal hintereinander. */
 const einer = (name: keyof typeof FASSUNGEN): Klang => {
@@ -49,11 +49,10 @@ export class Geschehen {
         continue;
       }
       if (e.art === 'schwebe') {
-        // Vorläufig aus vorhandenen Geräuschen, eigene kommen mit der fertigen Arena
-        if (e.was === 1) ton.spiele('boewarnung', { hoehe: 1.5 });
-        else if (e.was === 2) { ton.spiele('mondruf', { hoehe: 0.8 }); ton.ducke(0.4, 1.2); }
-        else if (e.was === 3) { ton.spiele('flutwarnung', { hoehe: 1.5 }); ton.spiele('warnung'); }
-        else { ton.spiele('explosion', { hoehe: 0.6 }); ton.ducke(0.5, 0.8); }
+        if (e.was === 1) ton.spiele('mondwarnung');
+        else if (e.was === 2) { ton.spiele('schwerelos'); ton.ducke(0.4, 1.4); }
+        else if (e.was === 3) { ton.spiele('mondalarm'); ton.ducke(0.6, 1); }
+        else { ton.spiele('mondkracht'); ton.ducke(0.4, 0.9); }
         continue;
       }
       if (e.art === 'platsch') { ton.spiele('platsch', { ort: e.x / 19000, hoehe: streue() }); continue; }
@@ -126,12 +125,15 @@ export class Geschehen {
   /** Zeit bis zum nächsten Geräusch der Umgebung: Brandung, Möwen, Boje, Schiff, Wal. */
   private readonly warte = [1, 5, 8, 17, 26];
   /** Was man am Leuchtturm immer hört, leise und an wechselnden Stellen. */
-  meer(dt: number): void {
-    const dran = [['brandung', 3.2, 3], ['moewe', 7, 9], ['bojenglocke', 9, 7], ['schiffshorn', 26, 22], ['walgesang', 30, 25]] as const;
+  meer(dt: number): void { this.umgebung(dt, [['brandung', 3.2, 3], ['moewe', 7, 9], ['bojenglocke', 9, 7], ['schiffshorn', 26, 22], ['walgesang', 30, 25]]); }
+  /** Auf dem Traummond: Spieluhr, Eisenbahn, Funk und Quietscheente. */
+  mond(dt: number): void { this.umgebung(dt, [['spieluhr', 6, 7], ['holzbahn', 19, 14], ['funk', 15, 16], ['quietsch', 24, 20]]); }
+
+  private umgebung(dt: number, dran: readonly (readonly [Klang | 'brandung' | 'moewe' | 'spieluhr', number, number])[]): void {
     dran.forEach(([n, mindestens, dazu], i) => {
       if ((this.warte[i]! -= dt) > 0) return;
       this.warte[i] = mindestens + Math.random() * dazu;
-      ton.spiele(n === 'brandung' || n === 'moewe' ? einer(n) : n, { ort: n === 'bojenglocke' ? 0.5 : Math.random() * 1.4 - 0.7, laut: n === 'brandung' ? 0.55 : 0.5, hoehe: streue(1, 0.08) });
+      ton.spiele(n === 'brandung' || n === 'moewe' || n === 'spieluhr' ? einer(n) : n, { ort: n === 'bojenglocke' ? 0.5 : Math.random() * 1.4 - 0.7, laut: n === 'brandung' ? 0.55 : 0.5, hoehe: streue(1, 0.08) });
     });
   }
 

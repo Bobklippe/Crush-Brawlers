@@ -1,14 +1,15 @@
 import { beiAenderung, einstellungen } from '../einstellungen';
 import { MARKEN, VORLAUF, type Klang } from './marken';
 
-/** `kampf` gehört zum Dachgarten, `turm` zum Leuchtturm. */
-export type Stueck = 'titel' | 'kampf' | 'turm';
+/** `kampf` gehört zum Dachgarten, `turm` zum Leuchtturm, `mond` zum Traummond. */
+type Kampfstueck = 'kampf' | 'turm' | 'mond';
+export type Stueck = 'titel' | Kampfstueck;
 /** Länge der Schleifen in Sekunden, passend zu Tempo und Takten in `klang/musik.py`. */
-const LAENGE = { titel: (16 * 4 * 60) / 75, kampf: (32 * 4 * 60) / 150, turm: (32 * 4 * 60) / 150 } as const;
+const LAENGE = { titel: (16 * 4 * 60) / 75, kampf: (32 * 4 * 60) / 150, turm: (32 * 4 * 60) / 150, mond: (32 * 4 * 60) / 150 } as const;
 const SCHLAG = 60 / 150;
 /** Die Kampfmusik besteht aus Schichten. Takt und Grund laufen immer, die anderen kommen zwischen `von` und `bis` dazu. */
 const SCHICHTEN = [{ n: 'takt', von: -1, bis: 0 }, { n: 'grund', von: -1, bis: 0 }, { n: 'streicher', von: 0.1, bis: 0.35 }, { n: 'gitarre', von: 0.38, bis: 0.62 }, { n: 'wild', von: 0.68, bis: 0.92 }] as const;
-const datei = (was: Stueck, schicht: string) => (was === 'turm' ? `turm-${schicht}` : schicht);
+const datei = (was: Stueck, schicht: string) => (was === 'turm' || was === 'mond' ? `${was}-${schicht}` : schicht);
 /** Schläge, die alles außer dem Schlagzeug schweigt, solange die Belohnungsmelodie spielt. */
 const JUBEL = 8;
 /** So viel spielt jedes Stück vor und nach der Schleife weiter. */
@@ -78,7 +79,7 @@ class Ton {
       this.stuecke.set('titel', await this.hole('titel'));
       this.beginne();
       this.stuecke.set('belohnung', await this.hole('belohnung'));
-      await this.holeKampf(this.will === 'turm' ? 'turm' : 'kampf');
+      await this.holeKampf(this.will && this.will !== 'titel' ? this.will : 'kampf');
       this.beginne();
     } catch (e) {
       console.warn('Ton nicht verfügbar', e);
@@ -86,14 +87,14 @@ class Ton {
   }
 
   private holt: Stueck | null = null;
-  /** Lädt die Schichten eines Kampfstücks. Das andere wird vergessen, beide zusammen brauchen auf dem Handy zu viel Speicher. */
-  private async holeKampf(was: 'kampf' | 'turm'): Promise<void> {
+  /** Lädt die Schichten eines Kampfstücks. Die anderen werden vergessen, alle zusammen brauchen auf dem Handy zu viel Speicher. */
+  private async holeKampf(was: Kampfstueck): Promise<void> {
     if (!this.ctx || this.holt === was) return;
     this.holt = was;
     try {
       const neu = await Promise.all(SCHICHTEN.map(async (s) => [datei(was, s.n), await this.hole(datei(was, s.n))] as const));
       if (this.holt !== was) return;
-      for (const s of SCHICHTEN) this.stuecke.delete(datei(was === 'turm' ? 'kampf' : 'turm', s.n));
+      for (const alt of ['kampf', 'turm', 'mond'] as const) if (alt !== was) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n));
       for (const [n, a] of neu) this.stuecke.set(n, a);
       this.beginne();
     } catch { if (this.holt === was) this.holt = null; }
@@ -153,7 +154,7 @@ class Ton {
   spieleMusik(was: Stueck | null): void {
     if (was === this.will) return;
     this.will = was;
-    if ((was === 'kampf' || was === 'turm') && this.stuecke.has('belohnung')) void this.holeKampf(was);
+    if (was && was !== 'titel' && this.stuecke.has('belohnung')) void this.holeKampf(was);
     this.beginne();
   }
 
@@ -230,12 +231,20 @@ class Ton {
     g.setTargetAtTime(1, ende - 0.05, 0.06);
   }
 
+  private schwebt = false;
+  /** Schwerelosigkeit: Die Musik klingt weicher, wie unter einem Helm. */
+  schwebe(an: boolean): void {
+    if (!this.ctx || an === this.schwebt) return;
+    this.schwebt = an;
+    if (!this.gedaempft) this.dumpf.frequency.setTargetAtTime(an ? 1900 : 20000, this.ctx.currentTime, an ? 0.5 : 0.05);
+  }
+
   /** Zeitlupe oder Pause: Die Musik klingt wie durch eine Wand. */
   daempfe(an: boolean): void {
     if (!this.ctx || an === this.gedaempft) return;
     this.gedaempft = an;
     const t = this.ctx.currentTime;
-    this.dumpf.frequency.setTargetAtTime(an ? 420 : 20000, t, an ? 0.03 : 0.12);
+    this.dumpf.frequency.setTargetAtTime(an ? 420 : this.schwebt ? 1900 : 20000, t, an ? 0.03 : 0.12);
     this.leiser.gain.setTargetAtTime(an ? 0.6 : 1, t, 0.06);
   }
 

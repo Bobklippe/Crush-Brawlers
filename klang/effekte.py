@@ -257,6 +257,26 @@ _f = np.interp(np.linspace(0, 1, n_), [0, 0.25, 0.55, 0.8, 1], [150, 210, 175, 3
 _ph = 2 * np.pi * np.cumsum(_f) / R
 klang("walgesang", hall(sum(np.sin(h * _ph) / h ** 1.1 for h in (1, 2, 3, 4)) * huelle(n_, 0.4, 0.8), 0.6, 2.6, 100, 2500), 0.34)
 
+# Traummond: Spieluhr zum Aufziehen, Sog ins Schweben, ablaufendes Uhrwerk und der Moment, in dem die Schwerkraft wiederkommt
+_zack = lambda f, d=0.9, k=6: metall(d, f, GLOCKE[:4], k)
+klang("mondwarnung", hall(zusammen(*[(a("kenney", "Punch_heavy", i, 0.04, 2.6, 900), 0.055 * i, 0.22 + 0.01 * i) for i in range(20)], *[(_zack(f), 0.16 * i, 0.55 + 0.05 * i) for i, f in enumerate((659, 784, 988, 1175, 1319, 1568, 1976, 2349))],
+                                      (norm(gleiten(1.6, 120, 420, 0.9, "voll")) * np.linspace(0.05, 1, int(1.6 * R)), 0, 0.28)), 0.3, 1.2), 0.66)
+_n = int(2.6 * R)
+_chor = sum(norm(obertoene(m, 2.6, 7, 1.1, vib=0.004)[:_n]) for m in (64, 71, 76, 78, 83)) * np.interp(np.linspace(0, 1, _n), [0, 0.3, 0.6, 1], [0, 1, 0.7, 0])
+klang("schwerelos", hall(zusammen((norm(_chor), 0, 0.75), (wisch(1.5, 160, 5200, 0.8, 0.75), 0, 0.85), (norm(gleiten(1.2, 70, 380, 1.6)) * np.linspace(0.2, 1, int(1.2 * R)), 0, 0.5), *[(_zack(f, 0.7, 7), 0.5 + 0.09 * i, 0.3) for i, f in enumerate((988, 1175, 1319, 1568, 1976, 2349, 2637, 3136))]), 0.4, 2.0), 0.74)
+# Die Spieluhr läuft ab: immer langsamer und tiefer, dazu ein dringender Doppelton
+klang("mondalarm", hall(zusammen(*[(_zack(f, 0.8, 6), b, 0.7) for f, b in ((1568, 0), (1319, 0.14), (988, 0.30), (1480, 0.50), (1245, 0.74), (932, 1.04), (1397, 1.40), (880, 1.84))],
+                                    *[(norm(obertoene(m, 0.16, 8, 0.7)[:int(0.16 * R)] * huelle(int(0.16 * R), 0.004, 0.05)), 0.22 * i + 0.32 * (i // 2), 0.5) for i, m in enumerate((76, 70, 76, 70, 76, 70))]), 0.25, 1.0), 0.72)
+klang("mondkracht", hall(saettige(zusammen((norm(gleiten(0.4, 1400, 90, 5, "voll")), 0, 0.5), (a("sammlung", "^Explosion-01", 0, 1.2, 0.62), 0.22, 1), (a("sammlung", "^Rock-breaking-01", 0, 0.9, 0.6), 0.24, 0.9), (bauch(1.5, 130, 30, 2.6, 5), 0.22, 1.2),
+                                              *[(a("sammlung", "Wood-cracking", i, 0.25, 1.1 + 0.15 * i, 300), 0.30 + 0.09 * i, 0.55) for i in range(4)], (_zack(494, 1.4, 3), 0.25, 0.35)), 2.2), 0.2, 1.3), 0.96)
+# Leise Umgebung: verlorene Spieluhrtöne, Holzpfeife der Eisenbahn, Funkgerät, Quietscheente
+for i, folge in enumerate(((1319, 1568, 1976), (1175, 1480, 1319), (988, 1319, 1175, 784))):
+    klang(f"spieluhr{i}", hall(zusammen(*[(_zack(f, 1.1, 5), 0.26 * j, 0.7) for j, f in enumerate(folge)]), 0.5, 2.0), 0.26)
+_pfiff = lambda d: norm(sum(norm(obertoene(m, d, 3, 1.6)[:int(d * R)]) for m in (79, 82, 86)) + 0.5 * norm(band(rauschen(d), 1500, 5000))[:int(d * R)]) * huelle(int(d * R), 0.03, 0.08)
+klang("holzbahn", hall(zusammen((_pfiff(0.24), 0, 0.8), (_pfiff(0.55), 0.34, 1), *[(a("sammlung", "Wood-cracking", i % 3, 0.05, 1.6, 700), 1.0 + 0.13 * i + 0.1 * (i // 2), 0.35) for i in range(8)]), 0.4, 1.6), 0.26)
+klang("funk", hall(zusammen((np.sin(2 * np.pi * 2525 * zeit(0.22)) * huelle(int(0.22 * R), 0.004, 0.02), 0, 0.5), (norm(band(rauschen(0.8), 700, 2600)) * huelle(int(0.8 * R), 0.02, 0.1), 0.24, 0.28), (np.sin(2 * np.pi * 2475 * zeit(0.22)) * huelle(int(0.22 * R), 0.004, 0.02), 1.06, 0.5)), 0.2, 0.7), 0.2)
+klang("quietsch", hall(zusammen(*[(norm(np.tanh(2.5 * np.sin(2 * np.pi * np.cumsum(np.interp(np.linspace(0, 1, int(0.2 * R)), [0, 0.3, 1], [v, v * 1.5, v * 1.1])) / R))) * huelle(int(0.2 * R), 0.01, 0.06), 0.25 * i, 0.8) for i, v in enumerate((820, 980))]), 0.35, 1.1), 0.2)
+
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):
@@ -275,7 +295,7 @@ if __name__ == "__main__":
         luecke = np.zeros(int(0.06 * R))
         teile += [x, luecke]
         ort += (len(x) + len(luecke)) / R
-    schreibe("effekte.mp3", mit_marke(np.concatenate(teile)[:, None]), 96000)
+    schreibe("effekte.mp3", mit_marke(np.concatenate(teile)[:, None]), 80000)
     ziel = os.path.join(os.path.dirname(__file__), "..", "src", "klang", "marken.ts")
     os.makedirs(os.path.dirname(ziel), exist_ok=True)
     with open(ziel, "w", encoding="utf8", newline="\n") as f:

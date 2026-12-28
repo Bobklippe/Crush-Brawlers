@@ -150,6 +150,9 @@ void main() {
       basis = vFarbe * hell * (1.0 + korn * 0.34 + korn2 * 0.16 * smoothstep(26.0, 10.0, weg)); strich *= 0.22;
       // Eine Kraterwand neigt sich zur Mitte: Die zur Sonne gewandte Seite leuchtet, die andere liegt im Schatten
       N = normalize(N + (flach ? vec3(kipp.x, 0.0, kipp.y) : quer ? vec3(0.0, kipp.y, kipp.x) : vec3(kipp, 0.0)) * 0.95);
+    } else if (uGrau > 0.5) {
+      // Spielzeug: lackiert und satt, die weiße Sonne bleicht es sonst aus
+      basis = vFarbe * (1.0 + strich * 0.22); basis = max(vec3(0.0), mix(vec3(dot(basis, vec3(0.30, 0.59, 0.11))), basis, 1.22)) * 0.86; strich *= 0.35;
     }
   #endif
 
@@ -204,6 +207,12 @@ void main() {
       c += basis * vec3(2.9, 1.18, 0.30) * (exp(-dot(l1, l1) * 0.36) + exp(-dot(l2, l2) * 0.36) + 0.85 * exp(-dot(l3, l3) * 0.17)) * fl * (0.4 + 0.6 * ao);
       ls = leuchtfeuer(vWelt);
       c += basis * vec3(3.1, 1.85, 0.72) * ls * (0.55 + 0.45 * max(0.0, dot(N, normalize(vec3(0.0, 7.4, -5.0) - vWelt)))) * ao;
+    } else {
+      // Traummond: Pilzlampen am hinteren Rand der Flächen, links und rechts gleich, und der Schimmer der Lichterkette
+      vec3 s = vec3(abs(vWelt.x), vWelt.yz), l1 = s - vec3(4.55, 0.95, -3.7), l2 = s - vec3(11.35, 1.65, -3.7);
+      float fl = 0.96 + 0.04 * sin(uZeit * 2.1 + vWelt.x * 0.3);
+      c += basis * vec3(3.4, 1.55, 0.50) * (exp(-dot(l1, l1) * 0.30) + exp(-dot(l2, l2) * 0.30)) * fl * (0.35 + 0.65 * ao);
+      c += basis * vec3(0.55, 0.34, 0.26) * exp(-(vWelt.z + 4.75) * (vWelt.z + 4.75) * 0.22) * smoothstep(-2.0, 0.6, vWelt.y) * smoothstep(13.5, 11.0, s.x) * ao;
     }
   #endif
 
@@ -234,7 +243,7 @@ void main() {
   #if !defined(ART_FIGUR) && !defined(ART_STADT)
     // Alles hinter der Kampffläche tritt zurück, damit die Figuren vorn klar bleiben
     float hinten = smoothstep(-1.0, -2.4, vWelt.z);
-    c = mix(c, c * mix(vec3(0.58, 0.55, 0.80), vec3(0.74), uGrau), hinten * (mat > 0.75 ? 0.0 : 1.0));
+    c = mix(c, c * mix(vec3(0.58, 0.55, 0.80), vec3(0.80), uGrau), hinten * (mat > 0.75 ? 0.0 : 1.0));
   #endif
 
   #if defined(ART_LAUB)
@@ -290,7 +299,8 @@ void main() {
       #ifdef ART_FIGUR
         c = vFarbe * 1.25;
       #else
-        c = vFarbe * vec3(2.0, 1.05, 0.55) * fl * (0.8 + strich * 1.3) * mix(0.35, 1.0, ao) * (uOrt > 0.5 ? 1.15 : 0.45 + 0.75 * exp(-pow((vWelt.x + 4.2) * 0.62, 2.0) - pow(vWelt.y - 1.2, 2.0) * 0.5 + (vWelt.y < 0.0 ? 1.4 : 0.0)));
+        if (uGrau > 0.5) c = vFarbe * vec3(2.5, 2.2, 1.75) * (0.80 + 0.28 * max(dot(N, V), 0.0)) * (0.96 + 0.04 * fl);
+        else c = vFarbe * vec3(2.0, 1.05, 0.55) * fl * (0.8 + strich * 1.3) * mix(0.35, 1.0, ao) * (uOrt > 0.5 ? 1.15 : 0.45 + 0.75 * exp(-pow((vWelt.x + 4.2) * 0.62, 2.0) - pow(vWelt.y - 1.2, 2.0) * 0.5 + (vWelt.y < 0.0 ? 1.4 : 0.0)));
       #endif
     #endif
   }
@@ -311,7 +321,7 @@ void main() {
     #ifdef ART_LAUB
       c = ruhig(c, mix(0.62, 1.0, smoothstep(-0.6, -2.2, vWelt.z)));
     #else
-      c = ruhig(c, smoothstep(-0.9, -2.6, vWelt.z));
+      c = ruhig(c, smoothstep(-0.9, -2.6, vWelt.z) * (uGrau > 0.5 ? 0.55 : 1.0));
     #endif
   #endif
   #ifdef ART_FIGUR

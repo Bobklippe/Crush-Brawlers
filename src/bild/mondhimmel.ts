@@ -9,13 +9,13 @@ ${STERNE}
 vec2 bahn(float t,float hoch){ return vec2(1.15-2.3*t,-.10+hoch*sin(3.1416*t)); }
 void main(){
   vec3 R=normalize(vR); float az=atan(R.x,-R.z), el=asin(clamp(R.y,-1.,1.)); vec2 q=vec2(az*cos(el*.8),el);
-  float p=texture2D(uPinsel,vec2(az*1.1,el*2.6)).r-.5, p2=texture2D(uPinsel,vec2(az*.42+uZeit*.0008,el*.9)).r, p3=texture2D(uPinsel,vec2(az*.95-uZeit*.0011+.4,el*2.1)).r;
+  float p=texture2D(uPinsel,vec2(az*1.1,el*2.6)).r-.5, quer=dot(R,normalize(vec3(.66,-.74,.05))), laengs=dot(R,normalize(vec3(.74,.66,.0))), p2=texture2D(uPinsel,vec2(quer*1.5+uZeit*.0008,laengs*.42)).r, p3=texture2D(uPinsel,vec2(quer*3.1+.4,laengs*.95-uZeit*.0011)).r;
   // Ohne Luft ist der Himmel schwarz, bis hinunter zum Horizont. Nur ein Hauch Blau
   vec3 c=mix(vec3(.0035,.0040,.0100),vec3(.0015,.0016,.0050),smoothstep(0.,.5,el));
   // Milchstraße: schräges Band aus kaltem und warmem Sternenstaub mit dunklen Wolken darin
-  float quer=dot(R,normalize(vec3(.66,-.74,.05))), breit=exp(-quer*quer*30.), kern=exp(-quer*quer*190.), wol=p2*.6+p3*.4;
-  float staub=smoothstep(.36,.62,wol), riss=smoothstep(.50,.40,texture2D(uPinsel,vec2(az*1.5+quer*1.7,el*1.1+.2)).r)*kern;
-  c+=(vec3(.018,.025,.066)*breit*(.4+staub)+mix(vec3(.055,.055,.12),vec3(.20,.145,.10),staub)*kern*(.35+.9*staub))*(1.-riss*.85);
+  float breit=exp(-quer*quer*30.), kern=exp(-quer*quer*190.), wol=p2*.6+p3*.4;
+  float staub=smoothstep(.36,.62,wol), riss=smoothstep(.56,.34,texture2D(uPinsel,vec2(quer*3.6+.1,laengs*.8+.2)).r)*kern;
+  c+=(vec3(.018,.025,.066)*breit*(.4+staub)+mix(vec3(.055,.055,.12),vec3(.20,.145,.10),staub)*kern*(.35+.9*staub))*(1.-riss*.6);
   c+=vec3(.10,.025,.06)*smoothstep(.60,.78,p3)*breit*.5;
   float frei=1.-riss*.7;
   // Alles zieht ganz langsam vorbei. Drei Größen Sterne, hell und klar
@@ -23,8 +23,8 @@ void main(){
   c+=(sterne(zug*24.,.30,.050)*5.0+sterne(zug*46.+9.,.42+breit*.25,.10)*2.9+sterne(zug*110.+31.,.42+breit*.5,.15)*1.7)*frei;
   // Sonne: steigt alle anderthalb Minuten auf und blendet kurz
   float ts=fract(uZeit/96.+.30); vec2 S=bahn(clamp((ts-.05)/.5,0.,1.),.31); float da=smoothstep(.05,.12,ts)*smoothstep(.55,.48,ts), ds=length(q-S);
-  c+=(vec3(3.0,2.7,2.3)*exp(-ds*22.)+vec3(.16,.15,.14)*exp(-ds*6.))*da+vec3(24.,20.,15.)*smoothstep(.040,.033,ds)*da;
-  float w=atan(q.y-S.y,q.x-S.x); c+=vec3(1.5,1.4,1.25)*exp(-ds*7.5)*pow(abs(sin(w*4.+.4)),22.)*da*.8;
+  c+=(vec3(2.2,2.0,1.8)*exp(-ds*26.)+vec3(.07,.068,.075)*exp(-ds*6.))*da+vec3(24.,20.,15.)*smoothstep(.040,.033,ds)*da;
+  float w=atan(q.y-S.y,q.x-S.x); c+=vec3(.95,.90,.85)*exp(-ds*10.)*pow(abs(sin(w*4.+.4)),22.)*da*.8;
   // Die kleine Erde, dreht sich unter ihren Wolken
   vec2 E=vec2(-.13+.07*sin(uZeit*.011),.185+.015*sin(uZeit*.017)), m=q-E; float r=.066, d=length(m);
   if(d<r*1.02){ vec2 u=m/r; float z=sqrt(max(1.-dot(u,u),0.)); vec2 k=vec2(atan(u.x,z)+uZeit*.035,asin(clamp(u.y,-1.,1.)));

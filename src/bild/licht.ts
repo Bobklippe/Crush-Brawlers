@@ -53,7 +53,7 @@ export const RUHIG = 'uniform float uKampf; vec3 ruhig(vec3 c,float k){ return m
 const STIMMUNG = {
   dachgarten: { am: SONNE_HIMMEL.toArray(), sonne: [2.55, 1.16, 0.42], himmel: [0.115, 0.19, 0.55], boden: [0.20, 0.075, 0.15], rand: [3.2, 1.45, 0.55], warm: [1.02, 0.34, 0.13], kalt: [0.060, 0.070, 0.225] },
   leuchtturm: { am: [-0.27, 0.245, -1], sonne: [0.74, 1.02, 1.72], himmel: [0.135, 0.215, 0.50], boden: [0.045, 0.10, 0.17], rand: [1.0, 1.7, 3.1], warm: [0.125, 0.225, 0.40], kalt: [0.018, 0.045, 0.110] },
-  traummond: { am: [-0.42, 0.40, -1], sonne: [2.15, 2.05, 1.90], himmel: [0.105, 0.120, 0.170], boden: [0.070, 0.068, 0.072], rand: [2.1, 2.1, 2.4], warm: [0.120, 0.112, 0.105], kalt: [0.050, 0.050, 0.056] },
+  traummond: { am: [-0.42, 0.40, -1], sonne: [2.15, 2.05, 1.90], himmel: [0.105, 0.120, 0.170], boden: [0.070, 0.068, 0.072], rand: [2.1, 2.1, 2.4], warm: [0.066, 0.062, 0.062], kalt: [0.050, 0.050, 0.056] },
 } as const;
 
 export function stimmeEin(ort: keyof typeof STIMMUNG): void {
