@@ -223,6 +223,15 @@ klang("bojenglocke", hall(zusammen((a("sammlung", "^Bell-01", 0, 1.6, 0.62, 200)
 klang("schiffshorn", hall(zusammen(*[(norm(obertoene(f, 1.7, 9, 0.9)[:int(1.7 * R)] * huelle(int(1.7 * R), 0.16, 0.35)), 0, g) for f, g in ((42, 1), (49, 0.7), (54, 0.35))]), 0.45, 2.0, 120, 3000), 0.4)
 klang("flutwarnung", hall(zusammen(*[(a("sammlung", "^Bell-01", 0, 0.8, 0.8, 250), 0.42 * i, 0.9) for i in range(5)], *[(norm(obertoene(f, 1.0, 10, 0.8)[:int(1.0 * R)] * huelle(int(1.0 * R), 0.06, 0.2)), 0.1 + 1.15 * j, 0.7) for j in range(2) for f in (45, 52)],
                                       (a("sammlung", "^Loop-water-02", 0, 2.4, 0.6, zack=False) * np.linspace(1, 0.1, len(a("sammlung", "^Loop-water-02", 0, 2.4, 0.6, zack=False))), 0, 0.6)), 0.25, 1.2), 0.72)
+# Stampfer: pfeifender Sturz, drei verschiedene Einschläge, die Luke und die Spieluhr zum Heilen
+_ab = gleiten(0.34, 1500, 420, 2.2, "voll")
+klang("sturz", hall(zusammen((norm(_ab * np.linspace(0.2, 1, len(_ab)) ** 1.4), 0, 0.30), (wisch(0.36, 500, 3600, 0.75, 0.6), 0, 1)), 0.08, 0.3), 0.5)
+klang("nagel", hall(saettige(zusammen((metall(0.5, 1240, GLOCKE[:4], 13), 0, 0.42), (a("sammlung", "^Rock-breaking-01", 0, 0.4, 1.25), 0, 0.8), (a("sammlung", "Wood-cracking", 1, 0.25, 0.9, 300), 0.01, 0.6), (bauch(0.35, 210, 60, 11), 0, 1)), 1.7), 0.12, 0.5), 0.82)
+klang("anker", hall(saettige(zusammen((a("sammlung", "^Explosion-01", 0, 1.0, 0.8), 0, 0.9), (metall(1.2, 236, GLOCKE[:5], 5), 0, 0.5), (K["kette1"], 0.05, 0.7), (a("sammlung", "^Rock-breaking-01", 0, 0.8, 0.7), 0.01, 0.9), (bauch(1.0, 160, 36, 4, 8), 0, 1.1)), 1.9), 0.2, 1.0), 0.95)
+klang("plumps", hall(saettige(zusammen((a("kenney", "Punch_heavy", 1, 0.16, 1.2), 0, 0.8), (gleiten(0.26, 180, 620, 6) * np.exp(-np.linspace(0, 5, len(gleiten(0.26, 180, 620, 6)))), 0.03, 0.7), (stimme(0.18, (560, 780, 640), "uiä", 0.05, 0.2, 77), 0.06, 0.55)), 1.3), 0.12, 0.35), 0.7)
+klang("luke", hall(saettige(zusammen((a("sammlung", "Wood-cracking", 0, 0.4, 0.8, 200), 0, 1), (metall(0.4, 430, GLOCKE[:4], 11), 0.02, 0.35), (K["ziegelbruch"], 0.03, 0.6), (bauch(0.3, 170, 60, 12), 0, 0.8)), 1.5), 0.12, 0.5), 0.75)
+klang("schlummer", hall(zusammen(*[(metall(1.1, f, GLOCKE[:3], 5), b, 0.55) for f, b in ((1319, 0), (1568, 0.17), (1976, 0.34), (1760, 0.51), (2637, 0.72))]), 0.4, 1.4), 0.5)
+
 _n = int(3.4 * R)
 _roll = norm(band(rauschen(3.4)[:_n], 60, 2600)) * np.interp(np.linspace(0, 1, _n), [0, 0.35, 0.5, 1], [0.05, 0.7, 1, 0])
 klang("flut", hall(saettige(zusammen((_roll, 0, 1.0), (a("wisch", "cinematic-thunder-big", 0, 2.4, 0.7), 1.1, 0.8), (a("sammlung", "^Splash-0[13579]", 0, 1.6, 0.55), 1.2, 0.9), (a("sammlung", "^Splash-1[135]", 1, 1.6, 0.6), 1.45, 0.8), (bauch(1.6, 90, 34, 2.4, 5), 1.05, 0.9)), 1.6), 0.2, 1.2), 0.92)

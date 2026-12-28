@@ -24,7 +24,7 @@ const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fa
   'leicht', 'nach', 'seite', 'hoch', 'tief', 'lauf', 'lneutral', 'lvorn', 'lhinten', 'lhoch', 'ltief', 'wseite', 'whoch', 'wtief',
   'getroffen', 'taumeln', 'liegen', 'sieg',
   'schild', 'rolle', 'ausweichen', 'luftweichen', 'greifen', 'halten', 'stossen', 'gehalten', 'benommen', 'wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief',
-  'sstand', 'sseite', 'shoch', 'stief', 'super', 'zielen'] as const;
+  'sstand', 'sseite', 'shoch', 'stief', 'sturz', 'super', 'zielen'] as const;
 /** Diese Bewegungen hat nicht jede Figur. */
 const NUR_MANCHE: readonly string[] = ['zielen'];
 type Name = (typeof NAMEN)[number];
@@ -76,18 +76,18 @@ interface Aussehen {
 }
 export const AUSSEHEN: Record<FigurName, Aussehen> = {
   tilda: {
-    schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null], ['super', null]], ausgeholt: 7,
+    schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['hammer', 0.68, 'hammer', 0.20], faust: ['handR', 0.16, 'unterarmR', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
     rennt: 3.7, geht: 1.75, breite: 0.86, kopf: 1.1, mitte: 0.95, gross: 1, mund: { y: 1.503, z: 0.170, neigt: 0.45, breit: 0.031, hoch: 0.036 },
   },
   onno: {
-    schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null], ['super', null]], ausgeholt: 10,
+    schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null], ['super', null], ['sturz', 'hammer']], ausgeholt: 10,
     waffe: { hammer: ['kette6', 0.32, 'kette2', 0], faust: ['handL', 0.18, 'unterarmL', 0.02], fuss: ['fussR', 0.19, 'unterschenkelR', 0.04] },
     rennt: 3.4, geht: 1.6, breite: 1.06, kopf: 1.3, mitte: 0.95, gross: 1, mund: { y: 1.588, z: 0.226, neigt: 0.1, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
     kette: { glieder: [1, 2, 3, 4, 5, 6].map((i) => `kette${i}`), ende: 0.36, dick: 0.13, koerper: [['oberschenkelL', 0.15], ['oberschenkelR', 0.15], ['bauch', 0.24], ['brust', 0.25], ['kopf', 0.22]] },
   },
   adnaya: {
-    schlaege: ADNAYAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', null], ['shoch', null], ['stief', null], ['super', null]], ausgeholt: 7,
+    schlaege: ADNAYAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', null], ['shoch', null], ['stief', null], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['handR', 0.08, 'unterarmR', 0], faust: ['handR', 0.08, 'unterarmR', 0], fuss: ['fussR', 0.10, 'unterschenkelR', 0] },
     rennt: 1.9, geht: 0.72, breite: 0.70, kopf: 0.60, mitte: 0.52, gross: 0.56, mund: { y: 0.613, z: 0.150, neigt: 0.35, breit: 0.026, hoch: 0.040 }, ruft: true, weg: 0.74,
   },
@@ -125,6 +125,8 @@ export class FigurBild {
   private letztX = 0;
   private spur = 0;
   private auraZeit = 0;
+  /** Im Spiel, auch wenn sie gerade unter dem Dach steckt: Namensschild und Kamera bleiben dann bei ihr. */
+  da = true;
   private readonly bogen: Klingenbogen;
   private readonly waffe: Record<Waffe, { aussen: [Bone, number]; innen: [Bone, number] }>;
   readonly aussehen: Aussehen;
@@ -350,6 +352,13 @@ export class FigurBild {
         t.ring(new Vector3(x + k.blick * 0.36, y + 1, 0.3), GOLD, 2.6, 0.24);
         t.staub(x, y, 6, 0.7);
         break;
+      case 'aufprall':
+        this.stauchV = k.boden < 0 ? 3 : -5;
+        this.ausdruck.treffer(0, 0.5, 0.5, k.blick);
+        break;
+      case 'auftauchen':
+        this.stauchV = 5;
+        break;
       default:
     }
   }
@@ -384,8 +393,12 @@ export class FigurBild {
     // Beim Mondritt steht sie oben auf dem Mond
     const y = MathUtils.lerp(altY, neuY, u) / 1000;
     const vx = neu.vx * 0.06, vy = neu.vy * 0.06;   // Meter pro Sekunde
-    this.gruppe.visible = neu.lage !== Lage.Besiegt;
-    if (!this.gruppe.visible) return;
+    this.da = neu.lage !== Lage.Besiegt;
+    this.gruppe.visible = this.da && neu.versteckt === 0;
+    if (!this.gruppe.visible) {
+      if (this.da) this.mitte.set(x, y + this.aussehen.mitte, 0);     // unter dem Dach: Schild und Kamera laufen mit
+      return;
+    }
     // Beim Einschlag zittert das Opfer, beim Aufladen die Kämpferin
     const zitter = neu.starre > 0 && neu.lage === Lage.Getroffen ? 0.055 : neu.laedt > 0 ? 0.006 + neu.ladung * 0.0004 : 0;
     this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, 0);
@@ -411,7 +424,7 @@ export class FigurBild {
     // Ausholen, zustoßen, nachschwingen: Der ganze Körper geht mit, schwere Schläge weiter
     const hieb = neu.lage === Lage.Angriff ? this.werte.angriffe[neu.angriff] ?? spezialVon(neu, this.werte) : undefined;
     let lehnZiel = 0;
-    if (hieb && hieb.schaden > 0 && neu.angriff !== Schlag.SpezialHoch) {
+    if (hieb && !hieb.sturz && hieb.schaden > 0 && neu.angriff !== Schlag.SpezialHoch) {
       const wucht = hieb.wucht ? 1 : 0.55, hin = neu.angriff === Schlag.LuftHinten ? -1 : 1;
       if (neu.laedt > 0) lehnZiel = -0.10 - neu.ladung * 0.0014;
       else if (neu.zeit < hieb.anlauf - 2) lehnZiel = -0.15 * wucht * hin;

@@ -241,8 +241,9 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   if (!ziel || !haupt) return KEINE_EINGABE;
   const mitte = (haupt.links + haupt.rechts) / 2 | 0;
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
+  const stufe = { leicht: 0, mittel: 1, schwer: 2 }[g?.stufe ?? 'mittel'] as 0 | 1 | 2;
   /** Schwere Figuren treffen härter, dafür schlägt der Computer mit ihnen seltener zu als mit leichten. */
-  const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm : undefined) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
+  const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm?.[stufe] : undefined) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
   const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);
@@ -285,6 +286,8 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   const seite = dx >= 0 ? 1 : -1, weit = Math.abs(dx);
 
   if (k.lage === Lage.Angriff) {
+    // Unter dem Dach: hinlaufen und unter ihm auftauchen
+    if (k.versteckt > 0) return { x: weit > 250 ? seite * 100 : 0, y: 0, tasten: weit < 550 && Math.abs(dy) < 1500 ? frisch(Taste.Angriff) : 0 };
     // Mondritt: überrollen, wer im Weg steht, und platzen lassen, sobald es sich lohnt oder unter ihm nichts mehr ist
     if (reitet(k)) {
       const r = mondRadius(k), fehlt = dx + (wurf((z.schritt >> 5) + laune, wer + 230, 201) - 100) * (kann.daneben / 100 | 0);
@@ -335,12 +338,24 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
     if (a) return a;
   }
 
-  const unangreifbar = ziel.schutz > 20 || ziel.lage === Lage.Erscheinen || ziel.lage === Lage.Liegen;
+  const unangreifbar = ziel.schutz > 20 || ziel.versteckt > 0 || ziel.lage === Lage.Erscheinen || ziel.lage === Lage.Liegen;
   // Superangriff, wenn der andere davor steht und sich nicht schon schützt
   if (k.super >= SUPER.voll && k.boden >= 0 && !unangreifbar && ziel.amEnde < 2 && ziel.lage !== Lage.Schild && ziel.lage !== Lage.Haengen && weit > 900 && weit < 7500 && dy > -1200 && dy < 1900
     && wurf((z.schritt / 14 | 0) + laune, wer + 170, 100) < kann.super) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Spezial) };
   const stuermt = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.SpezialSeite;
   const wirft = ziel.lage === Lage.Angriff && (ziel.angriff === Schlag.SpezialStand ? ziel.zeit > 18 || weit < 1100 : ziel.angriff === Schlag.SpezialTief);
+  // Er stampft von oben herab: Schild hoch
+  const stampft = ziel.lage === Lage.Angriff && ziel.boden < 0 && (ziel.angriff === Schlag.LuftTief || ziel.angriff === Schlag.SpezialSturz);
+  if (stampft && k.boden >= 0 && k.schild > 600 && weit < 2300 && dy > 200 && dy < 7000 && wurf((z.schritt >> 6) + laune, wer + 260, 100) < kann.schild + 25) return { x: 0, y: 0, tasten: Taste.Schild };
+  // Selbst stampfen: wenn er unter einem steht und dort wirklich Boden ist
+  const boden = arena.plattformen.some((p) => !p.weg && k.x > p.links + 300 && k.x < p.rechts - 300 && p.oben <= k.y && (!z.flutLage || !!p.scheibe));
+  const lust = wurf((z.schritt / 12 | 0) + laune, wer + 270, 100), heilt = !!w.spezial[5]?.sturz?.heilt;
+  if (k.boden < 0 && k.lage === Lage.Luft && k.hilflos === 0 && boden) {
+    if (heilt && k.trost === 0 && k.prozent > 30 && weit > 3200 && lust < kann.spezial * 12) return { x: 0, y: -100, tasten: frisch(Taste.Spezial) };
+    if (!unangreifbar && dy < -900 && weit < 750 && lust < eifer(kann.angriff) * 2) return { x: 0, y: -100, tasten: frisch(!heilt && ruhig < 50 ? Taste.Spezial : Taste.Angriff) };
+  }
+  // Zum Heilen erst einmal in die Luft
+  if (heilt && k.boden >= 0 && k.trost === 0 && k.prozent > 30 && weit > 4000 && !z.flutLage && lust < kann.spezial * 6) return { x: 0, y: 0, tasten: frisch(Taste.Springen) };
   /** Er kann sich gerade nicht wehren. */
   const offen = ziel.lage === Lage.Benommen || ziel.lage === Lage.Landen || (ziel.lage === Lage.Angriff && ziel.laedt === 0 && (stuermt ? ziel.zeit > 26 : ziel.zeit > 12 || wirft));
   const reich = w.angriffe[Schlag.Seite]!.kasten[1] - 50;

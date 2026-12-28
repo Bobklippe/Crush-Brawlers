@@ -462,11 +462,13 @@ lhoch = folge(24, (0, FLUG(), ""),
     (5, FLUG(dreh=(-4, 0, 10), brust=(-10, 0, 0), kopf=(-30, 0, -8), armR=(120, 4, 0), ellR=6, handR=(70, 0, 0), armL=(-30, 40, 0), ellL=30, hammer=1, gross=1.15, fussL=(.03, .10, .20, 50, 1), fussR=(.03, -.10, .04, 64, 1), **WUT), "zu"),
     (11, FLUG(dreh=(-14, 0, 14), brust=(-18, 0, 0), kopf=(-26, 0, -10), armR=(188, 8, 0), ellR=10, handR=(70, 0, 0), armL=(-36, 40, 0), ellL=30, hammer=1, gross=1.15, fussL=(.03, .14, .24, 50, 1), fussR=(.03, -.14, .06, 64, 1), **WUT), "aus"),
     (17, FLUG(armR=(120, 20, 0), ellR=70, hammer=1), ""), (24, FLUG(), ""))
-ltief = folge(33, (0, FLUG(), ""),
-    (7, FLUG(dreh=(8, 0, 0), kopf=(20, 0, 0), brust=(-10, 0, 0), armR=(190, 10, 0), ellR=70, armL=(180, 10, 0), ellL=80, hammer=1, beide=1, fussL=(.04, .26, .62, 20, 1), fussR=(.04, .16, .58, 30, 1)), "aus"),
-    (10, FLUG(dreh=(34, 0, 0), bauch=(20, 0, 0), brust=(18, 0, 0), kopf=(10, 0, 0), armR=(40, -4, 0), ellR=6, handR=(62, 0, 0), armL=(40, 0, 0), ellL=20, hammer=1, gross=1.35, beide=1, fussL=(.06, -.10, .52, 60, 1), fussR=(.06, -.20, .46, 66, 1), **WUT), "zu"),
-    (16, FLUG(dreh=(36, 0, 0), bauch=(20, 0, 0), brust=(18, 0, 0), kopf=(10, 0, 0), armR=(36, -4, 0), ellR=6, handR=(62, 0, 0), armL=(36, 0, 0), ellL=20, hammer=1, gross=1.35, beide=1, fussL=(.06, -.10, .52, 60, 1), fussR=(.06, -.20, .46, 66, 1), **WUT), ""),
-    (24, FLUG(armR=(40, 20, 0), ellR=50, hammer=1), ""), (33, FLUG(), ""))
+# Stampfer: hoch ausholen, dann mit dem Hammer voran senkrecht hinunter. Bild 15 ist der Aufprall.
+NAGEL = dict(dreh=(40, 0, 0), bauch=(20, 0, 0), brust=(18, 0, 0), kopf=(-6, 0, 0), armR=(46, -4, 0), ellR=4, handR=(62, 0, 0), armL=(44, 0, 0), ellL=18, hammer=1, gross=1.6, beide=1, fussL=(.06, -.16, .62, 60, 1), fussR=(.06, -.30, .54, 66, 1))
+ltief = folge(32, (0, FLUG(), ""),
+    (8, FLUG(lage=(0, .06, .08), dreh=(-16, 0, 0), bauch=(-10, 0, 0), brust=(-18, 0, 0), kopf=(24, 0, 0), armR=(200, 8, 0), ellR=54, armL=(192, 8, 0), ellL=64, hammer=1, gross=1.35, beide=1, fussL=(.05, .20, .66, 10, 1), fussR=(.05, .10, .60, 20, 1), braue=22, lid=14, mund=.2), "aus"),
+    (10, FLUG(**NAGEL, **WUT), "zu"), (15, FLUG(**NAGEL, **WUT), ""),
+    (16, G(lage=(0, -.06, -.50), dreh=(44, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armR=(52, -4, 0), ellR=4, handR=(62, 0, 0), armL=(50, 0, 0), ellL=18, hammer=1, gross=1.6, beide=1, fussL=(.15, .30, 0, 0), fussR=(.15, -.26, 0, 34), **WUT), "zu"),
+    (21, G(lage=(0, -.04, -.44), dreh=(38, 0, 0), bauch=(14, 0, 0), brust=(12, 0, 0), kopf=(-30, 0, 0), armR=(50, -2, 0), ellR=10, handR=(62, 0, 0), armL=(46, 4, 0), ellL=26, hammer=1, gross=1.3, beide=1, fussL=(.14, .30, 0, 0), fussR=(.14, -.26, 0, 30), **WUT), ""), (32, G(), ""))
 # Wuchtschläge: Bis Bild 7 ausholen. Dort bleibt das Bild beim Aufladen stehen.
 wseite = folge(41, (0, G(), ""),
     (7, G(lage=(0, .16, -.26), dreh=(2, 0, -78), bauch=(0, 0, -14), brust=(-4, 0, -34), hals=(0, 0, 30), kopf=(-4, 0, 74), armR=(80, 88, 0), ellR=34, handR=(70, 0, 85), armL=(60, 0, 0), ellL=60, hammer=1, gross=1.5, beide=1, fussL=(.12, .32, 0, 0), fussR=(.12, -.36, 0, 10), braue=22, lid=16, mund=.1), "aus"),
@@ -639,18 +641,27 @@ super_ = folge(49, (0, G(), ""),
     (22, G(lage=(0, .03, .04), dreh=(-13, 0, -10), bauch=(-8, 0, 0), brust=(-16, 0, 0), kopf=(-36, 0, 8), armR=(182, 10, 0), ellR=8, armL=(164, 30, 0), ellL=12, fussL=(.12, .16, 0, 24), fussR=(.12, -.14, 0, 30), braue=24, lid=0, mund=1), ""),
     (27, G(lage=(0, -.16, -.34), dreh=(34, 0, 20), bauch=(12, 0, 0), brust=(12, 0, 16), kopf=(-34, 0, -30), armR=(78, 4, 0), ellR=4, armL=(-50, 44, 0), ellL=30, fussL=(.13, .44, 0, 0), fussR=(.13, -.36, 0, 44), **WUT), "zu"),
     (37, G(lage=(0, -.14, -.32), dreh=(30, 0, 22), bauch=(10, 0, 0), brust=(10, 0, 16), kopf=(-38, 0, -32), armR=(72, 0, 0), ellR=10, armL=(-46, 44, 0), ellL=34, fussL=(.13, .42, 0, 0), fussR=(.13, -.34, 0, 42), braue=20, lid=6, mund=.4), ""), (49, G(), ""))
-SPEZIAL = (("super", super_, 49), ("sstand", sstand, 34), ("sseite", sseite, 56), ("shoch", shoch, 34), ("stief", stief, 33))
+# Dachluke: kerzengerade durchs Dach, darunter durchlaufen und mit der Luke über dem Kopf wieder hinaus. Bild 16 ist der Aufprall.
+KERZE = dict(lage=(0, 0, .05), dreh=(2, 0, 0), bauch=(-2, 0, 0), brust=(-4, 0, 0), kopf=(16, 0, 0), armL=(176, 4, 0), ellL=4, armR=(176, 4, 0), ellR=4, fussL=(.04, .03, -.02, 50, 1), fussR=(.04, -.03, -.02, 54, 1))
+sturz = folge(38, (0, FLUG(), ""),
+    (8, FLUG(lage=(0, .02, .06), dreh=(26, 0, 0), bauch=(16, 0, 0), brust=(12, 0, 0), kopf=(20, 0, 0), armL=(60, 30, 0), ellL=100, armR=(60, 30, 0), ellR=100, fussL=(.07, .22, .78, 10, 1), fussR=(.07, .18, .74, 14, 1), braue=18, lid=14), "aus"),
+    (11, FLUG(**KERZE, **WUT), "zu"), (16, FLUG(**KERZE, **WUT), ""),
+    (17, G(lage=(0, 0, -.60), dreh=(20, 0, 0), kopf=(-20, 0, 0), armL=(166, 8, 0), ellL=40, armR=(166, 8, 0), ellR=40, fussL=(.12, .18, 0, 0), fussR=(.12, -.16, 0, 20), **WUT), ""),
+    (20, FLUG(lage=(0, 0, .42), dreh=(-8, 0, 0), brust=(-12, 0, 0), kopf=(-20, 0, 0), armL=(178, 6, 0), ellL=2, armR=(178, 6, 0), ellR=2, fussL=(.08, .10, .30, 50, 1), fussR=(.08, -.14, .22, 60, 1), braue=-6, lid=0, mund=.9), "aus"),
+    (24, FLUG(lage=(0, 0, .30), dreh=(-6, 0, 0), brust=(-10, 0, 0), kopf=(-16, 0, 0), armL=(150, 50, 0), ellL=10, armR=(150, 50, 0), ellR=10, fussL=(.10, .16, .30, 30, 1), fussR=(.10, -.18, .24, 40, 1), braue=-6, lid=0, mund=.9), ""),
+    (28, G(lage=(0, .02, -.38), dreh=(26, 0, -10), kopf=(-22, 0, 6), armL=(30, 50, 0), ellL=40, armR=(30, 50, 0), ellR=40, fussL=(.13, .24, 0, 0), fussR=(.13, -.22, 0, 16)), "zu"), (38, G(), ""))
+SPEZIAL = (("sturz", sturz, 38), ("super", super_, 49), ("sstand", sstand, 34), ("sseite", sseite, 56), ("shoch", shoch, 34), ("stief", stief, 33))
 
 ABWEHR = (("rolle", rolle, 31), ("ausweichen", ausweichen, 26), ("luftweichen", luftweichen, 44), ("greifen", greifen, 34), ("stossen", stossen, 12),
           ("wurfvorn", wurfvorn, 29), ("wurfzurueck", wurfzurueck, 33), ("wurfhoch", wurfhoch, 32), ("wurftief", wurftief, 33))
 ABWEHR_KREIS = (("schild", schild, 60), ("halten", halten, 40), ("gehalten", gehalten, 18), ("benommen", benommen, 54))
 
 KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 24), ("hoch", hoch, 23), ("tief", tief, 20), ("lauf", lauf, 30),
-         ("lneutral", lneutral, 24), ("lvorn", lvorn, 25), ("lhinten", lhinten, 25), ("lhoch", lhoch, 24), ("ltief", ltief, 33),
+         ("lneutral", lneutral, 24), ("lvorn", lvorn, 25), ("lhinten", lhinten, 25), ("lhoch", lhoch, 24), ("ltief", ltief, 32),
          ("wseite", wseite, 41), ("whoch", whoch, 44), ("wtief", wtief, 40), ("getroffen", getroffen, 20), ("liegen", liegen, 26))
 # So viele Einzelbilder bis zum Treffer, für die Prüfbilder
-TRIFFT = dict(super=26, leicht=4, nach=4, seite=6, hoch=5, tief=4, lauf=6, lneutral=8, lvorn=7, lhinten=7, lhoch=5, ltief=10, wseite=13, whoch=13, wtief=12, getroffen=2, liegen=3,
-              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, sstand=11, sseite=12, shoch=10, stief=5, wurfvorn=13, wurfzurueck=16, wurfhoch=14, wurftief=17)
+TRIFFT = dict(super=26, leicht=4, nach=4, seite=6, hoch=5, tief=4, lauf=6, lneutral=8, lvorn=7, lhinten=7, lhoch=5, ltief=15, wseite=13, whoch=13, wtief=12, getroffen=2, liegen=3,
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, sstand=11, sseite=12, shoch=10, stief=5, sturz=16, wurfvorn=13, wurfzurueck=16, wurfhoch=14, wurftief=17)
 
 ALLE = (("stehen", stehen, 72, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", absprung, 5, False),
         ("steigen", steigen, 12, True), ("gipfel", gipfel, 12, True), ("fallen", fallen, 14, True), ("landen", landen, 18, False),

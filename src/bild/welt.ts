@@ -330,7 +330,7 @@ export class Welt {
   /** Wo auf dem Bildschirm (0..1) ist die Stelle über dem Kopf? Null, wenn die Figur nicht zu sehen ist. */
   ueberKopf(i: number): { x: number; y: number; breite: number } | null {
     const f = this.figuren[i];
-    if (!f || !f.gruppe.visible || i >= this.aktiv) return null;
+    if (!f || !f.da || i >= this.aktiv) return null;
     const p = this.t.copy(f.mitte);
     p.y += f.aussehen.kopf;
     const weit = -p.clone().applyMatrix4(this.kamera.matrixWorldInverse).z;
@@ -386,6 +386,7 @@ export class Welt {
       const f = this.figuren[e.wer];
       if (!f) continue;
       f.ereignis(e, k);
+      if (e.art === 'aufprall' && e.angriff === Schlag.SpezialSturz && f.name === 'onno') { this.gewalten.schlageEin(e.x / 1000, e.y / 1000); this.leuchte(e.x / 1000, e.y / 1000 + 1, BLITZLICHT, einstellungen.ruhig ? 1.4 : 4, 0.45); }
       const s = this.spezial.ereignis(e, k, f.farbe);
       if (s) {
         if (s.welle > 0) this.druckwelle(s.x, s.y, s.welle);
@@ -550,13 +551,13 @@ export class Welt {
   private rahmen(dt: number, neu: Zustand): void {
     const k = this.kamera, tan = Math.tan(MathUtils.degToRad(k.fov / 2));
     const sieger = neu.phase === Phase.Vorbei && neu.phaseZeit > 40 ? this.figuren[neu.sieger] : undefined;
-    const meine = !sieger && this.ich >= 0 && this.ich < this.aktiv ? this.figuren[this.ich] : undefined, ich = meine?.gruppe.visible ? this.imBild(meine) : null;
+    const meine = !sieger && this.ich >= 0 && this.ich < this.aktiv ? this.figuren[this.ich] : undefined, ich = meine?.da ? this.imBild(meine) : null;
     // Die eigene Figur bleibt in der Mitte des Bildes: höchstens so weit rückt sie zum Rand, in Anteilen der halben Bildbreite und -höhe
     const zone = 0.5, seite = 2.9, hoch = 2.7, weiteste = ich ? (k.aspect < 1.6 ? 29 : 25) : 36;
     const fern = weiteste * tan * (1 + zone), fernX = fern * k.aspect - seite, fernY = fern - hoch;
     let x0 = 99, x1 = -99, y0 = 99, y1 = -99;
     this.figuren.forEach((f, i) => {
-      if (sieger ? f !== sieger : i >= this.aktiv || !f.gruppe.visible) return;
+      if (sieger ? f !== sieger : i >= this.aktiv || !f.da) return;
       let { x, y } = this.imBild(f);
       // Wer weiter weg ist, als die Kamera zurückfahren darf, steht außerhalb. Ein Schild am Bildrand zeigt, wo.
       if (ich) { x = MathUtils.clamp(x, ich.x - fernX, ich.x + fernX); y = MathUtils.clamp(y, ich.y - fernY, ich.y + fernY); }

@@ -92,6 +92,13 @@ export class Geschehen {
         case 'geworfen':
           if (e.was === Wurfding.Schall) { spiele('schrei', { hoehe: streue(1.12 - k.ladung * 0.005), laut: 0.7 + k.ladung * 0.012 }); if (k.ladung > 24) ton.ducke(0.5, 0.4); }
           if (e.was < 3) spiele((['ziegel', 'licht', 'falle'] as const)[e.was] ?? 'ziegel'); break;
+        case 'aufprall': {
+          const spezial = e.angriff === Schlag.SpezialSturz;
+          if (wer === 'onno') { spiele(spezial ? 'blitz' : 'anker'); ton.ducke(0.35, 0.6); } else if (wer === 'tilda') spiele(spezial ? 'luke' : 'nagel'); else spiele('plumps', { hoehe: streue(spezial ? 0.8 : 1), laut: spezial ? 0.6 : 1 });
+          break;
+        }
+        case 'auftauchen': spiele('luke', { hoehe: streue(1.15) }); spiele(einer('wucht')); break;
+        case 'heilung': spiele('schlummer', { hoehe: 1 }); break;
         case 'mondritt': spiele('mondruf', { hoehe: 1.15 }); spiele('mondfall', { hoehe: 1, laut: 0.6 }); ton.ducke(0.4, 1.2); break;
         case 'mond': spiele('mondsturz', { hoehe: 1.1 - e.gross * 0.0009 }); ton.ducke(0.25, 0.9); break;
         case 'geschossEnde': {
@@ -121,6 +128,7 @@ export class Geschehen {
   }
 
   private schlag(a: number, wer: Wahl, spiele: (n: Klang, art?: Art) => void): void {
+    if (a === Schlag.LuftTief || a === Schlag.SpezialSturz) { spiele('sturz', { hoehe: streue(KOERPER[wer].hoehe) }); if (wer === 'adnaya' && a === Schlag.LuftTief) spiele('kichern'); return; }
     if (wer === 'adnaya') {
       if (a === Schlag.Super || a === Schlag.SpezialStand) return;      // ihr Schrei kommt mit `zielt` und `geworfen`
       if (a === Schlag.SpezialSeite) return spiele('lachen');

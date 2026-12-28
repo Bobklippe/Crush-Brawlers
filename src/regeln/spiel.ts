@@ -3,10 +3,10 @@
  * kein Zugriff auf Bild, Uhr oder Browser. Gleiche Eingaben ergeben immer das gleiche Ergebnis.
  */
 import type { Arena } from './arena';
-import { Schlag, type Angriff, type Spezial } from './angriffe';
+import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { bewegeGeschosse, lawine, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
-import { AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, SUPER, WIND, type FigurWerte } from './werte';
+import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
 
 export const Taste = {
   Springen: 1,
@@ -148,6 +148,10 @@ export interface Kaempfer {
   zielX: number;
   zielGross: number;
   zielRest: number;
+  /** Restliche Einzelbilder unter dem Dach, dort trifft einen nichts. */
+  versteckt: number;
+  /** So lange heilt der Schlummermond noch nicht wieder. */
+  trost: number;
 }
 
 export interface Geschoss {
@@ -238,6 +242,10 @@ export type Ereignis =
   | { art: 'mond'; wer: number; x: number; y: number; gross: number }
   | { art: 'gespiegelt'; wer: number; x: number; y: number }
   | { art: 'hub'; wer: number }
+  /** Stampfer schlägt auf. */
+  | { art: 'aufprall'; wer: number; angriff: number; x: number; y: number }
+  | { art: 'auftauchen'; wer: number; x: number; y: number }
+  | { art: 'heilung'; wer: number; menge: number }
   /** Treffer weggesteckt, ohne zu fliegen. */
   | { art: 'panzer'; wer: number; von: number; x: number; y: number; schaden: number }
   | { art: 'losgerissen'; wer: number; von: number }
@@ -312,6 +320,8 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     zielX: 0,
     zielGross: 0,
     zielRest: 0,
+    versteckt: 0,
+    trost: 0,
     serie: 0,
     gebannt: 0,
   };
@@ -389,7 +399,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
-    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest);
+    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost);
   }
   for (const g of z.geschosse) {
     nimm(g.art); nimm(g.wer); nimm(g.x); nimm(g.y); nimm(g.vx); nimm(g.vy); nimm(g.zeit); nimm(g.staerke); nimm(g.liegt); nimm(g.gross); nimm(g.getroffen);
@@ -487,7 +497,7 @@ export function boe(z: Zustand): number {
 /** Schub der Böe auf eine Figur in diesem Schritt. Leichte trägt es weiter als schwere. */
 function schub(k: Kaempfer, z: Zustand, w: FigurWerte): number {
   const b = boe(z);
-  if (!b || (k.lage === Lage.Angriff && k.zeit <= (spezialVon(k, w)?.steht ?? -1))) return 0;
+  if (!b || k.versteckt > 0 || stuerzt(k, w) || (k.lage === Lage.Angriff && k.zeit <= (spezialVon(k, w)?.steht ?? -1))) return 0;
   const kraft = k.boden < 0 ? WIND.luft : k.lage === Lage.Schild || k.lage === Lage.Liegen ? WIND.schild : WIND.boden;
   return ((b * kraft * 2) / (100 + w.gewicht)) | 0;
 }
@@ -599,7 +609,7 @@ function draengle(alle: Kaempfer[], arena: Arena): void {
   for (let i = 0; i < alle.length; i++) {
     for (let j = i + 1; j < alle.length; j++) {
       const a = alle[i]!, b = alle[j]!;
-      if (a.boden < 0 || a.boden !== b.boden || a.partner >= 0 || b.partner >= 0 || rollt(a) || rollt(b) || reitet(a) || reitet(b) || a.starre > 0 || b.starre > 0) continue;
+      if (a.boden < 0 || a.boden !== b.boden || a.partner >= 0 || b.partner >= 0 || rollt(a) || rollt(b) || a.versteckt > 0 || b.versteckt > 0 || reitet(a) || reitet(b) || a.starre > 0 || b.starre > 0) continue;
       const d = b.x - a.x;
       const nah = KAMPF.abstand - Math.abs(d);
       if (nah <= 0) continue;
@@ -616,13 +626,14 @@ function treffer(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigni
   const alle = z.kaempfer;
   const liste: Hieb[] = [];
   alle.forEach((k, von) => {
-    if (k.lage !== Lage.Angriff || k.laedt > 0 || k.starre > 0) return;
+    if (k.lage !== Lage.Angriff || k.laedt > 0 || k.starre > 0 || k.versteckt > 0) return;
     const wk = werte[von] ?? werte[0];
     const s = wk && spezialVon(k, wk), voll = s ?? wk?.angriffe[k.angriff];
     // Mehrfachtreffer: In jedem Takt trifft es wieder jeden, der letzte ist der starke
     const takt = s?.folge ? k.zeit - s.anlauf - 1 : 0, letzter = !s?.folge || takt >= s.aktiv - (s.aktiv % s.folge.alle || s.folge.alle);
     if (s?.folge && takt % s.folge.alle === 0) k.getroffen = 0;
-    const a = voll && s?.folge && !letzter ? { ...voll, ...s.folge } : voll;
+    const amBoden = voll?.sturz && k.zeit > voll.anlauf + voll.aktiv ? voll.sturz.aufprall : undefined;
+    const a = voll && amBoden ? { ...voll, ...amBoden, anlauf: voll.anlauf + voll.aktiv, aktiv: AUFPRALL_DAUER } : voll && s?.folge && !letzter ? { ...voll, ...s.folge } : voll;
     if (!a || a.schaden === 0 || k.zeit <= a.anlauf || k.zeit > a.anlauf + a.aktiv) return;
     const links = k.x + (k.blick > 0 ? a.kasten[0] : -a.kasten[1]);
     const rechts = k.x + (k.blick > 0 ? a.kasten[1] : -a.kasten[0]);
@@ -722,6 +733,17 @@ export function spezialVon(k: Kaempfer, w: FigurWerte): Spezial | undefined {
   return k.angriff >= Schlag.SpezialStand ? w.spezial[k.angriff - Schlag.SpezialStand] : undefined;
 }
 
+/** Der Stampfer, der gerade läuft. */
+function sturzVon(k: Kaempfer, w: FigurWerte): Angriff | undefined {
+  const a = k.lage === Lage.Angriff ? spezialVon(k, w) ?? w.angriffe[k.angriff] : undefined;
+  return a?.sturz ? a : undefined;
+}
+/** Rast gerade senkrecht nach unten. */
+export function stuerzt(k: Kaempfer, w: FigurWerte): boolean {
+  const a = k.boden < 0 ? sturzVon(k, w) : undefined;
+  return !!a && k.zeit > a.anlauf && k.zeit <= a.anlauf + a.aktiv;
+}
+
 /** So hoch ist die Figur gerade zu treffen. */
 export function hoeheVon(k: Kaempfer, w: FigurWerte): number {
   const f = k.lage === Lage.Angriff ? spezialVon(k, w)?.flach : undefined;
@@ -740,7 +762,7 @@ export function ausweichZeiten(k: Kaempfer): { dauer: number; von: number; bis: 
 }
 
 export function unverwundbar(k: Kaempfer): boolean {
-  if (k.schutz > 0 || k.lage === Lage.Besiegt || k.lage === Lage.Erscheinen || k.lage === Lage.Liegen) return true;
+  if (k.schutz > 0 || k.versteckt > 0 || k.lage === Lage.Besiegt || k.lage === Lage.Erscheinen || k.lage === Lage.Liegen) return true;
   // Wer wirft, ist geschützt, damit der Wurf nicht mittendrin abreißt
   if (k.lage === Lage.Werfen) return k.partner >= 0;
   if (!rollt(k) && k.lage !== Lage.LuftAusweichen) return false;
@@ -896,7 +918,7 @@ function drehe(k: Kaempfer, x: number, w: FigurWerte): void {
     k.blick = -k.blick;
     return;
   }
-  if (spezial || k.boden < 0) return;
+  if (spezial || k.boden < 0 || a.sturz) return;
   const danach = k.zeit - a.anlauf - a.aktiv;
   const ab = wucht || k.angriff === Schlag.Lauf ? UMDREHEN.schwer : k.getroffen ? UMDREHEN.getroffen : UMDREHEN.daneben;
   if (danach <= 0 || danach * 100 < a.ende * ab) return;
@@ -919,7 +941,7 @@ function waehleAngriff(k: Kaempfer, x: number, y: number): number {
 
 /** Welcher Spezialangriff passt zum Stick? -1, wenn er gerade nicht geht. */
 function waehleSpezial(k: Kaempfer, x: number, y: number): number {
-  if (Math.abs(y) >= EINGABE.runterAb && Math.abs(y) >= Math.abs(x)) return y > 0 ? Schlag.SpezialHoch : Schlag.SpezialTief;
+  if (Math.abs(y) >= EINGABE.runterAb && Math.abs(y) >= Math.abs(x)) return y > 0 ? Schlag.SpezialHoch : k.boden >= 0 ? Schlag.SpezialTief : Schlag.SpezialSturz;
   if (Math.abs(x) < 40) return Schlag.SpezialStand;
   return k.boden >= 0 || k.seiteFrei > 0 ? Schlag.SpezialSeite : -1;
 }
@@ -1034,7 +1056,7 @@ function schlage(k: Kaempfer, wer: number, nummer: number, ereignisse: Ereignis[
   k.getroffen = 0;
   k.laedt = 0;
   k.ladung = 0;
-  k.zielGross = k.zielRest = 0;
+  k.zielGross = k.zielRest = k.versteckt = 0;
   k.schutz = 0;
   wechsle(k, Lage.Angriff);
   ereignisse.push({ art: 'schlag', wer, angriff: nummer });
@@ -1045,6 +1067,41 @@ function willZurueck(k: Kaempfer): boolean {
   return k.merkX * k.blick <= -40;
 }
 
+/** Stampfer: fallen bis zum Boden, untertauchen, heilen. Meldet, ob der Rest des Angriffs noch warten muss. */
+function fuehreSturz(k: Kaempfer, wer: number, a: Angriff, s: Sturz, w: FigurWerte, ereignisse: Ereignis[]): boolean {
+  const unten = a.anlauf + a.aktiv;
+  if (k.boden < 0 && k.zeit > a.anlauf && k.zeit <= unten) {
+    // Neben der Arena bricht der Sturz ab, damit man sich noch retten kann
+    if (k.y < STURZ_ENDE) {
+      k.angriff = -1;
+      k.vy = -w.fallTempo;
+      wechsle(k, Lage.Luft);
+      return true;
+    }
+    if (k.zeit === unten) k.zeit = unten - 1;
+    return true;
+  }
+  if (k.versteckt > 0) {
+    const raus = s.taucht! - k.versteckt >= TAUCHEN.mindestens && (k.angriffVorgemerkt > 0 || k.spezialVorgemerkt > 0 || k.sprungVorgemerkt > 0);
+    k.versteckt = k.boden < 0 ? 0 : Math.min(k.versteckt - 1, raus ? TAUCHEN.warnung : TAUCHEN.laengstens);
+    k.angriffVorgemerkt = k.spezialVorgemerkt = k.sprungVorgemerkt = 0;
+    if (k.versteckt > 0) {
+      k.zeit = unten;
+      return true;
+    }
+    k.getroffen = 0;
+    ereignisse.push({ art: 'auftauchen', wer, x: k.x, y: k.y });
+  }
+  if (s.heilt && k.zeit === unten + TROST.nach && k.boden >= 0 && k.trost === 0) {
+    const menge = Math.min(s.heilt, k.prozent);
+    k.prozent -= menge;
+    if (k.amEnde === 1 && k.prozent < w.rauswurfAb) k.amEnde = 0;
+    k.trost = TROST.pause;
+    ereignisse.push({ art: 'heilung', wer, menge });
+  }
+  return false;
+}
+
 /** Läuft in jedem Schritt eines Angriffs. Meldet, ob der Angriff noch andauert. */
 function fuehreAngriff(k: Kaempfer, wer: number, tasten: number, w: FigurWerte, ereignisse: Ereignis[]): void {
   const a = spezialVon(k, w) ?? w.angriffe[k.angriff];
@@ -1053,6 +1110,7 @@ function fuehreAngriff(k: Kaempfer, wer: number, tasten: number, w: FigurWerte, 
     wechsle(k, k.boden >= 0 ? Lage.Stehen : Lage.Luft);
     return;
   }
+  if (a.sturz && fuehreSturz(k, wer, a, a.sturz, w, ereignisse)) return;
   // Tiefer Atemzug: Wer die Taste hält, schreit lauter
   const atem = spezialVon(k, w)?.halten;
   if (atem && k.zeit === 8 && (tasten & Taste.Spezial) && k.ladung < atem) {
@@ -1145,6 +1203,7 @@ function bewege(
   k.zeit = Math.min(k.zeit + 1, 1_000_000);
   if (k.superVorgemerkt > 0) k.superVorgemerkt--;
   if (k.schutz > 0) k.schutz--;
+  if (k.trost > 0) k.trost--;
   if (k.griffSperre > 0) k.griffSperre--;
   if (k.muedeZeit > 0 && --k.muedeZeit === 0) k.muede = 0;
   if (k.lage !== Lage.Schild) k.schild = Math.min(k.schild + SCHILD.erholung, SCHILD.voll);
@@ -1201,7 +1260,7 @@ function bewege(
     ? k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen || k.lage === Lage.Wenden || (k.lage === Lage.Landen && k.zeit >= k.landeDauer)
     : k.lage === Lage.Luft && k.hilflos === 0;
   // Die eine Taste war einen Hauch früher: Was sie begonnen hat, wird noch zum Superangriff
-  const nochFrueh = k.zeit <= 4 && k.hilflos === 0 && (k.lage === Lage.LuftAusweichen || (k.lage === Lage.Angriff && k.angriff >= Schlag.SpezialStand && k.angriff < Schlag.Super));
+  const nochFrueh = k.zeit <= 4 && k.hilflos === 0 && (k.lage === Lage.LuftAusweichen || (k.lage === Lage.Angriff && k.angriff >= Schlag.SpezialStand && k.angriff !== Schlag.Super));
   if (k.superVorgemerkt > 0 && (bereit || nochFrueh || k.lage === Lage.Senken || (k.lage === Lage.Schild && k.betaeubt === 0))) {
     if (k.lage === Lage.LuftAusweichen) k.luftAusweichenFrei = 1;
     if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
@@ -1283,6 +1342,17 @@ function bewege(
     fuehreAngriff(k, wer, tasten, w, ereignisse);
     if (k.boden >= 0) k.vx = naehere(k.vx, 0, a === Schlag.Lauf ? 4 : BODEN.bremse);
     else fliege(k, wer, x, tippRunter && a < Schlag.SpezialStand, w, ereignisse);
+    const sturz = sturzVon(k, w);
+    if (sturz && k.boden < 0 && k.zeit <= sturz.anlauf + sturz.aktiv) {
+      const los = k.zeit > sturz.anlauf;
+      k.schnellfall = k.hilflos = 0;
+      k.vx = los ? 0 : (k.vx * 3 / 4) | 0;
+      k.vy = los ? -sturz.sturz!.tempo : k.zeit < 5 ? 45 : 0;
+    }
+    if (k.versteckt > 0) {
+      k.vx = (TAUCHEN.tempo * x / 100) | 0;
+      if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
+    }
     if (k.lage === Lage.Angriff) fuehreSpezial(k, wer, x, y, neu, w, z, ereignisse);
   } else if (k.lage === Lage.Getroffen && k.amEnde === 2) {
     // Fliegt geradeaus hinaus: kein Lenken, keine Schwerkraft, keine Landung
@@ -1683,13 +1753,15 @@ function verschiebe(
   }
 
   k.y += k.vy;
+  const stampft = stuerzt(k, w);
 
   for (let i = 0; i < arena.plattformen.length; i++) {
     const p = arena.plattformen[i];
     if (!p) continue;
     const drueber = k.x >= p.links && k.x <= p.rechts;
     // Durch die Drehscheibe fällt nur, wer im Stehen nach unten tippt. Ein Tritt aus der Luft endete sonst im Meer.
-    if (p.durchlaessig && ((untenGehalten && !p.scheibe) || k.durchfallen > 0)) continue;
+    // Ein Stampfer schlägt auf jeder Plattform auf
+    if (p.durchlaessig && !stampft && ((untenGehalten && !p.scheibe) || k.durchfallen > 0)) continue;
     if (k.vy <= 0 && drueber && altY >= p.oben - Math.max(0, p.fahrt?.y ?? 0) && k.y <= p.oben) {
       const tempo = -k.vy;
       const hart = tempo >= BODEN.hartAb;
@@ -1700,6 +1772,21 @@ function verschiebe(
       k.durchfallen = 0;
       if (reitet(k)) {
         if (tempo > 40) ereignisse.push({ art: 'landung', wer, hart, tempo });
+        return;
+      }
+      if (stampft) {
+        const a = sturzVon(k, w)!, s = a.sturz!;
+        k.zeit = a.anlauf + a.aktiv;
+        k.getroffen = 0;
+        k.seiteFrei = 1;
+        k.luftAusweichenFrei = 1;
+        k.versteckt = s.taucht ?? 0;
+        if (s.prallt) {
+          k.boden = -1;
+          k.vy = s.prallt;
+          k.doppelsprungFrei = w.luftspruenge;
+        }
+        ereignisse.push({ art: 'aufprall', wer, angriff: k.angriff, x: k.x, y: k.y });
         return;
       }
       k.landeDauer = hart ? BODEN.harteLandeDauer : BODEN.landeDauer;

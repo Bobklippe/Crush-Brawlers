@@ -94,6 +94,7 @@ export function wurf(a: number, b: number, n: number): number {
 
 function mascheVon(angriff: number, beideUnten: boolean): number {
   if (angriff === Schlag.SpezialStand || angriff === Schlag.SpezialTief) return Masche.Fern;
+  if (angriff === Schlag.SpezialSturz) return Masche.AusDerLuft;
   if (beideUnten) return Masche.AmBoden;
   if (angriff === Schlag.Hoch || angriff === Schlag.LuftHoch || angriff === Schlag.WuchtHoch || angriff === Schlag.SpezialHoch) return Masche.VonUnten;
   return angriff >= Schlag.LuftNeutral && angriff <= Schlag.LuftTief ? Masche.AusDerLuft : Masche.AmBoden;

@@ -74,20 +74,20 @@ export class Gewalten {
   }
 
   /** Der Blitz schlägt bei `x` (Meter) ein. */
-  schlageEin(x: number): void {
+  schlageEin(x: number, y = 0): void {
     const t = this.teilchen, r = einstellungen.ruhig;
     this.blitzAlter = 0;
-    this.blitz.position.set(x, 0, 0.25);
+    this.blitz.position.set(x, y, 0.25);
     this.blitz.material.uniforms.uArt!.value = Math.random();
-    t.neu({ x, y: 0.05, z: 0.4, form: Form.Ring, dreh: 0, streck: 5, g0: 0.3, g1: 1.7, dauer: 0.42, glut: 0.9 }, BLITZLICHT, 0.9);
-    t.neu({ x, y: 0.5, z: 0.4, form: Form.Ring, dreh: 0, g0: 0.5, g1: 5.4, dauer: 0.30, glut: 0.9 }, BLITZLICHT, 0.35);
-    t.funken(x, 0.15, 20, BLITZLICHT, 11);
-    t.feuer(x, 0.3, 0.6, GLUT, 0.6, 6);
-    t.glut(x, 0.3, 20, GLUT, 1.4);
-    t.staub(x, 0, 18, 1.7);
+    t.neu({ x, y: y + 0.05, z: 0.4, form: Form.Ring, dreh: 0, streck: 5, g0: 0.3, g1: 1.7, dauer: 0.42, glut: 0.9 }, BLITZLICHT, 0.9);
+    t.neu({ x, y: y + 0.5, z: 0.4, form: Form.Ring, dreh: 0, g0: 0.5, g1: 5.4, dauer: 0.30, glut: 0.9 }, BLITZLICHT, 0.35);
+    t.funken(x, y + 0.15, 20, BLITZLICHT, 11);
+    t.feuer(x, y + 0.3, 0.6, GLUT, 0.6, 6);
+    t.glut(x, y + 0.3, 20, GLUT, 1.4);
+    t.staub(x, y, 18, 1.7);
     // Kleine Funkenläufer über den nassen Boden
-    for (let i = 0; i < 10; i++) t.neu({ x, y: 0.06, z: (Math.random() - 0.3) * 1.2, vx: (i % 2 ? 1 : -1) * (5 + Math.random() * 13), vy: Math.random() * 0.6, form: Form.Funke, zug: 3.4, streck: 11, g0: 0.10, g1: 0.02, dauer: 0.35 + Math.random() * 0.25, glut: 1 }, i % 3 ? BLITZLICHT : WEISS, 1);
-    if (!r) t.streifen(x, 0.15, 13, BLITZLICHT, 0.35, 0.16);
+    for (let i = 0; i < 10; i++) t.neu({ x, y: y + 0.06, z: (Math.random() - 0.3) * 1.2, vx: (i % 2 ? 1 : -1) * (5 + Math.random() * 13), vy: Math.random() * 0.6, form: Form.Funke, zug: 3.4, streck: 11, g0: 0.10, g1: 0.02, dauer: 0.35 + Math.random() * 0.25, glut: 1 }, i % 3 ? BLITZLICHT : WEISS, 1);
+    if (!r) t.streifen(x, y + 0.15, 13, BLITZLICHT, 0.35, 0.16);
   }
 
   /** Gibt zurück, wie dunkel es gerade mindestens sein soll, damit das große Licht wirkt. */

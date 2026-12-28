@@ -23,7 +23,7 @@ export interface Kombo {
   /** Für den Test: erster Schlag und Folgen aus `tests/kombos.ts`. */
   probe: readonly [string, ...string[]];
 }
-interface Anleitung { titel: TextSchluessel; kurz: TextSchluessel; stil: TextSchluessel; boden: readonly Zug[]; wucht: readonly Zug[]; luft: readonly Zug[]; griff: readonly Zug[]; spezial: readonly (Zug & { hilfe: TextSchluessel })[]; kombos: readonly Kombo[] }
+interface Anleitung { titel: TextSchluessel; kurz: TextSchluessel; stil: TextSchluessel; boden: readonly Zug[]; wucht: readonly Zug[]; luft: readonly Zug[]; stampfer: readonly (Zug & { hilfe: TextSchluessel })[]; griff: readonly Zug[]; spezial: readonly (Zug & { hilfe: TextSchluessel })[]; kombos: readonly Kombo[] }
 
 const GRIFF: Druck = ['schild', 'angriff'];
 
@@ -48,7 +48,10 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugLuftVorn', druck: [['vor', 'angriff']], schlag: Schlag.LuftVorn, luft: true },
       { name: 'zugLuftHinten', druck: [['zurueck', 'angriff']], schlag: Schlag.LuftHinten, luft: true },
       { name: 'zugLuftHoch', druck: [['hoch', 'angriff']], schlag: Schlag.LuftHoch, luft: true },
-      { name: 'zugLuftTief', druck: [['runter', 'angriff']], schlag: Schlag.LuftTief, luft: true },
+    ],
+    stampfer: [
+      { name: 'zugDachnagel', druck: [['runter', 'angriff']], schlag: Schlag.LuftTief, luft: true, hilfe: 'hilfeDachnagel' },
+      { name: 'zugDachluke', druck: [['runter', 'spezial']], schlag: Schlag.SpezialSturz, luft: true, hilfe: 'hilfeDachluke' },
     ],
     griff: [
       { name: 'zugWurfVorn', druck: [GRIFF, ['vor']], schlag: Schlag.WurfVorn },
@@ -92,7 +95,10 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugLaterneVorn', druck: [['vor', 'angriff']], schlag: Schlag.LuftVorn, luft: true },
       { name: 'zugLuftHinten', druck: [['zurueck', 'angriff']], schlag: Schlag.LuftHinten, luft: true },
       { name: 'zugLuftHoch', druck: [['hoch', 'angriff']], schlag: Schlag.LuftHoch, luft: true },
-      { name: 'zugLaterneUnten', druck: [['runter', 'angriff']], schlag: Schlag.LuftTief, luft: true },
+    ],
+    stampfer: [
+      { name: 'zugAnkerschlag', druck: [['runter', 'angriff']], schlag: Schlag.LuftTief, luft: true, hilfe: 'hilfeAnkerschlag' },
+      { name: 'zugBlitzableiter', druck: [['runter', 'spezial']], schlag: Schlag.SpezialSturz, luft: true, hilfe: 'hilfeBlitzableiter' },
     ],
     griff: [
       { name: 'zugWurfVorn', druck: [GRIFF, ['vor']], schlag: Schlag.WurfVorn },
@@ -133,7 +139,10 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugRufVorn', druck: [['vor', 'angriff']], schlag: Schlag.LuftVorn, luft: true },
       { name: 'zugPopo', druck: [['zurueck', 'angriff']], schlag: Schlag.LuftHinten, luft: true },
       { name: 'zugRufHoch', druck: [['hoch', 'angriff']], schlag: Schlag.LuftHoch, luft: true },
-      { name: 'zugPlumps', druck: [['runter', 'angriff']], schlag: Schlag.LuftTief, luft: true },
+    ],
+    stampfer: [
+      { name: 'zugPopoklatscher', druck: [['runter', 'angriff']], schlag: Schlag.LuftTief, luft: true, hilfe: 'hilfePopoklatscher' },
+      { name: 'zugSchlummermond', druck: [['runter', 'spezial']], schlag: Schlag.SpezialSturz, luft: true, hilfe: 'hilfeSchlummermond' },
     ],
     griff: [
       { name: 'zugWurfVorn', druck: [GRIFF, ['vor']], schlag: Schlag.WurfVorn },
@@ -200,6 +209,8 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: Figur
     return f;
   };
   const schaden = (n: number) => {
+    const st = (w.spezial[n - Schlag.SpezialStand] ?? w.angriffe[n])?.sturz;
+    if (st) return (w.spezial[n - Schlag.SpezialStand] ?? w.angriffe[n])!.schaden + st.aufprall.schaden;
     const s = w.spezial[n - Schlag.SpezialStand];
     if (s?.folge) return s.schaden + Math.floor((s.aktiv - 1) / s.folge.alle) * s.folge.schaden;
     if (s?.lawine) return GESCHOSSE[Wurfding.Schornstein]!.schaden;
@@ -271,6 +282,7 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: Figur
   moves.append(et('p', 'hilfe', 'hilfeSchild'), et('p', 'hilfe', 'hilfeAusweichen'));
   teil('teilWucht', 'hilfeWucht', a.wucht.map(zug));
   teil('teilLuft', 'hilfeLuft', a.luft.map(zug));
+  teil('teilStampfer', 'hilfeStampfer', a.stampfer.flatMap((z) => [zug(z), et('p', 'hilfe wozu', z.hilfe)]));
   teil('teilBewegung', null, [
     w.luftspruenge > 1 ? reihe('zugDreifach', [['springen'], ['springen'], ['springen']]) : reihe('zugSprung', [['springen'], ['springen']]),
     reihe('zugFallen', [['runter']]),

@@ -133,9 +133,13 @@ lhinten = folge(25, (0, FLUG(), ""), (4, FLUG(lage=(0, -.10, .03), dreh=(-20, 0,
 lhoch = folge(23, (0, FLUG(), ""), (3, FLUG(dreh=(20, 0, 0), kopf=(-4, 0, 0), fussL=(.10, .20, .60, 10, 1), fussR=(.10, .20, .60, 10, 1)), "aus"),
     (5, FLUG(dreh=(-10, 0, 0), brust=(-12, 0, 0), kopf=(-36, 0, 0), armL=(170, 26, 0), ellL=4, armR=(170, 26, 0), ellR=4, fussL=(.12, .04, .06, 56, 1), fussR=(.12, -.04, .06, 56, 1), **BAH), "zu"),
     (11, FLUG(dreh=(-12, 0, 0), brust=(-12, 0, 0), kopf=(-36, 0, 0), armL=(172, 40, 0), ellL=4, armR=(172, 40, 0), ellR=4, fussL=(.12, .04, .06, 56, 1), fussR=(.12, -.04, .06, 56, 1), **BAH), ""), (23, FLUG(), ""))
-ltief = folge(34, (0, FLUG(), ""), (6, FLUG(dreh=(10, 0, 0), kopf=(14, 0, 0), fussL=(.10, .16, .80, 0, 1), fussR=(.10, .16, .80, 0, 1), armL=(150, 40, 0), armR=(150, 40, 0), braue=20, lid=20), "aus"),
-    (9, FLUG(dreh=(-4, 0, 0), kopf=(20, 0, 0), fussL=(.10, .06, -.04, 0, 1), fussR=(.10, .06, -.04, 0, 1), armL=(170, 30, 0), ellL=4, armR=(170, 30, 0), ellR=4, **SCHREI), "zu"),
-    (17, FLUG(dreh=(-4, 0, 0), kopf=(20, 0, 0), fussL=(.10, .06, -.04, 0, 1), fussR=(.10, .06, -.04, 0, 1), armL=(174, 34, 0), ellL=4, armR=(174, 34, 0), ellR=4, **SCHREI), ""), (34, FLUG(), ""))
+# Popoklatscher: Beine hoch, Hintern voran, danach federt sie wieder ab. Bild 16 ist der Aufprall.
+PLATSCH = dict(lage=(0, .10, -.10), dreh=(-14, 0, 0), bauch=(14, 0, 0), brust=(10, 0, 0), kopf=(-4, 0, 0), armL=(150, 50, 0), ellL=6, armR=(150, 50, 0), ellR=6, fussL=(.20, .66, .50, -30, 1), fussR=(.20, .62, .50, -30, 1))
+ltief = folge(30, (0, FLUG(), ""),
+    (8, FLUG(lage=(0, .02, .10), dreh=(24, 0, 0), bauch=(12, 0, 0), kopf=(-20, 0, 0), armL=(90, 40, 0), ellL=80, armR=(90, 40, 0), ellR=80, fussL=(.12, .24, .76, 0, 1), fussR=(.12, .20, .72, 0, 1), **FROH), "aus"),
+    (11, FLUG(**PLATSCH, **FROH), "zu"), (16, FLUG(**PLATSCH, **FROH), ""),
+    (19, FLUG(lage=(0, .02, .10), dreh=(-8, 0, 0), brust=(-10, 0, 0), kopf=(-20, 0, 0), armL=(140, 80, 0), ellL=4, armR=(140, 80, 0), ellR=4, fussL=(.24, .10, .10, 30, 1), fussR=(.24, -.10, .10, 30, 1), **FROH), "aus"),
+    (25, FLUG(lage=(0, .02, .08), dreh=(-6, 0, 0), brust=(-8, 0, 0), kopf=(-16, 0, 0), armL=(120, 84, 0), ellL=6, armR=(120, 84, 0), ellR=6, fussL=(.20, .10, .16, 30, 1), fussR=(.20, -.10, .16, 30, 1), **FROH), ""), (30, FLUG(), ""))
 
 # Wuchtschläge: bis Bild 7 ganz viel Luft holen, dort hält das Bild beim Aufladen an
 TIEFLUFT = {**LUFTHOLEN, "lage": (0, .20, -.08), "dreh": (-22, 0, -8), "bauch": (-14, 0, 0), "brust": (-20, 0, 0), "kopf": (-18, 0, 4), "lid": 40, "braue": 14, "armL": (-60, 60, 0), "armR": (-60, 60, 0), "ellL": 90, "ellR": 90}
@@ -184,6 +188,16 @@ def stief(t):
     a, b = {**RUHE, **stampf(1 - ab, ab, s)}, {**RUHE, **stampf(1, 0, -s)}
     h = weich(a, b, auf) if i < 2 else a
     h["kopf"] = (-6, 0, 26 * math.sin(z * 1.35)); h["armL"] = (20 + 60 * auf, 34, 0); h["armR"] = (20 + 60 * auf, 34, 0); return h
+
+
+# Schlummermond: gähnt, plumpst auf den Mond wie auf ein Kissen und nickt ein. Bild 16 ist der Aufprall, bei Bild 42 heilt er.
+KISSEN = dict(armL=(112, -14, 0), ellL=122, armR=(104, -14, 0), ellR=122)
+SCHLAF = dict(lage=(0, .08, -.56), dreh=(8, 12, 0), bauch=(10, 0, 0), brust=(10, 4, 0), kopf=(14, 22, 0), fussL=(.20, .60, .10, -30), fussR=(.20, .52, .08, -30), braue=-14, lid=ZU, mund=.12, **KISSEN)
+sturz = folge(66, (0, FLUG(), ""),
+    (8, FLUG(lage=(0, .04, .06), dreh=(-14, 0, 0), brust=(-14, 0, 0), kopf=(-24, 0, 0), armL=(164, 40, 0), ellL=30, armR=(130, 60, 0), ellR=70, fussL=(.12, .10, .24, 30, 1), fussR=(.12, -.04, .20, 36, 1), braue=-16, lid=52, mund=1.1), "aus"),
+    (11, FLUG(**{**SCHLAF, "lage": (0, .08, 0), "fussL": (.18, .44, .44, 0, 1), "fussR": (.18, .38, .42, 0, 1)}), ""), (16, FLUG(**{**SCHLAF, "lage": (0, .08, 0), "fussL": (.18, .44, .44, 0, 1), "fussR": (.18, .38, .42, 0, 1)}), ""),
+    (18, G(**{**SCHLAF, "lage": (0, .08, -.66)}), "zu"), (24, G(**SCHLAF), "aus"), (34, G(**{**SCHLAF, "lage": (0, .08, -.59), "kopf": (18, 24, 0)}), ""), (44, G(**SCHLAF), ""),
+    (53, G(lage=(0, .02, -.16), dreh=(-10, 0, 0), brust=(-14, 0, 0), kopf=(-22, 0, 0), armL=(168, 30, 0), ellL=8, armR=(168, 30, 0), ellR=8, fussL=(.12, .10, 0, 0), fussR=(.12, -.10, 0, 0), **FROH), "aus"), (66, G(), ""))
 
 
 def ohren(z_, **x):
@@ -236,12 +250,12 @@ def sieg(t):
 def benommen(t): return {**B.benommen(t), "lage": (.12 * SIN(t), .06 * COS(t), -.16), "mund": .4}
 
 
-KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 25), ("hoch", hoch, 23), ("tief", tief, 21), ("lauf", lauf, 32), ("lneutral", kreisel, 25), ("lvorn", lvorn, 24), ("lhinten", lhinten, 25), ("lhoch", lhoch, 23), ("ltief", ltief, 34),
+KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 25), ("hoch", hoch, 23), ("tief", tief, 21), ("lauf", lauf, 32), ("lneutral", kreisel, 25), ("lvorn", lvorn, 24), ("lhinten", lhinten, 25), ("lhoch", lhoch, 23), ("ltief", ltief, 30),
          ("wseite", wseite, 43), ("whoch", whoch, 45), ("wtief", wtief, 41), ("getroffen", getroffen, 20), ("liegen", liegen, 26))
-SPEZIAL = (("super", super_, 71), ("sstand", sstand, 35), ("sseite", sseite, 57), ("shoch", shoch, 36), ("stief", stief, 50))
+SPEZIAL = (("sturz", sturz, 66), ("super", super_, 71), ("sstand", sstand, 35), ("sseite", sseite, 57), ("shoch", shoch, 36), ("stief", stief, 50))
 ABWEHR = B.ABWEHR
 ABWEHR_KREIS = (("schild", schild, 60), ("halten", B.halten, 40), ("gehalten", B.gehalten, 18), ("benommen", benommen, 54), ("zielen", zielen, 24))
-TRIFFT = {**B.TRIFFT, **dict(super=44, leicht=5, nach=5, seite=9, hoch=7, tief=6, lauf=9, lneutral=9, lvorn=9, lhinten=8, lhoch=7, ltief=11, wseite=17, whoch=16, wtief=14, sstand=14, sseite=13, shoch=13, stief=12, schild=2)}
+TRIFFT = {**B.TRIFFT, **dict(super=44, leicht=5, nach=5, seite=9, hoch=7, tief=6, lauf=9, lneutral=9, lvorn=9, lhinten=8, lhoch=7, ltief=16, sturz=24, wseite=17, whoch=16, wtief=14, sstand=14, sseite=13, shoch=13, stief=12, schild=2)}
 auf_klein = lambda l: tuple((n, (lambda f: lambda t: klein(f(t)))(f), *r) for n, f, *r in l)
 KAMPF, SPEZIAL, ABWEHR, ABWEHR_KREIS = map(auf_klein, (KAMPF, SPEZIAL, ABWEHR, ABWEHR_KREIS))
 ALLE = auf_klein((("stehen", stehen, 120, True), ("gehen", gehen, 24, True), ("rennen", rennen, 16, True), ("absprung", absprung, 5, False), ("steigen", steigen, 12, True), ("gipfel", gipfel, 12, True), ("fallen", fallen, 14, True), ("landen", landen, 20, False),

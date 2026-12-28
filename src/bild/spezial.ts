@@ -7,6 +7,7 @@ import type { FigurBild } from './figur';
 import { EBENE_FIGUR, EBENE_WEICH } from './licht';
 import { gemaelde } from './material';
 import { Schallbild } from './schall';
+import { Stampferbild } from './stampfer';
 
 const WARM = new Color(4.2, 2.3, 0.75), WEISS = new Color(5, 4.4, 3.2), TON = new Color(2.6, 0.75, 0.28), FEUER = new Color(4.4, 1.55, 0.32), STAHL = new Color(2.2, 2.9, 3.8), RUSS = new Color(0.30, 0.20, 0.26), STEIN = new Color(0.95, 0.74, 0.55);
 const HOCH = new Vector3(0, 1, 0);
@@ -22,13 +23,15 @@ export class Spezialbild {
   private readonly inHand: { ziegel: Mesh; blech: Mesh; haken: Mesh; seil: Mesh }[] = [];
   private readonly hand: () => { ziegel: Mesh; blech: Mesh; haken: Mesh; seil: Mesh };
   private readonly schall: Schallbild;
+  private readonly stampfer: Stampferbild;
   private readonly p = new Vector3();
   private readonly q = new Vector3();
   private readonly d = new Quaternion();
 
   constructor(dinge: ReadonlyMap<string, BufferGeometry>, guete: number, private readonly teilchen: Teilchensystem) {
     this.schall = new Schallbild(dinge, guete, teilchen);
-    this.gruppe.add(this.schall.gruppe);
+    this.stampfer = new Stampferbild(dinge, guete, teilchen);
+    this.gruppe.add(this.schall.gruppe, this.stampfer.gruppe);
     const stoff = gemaelde('figur', guete);
     const netz = (n: string) => {
       const g = dinge.get(n);
@@ -66,6 +69,8 @@ export class Spezialbild {
 
   /** Gibt die Stärke der Druckwelle zurück, 0 heißt keine. */
   ereignis(e: Ereignis, k: Kaempfer, farbe: Color): { x: number; y: number; welle: number; ruck: number; /** Lichtblitz: Farbe, Stärke, Dauer. */ licht?: Color; hell?: number; dauer?: number } | null {
+    if (e.art === 'heilung') return this.stampfer.heile(k.x / 1000, k.y / 1000);
+    if (e.art === 'aufprall' || e.art === 'auftauchen') return this.stampfer.ereignis(e, this.wer.get(k)?.name ?? '', farbe);
     if (e.art === 'mond' || e.art === 'mondritt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe);
     const t = this.teilchen, r = einstellungen.ruhig, x = k.x / 1000, y = k.y / 1000;
     const ring = (rx: number, ry: number, g: number, dauer: number, f: Color, a = 0.85, streck = 1) =>
@@ -180,6 +185,7 @@ export class Spezialbild {
     const zahl = [0, 0, 0, 0, 0], t = this.teilchen;
     let bei = 0;
     this.schall.schritt(dt, z, a, figuren);
+    this.stampfer.schritt(dt, zeit, z, a, figuren);
     for (const g of z.geschosse) {
       const art = GESCHOSSE[g.art], reihe = this.vorrat[g.art];
       if (!art || !reihe) continue;

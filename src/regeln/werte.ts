@@ -19,7 +19,7 @@ export interface FigurWerte {
   /** Wie oft der Computer mit dieser Figur zuschlägt, in Prozent. Ohne Angabe zählt das Gewicht: Schwere schlagen seltener. */
   eifer?: number;
   /** Dasselbe für den Leuchtturm. Mit drei Sprüngen ist man dort im Vorteil, das gleicht der Computer aus. */
-  eiferTurm?: number;
+  eiferTurm?: readonly [leicht: number, mittel: number, schwer: number];
   /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
   rauswurfAb: number;
   /** 100 ist normal. */
@@ -52,7 +52,7 @@ export const FIGUREN = {
     wuerfe: TILDA_WUERFE,
     spezial: TILDA_SPEZIAL,
     gewicht: 85,
-    eiferTurm: 125,
+    eiferTurm: [125, 125, 125],
     rauswurfAb: 120,
     lauftempo: 120,
     absprungDauer: 3,
@@ -77,7 +77,7 @@ export const FIGUREN = {
     spezial: ONNO_SPEZIAL,
     gewicht: 120,
     eifer: 76,
-    eiferTurm: 66,
+    eiferTurm: [66, 66, 66],
     rauswurfAb: 120,
     lauftempo: 80,
     absprungDauer: 5,
@@ -102,7 +102,7 @@ export const FIGUREN = {
     spezial: ADNAYA_SPEZIAL,
     gewicht: 66,
     eifer: 250,
-    eiferTurm: 245,
+    eiferTurm: [165, 245, 360],
     rauswurfAb: 120,
     lauftempo: 109,
     absprungDauer: 3,
@@ -305,6 +305,14 @@ export const SCHILD = {
   /** Wer die Richtung schon vorher hielt, weicht erst nach dieser Zeit aus. */
   gehaltenAb: 10,
 };
+
+/** Stampfer aus der Luft: So lange trifft der Aufprall, und so tief neben der Arena bricht der Sturz ab. */
+export const AUFPRALL_DAUER = 3;
+export const STURZ_ENDE = -900;
+/** Unter dem Dach: frühestens und mit so viel Vorwarnung taucht man auf Knopfdruck auf. */
+export const TAUCHEN = { mindestens: 20, warnung: 12, laengstens: 999, tempo: 175 } as const;
+/** Schlummermond: so lange nach dem Aufprall heilt er, dann braucht er 20 Sekunden Pause. */
+export const TROST = { nach: 26, pause: 960 } as const;
 
 /** Ausweichen. `von` und `bis` begrenzen die unverwundbare Zeit. */
 export const AUSWEICHEN = {

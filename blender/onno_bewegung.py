@@ -153,20 +153,37 @@ def super_(t):
         r = math.sin(z * 2.4); l = h["lage"]; h["lage"] = (l[0] + .008 * r, l[1], l[2] + .010 * math.sin(z * 1.7)); b = h["brust"]; h["brust"] = (b[0] + 1.6 * r, b[1], b[2])
     return h
 
+# Ankerschlag: Er reißt die Laterne hoch und stürzt mit ihr voran. Bild 21 ist der Aufprall.
+ANKER = dict(dreh=(36, 0, 0), bauch=(16, 0, 0), brust=(16, 0, 0), kopf=(-6, 0, 0), armR=(48, -2, 0), ellR=4, handR=(20, 0, 0), armL=(46, 2, 0), ellL=20, beide=1, gross=1.6, fussL=(.13, -.10, .56, 50, 1), fussR=(.13, -.26, .48, 60, 1), braue=28, lid=4, mund=.9)
+ltief = folge(51, (0, FLUG(), ""),
+    (13, FLUG(lage=(0, .08, .10), dreh=(-20, 0, 0), bauch=(-12, 0, 0), brust=(-18, 0, 0), kopf=(26, 0, 0), armR=(172, 10, 0), ellR=20, handR=(140, 0, 0), armL=(160, 24, 0), ellL=30, gross=1.45, fussL=(.14, .24, .56, 10, 1), fussR=(.14, .12, .50, 20, 1), braue=24, lid=18, mund=.3), "aus"),
+    (16, FLUG(**ANKER), "zu"), (21, FLUG(**ANKER), ""),
+    (22, G(lage=(0, -.06, -.46), dreh=(42, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armR=(56, -2, 0), ellR=4, handR=(26, 0, 0), armL=(52, 2, 0), ellL=20, beide=1, gross=1.6, fussL=(.20, .32, 0, 0), fussR=(.20, -.28, 0, 30), braue=28, lid=0, mund=1), "zu"),
+    (32, G(lage=(0, -.04, -.42), dreh=(38, 0, 0), bauch=(14, 0, 0), brust=(12, 0, 0), kopf=(-24, 0, 0), armR=(52, 0, 0), ellR=10, handR=(26, 0, 0), armL=(48, 6, 0), ellL=26, beide=1, gross=1.3, fussL=(.19, .32, 0, 0), fussR=(.19, -.28, 0, 26), braue=18, lid=20, mund=.4), ""), (51, G(), ""))
+# Blitzableiter: Laterne steil nach oben, bis der Blitz hineinfährt. Bild 20 ist der Aufprall.
+RUTE = dict(armR=(166, 8, 0), ellR=4, handR=(140, 0, 0), gross=1.4)
+FALLT = dict(dreh=(4, 0, 0), brust=(-6, 0, 0), kopf=(14, 0, 0), armL=(40, 66, 0), ellL=20, fussL=(.13, .10, .12, 20, 1), fussR=(.13, -.12, .06, 34, 1), braue=26, lid=6, mund=.8)
+sturz = folge(52, (0, FLUG(), ""),
+    (12, FLUG(lage=(0, .04, .04), dreh=(12, 0, -10), bauch=(8, 0, 0), kopf=(-20, 0, 6), armR=(100, 30, 0), ellR=70, handR=(100, 0, 0), gross=1.2, armL=(50, 40, 0), ellL=60, fussL=(.13, .24, .54, 10, 1), fussR=(.13, .10, .48, 20, 1), braue=20, lid=14), "aus"),
+    (15, FLUG(**RUTE, **FALLT), "zu"), (20, FLUG(**RUTE, **FALLT), ""),
+    (21, G(**RUTE, lage=(0, 0, -.50), dreh=(10, 0, -14), brust=(-4, 0, 0), kopf=(-24, 0, 10), armL=(20, 60, 0), ellL=30, fussL=(.20, .34, 0, 0), fussR=(.20, -.30, 0, 40), braue=28, lid=0, mund=1.1), "zu"),
+    (33, G(**{**RUTE, "gross": 1.6}, lage=(0, 0, -.46), dreh=(4, 0, -14), brust=(-8, 0, 0), kopf=(-28, 0, 10), armL=(24, 66, 0), ellL=26, fussL=(.20, .34, 0, 0), fussR=(.20, -.30, 0, 38), braue=26, lid=0, mund=1), ""),
+    (40, G(lage=(0, .04, -.26), dreh=(18, 0, 0), kopf=(4, 0, 0), armR=(50, 14, 0), ellR=26, fussL=(.15, .28, 0, 0), fussR=(.15, -.24, 0, 10), braue=2, lid=30, mund=.4), "aus"), (52, G(), ""))
+
 W = lambda f, a, akt, ende, a1, akt1, ende1: zeit(f, (0, 7, a, a + akt, a + akt + ende), (0, AUSGEHOLT, a1, a1 + akt1, a1 + akt1 + ende1), FACKEL)
 S = lambda f, a, akt, ende, a1, akt1, ende1, tr=FACKEL: zeit(f, (0, a, a + akt, a + akt + ende), (0, a1, a1 + akt1, a1 + akt1 + ende1), tr)
 KAMPF = (("leicht", leicht0, 25), ("nach", nach, 26), ("seite", S(B.seite, 6, 4, 14, 11, 4, 22), 37), ("hoch", S(B.hoch, 5, 5, 13, 10, 4, 26), 40), ("tief", tief, 31), ("lauf", lauf, 36),
          ("lneutral", S(B.lneutral, 5, 10, 9, 8, 9, 12), 29), ("lvorn", S(B.lvorn, 7, 5, 13, 11, 5, 17), 33), ("lhinten", S(B.lhinten, 7, 4, 14, 10, 4, 17), 31),
-         ("lhoch", S(B.lhoch, 5, 6, 13, 8, 6, 16), 30), ("ltief", S(B.ltief, 10, 6, 17, 14, 6, 22), 42),
+         ("lhoch", S(B.lhoch, 5, 6, 13, 8, 6, 16), 30), ("ltief", ltief, 51),
          ("wseite", W(B.wseite, 13, 4, 24, 20, 4, 30), 54), ("whoch", W(B.whoch, 13, 6, 25, 20, 6, 30), 56), ("wtief", W(B.wtief, 11, 5, 24, 18, 5, 30), 53),
          ("getroffen", traegt(B.getroffen), 20), ("liegen", traegt(B.liegen, hammer=0), 26))
-SPEZIAL = (("super", super_, 111), ("sstand", sstand, 54), ("sseite", sseite, 61), ("shoch", shoch, 41), ("stief", stief, 34))
+SPEZIAL = (("sturz", sturz, 52), ("super", super_, 111), ("sstand", sstand, 54), ("sseite", sseite, 61), ("shoch", shoch, 41), ("stief", stief, 34))
 wurf = lambda f, a, e, a1, e1: zeit(f, (0, a, a + e), (0, a1, a1 + e1))
 ABWEHR = (("rolle", lambda t: breit(B.rolle(t)), 31), ("ausweichen", traegt(B.ausweichen), 26), ("luftweichen", lambda t: breit(B.luftweichen(t)), 44), ("greifen", lambda t: breit(B.greifen(t)), 34),
           ("stossen", lambda t: breit(B.stossen(t)), 12), ("wurfvorn", wurf(B.wurfvorn, 13, 16, 16, 18), 34), ("wurfzurueck", wurf(B.wurfzurueck, 16, 17, 19, 19), 38),
           ("wurfhoch", wurf(B.wurfhoch, 14, 18, 17, 19), 36), ("wurftief", wurf(B.wurftief, 17, 16, 20, 18), 38))
 ABWEHR_KREIS = (("schild", schild, 60), ("halten", lambda t: breit(B.halten(t)), 40), ("gehalten", lambda t: breit(B.gehalten(t)), 18), ("benommen", traegt(B.benommen, armR=(24, 20, 0), ellR=20), 54))
-TRIFFT = dict(super=38, leicht=7, nach=6, seite=11, hoch=10, tief=9, lauf=9, lneutral=11, lvorn=11, lhinten=10, lhoch=8, ltief=14, wseite=20, whoch=20, wtief=19, getroffen=2, liegen=3, sstand=18, sseite=18, shoch=14, stief=13,
+TRIFFT = dict(super=38, leicht=7, nach=6, seite=11, hoch=10, tief=9, lauf=9, lneutral=11, lvorn=11, lhinten=10, lhoch=8, ltief=21, sturz=20, wseite=20, whoch=20, wtief=19, getroffen=2, liegen=3, sstand=18, sseite=18, shoch=14, stief=13,
               rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, wurfvorn=16, wurfzurueck=19, wurfhoch=17, wurftief=20)
 
 
