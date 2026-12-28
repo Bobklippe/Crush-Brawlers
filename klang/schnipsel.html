@@ -11,7 +11,9 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--gold)}
 .s{display:grid;grid-template-columns:48px 1fr 48px 48px;gap:8px;align-items:center;background:var(--karte);border:2px solid transparent;border-radius:16px;padding:8px;margin:8px 0}
 .s.ja{border-color:var(--gut)}.s.nein{opacity:.5}.s.laeuft{background:#3b2766}
 .s button{padding:0;font-size:22px;width:48px}.s .haken[aria-pressed=true]{background:var(--gut);color:#08220f}.s .kreuz[aria-pressed=true]{background:var(--weg);color:#2b0502}.haken{color:var(--gut)}.kreuz{color:var(--weg)}
-.w{display:flex;align-items:center;gap:1px;height:26px}.w i{flex:1;background:var(--gold);border-radius:2px;min-height:2px}
+.w{grid-column:1/-1;position:relative;display:flex;align-items:center;gap:1px;height:58px;margin:0 12px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize}
+.w::before{content:'';position:absolute;inset:-6px -14px}.w b{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;border-radius:3px;background:var(--hell);pointer-events:none}.w b::after{content:'';position:absolute;top:50%;left:50%;width:22px;height:30px;margin:-15px 0 0 -11px;border-radius:8px;background:var(--hell);border:2px solid var(--karte);box-sizing:border-box}.w b.greift,.w b.greift::after{background:var(--gut)}.w b:focus-visible{outline:3px solid var(--gold)}
+.w .weg{position:absolute;top:0;bottom:0;background:#1b1030d0;pointer-events:none}.w .zeiger{position:absolute;top:0;bottom:0;width:2px;background:var(--weg);pointer-events:none;display:none}.w i{flex:1;background:var(--gold);border-radius:2px;min-height:2px}
 .m{font-size:13px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .z{display:grid;grid-template-columns:1fr minmax(150px,45%) 48px;gap:8px;align-items:center;background:var(--karte);border-radius:14px;padding:8px 8px 8px 14px;margin:6px 0}.z select{width:100%;padding:0 10px}.z button{padding:0;font-size:20px}
 footer{position:fixed;inset:auto 0 0;background:#120a22f2;border-top:2px solid var(--rand)}footer div{max-width:760px;margin:auto;padding:12px 16px;display:flex;gap:10px;align-items:center}footer span{flex:1}
@@ -22,12 +24,23 @@ footer{position:fixed;inset:auto 0 0;background:#120a22f2;border-top:2px solid v
 <script>
 const D = /*DATEN*/null, $ = (i) => document.getElementById(i), el = (t, k = '', x = '') => { const e = document.createElement(t); e.className = k; e.textContent = x; return e; };
 const ORT = 'adnayas-stimme-' + D.schnipsel.length + '-' + (D.schnipsel[0]?.ton.length ?? 0);
-let Z = { wahl: {}, zug: {}, seite: 1, wunsch: '' };
+let Z = { wahl: {}, zug: {}, schnitt: {}, seite: 1, wunsch: '' };
 try { Z = { ...Z, ...JSON.parse(localStorage.getItem(ORT) || '{}') }; } catch { /* ohne Speicher geht es auch */ }
 const merke = () => { try { localStorage.setItem(ORT, JSON.stringify(Z)); } catch { /* egal */ } };
 const ton = new Audio(); let folge = [];
-function spiele(nr, danach = []) { folge = danach; ton.src = D.schnipsel[nr - 1].ton; ton.play().catch(() => {}); document.querySelectorAll('.laeuft').forEach((e) => e.classList.remove('laeuft')); const e = document.querySelector(`[data-nr="${nr}"]`); if (e) { e.classList.add('laeuft'); if (danach.length) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } $('alle').textContent = folge.length ? '■ Stopp' : '▶ Alle'; }
-ton.onended = () => { document.querySelectorAll('.laeuft').forEach((e) => e.classList.remove('laeuft')); $('alle').textContent = '▶ Alle'; if (folge.length) { const [n, ...r] = folge; setTimeout(() => { if (folge.length) spiele(n, r); }, 350); } };
+/** Anfang und Ende in Sekunden, gekürzt oder ganz. */
+const grenzen = (nr) => Z.schnitt[nr] ?? [0, D.schnipsel[nr - 1].dauer];
+let lauf = 0;
+/** Spielt nur das Stück zwischen den beiden Balken. */
+function spiele(nr, danach = []) {
+  folge = danach; const [von, bis] = grenzen(nr), dies = ++lauf, z = document.querySelector(`[data-nr="${nr}"] .zeiger`), dauer = D.schnipsel[nr - 1].dauer;
+  document.querySelectorAll('.zeiger').forEach((e) => { e.style.display = 'none'; });
+  const ende = () => { if (dies !== lauf) return; lauf++; ton.pause(); if (z) z.style.display = 'none'; fertig(); };
+  ton.onended = ende; ton.src = D.schnipsel[nr - 1].ton;
+  const ab = () => { if (dies !== lauf) return; if (von > 0) ton.currentTime = von; ton.play().catch(() => {}); const sieh = () => { if (dies !== lauf) return; if (ton.currentTime >= bis - .008 && bis < dauer) return ende(); if (z) { z.style.display = 'block'; z.style.left = `${Math.min(100, ton.currentTime / dauer * 100)}%`; } requestAnimationFrame(sieh); }; sieh(); };
+  if (von > 0) { ton.onloadedmetadata = ab; ton.load(); } else { ton.onloadedmetadata = null; ab(); }
+  document.querySelectorAll('.laeuft').forEach((e) => e.classList.remove('laeuft')); const e = document.querySelector(`[data-nr="${nr}"]`); if (e) { e.classList.add('laeuft'); if (danach.length) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } $('alle').textContent = folge.length ? '■ Stopp' : '▶ Alle'; }
+function fertig() { document.querySelectorAll('.laeuft').forEach((e) => e.classList.remove('laeuft')); $('alle').textContent = '▶ Alle'; if (folge.length) { const [n, ...r] = folge; setTimeout(() => { if (folge.length) spiele(n, r); }, 350); } }
 const bleibt = () => D.schnipsel.filter((s) => Z.wahl[s.nr] === 1);
 function stand() {
   const n = Object.keys(Z.wahl).length, g = D.schnipsel.length;
@@ -39,21 +52,42 @@ function schnipsel(s) {
   r.dataset.nr = s.nr; p.ariaLabel = `Schnipsel ${s.nr} abspielen`; h.ariaLabel = 'Behalten'; k.ariaLabel = 'Fliegt raus';
   for (const x of s.welle) { const i = el('i'); i.style.height = `${8 + x * 92}%`; w.append(i); }
   const min = Math.floor(s.von / 60), sek = String(Math.floor(s.von % 60)).padStart(2, '0');
-  m.style.minWidth = 0; m.append(w, el('div', 'm', `Nr. ${s.nr} · ${s.dauer.toFixed(1).replace('.', ',')} s · ${s.quelle} bei ${min}:${sek}`));
+  const info = el('div', 'm'), griff = [el('b'), el('b')], weg = [el('div', 'weg'), el('div', 'weg')], KURZ = Math.min(.08, s.dauer / 2);
+  const male = () => {
+    const [a, b] = grenzen(s.nr), pa = a / s.dauer * 100, pb = b / s.dauer * 100, k = (x) => x.toFixed(2).replace('.', ',');
+    griff[0].style.left = `${pa}%`; griff[1].style.left = `${pb}%`; weg[0].style.left = 0; weg[0].style.width = `${pa}%`; weg[1].style.right = 0; weg[1].style.width = `${100 - pb}%`;
+    griff.forEach((g, i) => { g.ariaValueNow = k(i ? b : a); g.ariaValueMin = '0'; g.ariaValueMax = k(s.dauer); });
+    info.textContent = `Nr. ${s.nr} · ${k(b - a)} s${Z.schnitt[s.nr] ? ` (vorher ${k(s.dauer)})` : ''} · bei ${min}:${sek}`;
+  };
+  const schneide = (i, t) => {
+    let [a, b] = grenzen(s.nr); t = Math.round(t * 100) / 100;
+    if (i) b = Math.min(s.dauer, Math.max(a + KURZ, t)); else a = Math.max(0, Math.min(b - KURZ, t));
+    if (a < .02) a = 0; if (b > s.dauer - .02) b = s.dauer;
+    if (a === 0 && b === s.dauer) delete Z.schnitt[s.nr]; else Z.schnitt[s.nr] = [+a.toFixed(2), +b.toFixed(2)]; male();
+  };
+  griff.forEach((g, i) => { g.role = 'slider'; g.tabIndex = 0; g.ariaLabel = `Schnipsel ${s.nr}: ${i ? 'Ende' : 'Anfang'}`; g.onkeydown = (e) => { const r = { ArrowLeft: -.02, ArrowRight: .02 }[e.key]; if (r) { e.preventDefault(); schneide(i, grenzen(s.nr)[i] + r); merke(); } }; });
+  // Der näher liegende Balken folgt dem Finger. Bloßes Antippen verschiebt nichts, senkrecht wischen scrollt wie immer
+  let zieht = -1, startX = 0, startT = 0, bewegt = false;
+  w.onpointerdown = (e) => { const r = w.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * s.dauer, [a, b] = grenzen(s.nr); zieht = t <= a ? 0 : t >= b ? 1 : t - a < b - t ? 0 : 1; startX = e.clientX; startT = zieht ? b : a; bewegt = false; w.setPointerCapture(e.pointerId); griff[zieht].classList.add('greift'); };
+  w.onpointermove = (e) => { if (zieht < 0 || (!bewegt && Math.abs(e.clientX - startX) < 4)) return; bewegt = true; folge = []; schneide(zieht, startT + (e.clientX - startX) / w.getBoundingClientRect().width * s.dauer); };
+  const los = (e) => { if (zieht < 0) return; griff[zieht].classList.remove('greift'); zieht = -1; if (bewegt) merke(); if (e.type === 'pointerup') spiele(s.nr); };
+  w.onpointerup = w.onpointercancel = los;
+  w.append(...weg, ...griff, el('div', 'zeiger')); male(); m.style.minWidth = 0; m.append(info);
   const zeige = () => { const v = Z.wahl[s.nr]; r.classList.toggle('ja', v === 1); r.classList.toggle('nein', v === 0); h.ariaPressed = v === 1; k.ariaPressed = v === 0; stand(); };
   const setze = (v) => { if (Z.wahl[s.nr] === v) delete Z.wahl[s.nr]; else Z.wahl[s.nr] = v; merke(); zeige(); };
   p.onclick = () => spiele(s.nr); h.onclick = () => setze(1); k.onclick = () => setze(0);
-  r.append(p, m, h, k); zeige(); return r;
+  r.append(w, p, m, h, k); zeige(); return r;
 }
 function antwort() {
   const zug = Object.entries(Z.zug).filter(([, n]) => n && Z.wahl[n] === 1).map(([k, n]) => `${k}=${n}`);
-  return `Adnayas Stimme\nBehalten: ${bleibt().map((s) => s.nr).join(', ')}\nZuordnung: ${zug.join(', ') || 'mach du'}${Z.wunsch.trim() ? `\nWunsch: ${Z.wunsch.trim()}` : ''}`;
+  const schnitt = bleibt().filter((s) => Z.schnitt[s.nr]).map((s) => `${s.nr}=${Z.schnitt[s.nr].map((x) => x.toFixed(2)).join('-')}`);
+  return `Adnayas Stimme\nBehalten: ${bleibt().map((s) => s.nr).join(', ')}${schnitt.length ? `\nSchnitt: ${schnitt.join(', ')}` : ''}\nZuordnung: ${zug.join(', ') || 'mach du'}${Z.wunsch.trim() ? `\nWunsch: ${Z.wunsch.trim()}` : ''}`;
 }
 function seite(n) {
-  Z.seite = n; merke(); folge = []; ton.pause(); $('alle').textContent = '▶ Alle';
+  Z.seite = n; merke(); folge = []; lauf++; ton.pause(); $('alle').textContent = '▶ Alle';
   const c = $('inhalt'); c.replaceChildren(); $('zurueck').hidden = n === 1; $('alle').hidden = n !== 1; $('weiter').textContent = n === 3 ? 'Kopieren' : 'Weiter';
   if (n === 1) {
-    $('titel').textContent = 'Adnayas Stimme: aussortieren'; $('hilfe').textContent = 'Antippen zum Anhören. Grüner Haken bleibt, rotes Kreuz fliegt raus. Was offen bleibt, fliegt auch raus.';
+    $('titel').textContent = 'Adnayas Stimme: aussortieren'; $('hilfe').textContent = 'Antippen zum Anhören. Grüner Haken bleibt, rotes Kreuz fliegt raus. Was offen bleibt, fliegt auch raus. Zum Kürzen die weißen Balken links und rechts verschieben.';
     for (const [t, l] of [['Vermutlich vom Kind', D.schnipsel.filter((s) => s.kind)], ['Vielleicht, bitte genau hinhören', D.schnipsel.filter((s) => !s.kind)]]) if (l.length) c.append(el('h2', '', `${t} (${l.length})`), ...l.map(schnipsel));
   } else if (n === 2) {
     $('titel').textContent = 'Welcher Ton zu welcher Bewegung?'; $('hilfe').textContent = 'Was ihr frei lasst, suche ich passend aus. Ein Schnipsel darf mehrmals vorkommen.';
@@ -61,7 +95,7 @@ function seite(n) {
       c.append(el('h2', '', g));
       for (const [k, name] of l) {
         const r = el('div', 'z'), w = el('select'), p = el('button', '', '▶'); w.ariaLabel = name; p.ariaLabel = `${name} anhören`;
-        w.append(new Option('Mach du', '')); for (const s of bleibt()) w.append(new Option(`Nr. ${s.nr} (${s.dauer.toFixed(1).replace('.', ',')} s)`, s.nr));
+        w.append(new Option('Mach du', '')); for (const s of bleibt()) w.append(new Option(`Nr. ${s.nr} (${(grenzen(s.nr)[1] - grenzen(s.nr)[0]).toFixed(1).replace('.', ',')} s)`, s.nr));
         if (Z.zug[k] && Z.wahl[Z.zug[k]] === 1) w.value = Z.zug[k]; else delete Z.zug[k];
         const an = () => { p.style.visibility = w.value ? 'visible' : 'hidden'; }; an();
         w.onchange = () => { if (w.value) { Z.zug[k] = +w.value; spiele(+w.value); } else delete Z.zug[k]; merke(); an(); stand(); }; p.onclick = () => spiele(+w.value);
@@ -75,7 +109,7 @@ function seite(n) {
   }
   stand(); scrollTo(0, 0);
 }
-$('alle').onclick = () => { if (folge.length || !ton.paused) { folge = []; ton.pause(); $('alle').textContent = '▶ Alle'; return; } const l = D.schnipsel.filter((s) => Z.wahl[s.nr] !== 0).map((s) => s.nr); if (l.length) spiele(l[0], l.slice(1)); };
+$('alle').onclick = () => { if (folge.length || !ton.paused) { folge = []; lauf++; ton.pause(); $('alle').textContent = '▶ Alle'; return; } const l = D.schnipsel.filter((s) => Z.wahl[s.nr] !== 0).map((s) => s.nr); if (l.length) spiele(l[0], l.slice(1)); };
 $('zurueck').onclick = () => seite(Z.seite - 1);
 $('weiter').onclick = async () => { if (Z.seite < 3) return seite(Z.seite + 1); const a = $('antwort'); try { await navigator.clipboard.writeText(a.value); } catch { a.select(); document.execCommand('copy'); } $('weiter').textContent = 'Kopiert ✓'; };
 seite(Z.seite);
