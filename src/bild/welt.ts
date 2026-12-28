@@ -20,6 +20,7 @@ import { GUETE, merkeStufe, schaetze, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
 import { LeuchtturmBild } from './leuchtturm';
+import { TraummondBild } from './traummond';
 import { ARENEN, type ArenaName } from '../regeln/arena';
 import { stelle } from '../regeln/leuchtturm';
 import { Spezialbild } from './spezial';
@@ -46,6 +47,9 @@ export class Welt {
   private arena!: ArenaBild;
   /** Entsteht erst, wenn jemand die Arena wählt. */
   private turm: LeuchtturmBild | null = null;
+  private mond: TraummondBild | null = null;
+  /** Schwerelosigkeit, 0 bis 1. */
+  private schwebt = 0;
   /** Modelle des Leuchtturms, sobald sie geladen sind. */
   private turmteile: Map<string, BufferGeometry> | null = null;
   private dach: Object3D[] = [];
@@ -217,7 +221,13 @@ export class Welt {
     if (ort === this.ort) return;
     this.ort = ort;
     stimmeEin(ort);
-    this.himmel.zeige(ort === 'leuchtturm');
+    this.himmel.zeige(ort);
+    gemeinsam.uNass.value = 0;
+    if (ort === 'traummond' && !this.mond) {
+      this.mond = new TraummondBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
+      this.szene.add(this.mond.gruppe);
+    }
+    if (this.mond) this.mond.gruppe.visible = ort === 'traummond';
     if (ort === 'leuchtturm') this.holeTurm();
     if (ort === 'leuchtturm' && !this.turm) {
       this.turm = new LeuchtturmBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
@@ -284,7 +294,7 @@ export class Welt {
 
   private scheuche(x: number, y: number): void {
     if (this.ort === 'leuchtturm') this.turm!.aufscheuchen(x, y);
-    else this.arena.aufscheuchen(x, y);
+    else if (this.ort === 'dachgarten') this.arena.aufscheuchen(x, y);
   }
 
   /** Neue Figur oder neues Design für das Titelbild. */
@@ -370,6 +380,12 @@ export class Welt {
         this.druckwelle(x, 0.3, 0.04);
         this.scheuche(x, 0);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.3);
+        continue;
+      }
+      if (e.art === 'schwebe') {
+        // Ein Ruck geht durch die Welt, und wenn die Schwerkraft zurück ist, kracht alles herunter
+        if (e.was === 2 || e.was === 0) { this.druckwelle(0, 1.5, e.was ? 0.02 : 0.045); if (!einstellungen.ruhig) this.ruck = Math.max(this.ruck, e.was ? 0.12 : 0.36); }
+        if (e.was === 0) for (let x = -11; x <= 11; x += 2) if (Math.abs(Math.abs(x) - 6) > 1.1) this.teilchen.staub(x, Math.abs(x) > 6 ? 0.5 : 0, 5, 1.2);
         continue;
       }
       if (e.art === 'flut') { if (e.was === 2 && !einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.16); continue; }
@@ -486,10 +502,17 @@ export class Welt {
       n.value = this.turm!.nass;
       this.himmel.unruhig = neu.flutLage > 0;
     }
+    if (this.ort === 'traummond') this.mond!.schritt(t, neu, a);
+    this.schwebt = MathUtils.damp(this.schwebt, neu.schwebeLage === 2 ? 1 : 0, neu.schwebeLage === 2 ? 2 : 9, t);
+    if (this.schwebt > 0.3) neu.kaempfer.forEach((k, i) => {
+      const v = alt.kaempfer[i], dx = v ? k.vx - v.vx : 0, dy = v ? k.vy - v.vy : 0;
+      if (i < this.aktiv && k.boden < 0 && k.lage === Lage.Luft && Math.abs(dx) + Math.abs(dy) > 4 && Math.random() < t * 45) this.mond?.schub(k.x / 1000, k.y / 1000, Math.sign(dx), Math.sign(dy));
+    });
     this.heldDreh += this.heldSchwung * echt;
     this.heldSchwung *= Math.exp(-echt * 2.6);
     this.figuren.forEach((f, i) => {
       f.fest = this.gestartet || i ? null : this.heldDreh;
+      f.schwebt = this.schwebt;
       // Jeder sieht den nächsten Gegner an
       let nah = 1e9;
       f.schau = null;

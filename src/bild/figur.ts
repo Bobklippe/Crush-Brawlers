@@ -387,6 +387,9 @@ export class FigurBild {
     this.ausdruck.schritt(k.starre > 0 ? dt * 0.35 : dt, zeit, L === Lage.Getroffen ? 0 : dv * k.blick, this.schau, folgt, muede, m, L === Lage.Haengen || L === Lage.Hochziehen ? 0.3 : 1);
   }
 
+  /** Schwerelosigkeit, 0 bis 1: Dann legt sie sich in die Bewegung und wiegt sich. */
+  schwebt = 0;
+
   schritt(dt: number, zeit: number, alt: Kaempfer, neu: Kaempfer, a: number): void {
     const altY = fussVon(alt), neuY = fussVon(neu), sprung = Math.abs(neu.x - alt.x) > 1500 || Math.abs(neuY - altY) > 1500;
     const u = sprung ? 1 : a;
@@ -416,7 +419,7 @@ export class FigurBild {
     this.dreh.rotation.y = this.gier;
     // Über dem Kopf der Werferin liegt man quer
     const quert = neu.lage === Lage.Gehalten && neu.boden < 0;
-    this.dreh.rotation.z = quert ? MathUtils.damp(this.dreh.rotation.z, neu.blick * 1.25, 13, dt) : MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) : 0, 9, dt);
+    this.dreh.rotation.z = quert ? MathUtils.damp(this.dreh.rotation.z, neu.blick * 1.25, 13, dt) : MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) + this.schwebt * (Math.sin(zeit * 0.9 + x) * 0.13 - MathUtils.clamp(vx * 0.05, -0.4, 0.4)) : 0, this.schwebt > 0.3 ? 4 : 9, dt);
 
     // Federndes Stauchen und Strecken
     const ziel = amRand ? 1 : neu.lage === Lage.Absprung ? 0.90 : neu.boden < 0 ? 1 + Math.min(0.10, Math.abs(vy) * 0.0055) : 1;

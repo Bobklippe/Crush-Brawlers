@@ -130,7 +130,7 @@ export function beobachte(g: Gedaechtnis, z: Zustand, ereignisse: readonly Ereig
 
   for (const e of ereignisse) {
     // Aus Blitzen lernt niemand etwas über den Gegner
-    if ('angriff' in e && e.angriff === Schlag.Blitz) continue;
+    if ('angriff' in e && e.angriff >= Schlag.Blitz) continue;
     // Mein Schlag blieb am Schild hängen, oder ich habe seinen abgefangen
     const abgeprallt = e.art === 'block' && e.wer !== wer;
     if (e.art === 'block' && !abgeprallt && g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, 8);

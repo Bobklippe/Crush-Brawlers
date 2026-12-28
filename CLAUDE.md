@@ -72,12 +72,15 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 
 ## Arenen
 
-- Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno (ihr Opa) den Leuchtturm. Jede Arena hat eine eigene Gefahr, die sich ankündigt.
+- Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno (ihr Opa) den Leuchtturm, Adnaya den Traummond. Jede Arena hat eine eigene Gefahr, die sich ankündigt.
 - Neue Arena: erst eine grobe, spielbare Fassung zeigen und absegnen lassen, dann ausarbeiten. Fertig sieht sie mindestens so gut aus wie der Dachgarten
   (Hintergrund, Himmel, Wetter, Tiere) und hat eigene Musik.
 - Bewegte Flächen, Drehscheibe und Flut rechnet `src/regeln/leuchtturm.ts` (`stelle` liefert die Arena für diesen Schritt), das Bild macht
   `src/bild/leuchtturm.ts` (Nacht, drei Scheibenteile), die Modelle `blender/leuchtturm.py`, den Himmel `src/bild/nachthimmel.ts`, das Licht je Arena `stimmeEin` in `licht.ts`,
   die Musik `klang/musik_leuchtturm.py`. Im Speicher liegt immer nur die Kampfmusik einer Arena. Auswahl in Kampfwahl und Lobby, `server/raum.js` muss den Namen kennen. Prüfen mit `node werkzeuge/leuchtturm.mjs`.
+
+- Adnayas Traummond (Kinderzimmer auf dem Mond, bisher grobe Fassung): Bauklötze, Schwerelosigkeit, fliegende Brocken und Absturz rechnet `src/regeln/traummond.ts`,
+  das Bild `src/bild/traummond.ts` mit den Formen in `spielzeug.ts`, den Himmel `mondhimmel.ts`. Prüfen mit `node werkzeuge/traummond.mjs`. Eigene Musik, Klänge und Blender-Modelle folgen nach dem Absegnen.
 
 ## Anleitung im Spiel
 

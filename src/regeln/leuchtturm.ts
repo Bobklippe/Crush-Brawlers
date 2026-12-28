@@ -7,6 +7,7 @@
  */
 import type { Arena, Plattform } from './arena';
 import type { Zustand } from './spiel';
+import { stelleMond } from './traummond';
 
 export const SCHEIBE = {
   /** Abstand der Achse hinter der Kampfebene und halbe Breite, in der die Scheibe vor den Felstoren begehbar ist. */
@@ -79,6 +80,7 @@ function aufzug(schritt: number, seite: number): Plattform {
 const DREI = [0, 1, 2] as const;
 /** Die Arena, wie sie in diesem Schritt steht. Feste Arenen bleiben, wie sie sind. */
 export function stelle(arena: Arena, z: Zustand): Arena {
+  if (arena.mond) return stelleMond(arena, z);
   if (!arena.dreht) return arena;
   return { ...arena, plattformen: [...arena.plattformen.slice(0, 3), aufzug(z.schritt, -1), aufzug(z.schritt, 1), ...DREI.map((n) => viertel(z.dreh, n))] };
 }

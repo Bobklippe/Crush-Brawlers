@@ -56,6 +56,11 @@ async function handy() {
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
   await s.tap('.titel .ueben'); await s.tap('.t1 .onno'); await s.tap('.t2 .tilda');
   pruefe('Figurenwahl passt aufs Handy', await s.evaluate(() => [...document.querySelectorAll('.besetzung button')].every((k) => { const r = k.getBoundingClientRect(); return r.width >= 44 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })));
+  for (const g of ['tilda', 'onno', 'adnaya']) {
+    await s.tap(`.besetzung .t1 .karte.${g}`); await s.tap(`.besetzung .t2 .karte.${g}`);
+    pruefe(`${g} kann gegen sich selbst antreten`, await s.evaluate((g) => [1, 2].every((t) => document.querySelector(`.besetzung .t${t} .karte.${g}`).getAttribute('aria-pressed') === 'true'), g));
+  }
+  await s.tap('.besetzung .t1 .karte.onno'); await s.tap('.besetzung .t2 .karte.tilda');
   await s.tap('.kampflos'); await s.waitForTimeout(900);
   pruefe('Gewählte Figuren stehen in der Arena', (await s.evaluate(() => window.runde().figuren.join())) === 'onno,tilda');
   pruefe('Gamepad erscheint', await s.evaluate(() => document.querySelector('.gamepad').classList.contains('an')));

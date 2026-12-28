@@ -48,6 +48,14 @@ export class Geschehen {
         if (e.was === 2) ton.ducke(0.5, 1.6);
         continue;
       }
+      if (e.art === 'schwebe') {
+        // Vorläufig aus vorhandenen Geräuschen, eigene kommen mit der fertigen Arena
+        if (e.was === 1) ton.spiele('boewarnung', { hoehe: 1.5 });
+        else if (e.was === 2) { ton.spiele('mondruf', { hoehe: 0.8 }); ton.ducke(0.4, 1.2); }
+        else if (e.was === 3) { ton.spiele('flutwarnung', { hoehe: 1.5 }); ton.spiele('warnung'); }
+        else { ton.spiele('explosion', { hoehe: 0.6 }); ton.ducke(0.5, 0.8); }
+        continue;
+      }
       if (e.art === 'platsch') { ton.spiele('platsch', { ort: e.x / 19000, hoehe: streue() }); continue; }
       if (e.art === 'blitz') {
         ton.spiele(e.was === 1 ? 'blitzwarnung' : 'blitz', { ort: e.x / 19000, hoehe: streue() });

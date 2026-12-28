@@ -29,7 +29,7 @@ export const gemeinsam = {
   uBlitz: { value: 0 },
   /** Im Kampf 1: Der Hintergrund tritt zurück, jeder Kämpfer bekommt Licht in seiner Farbe. */
   uKampf: { value: 0 },
-  /** 0 Dachgarten, 1 Leuchtturm. */
+  /** 0 Dachgarten, 1 die anderen. */
   uOrt: { value: 0 },
   /** Richtung des Leuchtfeuers (x, z) und seine Stärke. Es hat drei Strahlen, je 120 Grad auseinander. */
   uStrahl: { value: new Vector3(0, 1, 0) },
@@ -51,6 +51,7 @@ export const RUHIG = 'uniform float uKampf; vec3 ruhig(vec3 c,float k){ return m
 const STIMMUNG = {
   dachgarten: { am: SONNE_HIMMEL.toArray(), sonne: [2.55, 1.16, 0.42], himmel: [0.115, 0.19, 0.55], boden: [0.20, 0.075, 0.15], rand: [3.2, 1.45, 0.55], warm: [1.02, 0.34, 0.13], kalt: [0.060, 0.070, 0.225] },
   leuchtturm: { am: [-0.27, 0.245, -1], sonne: [0.74, 1.02, 1.72], himmel: [0.135, 0.215, 0.50], boden: [0.045, 0.10, 0.17], rand: [1.0, 1.7, 3.1], warm: [0.125, 0.225, 0.40], kalt: [0.018, 0.045, 0.110] },
+  traummond: { am: [-0.42, 0.40, -1], sonne: [1.75, 1.50, 1.42], himmel: [0.215, 0.205, 0.56], boden: [0.20, 0.11, 0.26], rand: [1.9, 1.5, 3.0], warm: [0.27, 0.16, 0.44], kalt: [0.045, 0.035, 0.135] },
 } as const;
 
 export function stimmeEin(ort: keyof typeof STIMMUNG): void {
@@ -62,7 +63,8 @@ export function stimmeEin(ort: keyof typeof STIMMUNG): void {
   gemeinsam.uRand.value.fromArray(s.rand);
   gemeinsam.uDunstWarm.value.fromArray(s.warm);
   gemeinsam.uDunstKalt.value.fromArray(s.kalt);
-  gemeinsam.uOrt.value = ort === 'leuchtturm' ? 1 : 0;
+  gemeinsam.uOrt.value = ort === 'dachgarten' ? 0 : 1;
+  if (ort === 'traummond') gemeinsam.uStrahl.value.z = 0;
 }
 
 /** Die Achsen der Schattenkamera. */

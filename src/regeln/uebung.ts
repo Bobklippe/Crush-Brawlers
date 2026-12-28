@@ -1,5 +1,6 @@
 /** Die Übungsfigur in „Frei üben“: Verhalten und Schaden sind einstellbar, Leben verliert niemand. */
 import { stelle } from './leuchtturm';
+import { schwerelos } from './traummond';
 import type { Arena } from './arena';
 import { denke } from './computer';
 import type { Gedaechtnis } from './lernen';
@@ -33,7 +34,13 @@ export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Geda
   const k = z.kaempfer[1], du = z.kaempfer[0], haupt = arena.plattformen[0];
   if (!k || !du || !haupt) return KEINE_EINGABE;
   if (u.verhalten === 'kaempft') return denke(z, 1, arena, laune, g, w);
-  if (arena.dreht && k.lage !== Lage.Getroffen) {
+  if (schwerelos(z) && k.lage !== Lage.Getroffen && k.lage !== Lage.Haengen) {
+    // Schwebt ruhig vor sich hin und landet rechtzeitig, bevor die Schwerkraft zurückkommt
+    if (z.schwebeRest < 300) return k.boden >= 0 ? KEINE_EINGABE : { ...denke(z, 1, arena, laune, g, w), tasten: 0 };
+    if (Math.abs(k.x) > 4000 && k.boden < 0) return { x: zurMitte(k.x) * 60, y: k.y < 1500 ? 60 : 0, tasten: 0 };
+    return KEINE_EINGABE;
+  }
+  if ((arena.dreht || arena.mond) && k.lage !== Lage.Getroffen) {
     const unter = stelle(arena, z).plattformen[k.boden];
     // Bei Flut rettet sie sich auf die Scheibe und bleibt dort, bis das Wasser weg ist
     if (z.flutLage) {

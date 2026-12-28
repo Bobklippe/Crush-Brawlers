@@ -6,6 +6,7 @@ import type { Arena } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { bewegeGeschosse, lawine, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
+import { ABSTURZ_STOSS, BROCKEN, BROCKEN_STOSS, schwebezeit, SCHWEBEN, schwerelos, treibe, ueberGrund } from './traummond';
 import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
 
 export const Taste = {
@@ -152,6 +153,20 @@ export interface Kaempfer {
   versteckt: number;
   /** So lange heilt der Schlummermond noch nicht wieder. */
   trost: number;
+  /** Traummond: Höhe, aus der die Schwerkraft gerade herunterreißt, sonst 0. */
+  gerissen: number;
+}
+
+/** Fliegt während der Schwerelosigkeit durchs Bild, siehe `traummond.ts`. */
+export interface Brocken {
+  /** Nummer in `BROCKEN`. */
+  art: number;
+  x: number; y: number; vx: number; vy: number;
+  /** Schritte, bis er losfliegt. Solange leuchtet nur seine Bahn. */
+  warte: number;
+  zeit: number;
+  /** Wen er schon getroffen hat, als Bits. */
+  getroffen: number;
 }
 
 export interface Geschoss {
@@ -201,6 +216,10 @@ export interface Zustand {
   flutRest: number;
   /** Wohin die Welle läuft: 1 nach rechts, -1 nach links. */
   flutRichtung: number;
+  /** Traummond: 0 ruhig, 1 angekündigt, 2 schwerelos. */
+  schwebeLage: number;
+  schwebeRest: number;
+  brocken: Brocken[];
   kaempfer: Kaempfer[];
   geschosse: Geschoss[];
   /** Je Kämpfer die Nummer seines Teams. Jeder für sich heißt: lauter verschiedene. Ändert sich im Kampf nie. */
@@ -255,6 +274,8 @@ export type Ereignis =
   | { art: 'blitz'; wer: number; was: number; x: number }
   /** `was`: 1 angekündigt, 2 die Welle kommt, 0 vorbei. */
   | { art: 'flut'; wer: number; was: number; richtung: number }
+  /** `was`: 1 angekündigt, 2 die Schwerkraft fällt aus, 3 gleich ist sie zurück, 0 sie ist zurück. */
+  | { art: 'schwebe'; wer: number; was: number }
   /** Im Meer versunken. Gleich danach folgt `hinaus`. */
   | { art: 'platsch'; wer: number; x: number; y: number }
   /** Die Superleiste ist voll. */
@@ -322,6 +343,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     zielRest: 0,
     versteckt: 0,
     trost: 0,
+    gerissen: 0,
     serie: 0,
     gebannt: 0,
   };
@@ -348,6 +370,9 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
     flutLage: 0,
     flutRest: 2,
     flutRichtung: 1,
+    schwebeLage: 0,
+    schwebeRest: SCHWEBEN.erste,
+    brocken: [],
     kaempfer: Array.from({ length: anzahl }, (_, i) => {
       const k = neuerKaempfer(arena);
       if (anzahl > 1) {
@@ -367,7 +392,7 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
 }
 
 export function kopiere(z: Zustand): Zustand {
-  return { ...z, kaempfer: z.kaempfer.map((k) => ({ ...k })), geschosse: z.geschosse.map((g) => ({ ...g })) };
+  return { ...z, kaempfer: z.kaempfer.map((k) => ({ ...k })), geschosse: z.geschosse.map((g) => ({ ...g })), brocken: z.brocken.map((b) => ({ ...b })) };
 }
 
 /** Plätze am Ende, 1 ist der beste. Wer länger durchhält, steht weiter vorn, ein Team teilt sich seinen Platz. */
@@ -388,7 +413,7 @@ export function pruefsumme(z: Zustand): number {
   nimm(z.zufall);
   nimm(z.phase); nimm(z.phaseZeit); nimm(z.sieger); nimm(z.kombosImmer);
   nimm(z.windAn); nimm(z.windLage); nimm(z.windRest); nimm(z.windRichtung); nimm(z.blitzRest); nimm(z.blitzX);
-  nimm(z.dreh); nimm(z.flutLage); nimm(z.flutRest); nimm(z.flutRichtung);
+  nimm(z.dreh); nimm(z.flutLage); nimm(z.flutRest); nimm(z.flutRichtung); nimm(z.schwebeLage); nimm(z.schwebeRest);
   for (const t of z.teams) nimm(t);
   for (const k of z.kaempfer) {
     nimm(k.x); nimm(k.y); nimm(k.vx); nimm(k.vy); nimm(k.blick); nimm(k.lage); nimm(k.zeit);
@@ -399,11 +424,12 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
-    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost);
+    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen);
   }
   for (const g of z.geschosse) {
     nimm(g.art); nimm(g.wer); nimm(g.x); nimm(g.y); nimm(g.vx); nimm(g.vy); nimm(g.zeit); nimm(g.staerke); nimm(g.liegt); nimm(g.gross); nimm(g.getroffen);
   }
+  for (const b of z.brocken) { nimm(b.art); nimm(b.x); nimm(b.y); nimm(b.vx); nimm(b.vy); nimm(b.warte); nimm(b.zeit); nimm(b.getroffen); }
   return h >>> 0;
 }
 
@@ -473,6 +499,59 @@ function gewitter(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereign
   z.blitzRest = z.windRest > BLITZ.takt ? BLITZ.takt : 0;
 }
 
+/** Die Schwerkraft fällt aus: Wer frei steht, verliert sanft den Boden unter den Füßen. */
+function hebeAb(z: Zustand): void {
+  for (const k of z.kaempfer) {
+    if (k.boden < 0 || !(k.lage <= Lage.Rennen || k.lage === Lage.Landen || k.lage === Lage.Schild)) continue;
+    k.boden = -1;
+    k.vy = SCHWEBEN.abheben;
+    wechsle(k, Lage.Luft);
+  }
+}
+
+/** Die Schwerkraft ist mit einem Schlag zurück: Wer zu hoch ist, stürzt auf die nächste Fläche. Über einem Krater fällt man wie immer. */
+function reisse(z: Zustand, arena: Arena, ereignisse: Ereignis[]): void {
+  z.kaempfer.forEach((k, wer) => {
+    if (k.boden >= 0 || k.kante >= 0 || k.partner >= 0 || k.leben <= 0 || k.amEnde === 2 || k.lage === Lage.Erscheinen) return;
+    const hoch = ueberGrund(arena, k.x, k.y);
+    if (hoch <= SCHWEBEN.weich) return;
+    if (reitet(k)) platze(k, wer, ereignisse);
+    k.gerissen = hoch;
+    k.angriff = -1;
+    k.laedt = k.ladung = k.betaeubt = k.taumelt = k.starre = 0;
+    wechsle(k, Lage.Luft);
+  });
+}
+
+/** Wird heruntergerissen und kann nichts dagegen tun. Der Aufprall zählt als Treffer. */
+function stuerzeAb(z: Zustand, k: Kaempfer, wer: number, arena: Arena, w: FigurWerte, ereignisse: Ereignis[]): void {
+  k.vx = 0;
+  k.vy = -SCHWEBEN.sog;
+  verschiebe(k, wer, false, arena, w, ereignisse);
+  if (k.boden < 0) return;
+  const schaden = Math.min(SCHWEBEN.schaden + ((k.gerissen - SCHWEBEN.weich) * SCHWEBEN.jeMeter / 1000 | 0), SCHWEBEN.schadenHoechstens);
+  k.gerissen = 0;
+  if (k.schutz > 0 || z.phase !== Phase.Kampf) return;
+  schleudere(z, { fern: true, von: wer, auf: wer, a: ABSTURZ_STOSS, schaden, richtung: -k.blick, angriff: Schlag.Absturz, x: k.x, y: k.y + 300 }, w, arena, ereignisse);
+}
+
+/** Fliegendes Spielzeug und Meteoriten treffen jeden, der im Weg ist, aber jeden nur einmal. */
+function rammt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+  for (const b of z.brocken) {
+    const art = BROCKEN[b.art];
+    if (b.warte > 0 || !art) continue;
+    z.kaempfer.forEach((o, auf) => {
+      const w = werte[auf] ?? werte[0];
+      if (!w || b.getroffen & (1 << auf) || o.leben <= 0 || o.gerissen || o.amEnde === 2 || unverwundbar(o)) return;
+      const dx = Math.max(0, Math.abs(o.x - b.x) - w.halbeBreite), dy = Math.max(0, o.y - b.y, b.y - o.y - hoeheVon(o, w));
+      if (dx * dx + dy * dy > art.halb * art.halb) return;
+      b.getroffen |= 1 << auf;
+      const t: Hieb = { fern: true, von: auf, auf, a: BROCKEN_STOSS, schaden: art.schaden, richtung: b.vx > 0 ? 1 : -1, angriff: Schlag.Brocken, x: (o.x + b.x) >> 1, y: (o.y + 900 + b.y) >> 1 };
+      if (!blocke(o, o, t, ereignisse)) schleudere(z, t, w, arena, ereignisse);
+    });
+  }
+}
+
 /** Füllt die Superleiste. */
 function lade(z: Zustand, wer: number, punkte: number, ereignisse: Ereignis[]): void {
   ladeAuf(z.kaempfer[wer]!, wer, punkte, ereignisse);
@@ -521,9 +600,15 @@ export function rechneSchritt(
   if (bau.dreht) {
     const was = gezeiten(z, z.phase === Phase.Kampf);
     if (was >= 0) ereignisse.push({ art: 'flut', wer: -1, was, richtung: z.flutRichtung });
+  } else if (bau.mond) {
+    const was = schwebezeit(z, z.phase === Phase.Kampf);
+    if (was >= 0) ereignisse.push({ art: 'schwebe', wer: -1, was });
+    treibe(z);
   } else wetter(z, ereignisse);
   const arena = stelle(bau, z);
-  if (bau.dreht) fahreMit(z, arena);
+  if (bau.dreht || bau.mond) fahreMit(z, arena);
+  if (bau.mond && z.schwebeLage === 2 && z.schwebeRest === SCHWEBEN.dauer) hebeAb(z);
+  if (bau.mond && z.schwebeLage === 0 && ereignisse.some((e) => e.art === 'schwebe') && z.phase === Phase.Kampf) reisse(z, arena, ereignisse);
   const frei = z.phase === Phase.Kampf;
   if (frei) z.kaempfer.forEach((k, wer) => {
     if (!((eingaben[wer]?.tasten ?? 0) & Taste.Aufgabe) || k.leben <= 0) return;
@@ -545,6 +630,7 @@ export function rechneSchritt(
       treffer(z, werte, arena, ereignisse);
       griffe(z, werte, arena, ereignisse);
       gewitter(z, werte, arena, ereignisse);
+      if (z.brocken.length) rammt(z, werte, arena, ereignisse);
       for (const k of z.kaempfer) if (k.leben <= 0 && !k.ausSeit) k.ausSeit = z.schritt;
       const uebrig = z.kaempfer.filter((k) => k.leben > 0);
       if (new Set(uebrig.map((k) => z.teams[z.kaempfer.indexOf(k)])).size < 2) {
@@ -888,7 +974,7 @@ function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
 /** Richtet den Flug hinaus so aus, dass kein Haus im Weg steht. */
 function freieBahn(o: Kaempfer, arena: Arena): void {
   // Zwischen den Klippen gibt es nur einen Weg: nach oben
-  if (arena.dreht && o.y < 900 && Math.abs(o.x) < 11800) { o.vy = Math.max(Math.abs(o.vy), Math.abs(o.vx)); return; }
+  if ((arena.dreht || arena.mond) && o.y < 900 && Math.abs(o.x) < 11800) { o.vy = Math.max(Math.abs(o.vy), Math.abs(o.vx)); return; }
   for (const p of arena.plattformen) {
     if (p.durchlaessig) continue;
     if (o.y >= p.oben) {
@@ -1244,6 +1330,24 @@ function bewege(
     wechsle(k, Lage.Luft);
   }
 
+  if (k.gerissen > 0) {
+    stuerzeAb(z, k, wer, arena, w, ereignisse);
+    return;
+  }
+  const schwebt = schwerelos(z);
+  if (schwebt && k.lage !== Lage.Haengen && k.lage !== Lage.Hochziehen) {
+    // Ohne Schwerkraft gibt es nichts, was beim Landen wieder frei würde
+    k.hilflos = k.schnellfall = 0;
+    k.seiteFrei = k.luftAusweichenFrei = 1;
+    k.doppelsprungFrei = w.luftspruenge;
+    k.kantenGriffe = 0;
+    const steht = k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen;
+    if (k.boden >= 0 && steht && y >= EINGABE.runterAb && k.angriffVorgemerkt === 0 && k.spezialVorgemerkt === 0) {
+      springe(k, SCHWEBEN.abheben);
+      ereignisse.push({ art: 'sprung', wer });
+    }
+  }
+
   if (k.lage === Lage.Haengen || k.lage === Lage.Hochziehen) {
     anDerKante(k, wer, x, y, arena, w, ereignisse);
     if (k.sprungVorgemerkt > 0) k.sprungVorgemerkt--;
@@ -1332,7 +1436,8 @@ function bewege(
     if (k.weichtAus && k.zeit < 20) {
       k.vx = naehere(k.vx, 0, 6);
       k.vy = naehere(k.vy, 0, 8);
-    } else fliege(k, wer, x, false, w, ereignisse);
+    } else if (schwebt) schwebe(k, x, y, tasten, w);
+    else fliege(k, wer, x, false, w, ereignisse);
     if (k.zeit >= ausweichZeiten(k).dauer) wechsle(k, Lage.Luft);
   } else if (k.lage === Lage.Greifen) {
     k.vx = naehere(k.vx, 0, 7);
@@ -1341,6 +1446,7 @@ function bewege(
     const a = k.angriff;
     fuehreAngriff(k, wer, tasten, w, ereignisse);
     if (k.boden >= 0) k.vx = naehere(k.vx, 0, a === Schlag.Lauf ? 4 : BODEN.bremse);
+    else if (schwebt) schwebe(k, x, y, 0, w);
     else fliege(k, wer, x, tippRunter && a < Schlag.SpezialStand, w, ereignisse);
     const sturz = sturzVon(k, w);
     if (sturz && k.boden < 0 && k.zeit <= sturz.anlauf + sturz.aktiv) {
@@ -1369,7 +1475,10 @@ function bewege(
       if (k.gebannt) x = 0;
       const lenkt = x !== 0 && k.vx * x >= 0 && Math.abs(k.vx) < KAMPF.lenkTempo;
       k.vx = (lenkt ? k.vx : naehere(k.vx, 0, KAMPF.flugBremse)) + ((x * KAMPF.lenken) / 100 | 0);
-      k.vy = Math.max(k.vy - w.schwerkraft, -w.fallTempo);
+      if (schwebt) {
+        k.vx = naehere(k.vx, 0, SCHWEBEN.bremse - KAMPF.flugBremse);
+        k.vy = naehere(k.vy, 0, SCHWEBEN.bremse) + (k.gebannt ? 0 : (y * KAMPF.lenken) / 100 | 0);
+      } else k.vy = Math.max(k.vy - w.schwerkraft, -w.fallTempo);
     }
   } else if (k.lage === Lage.Liegen) {
     k.vx = naehere(k.vx, 0, 6);
@@ -1379,8 +1488,15 @@ function bewege(
     }
   } else if (k.lage === Lage.Sieg) {
     k.vx = 0;
-  } else if (k.boden >= 0) bodenSteuerung(k, wer, x, tippRunter, tasten, arena, w, ereignisse);
-  else luftSteuerung(k, wer, x, tippRunter, w, ereignisse);
+  } else if (k.boden >= 0) {
+    bodenSteuerung(k, wer, x, tippRunter, tasten, arena, w, ereignisse);
+    if (schwebt && k.boden < 0) k.vy = Math.min(k.vy, SCHWEBEN.abheben);
+  } else if (schwebt) {
+    k.gnade = 0;
+    if (k.durchfallen > 0) k.durchfallen--;
+    if (k.sprungVorgemerkt > 0) { k.sprungVorgemerkt = 0; k.vy = Math.max(k.vy, SCHWEBEN.abheben); }
+    schwebe(k, x, y, tasten, w);
+  } else luftSteuerung(k, wer, x, tippRunter, w, ereignisse);
   if (k.sprungVorgemerkt > 0) k.sprungVorgemerkt--;
   // Ein Schlag nach hinten bleibt vorgemerkt, bis der laufende abbricht
   const wartet = k.lage === Lage.Angriff && k.boden >= 0 && willZurueck(k);
@@ -1391,8 +1507,8 @@ function bewege(
   if (k.lage === Lage.Getroffen && k.amEnde === 2) {
     k.x += k.vx;
     k.y += k.vy;
-  } else verschiebe(k, wer, unten && k.lage !== Lage.Getroffen, arena, w, ereignisse, schub(k, z, w));
-  greife(k, wer, x, unten, arena, w, ereignisse, alle);
+  } else verschiebe(k, wer, unten && !schwebt && k.lage !== Lage.Getroffen, arena, w, ereignisse, schub(k, z, w));
+  if (!schwebt) greife(k, wer, x, unten, arena, w, ereignisse, alle);
 
   const g = arena.grenze, versinkt = z.phase === Phase.Kampf && k.lage !== Lage.Erscheinen && k.amEnde !== 2 && nass(z, arena, k, FLUT.ertrinkt);
   if (versinkt) ereignisse.push({ art: 'platsch', wer, x: k.x, y: wasserstand(z, k.x) });
@@ -1404,7 +1520,7 @@ function bewege(
     const leben = mehrere ? k.leben - 1 : k.leben;
     Object.assign(k, neuerKaempfer(arena), {
       leben,
-      x: alle.length > 2 ? arena.dreht ? (-3600 + (7200 * wer) / (alle.length - 1)) | 0 : (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
+      x: alle.length > 2 ? arena.dreht || arena.mond ? (-3600 + (7200 * wer) / (alle.length - 1)) | 0 : (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
       blick: mehrere && wer % 2 ? -1 : 1,
       y: arena.erscheint,
       boden: -1,
@@ -1723,6 +1839,17 @@ function fliege(
   } else k.vx = naehere(k.vx, 0, w.luftBremse);
 
   k.vy = k.schnellfall ? -w.schnellfallTempo : Math.max(k.vy - w.schwerkraft, -w.fallTempo);
+}
+
+/** Schwerelos: mit Trägheit in jede Richtung, die Sprungtaste schiebt nach oben. Wer nichts drückt, treibt weiter. */
+function schwebe(k: Kaempfer, x: number, y: number, tasten: number, w: FigurWerte): void {
+  let hoch = tasten & Taste.Springen ? 100 : Math.abs(y) < EINGABE.tot ? 0 : y;
+  // Ganz nach oben hinaus fliegt niemand aus Versehen
+  if (k.y > SCHWEBEN.hoechstens) hoch = Math.min(hoch, -40);
+  const tempo = (SCHWEBEN.tempo * (100 + w.lauftempo) / 200) | 0;
+  k.vx = naehere(k.vx, ((tempo * x) / 100) | 0, x ? SCHWEBEN.schub : SCHWEBEN.rollt);
+  k.vy = naehere(k.vy, ((tempo * hoch) / 100) | 0, hoch ? SCHWEBEN.schub : SCHWEBEN.rollt);
+  if (Math.abs(x) >= 40 && k.lage === Lage.Luft) k.blick = x > 0 ? 1 : -1;
 }
 
 function verschiebe(

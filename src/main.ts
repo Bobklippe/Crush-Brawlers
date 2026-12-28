@@ -23,6 +23,7 @@ import { Spielraum, type Start } from './netz/spielraum';
 import { Lobby, nameVon, Post } from './lobby';
 import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
+import { SCHWEBEN } from './regeln/traummond';
 import { ARENEN, DACHGARTEN, type Arena, type ArenaName } from './regeln/arena';
 import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, plaetze, rechneSchritt, verbuendet, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
 import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, SUPER, type FigurWerte } from './regeln/werte';
@@ -328,7 +329,7 @@ function starteOnline(s: Start, platz: number): void {
 function rechne(e: readonly Eingabe[]): void {
   jetzt.kombosImmer = einstellungen.kombosImmer ? 1 : 0;
   // Beim Üben bleibt es windstill, sonst wären die Kombos Glückssache. Die Flut kommt auch dort, den Weg nach oben will man ja üben.
-  jetzt.windAn = einstellungen.wind && (modus !== 'ueben' || arena.dreht) && jetzt.kaempfer.length > 1 ? 1 : 0;
+  jetzt.windAn = einstellungen.wind && (modus !== 'ueben' || arena.dreht || arena.mond) && jetzt.kaempfer.length > 1 ? 1 : 0;
   davor = kopiere(jetzt);
   const ereignisse = rechneSchritt(jetzt, e, arena, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
@@ -356,7 +357,10 @@ function zeigeStand(): void {
   tastatur.superBereit = [meins, modus === 'zwei' ? voll(1) : meins];
   touch.setzeSuper(meins);
   if (arena.dreht) oberflaeche.wind(jetzt.flutLage === 2 && jetzt.flutRest < 200 ? 0 : jetzt.flutLage, jetzt.flutRichtung, 'flut');
-  else oberflaeche.wind(jetzt.windLage, jetzt.windRichtung);
+  else if (arena.mond) {
+    const s = jetzt.schwebeLage, endet = s === 2 && jetzt.schwebeRest <= SCHWEBEN.zurueck;
+    oberflaeche.wind(endet ? 1 : s, endet ? -1 : 1, endet ? 'schwebe3' : s === 2 ? 'schwebe2' : 'schwebe1');
+  } else oberflaeche.wind(jetzt.windLage, jetzt.windRichtung);
   const orte = jetzt.kaempfer.map((_, i) => (jetzt.phase === Phase.Vorbei ? null : welt!.ueberKopf(i)));
   orte.forEach((o, i) => oberflaeche.schadensbalken(i, o, jetzt.kaempfer[i]!.prozent, werte[i]!.rauswurfAb));
   // Stehen welche dicht zusammen, rücken die Namensschilder auseinander

@@ -17,13 +17,15 @@ export interface Plattform {
   scheibe?: boolean;
 }
 
-/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm. */
-export type ArenaName = 'dachgarten' | 'leuchtturm';
+/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm, Adnaya den Traummond. */
+export type ArenaName = 'dachgarten' | 'leuchtturm' | 'traummond';
 
 export interface Arena {
   name: ArenaName;
   /** Mit Drehscheibe, Aufzügen und Flut statt Sturm, siehe `leuchtturm.ts`. */
   dreht?: boolean;
+  /** Mit Bauklötzen und Schwerelosigkeit statt Sturm, siehe `traummond.ts`. */
+  mond?: boolean;
   /** Höhe, in der man nach einem Rauswurf wieder erscheint. */
   erscheint: number;
   plattformen: readonly Plattform[];
@@ -61,5 +63,20 @@ export const LEUCHTTURM: Arena = {
   grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 16500 },
 };
 
-export const ARENEN: Record<ArenaName, Arena> = { dachgarten: DACHGARTEN, leuchtturm: LEUCHTTURM };
+/** Adnayas Heimat: drei Mondflächen, dazwischen tiefe Krater. Die Bauklötze (3, 4, 5) hängt `stelle` in jedem Schritt an. */
+export const TRAUMMOND: Arena = {
+  name: 'traummond',
+  mond: true,
+  erscheint: 6800,
+  plattformen: [
+    { links: -4800, rechts: 4800, oben: 0, durchlaessig: false },
+    { links: -12000, rechts: -7000, oben: 500, durchlaessig: false },
+    { links: 7000, rechts: 12000, oben: 500, durchlaessig: false },
+  ],
+  start: { x: -1500, y: 0 },
+  abstandStart: 3000,
+  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 15500 },
+};
+
+export const ARENEN: Record<ArenaName, Arena> = { dachgarten: DACHGARTEN, leuchtturm: LEUCHTTURM, traummond: TRAUMMOND };
 export const ARENA_WAHL = Object.keys(ARENEN) as ArenaName[];

@@ -1,4 +1,5 @@
 /** Alles, was fliegt oder liegt: Dachziegel, Lichtstoß und Laternenfalle. */
+import { schwerelos } from './traummond';
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import type { Arena } from './arena';
 import { blocke, fussVon, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Zustand, verbuendet } from './spiel';
@@ -44,7 +45,8 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
     if (g.liegt < 0) {
       g.x += g.vx;
       g.y += g.vy;
-      g.vy -= a.schwerkraft;
+      // Was vom Himmel kommt, kommt auch ohne Schwerkraft herunter. Alles andere fliegt dann geradeaus weiter
+      if (!schwerelos(z) || g.art === Wurfding.Hagel || g.art === Wurfding.Schornstein) g.vy -= a.schwerkraft;
     }
     let weg = g.zeit >= a.dauer ? 1 : 0;      // 1: verlischt, 2: prallt auf, 3: hat getroffen
     if (g.liegt < 0 && a.schwerkraft) arena.plattformen.forEach((p, i) => {

@@ -9,6 +9,8 @@ export const Schlag = {
   SpezialSturz: 23,
   /** Kein Angriff einer Figur: der Blitz im Sturm. */
   Blitz: 24,
+  /** Traummond: von fliegendem Spielzeug getroffen, und aus großer Höhe heruntergerissen. */
+  Brocken: 25, Absturz: 26,
 } as const;
 
 export interface Angriff {

@@ -1,15 +1,8 @@
 import { RUHIG } from './licht';
 
-/** Sternennacht über dem Leuchtturm: Milchstraße, großer Mond, Nordlicht, Sternschnuppen und mondbeschienene Wolken. */
-export const NACHTHIMMEL = /* glsl */ `
-varying vec3 vR; ${RUHIG}
-uniform sampler2D uWolken, uPinsel; uniform float uZeit, uWeg, uBlitz, uBlitzArt; uniform vec3 uSonneHimmel, uBlitzOrt, uDunstWarm, uDunstKalt;
-float h(float n){ return fract(sin(n)*43758.5453); }
+/** Sterne als GLSL: `sterne(ort, dichte, groesse)` und zwei Zufallszahlen. Braucht `uZeit`. */
+export const STERNE = /* glsl */ `float h(float n){ return fract(sin(n)*43758.5453); }
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-vec3 wolke(vec2 uv){
-  float y=clamp(uv.y,0.004,0.996);
-  return vec3(texture2D(uWolken,vec2(uv.x,(y+2.)/3.)).r,texture2D(uWolken,vec2(uv.x,(y+1.)/3.)).r,texture2D(uWolken,vec2(uv.x,y/3.)).r)*step(uv.y,0.99);
-}
 // Ein Stern je Zelle, manche fehlen. Jeder funkelt in seinem eigenen Takt und hat seine eigene Farbe
 vec3 sterne(vec2 q,float dichte,float gr){
   vec2 z=floor(q), f=fract(q)-.5; float a=h2(z), b=h2(z+7.3), c=h2(z+19.1);
@@ -18,6 +11,16 @@ vec3 sterne(vec2 q,float dichte,float gr){
   float funkeln=.72+.28*sin(uZeit*(1.5+c*4.)+a*90.);
   vec3 t=mix(vec3(.62,.78,1.5),vec3(1.5,1.05,.68),smoothstep(.55,.95,c));
   return t*hell*funkeln*smoothstep(.5,.36,max(abs(f.x),abs(f.y)))*(smoothstep(r,0.,d)*2.4+.30*pow(max(1.-d/(r*3.4),0.),2.)*step(.55,hell));
+}
+`;
+
+/** Sternennacht über dem Leuchtturm: Milchstraße, großer Mond, Nordlicht, Sternschnuppen und mondbeschienene Wolken. */
+export const NACHTHIMMEL = /* glsl */ `
+varying vec3 vR; ${RUHIG}
+uniform sampler2D uWolken, uPinsel; uniform float uZeit, uWeg, uBlitz, uBlitzArt; uniform vec3 uSonneHimmel, uBlitzOrt, uDunstWarm, uDunstKalt;
+${STERNE}vec3 wolke(vec2 uv){
+  float y=clamp(uv.y,0.004,0.996);
+  return vec3(texture2D(uWolken,vec2(uv.x,(y+2.)/3.)).r,texture2D(uWolken,vec2(uv.x,(y+1.)/3.)).r,texture2D(uWolken,vec2(uv.x,y/3.)).r)*step(uv.y,0.99);
 }
 void main(){
   vec3 R=normalize(vR);

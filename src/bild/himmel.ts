@@ -1,5 +1,7 @@
 import { BackSide, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, RedFormat, RepeatWrapping, ShaderMaterial, SphereGeometry, TextureLoader, Vector3, type Texture } from 'three';
 import { gemeinsam, RUHIG } from './licht';
+import type { ArenaName } from '../regeln/arena';
+import { MONDHIMMEL } from './mondhimmel';
 import { NACHTHIMMEL } from './nachthimmel';
 
 const FRAGMENT = /* glsl */ `
@@ -76,6 +78,7 @@ export class Himmel {
   readonly netz: Mesh;
   private readonly tag: ShaderMaterial;
   private nacht: ShaderMaterial | null = null;
+  private all: ShaderMaterial | null = null;
   /** Nachts blitzt es nur, solange sich eine Flut ankündigt. */
   unruhig = true;
   private readonly u;
@@ -103,10 +106,10 @@ export class Himmel {
     });
   }
 
-  /** Abendhimmel oder Sternennacht. Der Nachthimmel entsteht erst, wenn man ihn braucht. */
-  zeige(nacht: boolean): void {
-    this.netz.material = nacht ? (this.nacht ??= this.material(NACHTHIMMEL)) : this.tag;
-    this.unruhig = !nacht;
+  /** Abendhimmel, Sternennacht oder Weltall. Entsteht erst, wenn man ihn braucht. */
+  zeige(ort: ArenaName): void {
+    this.netz.material = ort === 'traummond' ? (this.all ??= this.material(MONDHIMMEL)) : ort === 'leuchtturm' ? (this.nacht ??= this.material(NACHTHIMMEL)) : this.tag;
+    this.unruhig = ort === 'dachgarten';
   }
 
   schritt(dt: number, ruhig: boolean): void {

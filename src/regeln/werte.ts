@@ -20,6 +20,8 @@ export interface FigurWerte {
   eifer?: number;
   /** Dasselbe für den Leuchtturm. Mit drei Sprüngen ist man dort im Vorteil, das gleicht der Computer aus. */
   eiferTurm?: readonly [leicht: number, mittel: number, schwer: number];
+  /** Dasselbe für den Traummond. */
+  eiferMond?: readonly [leicht: number, mittel: number, schwer: number];
   /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
   rauswurfAb: number;
   /** 100 ist normal. */
@@ -53,6 +55,7 @@ export const FIGUREN = {
     spezial: TILDA_SPEZIAL,
     gewicht: 85,
     eiferTurm: [125, 125, 125],
+    eiferMond: [118, 112, 114],
     rauswurfAb: 120,
     lauftempo: 120,
     absprungDauer: 3,
@@ -78,6 +81,7 @@ export const FIGUREN = {
     gewicht: 120,
     eifer: 76,
     eiferTurm: [66, 66, 66],
+    eiferMond: [100, 84, 90],
     rauswurfAb: 120,
     lauftempo: 80,
     absprungDauer: 5,
@@ -103,6 +107,7 @@ export const FIGUREN = {
     gewicht: 66,
     eifer: 250,
     eiferTurm: [165, 245, 360],
+    eiferMond: [130, 172, 176],
     rauswurfAb: 120,
     lauftempo: 109,
     absprungDauer: 3,
