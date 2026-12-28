@@ -1,3 +1,4 @@
+import { kopfbild } from './bildnisse';
 import { Chat } from './chat';
 import { ton } from './klang/ton';
 import { CLANFARBEN, CLANSCHRIFTEN, einsetzen, kuerzel, schreibeName, type Kuerzel } from './namen';
@@ -155,7 +156,8 @@ export class ClanFenster {
     const frage = (s: TextSchluessel, name: string, t: ClanTat) => { if (confirm(einsetzen(text(s), name))) void this.tu(t); };
     for (const m of c.leute) {
       const z = el('div', `freund ${m.da ? 'da' : 'weg'}${c.chef && !m.chef ? ' viele' : ''}`), wer = el('span', 'wer');
-      wer.append(schreibeName(el('span', 'name'), m.name), el('small', '', m.chef ? 'clanChef' : m.da ? 'freundDa' : 'freundWeg'));
+      wer.classList.add('mitBild');
+      wer.append(kopfbild(m.bild), schreibeName(el('span', 'name'), m.name), el('small', '', m.chef ? 'clanChef' : m.da ? 'freundDa' : 'freundWeg'));
       z.append(wer, ...this.freundKnopf(m.name));
       if (c.chef && !m.chef) z.append(knopf('', 'clanBefoerdern', () => frage('clanFrageChef', m.name, { tat: 'chef', name: m.name })), knopf('', 'entfernen', () => frage('clanFrageRaus', m.name, { tat: 'raus', name: m.name })));
       links.append(z);

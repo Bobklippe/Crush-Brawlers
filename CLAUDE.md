@@ -114,6 +114,7 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 
 - Der Hauptbildschirm zeigt die eigene Figur, drehbar mit dem Finger. Beim Umziehen bleibt sie genau so stehen. Sammlung in `src/sammlung.ts`, acht Designs je Figur
   in `src/farben.ts` und `src/bild/kleidung.ts`. Online reist das Design als `kleid` mit. Neue Figur: Bilder mit `node werkzeuge/bildnis.mjs` machen, prüfen mit `node werkzeuge/sammlung.mjs`.
+- Jedes Konto hat ein Spielerbild (Figur und Design, `setzeBild` in `server/liste.js`). Wo es um den Spieler geht (Rangliste „Alle“, Freunde, Clan), steht `kopfbild` aus `src/bildnisse.ts`, in Lobby und Kampf die gespielte Figur.
 - Dreht sich eine Figur ganz um sich selbst, gehört derselbe Winkel in `kreis` der Haltung, sonst verknoten sich die Beine. Prüfen mit `node werkzeuge/sieg.mjs <adresse> <figur>`.
 - Aufnahmen (Videos, Ton) liegen in `aufnahmen/`, nur lokal und nie im Repository. `klang/schnipsel.py` schneidet die Stimmen heraus und baut eine Seite
   zum Aussortieren und Zuordnen. Diese Seite enthält die Aufnahmen und wird nur direkt verschickt, nie online gestellt.

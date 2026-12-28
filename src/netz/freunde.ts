@@ -1,10 +1,10 @@
 import type { Kuerzel } from '../namen';
-import { konto, type ClanLadung, type ClanZeile } from './konto';
+import { konto, type ClanLadung, type ClanZeile, type Spielerbild } from './konto';
 import { meldungen } from './meldungen';
 import { Serverleitung } from './verbindung';
 
 export type Lage = 'weg' | 'da' | 'lobby' | 'kampf';
-export interface Freund { name: string; clan: Kuerzel | null; lage: Lage; /** Bekommt eine Meldung, auch wenn das Spiel zu ist. */ meldung: boolean }
+export interface Freund { name: string; bild: Spielerbild; clan: Kuerzel | null; lage: Lage; /** Bekommt eine Meldung, auch wenn das Spiel zu ist. */ meldung: boolean }
 export interface Einladung { von: string; raum: string }
 type Fehler = 'zuoft' | 'unbekannt' | 'selbst' | 'schon' | 'voll';
 type VomServer =

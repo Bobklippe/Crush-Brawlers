@@ -519,3 +519,30 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
   .sammlung .reihe .karte { width: min(23vh, 92px); font-size: 15px; } .sammlung .kampflos { min-height: 44px; padding: 2px 20px; } .sammlung .design { max-width: 44px; } .sammlung .designs > span { display: none; }
 }
 .titel.imRaum .hauptwahl, .titel.waehlt .hauptwahl, .titel.besetzt .hauptwahl { display: none; }
+
+/* Spielerbild */
+.kopfbild { flex: none; display: block; width: 38px; height: 38px; border-radius: 50%; background: var(--nacht) center 20%/cover; }
+.freund .mitBild { grid-template-columns: 38px 1fr; column-gap: 9px; align-content: center; } .freund .mitBild .kopfbild { grid-row: 1 / span 2; align-self: center; } .freund:has(.mitBild) { padding-left: 6px; }
+.freund .mitBild > :not(.kopfbild) { grid-column: 2; min-width: 0; } .freund.weg .kopfbild { filter: saturate(0.35) brightness(0.75); }
+.konto .kopf { display: flex; align-items: center; gap: 14px; } .konto .kopf > div { flex: 1; min-width: 0; } .konto .kopf .hilfe { margin: 2px 0 0; }
+.konto .meinBild, .konto .meinBild:hover, .konto .meinBild:focus { flex: none; width: 78px; height: 78px; min-height: 0; padding: 0; border-radius: 50%; border: 3px solid var(--gold); background: var(--nacht) center 20%/cover; }
+.konto button.meinBild:hover, .konto button.meinBild:focus-visible { outline: 3px solid var(--papier); }
+.bildwahl .figuren { display: flex; flex-wrap: wrap; gap: 8px; } .bildwahl .figuren .rund { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 3px 8px; font-size: 17px; border: 2px solid transparent; }
+.bildwahl .figuren i { width: 38px; height: 38px; border-radius: 50%; background: var(--nacht) center 20%/cover; }
+.bildwahl .designs { display: grid; grid-template-columns: repeat(4, minmax(0, 62px)); justify-content: space-between; gap: 8px; }
+.bildwahl .designs .rund { width: 100%; min-height: 0; padding: 0; aspect-ratio: 1; border-radius: 50%; border: 3px solid transparent; background: var(--nacht) center 20%/cover; }
+.bildwahl .rund[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); } .bildwahl .rund:focus-visible { outline: 3px solid var(--papier); }
+/* Der Stift sagt: hier tippen, um das Bild zu ändern */
+.konto .meinBild { position: relative; } .meinBild svg { position: absolute; right: -6px; bottom: -4px; width: 28px; height: 28px; padding: 6px; box-sizing: border-box; border-radius: 50%; background: var(--gold); fill: #2a1740; }
+.rang .spalten > * { min-width: 0; } .rang .werte > div { min-width: 0; padding: 6px; column-gap: 7px; } .rang .werte { gap: 7px; } .rang .werte i { width: 32px; height: 32px; } .rang .werte b { font-size: 17px; }
+/* Unter dem durchsichtigen Rand fing das Bild sonst von vorn an */
+.menue .rund, .menue .rund:hover, .menue .rund:focus, .meinBild, .sammlung .design { background-origin: border-box !important; background-repeat: no-repeat !important; }
+.clanfenster .leute .wer.mitBild { flex-basis: 198px; }
+@media (max-height: 480px) {
+  .konto .meinBild, .konto .meinBild:hover, .konto .meinBild:focus { width: 58px; height: 58px; } .meinBild svg { width: 24px; height: 24px; padding: 5px; }
+  .rang .werte > div { padding: 4px 5px; column-gap: 5px; } .rang .werte i { width: 28px; height: 28px; } .rang .werte b { font-size: 15px; }
+  /* Beim Aussuchen gehört das ganze Fenster der Auswahl */
+  .rang:has(.bildwahl) .tabelle { display: none; } .rang:has(.bildwahl) .spalten { grid-template-columns: 1fr; }
+  .bildwahl .designs { grid-template-columns: repeat(8, minmax(0, 56px)); } .konto .bildwahl .haupt { position: static; box-shadow: none; }
+}
+@media (max-width: 620px) { .rang:has(.bildwahl) .tabelle { display: none; } }

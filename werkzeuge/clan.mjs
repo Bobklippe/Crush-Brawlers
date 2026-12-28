@@ -54,8 +54,15 @@ const steht = (s, t) => warte(s, (t) => [...document.querySelectorAll('.clanfens
 await a.waitForTimeout(300); await bild(a, 'freund_pc'); await bild(b, 'freund_handy');
 await a.click('.clanfenster .leute .freund .ja'); pruefe('Knopf „Freund hinzufügen“ fragt an', await steht(a, 'Angefragt') && await steht(b, 'Anfrage annehmen')); await a.waitForTimeout(500); await bild(a, 'gefragt_pc'); await bild(b, 'gefragt_handy');
 await b.tap('.clanfenster .leute .freund .ja'); pruefe('Beide sind Freunde', await steht(a, 'Freund ✓') && await steht(b, 'Freund ✓'));
-await zu(a, '.clanfenster'); await a.click('.titel .rangknopf'); await a.waitForTimeout(700); await bild(a, 'profil_pc'); await zu(a, '.rang'); await a.click('.titel .clanknopf');
-await zu(b, '.clanfenster'); await b.tap('.titel .rangknopf'); await b.waitForTimeout(700); await bild(b, 'profil_handy'); await zu(b, '.rang'); await b.tap('.titel .clanknopf'); await b.waitForSelector('.clanfenster .leute .freund');
+await zu(a, '.clanfenster'); await a.click('.titel .rangknopf'); await a.waitForTimeout(700); await bild(a, 'profil_pc');
+// Spielerbild: beim Anlegen die eigene Figur, danach frei wählbar, der andere sieht es sofort
+const traegt = (s, wo, datei) => warte(s, ([w, d]) => { const e = document.querySelector(w); return e && getComputedStyle(e).backgroundImage.includes(d); }, [wo, datei]);
+pruefe('Neues Konto zeigt die eigene Figur', await traegt(a, '.konto .meinBild', 'bildnis-tilda'));
+await a.click('.konto button.meinBild'); await a.click('.bildwahl .figuren .rund:nth-child(3)'); await a.click('.bildwahl .designs .rund:nth-child(4)'); await a.waitForTimeout(500); await bild(a, 'bildwahl_pc');
+await a.click('.bildwahl .haupt'); pruefe('Neues Bild steht im Profil', await traegt(a, '.konto button.meinBild', 'bildnis-adnaya4')); await a.waitForTimeout(400); await bild(a, 'bild_profil_pc');
+pruefe('Clanmitglied sieht das neue Bild sofort', await warte(b, () => [...document.querySelectorAll('.clanfenster .kopfbild')].some((e) => e.style.backgroundImage.includes('bildnis-adnaya4')))); await bild(b, 'bild_clan_handy');
+await zu(a, '.rang'); await a.click('.titel .clanknopf');
+await zu(b, '.clanfenster'); await b.tap('.titel .rangknopf'); await b.waitForTimeout(700); await bild(b, 'profil_handy'); await b.tap('.konto button.meinBild'); await b.waitForTimeout(400); await bild(b, 'bildwahl_handy'); await b.tap('.bildwahl > button:last-child'); await b.waitForSelector('.konto .werte'); await zu(b, '.rang'); await b.tap('.titel .clanknopf'); await b.waitForSelector('.clanfenster .leute .freund');
 // Neuer Name, gleiche Person
 await zu(b, '.clanfenster');
 await b.tap('.titel .rangknopf'); await b.waitForSelector('.konto .klein'); await b.tap('.konto .klein button:first-child'); await b.fill('.konto form input', `Neuer ${nr}`); await b.tap('.konto form .haupt'); pruefe('Name ändern', await enthaelt(b, '.konto h3', `Neuer ${nr}`), await b.textContent('.konto')); await bild(b, 'profil_handy');

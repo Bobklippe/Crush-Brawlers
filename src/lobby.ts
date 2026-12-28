@@ -12,7 +12,7 @@ import { meldungen } from './netz/meldungen';
 import { FASSUNG, type Spielraum } from './netz/spielraum';
 import type { ChatZeile, Mitglied } from './netz/verbindung';
 import { beschrifte, text, type TextSchluessel } from './texte';
-import { bildnis } from './bildnisse';
+import { bildnis, kopfbild } from './bildnisse';
 
 const KRONE = '<svg viewBox="0 0 24 24"><path d="M3 18h18l1.5-11-5.5 4L12 4l-5 7-5.5-4z"/></svg>';
 const PLAETZE = 8;
@@ -249,7 +249,10 @@ export class Lobby {
       const k = knopf('ja', drin ? 'istDrin' : geladen ? 'eingeladen' : 'einladen', `lade ${f.name}`, () => r.sage({ art: '#lade', name: f.name }));
       const nurWeg = f.lage === 'weg' && !f.meldung && !geladen;
       k.disabled = drin || geladen || voll || nurWeg;
-      d.append(zeile(f.lage, f.name, f.clan, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k])));
+      const z = zeile(f.lage, f.name, f.clan, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k]));
+      z.firstElementChild!.classList.add('mitBild');
+      z.firstElementChild!.prepend(kopfbild(f.bild));
+      d.append(z);
     }
     for (const n of freunde.gefragt) d.append(zeile('weg', n, null, 'freundGefragt', this.kreuz('entfernen', `weg ${n}`, () => freunde.entferne(n))));
     if (!freunde.freunde.length && !freunde.anfragen.length && !freunde.gefragt.length) d.append(el('p', 'hilfe', 'freundeLeer'));

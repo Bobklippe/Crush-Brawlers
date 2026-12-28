@@ -49,6 +49,16 @@ pruefe('Gegen sich selbst zählt es nicht', lobby(k.x)?.wertet === false); k.zu(
 k = await kampf(a.zeichen, '');
 pruefe('Ohne Anmeldung des anderen zählt es nicht', lobby(k.x)?.wertet === false); k.zu();
 
+// Spielerbild
+{
+  pruefe('Ohne Wahl zeigt das Bild die stärkste Figur', JSON.stringify((await ruf('ich', {}, b.zeichen)).bild) === '{"figur":"onno","kleid":0}', (await ruf('ich', {}, b.zeichen)).bild);
+  const r = await ruf('bild', { figur: 'adnaya', kleid: 3 }, a.zeichen); pruefe('Bild lässt sich setzen', r.s === 200 && r.bild?.figur === 'adnaya' && r.bild.kleid === 3 && r.name === A.name, r);
+  for (const x of [{ figur: 'adnaya', kleid: 8 }, { figur: 'tilda', kleid: -1 }, { figur: 'tilda', kleid: '1' }, { figur: 'x 1', kleid: 1 }, {}]) pruefe(`Unsinn als Bild wird abgelehnt ${JSON.stringify(x)}`, (await ruf('bild', x, a.zeichen)).fehler === 'eingabe');
+  pruefe('Ohne Anmeldung kein Bild', (await ruf('bild', { figur: 'tilda', kleid: 1 })).s === 401);
+  const alle = (await ruf('liste', { figur: 'alle' })).zeilen.find((z) => z.name === A.name), nur = (await ruf('liste', { figur: 'tilda' })).zeilen.find((z) => z.name === A.name);
+  pruefe('„Alle“ zeigt das gewählte Bild, der Figurenreiter die Figur', alle?.bild?.figur === 'adnaya' && alle.bild.kleid === 3 && nur && !nur.bild && nur.figur === 'tilda', [alle, nur]);
+}
+
 // Große Runden: alle zählen, egal wie viele und mit welchen Regeln
 {
   const C = { mail: hex(), geheim: hex(), name: `Test C${nr}` }, c = await ruf('neu', C);
@@ -143,7 +153,7 @@ pruefe('Ohne Anmeldung des anderen zählt es nicht', lobby(k.x)?.wertet === fals
   fa.close(); fb.close();
 }
 const l = await ruf('liste'), lo = await ruf('liste', { figur: 'onno' });
-pruefe('Rangliste ist sortiert und zeigt nur Namen', l.zeilen.findIndex((z) => z.name === A.name) < l.zeilen.findIndex((z) => z.name === B.name) && Object.keys(l.zeilen[0]).sort().join() === 'clan,figur,name,niederlagen,punkte,siege', l);
+pruefe('Rangliste ist sortiert und zeigt nur Namen', l.zeilen.findIndex((z) => z.name === A.name) < l.zeilen.findIndex((z) => z.name === B.name) && Object.keys(l.zeilen[0]).sort().join() === 'bild,clan,figur,name,niederlagen,punkte,siege', l);
 pruefe('Je Figur eine eigene Liste', lo.zeilen.some((z) => z.name === B.name) && !lo.zeilen.some((z) => z.name === A.name), lo);
 // Gegnersuche
 const s1 = await ruf('suche', { figur: 'tilda', fassung: 'x' }, a.zeichen), s2 = await ruf('suche', { figur: 'onno', fassung: 'y' }, b.zeichen);

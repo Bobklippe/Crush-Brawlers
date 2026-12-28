@@ -3,15 +3,17 @@ import type { Kuerzel } from '../namen';
 import { SERVER } from './adresse';
 
 export interface Wert { punkte: number; siege: number; niederlagen: number }
-export interface Profil { name: string; werte: Record<Wahl, Wert>; platz: number; clan: Kuerzel | null; /** Vorher geht Umbenennen nicht. 0 heißt: jederzeit. */ umbenennenAb: number; }
+/** Womit sich ein Spieler zeigt, unabhängig davon, wen er gerade spielt. */
+export interface Spielerbild { figur: Wahl; kleid: number }
+export interface Profil { name: string; bild: Spielerbild; werte: Record<Wahl, Wert>; platz: number; clan: Kuerzel | null; /** Vorher geht Umbenennen nicht. 0 heißt: jederzeit. */ umbenennenAb: number; }
 export interface ClanLadung extends Kuerzel { id: string; name: string; von: string }
 export interface ClanZeile { nr: number; name: string; text: string; zeit: number }
 export interface ClanStand {
-  clan: (Kuerzel & { name: string; chef: boolean; leute: { name: string; chef: boolean; da: boolean }[]; geladen: string[] }) | null;
+  clan: (Kuerzel & { name: string; chef: boolean; leute: { name: string; bild: Spielerbild; chef: boolean; da: boolean }[]; geladen: string[] }) | null;
   ladungen: ClanLadung[]; chat: ClanZeile[];
 }
 export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
-export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; punkte: number; siege: number; niederlagen: number }
+export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nur in der Liste über alle Figuren. */ bild?: Spielerbild; punkte: number; siege: number; niederlagen: number }
 /** Gründe, aus denen der Server ablehnt. `netz` heißt: nicht erreichbar. */
 export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt';
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
@@ -61,9 +63,9 @@ class Konto {
     try { if (zeichen) localStorage.setItem(SCHLUESSEL, JSON.stringify({ zeichen, mail })); else localStorage.removeItem(SCHLUESSEL); } catch { /* siehe oben */ }
   }
 
-  async anmelden(mail: string, passwort: string, name?: string): Promise<void> {
+  async anmelden(mail: string, passwort: string, name?: string, bild?: Spielerbild): Promise<void> {
     const w = await pruefwerte(mail, passwort);
-    const r = await this.ruf<Profil & { zeichen: string }>(name === undefined ? 'an' : 'neu', { ...w, name });
+    const r = await this.ruf<Profil & { zeichen: string }>(name === undefined ? 'an' : 'neu', { ...w, name, bild });
     this.merke(r.zeichen, mail.trim().toLowerCase());
     this.profil = r;
   }
@@ -71,6 +73,7 @@ class Konto {
   async abmelden(): Promise<void> { await this.ruf('ab').catch(() => undefined); this.merke('', ''); }
   async loesche(passwort: string): Promise<void> { await this.ruf('weg', { geheim: (await pruefwerte(this.mail, passwort)).geheim }); this.merke('', ''); }
   async nenneUm(name: string): Promise<void> { this.profil = await this.ruf<Profil>('name', { name }); }
+  async setzeBild(b: Spielerbild): Promise<void> { this.profil = await this.ruf<Profil>('bild', b); }
   /** Ohne `t` nur nachsehen. */
   clan(t?: ClanTat): Promise<ClanStand> { return this.ruf('clan', t); }
   liste(figur: Wahl | 'alle'): Promise<{ zeilen: Zeile[]; spieler: number }> { return this.ruf('liste', { figur }); }

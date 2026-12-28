@@ -8,6 +8,10 @@ const FIGUREN = ['tilda', 'onno', 'adnaya'];
 const TAG = 86_400_000;
 /** So lange muss man nach einem neuen Namen warten. In der Testphase gar nicht. Bevor Fremde mitspielen: 30 * TAG. */
 const NAMENSPERRE = 0;
+/** Designs je Figur, wie `KLEIDER` in `src/farben.ts`. */
+const KLEIDER = 8;
+/** Spielerbild als Text für die Datenbank, zum Beispiel „onno 3“. */
+const pruefeBild = (b) => (FIGUREN.includes(b?.figur) && Number.isInteger(b.kleid) && b.kleid >= 0 && b.kleid < KLEIDER ? `${b.figur} ${b.kleid}` : null);
 /** So viele Farben und Schriften gibt es für Kürzel, siehe `src/namen.ts`. */
 const FARBEN = 12, SCHRIFTEN = 6, CLANGROESSE = 50;
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -52,6 +56,11 @@ export class Liste extends DurableObject {
       this.sql.exec('CREATE INDEX nachSchlicht ON spieler (schlicht)');
       this.sql.exec('INSERT INTO umbau VALUES (1)');
     });
+    // Umbau 2: Jeder hat ein Spielerbild. Leer heißt: noch keins ausgesucht
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 2')) ctx.storage.transactionSync(() => {
+      this.sql.exec("ALTER TABLE spieler ADD COLUMN bild TEXT NOT NULL DEFAULT ''");
+      this.sql.exec('INSERT INTO umbau VALUES (2)');
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
   }
 
@@ -79,11 +88,17 @@ export class Liste extends DurableObject {
   werteVon(wer) {
     return Object.fromEntries(FIGUREN.map((f) => [f, this.eine('SELECT punkte, siege, niederlagen FROM wert WHERE wer = ? AND figur = ?', wer, f) ?? { punkte: START, siege: 0, niederlagen: 0 }]));
   }
+  /** Das Spielerbild. Wer noch keins gewählt hat, zeigt seine stärkste Figur. */
+  bildVon(wer) {
+    const [figur, kleid] = (this.eine('SELECT bild FROM spieler WHERE id = ?', wer)?.bild || '').split(' ');
+    if (figur) return { figur, kleid: Number(kleid) };
+    return { figur: this.eine('SELECT figur FROM wert WHERE wer = ? ORDER BY punkte DESC LIMIT 1', wer)?.figur ?? 'tilda', kleid: 0 };
+  }
   profil(s) {
     const w = this.werteVon(s.id), gespielt = FIGUREN.filter((f) => w[f].siege + w[f].niederlagen > 0);
     const beste = gespielt.length ? Math.max(...gespielt.map((f) => w[f].punkte)) : 0;
     const platz = beste ? this.eine('SELECT COUNT(*) AS n FROM (SELECT wer, MAX(punkte) AS p FROM wert GROUP BY wer) WHERE p > ?', beste).n + 1 : 0;
-    return { name: s.name, werte: w, platz, clan: this.clanVon(s.id), umbenennenAb: this.namensperre(s) };
+    return { name: s.name, bild: this.bildVon(s.id), werte: w, platz, clan: this.clanVon(s.id), umbenennenAb: this.namensperre(s) };
   }
 
   /** Alle Anfragen außer den Räumen. */
@@ -97,6 +112,7 @@ export class Liste extends DurableObject {
     if (weg === 'ab') { const s = await summe(zeichen); this.sql.exec('DELETE FROM sitzung WHERE zeichen = ?', s); this.sql.exec('DELETE FROM abo WHERE sitzung = ?', s); return { status: 200, daten: {} }; }
     if (weg === 'weg') return this.loesche(ich, k, netz);
     if (weg === 'name') return this.nenneUm(ich, k);
+    if (weg === 'bild') return this.setzeBild(ich, k);
     if (weg === 'clan') return this.clan(ich, k);
     if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
     return fehler('unbekannt', 404);
@@ -109,7 +125,7 @@ export class Liste extends DurableObject {
     if (netz !== 'lokal' && !this.darf(`neu ${netz}`, 8, 3_600_000)) return fehler('zuoft', 429);
     if (this.eine('SELECT 1 AS da FROM spieler WHERE form = ?', gleichform(name))) return fehler('vergeben', 409);
     const id = zufall(12), salz = zufall(16), schluessel = await summe(salz + k.geheim);
-    try { this.sql.exec('INSERT INTO spieler (id, mail, name, form, salz, schluessel, seit, schlicht) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, await summe(`mail ${k.mail}`), name, gleichform(name), salz, schluessel, Date.now(), schlicht(name)); }
+    try { this.sql.exec('INSERT INTO spieler (id, mail, name, form, salz, schluessel, seit, schlicht, bild) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, await summe(`mail ${k.mail}`), name, gleichform(name), salz, schluessel, Date.now(), schlicht(name), pruefeBild(k.bild) ?? ''); }
     catch { return fehler('konto', 409); }
     return { status: 200, daten: { zeichen: await this.sitzung(id), ...this.profil({ id, name }) } };
   }
@@ -137,6 +153,17 @@ export class Liste extends DurableObject {
     return { status: 200, daten: this.profil(this.eine('SELECT * FROM spieler WHERE id = ?', ich.id)) };
   }
 
+  /** Neues Spielerbild. Freunde und Clan sehen es sofort. */
+  setzeBild(ich, k) {
+    const bild = pruefeBild(k);
+    if (!bild) return fehler('eingabe');
+    if (!this.darf(`bild ${ich.id}`, 30, 600_000)) return fehler('zuoft', 429);
+    this.sql.exec('UPDATE spieler SET bild = ? WHERE id = ?', bild, ich.id);
+    this.zeigeLage(ich.id);
+    this.clanNeu(this.eine('SELECT clan FROM mitglied WHERE wer = ?', ich.id)?.clan);
+    return { status: 200, daten: this.profil(ich) };
+  }
+
   // ---- Clans: Jeder ist in höchstens einem. Das Kürzel steht überall vor dem Namen.
 
   /** Ab wann ein neuer Name geht. 0 heißt: jederzeit. */
@@ -159,7 +186,7 @@ export class Liste extends DurableObject {
       status: 200, daten: {
         clan: c ? {
           name: c.name, kuerzel: c.kuerzel, farbe: c.farbe, schrift: c.schrift, chef: c.chef === ich.id,
-          leute: this.sql.exec('SELECT s.id, s.name FROM mitglied m JOIN spieler s ON s.id = m.wer WHERE m.clan = ? ORDER BY m.wer != ?, m.seit', c.id, c.chef).toArray().map((s) => ({ name: s.name, chef: s.id === c.chef, da: this.lage(s.id) !== 'weg' })),
+          leute: this.sql.exec('SELECT s.id, s.name FROM mitglied m JOIN spieler s ON s.id = m.wer WHERE m.clan = ? ORDER BY m.wer != ?, m.seit', c.id, c.chef).toArray().map((s) => ({ name: s.name, bild: this.bildVon(s.id), chef: s.id === c.chef, da: this.lage(s.id) !== 'weg' })),
           geladen: this.sql.exec('SELECT s.name FROM clanladung l JOIN spieler s ON s.id = l.an WHERE l.clan = ?', c.id).toArray().map((s) => s.name),
         } : null,
         ladungen: this.clanLadungen(ich.id),
@@ -262,8 +289,8 @@ export class Liste extends DurableObject {
 
   liste(figur) {
     const eine = FIGUREN.includes(figur);
-    // Bei „Alle“ zählt die stärkste Figur
-    const zeilen = this.sql.exec(`SELECT w.wer, s.name, w.figur, MAX(w.punkte) AS punkte, w.siege, w.niederlagen FROM wert w JOIN spieler s ON s.id = w.wer ${eine ? 'WHERE w.figur = ?' : ''} GROUP BY w.wer ORDER BY punkte DESC, w.siege DESC LIMIT 100`, ...(eine ? [figur] : [])).toArray().map(({ wer, ...z }) => ({ ...z, clan: this.clanVon(wer) }));
+    // Bei „Alle“ zählen die Punkte der stärksten Figur und die Kämpfe mit allen. Daneben steht das Spielerbild
+    const zeilen = this.sql.exec(`SELECT w.wer, s.name, w.figur, MAX(w.punkte) AS punkte, SUM(w.siege) AS siege, SUM(w.niederlagen) AS niederlagen FROM wert w JOIN spieler s ON s.id = w.wer ${eine ? 'WHERE w.figur = ?' : ''} GROUP BY w.wer ORDER BY punkte DESC, siege DESC LIMIT 100`, ...(eine ? [figur] : [])).toArray().map(({ wer, ...z }) => ({ ...z, clan: this.clanVon(wer), ...(eine ? {} : { bild: this.bildVon(wer) }) }));
     return { zeilen, spieler: this.eine('SELECT COUNT(*) AS n FROM spieler').n };
   }
 
@@ -345,7 +372,7 @@ export class Liste extends DurableObject {
     this.sql.exec('DELETE FROM einladung WHERE bis < ?', jetzt);
     this.anIhn(wer, {
       art: 'freunde',
-      freunde: this.freundeVon(wer).map((f) => ({ name: f.name, clan: this.clanVon(f.id), lage: this.lage(f.id), meldung: this.abos(f.id).length > 0 })),
+      freunde: this.freundeVon(wer).map((f) => ({ name: f.name, bild: this.bildVon(f.id), clan: this.clanVon(f.id), lage: this.lage(f.id), meldung: this.abos(f.id).length > 0 })),
       anfragen: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.a WHERE f.b = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
       gefragt: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.b WHERE f.a = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
       // Ändert sich, sobald sich am eigenen Clan etwas ändert

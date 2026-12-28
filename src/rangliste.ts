@@ -5,6 +5,7 @@ import { einsetzen, schreibeName } from './namen';
 import { FASSUNG } from './netz/spielraum';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import { bildnis } from './bildnisse';
+import { KLEIDER } from './farben';
 
 export const GRUND: Record<Grund, TextSchluessel> = {
   zufrueh: 'fehlerZufrueh', kuerzel: 'fehlerKuerzel', clanVergeben: 'fehlerClanVergeben', kuerzelVergeben: 'fehlerKuerzelVergeben', schonClan: 'fehlerSchonClan', schonDrin: 'fehlerSchonDrin', clanVoll: 'fehlerClanVoll', unbekannt: 'freundUnbekannt',
@@ -77,7 +78,7 @@ export class Rangliste {
     this.tafel.replaceChildren(...zeilen.map((z, i) => {
       const li = el('li', `p${i + 1}${z.name === konto.profil?.name ? ' ich' : ''}`), bild = el('i'), name = el('span', 'name'), zahl = el('b'), bilanz = el('small'), platz = el('em');
       platz.textContent = String(i + 1);
-      bild.style.backgroundImage = bildnis(z.figur);
+      bild.style.backgroundImage = z.bild ? bildnis(z.bild.figur, z.bild.kleid) : bildnis(z.figur);
       schreibeName(name, z.name, z.clan);
       zahl.textContent = String(z.punkte);
       bilanz.textContent = `${z.siege}–${z.niederlagen}`;
@@ -113,7 +114,45 @@ export class Rangliste {
     const suche = knopf('haupt suche', 'gegnerSuchen', () => { if (this.sucht) this.beende(); else this.suche(suche); });
     const unten = el('div', 'klein');
     unten.append(knopf('', 'nameAendern', () => this.frageName()), knopf('', 'abmelden', () => { this.beende(); void konto.abmelden().then(() => { this.male(); void this.ladeListe(); }); }), knopf('', 'kontoLoeschen', () => this.frageLoeschen()));
-    return [name, platz, werte, suche, this.meldung, el('p', 'hilfe', 'rangHilfe'), unten];
+    const bild = el('button', 'meinBild'), kopf = el('div', 'kopf'), wer = el('div');
+    bild.type = 'button';
+    bild.title = text('bildAendern');
+    bild.setAttribute('aria-label', text('bildAendern'));
+    bild.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/></svg>';
+    if (p) { bild.style.backgroundImage = bildnis(p.bild.figur, p.bild.kleid); bild.addEventListener('click', () => this.waehleBild()); }
+    bild.disabled = !p;
+    wer.append(name, platz);
+    kopf.append(bild, wer);
+    return [kopf, werte, suche, this.meldung, el('p', 'hilfe', 'rangHilfe'), unten];
+  }
+
+  /** Spielerbild aussuchen: erst die Figur, dann ihr Design. Oben sieht man es so, wie es die anderen sehen. */
+  private waehleBild(): void {
+    if (!konto.profil) return;
+    this.beende();
+    const p = konto.profil, jetzt = { ...p.bild }, f = el('form', 'bildwahl'), kopf = el('div', 'kopf'), gross = el('i', 'meinBild'), wer = el('div'), figuren = el('div', 'figuren'), designs = el('div', 'designs'), ja = el('button', 'haupt', 'clanSpeichern');
+    const rund = (ort: HTMLElement, name: () => string, tu: () => void) => {
+      const k = el('button', 'rund');
+      k.type = 'button';
+      k.setAttribute('aria-label', name());
+      k.addEventListener('click', () => { tu(); zeige(); });
+      ort.append(k);
+      return k;
+    };
+    const fk = WAHL.map((w) => { const k = rund(figuren, () => text(ANLEITUNGEN[w].kurz), () => { if (jetzt.figur !== w) Object.assign(jetzt, { figur: w, kleid: einstellungen.kleid[w] }); }); k.append(el('i'), el('span', '', ANLEITUNGEN[w].kurz)); return k; });
+    const dk = Array.from({ length: KLEIDER }, (_, n) => rund(designs, () => `${text('design')} ${n + 1}`, () => { jetzt.kleid = n; }));
+    const zeige = () => {
+      gross.style.backgroundImage = bildnis(jetzt.figur, jetzt.kleid);
+      fk.forEach((k, i) => { const w = WAHL[i]!; k.setAttribute('aria-pressed', String(w === jetzt.figur)); k.querySelector('i')!.style.backgroundImage = bildnis(w, w === jetzt.figur ? jetzt.kleid : einstellungen.kleid[w]); });
+      dk.forEach((k, n) => { k.setAttribute('aria-pressed', String(n === jetzt.kleid)); k.style.backgroundImage = bildnis(jetzt.figur, n); });
+    };
+    zeige();
+    wer.append(schreibeName(el('h3'), p.name, p.clan), el('p', 'hilfe', 'bildHilfe'));
+    kopf.append(gross, wer);
+    f.append(kopf, figuren, designs, this.meldung, ja, knopf('', 'zurueck', () => this.male()));
+    this.meldung.textContent = this.meldung.dataset.text = '';
+    this.sende(f, ja, () => konto.setzeBild(jetzt));
+    this.konto.replaceChildren(f);
   }
 
   private frageName(): void {
@@ -170,7 +209,7 @@ export class Rangliste {
       if (!mail.ein.value.trim() || !mail.ein.checkValidity()) halt('mail', mail.ein);
       if (neu && pass.ein.value.length < 8) halt('passwort', pass.ein);
       if (!pass.ein.value) halt('falsch', pass.ein);
-      await konto.anmelden(mail.ein.value, pass.ein.value, neu ? name.ein.value : undefined);
+      await konto.anmelden(mail.ein.value, pass.ein.value, neu ? name.ein.value : undefined, neu ? { figur: einstellungen.figuren[0], kleid: einstellungen.kleid[einstellungen.figuren[0]] } : undefined);
     });
     return [wahl, f];
   }
