@@ -128,3 +128,8 @@ textarea::placeholder { color: #b9a9d6; }
   .ganz .karte .reihe button { min-width: 0; width: 28px; min-height: 33px; padding: 0; } .ganz .karte .haupt { min-height: 38px; }
   .ganz[data-art=mischen] .rechts { display: none; }
 }
+
+/* Beim Hineinzoomen laufen die Bilder unter Kopf- und Fußzeile durch */
+#schau { touch-action: none; overflow: hidden; } dialog { touch-action: pan-y; }
+[data-art=alle] header { background: var(--nacht); width: 100%; max-width: none; }
+@media (orientation: portrait) { header { background: var(--nacht); } }

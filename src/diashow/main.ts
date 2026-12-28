@@ -70,6 +70,7 @@ const antwort = () => `${S.titel}: ${satz()}${wunsch.value.trim() ? `\nMöglichk
 /** Bildfelder: bei „Alle“ nebeneinander, hochkant zwei Spalten. */
 function verteile(): void {
   const b = schau.clientWidth, h = schau.clientHeight;
+  sicht = { k: 1, x: 0, y: 0 };
   const oben = $('header').offsetHeight, unten = $('footer').offsetHeight;
   felder.replaceChildren();
   if (seite !== 'alle') {
@@ -77,6 +78,7 @@ function verteile(): void {
     const neben = !!ganz && quer && h <= 480 && seite === 'mischen';
     const f: Feld = neben ? { x: 0, y: 0, b: b - karte.offsetWidth - 16, h, unten: 56 } : quer ? { x: 0, y: 0, b, h, unten: (seite === 'mischen' && !ganz) || nah ? unten * 0.6 : unten } : { x: 0, y: oben, b, h: h - oben - unten };
     if (!quer) felder.append(rahmen(f, ''));
+    grund = [f];
     buehne.zeige([seite === 'mischen' ? mix : gleich(seite)], [f]);
     return;
   }
@@ -94,12 +96,25 @@ function verteile(): void {
     r.dataset.seite = x.buchstabe;
     felder.append(r);
   });
+  grund = fe;
   buehne.zeige(v.map((x) => gleich(x.buchstabe)), fe);
 }
+/** Lupe über der ganzen Ansicht: k-fach vergrößert und verschoben. */
+let sicht = { k: 1, x: 0, y: 0 };
+let grund: Feld[] = [];
+/** Vergrößert um den Punkt (x, y) und verschiebt um (dx, dy). */
+function lupe(mal: number, x: number, y: number, dx = 0, dy = 0): void {
+  const k = Math.min(7, Math.max(1, sicht.k * mal)), q = k / sicht.k, b = schau.clientWidth, h = schau.clientHeight;
+  sicht = { k, x: Math.min(0, Math.max(b * (1 - k), x + dx - (x - sicht.x) * q)), y: Math.min(0, Math.max(h * (1 - k), y + dy - (y - sicht.y) * q)) };
+  const neu = grund.map((f): Feld => ({ x: f.x * k + sicht.x, y: f.y * k + sicht.y, b: f.b * k, h: f.h * k, unten: (f.unten ?? 0) * k }));
+  [...felder.children].forEach((e, i) => lege(e as HTMLElement, neu[i]!));
+  buehne.lege(neu);
+}
+function lege(e: HTMLElement, f: Feld): void { Object.assign(e.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.b}px`, height: `${f.h}px` }); }
 function rahmen(f: Feld, html: string): HTMLElement {
   const e = document.createElement(html ? 'button' : 'div');
   e.className = 'feld';
-  Object.assign(e.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.b}px`, height: `${f.h}px` });
+  lege(e, f);
   e.innerHTML = html;
   return e;
 }
@@ -113,7 +128,7 @@ function male(): void {
     karte.innerHTML = `<div class="reihen">${S.teile.map((t) => `<div class="reihe" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
       `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('')}</div><button class="haupt" data-tu="fertig">Mischung nehmen</button>`;
   } else {
-    karte.innerHTML = '<p>Tippe auf ' + (ganz ? 'einen Anzug' : 'einen Kopf') + ', um ihn groß zu sehen. Ziehen dreht alle.</p>';
+    karte.innerHTML = '<p>Tippe auf ' + (ganz ? 'einen Anzug' : 'einen Kopf') + ', um ihn groß zu sehen. Ziehen dreht, zwei Finger oder Mausrad zoomen.</p>';
   }
   schau.querySelectorAll<HTMLElement>('nav button').forEach((k) => k.setAttribute('aria-current', String(k.dataset.seite === seite)));
   $('[data-tu=nah]').textContent = nah ? 'Ganze Figur' : ganz ? 'Helm nah' : 'Nur Kopf';
@@ -123,7 +138,7 @@ function male(): void {
   verteile();
 }
 const naechster = () => ZUEGE[(ZUEGE.findIndex((z) => z.id === bewegung) + 1) % ZUEGE.length]!;
-function gehe(s: Seite): void { seite = s; buehne.zoom = 1; male(); }
+function gehe(s: Seite): void { seite = s; male(); }
 const blaettere = (n: number) => gehe(seiten[(seiten.indexOf(seite) + n + seiten.length) % seiten.length]!);
 function fertig(): void { merke(); $('.satz').textContent = satz(); $('[data-tu=kopieren]').textContent = 'Antwort kopieren'; dialog.showModal(); }
 
@@ -151,12 +166,13 @@ const TUN: Record<string, (k: HTMLElement) => void> = {
 
 // Ziehen dreht, Mausrad und zwei Finger holen heran
 const finger = new Map<number, { x: number; y: number }>();
-let weg = 0, spreiz = 0;
+let weg = 0, spreiz = 0, mitte = { x: 0, y: 0 };
 schau.addEventListener('pointerdown', (e) => {
   const t = e.target as HTMLElement;
   if (t !== bild && !t.closest('.feld')) return;
   finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (finger.size === 1) weg = 0;
+  spreiz = 0;
   dreht = false;
 });
 addEventListener('pointermove', (e) => {
@@ -168,15 +184,19 @@ addEventListener('pointermove', (e) => {
   if (finger.size === 2) {
     const [a, b] = [...finger.values()];
     const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
-    if (spreiz) buehne.zoom = Math.min(2.6, Math.max(0.6, (buehne.zoom * d) / spreiz));
-    spreiz = d;
+    const m = { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 };
+    if (spreiz) lupe(d / spreiz, mitte.x, mitte.y, m.x - mitte.x, m.y - mitte.y);
+    spreiz = d; mitte = m;
     return;
   }
+  if (finger.size > 2) return;
+  if (e.pointerType === 'mouse' && e.buttons & 6) { lupe(1, 0, 0, dx, dy); return; }      // rechte Maustaste verschiebt
   buehne.winkel += dx * 0.011;
   buehne.neigung = Math.min(0.6, Math.max(-0.35, buehne.neigung + dy * 0.005));
 });
 for (const n of ['pointerup', 'pointercancel'] as const) addEventListener(n, (e) => { finger.delete(e.pointerId); spreiz = 0; });
-schau.addEventListener('wheel', (e) => { if (!dialog.open) buehne.zoom = Math.min(2.6, Math.max(0.6, buehne.zoom * Math.exp(-e.deltaY * 0.0012))); }, { passive: true });
+schau.addEventListener('wheel', (e) => { if (dialog.open) return; e.preventDefault(); lupe(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+schau.addEventListener('contextmenu', (e) => { if (!dialog.open) e.preventDefault(); });
 schau.addEventListener('click', (e) => {
   const k = (e.target as HTMLElement).closest<HTMLElement>('button');
   if (!k) return;

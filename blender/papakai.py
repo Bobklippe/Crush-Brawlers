@@ -51,6 +51,8 @@ def rechne(p):
             for _ in range(5):
                 glied("oberarm" + k, "unterarm" + k, "hand" + k, ziel, e, False); arm = M["unterarm" + k][0] @ (RUHE["hand" + k] - RUHE["unterarm" + k])
                 H = wende(VOR, -Z, klinge, arm if abs(arm.normalized().dot(klinge)) < .97 else M["brust"][0] @ X); ziel = G - H @ off
+        elif "zielen" in p:
+            R, w = M["brust"]; e = Vector(p["zielen"]).normalized(); ziel = w + R @ (RUHE["oberarm.R"] - RUHE["brust"]) + e * (RUHE["unterarm.R"] - RUHE["oberarm.R"]).length + VOR * (RUHE["hand.R"] - RUHE["unterarm.R"]).length
         else: ziel = Vector(g)
         glied("oberarm" + k, "unterarm" + k, "hand" + k, ziel, e, False); haenge("hand" + k, H if am_griff else M["unterarm" + k][0])
         # Die Schulterplatte geht nur halb mit
@@ -67,7 +69,7 @@ def rechne(p):
     haenge("griff", M["hand.L"][0]); haenge("klinge", M["griff"][0]); haenge("muendung", M["unterarm.R"][0])
     s = p.get("schwert", 1); S["klinge"] = (max(s, .001),) * 3 if s < .05 else (1, s, 1)
     d = p.get("duese", 0); S["duese.L"] = S["duese.R"] = (max(d, .001),) * 3; S["muendung"] = (max(p.get("blitz", 0), .001),) * 3
-    if "schuss" in p: o, weg, g = p["schuss"]; M["kugel"] = (wende(UNTERARM, X, VOR, X), Vector(o) + VOR * weg); S["kugel"] = (max(g, .001),) * 3
+    if "schuss" in p: o, weg, g = p["schuss"]; M["kugel"] = (wende(UNTERARM, X, VOR, X), Vector(o) + VOR * weg); S["kugel"] = (max(g, .001), max(g * min(1, weg / 2.1), .001), max(g, .001))      # wächst erst aus dem Lauf heraus
     else: M["kugel"] = (EINS, M["muendung"][1]); S["kugel"] = (.001,) * 3
     if "hieb" in p: w, g, dick = p["hieb"]; M["bogen"] = (kreis(*w), M["brust"][1] - Z * .05); S["bogen"] = (max(g, .001), max(g, .001), dick)
     else: M["bogen"] = (EINS, RUHE["bogen"]); S["bogen"] = (.001,) * 3
@@ -130,12 +132,15 @@ def rennen():
 
 
 def schuss():
-    ziel = STAND | dict(lage=(0, .06, -.15), huefte=(0, 0, 34), bauch=(2, 0, 4), brust=(3, 0, 6), blick=(0, 0, 0), handR=(-.17, -.66, 1.63), handL=(.44, -.12, 1.14), ellR=(-.8, .2, -.5), klinge=(.50, .66, -.28), fussL=((.24, .42, .13), (0, 0, 40)), fussR=((-.22, -.38, .13), (0, 0, 4)))
-    M, _ = rechne(ziel); o = tuple(M["muendung"][1])
-    lade = ziel | dict(lage=(0, .10, -.18), handR=(-.17, -.60, 1.62), blitz=.42, schuss=(o, 0, .001))
-    los = lade | dict(lage=(0, .17, -.14), handR=(-.20, -.42, 1.73), brust=(-7, 0, 2), blick=(-5, 0, 0), blitz=1.35, schuss=(o, .35, 1.0))
-    st = [(0, ziel | dict(schuss=(o, 0, .001))), (24, lade), (26, los, SCHNELL), (30, los | dict(blitz=.001, schuss=(o, 2.4, 1.1), handR=(-.18, -.46, 1.70)), lambda t: t), (37, los | dict(blitz=.001, handR=(-.17, -.56, 1.65), brust=(-2, 0, 4), lage=(0, .12, -.15), schuss=(o, 6.0, 1.15)), lambda t: t), (38, ziel | dict(schuss=(o, 6.4, .001), lage=(0, .11, -.15), handR=(-.17, -.58, 1.645))), (52, ziel | dict(schuss=(o, 0, .001)))]
-    return folge(st, 52)
+    """Der Unterarm mit der Kanone liegt immer genau waagerecht („zielen“ gibt nur den Oberarm vor), der Schuss fliegt in Laufrichtung heraus."""
+    ziel = STAND | dict(lage=(0, .06, -.15), huefte=(0, 0, 34), bauch=(2, 0, 4), brust=(3, 0, 6), blick=(0, 0, 0), zielen=(-.12, -.72, -.68), handL=(.44, -.12, 1.14), klinge=(.50, .66, -.28), fussL=((.24, .42, .13), (0, 0, 40)), fussR=((-.22, -.38, .13), (0, 0, 4)))
+    lade = ziel | dict(lage=(0, .10, -.17), blitz=.42)
+    o = tuple(rechne(lade)[0]["muendung"][1])
+    lade |= dict(schuss=(o, 0, .001)); los = lade | dict(blitz=1.35, schuss=(o, .25, 1.0))
+    zurueck = los | dict(lage=(0, .20, -.17), blitz=.001, schuss=(o, 2.6, 1.1))
+    hoch = zurueck | dict(lage=(0, .19, -.14), brust=(-3, 0, 4), schuss=(o, 6.0, 1.15))
+    g = lambda t: t
+    return folge([(0, ziel | dict(schuss=(o, 0, .001))), (24, lade), (25, los, g), (30, zurueck, g), (37, hoch, g), (38, hoch | dict(schuss=(o, 6.4, .001))), (52, ziel | dict(schuss=(o, 0, .001)))], 52)
 
 
 def schwert():

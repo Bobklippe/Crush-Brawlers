@@ -52,7 +52,6 @@ export class Buehne {
   winkel = 0.45;
   neigung = 0.04;
   nah = 1;
-  zoom = 1;
 
   constructor(private readonly flaeche: HTMLCanvasElement) {
     this.r = new WebGLRenderer({ canvas: flaeche, antialias: false, alpha: false, stencil: false });
@@ -144,6 +143,12 @@ export class Buehne {
     this.passeAn();
   }
 
+  /** Neue Lage der Bildfelder, etwa beim Hineinzoomen. */
+  lege(felder: Feld[]): void {
+    felder.forEach((q, i) => { const f = this.alle[i]; if (f) f.feld = q; });
+    this.passeAn();
+  }
+
   passeAn(): void {
     const dpr = Math.min(window.devicePixelRatio || 1, this.guete.aufloesung);
     const b = Math.max(2, Math.round(this.flaeche.clientWidth * dpr));
@@ -204,7 +209,7 @@ export class Buehne {
       const ganz = z?.hoch ?? this.s.ganz ?? 2.5, mitte = z?.mitte ?? this.s.mitte ?? 1.02, voll = z?.breit ?? ganz * 0.6, hoch = ganz + (0.92 * gr - ganz) * t;      // sichtbare Höhe in Metern
       const breit = voll + (0.80 * gr - voll) * t;
       const frei = 1 - (f.feld.unten ?? 0) / f.feld.h;
-      const sicht = Math.max(hoch / frei, breit / k.aspect) / this.zoom;
+      const sicht = Math.max(hoch / frei, breit / k.aspect);
       const weit = sicht / 2 / Math.tan((k.fov * Math.PI) / 360);
       // Hohe schmale Felder: Kopf etwas nach oben rücken
       ziel.set(f.gruppe.position.x, mitte + (1.54 + this.s.kopf - mitte) * t - (sicht * (1 - frei)) / 2 - Math.max(0, sicht * frei - hoch) * 0.22 * t, 0);
