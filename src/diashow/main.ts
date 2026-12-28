@@ -2,7 +2,7 @@ import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import './diashow.css';
 import { haltAktuell } from '../aktuell';
-import { Buehne, BEWEGUNGEN, type Bewegung, type Feld, type Wahl } from './buehne';
+import { Buehne, KOPFZUEGE, type Feld, type Wahl } from './buehne';
 import { JETZT, SAMMLUNGEN } from './sammlung';
 
 const gewuenscht = new URLSearchParams(location.search).get('figur');
@@ -13,15 +13,17 @@ const MERK = `diashow:${S.titel}`;
 const schau = document.querySelector<HTMLElement>('#schau')!;
 const bild = document.querySelector<HTMLCanvasElement>('#bild')!;
 const kurz = (b: string) => (b === JETZT ? 'Alt' : b);
-const NAMEN: Record<Bewegung, string> = { stehen: 'Stehen', rennen: 'Rennen', sieg: 'Jubeln' };
+const ganz = S.figurweise;
+const ZUEGE = KOPFZUEGE.map(([id, name]) => ({ id, name }));
 const seiten: Seite[] = ['alle', ...S.varianten.map((v) => v.buchstabe), 'mischen'];
 
+schau.classList.toggle('ganz', !!ganz);
 schau.insertAdjacentHTML('beforeend', `
   <div class="felder"></div>
   <header><h1>${S.titel}</h1><p>${S.frage}</p>
     <div class="figuren">${SAMMLUNGEN.map((s) => `<a href="?figur=${s.figur}"${s === S ? ' aria-current="page"' : ''}>${s.name}</a>`).join('')}</div></header>
   <div class="werkzeug">
-    <button data-tu="nah"></button><button data-tu="bewegung"></button><button data-tu="licht"></button><button data-tu="wind">Windstoß</button>
+    <button data-tu="nah"></button>${ganz ? '' : '<button data-tu="bewegung"></button>'}<button data-tu="licht"></button>${ganz ? `<div class="zuege" role="group" aria-label="Bewegung">${ganz.zuege.map((z) => `<button data-zug="${z.id}">${z.name}</button>`).join('')}</div>` : '<button data-tu="wind">Windstoß</button>'}
   </div>
   <button class="pfeil links" data-tu="zurueck" aria-label="Vorheriges Bild">‹</button>
   <button class="pfeil rechts" data-tu="weiter" aria-label="Nächstes Bild">›</button>
@@ -37,7 +39,7 @@ schau.insertAdjacentHTML('beforeend', `
     <p class="hinweis">Kopieren und im Chat bei Claude einfügen.</p>
     <div class="knoepfe"><button data-tu="kopieren" class="haupt">Antwort kopieren</button><button data-tu="zu">Weiter ansehen</button></div>
   </dialog>
-  <p class="laden">Die Köpfe werden aufgestellt …</p>`);
+  <p class="laden">${ganz ? 'Die Anzüge werden angelegt …' : 'Die Köpfe werden aufgestellt …'}</p>`);
 
 const $ = <T extends HTMLElement>(s: string) => schau.querySelector<T>(s)!;
 const felder = $('.felder'), karte = $('.karte'), dialog = $<HTMLDialogElement>('dialog'), wunsch = $<HTMLTextAreaElement>('#wunsch');
@@ -45,8 +47,8 @@ const gleich = (b: string): Wahl => Object.fromEntries(S.teile.map((t) => [t.net
 
 let seite: Seite = S.start ?? 'alle';
 let mix: Wahl = S.gewaehlt ?? gleich('A');
-let bewegung: Bewegung = 'stehen';
-let nah = true, tag = false, dreht = true;
+let bewegung = 'stehen';
+let nah = !ganz, tag = false, dreht = true;
 try {
   const m = JSON.parse(localStorage.getItem(MERK) ?? 'null') as { mix?: Wahl; wunsch?: string } | null;
   if (m?.mix && S.teile.every((t) => m.mix![t.netz]! in t.varianten)) mix = m.mix;
@@ -72,13 +74,19 @@ function verteile(): void {
   felder.replaceChildren();
   if (seite !== 'alle') {
     const quer = b > h * 1.15;
-    const f: Feld = quer ? { x: 0, y: 0, b, h, unten: seite === 'mischen' || nah ? unten * 0.6 : unten } : { x: 0, y: oben, b, h: h - oben - unten };
+    const neben = !!ganz && quer && h <= 480 && seite === 'mischen';
+    const f: Feld = neben ? { x: 0, y: 0, b: b - karte.offsetWidth - 16, h, unten: 56 } : quer ? { x: 0, y: 0, b, h, unten: (seite === 'mischen' && !ganz) || nah ? unten * 0.6 : unten } : { x: 0, y: oben, b, h: h - oben - unten };
     if (!quer) felder.append(rahmen(f, ''));
     buehne.zeige([seite === 'mischen' ? mix : gleich(seite)], [f]);
     return;
   }
   const v = S.varianten.filter((x) => x.buchstabe !== JETZT);
-  const sp = b > h ? v.length : 2, ze = Math.ceil(v.length / sp), l = 8;
+  let sp = b > h ? v.length : 2;
+  if (ganz) {      // so viele Spalten, dass die Figuren am größten werden
+    const gross = (n: number) => Math.min(b / n / 0.72, (h - oben - unten) / Math.ceil(v.length / n));
+    for (let n = 2; n <= v.length; n++) if (n === 2 || gross(n) > gross(sp)) sp = n;
+  }
+  const ze = Math.ceil(v.length / sp), l = 8;
   const fb = (b - l * (sp + 1)) / sp, fh = (h - oben - unten - l * (ze - 1)) / ze;
   const fe = v.map((_, i): Feld => ({ x: l + (i % sp) * (fb + l), y: oben + Math.floor(i / sp) * (fh + l), b: fb, h: fh }));
   v.forEach((x, i) => {
@@ -105,14 +113,16 @@ function male(): void {
     karte.innerHTML = `<div class="reihen">${S.teile.map((t) => `<div class="reihe" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
       `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('')}</div><button class="haupt" data-tu="fertig">Mischung nehmen</button>`;
   } else {
-    karte.innerHTML = '<p>Tippe auf einen Kopf, um ihn groß zu sehen. Ziehen dreht alle.</p>';
+    karte.innerHTML = '<p>Tippe auf ' + (ganz ? 'einen Anzug' : 'einen Kopf') + ', um ihn groß zu sehen. Ziehen dreht alle.</p>';
   }
   schau.querySelectorAll<HTMLElement>('nav button').forEach((k) => k.setAttribute('aria-current', String(k.dataset.seite === seite)));
-  $('[data-tu=nah]').textContent = nah ? 'Ganze Figur' : 'Nur Kopf';
-  $('[data-tu=bewegung]').textContent = NAMEN[BEWEGUNGEN[(BEWEGUNGEN.indexOf(bewegung) + 1) % BEWEGUNGEN.length]!];
+  $('[data-tu=nah]').textContent = nah ? 'Ganze Figur' : ganz ? 'Helm nah' : 'Nur Kopf';
+  if (!ganz) $('[data-tu=bewegung]').textContent = naechster().name;
+  schau.querySelectorAll<HTMLElement>('[data-zug]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.zug === bewegung)));
   $('[data-tu=licht]').textContent = tag ? 'Abendlicht' : 'Tageslicht';
   verteile();
 }
+const naechster = () => ZUEGE[(ZUEGE.findIndex((z) => z.id === bewegung) + 1) % ZUEGE.length]!;
 function gehe(s: Seite): void { seite = s; buehne.zoom = 1; male(); }
 const blaettere = (n: number) => gehe(seiten[(seiten.indexOf(seite) + n + seiten.length) % seiten.length]!);
 function fertig(): void { merke(); $('.satz').textContent = satz(); $('[data-tu=kopieren]').textContent = 'Antwort kopieren'; dialog.showModal(); }
@@ -131,7 +141,7 @@ async function kopiere(knopf: HTMLElement): Promise<void> {
 
 const TUN: Record<string, (k: HTMLElement) => void> = {
   nah: () => { nah = !nah; buehne.nah = nah ? 1 : 0; male(); },
-  bewegung: () => { bewegung = BEWEGUNGEN[(BEWEGUNGEN.indexOf(bewegung) + 1) % BEWEGUNGEN.length]!; buehne.bewege(bewegung); male(); },
+  bewegung: () => { bewegung = naechster().id; buehne.bewege(bewegung); male(); },
   licht: () => { tag = !tag; buehne.licht(tag); male(); },
   wind: () => buehne.windstoss(),
   zurueck: () => blaettere(-1), weiter: () => blaettere(1),
@@ -172,6 +182,7 @@ schau.addEventListener('click', (e) => {
   if (!k) return;
   if (k.classList.contains('feld') && weg > 8) return;      // war Drehen, kein Tippen
   if (k.dataset.seite) gehe(k.dataset.seite);
+  else if (k.dataset.zug) { bewegung = k.dataset.zug; if (nah) TUN.nah!(k); buehne.bewege(bewegung); male(); }
   else if (k.dataset.teil) {
     mix = { ...mix, [k.dataset.teil]: k.dataset.wert! }; merke(); male();
     schau.querySelector<HTMLElement>(`[data-teil="${k.dataset.teil}"][data-wert="${k.dataset.wert}"]`)?.focus();

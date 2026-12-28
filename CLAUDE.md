@@ -42,6 +42,8 @@ nur in den Einstellungen, Englisch ist voreingestellt.
   Schweres an einer Kette (Onnos Laterne) rechnet `src/bild/kette.ts`.
 - Neue Figur: erst die Grundform bauen und spielbar machen. Danach ohne Nachfrage vier Köpfe A bis D (Gesicht, Haare,
   Bart: richtige Nase, feine Strähnen, keine Knetwürste, ausgearbeitet wie die jetzige Tilda) in die Dia-Show stellen und wählen oder mischen lassen.
+- Papa Kai (in Arbeit): zehn ganze Entwürfe in der Dia-Show, gebaut von `blender/papakai.py` (Bewegungen), `papakai_teile.py` (Baukasten, Anzüge) und `papakai_ausruestung.py` (Helme, Flügel, Kanonen, Schwerter). Look: dunkles Metall, nur wenige Stellen leuchten türkis,
+  Flügel klein und nur im Flug zu sehen. Die Punkte tragen Farbplätze statt Farben (`FARBPLAETZE` in `material.ts`), die Farben stehen in `src/diashow/sammlung.ts`. Prüfen mit `node werkzeuge/diashow.mjs <adresse> kai`.
 - Export als GLB nach `public/modelle/`, höchstens etwa 15.000 Dreiecke pro Figur.
 - Jedes Modell von vorn, von der Seite und schräg rendern (`pruefbilder/`, nicht im Repository), ehrlich
   beurteilen, mindestens dreimal nachbessern und danach im laufenden Spiel prüfen.

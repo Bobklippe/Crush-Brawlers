@@ -7,10 +7,17 @@ const VERTEX = /* glsl */ `
 attribute vec4 aDaten;
 varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
 uniform float uZeit; uniform float uWind; uniform float uBoe;
+#ifdef FARBPLAETZE
+uniform vec3 uPlaetze[FARBPLAETZE];
+#endif
 #include <common>
 #include <skinning_pars_vertex>
 void main() {
   vFarbe = color.rgb;
+  #ifdef FARBPLAETZE
+    // Entwürfe in der Dia-Show: Die Punkte tragen nur die Nummer ihres Farbplatzes und eine Helligkeit
+    vFarbe = uPlaetze[int(color.r * 16.0)] * color.g * 2.0;
+  #endif
   vWerte = vec2(uv.x, 1.0 - uv.y);
   vRuhe = position;
   vFenster = fract(dot(color.rgb, vec3(391.7, 723.1, 1187.9)));
@@ -156,6 +163,18 @@ void main() {
     }
   #endif
 
+  #ifdef FARBPLAETZE
+    // Panzerfugen: schmale Linien in unregelmäßigen Abständen, dazu kleine Wartungsklappen
+    if (mat > 0.25 && mat < 0.75) {
+      vec3 g = abs(vRuhe); vec2 q = a.x > a.y ? vRuhe.zy : vec2(vRuhe.y, g.x); if (a.x > 0.55) q = vRuhe.zy;
+      vec2 z = q * vec2(9.0, 7.0); z.x += floor(z.y) * 0.37; vec2 zelle = floor(z), f = fract(z), fw = fwidth(z) + 0.012;
+      float w = h1(vec3(zelle, 3.0)), fuge = 1.0;
+      if (w > 0.62) fuge *= smoothstep(0.0, fw.y * 1.6, abs(f.y - 0.5 * w));
+      if (w < 0.07) { vec2 k = abs(f - 0.5) - vec2(0.24, 0.16); float r = max(k.x, k.y); fuge *= smoothstep(0.0, max(fw.x, fw.y) * 1.6, abs(r)); basis *= r < 0.0 ? 0.86 : 1.0; }
+      basis *= mix(1.0, 0.55, (1.0 - fuge) * smoothstep(0.35, 0.10, max(fw.x, fw.y))) * (0.94 + 0.12 * w);
+    }
+  #endif
+
   float ndl = dot(N, uSonne);
   #if defined(ART_LAUB) || defined(ART_STOFF)
     float durch = max(0.0, dot(-V, normalize(uSonneHimmel + vec3(0., .3, 0.))));
@@ -276,7 +295,16 @@ void main() {
   if (mat > 0.25 && mat < 0.75) {
     vec3 H = normalize(uSonne + V);
     float g = pow(max(dot(N, H), 0.0), 42.0);
-    #ifdef ART_FIGUR
+    #ifdef FARBPLAETZE
+      // Blankes Metall: fast kein eigenes Licht, dafür spiegelt es Lampe, Himmel, Horizont und dunklen Boden, längs gebürstet
+      vec3 S = reflect(-V, normalize(N + vec3(0.0, strich * 0.10, 0.0)));
+      vec3 e = mix(vec3(0.10, 0.09, 0.12), vec3(0.62, 0.70, 0.86), smoothstep(-0.05, 0.85, S.y)) * mix(0.30, 1.0, smoothstep(-0.30, 0.04, S.y));
+      e += vec3(2.3, 1.85, 1.4) * smoothstep(0.62, 0.90, dot(S, normalize(vec3(-0.62, 0.42, 0.66))));
+      e += vec3(0.55, 0.85, 1.15) * smoothstep(0.70, 0.93, dot(S, normalize(vec3(0.86, 0.18, 0.42))));
+      e += uDunstWarm * 0.7 * smoothstep(0.22, 0.0, abs(S.y - 0.04));
+      float fr = pow(rand, 4.0);
+      c = c * 0.24 + mix(basis * 1.25 + 0.012, vec3(0.75), fr * 0.6) * e * mix(0.16, 1.0, ao) * (1.0 + strich * 0.5) + uSonnenfarbe * g * 0.30 * basis;
+    #elif defined(ART_FIGUR)
       c = c * 0.72 + uSonnenfarbe * g * 0.35;
       // Metall und Leder spiegeln Himmel, Horizont und Boden als drei weiche Bänder
       vec3 S = reflect(-V, N);
@@ -297,7 +325,11 @@ void main() {
     #else
       float fl = 0.93 + 0.07 * sin(uZeit * 7.0 + vWelt.x * 9.0) * sin(uZeit * 3.1 + vWelt.x * 5.0);
       #ifdef ART_FIGUR
-        c = vFarbe * 1.25;
+        #ifdef FARBPLAETZE
+          c = vFarbe * 2.0;
+        #else
+          c = vFarbe * 1.25;
+        #endif
       #else
         if (uGrau > 0.5) c = vFarbe * vec3(2.5, 2.2, 1.75) * (0.80 + 0.28 * max(dot(N, V), 0.0)) * (0.96 + 0.04 * fl);
         else c = vFarbe * vec3(2.0, 1.05, 0.55) * fl * (0.8 + strich * 1.3) * mix(0.35, 1.0, ao) * (uOrt > 0.5 ? 1.15 : 0.45 + 0.75 * exp(-pow((vWelt.x + 4.2) * 0.62, 2.0) - pow(vWelt.y - 1.2, 2.0) * 0.5 + (vWelt.y < 0.0 ? 1.4 : 0.0)));

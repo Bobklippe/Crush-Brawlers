@@ -98,3 +98,33 @@ textarea::placeholder { color: #b9a9d6; }
   .karte .reihe button { min-width: 31px; padding: 5px 6px; }
   .karte:has(.reihen) .haupt { padding-inline: 10px; white-space: nowrap; }
 }
+
+/* Ganze Figuren: Bewegungen als eigene Reihe, sechs Teile mit je zehn Buchstaben */
+.werkzeug:has(.zuege) { flex-wrap: wrap; justify-content: flex-end; }
+.zuege { display: flex; gap: 4px; }
+.zuege button[aria-pressed=true] { background: var(--gold); color: var(--nacht); }
+.karte:has([data-teil=Farbe]) .reihe { gap: 4px; }
+.karte:has([data-teil=Farbe]) .reihe button { min-width: 38px; min-height: 34px; padding: 2px 6px; }
+@media (min-width: 900px) { .karte:has([data-teil=Farbe]) .reihen { grid-template-columns: auto auto; gap: 6px 26px; } .karte:has([data-teil=Farbe]) { max-width: none; } }
+@media (orientation: portrait) {
+  header:has(~ .werkzeug .zuege) { padding-bottom: 112px; }
+  .werkzeug:has(.zuege) { right: 10px; left: 10px; justify-content: flex-start; }
+  .zuege { flex: 1 0 100%; } .zuege button { flex: 1; padding-inline: 2px !important; }
+  .karte:has([data-teil=Farbe]) .reihen { gap: 4px; } .karte:has([data-teil=Farbe]) .reihe span { width: 54px; }
+  .karte:has([data-teil=Farbe]) .reihe { gap: 2px; } .karte:has([data-teil=Farbe]) .reihe button { min-width: 0; width: 29px; min-height: 36px; padding: 0; }
+  nav:has(button:nth-child(10)) { gap: 3px; } nav:has(button:nth-child(10)) button { padding: 6px 0; min-width: 24px; } nav:has(button:nth-child(10)) button:is(:first-child, :last-child) { padding-inline: 5px; }
+}
+.ganz[data-art=alle] .feld b { font-size: clamp(22px, 5vh, 48px); } .ganz[data-art=alle] .feld span { font-size: clamp(14px, 2.2vh, 20px); right: 8px; bottom: 8px; }
+@media (orientation: portrait) {
+  .ganz header p { display: none; } .ganz header { padding-bottom: 108px; } .ganz .werkzeug { top: calc(max(12px, env(safe-area-inset-top)) + 38px); }
+  .ganz .feld b { left: 8px; bottom: 4px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .ganz h1 { display: none; } .ganz header { min-height: 58px; } .ganz .figuren { gap: 3px; margin-top: 4px; } .ganz .figuren a { padding: 5px 9px; }
+  .ganz .werkzeug { gap: 4px; flex-wrap: nowrap; } .ganz .werkzeug button { padding: 4px 8px; font-size: 16px; white-space: nowrap; } .ganz .zuege { gap: 3px; }
+  /* Mischen: Auswahl rechts neben der Figur statt darunter */
+  .ganz .karte:has(.reihen) { position: fixed; right: max(10px, env(safe-area-inset-right)); top: 62px; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px 10px; }
+  .ganz .karte .reihen { grid-auto-flow: row; gap: 3px; } .ganz .karte .reihe { gap: 2px; } .ganz .karte .reihe span { width: 54px; }
+  .ganz .karte .reihe button { min-width: 0; width: 28px; min-height: 33px; padding: 0; } .ganz .karte .haupt { min-height: 38px; }
+  .ganz[data-art=mischen] .rechts { display: none; }
+}

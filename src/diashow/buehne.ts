@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
+  AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
   type AnimationAction, type AnimationClip, type Bone, type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -15,15 +15,14 @@ import { druck } from '../bild/druck';
 import { AUSSEHEN } from '../bild/figur';
 import { Kette } from '../bild/kette';
 import { WEICH, Weiches } from '../bild/weich';
-import type { Sammlung } from './sammlung';
+import type { Sammlung, Zug } from './sammlung';
 
 export type Wahl = Record<string, string>;
 /** Rechteck in CSS-Pixeln, von oben links gemessen. */
 export interface Feld { x: number; y: number; b: number; h: number; /** So viel ist unten von Knöpfen verdeckt. */ unten?: number }
-export const BEWEGUNGEN = ['stehen', 'rennen', 'sieg'] as const;
-export type Bewegung = (typeof BEWEGUNGEN)[number];
+export const KOPFZUEGE = [['stehen', 'Stehen'], ['rennen', 'Rennen'], ['sieg', 'Jubeln']] as const;
 
-interface Figur { gruppe: Group; weiches: Weiches; kette: Kette | null; mixer: AnimationMixer; akt: Map<string, AnimationAction>; kamera: PerspectiveCamera; netze: Object3D[]; feld: Feld }
+interface Figur { gruppe: Group; weiches: Weiches | null; kette: Kette | null; mixer: AnimationMixer; akt: Map<string, AnimationAction>; kamera: PerspectiveCamera; netze: Object3D[]; plaetze: Color[]; feld: Feld }
 
 const ABSTAND = 40;
 const ABENDLICHT = { uSonnenfarbe: new Color(2.55, 1.16, 0.42), uHimmelslicht: new Color(0.115, 0.19, 0.55), uBodenlicht: new Color(0.2, 0.075, 0.15) };
@@ -43,11 +42,12 @@ export class Buehne {
   private teile: string[] = [];
   private s!: Sammlung;
   private seite = 1;
-  private bewegung: Bewegung = 'stehen';
+  private bewegung = 'stehen';
   private sichtbar = 0;
   private zeit = 0;
   private readonly wind = new Vector3();
   private naehe = 1;
+  private bildfeld: Zug | null = null;
   /** Drehung und Kopfnähe (1 = nur der Kopf, 0 = ganze Figur). */
   winkel = 0.45;
   neigung = 0.04;
@@ -65,6 +65,7 @@ export class Buehne {
 
   async lade(s: Sammlung): Promise<void> {
     this.s = s;
+    if (s.figurweise) { this.bildfeld = { ...s.figurweise.zuege[0]! }; this.nah = this.naehe = 0; }
     const pfad = import.meta.env.BASE_URL;
     const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const [wolken, m] = await Promise.all([ladeWolken(`${pfad}wolken.webp`), lader.loadAsync(pfad + s.modell)]);
@@ -91,19 +92,35 @@ export class Buehne {
     gruppe.position.x = i * ABSTAND;
     gruppe.add(innen);
     this.szene.add(gruppe);
+    if (this.s.figurweise) {
+      // Heller Kreis am Boden mit Schatten: so sieht man, ob er steht, rutscht oder fliegt
+      const boden = new Mesh(new CircleGeometry(1.5, 48), new ShaderMaterial({ transparent: true, depthWrite: false,
+        vertexShader: 'varying vec2 v; void main() { v = position.xy / 1.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying vec2 v; void main() { float r = length(v), a = 0.62 * smoothstep(0.62, 0.0, r); float ring = smoothstep(0.03, 0.0, abs(r - 0.93)); gl_FragColor = vec4(mix(vec3(0.03, 0.015, 0.07), vec3(1.3, 0.8, 0.35), ring), a + ring * 0.7); }' }));
+      boden.rotation.x = -Math.PI / 2;
+      gruppe.add(boden);
+    }
     const knochen = new Map<string, Bone>();
     innen.traverse((o) => { if ((o as Bone).isBone) knochen.set(o.name, o as Bone); });
-    const weiches = new Weiches(knochen, WEICH[this.s.figur]);
-    const kt = AUSSEHEN[this.s.figur].kette, k = (n: string) => knochen.get(n)!;
+    const art = this.s.figur, ganz = this.s.figurweise;
+    const weiches = art === 'kai' ? null : new Weiches(knochen, WEICH[art]);
+    const kt = art === 'kai' ? undefined : AUSSEHEN[art].kette, k = (n: string) => knochen.get(n)!;
     const kette = kt ? new Kette(kt.glieder.map(k), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), gruppe) : null;
     const mixer = new AnimationMixer(innen);
     const akt = new Map(this.clips.map((c) => [c.name, mixer.clipAction(c)]));
     akt.get(this.bewegung)?.play();
     const netze: Object3D[] = [];
     innen.traverse((o) => { if (o instanceof SkinnedMesh) netze.push(o); });
+    // Jede Figur braucht ihren eigenen Anstrich
+    const plaetze = Array.from({ length: 12 }, () => new Color());
+    if (ganz) {
+      const m = gemaelde('figur', 1, { uKante: { value: new Color(0.62, 0.55, 0.85) }, uPlaetze: { value: plaetze } });
+      m.defines.FARBPLAETZE = 12;
+      for (const n of netze) (n as SkinnedMesh).material = m;
+    }
     const kamera = new PerspectiveCamera(16, 1, 0.5, 200);
     kamera.viewport = new Vector4();
-    const f = { gruppe, weiches, kette, mixer, akt, kamera, netze, feld: { x: 0, y: 0, b: 1, h: 1 } };
+    const f = { gruppe, weiches, kette, mixer, akt, kamera, netze, plaetze, feld: { x: 0, y: 0, b: 1, h: 1 } };
     this.alle.push(f);
     return f;
   }
@@ -116,6 +133,7 @@ export class Buehne {
     wahlen.forEach((w, i) => {
       const f = this.figur(i);
       f.feld = felder[i]!;
+      this.s.figurweise?.farben[w.Farbe!]!.forEach((q, j) => f.plaetze[j]!.set(q));
       for (const n of f.netze) {
         const teil = this.teile.find((t) => n.name.startsWith(`${t}_`));
         n.visible = !teil || n.name === `${teil}_${w[teil]}`;
@@ -147,7 +165,7 @@ export class Buehne {
     for (const f of this.alle.slice(0, this.sichtbar)) druck.stoss(f.gruppe.position.x + this.seite * 1.3, 1.25, 32, 5);
   }
 
-  bewege(b: Bewegung): void {
+  bewege(b: string): void {
     if (b === this.bewegung) return;
     for (const f of this.alle) {
       f.akt.get(this.bewegung)?.fadeOut(0.25);
@@ -169,24 +187,27 @@ export class Buehne {
     this.naehe += (this.nah - this.naehe) * (1 - Math.exp(-dt * 9));
     const t = this.naehe * this.naehe * (3 - 2 * this.naehe);
     this.himmel.schritt(dt, true);
+    // Bildausschnitt und Blickwinkel gleiten zur gewählten Bewegung
+    const z = this.bildfeld, zu = this.s.figurweise?.zuege.find((q) => q.id === this.bewegung);
+    if (z && zu) for (const q of ['blick', 'mitte', 'hoch', 'breit'] as const) z[q] += (zu[q] - z[q]) * (1 - Math.exp(-dt * 7));
     druck.schritt(dt);
     const ziel = new Vector3();
     for (const f of this.alle.slice(0, this.sichtbar)) {
       f.mixer.update(dt);
-      f.gruppe.rotation.y = this.winkel;
+      f.gruppe.rotation.y = this.winkel + (z?.blick ?? 0) * (1 - t);
       f.gruppe.updateMatrixWorld(true);
       // Beim Rennen auf der Stelle kommt der Fahrtwind von vorn
       const fahrt = this.bewegung === 'rennen' ? 7 : 0;
-      f.weiches.schritt(dt, this.zeit, this.wind.set(-Math.sin(this.winkel) * fahrt + 0.4, 0, -Math.cos(this.winkel) * fahrt));
+      f.weiches?.schritt(dt, this.zeit, this.wind.set(-Math.sin(this.winkel) * fahrt + 0.4, 0, -Math.cos(this.winkel) * fahrt));
       f.kette?.schritt(dt, 0, 0, 0.3);
       const k = f.kamera, gr = this.s.gross;
-      const ganz = this.s.ganz ?? 2.5, hoch = ganz + (0.92 * gr - ganz) * t;      // sichtbare Höhe in Metern
-      const breit = ganz * 0.6 + (0.80 * gr - ganz * 0.6) * t;
+      const ganz = z?.hoch ?? this.s.ganz ?? 2.5, mitte = z?.mitte ?? this.s.mitte ?? 1.02, voll = z?.breit ?? ganz * 0.6, hoch = ganz + (0.92 * gr - ganz) * t;      // sichtbare Höhe in Metern
+      const breit = voll + (0.80 * gr - voll) * t;
       const frei = 1 - (f.feld.unten ?? 0) / f.feld.h;
       const sicht = Math.max(hoch / frei, breit / k.aspect) / this.zoom;
       const weit = sicht / 2 / Math.tan((k.fov * Math.PI) / 360);
       // Hohe schmale Felder: Kopf etwas nach oben rücken
-      ziel.set(f.gruppe.position.x, (this.s.mitte ?? 1.02) + (1.54 + this.s.kopf - (this.s.mitte ?? 1.02)) * t - (sicht * (1 - frei)) / 2 - Math.max(0, sicht * frei - hoch) * 0.22 * t, 0);
+      ziel.set(f.gruppe.position.x, mitte + (1.54 + this.s.kopf - mitte) * t - (sicht * (1 - frei)) / 2 - Math.max(0, sicht * frei - hoch) * 0.22 * t, 0);
       k.position.set(ziel.x, ziel.y + Math.sin(this.neigung) * weit, Math.cos(this.neigung) * weit);
       k.lookAt(ziel);
       k.updateProjectionMatrix();
