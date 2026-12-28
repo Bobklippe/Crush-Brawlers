@@ -14,3 +14,8 @@ Alle stehen laut ihren Anbietern unter CC0 1.0 (gemeinfrei): auch gewerblich nut
 | weltraum | Sci-Fi Sounds | Kenney (kenney.nl) | github.com/ignition-bench/sound-library |
 | sammlung | 100 CC0 SFX und weitere Pakete | rubberduck (OpenGameArt) | github.com/wandeber/sukuna-sounds |
 | wisch | SFX Kit, berechnete Luftzüge und Schläge | RBYHNDRDS | github.com/RBYHNDRDS/sfx-kit |
+
+## Sprecher für den Vorspann (Auswahlseite `public/stimmen.html`)
+
+- Stimmen berechnet mit dem Sprachmodell Kokoro-82M (Apache-2.0), ausgeführt lokal mit sherpa-onnx (Apache-2.0). Bearbeitet mit eigenen Skripten.
+- Musik und Geräusche ohne Stimme: aus dem eigenen Logofilm getrennt mit UVR-MDX-NET.
