@@ -108,3 +108,11 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - `src/bild/` zeigt nur an, was die Regeln ausrechnen, und glättet zwischen zwei Schritten.
 - Werte stehen in `src/regeln/werte.ts`, Texte in `src/texte.ts`.
 - Node liegt portabel in `.werkzeuge/node`, falls es nicht installiert ist.
+
+## Hauptbildschirm, Sammlung und Aufnahmen
+
+- Der Hauptbildschirm zeigt die eigene Figur, drehbar mit dem Finger. Beim Umziehen bleibt sie genau so stehen. Sammlung in `src/sammlung.ts`, acht Designs je Figur
+  in `src/farben.ts` und `src/bild/kleidung.ts`. Online reist das Design als `kleid` mit. Neue Figur: Bilder mit `node werkzeuge/bildnis.mjs` machen, prüfen mit `node werkzeuge/sammlung.mjs`.
+- Dreht sich eine Figur ganz um sich selbst, gehört derselbe Winkel in `kreis` der Haltung, sonst verknoten sich die Beine. Prüfen mit `node werkzeuge/sieg.mjs <adresse> <figur>`.
+- Aufnahmen (Videos, Ton) liegen in `aufnahmen/`, nur lokal und nie im Repository. `klang/schnipsel.py` schneidet die Stimmen heraus und baut eine Seite
+  zum Aussortieren und Zuordnen. Diese Seite enthält die Aufnahmen und wird nur direkt verschickt, nie online gestellt.

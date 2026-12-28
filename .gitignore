@@ -25,3 +25,6 @@ Thumbs.db
 # Lokaler Stand des Servers
 .wrangler/
 .dev.vars
+
+# Eigene Ton- und Videoaufnahmen, vor allem von Kindern: nie hochladen
+aufnahmen/

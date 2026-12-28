@@ -123,7 +123,7 @@ def kreisel(t):
     """Dreht sich mit ausgebreiteten Armen und quietscht."""
     z = t * 25
     h = folge(25, (0, FLUG(), ""), (4, FLUG(dreh=(4, 0, -30), armL=(80, 84, 0), ellL=4, armR=(80, 84, 0), ellR=4, **FROH), "aus"), (17, FLUG(dreh=(4, 0, 0), armL=(84, 90, 0), ellL=2, armR=(84, 90, 0), ellR=2, fussL=(.16, .10, .30, 30, 1), fussR=(.16, -.10, .30, 30, 1), **FROH), ""), (25, FLUG(), ""))(t)
-    u = min(max((z - 3) / 14, 0), 1); d = h["dreh"]; h["dreh"] = (d[0], d[1], d[2] + 720 * u); return h
+    u = min(max((z - 3) / 14, 0), 1); d = h["dreh"]; h["dreh"] = (d[0], d[1], d[2] + 720 * u); h["kreis"] = 720 * u; return h
 lvorn = folge(24, (0, FLUG(), ""), (4, FLUG(**LUFTHOLEN), "aus"), (7, FLUG(dreh=(22, 0, 0), brust=(12, 0, 0), kopf=(-26, 0, 0), fussL=(.10, -.10, .30, 40, 1), fussR=(.10, -.24, .24, 50, 1), **{**TRICHTER, **BAH}), "zu"),
     (12, FLUG(dreh=(24, 0, 0), brust=(12, 0, 0), kopf=(-28, 0, 0), fussL=(.10, -.10, .30, 40, 1), fussR=(.10, -.24, .24, 50, 1), **{**TRICHTER, **BAH}), ""), (24, FLUG(), ""))
 # Nach hinten: Popo-Stupser
@@ -229,7 +229,7 @@ def liegen(t): return {**B.liegen(t), "braue": -22}
 def sieg(t):
     """Hopst im Kreis und klatscht."""
     u = (t * 4) % 1; hop = math.sin(math.pi * u); k = abs(SIN(2 * t))
-    return G(lage=(0, 0, -.20 + .50 * hop), dreh=(-4, 6 * SIN(2 * t), 360 * t - 20), brust=(-6, 0, 0), kopf=(-12, 7 * SIN(2 * t, .2), 0), armL=(120, 6 + 46 * k, 0), ellL=30, armR=(120, 6 + 46 * k, 0), ellR=30,
+    return G(lage=(0, 0, -.20 + .50 * hop), dreh=(-4, 6 * SIN(2 * t), 360 * t - 20), kreis=360 * t, brust=(-6, 0, 0), kopf=(-12, 7 * SIN(2 * t, .2), 0), armL=(120, 6 + 46 * k, 0), ellL=30, armR=(120, 6 + 46 * k, 0), ellR=30,
              fussL=(.12, .06, .40 * hop, 24 * hop), fussR=(.12, -.06, .40 * hop, 24 * hop), **FROH)
 
 

@@ -254,7 +254,8 @@ export class Welt {
     const hoch = FIGUREN[f].hoehe / 1000;
     this.teilchen.ring(new Vector3(x, hoch * 0.5, 0.3), new Color(4.2, 2.5, 0.8), 2.2 * hoch, 0.4);
     this.teilchen.staub(x, 0, 14, 1.1);
-    this.heldSchwung = 7;
+    // Umziehen dreht sie nicht: Sie bleibt so stehen, wie der Finger sie hingedreht hat
+    this.heldSchwung = 0;
     this.schattenAlt = true;
   }
   /** Die Figur auf dem Titelbild mit dem Finger drehen, `weg` in Anteilen der Bildbreite. */

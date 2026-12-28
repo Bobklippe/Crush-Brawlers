@@ -53,6 +53,7 @@ RUHE = {
     "lid": 0.0, "braue": 0.0, "mund": 0.0, "wehen": 0.0,
     "hammer": 0.0, "gross": 1.0, "beide": 0.0,       # Hammer: 0 am Rücken, 1 in der rechten Hand; Größe; linke Hand mit am Stiel
     "horn": 0.0,                                     # Nebelhorn in der linken Hand (nur Onno)
+    "kreis": 0.0,                                   # ganze Drehung um die Hochachse, die die Füße mitmachen (sonst verknoten sich die Beine)
     "schulter": 0.0, "greifL": None, "greifR": None,                 # Handziel (seitlich, nach vorn, Höhe) statt Armwinkel
 }
 
@@ -140,7 +141,7 @@ def setze(ar, p):
             A = H + welt["huefte"] @ Vector((f[0] * v, -f[1], f[2] - (kopf[o].z - kopf[k].z)))
             dreh = welt["huefte"]
         else:
-            A = Vector((kopf[k].x + f[0] * v, kopf[k].y - f[1], kopf[k].z + f[2])) + gier @ Vector((p["lage"][0] * .5, 0, 0))
+            A = rz(p["kreis"]) @ Vector((kopf[k].x + f[0] * v, kopf[k].y - f[1], kopf[k].z + f[2])) + gier @ Vector((p["lage"][0] * .5, 0, 0))
             dreh = gier
         l1, l2 = (kopf[u] - kopf[o]).length, (kopf[k] - kopf[u]).length
         w = A - H
@@ -442,7 +443,7 @@ def lneutral(t):
               (6, FLUG(dreh=(6, 0, 0), armR=(86, 86, 0), ellR=8, handR=(75, 0, 85), armL=(40, 88, 0), ellL=14, fussL=(.18, .10, .30, 40, 1), fussR=(.18, -.10, .24, 50, 1), hammer=1, gross=1.1, **WUT), "zu"),
               (16, FLUG(dreh=(6, 0, 0), armR=(86, 86, 0), ellR=8, handR=(75, 0, 85), armL=(40, 88, 0), ellL=14, fussL=(.18, .10, .30, 40, 1), fussR=(.18, -.10, .24, 50, 1), hammer=1, gross=1.1, **WUT), ""), (24, FLUG(), ""))(t)
     u = min(max((z - 4) / 13, 0), 1)
-    d = h["dreh"]; h["dreh"] = (d[0], d[1], d[2] + 360 * u)
+    d = h["dreh"]; h["dreh"] = (d[0], d[1], d[2] + 360 * u); h["kreis"] = 360 * u
     return h
 
 
@@ -492,7 +493,7 @@ def wtief(t):
         (17, G(**K, dreh=(20, 0, 0), armR=(52, 60, 0), ellR=6, handR=(72, 0, 85), armL=(-20, 70, 0), ellL=20, hammer=1, gross=1.7, braue=24, mund=.9), ""),
         (26, G(**K, dreh=(20, 0, 10), armR=(40, 40, 0), ellR=30, handR=(72, 0, 85), armL=(20, 40, 0), ellL=40, hammer=1, gross=1.4, braue=10, mund=.3), ""), (40, G(), ""))(t)
     u = min(max((z - 9) / 9, 0), 1); u = 1 - (1 - u) ** 1.5
-    d = h["dreh"]; h["dreh"] = (d[0], d[1], d[2] + 360 * u)
+    d = h["dreh"]; h["dreh"] = (d[0], d[1], d[2] + 360 * u); h["kreis"] = 360 * u
     return h
 
 

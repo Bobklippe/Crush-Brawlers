@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Adnayas Stimme</title>
+<style>
+:root{--nacht:#1b1030;--karte:#2a1a47;--rand:#46316e;--hell:#fff3dc;--gold:#ffc65a;--gut:#58d68d;--weg:#ff6b5e}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--nacht);color:var(--hell);font:16px/1.4 system-ui,sans-serif;padding-bottom:110px}
+main,header{max-width:760px;margin:auto;padding:16px}h1{font-size:26px;margin:0 0 4px;color:var(--gold)}h2{font-size:17px;margin:26px 0 8px;color:var(--gold)}p{margin:4px 0 0;opacity:.85}
+button,select,textarea{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--rand);min-height:48px}button{cursor:pointer;padding:0 14px}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gold)}
+.s{display:grid;grid-template-columns:48px 1fr 48px 48px;gap:8px;align-items:center;background:var(--karte);border:2px solid transparent;border-radius:16px;padding:8px;margin:8px 0}
+.s.ja{border-color:var(--gut)}.s.nein{opacity:.5}.s.laeuft{background:#3b2766}
+.s button{padding:0;font-size:22px;width:48px}.s .haken[aria-pressed=true]{background:var(--gut);color:#08220f}.s .kreuz[aria-pressed=true]{background:var(--weg);color:#2b0502}.haken{color:var(--gut)}.kreuz{color:var(--weg)}
+.w{display:flex;align-items:center;gap:1px;height:26px}.w i{flex:1;background:var(--gold);border-radius:2px;min-height:2px}
+.m{font-size:13px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.z{display:grid;grid-template-columns:1fr minmax(150px,45%) 48px;gap:8px;align-items:center;background:var(--karte);border-radius:14px;padding:8px 8px 8px 14px;margin:6px 0}.z select{width:100%;padding:0 10px}.z button{padding:0;font-size:20px}
+footer{position:fixed;inset:auto 0 0;background:#120a22f2;border-top:2px solid var(--rand)}footer div{max-width:760px;margin:auto;padding:12px 16px;display:flex;gap:10px;align-items:center}footer span{flex:1}
+.los{background:var(--gold);color:#2a1740;font-weight:700}textarea{width:100%;min-height:120px;padding:12px;margin-top:12px;background:var(--karte)}
+</style>
+<header><h1 id="titel"></h1><p id="hilfe"></p></header><main id="inhalt"></main>
+<footer><div><button id="zurueck">Zurück</button><button id="alle">▶ Alle</button><span id="stand"></span><button class="los" id="weiter">Weiter</button></div></footer>
+<script>
+const D = /*DATEN*/null, $ = (i) => document.getElementById(i), el = (t, k = '', x = '') => { const e = document.createElement(t); e.className = k; e.textContent = x; return e; };
+const ORT = 'adnayas-stimme-' + D.schnipsel.length + '-' + (D.schnipsel[0]?.ton.length ?? 0);
+let Z = { wahl: {}, zug: {}, seite: 1, wunsch: '' };
+try { Z = { ...Z, ...JSON.parse(localStorage.getItem(ORT) || '{}') }; } catch { /* ohne Speicher geht es auch */ }
+const merke = () => { try { localStorage.setItem(ORT, JSON.stringify(Z)); } catch { /* egal */ } };
+const ton = new Audio(); let folge = [];
+function spiele(nr, danach = []) { folge = danach; ton.src = D.schnipsel[nr - 1].ton; ton.play().catch(() => {}); document.querySelectorAll('.laeuft').forEach((e) => e.classList.remove('laeuft')); const e = document.querySelector(`[data-nr="${nr}"]`); if (e) { e.classList.add('laeuft'); if (danach.length) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } $('alle').textContent = folge.length ? '■ Stopp' : '▶ Alle'; }
+ton.onended = () => { document.querySelectorAll('.laeuft').forEach((e) => e.classList.remove('laeuft')); $('alle').textContent = '▶ Alle'; if (folge.length) { const [n, ...r] = folge; setTimeout(() => { if (folge.length) spiele(n, r); }, 350); } };
+const bleibt = () => D.schnipsel.filter((s) => Z.wahl[s.nr] === 1);
+function stand() {
+  const n = Object.keys(Z.wahl).length, g = D.schnipsel.length;
+  $('stand').textContent = Z.seite === 1 ? `${n} von ${g} entschieden, ${bleibt().length} bleiben` : Z.seite === 2 ? `${Object.values(Z.zug).filter(Boolean).length} Bewegungen haben einen Ton` : '';
+  $('weiter').disabled = Z.seite === 1 && !bleibt().length; $('weiter').style.opacity = $('weiter').disabled ? .4 : 1;
+}
+function schnipsel(s) {
+  const r = el('div', 's'), p = el('button', '', '▶'), m = el('div'), w = el('div', 'w'), h = el('button', 'haken', '✓'), k = el('button', 'kreuz', '✗');
+  r.dataset.nr = s.nr; p.ariaLabel = `Schnipsel ${s.nr} abspielen`; h.ariaLabel = 'Behalten'; k.ariaLabel = 'Fliegt raus';
+  for (const x of s.welle) { const i = el('i'); i.style.height = `${8 + x * 92}%`; w.append(i); }
+  const min = Math.floor(s.von / 60), sek = String(Math.floor(s.von % 60)).padStart(2, '0');
+  m.style.minWidth = 0; m.append(w, el('div', 'm', `Nr. ${s.nr} · ${s.dauer.toFixed(1).replace('.', ',')} s · ${s.quelle} bei ${min}:${sek}`));
+  const zeige = () => { const v = Z.wahl[s.nr]; r.classList.toggle('ja', v === 1); r.classList.toggle('nein', v === 0); h.ariaPressed = v === 1; k.ariaPressed = v === 0; stand(); };
+  const setze = (v) => { if (Z.wahl[s.nr] === v) delete Z.wahl[s.nr]; else Z.wahl[s.nr] = v; merke(); zeige(); };
+  p.onclick = () => spiele(s.nr); h.onclick = () => setze(1); k.onclick = () => setze(0);
+  r.append(p, m, h, k); zeige(); return r;
+}
+function antwort() {
+  const zug = Object.entries(Z.zug).filter(([, n]) => n && Z.wahl[n] === 1).map(([k, n]) => `${k}=${n}`);
+  return `Adnayas Stimme\nBehalten: ${bleibt().map((s) => s.nr).join(', ')}\nZuordnung: ${zug.join(', ') || 'mach du'}${Z.wunsch.trim() ? `\nWunsch: ${Z.wunsch.trim()}` : ''}`;
+}
+function seite(n) {
+  Z.seite = n; merke(); folge = []; ton.pause(); $('alle').textContent = '▶ Alle';
+  const c = $('inhalt'); c.replaceChildren(); $('zurueck').hidden = n === 1; $('alle').hidden = n !== 1; $('weiter').textContent = n === 3 ? 'Kopieren' : 'Weiter';
+  if (n === 1) {
+    $('titel').textContent = 'Adnayas Stimme: aussortieren'; $('hilfe').textContent = 'Antippen zum Anhören. Grüner Haken bleibt, rotes Kreuz fliegt raus. Was offen bleibt, fliegt auch raus.';
+    for (const [t, l] of [['Vermutlich vom Kind', D.schnipsel.filter((s) => s.kind)], ['Eher Erwachsene oder Geräusche', D.schnipsel.filter((s) => !s.kind)]]) if (l.length) c.append(el('h2', '', `${t} (${l.length})`), ...l.map(schnipsel));
+  } else if (n === 2) {
+    $('titel').textContent = 'Welcher Ton zu welcher Bewegung?'; $('hilfe').textContent = 'Was ihr frei lasst, suche ich passend aus. Ein Schnipsel darf mehrmals vorkommen.';
+    for (const [g, l] of D.zuege) {
+      c.append(el('h2', '', g));
+      for (const [k, name] of l) {
+        const r = el('div', 'z'), w = el('select'), p = el('button', '', '▶'); w.ariaLabel = name; p.ariaLabel = `${name} anhören`;
+        w.append(new Option('Mach du', '')); for (const s of bleibt()) w.append(new Option(`Nr. ${s.nr} (${s.dauer.toFixed(1).replace('.', ',')} s)`, s.nr));
+        if (Z.zug[k] && Z.wahl[Z.zug[k]] === 1) w.value = Z.zug[k]; else delete Z.zug[k];
+        const an = () => { p.style.visibility = w.value ? 'visible' : 'hidden'; }; an();
+        w.onchange = () => { if (w.value) { Z.zug[k] = +w.value; spiele(+w.value); } else delete Z.zug[k]; merke(); an(); stand(); }; p.onclick = () => spiele(+w.value);
+        r.append(el('span', '', name), w, p); c.append(r);
+      }
+    }
+  } else {
+    $('titel').textContent = 'Fertig'; $('hilfe').textContent = 'Wünsche dazuschreiben, dann kopieren und im Chat bei Claude einfügen.';
+    const w = el('textarea'), a = el('textarea'); w.placeholder = 'Eigene Wünsche (freiwillig)'; w.value = Z.wunsch; a.readOnly = true; a.id = 'antwort'; a.value = antwort();
+    w.oninput = () => { Z.wunsch = w.value; merke(); a.value = antwort(); }; c.append(w, a);
+  }
+  stand(); scrollTo(0, 0);
+}
+$('alle').onclick = () => { if (folge.length || !ton.paused) { folge = []; ton.pause(); $('alle').textContent = '▶ Alle'; return; } const l = D.schnipsel.filter((s) => Z.wahl[s.nr] !== 0).map((s) => s.nr); if (l.length) spiele(l[0], l.slice(1)); };
+$('zurueck').onclick = () => seite(Z.seite - 1);
+$('weiter').onclick = async () => { if (Z.seite < 3) return seite(Z.seite + 1); const a = $('antwort'); try { await navigator.clipboard.writeText(a.value); } catch { a.select(); document.execCommand('copy'); } $('weiter').textContent = 'Kopiert ✓'; };
+seite(Z.seite);
+</script></html>
