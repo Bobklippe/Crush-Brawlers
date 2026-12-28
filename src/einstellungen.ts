@@ -1,3 +1,4 @@
+import { ARENA_WAHL, type ArenaName } from './regeln/arena';
 import { LERNEN, type Staerke } from './regeln/lernen';
 
 export const STAERKEN = Object.keys(LERNEN) as Staerke[];
@@ -23,6 +24,8 @@ export interface Einstellungen {
   gegner: Staerke;
   /** Zuletzt gewählte Figuren: deine und die des Gegners. */
   figuren: [Wahl, Wahl];
+  /** Zuletzt gewählte Arena. Online entscheidet der Anführer. */
+  arena: ArenaName;
   /** Kombos klappen bei jedem Schaden des Gegners. */
   kombosImmer: boolean;
   /** Sturmböen im Kampf. Online entscheidet der Anführer. */
@@ -32,7 +35,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -50,6 +53,7 @@ function lade(): Einstellungen {
       if (r.fassung === 2 && (r.sprache === 'de' || r.sprache === 'en')) e.sprache = r.sprache;
       e.gegner = STAERKEN.find((s) => s === r.gegner) ?? e.gegner;
       if (Array.isArray(r.figuren) && r.figuren.length === 2 && r.figuren.every((f) => WAHL.includes(f as Wahl))) e.figuren = [...r.figuren] as [Wahl, Wahl];
+      e.arena = ARENA_WAHL.find((a) => a === r.arena) ?? e.arena;
       if (typeof r.balken === 'number') e.balken = Math.min(1, Math.max(0, r.balken));
       if (typeof r.musikLaut === 'number') e.musikLaut = Math.min(1, Math.max(0, r.musikLaut));
       if (typeof r.geraeuschLaut === 'number') e.geraeuschLaut = Math.min(1, Math.max(0, r.geraeuschLaut));

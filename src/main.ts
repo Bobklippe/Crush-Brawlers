@@ -23,7 +23,7 @@ import { Spielraum, type Start } from './netz/spielraum';
 import { Lobby, nameVon, Post } from './lobby';
 import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
-import { DACHGARTEN } from './regeln/arena';
+import { ARENEN, DACHGARTEN, type Arena, type ArenaName } from './regeln/arena';
 import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, plaetze, rechneSchritt, verbuendet, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
 import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, SUPER } from './regeln/werte';
 import { text } from './texte';
@@ -82,7 +82,8 @@ let zeitlupe = 0;
 let gezaehlt = 0;
 let ausgeteilt: number[] = [];
 let endeGezeigt = false;
-let jetzt: Zustand = neuesSpiel(DACHGARTEN, 20260101);
+let arena: Arena = DACHGARTEN;
+let jetzt: Zustand = neuesSpiel(arena, 20260101);
 titelbild(jetzt);
 let davor: Zustand = kopiere(jetzt);
 let rest = 0;
@@ -114,8 +115,8 @@ function liesEingaben(): Eingabe[] {
   if (!laeuft || oberflaeche.offen) return [KEINE_EINGABE, KEINE_EINGABE];
   // Ein einzelner Controller gehört zu zweit dem zweiten Spieler
   if (modus === 'zwei') return pads.length > 1 ? [zusammen(links, finger, pads[0]), zusammen(rechts, pads[1])] : [zusammen(links, finger), zusammen(rechts, pads[0])];
-  if (jetzt.kaempfer.length > 2) return jetzt.kaempfer.map((_, i) => (i ? denke(jetzt, i, DACHGARTEN, laune + i, helfer[i]!, werte[i]) : zusammen(links, rechts, finger, ...pads)));
-  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, DACHGARTEN, laune, gedaechtnis, werte[1]) : uebe(uebung, jetzt, DACHGARTEN, laune, gedaechtnis, werte[1])];
+  if (jetzt.kaempfer.length > 2) return jetzt.kaempfer.map((_, i) => (i ? denke(jetzt, i, arena, laune + i, helfer[i]!, werte[i]) : zusammen(links, rechts, finger, ...pads)));
+  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, arena, laune, gedaechtnis, werte[1]) : uebe(uebung, jetzt, arena, laune, gedaechtnis, werte[1])];
 }
 
 /** Rechnet probeweise voraus: Beendet dieser Treffer die Runde? Dann gibt es Zeitlupe und Nahaufnahme. */
@@ -125,7 +126,7 @@ function entscheidend(e: Ereignis): boolean {
   const k = probe.kaempfer[e.wer]!;
   for (let i = 0; i < 110; i++) {
     const fliegt = k.lage === Lage.Getroffen;
-    if (rechneSchritt(probe, [], DACHGARTEN, werte).some((x) => x.art === 'hinaus' && x.wer === e.wer)) return fliegt;
+    if (rechneSchritt(probe, [], arena, werte).some((x) => x.art === 'hinaus' && x.wer === e.wer)) return fliegt;
     if (!fliegt) return false;
   }
   return false;
@@ -306,10 +307,10 @@ function zurLobby(): void {
 
 function starteOnline(s: Start, platz: number): void {
   if (!welt || platz < 0) return;
-  neueRunde('online', s.startwert, s.figuren.length, s.figuren, { leben: s.leben, teams: s.teams, wind: !!s.wind });
+  neueRunde('online', s.startwert, s.figuren.length, s.figuren, { leben: s.leben, teams: s.teams, wind: !!s.wind, karte: s.karte });
   ich = platz;
   jetzt.kombosImmer = s.kombosImmer;
-  gleich = new Gleichlauf(platz, s.runde, jetzt, DACHGARTEN, werte);
+  gleich = new Gleichlauf(platz, s.runde, jetzt, arena, werte);
   stockt = paketPause = meldungBis = 0;
   gemeldet.clear();
   for (const v of versatz) v.x = v.y = 0;
@@ -317,16 +318,16 @@ function starteOnline(s: Start, platz: number): void {
   namen = s.namen.map((n, i) => nameVon(n, s.sitze[i]!));
   const farben = s.modus === 'teams' ? s.teams : s.figuren.map((_, i) => i);
   oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben });
-  welt.starte(s.figuren.length, s.figuren, farben);
+  welt.starte(s.figuren.length, s.figuren, farben, arena.name);
   if (mitFinger) touch.zeige(true);
 }
 
 function rechne(e: readonly Eingabe[]): void {
   jetzt.kombosImmer = einstellungen.kombosImmer ? 1 : 0;
-  // Beim Üben bleibt es windstill, sonst wären die Kombos Glückssache
-  jetzt.windAn = einstellungen.wind && modus !== 'ueben' && jetzt.kaempfer.length > 1 ? 1 : 0;
+  // Beim Üben bleibt es windstill, sonst wären die Kombos Glückssache. Die Flut kommt auch dort, den Weg nach oben will man ja üben.
+  jetzt.windAn = einstellungen.wind && (modus !== 'ueben' || arena.dreht) && jetzt.kaempfer.length > 1 ? 1 : 0;
   davor = kopiere(jetzt);
-  const ereignisse = rechneSchritt(jetzt, e, DACHGARTEN, werte);
+  const ereignisse = rechneSchritt(jetzt, e, arena, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
   if (modus === 'computer' || (modus === 'ueben' && uebung.verhalten === 'kaempft')) beobachte(gedaechtnis, jetzt, ereignisse, 1);
   geschieht(ereignisse, jetzt);
@@ -351,7 +352,8 @@ function zeigeStand(): void {
   const voll = (i: number) => (jetzt.kaempfer[i]?.super ?? 0) >= SUPER.voll, meins = voll(modus === 'online' ? ich : 0);
   tastatur.superBereit = [meins, modus === 'zwei' ? voll(1) : meins];
   touch.setzeSuper(meins);
-  oberflaeche.wind(jetzt.windLage, jetzt.windRichtung);
+  if (arena.dreht) oberflaeche.wind(jetzt.flutLage === 2 && jetzt.flutRest < 200 ? 0 : jetzt.flutLage, jetzt.flutRichtung, 'flut');
+  else oberflaeche.wind(jetzt.windLage, jetzt.windRichtung);
   const orte = jetzt.kaempfer.map((_, i) => (jetzt.phase === Phase.Vorbei ? null : welt!.ueberKopf(i)));
   orte.forEach((o, i) => oberflaeche.schadensbalken(i, o, jetzt.kaempfer[i]!.prozent, werte[i]!.rauswurfAb));
   // Stehen welche dicht zusammen, rücken die Namensschilder auseinander
@@ -446,13 +448,15 @@ function titelbild(z: Zustand): void {
   Object.assign(z.kaempfer[0]!, { x: 2300, blick: -1 });
 }
 
-function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[] = einstellungen.figuren, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean } = {}): void {
+function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[] = einstellungen.figuren, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean; karte?: string } = {}): void {
   modus = m;
+  // Auf dem Titelbild steht immer der Dachgarten
+  arena = anzahl > 1 ? ARENEN[(regeln.karte ?? einstellungen.arena) as ArenaName] ?? DACHGARTEN : DACHGARTEN;
   // Auf dem Titelbild steht immer Tilda
   werte = anzahl > 1 ? paar.map((f) => FIGUREN[f]) : [FIGUREN.tilda];
   laune = startwert;
   gedaechtnis = neuesGedaechtnis(einstellungen.gegner);
-  jetzt = neuesSpiel(DACHGARTEN, startwert, anzahl, regeln);
+  jetzt = neuesSpiel(arena, startwert, anzahl, regeln);
   uebung = neueUebung(uebung);
   if (m === 'ueben') {
     jetzt.phase = Phase.Kampf;
@@ -475,7 +479,7 @@ function starte(m: Modus = 'ueben'): void {
   laeuft = true;
   oberflaeche.spielt(m);
   if (m === 'ueben') oberflaeche.uebungsleiste(uebung, () => { neueRunde('ueben', laune); oberflaeche.uebungsleiste(uebung); });
-  welt.starte(2, einstellungen.figuren);
+  welt.starte(2, einstellungen.figuren, undefined, arena.name);
   if (mitFinger) {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
     touch.zeige(true);
@@ -512,7 +516,7 @@ async function los(): Promise<void> {
       neueRunde('computer', 77, n, f, { leben: 5 });
       laeuft = true;
       oberflaeche.spielt('online', f, 0, { namen: f.map((_, i) => `Spieler ${i + 1}`), clans: f.map((_, i) => (i % 3 ? { kuerzel: ['ABC', '=★→', 'Zx9'][i % 3]!, farbe: i, schrift: i % 6 } : null)), farben: f.map((_, i) => i), leben: 5 });
-      w.starte(n, f);
+      w.starte(n, f, undefined, arena.name);
     }, wetter: (richtung = 1) => { Object.assign(jetzt, { windLage: 1, windRest: 1, windRichtung: richtung }); }, ton: () => ton.info(), figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
@@ -520,7 +524,7 @@ async function los(): Promise<void> {
       pruefung: {
         welt: w, starte, touch,
         zustand: () => jetzt,
-        denke: (wer: number) => denke(jetzt, wer, DACHGARTEN, laune, gedaechtnis, werte[wer]),
+        denke: (wer: number) => denke(jetzt, wer, arena, laune, gedaechtnis, werte[wer]),
         stand: zeigeStand,
         lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true, e2: Partial<Eingabe> = {}) {
           for (let i = 0; i < schritte; i++) {

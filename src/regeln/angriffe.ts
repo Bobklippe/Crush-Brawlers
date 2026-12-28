@@ -174,7 +174,7 @@ export const ADNAYA_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 4, aktiv: 3, ende: 13, schaden: 4, kasten: [0, 1100, 100, 1300], stoss: [80, 60], basis: 125, wachs: 105, schub: 40 },
   { anlauf: 7, aktiv: 4, ende: 14, schaden: 6, kasten: [0, 1300, 50, 1300], stoss: [84, 54], basis: 125, wachs: 140, schub: 30 },
   { anlauf: 5, aktiv: 5, ende: 13, schaden: 5, kasten: [-550, 750, 500, 2000], stoss: [12, 99], basis: 185, wachs: 120, kombo: 105 },
-  { anlauf: 5, aktiv: 4, ende: 12, schaden: 4, kasten: [-650, 1150, 0, 450], stoss: [45, 89], basis: 160, wachs: 85, kombo: 150 },
+  { anlauf: 5, aktiv: 4, ende: 12, schaden: 4, kasten: [-650, 1150, 0, 450], stoss: [30, 95], basis: 160, wachs: 85, kombo: 150 },
   { anlauf: 6, aktiv: 10, ende: 16, schaden: 7, kasten: [-150, 900, 0, 850], stoss: [62, 78], basis: 165, wachs: 120 },
   { anlauf: 4, aktiv: 12, ende: 9, schaden: 5, kasten: [-780, 780, -50, 1100], stoss: [78, 62], basis: 120, wachs: 130, beidseitig: true, landung: 5 },
   { anlauf: 7, aktiv: 5, ende: 12, schaden: 8, kasten: [0, 1300, 0, 1150], stoss: [82, 57], basis: 135, wachs: 175, landung: 8 },

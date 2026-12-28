@@ -5,6 +5,7 @@
 import type { Arena } from './arena';
 import { Schlag, type Angriff, type Spezial } from './angriffe';
 import { bewegeGeschosse, lawine, mond, wirf } from './geschosse';
+import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
 import { AUSWEICHEN, BLITZ, BODEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, SUPER, WIND, type FigurWerte } from './werte';
 
 export const Taste = {
@@ -185,6 +186,14 @@ export interface Zustand {
   /** Schritte bis zum nächsten Blitz, 0 heißt keiner. Ab `BLITZ.warnung` steht fest, wo. */
   blitzRest: number;
   blitzX: number;
+  /** Leuchtturm: Stellung der Drehscheibe, 0 bis `SCHEIBE.umlauf`. */
+  dreh: number;
+  /** 0 ruhig, 1 angekündigt, 2 das Wasser kommt, steht und sinkt wieder. */
+  flutLage: number;
+  /** Schritte bis zur nächsten Lage, in Ruhe die Zahl der halben Umdrehungen. */
+  flutRest: number;
+  /** Wohin die Welle läuft: 1 nach rechts, -1 nach links. */
+  flutRichtung: number;
   kaempfer: Kaempfer[];
   geschosse: Geschoss[];
   /** Je Kämpfer die Nummer seines Teams. Jeder für sich heißt: lauter verschiedene. Ändert sich im Kampf nie. */
@@ -233,6 +242,10 @@ export type Ereignis =
   | { art: 'wind'; wer: number; was: number; richtung: number }
   /** `was`: 1 kündigt sich an, 2 schlägt ein. */
   | { art: 'blitz'; wer: number; was: number; x: number }
+  /** `was`: 1 angekündigt, 2 die Welle kommt, 0 vorbei. */
+  | { art: 'flut'; wer: number; was: number; richtung: number }
+  /** Im Meer versunken. Gleich danach folgt `hinaus`. */
+  | { art: 'platsch'; wer: number; x: number; y: number }
   /** Die Superleiste ist voll. */
   | { art: 'superbereit'; wer: number }
   | { art: 'kampf'; wer: number }
@@ -316,6 +329,10 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
     windRichtung: 1,
     blitzRest: 0,
     blitzX: 0,
+    dreh: arena.dreht ? 300 : 0,
+    flutLage: 0,
+    flutRest: 2,
+    flutRichtung: 1,
     kaempfer: Array.from({ length: anzahl }, (_, i) => {
       const k = neuerKaempfer(arena);
       if (anzahl > 1) {
@@ -324,7 +341,8 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
       }
       if (anzahl > 2) {
         // Gleichmäßig über die Hauptfläche verteilt, alle schauen zur Mitte
-        k.x = (-7600 + (15200 * i) / (anzahl - 1)) | 0;
+        const weit = Math.min(7600, (arena.plattformen[0]?.rechts ?? 7600) - 500);
+        k.x = (-weit + (2 * weit * i) / (anzahl - 1)) | 0;
         k.blick = k.x > 0 ? -1 : 1;
       }
       if (regeln.leben) k.leben = regeln.leben;
@@ -355,6 +373,7 @@ export function pruefsumme(z: Zustand): number {
   nimm(z.zufall);
   nimm(z.phase); nimm(z.phaseZeit); nimm(z.sieger); nimm(z.kombosImmer);
   nimm(z.windAn); nimm(z.windLage); nimm(z.windRest); nimm(z.windRichtung); nimm(z.blitzRest); nimm(z.blitzX);
+  nimm(z.dreh); nimm(z.flutLage); nimm(z.flutRest); nimm(z.flutRichtung);
   for (const t of z.teams) nimm(t);
   for (const k of z.kaempfer) {
     nimm(k.x); nimm(k.y); nimm(k.vx); nimm(k.vy); nimm(k.blick); nimm(k.lage); nimm(k.zeit);
@@ -469,7 +488,7 @@ function schub(k: Kaempfer, z: Zustand, w: FigurWerte): number {
 export function rechneSchritt(
   z: Zustand,
   eingaben: readonly Eingabe[],
-  arena: Arena,
+  bau: Arena,
   werte: readonly FigurWerte[],
 ): Ereignis[] {
   const ereignisse: Ereignis[] = [];
@@ -481,7 +500,12 @@ export function rechneSchritt(
     z.phaseZeit = 0;
     ereignisse.push({ art: 'kampf', wer: -1 });
   }
-  wetter(z, ereignisse);
+  if (bau.dreht) {
+    const was = gezeiten(z, z.phase === Phase.Kampf);
+    if (was >= 0) ereignisse.push({ art: 'flut', wer: -1, was, richtung: z.flutRichtung });
+  } else wetter(z, ereignisse);
+  const arena = stelle(bau, z);
+  if (bau.dreht) fahreMit(z, arena);
   const frei = z.phase === Phase.Kampf;
   if (frei) z.kaempfer.forEach((k, wer) => {
     if (!((eingaben[wer]?.tasten ?? 0) & Taste.Aufgabe) || k.leben <= 0) return;
@@ -513,14 +537,51 @@ export function rechneSchritt(
     } else if (z.phase === Phase.Vorbei) {
       const s = z.kaempfer[z.sieger];
       // Wer im Moment des Sieges selbst abstürzt, kommt sofort zurück
-      if (s && s.boden < 0 && s.kante < 0 && s.lage !== Lage.Erscheinen && s.y < -700) {
-        Object.assign(s, neuerKaempfer(arena), { leben: s.leben, prozent: s.prozent, x: 0, y: 5600, boden: -1, lage: Lage.Erscheinen });
+      if (s && s.boden < 0 && s.kante < 0 && s.lage !== Lage.Erscheinen && (s.y < -700 || nass(z, arena, s, 200))) {
+        Object.assign(s, neuerKaempfer(arena), { leben: s.leben, prozent: s.prozent, x: 0, y: arena.erscheint, boden: -1, lage: Lage.Erscheinen });
         ereignisse.push({ art: 'erscheinen', wer: z.sieger });
       }
       if (s && s.boden >= 0 && s.vx === 0 && s.lage === Lage.Stehen) wechsle(s, Lage.Sieg);
     }
   }
   return ereignisse;
+}
+
+/** Steckt jemand so tief im Wasser? */
+function nass(z: Zustand, arena: Arena, k: Kaempfer, tief: number): boolean {
+  return !!arena.dreht && k.y < wasserstand(z, k.x) - tief;
+}
+
+/** Aufzüge und Drehscheibe nehmen mit, wer darauf steht, hängt oder liegt. Verschwindet die Fläche, fällt man. */
+function fahreMit(z: Zustand, arena: Arena): void {
+  for (const k of z.kaempfer) {
+    const p = arena.plattformen[k.boden];
+    if (p?.weg) {
+      loese(k, z.kaempfer);
+      k.boden = -1;
+      k.vy = 0;
+      k.angriff = -1;
+      k.laedt = k.ladung = k.zielGross = k.zielRest = 0;
+      if (k.lage !== Lage.Getroffen) wechsle(k, Lage.Luft);
+    } else if (p?.fahrt) {
+      k.x += p.fahrt.x;
+      k.y = p.oben;
+      // Das Felstor hält auf, während die Scheibe darunter weiterläuft
+      if (p.scheibe) k.x = begrenze(k.x, -SCHEIBE.halb + SCHEIBE.tor, SCHEIBE.halb - SCHEIBE.tor);
+    }
+    const q = arena.plattformen[k.kante >> 1];
+    if (k.kante >= 0 && q?.fahrt) {
+      const seite = k.kante & 1;
+      if (q.weg || q.griff?.[seite] === false) lasseLos(k);
+      else if (k.lage === Lage.Haengen) { k.x += q.ecken?.[seite] ?? q.fahrt.x; k.y += q.fahrt.y; }
+    }
+  }
+  for (const g of z.geschosse) {
+    const p = arena.plattformen[g.liegt];
+    if (!p?.fahrt) continue;
+    if (p.weg || g.x + p.fahrt.x > p.rechts) g.liegt = -1;
+    else { g.x = Math.max(g.x + p.fahrt.x, p.links); g.y = p.oben; }
+  }
 }
 
 /** Wer sich zu nah kommt, schiebt sich sanft auseinander. */
@@ -791,6 +852,8 @@ function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
 
 /** Richtet den Flug hinaus so aus, dass kein Haus im Weg steht. */
 function freieBahn(o: Kaempfer, arena: Arena): void {
+  // Zwischen den Klippen gibt es nur einen Weg: nach oben
+  if (arena.dreht && o.y < 900 && Math.abs(o.x) < 11800) { o.vy = Math.max(Math.abs(o.vy), Math.abs(o.vx)); return; }
   for (const p of arena.plattformen) {
     if (p.durchlaessig) continue;
     if (o.y >= p.oben) {
@@ -1006,6 +1069,9 @@ function bewege(
   if (k.lage === Lage.Erscheinen) {
     k.vx = 0;
     k.vy = 0;
+    // Bei Flut geht es über der Scheibe weiter, sonst fiele man gleich wieder ins Wasser
+    const r = z.flutLage ? rettung(arena) : null;
+    if (r) k.x = begrenze((r.links + r.rechts) / 2 + (wer % 2 ? 700 : -700) | 0, r.links + 400, r.rechts - 400);
     if (k.zeit < ERSCHEINEN_DAUER) return;
     k.boden = -1;
     if (alle.length > 1) k.schutz = KAMPF.schutzNachErscheinen;
@@ -1142,17 +1208,19 @@ function bewege(
   } else verschiebe(k, wer, unten && k.lage !== Lage.Getroffen, arena, w, ereignisse, schub(k, z, w));
   greife(k, wer, x, unten, arena, w, ereignisse, alle);
 
-  const g = arena.grenze;
-  if (k.x < g.links || k.x > g.rechts || k.y < g.unten || k.y > g.oben) {
+  const g = arena.grenze, versinkt = z.phase === Phase.Kampf && k.lage !== Lage.Erscheinen && k.amEnde !== 2 && nass(z, arena, k, FLUT.ertrinkt);
+  if (versinkt) ereignisse.push({ art: 'platsch', wer, x: k.x, y: wasserstand(z, k.x) });
+  if (versinkt || k.x < g.links || k.x > g.rechts || k.y < g.unten || k.y > g.oben) {
+    loese(k, alle);
     ereignisse.push({ art: 'hinaus', wer, x: k.x, y: k.y });
     const tastenDavor = k.letzteTasten;
     const mehrere = alle.length > 1;
     const leben = mehrere ? k.leben - 1 : k.leben;
     Object.assign(k, neuerKaempfer(arena), {
       leben,
-      x: alle.length > 2 ? (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
+      x: alle.length > 2 ? arena.dreht ? (-3600 + (7200 * wer) / (alle.length - 1)) | 0 : (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
       blick: mehrere && wer % 2 ? -1 : 1,
-      y: 5600,
+      y: arena.erscheint,
       boden: -1,
       lage: Lage.Erscheinen,
       letzteTasten: tastenDavor,
@@ -1176,10 +1244,11 @@ function greife(
   if (!haendeFrei || k.kantenGriffe >= KANTE.griffeHoechstens || k.boden >= 0 || k.kanteSperre > 0 || unten || k.vy > KANTE.steigtHoechstens) return;
   for (let i = 0; i < arena.plattformen.length; i++) {
     const p = arena.plattformen[i];
-    if (!p) continue;
+    if (!p || p.weg) continue;
     const tief = p.oben - k.y;
     if (tief < w.kante.oben || tief > w.kante.unten) continue;
     for (let seite = 0; seite < 2; seite++) {
+      if (p.griff?.[seite] === false) continue;
       const ecke = seite === 1 ? p.rechts : p.links;
       const zurFlaeche = seite === 1 ? -1 : 1;
       const weg = (ecke - k.x) * zurFlaeche;
@@ -1503,8 +1572,9 @@ function verschiebe(
     const p = arena.plattformen[i];
     if (!p) continue;
     const drueber = k.x >= p.links && k.x <= p.rechts;
-    if (p.durchlaessig && (untenGehalten || k.durchfallen > 0)) continue;
-    if (k.vy <= 0 && drueber && altY >= p.oben && k.y <= p.oben) {
+    // Durch die Drehscheibe fällt nur, wer im Stehen nach unten tippt. Ein Tritt aus der Luft endete sonst im Meer.
+    if (p.durchlaessig && ((untenGehalten && !p.scheibe) || k.durchfallen > 0)) continue;
+    if (k.vy <= 0 && drueber && altY >= p.oben - Math.max(0, p.fahrt?.y ?? 0) && k.y <= p.oben) {
       const tempo = -k.vy;
       const hart = tempo >= BODEN.hartAb;
       k.y = p.oben;

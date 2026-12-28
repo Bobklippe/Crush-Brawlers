@@ -1,4 +1,4 @@
-import { Color, type Group, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
+import { Color, type Group, type Object3D, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -17,7 +17,10 @@ import { pinselstruktur } from './pinsel';
 import { machLeichter } from './leichter';
 import { GUETE, merkeStufe, schaetze, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
-import { FigurBild, type FigurName } from './figur';
+import { FigurBild, flaechen, type FigurName } from './figur';
+import { LeuchtturmBild } from './leuchtturm';
+import { ARENEN, type ArenaName } from '../regeln/arena';
+import { stelle } from '../regeln/leuchtturm';
 import { Spezialbild } from './spezial';
 import { BLITZLICHT, Gewalten } from './gewalten';
 
@@ -37,6 +40,10 @@ export class Welt {
   private schatten!: Schatten;
   private himmel!: Himmel;
   private arena!: ArenaBild;
+  /** Entsteht erst, wenn jemand die Arena wählt. */
+  private turm: LeuchtturmBild | null = null;
+  private dach: Object3D[] = [];
+  private ort: ArenaName = 'dachgarten';
   private figuren: FigurBild[] = [];
   /** Schon gebaute Figuren je Platz, damit eine neue Runde nicht stockt. */
   private readonly gebaut = new Map<string, FigurBild>();
@@ -120,12 +127,15 @@ export class Welt {
     s.gruppe.traverse((o) => o.layers.set(EBENE_WEICH));
     this.szene.add(s.gruppe);
     const kamine = [new Vector3(5.65, 3.6, -4.2), new Vector3(0, 2.6, -4.4), ...s.kamine];
-    this.szene.add(rauch(kamine.slice(0, this.stufe === 'niedrig' ? 9 : 16), 7));
+    const qualm = rauch(kamine.slice(0, this.stufe === 'niedrig' ? 9 : 16), 7);
+    this.szene.add(qualm);
     this.arena = baueArena(arena.scene, g.schatten);
     this.szene.add(this.arena.gruppe);
     this.teilchen = new Teilchensystem(g.teilchen);
     this.sturm = sturm({ niedrig: 200, mittel: 480, hoch: 900 }[this.stufe]);
-    this.szene.add(this.teilchen.netz, treibgut(g.treibgut), this.sturm);
+    const blaetter = treibgut(g.treibgut);
+    this.szene.add(this.teilchen.netz, blaetter, this.sturm);
+    this.dach = [s.gruppe, qualm, this.arena.gruppe, blaetter];
     this.vorlagen = { tilda, onno };
     this.nachgeladen = this.ladeNach(lader, 'adnaya', g.dreiecke);
     const sachen = new Map<string, BufferGeometry>();
@@ -185,8 +195,19 @@ export class Welt {
     this.passeAn();
   }
 
+  /** Wechselt den Schauplatz. */
+  private zeigeArena(ort: ArenaName): void {
+    if (ort === this.ort) return;
+    this.ort = ort;
+    if (ort === 'leuchtturm' && !this.turm) { this.turm = new LeuchtturmBild(GUETE[this.stufe].schatten); this.szene.add(this.turm.gruppe); }
+    if (this.turm) this.turm.gruppe.visible = ort === 'leuchtturm';
+    for (const o of this.dach) o.visible = ort === 'dachgarten';
+    this.schattenAlt = true;
+  }
+
   /** Neue Runde mit so vielen Figuren. */
-  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[]): void {
+  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten'): void {
+    this.zeigeArena(ort);
     this.besetze(wahl, farben);
     this.boe = gemeinsam.uNass.value = 0;
     this.gestartet = true;
@@ -277,8 +298,10 @@ export class Welt {
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.3);
         continue;
       }
+      if (e.art === 'flut') { if (e.was === 2 && !einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.16); continue; }
       const k = z.kaempfer[e.wer];
       if (!k) continue;
+      if (e.art === 'platsch') { const x = e.x / 1000, y = e.y / 1000; for (const s of [-1, 0, 1]) this.teilchen.staub(x + s * 0.5, y, 12, 1.5, s); this.teilchen.streifen(x, y + 0.3, 12, WEISS, 0.7, 0.4); continue; }
       const f = this.figuren[e.wer];
       if (!f) continue;
       f.ereignis(e, k);
@@ -379,6 +402,8 @@ export class Welt {
     this.himmel.schritt(t, einstellungen.ruhig);
     this.arena.schritt(t, this.zeit, neu.windLage, neu.windRichtung);
     druck.schritt(t);
+    flaechen.jetzt = stelle(ARENEN[this.ort], neu).plattformen;
+    if (this.ort === 'leuchtturm') this.turm!.schritt(t, neu, a, einstellungen.ruhig);
     this.figuren.forEach((f, i) => {
       // Jeder sieht den nächsten Gegner an
       let nah = 1e9;
@@ -445,6 +470,8 @@ export class Welt {
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     }
     if (x0 > x1) return;
+    // Am Leuchtturm muss man von unten immer sehen, wo die Scheibe gerade ist
+    if (this.ort === 'leuchtturm' && !sieger) y1 = Math.max(y1, 4.6);
     let abstand = Math.max((y1 - y0) / 2 + 2.7, ((x1 - x0) / 2 + 2.9) / k.aspect) / tan;
     const frei = sieger ? null : this.frei;
     if (frei) abstand = Math.max(abstand, (x1 - x0 + 1.5) / (2 * k.aspect * tan * (frei.bis - frei.von)));
@@ -506,6 +533,8 @@ export class Welt {
     this.ruck *= Math.exp(-dt * 11);
     const rx = Math.sin(s * 91) * this.ruck, ry = Math.cos(s * 77) * this.ruck;
     k.position.set(MathUtils.lerp(tx, nx, e) + rx, MathUtils.lerp(ty, ny, e) + ry, MathUtils.lerp(11.5 * schmal, this.abstand, e));
+    // Bei Flut bleibt die Kamera über dem Wasser
+    if (this.ort === 'leuchtturm') k.position.y = Math.max(k.position.y, this.turm!.pegel + 2.6);
     k.lookAt(MathUtils.lerp(-0.2, this.blick.x, e) + rx * 0.6, MathUtils.lerp(3.0, this.blick.y, e) + ry * 0.6, 0);
     k.updateProjectionMatrix();
   }

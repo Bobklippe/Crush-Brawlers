@@ -1,10 +1,10 @@
-// Misst die Bildrate im laufenden Spiel. Aufruf: node werkzeuge/tempo.mjs <adresse> <stufe> [breite hoehe dichte] [drossel]
+// Misst die Bildrate im laufenden Spiel. Aufruf: node werkzeuge/tempo.mjs <adresse> <stufe> [breite hoehe dichte] [drossel] [arena]
 import { starteBrowser } from './browser.mjs';
-const [adresse = 'http://localhost:5173/', stufe = 'mittel', b = '851', h = '393', d = '2.6', drossel = '1'] = process.argv.slice(2);
+const [adresse = 'http://localhost:5173/', stufe = 'mittel', b = '851', h = '393', d = '2.6', drossel = '1', arena = 'dachgarten'] = process.argv.slice(2);
 const br = await starteBrowser(false, true);
 const s = await (await br.newContext({ viewport: { width: +b, height: +h }, deviceScaleFactor: +d })).newPage();
 s.on('pageerror', (e) => console.log('FEHLER', e.message));
-await s.addInitScript((q) => localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ qualitaet: q })), stufe);
+await s.addInitScript((q) => localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify(q)), { qualitaet: stufe, arena });
 await s.goto(adresse);
 await s.waitForSelector('.titel.bereit', { timeout: 40000 });
 if (+drossel > 1) await (await s.context().newCDPSession(s)).send('Emulation.setCPUThrottlingRate', { rate: +drossel });

@@ -459,3 +459,7 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .boe.weht i { animation-duration: 0.45s; }
 @keyframes boe { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 .raum .wertet.nicht { color: inherit; opacity: 0.75; }
+
+.besetzung .orte { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--papier); font-size: 18px; text-shadow: 0 2px 8px rgb(20 8 40 / 0.9); }
+.besetzung .orte .ort { font-size: 18px; padding: 8px 14px; }
+.besetzung .orte .ort[aria-pressed='true'] { background: var(--gold); color: #2a1740; }

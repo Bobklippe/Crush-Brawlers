@@ -5,6 +5,7 @@
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import type { Arena, Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
+import { FLUT, rettung, SCHEIBE, stelle } from './leuchtturm';
 import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand } from './spiel';
 import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, SUPER, type FigurWerte } from './werte';
 
@@ -151,14 +152,80 @@ function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform,
   return lauf((g.antwort === Antwort.Unterlaufen ? zu : g.seite) * 100);
 }
 
+/** Leuchtturm: Auf welcher Fläche ist er gerade zu Hause? Bei Flut zählt nur die Scheibe, in der Luft die nächste Klippe. */
+function insel(arena: Arena, k: Kaempfer, z: Zustand): number {
+  if (k.boden >= 0) return k.boden;
+  const r = z.flutLage ? rettung(arena) : null;
+  if (r) return arena.plattformen.indexOf(r);
+  const weg = (p: Plattform) => Math.max(p.links - k.x, k.x - p.rechts, 0) + (k.y < p.oben - 2500 ? 4000 : 0);
+  let b = 0;
+  arena.plattformen.forEach((p, i) => { if ((!p.durchlaessig || (p.scheibe && !p.weg && k.y > p.oben - 1500)) && weg(p) < weg(arena.plattformen[b]!)) b = i; });
+  return b;
+}
+
+/** Leuchtturm: Weg über die Abgründe und bei Flut rechtzeitig hinauf auf die Scheibe. Ohne Ergebnis kämpft er ganz normal. */
+function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number, flink: boolean, laune: number): Eingabe | null {
+  if (k.lage === Lage.Angriff || k.lage === Lage.Hochziehen || k.lage === Lage.LuftAusweichen) return null;
+  const unter = arena.plattformen[k.boden], scheibe = rettung(arena), nach = (x: number) => (Math.abs(x - k.x) < 150 ? 0 : x > k.x ? 100 : -100);
+  /** Erst im Doppelsprung hinauf, dann mit dem Spezial nach oben. */
+  const steige = (x: number, oben: number): Eingabe => {
+    const r = nach(x);
+    if (k.y >= oben) return { x: r, y: 0, tasten: 0 };
+    if (k.vy < 60 && k.doppelsprungFrei > 0 && k.hilflos === 0) return { x: r, y: 0, tasten: frisch(Taste.Springen) };
+    if (k.vy < 0 && k.y < oben - 900 && k.doppelsprungFrei === 0 && k.hilflos === 0) return { x: Math.abs(r) ? r : 0, y: 100, tasten: frisch(Taste.Spezial) };
+    return { x: r, y: 0, tasten: k.vy > 0 ? Taste.Springen : 0 };
+  };
+  /** Zu dieser Stelle laufen und am Rand abspringen. */
+  const lauf = (x: number, rand: Plattform): Eingabe => {
+    const amRand = x > k.x ? k.x > rand.rechts - 500 : k.x < rand.links + 500;
+    return { x: nach(x), y: 0, tasten: amRand && (x > rand.rechts || x < rand.links) ? Taste.Springen : 0 };
+  };
+  if (unter?.scheibe) {
+    // Mit der Fahrtrichtung mitdenken: Rechts holt einen die Kante ein, links schiebt einen das Tor hinunter
+    if (k.x > unter.rechts - 800) return { x: -100, y: 0, tasten: 0 };
+    if (k.x < unter.links + 700 && unter.rechts > -3500) return { x: 100, y: 0, tasten: 0 };
+    return null;
+  }
+  // Wie früh er losrennt, hängt von der Stufe und etwas Zufall ab
+  const spaet = wurf(laune + (z.schritt >> 9), wer + 260, flink ? 60 : 200);
+  const flut = (z.flutLage === 1 && z.flutRest < FLUT.warnung - spaet) || (z.flutLage === 2 && z.flutRest > FLUT.dauer - FLUT.sinktAb - 60);
+  if (flut && scheibe) {
+    const rand = Math.min(600, (scheibe.rechts - scheibe.links) >> 1), x = Math.min(Math.max(k.x, scheibe.links + rand), scheibe.rechts - rand);
+    if (k.lage === Lage.Haengen) return { x: 0, y: 100, tasten: 0 };
+    if (!unter) return steige(x, SCHEIBE.oben + 100);
+    if (k.lage === Lage.Schild || k.lage === Lage.Senken) return KEINE_EINGABE;
+    return Math.abs(x - k.x) < 700 ? { x: nach(x), y: 0, tasten: Taste.Springen } : lauf(x, unter);
+  }
+  if (flut && unter && !unter.durchlaessig) return lauf(Math.min(4000, unter.rechts - 500), unter);
+  if (unter && !unter.durchlaessig) {
+    // Der andere steht auf einer anderen Klippe: hinüber
+    const da = arena.plattformen[ziel.boden];
+    if (da && da !== unter && !da.durchlaessig && z.flutLage === 0 && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen || k.lage === Lage.Absprung)) return lauf(ziel.x, unter);
+    return null;
+  }
+  if (unter) return { x: nach(ziel.x), y: 0, tasten: ziel.y > k.y + 1500 ? Taste.Springen : 0 };     // Aufzug
+  // Über dem Abgrund: weiter in Flugrichtung, solange es noch reicht
+  if (k.x < haupt.links || k.x > haupt.rechts) {
+    const drueben = Math.abs(ziel.x - k.x) > 500 && k.vx * (ziel.x - k.x) > 0 && k.y > haupt.oben - 300 && Math.abs(k.x) < 7000;
+    if (drueben) return { x: nach(ziel.x), y: 0, tasten: k.vy < 0 && k.doppelsprungFrei > 0 ? frisch(Taste.Springen) : k.vy > 0 ? Taste.Springen : 0 };
+  }
+  return null;
+}
+
 /** `laune` ist der Startwert der Runde, damit sich nicht jede gleich spielt. */
-export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
+export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
+  const e = ueberlege(z, wer, bau, laune, g, w), k = z.kaempfer[wer];
+  // Bei Flut nicht aus Versehen durch die Scheibe hinunter ins Wasser
+  return bau.dreht && z.flutLage && k && k.boden >= 0 && e.y < 0 && !(e.tasten & Taste.Schild) && k.lage !== Lage.Schild ? { ...e, y: k.seitUnten === 0 ? -40 : e.y } : e;
+}
+function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
   const k = z.kaempfer[wer];
   if (!k || z.phase !== 1) return KEINE_EINGABE;
   let ziel = null;
   for (const o of z.kaempfer) if (z.teams[z.kaempfer.indexOf(o)] !== z.teams[wer] && o.leben > 0 && (!ziel || Math.abs(o.x - k.x) < Math.abs(ziel.x - k.x))) ziel = o;
-  const haupt = arena.plattformen[0];
+  const arena = stelle(bau, z), hier = arena.dreht ? insel(arena, k, z) : 0, haupt = arena.plattformen[hier];
   if (!ziel || !haupt) return KEINE_EINGABE;
+  const mitte = (haupt.links + haupt.rechts) / 2 | 0;
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
   /** Schwere Figuren treffen härter, dafür schlägt der Computer mit ihnen seltener zu als mit leichten. */
   const eifer = (n: number) => (n * (w.eifer ?? 10000 / w.gewicht) / 100) | 0;
@@ -166,7 +233,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
   const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);
   const frisch = (t: number) => (k.letzteTasten & t ? 0 : t);
-  const zurMitte = k.x > 0 ? -1 : 1;
+  const zurMitte = k.x > mitte ? -1 : 1;
   const naht = ankunft(z, wer);
 
   // Festgehalten oder benommen: zappeln, aber nicht so schnell wie ein Uhrwerk
@@ -180,18 +247,22 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   }
 
   if (k.lage === Lage.Haengen) return k.zeit > 14 + (ruhig >> 2) ? { x: 0, y: 100, tasten: 0 } : KEINE_EINGABE;
+  if (arena.dreht && k.lage !== Lage.Getroffen) {
+    const weg = wegweiser(z, wer, arena, k, ziel, haupt, frisch, wurf((z.schritt >> 7) + laune, wer + 80, 100) < kann.rueckkehr, laune);
+    if (weg) return weg;
+  }
   // Im Flug zur Mitte lenken, oder weg von dem, der unten schon wartet
   if (k.lage === Lage.Getroffen) return ruhig >= kann.lenkt ? KEINE_EINGABE : { x: (g?.masche === Masche.VonUnten && Math.abs(k.x) < 6500 ? g.seite : zurMitte) * 100, y: 0, tasten: 0 };
 
   // Zurück zur Arena
   const draussen = k.x < haupt.links || k.x > haupt.rechts;
   if (k.boden < 0 && draussen) {
-    const springen = k.vy <= 0 && k.y < -400 && k.doppelsprungFrei > 0 && wurf((z.schritt >> 7) + laune, wer + 80, 100) < kann.rueckkehr;
+    const springen = k.vy <= 0 && k.y < haupt.oben - 400 && k.doppelsprungFrei > 0 && wurf((z.schritt >> 7) + laune, wer + 80, 100) < kann.rueckkehr;
     // Erst der Doppelsprung, dann zur Seite, zuletzt nach oben
     if (k.lage === Lage.Luft && k.doppelsprungFrei === 0 && k.hilflos === 0 && k.vy < 0 && wurf((z.schritt >> 6) + laune, wer + 90, 100) < kann.rueckkehr) {
-      const fehlt = Math.abs(k.x) - haupt.rechts;
-      if (k.seiteFrei > 0 && fehlt > 2600 && k.y > -1800) return { x: zurMitte * 100, y: 0, tasten: frisch(Taste.Spezial) };
-      if (k.y < -1300 || (fehlt > 1200 && k.y < 300)) return { x: zurMitte * 100, y: 100, tasten: frisch(Taste.Spezial) };
+      const fehlt = Math.abs(k.x - mitte) - (haupt.rechts - mitte), tief = k.y - haupt.oben;
+      if (k.seiteFrei > 0 && fehlt > 2600 && tief > -1800) return { x: zurMitte * 100, y: 0, tasten: frisch(Taste.Spezial) };
+      if (tief < -1300 || (fehlt > 1200 && tief < 300)) return { x: zurMitte * 100, y: 100, tasten: frisch(Taste.Spezial) };
     }
     return { x: zurMitte * 100, y: 0, tasten: springen ? frisch(Taste.Springen) : 0 };
   }
@@ -296,7 +367,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
   if (weit > abstand + 200) x = seite * Math.min(kann.lauf, weit > 2400 ? 100 : 62);
   else if (unangreifbar && weit < abstand - 600) x = -seite * 62;
   // Nicht hinter jemandem her in die Tiefe springen
-  if (k.boden === 0 && ((k.x > haupt.rechts - 1200 - rand && x > 0) || (k.x < haupt.links + 1200 + rand && x < 0))) x = 0;
+  if (k.boden === hier && ((k.x > haupt.rechts - 1200 - rand && x > 0) || (k.x < haupt.links + 1200 + rand && x < 0))) x = 0;
   if (k.boden < 0 && ((k.x > haupt.rechts - 1500 - rand && x >= 0) || (k.x < haupt.links + 1500 + rand && x <= 0))) x = zurMitte * 100;
 
   // Gegen den Sturm: am Boden zurück zur sicheren Seite, in der Luft sofort dagegenhalten und gar nicht erst abspringen
@@ -305,7 +376,7 @@ export function denke(z: Zustand, wer: number, arena: Arena, laune = 0, g?: Geda
 
   if (k.boden >= 0 && dy > 1700 && weit < 3200 && ruhig < 70) tasten = frisch(Taste.Springen) || Taste.Springen;
   else if (k.boden < 0 && dy > 900 && k.vy < 40 && k.doppelsprungFrei > 0) tasten = frisch(Taste.Springen);
-  else if (k.boden > 0 && dy < -1200 && k.seitUnten === 0) y = -100;
+  else if (k.boden > 0 && arena.plattformen[k.boden]?.durchlaessig && (!arena.dreht || (z.flutLage === 0 && Math.abs(k.x) < 4300)) && dy < -1200 && k.seitUnten === 0) y = -100;
   else if (k.boden >= 0 && weit > 1500 && weit < 3000 && flink < 5) tasten = frisch(Taste.Springen);
   return { x, y, tasten };
 }

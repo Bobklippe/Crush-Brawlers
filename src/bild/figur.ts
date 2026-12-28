@@ -2,7 +2,10 @@ import {
   AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3,
   type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
 } from 'three';
-import { DACHGARTEN } from '../regeln/arena';
+import { DACHGARTEN, type Plattform } from '../regeln/arena';
+
+/** Flächen der laufenden Arena, für die Schattenflecke unter den Füßen. Setzt `Welt` in jedem Bild. */
+export const flaechen: { jetzt: readonly Plattform[] } = { jetzt: DACHGARTEN.plattformen };
 import { Schlag } from '../regeln/angriffe';
 import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer } from '../regeln/spiel';
 import { SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, SUPER, type FigurWerte } from '../regeln/werte';
@@ -659,7 +662,7 @@ export class FigurBild {
 
     // Kontaktschatten auf der nächsten Fläche darunter
     let boden = -999;
-    for (const p of DACHGARTEN.plattformen) {
+    for (const p of flaechen.jetzt) {
       if (x * 1000 >= p.links && x * 1000 <= p.rechts && p.oben <= neu.y + 60) boden = Math.max(boden, p.oben / 1000);
     }
     this.bodenHoehe = boden;

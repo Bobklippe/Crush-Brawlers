@@ -1,4 +1,4 @@
-// PC und Handy spielen über den Einladungslink gegeneinander. Aufruf: node werkzeuge/online.mjs <adresse> [direkt|server|schlecht]
+// PC und Handy spielen über den Einladungslink gegeneinander. Aufruf: node werkzeuge/online.mjs <adresse> [direkt|server|schlecht] [zweite Figur] [arena]
 // Lokal vorher in `server/` starten: npx wrangler dev --port 8787
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/', weg = 'direkt'] = process.argv.slice(2);
@@ -34,6 +34,8 @@ pruefe('Der Raum steht in der Adresse', /^[A-Z0-9]{8}$/.test(raum ?? ''), raum);
 const b = await oeffne('Handy', link, zweite, HANDY), zahl = (n) => window.netz().lobby?.leute.length === n;
 pruefe('Beide sehen sich', await warte(a, zahl, 2) && await warte(b, zahl, 2));
 await a.click('.raum .kampflos'); await b.waitForSelector('.regeln');
+// Fünftes Wort im Aufruf: die Arena
+if (process.argv[5]) { await a.click(`[data-merk="karte ${process.argv[5]}"]`); pruefe('Beide sehen die gewählte Arena', await warte(b, (k) => window.netz().lobby?.karte === k, process.argv[5])); await a.screenshot({ path: 'pruefbilder/online_arena.png' }); }
 await b.tap('.raum .kampflos'); await a.waitForSelector('.raum .kampflos:not(:disabled)');
 await a.click('.raum .kampflos');
 pruefe('Kampf startet auf beiden', await warte(a, () => window.netz().laeuft) && await warte(b, () => window.netz().laeuft));

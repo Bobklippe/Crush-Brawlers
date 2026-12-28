@@ -1,3 +1,5 @@
+import { ARENA_WAHL } from './regeln/arena';
+import { ARENATEXT } from './lobby';
 import { aendere, einstellungen, STAERKEN, WAHL, type Wahl } from './einstellungen';
 import { SUPER } from './regeln/werte';
 import { SERVER } from './netz/adresse';
@@ -222,7 +224,8 @@ export class Oberflaeche {
   }
 
   /** Pfeile oben im Bild: Es kommt eine Böe, und dorthin weht sie. */
-  wind(lage: number, richtung: number): void {
+  wind(lage: number, richtung: number, was: 'boe' | 'flut' = 'boe'): void {
+    if (lage) beschrifte(this.boe.lastElementChild as HTMLElement, was);
     const s = lage ? `boe an ${lage === 1 ? 'warnt' : 'weht'} ${richtung > 0 ? 'rechts' : 'links'}` : this.boe.className.replace(' an', '');
     if (s !== this.boe.className) this.boe.className = s;
   }
@@ -261,7 +264,18 @@ export class Oberflaeche {
     los.addEventListener('click', () => this.beiStart(this.naechster));
     zurueck.addEventListener('click', () => this.zurueck());
     const unten = el('div', 'unten');
-    unten.append(los, zurueck);
+    const orte = el('div', 'orte');
+    orte.append(et('span', '', 'regelKarte'));
+    const wahl = ARENA_WAHL.map((a) => {
+      const k = et('button', 'ort', ARENATEXT[a]);
+      k.type = 'button';
+      k.addEventListener('click', () => { aendere({ arena: a }); male(); });
+      orte.append(k);
+      return k;
+    });
+    const male = () => wahl.forEach((k, i) => k.setAttribute('aria-pressed', String(einstellungen.arena === ARENA_WAHL[i])));
+    male();
+    unten.append(los, zurueck, orte);
     this.besetzung.append(unten);
   }
   private maleKarten(): void {

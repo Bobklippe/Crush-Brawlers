@@ -152,9 +152,9 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 75], onno: [0, 105], adnaya: [0, 60] }, probe: ['Leicht', 'Nachschlag'] },
       { name: 'komboHopser', druck: [['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [30, 75], onno: [75, 105], adnaya: [15, 45] }, probe: ['Hoch', 'LuftNeutral'] },
       { name: 'komboMondflug', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [15, 105], onno: [30, 45], adnaya: [0, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
-      { name: 'komboNeinDoch', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], gegen: { tilda: [60, 105], onno: null, adnaya: [30, 105] }, probe: ['Tief', 'Hoch'] },
-      { name: 'komboQuengeln', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [15, 105], onno: [90, 105], adnaya: [15, 60] }, probe: ['WurfTief', 'Hoch', 'LuftNeutral'] },
-      { name: 'komboKannNichtSchlafen', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [60, 105], onno: null, adnaya: [30, 75] }, probe: ['Tief', 'Hoch', 'LuftHoch'] },
+      { name: 'komboNeinDoch', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], gegen: { tilda: [60, 105], onno: null, adnaya: [0, 90] }, probe: ['Tief', 'Hoch'] },
+      { name: 'komboQuengeln', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [15, 105], onno: [90, 105], adnaya: [45, 75] }, probe: ['WurfTief', 'Hoch', 'LuftNeutral'] },
+      { name: 'komboKannNichtSchlafen', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [75, 105], onno: null, adnaya: [45, 90] }, probe: ['Tief', 'Hoch', 'LuftHoch'] },
     ],
   },
 };

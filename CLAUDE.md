@@ -66,6 +66,14 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - Mienen, Blick zum Gegner, Ausholen und Nachschwingen legt `src/bild/ausdruck.ts` über jede Bewegung. Jede neue Figur braucht dafür die
   Knochen `braue`, `lid`, `mund` und einen Eintrag `mund` in `src/bild/figur.ts`. Prüfen mit `node werkzeuge/bewegung.mjs`.
 
+## Arenen
+
+- Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno (ihr Opa) den Leuchtturm. Jede Arena hat eine eigene Gefahr, die sich ankündigt.
+- Neue Arena: erst eine grobe, spielbare Fassung zeigen und absegnen lassen, dann ausarbeiten. Fertig sieht sie mindestens so gut aus wie der Dachgarten
+  (Hintergrund, Himmel, Wetter, Tiere) und hat eigene Musik.
+- Bewegte Flächen, Drehscheibe und Flut rechnet `src/regeln/leuchtturm.ts` (`stelle` liefert die Arena für diesen Schritt), das Bild macht
+  `src/bild/leuchtturm.ts`. Auswahl in Kampfwahl und Lobby, `server/raum.js` muss den Namen kennen. Prüfen mit `node werkzeuge/leuchtturm.mjs`.
+
 ## Anleitung im Spiel
 
 - Jede Figur bekommt in `src/anleitung.ts` alle Angriffe und Kombos, auf Deutsch und Englisch.

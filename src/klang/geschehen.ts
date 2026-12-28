@@ -43,6 +43,12 @@ export class Geschehen {
         if (e.was) ton.spiele(e.was === 1 ? 'boewarnung' : 'boe', { ort: e.richtung * -0.35 });
         continue;
       }
+      if (e.art === 'flut') {
+        // Vorläufig: Die eigenen Klänge der Flut kommen mit der fertigen Arena
+        if (e.was) ton.spiele(e.was === 1 ? 'boewarnung' : 'boe', { ort: e.richtung * -0.35, hoehe: 0.7 });
+        continue;
+      }
+      if (e.art === 'platsch') { ton.spiele('hart', { ort: e.x / 19000, hoehe: 0.6, laut: 1.3 }); continue; }
       if (e.art === 'blitz') {
         ton.spiele(e.was === 1 ? 'blitzwarnung' : 'blitz', { ort: e.x / 19000, hoehe: streue() });
         if (e.was === 2) ton.ducke(0.4, 0.5);
