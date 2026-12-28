@@ -111,6 +111,8 @@ export class FigurBild {
   private readonly material: ShaderMaterial;
   private readonly fleck: Mesh;
   private gier = 1.12;
+  /** Auf dem Titelbild bestimmt der Finger, wohin sie schaut. */
+  fest: number | null = null;
   private staucht = 1;
   private stauchV = 0;
   private salto = 9;
@@ -391,7 +393,8 @@ export class FigurBild {
     // Drehen geht immer über vorn, damit man ihr Gesicht sieht
     // An der Kante dreht sie sich fast ganz zur Wand
     const amRand = neu.lage === Lage.Haengen || neu.lage === Lage.Hochziehen;
-    this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? 1.34 : neu.lage === Lage.Sieg ? 0.5 : 1.12) * (amRand ? 1 : this.aussehen.weg ?? 1) - this.gier) * (1 - Math.exp(-dt * 20));
+    if (this.fest !== null) this.gier = this.fest;
+    else this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? 1.34 : neu.lage === Lage.Sieg ? 0.5 : 1.12) * (amRand ? 1 : this.aussehen.weg ?? 1) - this.gier) * (1 - Math.exp(-dt * 20));
     this.dreh.rotation.y = this.gier;
     // Über dem Kopf der Werferin liegt man quer
     const quert = neu.lage === Lage.Gehalten && neu.boden < 0;

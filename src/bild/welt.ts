@@ -5,7 +5,8 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { einstellungen, type Stufe } from '../einstellungen';
 import { boe, Phase, verbuendet, type Ereignis, type Zustand, reitet } from '../regeln/spiel';
 import { Schlag, Wurfding } from '../regeln/angriffe';
-import { FARBTON, LEUCHTFARBEN } from '../farben';
+import { FIGUREN } from '../regeln/werte';
+import { FARBTON, LEUCHTFARBEN, verteileKleider } from '../farben';
 import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
 import { rauch, sturm, Teilchensystem, treibgut } from './effekte';
@@ -30,6 +31,9 @@ const STUFEN: Stufe[] = ['niedrig', 'mittel', 'hoch'];
 const PERFEKT = new Color(4.6, 3.4, 1.5);
 const WEISS = new Color(5, 4.6, 3.8);
 
+/** So steht die Figur auf dem Titelbild, bis jemand sie dreht. */
+const HELD_VORN = -0.42;
+
 export class Welt {
   stufe: Stufe;
   readonly kamera = new PerspectiveCamera(30, 16 / 9, 0.5, 400);
@@ -48,7 +52,7 @@ export class Welt {
   /** Schon gebaute Figuren je Platz, damit eine neue Runde nicht stockt. */
   private readonly gebaut = new Map<string, FigurBild>();
   private vorlagen: Partial<Record<FigurName, GLTF>> = {};
-  private gewaehlt: { wahl: readonly FigurName[]; farben: readonly number[] } = { wahl: [], farben: [] };
+  private gewaehlt: { wahl: readonly FigurName[]; farben: readonly number[]; wunsch: readonly number[] } = { wahl: [], farben: [], wunsch: [] };
   /** Fertig, wenn alle Figuren da sind. */
   nachgeladen: Promise<void> = Promise.resolve();
   private spezial!: Spezialbild;
@@ -75,6 +79,9 @@ export class Welt {
   private readonly einschlagOrt = new Vector3();
   /** Nahaufnahme beim entscheidenden Treffer: Restzeit und Ort. */
   private nahZeit = 0;
+  /** Drehung der Figur auf dem Titelbild und ihr Schwung nach dem Loslassen. */
+  private heldDreh = HELD_VORN;
+  private heldSchwung = 0;
   /** Wie fest die Kamera die eigene Figur schon hält, 0 bis 1. */
   private halt = 0;
   /** Wessen Bildschirm das ist. -1: zwei Leute an einem Gerät, dann zählen alle gleich viel. */
@@ -147,8 +154,9 @@ export class Welt {
     this.spezial = new Spezialbild(sachen, g.schatten, this.teilchen);
     this.gewalten = new Gewalten(this.teilchen);
     this.szene.add(this.spezial.gruppe, this.gewalten.gruppe);
-    this.besetze(['tilda', 'onno']);
-    this.figuren[1]!.gruppe.visible = false;
+    // Steht die Lieblingsfigur auf dem Titelbild, muss sie vorher da sein
+    if (!this.vorlagen[einstellungen.figuren[0]]) await this.nachgeladen;
+    this.besetze([einstellungen.figuren[0]], [0], [einstellungen.kleid[einstellungen.figuren[0]]]);
     for (const m of [this.himmel.netz, this.teilchen.netz]) m.layers.set(EBENE_WEICH);
     this.szene.traverse((o) => { if (o.renderOrder >= 60) o.layers.set(EBENE_WEICH); });
     this.passeAn();
@@ -156,18 +164,19 @@ export class Welt {
   }
 
   /** Stellt die gewählten Figuren auf. Spielen mehrere dieselbe, trägt jede andere Farben. */
-  private besetze(wahl: readonly FigurName[], farben: readonly number[] = wahl.map((_, i) => i)): void {
+  private besetze(wahl: readonly FigurName[], farben: readonly number[] = wahl.map((_, i) => i), wunsch: readonly number[] = []): void {
     // Nicht mehr gebrauchte Figuren wegräumen, sonst wächst der Speicher mit jeder neuen Aufstellung
     if (this.gebaut.size > 14) for (const [s, f] of this.gebaut) { this.szene.remove(f.gruppe); f.raeumeAuf(); this.gebaut.delete(s); }
-    this.gewaehlt = { wahl, farben };
+    this.gewaehlt = { wahl, farben, wunsch };
+    const kleider = verteileKleider(wahl, wunsch);
     this.figuren = wahl.map((soll, i) => {
       const name = this.vorlagen[soll] ? soll : 'tilda';
-      const art = wahl.slice(0, i).filter((n) => n === soll).length, farbe = farben[i]!, s = `${name} ${art} ${farbe} ${art > 1 ? i : ''}`;
+      const art = kleider[i]!, farbe = farben[i]!, s = `${name} ${art} ${farbe}${name === soll ? '' : ` ${i}`}`;
       let f = this.gebaut.get(s);
       if (!f) {
         const v = this.vorlagen[name]!, figur = clone(v.scene);
         f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!));
-        if (art) faerbeUm(figur, name, art, FARBTON[i]);
+        if (art) faerbeUm(figur, name, art, FARBTON[art]);
         this.gebaut.set(s, f);
         this.szene.add(f.gruppe);
       }
@@ -210,9 +219,9 @@ export class Welt {
   }
 
   /** Neue Runde mit so vielen Figuren. */
-  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten'): void {
+  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten', kleider?: readonly number[]): void {
     this.zeigeArena(ort);
-    this.besetze(wahl, farben);
+    this.besetze(wahl, farben, kleider);
     this.boe = gemeinsam.uNass.value = 0;
     this.gestartet = true;
     this.aktiv = anzahl;
@@ -229,7 +238,7 @@ export class Welt {
         this.vorlagen[name] = g;
         if (this.gewaehlt.wahl.includes(name)) {
           const sichtbar = this.figuren.map((f) => f.gruppe.visible);
-          this.besetze(this.gewaehlt.wahl, this.gewaehlt.farben);
+          this.besetze(this.gewaehlt.wahl, this.gewaehlt.farben, this.gewaehlt.wunsch);
           this.figuren.forEach((f, i) => { f.gruppe.visible = sichtbar[i] ?? false; });
         }
         return;
@@ -237,8 +246,27 @@ export class Welt {
     }
   }
 
+  /** Neue Figur oder neues Design für das Titelbild. */
+  zeigeHeld(): void {
+    if (this.gestartet) return;
+    const f = einstellungen.figuren[0], x = this.figuren[0]!.gruppe.position.x;
+    this.besetze([f], [0], [einstellungen.kleid[f]]);
+    const hoch = FIGUREN[f].hoehe / 1000;
+    this.teilchen.ring(new Vector3(x, hoch * 0.5, 0.3), new Color(4.2, 2.5, 0.8), 2.2 * hoch, 0.4);
+    this.teilchen.staub(x, 0, 14, 1.1);
+    this.heldSchwung = 7;
+    this.schattenAlt = true;
+  }
+  /** Die Figur auf dem Titelbild mit dem Finger drehen, `weg` in Anteilen der Bildbreite. */
+  dreheHeld(weg: number, dt: number): void {
+    this.heldDreh += weg * 9;
+    // Solange der Finger zieht, dreht nur er. Der Schwung zählt erst, wenn er loslässt
+    this.heldSchwung = dt > 0 ? MathUtils.clamp((weg * 9) / dt, -14, 14) * 0.35 : 0;
+  }
+
   zumTitel(): void {
-    this.starte(1);
+    const f = einstellungen.figuren[0];
+    this.starte(1, [f], [0], 'dachgarten', [einstellungen.kleid[f]]);
     this.gestartet = false;
     this.einflug = 0;
   }
@@ -408,7 +436,10 @@ export class Welt {
     druck.schritt(t);
     flaechen.jetzt = stelle(ARENEN[this.ort], neu).plattformen;
     if (this.ort === 'leuchtturm') this.turm!.schritt(t, neu, a, einstellungen.ruhig);
+    this.heldDreh += this.heldSchwung * echt;
+    this.heldSchwung *= Math.exp(-echt * 2.6);
     this.figuren.forEach((f, i) => {
+      f.fest = this.gestartet || i ? null : this.heldDreh;
       // Jeder sieht den nächsten Gegner an
       let nah = 1e9;
       f.schau = null;
@@ -562,15 +593,17 @@ export class Welt {
     if (this.gestartet) this.einflug = Math.min(1, this.einflug + dt / 1.9);
     const e = 1 - (1 - this.einflug) ** 3;
     const s = this.zeit;
-    // Titelbild: langsam schwebend, näher und tiefer, mit viel Himmel
-    const tx = -3.6 + Math.sin(s * 0.16) * 1.5, ty = 1.1 + Math.sin(s * 0.21) * 0.25;
+    // Titelbild: Die eigene Figur steht groß rechts neben dem Menü
+    const held = this.figuren[0]!, hoch = FIGUREN[held.name].hoehe / 1000 * 1.12, halb = hoch / 1.14;
+    const vorn = Math.max(halb / Math.tan(MathUtils.degToRad(k.fov / 2)), 3.4), sicht = vorn * Math.tan(MathUtils.degToRad(k.fov / 2));
+    const tx = held.gruppe.position.x - (k.aspect > 1.2 ? 0.5 : 0) * sicht * k.aspect + Math.sin(s * 0.16) * 0.05, ty = held.gruppe.position.y + sicht * 0.56 + Math.sin(s * 0.21) * 0.03;
     const nx = this.blick.x + Math.sin(s * 0.31) * 0.12, ny = this.blick.y + 0.75 + Math.sin(s * 0.43) * 0.06;
     this.ruck *= Math.exp(-dt * 11);
     const rx = Math.sin(s * 91) * this.ruck, ry = Math.cos(s * 77) * this.ruck;
-    k.position.set(MathUtils.lerp(tx, nx, e) + rx, MathUtils.lerp(ty, ny, e) + ry, MathUtils.lerp(11.5 * schmal, this.abstand, e));
+    k.position.set(MathUtils.lerp(tx, nx, e) + rx, MathUtils.lerp(ty, ny, e) + ry, MathUtils.lerp(vorn, this.abstand, e));
     // Bei Flut bleibt die Kamera über dem Wasser
     if (this.ort === 'leuchtturm') k.position.y = Math.max(k.position.y, this.turm!.pegel + 2.6);
-    k.lookAt(MathUtils.lerp(-0.2, this.blick.x, e) + rx * 0.6, MathUtils.lerp(3.0, this.blick.y, e) + ry * 0.6, 0);
+    k.lookAt(MathUtils.lerp(tx, this.blick.x, e) + rx * 0.6, MathUtils.lerp(ty + 0.12, this.blick.y, e) + ry * 0.6, 0);
     k.updateProjectionMatrix();
   }
 

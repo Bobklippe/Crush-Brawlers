@@ -30,9 +30,11 @@ export function faerbeUm(figur: Object3D, name: FigurName, art = 1, ton = 0): vo
         continue;
       }
       if (name === 'onno') {
+        // Drittes Design: Gelb trägt er schon von Haus aus, deshalb hier anthrazit mit sonnengelbem Pullover
+        const dunkel = art === 2;
         const amMann = !/^(hammer|horn|mund|lid|braue)/.test(knochen);
-        if (amMann && h.h > 0.078 && h.h < 0.14 && h.s > 0.6) c.setHSL(art > 1 ? ton : 0.545, art > 1 ? 0.72 : 0.62, h.l * 0.72, SRGBColorSpace);
-        else if (amMann && h.h > 0.57 && h.h < 0.64 && h.s > 0.4) c.setHSL(art > 1 ? ton + 0.45 : 0.005, art > 1 ? 0.4 : 0.62, h.l * 1.15, SRGBColorSpace);
+        if (amMann && h.h > 0.078 && h.h < 0.14 && h.s > 0.6) c.setHSL(dunkel ? 0.64 : art > 1 ? ton : 0.545, dunkel ? 0.2 : art > 1 ? 0.72 : 0.62, h.l * (dunkel ? 0.42 : 0.72), SRGBColorSpace);
+        else if (amMann && h.h > 0.57 && h.h < 0.64 && h.s > 0.4) c.setHSL(dunkel ? 0.125 : art > 1 ? ton + 0.45 : 0.005, dunkel ? 0.75 : art > 1 ? 0.4 : 0.62, h.l * (dunkel ? 1.5 : 1.15), SRGBColorSpace);
         neu[i * n] = c.r; neu[i * n + 1] = c.g; neu[i * n + 2] = c.b;
         if (n > 3) neu[i * n + 3] = 1;
         continue;

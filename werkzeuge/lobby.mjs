@@ -51,6 +51,7 @@ for (const [w, h] of [[568, 300], [667, 320], [740, 340], [851, 354]]) {
   pruefe(`Bereit-Knopf ganz im Bild ${w}x${h}`, k[0] >= 0 && k[1] <= k[2] && k[3], k.join(' ')); await bild(b, `knopf_${w}`);
 }
 await b.setViewportSize({ width: 740, height: 340 });
+await b.tap('.designWeiter'); pruefe('Neues Design sehen alle', await warte(a, () => window.netz().lobby.leute.some((m) => m.kleid === 1) && !document.querySelector('.uebersetzer')));
 pruefe('Zählt für die Rangliste', (await stand(a)).wertet); pruefe('Start wartet auf Bereit', await a.isDisabled('.raum .kampflos'));
 await b.tap('.raum .kampflos'); await a.waitForSelector('.raum .kampflos:not(:disabled)'); await a.waitForTimeout(300); await bild(a, 'kampf_pc'); await bild(b, 'kampf_handy');
 await a.click('.raum .kampflos'); pruefe('Kampf läuft', await warte(b, () => window.netz().laeuft && window.netz().schritt > 5)); await a.waitForTimeout(2500); await bild(a, 'duell');

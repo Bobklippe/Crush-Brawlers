@@ -3,19 +3,15 @@ import { ARENATEXT } from './lobby';
 import { aendere, einstellungen, STAERKEN, WAHL, type Wahl } from './einstellungen';
 import { SUPER } from './regeln/werte';
 import { SERVER } from './netz/adresse';
-import bildTilda from './bild/bildnis-tilda.webp';
-import bildTilda2 from './bild/bildnis-tilda2.webp';
-import bildOnno from './bild/bildnis-onno.webp';
-import bildOnno2 from './bild/bildnis-onno2.webp';
-import bildAdnaya from './bild/bildnis-adnaya.webp';
-import bildAdnaya2 from './bild/bildnis-adnaya2.webp';
 import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
 import { ClanFenster } from './clan';
 import { einsetzen, schreibeName, type Kuerzel } from './namen';
 import { ton } from './klang/ton';
 import { freunde } from './netz/freunde';
 import { Rangliste } from './rangliste';
-import { SPIELERFARBEN } from './farben';
+import { bildnis } from './bildnisse';
+import { SPIELERFARBEN, verteileKleider } from './farben';
+import { Sammlung } from './sammlung';
 import { SCHAEDEN, TEMPI, VERHALTEN, type Uebung } from './regeln/uebung';
 import { beschrifte, fremdUebersetzt, text, uebersetze, type TextSchluessel } from './texte';
 
@@ -31,8 +27,6 @@ function et<K extends keyof HTMLElementTagNameMap>(art: K, klasse: string, ...s:
   return beschrifte(el(art, klasse) as HTMLElement, ...s) as HTMLElementTagNameMap[K];
 }
 
-const BILDNIS = { tilda: [bildTilda, bildTilda2], onno: [bildOnno, bildOnno2], adnaya: [bildAdnaya, bildAdnaya2] } as const;
-
 export type Modus = 'computer' | 'zwei' | 'ueben' | 'online';
 
 /** Werte für die Anzeige unten im Bild. */
@@ -43,7 +37,7 @@ interface Tafel { el: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: 
 const HERZ = '<svg viewBox="0 0 32 32"><path d="M4 18L16 6l12 12h-4v8H8v-8z"/></svg>';
 
 export class Oberflaeche {
-  private readonly wahl = el('div', 'auswahl');
+  private readonly wahl = el('div', 'auswahl hauptwahl');
   /** Leicht, Mittel, Schwer: kommt nach „Gegen den Computer“. */
   private readonly staerke = el('div', 'auswahl staerke');
   /** Wer kämpft mit wem? Letzter Schritt vor jeder Runde. */
@@ -57,7 +51,11 @@ export class Oberflaeche {
   private readonly boe = el('div', 'boe');
   private rang: Rangliste | null = null;
   private clan: ClanFenster | null = null;
-  private schritt: 'modus' | 'staerke' | 'figuren' | 'raum' = 'modus';
+  private schritt: 'modus' | 'staerke' | 'figuren' | 'raum' | 'sammlung' = 'modus';
+  /** Die eigene Figur auf dem Titelbild: ziehen dreht sie, der Knopf führt zur Sammlung. */
+  private readonly held = el('div', 'held');
+  private readonly heldName = el('b');
+  private readonly sammlung = new Sammlung(() => this.zeige('modus'));
   private naechster: Modus = 'ueben';
   private readonly kampf = el('div', 'kampf');
   private readonly reihe = el('div', 'tafeln');
@@ -89,7 +87,7 @@ export class Oberflaeche {
   offen = false;
 
   constructor(private readonly wurzel: HTMLElement, raum: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void,
-    private readonly online: { oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void; clanNeu(): void }) {
+    private readonly online: { drehe(weg: number, dt: number): void; oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void; clanNeu(): void }) {
     this.raum = raum;
     const [a = '', b = ''] = text('titel').split(' ');
     const logo = el('h1');
@@ -131,9 +129,10 @@ export class Oberflaeche {
     zurueck.addEventListener('click', () => this.zeige('modus'));
     this.staerke.append(zurueck);
     this.baueBesetzung();
+    this.baueHeld();
     this.staerke.setAttribute('role', 'group');
     this.staerke.dataset.label = 'gegner';
-    this.titel.append(logo, et('p', 'unter', 'untertitel'), et('p', 'unter frage', 'gegner'), this.start, lade, this.wahl, this.staerke, et('p', 'unter figurfrage', 'figurfrage'), this.besetzung, et('p', 'unter raumfrage', 'onlineTitel'), this.raum);
+    this.titel.append(logo, et('p', 'unter', 'untertitel'), et('p', 'unter frage', 'gegner'), this.start, lade, this.wahl, this.staerke, et('p', 'unter figurfrage', 'figurfrage'), this.besetzung, et('p', 'unter raumfrage', 'onlineTitel'), this.raum, this.sammlung.el, this.held);
     this.kampf.append(this.reihe);
     this.tafeln = SPIELERFARBEN.map((farbe, i) => {
       const t = el('div', `tafel t${i + 1}`);
@@ -195,19 +194,23 @@ export class Oberflaeche {
   private knoepfe(): HTMLButtonElement[] {
     const w = this.wurzel.classList;
     if (!w.contains('bereit')) return [];
-    const wo = !w.contains('spielt') ? ({ modus: this.wahl, staerke: this.staerke, figuren: this.besetzung, raum: this.raum })[this.schritt] : w.contains('geschafft') ? this.ende : null;
-    return wo ? [...wo.querySelectorAll('button')].filter((b) => b.offsetParent !== null) : [];
+    const wo = !w.contains('spielt') ? ({ modus: this.wahl, staerke: this.staerke, figuren: this.besetzung, raum: this.raum, sammlung: this.sammlung.el })[this.schritt] : w.contains('geschafft') ? this.ende : null;
+    return wo ? [...wo.querySelectorAll('button'), ...(wo === this.wahl ? this.held.querySelectorAll('button') : [])].filter((b) => b.offsetParent !== null) : [];
   }
   get waehlt(): boolean { return this.knoepfe().length > 0; }
   private waehleErsten(): void { this.knoepfe()[0]?.focus({ preventScroll: true }); }
 
   /** Vor dem Kampf gegen den Computer: Wie stark soll er sein? */
-  private zeige(s: 'modus' | 'staerke' | 'figuren' | 'raum'): void {
+  private zeige(s: 'modus' | 'staerke' | 'figuren' | 'raum' | 'sammlung'): void {
     this.schritt = s;
     this.titel.classList.toggle('waehlt', s === 'staerke');
     this.titel.classList.toggle('besetzt', s === 'figuren');
     this.titel.classList.toggle('imRaum', s === 'raum');
+    this.titel.classList.toggle('sammelt', s === 'sammlung');
+    beschrifte(this.heldName, ANLEITUNGEN[einstellungen.figuren[0]].kurz);
+    if (s === 'sammlung') this.sammlung.male();
     if (s === 'staerke') this.staerke.querySelector<HTMLElement>(`.${einstellungen.gegner}`)?.focus({ preventScroll: true });
+    else if (s === 'sammlung') this.sammlung.el.querySelector<HTMLElement>('.karte[aria-pressed=true]')?.focus({ preventScroll: true });
     else if (s === 'figuren') this.besetzung.querySelector<HTMLElement>('.kampflos')?.focus({ preventScroll: true });
     else this.waehleErsten();
   }
@@ -238,6 +241,33 @@ export class Oberflaeche {
     beschrifte(this.gegenName, m === 'zwei' ? 'spieler2' : m === 'ueben' ? 'uebungsfigur' : 'computer');
     this.maleKarten();
     this.zeige('figuren');
+  }
+
+  private baueHeld(): void {
+    const k = el('button', 'sammlungsknopf');
+    k.type = 'button';
+    beschrifte(this.heldName, ANLEITUNGEN[einstellungen.figuren[0]].kurz);
+    k.append(this.heldName, et('span', '', 'sammlung'));
+    k.addEventListener('click', () => this.zeige('sammlung'));
+    this.held.append(k);
+    let finger = -1, x = 0, wann = 0;
+    this.held.addEventListener('pointerdown', (e) => {
+      if (k.contains(e.target as Node)) return;
+      finger = e.pointerId; x = e.clientX; wann = e.timeStamp;
+      this.held.setPointerCapture(finger);
+      this.online.drehe(0, 0);
+    });
+    this.held.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== finger) return;
+      this.online.drehe((e.clientX - x) / innerWidth, Math.max(e.timeStamp - wann, 4) / 1000);
+      x = e.clientX; wann = e.timeStamp;
+    });
+    for (const a of ['pointerup', 'pointercancel'] as const) this.held.addEventListener(a, (e) => {
+      if (e.pointerId !== finger) return;
+      finger = -1;
+      // Wer vor dem Loslassen kurz stillhält, will keinen Schwung
+      if (e.timeStamp - wann > 90) this.online.drehe(0, 0);
+    });
   }
 
   private baueBesetzung(): void {
@@ -282,11 +312,9 @@ export class Oberflaeche {
     this.karten.forEach((s, i) => s.forEach((k, n) => {
       const f = WAHL[n]!;
       k.setAttribute('aria-pressed', String(einstellungen.figuren[i] === f));
-      k.querySelector('i')!.style.backgroundImage = `url(${this.bildnis(i, f)})`;
+      k.querySelector('i')!.style.backgroundImage = bildnis(f, i ? verteileKleider([einstellungen.figuren[0], f], [einstellungen.kleid[einstellungen.figuren[0]]])[1] : einstellungen.kleid[f]);
     }));
   }
-  /** Spielen beide dieselbe Figur, hat die zweite andere Farben. */
-  private bildnis(i: number, f = einstellungen.figuren[i]!, erste = einstellungen.figuren[0]): string { return BILDNIS[f][i === 1 && erste === f ? 1 : 0]; }
 
   wandere(r: number): void {
     const k = this.knoepfe();
@@ -300,7 +328,8 @@ export class Oberflaeche {
   }
 
   /** `namen` sind online die Namen aller Kämpfer, `teams` ihre Farben. */
-  spielt(modus: Modus, figuren: readonly Wahl[] = einstellungen.figuren, ich = 0, online: { namen: readonly string[]; clans: readonly (Kuerzel | null)[]; farben: readonly number[]; leben: number } | null = null): void {
+  spielt(modus: Modus, figuren: readonly Wahl[] = einstellungen.figuren, ich = 0, online: { namen: readonly string[]; clans: readonly (Kuerzel | null)[]; farben: readonly number[]; leben: number; kleider: readonly number[] } | null = null): void {
+    const kleider = verteileKleider(figuren, online?.kleider ?? [einstellungen.kleid[figuren[0]!]]);
     this.modus = modus;
     this.zahl = figuren.length;
     this.paar = figuren;
@@ -332,7 +361,7 @@ export class Oberflaeche {
       }
       t.leben.innerHTML = HERZ.repeat(online?.leben ?? 3);
       t.prozent = t.stand = -1;
-      t.el.querySelector<HTMLElement>('.bildnis')!.style.backgroundImage = `url(${BILDNIS[f][figuren.slice(0, i).includes(f) ? 1 : 0]})`;
+      t.el.querySelector<HTMLElement>('.bildnis')!.style.backgroundImage = bildnis(f, kleider[i]);
     });
     this.rufe('');
   }

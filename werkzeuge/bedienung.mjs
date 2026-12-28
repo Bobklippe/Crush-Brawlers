@@ -104,8 +104,8 @@ async function pad() {
   const k = (i, an) => s.evaluate(([n, w]) => { window.pad.buttons[n] = { pressed: w, value: +w }; }, [i, an]);
   /** So lange halten, dass das Spiel den Knopf in mehreren Bildern sieht, auch wenn es gerade noch lädt. */
   const bilder = () => s.evaluate(() => new Promise((r) => { let n = 0; const g = () => (++n > 5 ? r() : requestAnimationFrame(g)); g(); }));
-  // Dreimal nach links: über „Clan“ und „Rangliste“ zu „Frei üben“
-  for (let i = 0; i < 3; i++) { await s.evaluate(() => { window.pad.axes[0] = -1; }); await bilder(); await s.waitForTimeout(80); await s.evaluate(() => { window.pad.axes[0] = 0; }); await bilder(); await s.waitForTimeout(80); }
+  // Viermal nach links: über „Figur wechseln“, „Clan“ und „Rangliste“ zu „Frei üben“
+  for (let i = 0; i < 4; i++) { await s.evaluate(() => { window.pad.axes[0] = -1; }); await bilder(); await s.waitForTimeout(80); await s.evaluate(() => { window.pad.axes[0] = 0; }); await bilder(); await s.waitForTimeout(80); }
   for (let i = 0; i < 2; i++) { await k(0, true); await bilder(); await s.waitForTimeout(100); await k(0, false); await bilder(); await s.waitForTimeout(100); }
   pruefe('Controller startet das Spiel', await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt')));
   const a = await f(s); await s.evaluate(() => { window.pad.axes[0] = -0.95; });

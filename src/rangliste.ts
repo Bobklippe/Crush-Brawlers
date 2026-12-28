@@ -4,11 +4,8 @@ import { Ablehnung, konto, type Grund, type Zeile } from './netz/konto';
 import { einsetzen, schreibeName } from './namen';
 import { FASSUNG } from './netz/spielraum';
 import { beschrifte, text, type TextSchluessel } from './texte';
-import bildTilda from './bild/bildnis-tilda.webp';
-import bildOnno from './bild/bildnis-onno.webp';
-import bildAdnaya from './bild/bildnis-adnaya.webp';
+import { bildnis } from './bildnisse';
 
-const BILD = { tilda: bildTilda, onno: bildOnno, adnaya: bildAdnaya };
 export const GRUND: Record<Grund, TextSchluessel> = {
   zufrueh: 'fehlerZufrueh', kuerzel: 'fehlerKuerzel', clanVergeben: 'fehlerClanVergeben', kuerzelVergeben: 'fehlerKuerzelVergeben', schonClan: 'fehlerSchonClan', schonDrin: 'fehlerSchonDrin', clanVoll: 'fehlerClanVoll', unbekannt: 'freundUnbekannt',
   eingabe: 'fehlerEingabe', name: 'fehlerName', gesperrt: 'fehlerGesperrt', mail: 'fehlerMail', passwort: 'fehlerPasswort', vergeben: 'fehlerVergeben', konto: 'fehlerKonto', falsch: 'fehlerFalsch', zuoft: 'fehlerZuoft', abgemeldet: 'fehlerAbgemeldet', netz: 'fehlerNetz' };
@@ -80,7 +77,7 @@ export class Rangliste {
     this.tafel.replaceChildren(...zeilen.map((z, i) => {
       const li = el('li', `p${i + 1}${z.name === konto.profil?.name ? ' ich' : ''}`), bild = el('i'), name = el('span', 'name'), zahl = el('b'), bilanz = el('small'), platz = el('em');
       platz.textContent = String(i + 1);
-      bild.style.backgroundImage = `url(${BILD[z.figur]})`;
+      bild.style.backgroundImage = bildnis(z.figur);
       schreibeName(name, z.name, z.clan);
       zahl.textContent = String(z.punkte);
       bilanz.textContent = `${z.siege}–${z.niederlagen}`;
@@ -106,7 +103,7 @@ export class Rangliste {
       if (p.platz) platz.textContent = `${text('platz')} ${p.platz}`; else beschrifte(platz, 'nochKeinPlatz');
       for (const f of WAHL) {
         const w = p.werte[f], d = el('div'), i = el('i'), b = el('b'), s = el('small');
-        i.style.backgroundImage = `url(${BILD[f]})`;
+        i.style.backgroundImage = bildnis(f);
         b.textContent = String(w.punkte);
         s.textContent = `${w.siege}–${w.niederlagen}`;
         d.append(i, b, s);

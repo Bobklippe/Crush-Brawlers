@@ -1,4 +1,5 @@
 import { ARENA_WAHL, type ArenaName } from './regeln/arena';
+import { KLEIDER } from './farben';
 import { LERNEN, type Staerke } from './regeln/lernen';
 
 export const STAERKEN = Object.keys(LERNEN) as Staerke[];
@@ -24,6 +25,8 @@ export interface Einstellungen {
   gegner: Staerke;
   /** Zuletzt gewählte Figuren: deine und die des Gegners. */
   figuren: [Wahl, Wahl];
+  /** Design, das jede Figur trägt, siehe `farben.ts`. */
+  kleid: Record<Wahl, number>;
   /** Zuletzt gewählte Arena. Online entscheidet der Anführer. */
   arena: ArenaName;
   /** Kombos klappen bei jedem Schaden des Gegners. */
@@ -35,7 +38,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0 }, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -53,6 +56,8 @@ function lade(): Einstellungen {
       if (r.fassung === 2 && (r.sprache === 'de' || r.sprache === 'en')) e.sprache = r.sprache;
       e.gegner = STAERKEN.find((s) => s === r.gegner) ?? e.gegner;
       if (Array.isArray(r.figuren) && r.figuren.length === 2 && r.figuren.every((f) => WAHL.includes(f as Wahl))) e.figuren = [...r.figuren] as [Wahl, Wahl];
+      const kleid = r.kleid as Partial<Record<Wahl, unknown>> | undefined;
+      e.kleid = Object.fromEntries(WAHL.map((f) => { const n = Number(kleid?.[f]); return [f, Number.isInteger(n) && n > 0 && n < KLEIDER ? n : 0]; })) as Record<Wahl, number>;
       e.arena = ARENA_WAHL.find((a) => a === r.arena) ?? e.arena;
       if (typeof r.balken === 'number') e.balken = Math.min(1, Math.max(0, r.balken));
       if (typeof r.musikLaut === 'number') e.musikLaut = Math.min(1, Math.max(0, r.musikLaut));

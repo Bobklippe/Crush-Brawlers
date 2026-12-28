@@ -10,7 +10,7 @@ import { Oberflaeche, vollbild, type Modus } from './oberflaeche';
 import { denke } from './regeln/computer';
 import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
-import { WAHL, einstellungen, type Wahl } from './einstellungen';
+import { beiAenderung, WAHL, einstellungen, type Wahl } from './einstellungen';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
 import { ton } from './klang/ton';
@@ -25,7 +25,7 @@ import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
 import { ARENEN, DACHGARTEN, type Arena, type ArenaName } from './regeln/arena';
 import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, plaetze, rechneSchritt, verbuendet, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
-import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, SUPER } from './regeln/werte';
+import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, SUPER, type FigurWerte } from './regeln/werte';
 import { text } from './texte';
 import { Vorspann } from './vorspann';
 
@@ -38,6 +38,7 @@ let welt: Welt | null = null;
 const lobby = new Lobby({ verlasse: zumTitel, anmelden: () => oberflaeche.oeffneRangliste(), vollbild: vollbildBeiFinger });
 const post = new Post({ beitreten: (code) => { zumTitel(); betrete(code); }, clan: () => oberflaeche.oeffneClan() });
 const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe(), starte, zumTitel, {
+  drehe: (weg, dt) => welt?.dreheHeld(weg, dt),
   oeffne: () => betrete(neuerRaum()),
   verlasse: verlasseRaum,
   zurueck: zurLobby,
@@ -88,7 +89,7 @@ titelbild(jetzt);
 let davor: Zustand = kopiere(jetzt);
 let rest = 0;
 let letzte = 0;
-let werte = [FIGUREN.tilda, FIGUREN.onno];
+let werte: FigurWerte[] = [FIGUREN[einstellungen.figuren[0]]];
 /** Online-Spiel: Warteraum, laufende Runde und eigener Platz. */
 let raum: Spielraum | null = null;
 let gleich: Gleichlauf | null = null;
@@ -317,8 +318,8 @@ function starteOnline(s: Start, platz: number): void {
   laeuft = true;
   namen = s.namen.map((n, i) => nameVon(n, s.sitze[i]!));
   const farben = s.modus === 'teams' ? s.teams : s.figuren.map((_, i) => i);
-  oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben });
-  welt.starte(s.figuren.length, s.figuren, farben, arena.name);
+  oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben, kleider: s.kleider ?? [] });
+  welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? []);
   if (mitFinger) touch.zeige(true);
 }
 
@@ -444,7 +445,7 @@ function verschoben(z: Zustand): Zustand {
   return { ...z, kaempfer: z.kaempfer.map((k, i) => ({ ...k, x: k.x + versatz[i]!.x, y: k.y + versatz[i]!.y })) };
 }
 
-/** Auf dem Titel steht Tilda rechts neben der Schrift. */
+/** Auf dem Titel steht die eigene Figur rechts neben der Schrift. */
 function titelbild(z: Zustand): void {
   Object.assign(z.kaempfer[0]!, { x: 2300, blick: -1 });
 }
@@ -453,8 +454,8 @@ function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[
   modus = m;
   // Auf dem Titelbild steht immer der Dachgarten
   arena = anzahl > 1 ? ARENEN[(regeln.karte ?? einstellungen.arena) as ArenaName] ?? DACHGARTEN : DACHGARTEN;
-  // Auf dem Titelbild steht immer Tilda
-  werte = anzahl > 1 ? paar.map((f) => FIGUREN[f]) : [FIGUREN.tilda];
+  // Auf dem Titelbild steht die eigene Figur
+  werte = anzahl > 1 ? paar.map((f) => FIGUREN[f]) : [FIGUREN[einstellungen.figuren[0]]];
   laune = startwert;
   gedaechtnis = neuesGedaechtnis(einstellungen.gegner);
   jetzt = neuesSpiel(arena, startwert, anzahl, regeln);
@@ -480,7 +481,7 @@ function starte(m: Modus = 'ueben'): void {
   laeuft = true;
   oberflaeche.spielt(m);
   if (m === 'ueben') oberflaeche.uebungsleiste(uebung, () => { neueRunde('ueben', laune); oberflaeche.uebungsleiste(uebung); });
-  welt.starte(2, einstellungen.figuren, undefined, arena.name);
+  welt.starte(2, einstellungen.figuren, undefined, arena.name, [einstellungen.kleid[einstellungen.figuren[0]]]);
   if (mitFinger) {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
     touch.zeige(true);
@@ -504,7 +505,19 @@ function zeigeTitelbild(): void {
   oberflaeche.zeigeTitel();
 }
 
+// Neue Figur oder neues Design in der Sammlung: gleich auf dem Titelbild zeigen
+let heldWar = '';
+const heldIst = () => { const f = einstellungen.figuren[0]; return `${f} ${einstellungen.kleid[f]}`; };
+beiAenderung(() => {
+  if (heldWar === heldIst()) return;
+  heldWar = heldIst();
+  if (laeuft || !welt) return;
+  werte = [FIGUREN[einstellungen.figuren[0]]];
+  welt.zeigeHeld();
+});
+
 async function los(): Promise<void> {
+  heldWar = heldIst();
   const w = new Welt(flaeche);
   await w.lade((t) => oberflaeche.fortschritt(t));
   welt = w;
@@ -516,7 +529,7 @@ async function los(): Promise<void> {
       helfer = helfer.map(() => neuesGedaechtnis('mittel'));
       neueRunde('computer', 77, n, f, { leben: 5 });
       laeuft = true;
-      oberflaeche.spielt('online', f, 0, { namen: f.map((_, i) => `Spieler ${i + 1}`), clans: f.map((_, i) => (i % 3 ? { kuerzel: ['ABC', '=★→', 'Zx9'][i % 3]!, farbe: i, schrift: i % 6 } : null)), farben: f.map((_, i) => i), leben: 5 });
+      oberflaeche.spielt('online', f, 0, { namen: f.map((_, i) => `Spieler ${i + 1}`), clans: f.map((_, i) => (i % 3 ? { kuerzel: ['ABC', '=★→', 'Zx9'][i % 3]!, farbe: i, schrift: i % 6 } : null)), farben: f.map((_, i) => i), leben: 5, kleider: [] });
       w.starte(n, f, undefined, arena.name);
     }, wetter: (richtung = 1) => { Object.assign(jetzt, { windLage: 1, windRest: 1, windRichtung: richtung }); }, ton: () => ton.info(), figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
   if (pruefen) {

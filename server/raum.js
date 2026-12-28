@@ -78,7 +78,7 @@ export class Raum extends DurableObject {
     const n = {
       art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, wertet: this.wertet(),
       geladen: l.geladen.map((g) => g.name), laeuft: l.leute.some((m) => m.kaempft),
-      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung })),
+      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, kleid: m.kleid ?? 0, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung })),
     };
     for (const m of l.leute) this.sage(this.leitung(m.sitz), { ...n, ich: m.sitz });
     await this.wecke();
@@ -147,6 +147,7 @@ export class Raum extends DurableObject {
     w.serializeAttachment({ ich: a.ich, sitz: m.sitz });
     Object.assign(m, { da: true, seit: 0, wer: s?.id ?? null, name: s?.name ?? null, clan: s?.clan ?? null, werte: s?.werte ?? null, fassung: String(n.fassung ?? '').slice(0, 60) });
     if (FIGUREN.includes(n.figur)) m.figur = n.figur;
+    if (Number.isInteger(n.kleid) && n.kleid >= 0 && n.kleid < 8) m.kleid = n.kleid;
     if (s && l.geladen.some((g) => g.wer === s.id)) {
       l.geladen = l.geladen.filter((g) => g.wer !== s.id);
       // Kam er über die Meldung oder den Link, ist die Einladung damit auch erledigt
@@ -164,6 +165,7 @@ export class Raum extends DurableObject {
 
   async setze(m, n) {
     if (FIGUREN.includes(n.figur)) m.figur = n.figur;
+    if (Number.isInteger(n.kleid) && n.kleid >= 0 && n.kleid < 8) m.kleid = n.kleid;
     if (n.team === 0 || n.team === 1) m.team = n.team;
     if (typeof n.bereit === 'boolean') m.bereit = n.bereit;
     await this.neuerStand();
@@ -254,7 +256,7 @@ export class Raum extends DurableObject {
     const wertet = this.wertet(), duell = wertet && auf.length === 2 && !teams && l.leben === 3, id = (crypto.getRandomValues(new Uint32Array(1))[0] & 0xfffff) + 1;
     l.runde = (l.runde % 250) + 1;
     const start = {
-      art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
+      art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), kleider: auf.map((x) => x.kleid ?? 0), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
       teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, kombosImmer: n.kombosImmer && !duell ? 1 : 0, wertet,
     };
     l.kampf = { id, sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x, i) => (auf.findIndex((y) => y.wer === x.wer) === i ? x.wer : null)), figur: start.figuren, gruppe: start.teams, sagt: auf.map(() => null) } : null };

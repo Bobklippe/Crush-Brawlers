@@ -1,8 +1,8 @@
 import { ARENA_WAHL, type ArenaName } from './regeln/arena';
 import { ANTWORT } from './rangliste';
-import { aendere, einstellungen, WAHL, type Wahl } from './einstellungen';
+import { aendere, einstellungen, WAHL } from './einstellungen';
 import { ANLEITUNGEN } from './anleitung';
-import { SPIELERFARBEN } from './farben';
+import { KLEIDER, SPIELERFARBEN } from './farben';
 import { Chat } from './chat';
 import { ton } from './klang/ton';
 import { einsetzen, schreibeName, type Kuerzel } from './namen';
@@ -12,11 +12,8 @@ import { meldungen } from './netz/meldungen';
 import { FASSUNG, type Spielraum } from './netz/spielraum';
 import type { ChatZeile, Mitglied } from './netz/verbindung';
 import { beschrifte, text, type TextSchluessel } from './texte';
-import bildTilda from './bild/bildnis-tilda.webp';
-import bildOnno from './bild/bildnis-onno.webp';
-import bildAdnaya from './bild/bildnis-adnaya.webp';
+import { bildnis } from './bildnisse';
 
-const BILD: Record<Wahl, string> = { tilda: bildTilda, onno: bildOnno, adnaya: bildAdnaya };
 const KRONE = '<svg viewBox="0 0 24 24"><path d="M3 18h18l1.5-11-5.5 4L12 4l-5 7-5.5-4z"/></svg>';
 const PLAETZE = 8;
 
@@ -213,9 +210,10 @@ export class Lobby {
 
   private platz(m: Mitglied): HTMLElement {
     const r = this.raum!, s = r.stand!, p = el('div', `platz${m.da ? '' : ' weg'}${m.sitz === s.ich ? ' ich' : ''}`), bild = el('i');
-    bild.style.backgroundImage = `url(${BILD[m.figur]})`;
+    bild.style.backgroundImage = bildnis(m.figur, m.kleid);
     p.append(bild, schreibeName(el('span', 'name'), nameVon(m.name, m.sitz), m.clan));
     p.append(el('small', '', m.sitz === s.chef ? 'anfuehrer' : m.sitz === s.krone ? 'kroneGefragt' : !m.da ? 'platzWeg' : m.kaempft && m.sitz !== s.ich ? 'platzKaempft' : m.sitz === s.ich ? 'du' : 'platzDa'));
+    p.append(el('small', 'spielt', ANLEITUNGEN[m.figur].kurz));
     if (m.sitz === s.chef) p.insertAdjacentHTML('afterbegin', `<b class="krone">${KRONE}</b>`);
     if (this.chef && m.sitz !== s.ich) {
       const gib = el('button', 'gibKrone');
@@ -289,11 +287,22 @@ export class Lobby {
       k.type = 'button';
       k.dataset.merk = `figur ${f}`;
       k.append(el('i'), el('span', '', ANLEITUNGEN[f].kurz));
-      k.querySelector('i')!.style.backgroundImage = `url(${BILD[f]})`;
+      k.querySelector('i')!.style.backgroundImage = bildnis(f, f === ich.figur ? ich.kleid : einstellungen.kleid[f]);
       k.setAttribute('aria-pressed', String(ich.figur === f));
-      k.addEventListener('click', () => { aendere({ figuren: [f, einstellungen.figuren[1]] }); r.sage({ art: '#setze', figur: f, bereit: false }); });
+      k.addEventListener('click', () => { aendere({ figuren: [f, einstellungen.figuren[1]] }); r.sage({ art: '#setze', figur: f, kleid: einstellungen.kleid[f], bereit: false }); });
       meine.append(k);
     }
+    // Weiter zum nächsten Design der eigenen Figur
+    const design = el('button', 'designWeiter');
+    design.type = 'button';
+    design.dataset.merk = 'design';
+    design.addEventListener('click', () => {
+      const n = ((ich.kleid ?? 0) + 1) % KLEIDER;
+      aendere({ kleid: { ...einstellungen.kleid, [ich.figur]: n } });
+      r.sage({ art: '#setze', kleid: n, bereit: false });
+    });
+    design.append(el('span', '', 'design'), wort('b', '', `${(ich.kleid ?? 0) + 1}/${KLEIDER}`));
+    meine.append(design);
     if (s.modus === 'teams') {
       const t = el('div', 'teamwahl');
       for (const n of [0, 1] as const) {
@@ -310,7 +319,7 @@ export class Lobby {
     folge.forEach((m, i) => {
       const fertig = m.bereit || m.sitz === s.chef, c = el('div', `chip${fertig ? ' bereit' : ''}${m.da ? '' : ' weg'}`), b = el('i');
       c.style.setProperty('--f', SPIELERFARBEN[s.modus === 'teams' ? m.team : i]!);
-      b.style.backgroundImage = `url(${BILD[m.figur]})`;
+      b.style.backgroundImage = bildnis(m.figur, m.kleid);
       c.append(b, schreibeName(el('span', 'name'), nameVon(m.name, m.sitz), m.clan));
       if (s.wertet && m.punkte) c.append(wort('small', '', String(m.punkte)));
       if (m.sitz === s.chef) c.insertAdjacentHTML('beforeend', `<b class="krone">${KRONE}</b>`);

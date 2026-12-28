@@ -4,14 +4,14 @@ import { SERVER } from './adresse';
 
 export type Spielart = 'alle' | 'teams';
 /** Jemand in der Lobby. `sitz` ist sein Platz am Server, `nr` zählt alle, die je hereinkamen. */
-export interface Mitglied { sitz: number; nr: number; name: string | null; clan: Kuerzel | null; punkte: number; figur: Wahl; bereit: boolean; team: 0 | 1; da: boolean; kaempft: boolean; fassung: string }
+export interface Mitglied { sitz: number; nr: number; name: string | null; clan: Kuerzel | null; punkte: number; figur: Wahl; kleid: number; bereit: boolean; team: 0 | 1; da: boolean; kaempft: boolean; fassung: string }
 /** Stand der Lobby. Den führt allein der Server, damit alle dasselbe sehen. */
 export interface LobbyStand {
   art: 'lobby'; ich: number; chef: number; krone: number; schritt: 'lobby' | 'kampf'; modus: Spielart; leben: number; karte: string; wind: number;
   wertet: boolean; geladen: string[]; laeuft: boolean; leute: Mitglied[];
 }
 export interface Start {
-  art: 'start'; startwert: number; runde: number; figuren: Wahl[]; sitze: number[]; namen: (string | null)[]; clans: (Kuerzel | null)[]; teams: number[];
+  art: 'start'; startwert: number; runde: number; figuren: Wahl[]; kleider?: number[]; sitze: number[]; namen: (string | null)[]; clans: (Kuerzel | null)[]; teams: number[];
   modus: Spielart; leben: number; karte: string; wind: number; kombosImmer: number; wertet: boolean;
 }
 export interface ChatZeile { nr: number; name: string | null; sitz: number; clan: Kuerzel | null; text: string; zeit: number }
@@ -22,8 +22,8 @@ export type VomServer =
   | { art: 'hinweis'; was: 'kroneNein' | 'absage' | 'neuerChef'; name: string | null; sitz: number }
   | { art: 'chat'; zeilen: ChatZeile[] } | { art: 'chatZuSchnell' };
 export type AnServer =
-  | { art: '#hallo'; zeichen: string; fassung: string; figur: Wahl; kampf: number; schnell: boolean }
-  | { art: '#setze'; figur?: Wahl; team?: 0 | 1; bereit?: boolean }
+  | { art: '#hallo'; zeichen: string; fassung: string; figur: Wahl; kleid: number; kampf: number; schnell: boolean }
+  | { art: '#setze'; figur?: Wahl; kleid?: number; team?: 0 | 1; bereit?: boolean }
   | { art: '#regeln'; schritt?: 'lobby' | 'kampf'; modus?: Spielart; leben?: number; karte?: string; wind?: number }
   | { art: '#krone' | '#raus'; sitz: number }
   | { art: '#kroneAntwort'; ja: boolean }
