@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Schlag, Wurfding } from '../src/regeln/angriffe';
+import { Schlag } from '../src/regeln/angriffe';
 import { DACHGARTEN } from '../src/regeln/arena';
-import { kopiere, Lage, neuesSpiel, Phase, pruefsumme, rechneSchritt, Taste, type Eingabe, type Ereignis } from '../src/regeln/spiel';
+import { fussVon, kopiere, Lage, mondRadius, neuesSpiel, Phase, pruefsumme, rechneSchritt, reitet, Taste, type Eingabe, type Ereignis } from '../src/regeln/spiel';
 import { FIGUREN, MOND, SUPER } from '../src/regeln/werte';
 
 const W = [FIGUREN.adnaya, FIGUREN.tilda], nichts: Eingabe = { x: 0, y: 0, tasten: 0 };
@@ -26,36 +26,35 @@ describe('Adnaya', () => {
     expect(schaden(0)).toBeGreaterThan(0);
     expect(schaden(50)).toBeGreaterThan(schaden(0));
   });
-  it('lässt den Mond auf das Zielkreuz fallen, klein trifft er härter als groß', () => {
-    const schaden = (y: number) => {
-      const r = runde(); r.k.super = SUPER.voll;
-      r.lauf(1, { tasten: Taste.Schild | Taste.Spezial });
-      while (r.k.zielRest === 0) r.lauf(1);
-      r.lauf(60, { y }); r.lauf(1, { tasten: Taste.Angriff });
-      expect(r.k.zielRest).toBe(0);
-      const gross = r.k.zielGross; r.lauf(90);
-      expect(r.e.some((x) => x.art === 'mond')).toBe(true);
-      return [gross, r.o.prozent] as const;
-    };
+  const steigAuf = (x0: number, x1: number) => { const r = runde(x0, x1); r.k.super = SUPER.voll; r.lauf(1, { tasten: Taste.Schild | Taste.Spezial }); while (!reitet(r.k)) r.lauf(1); r.lauf(12); return r; };
+  it('reitet auf dem Mond und überrollt, wer im Weg steht', () => {
+    const r = steigAuf(-3000, 0); r.lauf(60, { x: 100 });
+    expect(r.o.prozent).toBeGreaterThan(0);
+    expect(r.e.some((x) => x.art === 'treffer' && x.von === 0 && x.angriff === Schlag.Super)).toBe(true);
+    expect(fussVon(r.k)).toBe(r.k.y + 2 * mondRadius(r.k));
+  });
+  it('macht den Mond größer und kleiner, klein trifft er härter', () => {
+    const schaden = (y: number) => { const r = steigAuf(-5000, 5000); r.lauf(50, { y }); const g = r.k.zielGross; r.o.x = r.k.x + 300; r.lauf(3); return [g, r.o.prozent] as const; };
     const klein = schaden(-100), gross = schaden(100);
     expect(klein[0]).toBe(MOND.kleinster); expect(gross[0]).toBe(MOND.groesster);
-    expect(gross[1]).toBeGreaterThan(0);
-    expect(klein[1]).toBeGreaterThan(gross[1]);
+    expect(gross[1]).toBeGreaterThan(0); expect(klein[1]).toBeGreaterThan(gross[1]);
   });
-  it('zielt höchstens drei Sekunden, dann fällt der Mond von selbst', () => {
-    const r = runde(); r.k.super = SUPER.voll;
-    r.lauf(1, { tasten: Taste.Schild | Taste.Spezial }); r.lauf(220);
-    expect(r.e.filter((x) => x.art === 'geworfen' && x.was === Wurfding.Mond).length).toBe(1);
-    expect(r.k.super).toBeLessThan(SUPER.voll);
-    expect(r.k.angriff === Schlag.Super).toBe(false);
+  it('platzt auf Knopfdruck und spätestens nach dreieinhalb Sekunden, danach kann sie wieder springen', () => {
+    const r = steigAuf(-3000, 6000); r.lauf(8); r.lauf(1, { tasten: Taste.Angriff }); r.lauf(1);
+    expect(r.e.filter((x) => x.art === 'mond').length).toBe(1);
+    expect(reitet(r.k)).toBe(false); expect(r.k.y).toBeGreaterThan(1500); expect(r.k.doppelsprungFrei).toBe(FIGUREN.adnaya.luftspruenge);
+    const q = steigAuf(-3000, 6000); q.lauf(260);
+    expect(q.e.filter((x) => x.art === 'mond').length).toBe(1); expect(q.k.angriff).toBe(-1); expect(q.k.lage).toBe(Lage.Stehen);
   });
-  it('Zielkreuz und Mond gehören zum Stand, den beide Geräte vergleichen', () => {
-    const r = runde(); r.k.super = SUPER.voll;
-    r.lauf(1, { tasten: Taste.Schild | Taste.Spezial }); r.lauf(40, { x: 60 });
-    const c = kopiere(r.z), p = pruefsumme(r.z);
+  it('wer sie oben trifft, holt sie herunter', () => {
+    const r = steigAuf(-3000, 6000); Object.assign(r.o, { x: r.k.x + 450, y: fussVon(r.k) + 350, boden: -1, lage: Lage.Luft, vy: 0, vx: 0, blick: -1, schutz: 0 });
+    for (let i = 0; i < 30 && r.k.prozent === 0; i++) r.e.push(...rechneSchritt(r.z, [nichts, { ...nichts, tasten: Taste.Angriff }], DACHGARTEN, W));
+    expect(r.k.prozent).toBeGreaterThan(0); expect(reitet(r.k)).toBe(false); expect(r.k.lage).toBe(Lage.Getroffen);
+  });
+  it('der Ritt gehört zum Stand, den beide Geräte vergleichen', () => {
+    const r = steigAuf(-3000, 6000), c = kopiere(r.z), p = pruefsumme(r.z);
     expect(pruefsumme(c)).toBe(p);
     c.kaempfer[0]!.zielX++;
     expect(pruefsumme(c)).not.toBe(p);
-    expect(pruefsumme(r.z)).toBe(p);
   });
 });

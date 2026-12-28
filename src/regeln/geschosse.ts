@@ -1,8 +1,8 @@
 /** Alles, was fliegt oder liegt: Dachziegel, Lichtstoß und Laternenfalle. */
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import type { Arena } from './arena';
-import { blocke, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Zustand, verbuendet } from './spiel';
-import { MOND, type FigurWerte } from './werte';
+import { blocke, fussVon, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Zustand, verbuendet } from './spiel';
+import type { FigurWerte } from './werte';
 
 /** Neues Geschoss vor der Figur. Sind schon zu viele unterwegs, verschwindet das älteste. */
 export function wirf(z: Zustand, wer: number, art: number, ereignisse: Ereignis[]): void {
@@ -29,15 +29,6 @@ export function lawine(z: Zustand, wer: number, anzahl: number, ereignisse: Erei
   ereignisse.push({ art: 'geworfen', wer, was: Wurfding.Hagel });
 }
 
-/** Adnayas Superangriff: Der Mond stürzt auf das Zielkreuz. Ein kleiner trifft härter als ein großer. */
-export function mond(z: Zustand, wer: number, ereignisse: Ereignis[]): void {
-  const k = z.kaempfer[wer], a = GESCHOSSE[Wurfding.Mond]!;
-  if (!k) return;
-  const gross = k.zielGross, staerke = 100 - (((100 - MOND.schwaechster) * (gross - MOND.kleinster)) / (MOND.groesster - MOND.kleinster) | 0);
-  z.geschosse.push({ art: Wurfding.Mond, wer, x: k.zielX, y: Math.max(0, k.y) + a.start[1], vx: 0, vy: a.vy, zeit: 0, staerke, liegt: -1, gross, getroffen: 0 });
-  ereignisse.push({ art: 'geworfen', wer, was: Wurfding.Mond });
-}
-
 const beruehrt = (g: Geschoss, halb: number, x0: number, x1: number, y0: number, y1: number) =>
   g.x + halb >= x0 && g.x - halb <= x1 && g.y + halb >= y0 && g.y - halb <= y1;
 
@@ -56,12 +47,11 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
       g.vy -= a.schwerkraft;
     }
     let weg = g.zeit >= a.dauer ? 1 : 0;      // 1: verlischt, 2: prallt auf, 3: hat getroffen
-    if (g.liegt < 0 && (a.schwerkraft || a.durch)) arena.plattformen.forEach((p, i) => {
+    if (g.liegt < 0 && a.schwerkraft) arena.plattformen.forEach((p, i) => {
       const unten = a.liegt ? 0 : halb;
-      if (weg || (a.durch && p.durchlaessig) || g.x < p.links || g.x > p.rechts || altY - unten < p.oben || g.y - unten > p.oben || g.vy > 0) return;
+      if (weg || g.x < p.links || g.x > p.rechts || altY - unten < p.oben || g.y - unten > p.oben || g.vy > 0) return;
       g.y = p.oben + unten;
       if (a.liegt) { g.liegt = i; g.vx = 0; } else weg = 2;
-      if (a.durch) ereignisse.push({ art: 'mond', wer: g.wer, x: g.x, y: p.oben, gross: g.gross });
     });
     // Gegen die Hauswand
     if (!weg && g.liegt < 0) for (const p of arena.plattformen) if (!p.durchlaessig && g.y < p.oben - 100 && g.x > p.links && g.x < p.rechts) weg = 2;
@@ -77,13 +67,10 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
       if (beruehrt(g, halb, x0, x1, k.y + s.kasten[2], k.y + s.kasten[3])) weg = 2;
     });
 
-    // Der Mond trifft auch noch im Moment des Aufpralls, mit seiner Druckwelle
-    const breit = a.durch && weg === 2 ? (halb * MOND.welle / 100) | 0 : halb, prallt = a.durch && weg === 2;
-    if (prallt) weg = 0;
     if (!weg && kampf && g.zeit > (a.scharfAb ?? 0)) z.kaempfer.forEach((o, auf) => {
       const w = werte[auf] ?? werte[0];
-      if (weg || (g.getroffen & (1 << auf)) || verbuendet(z, auf, g.wer) || !w || unverwundbar(o)) return;
-      if (!beruehrt(g, breit, o.x - w.halbeBreite, o.x + w.halbeBreite, o.y, o.y + hoeheVon(o, w))) return;
+      if (weg || verbuendet(z, auf, g.wer) || !w || unverwundbar(o)) return;
+      if (!beruehrt(g, halb, o.x - w.halbeBreite, o.x + w.halbeBreite, fussVon(o), fussVon(o) + hoeheVon(o, w))) return;
       const schaden = (a.schaden * g.staerke / 100) | 0;
       const s = o.lage === Lage.Angriff ? spezialVon(o, w) : undefined;
       if (s?.spiegelt && !a.liegt && !a.fest && o.zeit >= s.spiegelt[0] && o.zeit <= s.spiegelt[1]) {
@@ -96,13 +83,11 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
         ereignisse.push({ art: 'gespiegelt', wer: auf, x: g.x, y: g.y });
         return;
       }
-      if (a.durch) g.getroffen |= 1 << auf;
-      else weg = 3;
-      const hieb: Hieb = { von: g.wer, auf, a: g.staerke < 100 ? { ...a, wachs: (a.wachs * g.staerke / 100) | 0 } : a, schaden, richtung: a.liegt || a.durch ? (o.x >= g.x ? 1 : -1) : g.vx < 0 ? -1 : 1, angriff: a.schlag, x: a.liegt ? (g.x + o.x) >> 1 : g.x, y: a.liegt ? g.y + 500 : g.y, fern: true };
+      weg = 3;
+      const hieb: Hieb = { von: g.wer, auf, a: g.staerke < 100 ? { ...a, wachs: (a.wachs * g.staerke / 100) | 0 } : a, schaden, richtung: a.liegt ? (o.x >= g.x ? 1 : -1) : g.vx < 0 ? -1 : 1, angriff: a.schlag, x: a.liegt ? (g.x + o.x) >> 1 : g.x, y: a.liegt ? g.y + 500 : g.y, fern: true };
       const k = z.kaempfer[g.wer];
       if (k && !blocke(o, k, hieb, ereignisse)) schleudere(z, hieb, w, arena, ereignisse);
     });
-    if (prallt) weg = 2;
     const e = arena.grenze;
     if (g.x < e.links || g.x > e.rechts || g.y < e.unten) weg = 1;
     if (weg) ereignisse.push({ art: 'geschossEnde', wer: g.wer, was: g.art, x: g.x, y: g.y, wie: weg });

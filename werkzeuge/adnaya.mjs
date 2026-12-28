@@ -1,4 +1,4 @@
-// Adnaya im laufenden Spiel: Haltungen, Schallwellen, Mondsturz. Aufruf: node werkzeuge/adnaya.mjs <adresse> [stufe] [breite] [hoehe]
+// Adnaya im laufenden Spiel: Haltungen, Schallwellen, Mondritt. Aufruf: node werkzeuge/adnaya.mjs <adresse> [stufe] [breite] [hoehe]
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/', stufe = 'hoch', b = '960', h = '540'] = process.argv.slice(2);
 const br = await starteBrowser(true), s = await (await br.newContext({ viewport: { width: +b, height: +h } })).newPage();
@@ -25,7 +25,7 @@ if (teile.includes('kampf')) {
   await stelle(-400, 300); await lauf(10); await lauf(1, 100, 0, S.angriff); await lauf(24, 0, 0, S.angriff); await lauf(18); await foto('wucht');
 }
 if (teile.includes('super')) {
-  await stelle(-3000, 1800); await lauf(20); await lauf(2, 0, 0, S.schild | S.spezial); await lauf(16); await foto('s0'); await lauf(10); await foto('s1'); await lauf(24, 0, 100); await foto('s2');
-  await lauf(1, 0, 0, S.angriff); await lauf(9); await foto('s3'); await lauf(16); await foto('s4'); await lauf(24); await foto('s5'); await lauf(12); await foto('s6'); for (const i of [7, 8, 9, 10]) { await lauf(i < 9 ? 3 : 7); await foto(`s${i}`); }
+  await stelle(-4000, 1200); await lauf(20); await lauf(2, 0, 0, S.schild | S.spezial); await lauf(10); await foto('s0'); await lauf(10); await foto('s1'); await lauf(12, 100); await foto('s2');
+  await lauf(6, 100, 0, S.springen); await foto('s3'); await lauf(34, 100, 100); await foto('s4'); await lauf(22, -100, 100); await foto('s5'); await lauf(1, 0, 0, S.angriff); await lauf(2); await foto('s6'); await lauf(8); await foto('s7');
 }
 await br.close();

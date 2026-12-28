@@ -1,4 +1,5 @@
 /** Die Übungsfigur in „Frei üben“: Verhalten und Schaden sind einstellbar, Leben verliert niemand. */
+import { stelle } from './leuchtturm';
 import type { Arena } from './arena';
 import { denke } from './computer';
 import type { Gedaechtnis } from './lernen';
@@ -28,18 +29,30 @@ export function neueUebung(alt?: Uebung): Uebung {
 
 /** Was die Übungsfigur in diesem Schritt drückt. */
 export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Gedaechtnis, w?: FigurWerte): Eingabe {
+  const zurMitte = (x: number) => (x > 0 ? -1 : 1);
   const k = z.kaempfer[1], du = z.kaempfer[0], haupt = arena.plattformen[0];
   if (!k || !du || !haupt) return KEINE_EINGABE;
   if (u.verhalten === 'kaempft') return denke(z, 1, arena, laune, g, w);
-  const zurMitte = k.x > 0 ? -1 : 1;
+  if (arena.dreht && k.lage !== Lage.Getroffen) {
+    const unter = stelle(arena, z).plattformen[k.boden];
+    // Bei Flut rettet sie sich auf die Scheibe und bleibt dort, bis das Wasser weg ist
+    if (z.flutLage) {
+      if (!unter?.scheibe) return denke(z, 1, arena, laune, g, w);
+      const mitte = (unter.links + unter.rechts) / 2;
+      if (Math.abs(k.x - mitte) > 1200) return { x: k.x > mitte ? -62 : 62, y: 0, tasten: 0 };
+    } else if (unter && k.boden > 0 && u.ruhe > 60 && !(unter.durchlaessig && Math.abs(k.x) < 4300)) {
+      // Vom Aufzug oder der Nachbarklippe hinüber zur Mitte, von der Scheibe erst hinunter, wenn Fels darunter ist
+      return { x: zurMitte(k.x) * 100, y: 0, tasten: !unter.scheibe && (k.x > 0 ? k.x < unter.links + 500 : k.x > unter.rechts - 500) ? Taste.Springen : 0 };
+    }
+  }
   if (k.lage === Lage.Getroffen) return u.verhalten === 'lenkt' ? { x: k.x >= du.x ? 100 : -100, y: 0, tasten: 0 } : KEINE_EINGABE;
   // Immer zurück zur Arena, damit man weiterüben kann
   if (k.lage === Lage.Haengen) return { x: 0, y: k.zeit > 20 ? 100 : 0, tasten: 0 };
   if (k.boden < 0 && (k.x < haupt.links || k.x > haupt.rechts)) {
-    return { x: zurMitte * 100, y: 0, tasten: k.vy <= 0 && k.y < -400 && k.doppelsprungFrei > 0 && !(k.letzteTasten & Taste.Springen) ? Taste.Springen : 0 };
+    return { x: zurMitte(k.x) * 100, y: 0, tasten: k.vy <= 0 && k.y < -400 && k.doppelsprungFrei > 0 && !(k.letzteTasten & Taste.Springen) ? Taste.Springen : 0 };
   }
-  if (k.boden > 0 && u.ruhe > 60) return { x: 0, y: k.zeit % 40 < 20 ? -100 : 0, tasten: 0 };
-  if (k.boden === 0 && u.ruhe > 90 && Math.abs(k.x) > 5000) return { x: zurMitte * 62, y: 0, tasten: 0 };
+  if (k.boden > 0 && u.ruhe > 60 && !z.flutLage) return { x: 0, y: k.zeit % 40 < 20 ? -100 : 0, tasten: 0 };
+  if (k.boden === 0 && u.ruhe > 90 && Math.abs(k.x) > 5000) return { x: zurMitte(k.x) * 62, y: 0, tasten: 0 };
   if (u.verhalten === 'schildet') return { x: 0, y: 0, tasten: Taste.Schild };
   if (u.verhalten === 'springt') return { x: 0, y: 0, tasten: k.boden >= 0 && z.schritt % 50 < 8 ? Taste.Springen : 0 };
   return KEINE_EINGABE;

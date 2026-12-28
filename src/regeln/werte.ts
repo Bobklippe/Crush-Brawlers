@@ -201,8 +201,23 @@ export const BLITZ = {
   wachs: 150,
 } as const;
 
-/** Adnayas Zielkreuz für den Mond. `gross` in Prozent: Je größer, desto schwächer. */
-export const MOND = { tempo: 150, weiteste: 11000, kleinster: 100, groesster: 240, anfang: 150, wechsel: 3, mindestens: 8, schwaechster: 45, /** Druckwelle beim Aufprall, in Prozent des Mondes. */ welle: 135 } as const;
+/** Adnayas Mondritt. Größen in Prozent: Ein kleiner Mond ist flink und trifft härter, ein großer ist träge und schwerer zu verfehlen. */
+export const MOND = {
+  /** Halber Durchmesser bei 100 Prozent. */
+  halb: 900,
+  keim: 10, anfang: 110, kleinster: 75, groesster: 180, wechsel: 2, waechst: 10,
+  /** Rolltempo des kleinsten und des größten Mondes, und wie schnell er darauf beschleunigt. */
+  tempo: [205, 135], schwung: 9,
+  sprung: 300,
+  /** So viel Kraft in Prozent bleibt dem größten. */
+  schwaechster: 60,
+  /** Alle so viele Schritte kann er denselben Gegner wieder überrollen. */
+  takt: 40,
+  rollt: { schaden: 11, stoss: [74, 67], basis: 195, wachs: 125 },
+  platzt: { schaden: 13, stoss: [60, 80], basis: 225, wachs: 200 },
+  /** Reichweite beim Platzen, in Prozent des Mondes. */
+  welle: 155,
+} as const;
 
 /** Superleiste. Sie füllt sich mit jedem Prozent, das man austeilt oder einsteckt, und bleibt nach einem Rauswurf erhalten. */
 export const SUPER = { voll: 1000, teiltAus: 6, stecktEin: 3 } as const;

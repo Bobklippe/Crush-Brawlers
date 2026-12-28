@@ -1,6 +1,6 @@
 /** Anleitung in den Einstellungen: alle Angriffe und Kombos der gespielten Figur, passend zum benutzten Gerät. */
 import { GESCHOSSE, Schlag, Wurfding } from './regeln/angriffe';
-import { FIGUREN, GRIFF as WERTE_GRIFF } from './regeln/werte';
+import { MOND, FIGUREN, GRIFF as WERTE_GRIFF } from './regeln/werte';
 import { beschrifte, type TextSchluessel } from './texte';
 
 export type FigurName = keyof typeof FIGUREN;
@@ -146,7 +146,7 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugLachanfall', druck: [['vor', 'spezial']], schlag: Schlag.SpezialSeite, hilfe: 'hilfeLachanfall' },
       { name: 'zugMondschaukel', druck: [['hoch', 'spezial']], schlag: Schlag.SpezialHoch, hilfe: 'hilfeMondschaukel' },
       { name: 'zugTrotz', druck: [['runter', 'spezial']], schlag: Schlag.SpezialTief, hilfe: 'hilfeTrotz' },
-      { name: 'zugMondsturz', druck: [['schild', 'spezial']], schlag: Schlag.Super, hilfe: 'hilfeMondsturz' },
+      { name: 'zugMondritt', druck: [['schild', 'spezial']], schlag: Schlag.Super, hilfe: 'hilfeMondritt' },
     ],
     kombos: [
       { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 75], onno: [0, 105], adnaya: [0, 60] }, probe: ['Leicht', 'Nachschlag'] },
@@ -203,7 +203,7 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: Figur
     const s = w.spezial[n - Schlag.SpezialStand];
     if (s?.folge) return s.schaden + Math.floor((s.aktiv - 1) / s.folge.alle) * s.folge.schaden;
     if (s?.lawine) return GESCHOSSE[Wurfding.Schornstein]!.schaden;
-    if (s?.zielt) return GESCHOSSE[Wurfding.Mond]!.schaden;
+    if (s?.reitet) return MOND.platzt.schaden;
     return s ? s.schaden || (s.wirft !== undefined ? GESCHOSSE[s.wirft]!.schaden : 0) : schlagschaden(n);
   };
   const schlagschaden = (n: number) => (n >= Schlag.WurfVorn ? w.wuerfe[n - Schlag.WurfVorn]! : w.angriffe[n]!).schaden;

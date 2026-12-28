@@ -100,7 +100,7 @@ export class Gewalten {
       if (!f || k.lage !== Lage.Angriff || k.angriff !== Schlag.Super || !f.gruppe.visible) return;
       const s = spezialVon(k, f.werte), zz = k.zeit - 1 + a;
       if (!s) return;
-      if (zz < s.anlauf + 4 && !s.zielt) dunkel = Math.max(dunkel, (einstellungen.ruhig ? 0.2 : 0.62) * Math.min(1, Math.max(0, zz) / 7));
+      if (zz < s.anlauf + 4 && !s.reitet) dunkel = Math.max(dunkel, (einstellungen.ruhig ? 0.2 : 0.62) * Math.min(1, Math.max(0, zz) / 7));
       if (s.folge) dunkel = Math.max(dunkel, this.leuchtfeuer(dt, i, k.x / 1000, k.y / 1000, k.blick, k.boden >= 0, zz, s.anlauf, s.aktiv, f));
     });
     return dunkel;

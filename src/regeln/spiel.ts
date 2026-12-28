@@ -4,7 +4,7 @@
  */
 import type { Arena } from './arena';
 import { Schlag, type Angriff, type Spezial } from './angriffe';
-import { bewegeGeschosse, lawine, mond, wirf } from './geschosse';
+import { bewegeGeschosse, lawine, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
 import { AUSWEICHEN, BLITZ, BODEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, SUPER, WIND, type FigurWerte } from './werte';
 
@@ -141,7 +141,7 @@ export interface Kaempfer {
   /** Superleiste, voll bei `SUPER.voll`. */
   super: number;
   superVorgemerkt: number;
-  /** Zielkreuz für den Mond: Stelle, Größe in Prozent (0 heißt keins) und wie lange noch gezielt wird. */
+  /** Mondritt: Rolltempo, Größe des Mondes in Prozent (0 heißt keiner) und wie lange er noch hält. */
   zielX: number;
   zielGross: number;
   zielRest: number;
@@ -230,8 +230,8 @@ export type Ereignis =
   | { art: 'geworfen'; wer: number; was: number }
   /** `wie`: 1 verlischt, 2 zerschlagen oder aufgeprallt, 3 hat getroffen. */
   | { art: 'geschossEnde'; wer: number; was: number; x: number; y: number; wie: number }
-  /** Der Mond wird gezielt, dann schlägt er ein. */
-  | { art: 'zielt'; wer: number }
+  /** Der Mond wächst unter ihr, am Ende zerplatzt er. */
+  | { art: 'mondritt'; wer: number }
   | { art: 'mond'; wer: number; x: number; y: number; gross: number }
   | { art: 'gespiegelt'; wer: number; x: number; y: number }
   | { art: 'hub'; wer: number }
@@ -520,6 +520,7 @@ export function rechneSchritt(
     if (w) bewege(k, wer, (frei && eingaben[wer]) || danach, arena, w, ereignisse, z.kaempfer, z);
   });
   if (z.geschosse.length) bewegeGeschosse(z, werte, arena, ereignisse, frei);
+  ritt(z, werte, arena, ereignisse, frei);
   if (z.kaempfer.length > 1) {
     draengle(z.kaempfer, arena);
     if (frei) {
@@ -560,6 +561,7 @@ function fahreMit(z: Zustand, arena: Arena): void {
       loese(k, z.kaempfer);
       k.boden = -1;
       k.vy = 0;
+      if (reitet(k)) continue;
       k.angriff = -1;
       k.laedt = k.ladung = k.zielGross = k.zielRest = 0;
       if (k.lage !== Lage.Getroffen) wechsle(k, Lage.Luft);
@@ -589,7 +591,7 @@ function draengle(alle: Kaempfer[], arena: Arena): void {
   for (let i = 0; i < alle.length; i++) {
     for (let j = i + 1; j < alle.length; j++) {
       const a = alle[i]!, b = alle[j]!;
-      if (a.boden < 0 || a.boden !== b.boden || a.partner >= 0 || b.partner >= 0 || rollt(a) || rollt(b) || a.starre > 0 || b.starre > 0) continue;
+      if (a.boden < 0 || a.boden !== b.boden || a.partner >= 0 || b.partner >= 0 || rollt(a) || rollt(b) || reitet(a) || reitet(b) || a.starre > 0 || b.starre > 0) continue;
       const d = b.x - a.x;
       const nah = KAMPF.abstand - Math.abs(d);
       if (nah <= 0) continue;
@@ -621,14 +623,14 @@ function treffer(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigni
       const bit = 1 << auf;
       if (verbuendet(z, auf, von) || (k.getroffen & bit) || unverwundbar(o)) return;
       const w = werte[auf] ?? werte[0];
-      if (!w || o.x + w.halbeBreite < links || o.x - w.halbeBreite > rechts || o.y + hoeheVon(o, w) < unten || o.y > oben) return;
+      if (!w || o.x + w.halbeBreite < links || o.x - w.halbeBreite > rechts || fussVon(o) + hoeheVon(o, w) < unten || fussVon(o) > oben) return;
       k.getroffen |= bit;
       const schaden = a.schaden + ((a.schaden * KAMPF.ladeBonus * k.ladung) / (100 * KAMPF.ladenHoechstens) | 0);
       const richtung = a.beidseitig ? (o.x === k.x ? k.blick : o.x > k.x ? 1 : -1) : k.blick;
       liste.push({
         fern: !!s?.folge, von, auf, a, schaden, richtung, angriff: k.angriff,
         x: (Math.max(links, o.x - w.halbeBreite) + Math.min(rechts, o.x + w.halbeBreite)) >> 1,
-        y: (Math.max(unten, o.y) + Math.min(oben, o.y + w.hoehe)) >> 1,
+        y: (Math.max(unten, fussVon(o)) + Math.min(oben, fussVon(o) + w.hoehe)) >> 1,
       });
     });
   });
@@ -659,6 +661,8 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
     ereignisse.push({ art: 'panzer', wer: t.auf, von: t.von, x: t.x, y: t.y, schaden: t.schaden });
     return;
   }
+  // Heruntergeschlagen: Der Mond zerplatzt unter ihr
+  if (reitet(o)) platze(o, t.auf, ereignisse);
   const ladung = t.fern ? 0 : k.ladung;
   o.prozent = Math.min(o.prozent + t.schaden, 999);
   // Endlos geht das nicht: Nach ein paar Treffern am Stück zählt wieder der echte Schaden
@@ -783,7 +787,7 @@ function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
     const links = k.x + (k.blick > 0 ? hinten : -vorn), rechts = k.x + (k.blick > 0 ? vorn : -hinten);
     alle.forEach((o, auf) => {
       const w = werte[auf] ?? werte[0];
-      if (verbuendet(z, auf, von) || !w || o.boden !== k.boden || o.boden < 0 || o.griffSperre > 0 || o.partner >= 0 || unverwundbar(o) || o.lage === Lage.Getroffen) return;
+      if (verbuendet(z, auf, von) || !w || o.boden !== k.boden || o.boden < 0 || o.griffSperre > 0 || o.partner >= 0 || unverwundbar(o) || reitet(o) || o.lage === Lage.Getroffen) return;
       if (o.x + w.halbeBreite < links || o.x - w.halbeBreite > rechts || o.y + w.hoehe < k.y + unten || o.y > k.y + oben) return;
       paare.push([k, von, o, auf]);
     });
@@ -879,26 +883,79 @@ function waehleSpezial(k: Kaempfer, x: number, y: number): number {
   return k.boden >= 0 || k.seiteFrei > 0 ? Schlag.SpezialSeite : -1;
 }
 
-/** Zielkreuz: links und rechts verschiebt es, hoch und runter macht den Mond größer oder kleiner. Jede Taste löst aus. */
-function ziele(k: Kaempfer, wer: number, x: number, y: number, [von, dauer]: readonly [number, number], z: Zustand, neu: number, ereignisse: Ereignis[]): void {
+/** Auf dem Mond: lenken, hüpfen, mit hoch und runter die Größe ändern. Angriff oder Spezial lässt ihn platzen. */
+function reite(k: Kaempfer, wer: number, x: number, y: number, [von, dauer]: readonly [number, number], neu: number, w: FigurWerte, ereignisse: Ereignis[]): void {
   if (k.zeit === von && k.zielGross === 0) {
-    let weit = 3500;
-    z.kaempfer.forEach((o, i) => {
-      const d = (o.x - k.x) * k.blick;
-      if (o.leben > 0 && !verbuendet(z, i, wer) && d > 300 && d < 9000 && (weit === 3500 || d < weit)) weit = d;
-    });
-    k.zielX = k.x + k.blick * weit;
-    k.zielGross = MOND.anfang;
+    k.zielGross = MOND.keim;
     k.zielRest = dauer;
-    ereignisse.push({ art: 'zielt', wer });
+    k.zielX = k.blick * 90;
+    k.getroffen = 0;
+    k.doppelsprungFrei = w.luftspruenge;
+    ereignisse.push({ art: 'mondritt', wer });
   }
   if (k.zielRest <= 0) return;
-  k.zielX = begrenze(k.zielX + ((x * MOND.tempo) / 100 | 0), k.x - MOND.weiteste, k.x + MOND.weiteste);
-  k.zielGross = begrenze(k.zielGross + (y >= 40 ? MOND.wechsel : y <= -40 ? -MOND.wechsel : 0), MOND.kleinster, MOND.groesster);
+  if (dauer - k.zielRest < MOND.waechst) k.zielGross += ((MOND.anfang - MOND.keim) / MOND.waechst) | 0;
+  else k.zielGross = begrenze(k.zielGross + (y >= 40 ? MOND.wechsel : y <= -40 ? -MOND.wechsel : 0), MOND.kleinster, MOND.groesster);
+  const [schnell, traege] = MOND.tempo, tempo = schnell - (((schnell - traege) * Math.max(0, k.zielGross - MOND.kleinster)) / (MOND.groesster - MOND.kleinster) | 0);
+  // `zielX` ist beim Ritt das Rolltempo
+  k.zielX = naehere(k.zielX, (tempo * x / 100) | 0, x === 0 ? 3 : MOND.schwung);
+  k.vx = k.zielX;
+  if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
+  if (k.sprungVorgemerkt > 0 && k.boden >= 0) {
+    k.boden = -1;
+    k.vy = MOND.sprung;
+    ereignisse.push({ art: 'sprung', wer });
+    k.sprungVorgemerkt = 0;
+  }
   k.zielRest--;
-  if (dauer - k.zielRest > MOND.mindestens && neu & (Taste.Angriff | Taste.Spezial | Taste.Springen)) k.zielRest = 0;
+  if (dauer - k.zielRest > MOND.waechst + 4 && neu & (Taste.Angriff | Taste.Spezial)) k.zielRest = 0;
   if (k.zielRest > 0) k.zeit = von;
-  k.sprungVorgemerkt = k.angriffVorgemerkt = k.spezialVorgemerkt = 0;
+  k.angriffVorgemerkt = k.spezialVorgemerkt = k.schildVorgemerkt = 0;
+}
+
+export function reitet(k: Kaempfer): boolean {
+  return k.zielRest > 0 && k.lage === Lage.Angriff;
+}
+/** Halber Durchmesser des Mondes, auf dem jemand reitet. `y` ist dabei der Punkt, an dem der Mond den Boden berührt. */
+export function mondRadius(k: Kaempfer): number {
+  return (MOND.halb * k.zielGross / 100) | 0;
+}
+/** Wo die Füße wirklich sind: beim Ritt oben auf dem Mond. */
+export function fussVon(k: Kaempfer): number {
+  return reitet(k) ? k.y + mondRadius(k) * 2 : k.y;
+}
+/** Der Mond zerplatzt, die Reiterin steht dort in der Luft, wo sie eben noch oben stand. */
+function platze(k: Kaempfer, wer: number, ereignisse: Ereignis[]): void {
+  ereignisse.push({ art: 'mond', wer, x: k.x, y: k.y, gross: k.zielGross });
+  k.y += mondRadius(k) * 2;
+  k.boden = -1;
+  k.zielGross = k.zielRest = 0;
+}
+
+/** Der Mond überrollt alles, was ihm im Weg steht, und reißt zum Schluss alles ringsum mit. */
+function ritt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[], kampf: boolean): void {
+  z.kaempfer.forEach((k, von) => {
+    if (k.lage !== Lage.Angriff || k.zielGross === 0 || k.starre > 0) return;
+    const ende = k.zielRest === 0, r = mondRadius(k), mitte = k.y + r, weit = ende ? (r * MOND.welle / 100) | 0 : r;
+    const kraft = 100 - (((100 - MOND.schwaechster) * Math.max(0, k.zielGross - MOND.kleinster)) / (MOND.groesster - MOND.kleinster) | 0);
+    const a = ende ? MOND.platzt : MOND.rollt, hieb = { ...a, wachs: (a.wachs * kraft / 100) | 0 };
+    if (ende || k.zielRest % MOND.takt === 0) k.getroffen = 0;
+    const blick = k.zielX < 0 ? -1 : 1;
+    if (ende) platze(k, von, ereignisse);
+    if (kampf && (ende || k.zielGross >= MOND.kleinster)) z.kaempfer.forEach((o, auf) => {
+      const w = werte[auf] ?? werte[0], fuss = fussVon(o);
+      if (!w || (k.getroffen & (1 << auf)) || verbuendet(z, auf, von) || unverwundbar(o)) return;
+      // Wer schon oben auf Höhe der Reiterin ist, wird nicht überrollt: So kommt man an sie heran
+      if (!ende && fuss > k.y + ((r * 3) >> 1)) return;
+      // Nächster Punkt des Körpers zur Mitte des Mondes
+      const dx = begrenze(k.x, o.x - w.halbeBreite, o.x + w.halbeBreite) - k.x, dy = begrenze(mitte, fuss, fuss + hoeheVon(o, w)) - mitte;
+      if (dx * dx + dy * dy > weit * weit) return;
+      k.getroffen |= 1 << auf;
+      const t: Hieb = { fern: true, von, auf, a: hieb, schaden: (a.schaden * kraft / 100) | 0, richtung: ende ? (o.x >= k.x ? 1 : -1) : blick, angriff: Schlag.Super, x: k.x + dx, y: mitte + dy };
+      if (!blocke(o, k, t, ereignisse)) schleudere(z, t, w, arena, ereignisse);
+    });
+    if (ende) k.vy = 210;
+  });
 }
 
 /** Bewegung, Wurf und Hub während eines Spezialangriffs. */
@@ -906,8 +963,7 @@ function fuehreSpezial(k: Kaempfer, wer: number, x: number, y: number, neu: numb
   const s = spezialVon(k, w);
   if (!s) return;
   if (s.wirft !== undefined && k.zeit === s.anlauf + 1) wirf(z, wer, s.wirft, ereignisse);
-  if (s.zielt) ziele(k, wer, x, y, s.zielt, z, neu, ereignisse);
-  if (s.zielt && k.zeit === s.anlauf + 1) mond(z, wer, ereignisse);
+  if (s.reitet) reite(k, wer, x, y, s.reitet, neu, w, ereignisse);
   if (s.lawine && k.zeit === s.anlauf + 1) lawine(z, wer, s.lawine, ereignisse);
   if (s.steht && k.zeit <= s.steht) k.vx = k.vy = 0;
   if (s.hub) {
@@ -1552,8 +1608,8 @@ function verschiebe(
     // Über die Kante schiebt die Böe niemanden, der auf den Füßen steht
     if (p && wind && k.x >= p.links && k.x <= p.rechts) k.x = begrenze(k.x + wind, p.links, p.rechts);
     if (p && k.x >= p.links && k.x <= p.rechts) return;
-    // Beim Zuschlagen und Liegen rutscht man nicht über die Kante.
-    if (p && (k.lage === Lage.Angriff || k.lage === Lage.Liegen || (k.lage >= Lage.Schild && k.lage !== Lage.LuftAusweichen))) {
+    // Beim Zuschlagen und Liegen rutscht man nicht über die Kante, der Mond rollt darüber hinweg.
+    if (p && !reitet(k) && (k.lage === Lage.Angriff || k.lage === Lage.Liegen || (k.lage >= Lage.Schild && k.lage !== Lage.LuftAusweichen))) {
       k.x = begrenze(k.x, p.links, p.rechts);
       k.vx = 0;
       return;
@@ -1563,7 +1619,7 @@ function verschiebe(
     if (k.lage === Lage.Getroffen) return;
     // Wer mitten im Absprung über die Kante rutscht, springt trotzdem.
     if (k.lage === Lage.Absprung) k.sprungVorgemerkt = 2;
-    wechsle(k, Lage.Luft);
+    if (!reitet(k)) wechsle(k, Lage.Luft);
   }
 
   k.y += k.vy;
@@ -1582,6 +1638,10 @@ function verschiebe(
       k.boden = i;
       k.schnellfall = 0;
       k.durchfallen = 0;
+      if (reitet(k)) {
+        if (tempo > 40) ereignisse.push({ art: 'landung', wer, hart, tempo });
+        return;
+      }
       k.landeDauer = hart ? BODEN.harteLandeDauer : BODEN.landeDauer;
       if (k.lage === Lage.Angriff) k.landeDauer = (spezialVon(k, w) ?? w.angriffe[k.angriff])?.landung ?? 8;
       if (k.hilflos) k.landeDauer = KAMPF.hilflosLandung;

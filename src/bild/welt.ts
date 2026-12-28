@@ -3,7 +3,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { einstellungen, type Stufe } from '../einstellungen';
-import { Lage, boe, Phase, verbuendet, type Ereignis, type Zustand } from '../regeln/spiel';
+import { boe, Phase, verbuendet, type Ereignis, type Zustand, reitet } from '../regeln/spiel';
 import { Schlag, Wurfding } from '../regeln/angriffe';
 import { FARBTON, LEUCHTFARBEN } from '../farben';
 import { faerbeUm } from './kleidung';
@@ -423,10 +423,9 @@ export class Welt {
       this.dunkel = Math.max(this.dunkel, einstellungen.ruhig ? 0.12 : 0.36);
       if (!einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.022);
     }
-    // Vom ersten Schrei bis zum Aufschlag steht die Welt im Mondlicht
-    const mond = neu.geschosse.some((g) => g.art === Wurfding.Mond), holt = neu.kaempfer.some((k, i) => k.lage === Lage.Angriff && k.angriff === Schlag.Super && k.zeit < 46 && this.figuren[i]?.name === 'adnaya');
-    this.nacht = MathUtils.damp(this.nacht, mond || holt ? (einstellungen.ruhig ? 0.6 : 0.92) : 0, mond || holt ? 6 : 3.2, t);
-    if (mond && !einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.03);
+    // Solange jemand auf dem Mond reitet, liegt die Welt im Mondlicht. Etwas heller als früher, damit alle gut zu sehen sind.
+    const mond = neu.kaempfer.some(reitet);
+    this.nacht = MathUtils.damp(this.nacht, mond ? (einstellungen.ruhig ? 0.4 : 0.68) : 0, mond ? 6 : 3.2, t);
     this.dunkel = Math.max(this.dunkel, this.gewalten.schritt(t, neu, a, this.figuren.slice(0, this.aktiv)));
     this.teilchen.schritt(t);
     this.fuehreKamera(echt, neu);

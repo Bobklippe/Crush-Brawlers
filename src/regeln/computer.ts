@@ -6,7 +6,7 @@ import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import type { Arena, Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { FLUT, rettung, SCHEIBE, stelle } from './leuchtturm';
-import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand } from './spiel';
+import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
 import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, SUPER, type FigurWerte } from './werte';
 
 /** Wie gut der Gegner spielt. Alle Anteile in Prozent. */
@@ -39,15 +39,15 @@ interface Koennen {
   blitz: number;
   /** Wie oft er den vollen Superangriff einsetzt, wenn es gerade passt. */
   super: number;
-  /** So weit liegt sein Zielkreuz beim Mondsturz höchstens daneben, und so groß lässt er den Mond. */
+  /** So weit verschätzt er sich beim Mondritt höchstens, und so groß lässt er den Mond. */
   daneben: number;
   mond: number;
 }
 /** Gemessen mit `werkzeuge/staerke.vorlage.ts`: Die Stufen teilen gegen Menschen ein Viertel weniger aus als zuerst. */
 export const KOENNEN: Record<Staerke, Koennen> = {
-  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 17, strafe: 16, wucht: 12, schild: 17, konter: 38, griffSchild: 16, griff: 2, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 2, blitz: 45, super: 4, daneben: 2200, mond: 170 },
-  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 15, strafe: 15, wucht: 12, schild: 29, konter: 75, griffSchild: 20, griff: 2, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 80, super: 10, daneben: 1100, mond: 160 },
-  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 16, strafe: 21, wucht: 11, schild: 38, konter: 75, griffSchild: 23, griff: 2, ausweichen: 29, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 95, super: 20, daneben: 500, mond: 140 },
+  leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 17, strafe: 16, wucht: 12, schild: 17, konter: 38, griffSchild: 16, griff: 2, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 2, blitz: 45, super: 4, daneben: 1600, mond: 150 },
+  mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 15, strafe: 15, wucht: 12, schild: 29, konter: 75, griffSchild: 20, griff: 2, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 80, super: 10, daneben: 800, mond: 125 },
+  schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 16, strafe: 21, wucht: 11, schild: 38, konter: 75, griffSchild: 23, griff: 2, ausweichen: 29, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 95, super: 20, daneben: 300, mond: 95 },
 };
 
 /** In so vielen Schritten trifft das nächste fremde Geschoss, sonst 999. */
@@ -216,7 +216,7 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
 export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
   const e = ueberlege(z, wer, bau, laune, g, w), k = z.kaempfer[wer];
   // Bei Flut nicht aus Versehen durch die Scheibe hinunter ins Wasser
-  return bau.dreht && z.flutLage && k && k.boden >= 0 && e.y < 0 && !(e.tasten & Taste.Schild) && k.lage !== Lage.Schild ? { ...e, y: k.seitUnten === 0 ? -40 : e.y } : e;
+  return bau.dreht && z.flutLage && k && k.boden >= 0 && e.y < 0 && !(e.tasten & Taste.Schild) && k.lage !== Lage.Schild && !(e.tasten & ~k.letzteTasten & (Taste.Angriff | Taste.Spezial)) ? { ...e, y: Math.max(e.y, -40) } : e;
 }
 function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
   const k = z.kaempfer[wer];
@@ -271,11 +271,15 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   const seite = dx >= 0 ? 1 : -1, weit = Math.abs(dx);
 
   if (k.lage === Lage.Angriff) {
-    // Mondsturz: das Kreuz dorthin schieben, wo der andere gleich ist
-    if (k.zielRest > 0) {
-      const wohin = ziel.x + ziel.vx * 14 + (wurf((z.schritt >> 5) + laune, wer + 230, 201) - 100) * (kann.daneben / 100 | 0), fehlt = wohin - k.zielX;
-      const y = k.zielGross < kann.mond - 6 ? 100 : k.zielGross > kann.mond + 6 ? -100 : 0;
-      return { x: Math.abs(fehlt) < 250 ? 0 : fehlt > 0 ? 100 : -100, y, tasten: k.zielRest < 115 && Math.abs(fehlt) < 400 && !y ? frisch(Taste.Angriff) : 0 };
+    // Mondritt: überrollen, wer im Weg steht, und platzen lassen, sobald es sich lohnt oder unter ihm nichts mehr ist
+    if (reitet(k)) {
+      const r = mondRadius(k), fehlt = dx + (wurf((z.schritt >> 5) + laune, wer + 230, 201) - 100) * (kann.daneben / 100 | 0);
+      const fester = arena.plattformen.some((p) => !p.weg && k.x > p.links - 300 && k.x < p.rechts + 300 && k.y > p.oben - 200);
+      const amRand = k.boden >= 0 && (k.zielX > 0 ? haupt.rechts - k.x : k.x - haupt.links) < 1500 && (ziel.x - k.x) * k.zielX > 0 && (ziel.x > haupt.rechts || ziel.x < haupt.links);
+      const lohnt = ziel.lage !== Lage.Getroffen && !unverwundbar(ziel) && weit < r + 600 && Math.abs(dy - r) < r + 700 && k.zielRest < 110 && ruhig < kann.konter;
+      if (!fester && k.vy < 0) return { x: zurMitte * 100, y: 0, tasten: frisch(Taste.Angriff) };
+      const y = k.zielGross < kann.mond - 4 ? 100 : k.zielGross > kann.mond + 4 ? -100 : 0;
+      return { x: amRand ? -seite * 100 : fehlt > 0 ? 100 : -100, y, tasten: lohnt ? frisch(Taste.Angriff) : dy > r * 2 && weit < 2600 && k.boden >= 0 ? frisch(Taste.Springen) : 0 };
     }
     // Schrei: je weiter weg der andere ist, desto tiefer der Atemzug
     if (k.angriff === Schlag.SpezialStand && w.spezial[0]?.halten) return { x: 0, y: 0, tasten: weit > 2600 && k.ladung < ruhig * 45 / 100 ? Taste.Spezial : 0 };
@@ -293,18 +297,18 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
     const r = k.x > haupt.rechts - 1800 ? -1 : k.x < haupt.links + 1800 ? 1 : vomBlitz >= 0 ? 1 : -1;
     return { x: r * 100, y: 0, tasten: 0 };
   }
-  // Unter dem Zielkreuz oder dem fallenden Mond: nichts wie weg, im letzten Moment Schild hoch
-  let mondX = 0, mondNah = 0, mondFaellt = false;
-  z.kaempfer.forEach((o, i) => { if (z.teams[i] !== z.teams[wer] && o.zielRest > 0 && o.zielRest < 124) { mondX = o.zielX; mondNah = o.zielGross; } });
-  for (const q of z.geschosse) if (q.art === Wurfding.Mond && z.teams[q.wer] !== z.teams[wer]) { mondX = q.x; mondNah = q.gross; mondFaellt = q.y - k.y < 3600; }
-  if (mondNah && Math.abs(k.x - mondX) < mondNah * 14 + 700 && k.lage !== Lage.Greifen && wurf((z.schritt >> 6) + laune, wer + 240, 100) < kann.blitz) {
-    if (mondFaellt && k.boden >= 0) return { x: 0, y: 0, tasten: Taste.Schild };
-    const r = k.x > haupt.rechts - 1800 ? -1 : k.x < haupt.links + 1800 ? 1 : k.x >= mondX ? 1 : -1;
-    return { x: r * 100, y: 0, tasten: 0 };
+  // Ein Mond rollt heran: Schild hoch oder darüberspringen und sie herunterholen
+  const reiter = z.kaempfer.find((o, i) => z.teams[i] !== z.teams[wer] && reitet(o) && (k.x - o.x) * o.zielX > -400 && Math.abs(k.x - o.x) < mondRadius(o) + 1500 && Math.abs(k.y - o.y) < 2600);
+  if (reiter && k.lage !== Lage.Greifen && wurf((z.schritt >> 6) + laune, wer + 240, 100) < kann.blitz) {
+    const hoch = wurf((z.schritt >> 6) + laune, wer + 250, 100) < 55, zu = reiter.x > k.x ? 100 : -100;
+    if (k.boden >= 0 && !hoch) return { x: 0, y: 0, tasten: Taste.Schild };
+    if (k.boden >= 0) return { x: zu, y: 0, tasten: frisch(Taste.Springen) };
+    if (k.vy < 80 && k.y < fussVon(reiter) && k.doppelsprungFrei > 0 && k.hilflos === 0) return { x: zu, y: 0, tasten: frisch(Taste.Springen) };
+    if (Math.abs(k.x - reiter.x) < 1300 && k.y > fussVon(reiter) - 1200) return { x: zu, y: 0, tasten: frisch(Taste.Angriff) };
   }
   // Lawine über dem Kopf oder Leuchtfeuer voraus: Schild hoch
   const ueberMir = z.geschosse.some((q) => (q.art === Wurfding.Hagel || q.art === Wurfding.Schornstein) && z.teams[q.wer] !== z.teams[wer] && Math.abs(q.x - k.x) < 1100 && q.y > k.y && q.y - k.y < 4200);
-  const superDroht = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.Super && ziel.zielGross === 0 && dx * ziel.blick < 0 && dy > -2600 && dy < 1500;
+  const superDroht = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.Super && !reitet(ziel) && dx * ziel.blick < 0 && dy > -2600 && dy < 1500;
   if ((ueberMir || superDroht) && k.boden >= 0 && k.schild > 600 && wurf((z.schritt >> 6) + laune, wer + 210, 100) < kann.schild + 30) return { x: 0, y: 0, tasten: Taste.Schild };
 
   // Rollen und Wegducken beginnen im Schild, deshalb kommt die Antwort hier zuerst dran

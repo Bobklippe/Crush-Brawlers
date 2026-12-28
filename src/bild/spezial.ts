@@ -66,7 +66,7 @@ export class Spezialbild {
 
   /** Gibt die Stärke der Druckwelle zurück, 0 heißt keine. */
   ereignis(e: Ereignis, k: Kaempfer, farbe: Color): { x: number; y: number; welle: number; ruck: number; /** Lichtblitz: Farbe, Stärke, Dauer. */ licht?: Color; hell?: number; dauer?: number } | null {
-    if (e.art === 'mond' || e.art === 'zielt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe);
+    if (e.art === 'mond' || e.art === 'mondritt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe);
     const t = this.teilchen, r = einstellungen.ruhig, x = k.x / 1000, y = k.y / 1000;
     const ring = (rx: number, ry: number, g: number, dauer: number, f: Color, a = 0.85, streck = 1) =>
       t.neu({ x: rx, y: ry, z: 0.45, form: Form.Ring, dreh: 0, streck, g0: g * 0.2, g1: g, dauer, glut: 0.9 }, f, a);
@@ -179,7 +179,7 @@ export class Spezialbild {
   schritt(dt: number, zeit: number, z: Zustand, a: number, figuren: readonly FigurBild[]): void {
     const zahl = [0, 0, 0, 0, 0], t = this.teilchen;
     let bei = 0;
-    this.schall.schritt(dt, zeit, z, a, figuren);
+    this.schall.schritt(dt, z, a, figuren);
     for (const g of z.geschosse) {
       const art = GESCHOSSE[g.art], reihe = this.vorrat[g.art];
       if (!art || !reihe) continue;

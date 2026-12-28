@@ -91,12 +91,10 @@ export class Geschehen {
         case 'wurf': spiele('wurf', { hoehe: streue(schwer) }); break;
         case 'geworfen':
           if (e.was === Wurfding.Schall) { spiele('schrei', { hoehe: streue(1.12 - k.ladung * 0.005), laut: 0.7 + k.ladung * 0.012 }); if (k.ladung > 24) ton.ducke(0.5, 0.4); }
-          if (e.was === Wurfding.Mond) { spiele('mondfall', { hoehe: 1 }); ton.ducke(0.35, 1.1); }
           if (e.was < 3) spiele((['ziegel', 'licht', 'falle'] as const)[e.was] ?? 'ziegel'); break;
-        case 'zielt': spiele('mondruf', { hoehe: 1 }); ton.ducke(0.4, 1.2); break;
+        case 'mondritt': spiele('mondruf', { hoehe: 1.15 }); spiele('mondfall', { hoehe: 1, laut: 0.6 }); ton.ducke(0.4, 1.2); break;
         case 'mond': spiele('mondsturz', { hoehe: 1.1 - e.gross * 0.0009 }); ton.ducke(0.25, 0.9); break;
         case 'geschossEnde': {
-          if (e.was === Wurfding.Mond) break;
           if (e.was === Wurfding.Schall) { if (e.wie !== 1) spiele(einer('leicht'), { hoehe: streue(1.3), laut: 0.6 }); break; }
           const hagel = e.was === Wurfding.Hagel;
           if (hagel && e.wie === 1) break;

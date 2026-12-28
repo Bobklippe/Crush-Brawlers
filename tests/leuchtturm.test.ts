@@ -4,6 +4,7 @@ import { denke } from '../src/regeln/computer';
 import { AUFZUG, FLUT, rettung, SCHEIBE, stelle, wasserstand } from '../src/regeln/leuchtturm';
 import { neuesGedaechtnis } from '../src/regeln/lernen';
 import { kopiere, Lage, neuesSpiel, Phase, pruefsumme, rechneSchritt, Taste, type Eingabe, type Ereignis, type Zustand } from '../src/regeln/spiel';
+import { neueUebung, uebe } from '../src/regeln/uebung';
 import { FIGUREN } from '../src/regeln/werte';
 
 const still: Eingabe = { x: 0, y: 0, tasten: 0 }, W = [FIGUREN.onno, FIGUREN.tilda];
@@ -105,6 +106,26 @@ describe('Leuchtturm', () => {
       k.x = 1000;
       for (let i = 0; i < 90 && k.boden < 5; i++) rechneSchritt(z, [{ x: 0, y: 0, tasten: i < 22 || i > 24 ? Taste.Springen : 0 }, still], LEUCHTTURM, F);
       expect(k.boden, w.gewicht + '').toBeGreaterThan(4);
+    }
+  });
+
+  it('Übungsfigur und Computer tippen sich bei Flut nie selbst von der Scheibe', () => {
+    for (const verhalten of ['steht', 'springt', 'schildet', 'lenkt', 'kaempft'] as const) for (const start of [3, 9, 77]) {
+      const z = neu(true, start), u = { ...neueUebung(), verhalten }, g = neuesGedaechtnis('mittel'); let durch = 0, ertrunken = 0, fluten = 0;
+      for (let i = 0; i < 6500; i++) {
+        z.kaempfer.forEach((k) => { k.leben = 3; });
+        Object.assign(z.kaempfer[0]!, { schutz: 99 });
+        const ein = uebe(u, z, LEUCHTTURM, start, g, W[1]);
+        for (const e of rechneSchritt(z, [still, ein], LEUCHTTURM, W)) {
+          if (e.art === 'durchfall' && e.wer === 1 && z.flutLage) durch++;
+          if (e.art === 'platsch' && e.wer === 1) ertrunken++;
+          if (e.art === 'flut' && e.was === 2) fluten++;
+        }
+        u.ruhe++;
+      }
+      expect(durch, verhalten).toBe(0);
+      expect(fluten).toBeGreaterThan(1);
+      expect(ertrunken, `${verhalten} ${start}`).toBeLessThanOrEqual(1);
     }
   });
 });

@@ -7,7 +7,7 @@ import { DACHGARTEN, type Plattform } from '../regeln/arena';
 /** Flächen der laufenden Arena, für die Schattenflecke unter den Füßen. Setzt `Welt` in jedem Bild. */
 export const flaechen: { jetzt: readonly Plattform[] } = { jetzt: DACHGARTEN.plattformen };
 import { Schlag } from '../regeln/angriffe';
-import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer } from '../regeln/spiel';
+import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer, fussVon, reitet } from '../regeln/spiel';
 import { SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, SUPER, type FigurWerte } from '../regeln/werte';
 import { einstellungen } from '../einstellungen';
 import { Ausdruck, MIENE, type Miene, type MundOrt } from './ausdruck';
@@ -355,7 +355,7 @@ export class FigurBild {
     let m: Miene | null = null;
     if (L === Lage.Getroffen) m = k.starre > 0 || k.zeit < 12 ? MIENE.schmerz : k.taumelt ? MIENE.schreck : MIENE.schmerz;
     else if (L === Lage.Schild && this.aussehen.ruft) m = MIENE.zugekniffen;
-    else if (L === Lage.Angriff && this.aussehen.ruft) m = k.laedt > 0 || (k.angriff === Schlag.SpezialStand && k.zeit < 10) ? MIENE.luftholen : k.zielRest > 0 ? MIENE.schrei : k.zeit <= ende + 4 || k.zeit < 16 ? (k.angriff === Schlag.SpezialSeite || k.angriff === Schlag.SpezialHoch ? MIENE.lachen : MIENE.schrei) : null;
+    else if (L === Lage.Angriff && this.aussehen.ruft) m = k.laedt > 0 || (k.angriff === Schlag.SpezialStand && k.zeit < 10) ? MIENE.luftholen : k.zielRest > 0 ? MIENE.lachen : k.zeit <= ende + 4 || k.zeit < 16 ? (k.angriff === Schlag.SpezialSeite || k.angriff === Schlag.SpezialHoch ? MIENE.lachen : MIENE.schrei) : null;
     else if (L === Lage.Angriff) m = k.laedt > 0 ? MIENE.anstrengung : k.zeit <= ende + 4 ? ((k.angriff >= Schlag.WuchtSeite && k.angriff <= Schlag.WuchtTief) || k.angriff === Schlag.Super ? MIENE.schrei : MIENE.anstrengung) : null;
     else if (L === Lage.Gehalten) m = MIENE.schreck;
     else if (L === Lage.Liegen) m = MIENE.schmerz;
@@ -372,10 +372,11 @@ export class FigurBild {
   }
 
   schritt(dt: number, zeit: number, alt: Kaempfer, neu: Kaempfer, a: number): void {
-    const sprung = Math.abs(neu.x - alt.x) > 1500 || Math.abs(neu.y - alt.y) > 1500;
+    const altY = fussVon(alt), neuY = fussVon(neu), sprung = Math.abs(neu.x - alt.x) > 1500 || Math.abs(neuY - altY) > 1500;
     const u = sprung ? 1 : a;
     const x = MathUtils.lerp(alt.x, neu.x, u) / 1000;
-    const y = MathUtils.lerp(alt.y, neu.y, u) / 1000;
+    // Beim Mondritt steht sie oben auf dem Mond
+    const y = MathUtils.lerp(altY, neuY, u) / 1000;
     const vx = neu.vx * 0.06, vy = neu.vy * 0.06;   // Meter pro Sekunde
     this.gruppe.visible = neu.lage !== Lage.Besiegt;
     if (!this.gruppe.visible) return;
@@ -432,9 +433,13 @@ export class FigurBild {
     // Einzelbild im laufenden Angriff, auch zwischen zwei Schritten
     const gleich = alt.lage === neu.lage && alt.angriff === neu.angriff && neu.zeit >= alt.zeit;
     const z = gleich ? MathUtils.lerp(alt.zeit, neu.zeit, u) : neu.zeit;
-    if (neu.lage === Lage.Angriff && neu.angriff === Schlag.Super && neu.zielRest > 0) {
-      w.zielen = 1;
-      tempo = 20;
+    const aufMond = reitet(neu);
+    if (aufMond) {
+      // Balanciert mit trippelnden Schritten, je schneller er rollt, desto mehr
+      const v = MathUtils.smoothstep(Math.abs(vx), 1, 5);
+      w.zielen = 1 - v;
+      w.rennen = v;
+      tempo = 16;
     } else if (s && werte) {
       const dauer = werte.anlauf + werte.aktiv + werte.ende;
       let bildNr = z;
@@ -522,7 +527,9 @@ export class FigurBild {
     }
     const weg = Math.abs(x - this.letztX);
     const L = (n: Name) => this.akt[n].getClip().duration;
-    const lauf = (n: Name, d: number) => { this.akt[n].time = (this.akt[n].time + d) % L(n); };
+    /** Auf dem rollenden Mond läuft sie rückwärts, sonst fiele sie vorn herunter. */
+    const herum = aufMond ? -1 : 1;
+    const lauf = (n: Name, d: number) => { this.akt[n].time = (this.akt[n].time + d + L(n)) % L(n); };
     lauf('stehen', dt);
     lauf('haengen', dt);
     lauf('sieg', dt);
@@ -531,7 +538,7 @@ export class FigurBild {
     this.akt.hochziehen.time = Math.min(1, (neu.zeit + a) / KANTE.ziehDauer) * L('hochziehen') * 0.995;
     lauf('steigen', dt); lauf('gipfel', dt); lauf('fallen', dt * 1.4);
     if (weg < 1) {
-      lauf('rennen', (weg / this.aussehen.rennt) * L('rennen'));
+      lauf('rennen', herum * (weg / this.aussehen.rennt) * L('rennen'));
       lauf('gehen', (weg / this.aussehen.geht) * L('gehen'));
     }
     this.akt.absprung.time = Math.min(1, (neu.zeit + a) / this.werte.absprungDauer) * L('absprung') * 0.98;
