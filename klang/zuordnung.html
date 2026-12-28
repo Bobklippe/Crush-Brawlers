@@ -16,11 +16,13 @@ button,textarea{font:inherit;color:inherit;border:0;border-radius:12px;backgroun
 .play{width:56px;height:56px;padding:0;font-size:22px;background:var(--gold);color:#2a1740}.laeuft{background:var(--gut)!important;color:#08220f!important}
 .nimm[aria-pressed=true]{background:var(--gut);color:#08220f;font-weight:700}.nimm{min-width:104px;height:56px}
 .w{display:flex;align-items:center;gap:1px;height:26px;margin-top:3px}.w i{flex:1;background:var(--gold);border-radius:2px;min-height:2px;opacity:.75}.m{font-size:14px;min-width:0}.m small{opacity:.75;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#meldung{position:fixed;inset:auto 12px 90px;pointer-events:none;z-index:3;background:#ff6b5e;color:#2b0502;font-weight:600;padding:14px 16px;border-radius:14px}
 footer{position:fixed;inset:auto 0 0;background:#120a22f2;border-top:2px solid var(--rand)}footer div,#fuss{display:flex;gap:10px;align-items:center}footer div{max-width:760px;margin:auto;padding:12px 16px}footer span,#fuss span{flex:1}#fuss{border-top:2px solid var(--rand)}
 .los{background:var(--gold);color:#2a1740;font-weight:700}textarea{width:100%;min-height:120px;padding:12px;margin-top:12px;background:var(--karte)}
 </style>
 <header><h1 id="titel"></h1><p id="hilfe"></p></header><main id="inhalt"></main>
 <footer><div><button id="zurueck">Zurück</button><span id="stand"></span><button class="los" id="weiter"></button></div></footer>
+<div id="meldung" role="alert" hidden></div>
 <section id="blatt" role="dialog" aria-modal="true" aria-labelledby="fuer" hidden><div id="kopf"><h2 id="fuer"></h2><div><button id="frei">Nur unbenutzte</button><button id="reihe">▶ Alle anhören</button></div></div><div id="toene"></div><div id="fuss"><span id="gewaehlt"></span><button class="los" id="fertig">Fertig</button></div></section>
 <script>
 const D = /*DATEN*/null, $ = (i) => document.getElementById(i), el = (t, k = '', x = '') => { const e = document.createElement(t); e.className = k; e.textContent = x; return e; };
@@ -30,12 +32,36 @@ try { Z = { ...Z, ...JSON.parse(localStorage.getItem(ORT) || '{}') }; } catch { 
 const merke = () => { try { localStorage.setItem(ORT, JSON.stringify(Z)); } catch { /* egal */ } };
 const ton = new Audio(); let verlauf = false, folge = [], jetzt = 0, knopf = null, offen = '', ende = false, uhr = 0;
 const zeit = (nr) => `${TON[nr].dauer.toFixed(1).replace('.', ',')} s`;
-function stopp() { folge = []; clearTimeout(uhr); ton.pause(); aus(); $('reihe').textContent = '▶ Alle anhören'; }
+// Zwei Wege: das normale Abspielen, und wenn Gerät oder Vorschaufenster das ablehnt, der direkte Weg über Web Audio.
+let lauf = 0, direkt = false, werk = null, quelle = null, wacht = 0;
+const melde = (t) => { $('meldung').textContent = t; $('meldung').hidden = !t; };
+function still() { lauf++; clearTimeout(wacht); ton.pause(); if (quelle) { quelle.onended = null; try { quelle.stop(); } catch { /* schon aus */ } quelle = null; } }
+function klinge(nr) {
+  still(); melde(''); const dies = lauf;
+  // Muss gleich beim Tippen geweckt werden, später erlaubt es der Browser nicht mehr
+  try { werk ??= new (window.AudioContext || window.webkitAudioContext)(); if (werk.state !== 'running') werk.resume().catch(() => {}); } catch { /* nur der normale Weg */ }
+  if (direkt) return klingeDirekt(nr, dies);
+  const anders = () => { if (dies !== lauf) return; direkt = true; still(); klingeDirekt(nr, lauf); };
+  ton.onended = () => { if (dies === lauf) { still(); vorbei(); } }; ton.onerror = anders; ton.src = TON[nr].ton;
+  try { ton.play()?.catch(anders); } catch { anders(); }
+  wacht = setTimeout(() => { if (ton.currentTime === 0) anders(); }, 700);
+}
+async function klingeDirekt(nr, dies) {
+  try {
+    if (!werk) throw new Error('kein Web Audio');
+    const s = TON[nr]; if (!s.klang) { const r = atob(s.ton.split(',')[1]), b = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) b[i] = r.charCodeAt(i); s.klang = await new Promise((ok, nein) => werk.decodeAudioData(b.buffer, ok, nein)); }
+    if (dies !== lauf) return;
+    quelle = werk.createBufferSource(); quelle.buffer = s.klang; quelle.connect(werk.destination); quelle.onended = () => { if (dies === lauf) { still(); vorbei(); } }; quelle.start();
+    wacht = setTimeout(() => { if (dies === lauf && werk.state !== 'running') scheitert(); }, 900);
+  } catch { if (dies === lauf) scheitert(); }
+}
+function scheitert() { stopp(); melde('Hier darf die Seite keinen Ton abspielen. Bitte die Datei herunterladen und direkt in Chrome oder Safari öffnen.'); }
+function stopp() { folge = []; clearTimeout(uhr); still(); aus(); $('reihe').textContent = '▶ Alle anhören'; }
 function aus() { if (knopf) { knopf.classList.remove('laeuft'); knopf.textContent = knopf.dataset.ruhe; } knopf = null; jetzt = 0; }
-function spiele(nr, k) { aus(); jetzt = nr; knopf = k; k.dataset.ruhe = k.textContent; k.textContent = k.textContent.replace('▶', '■'); k.classList.add('laeuft'); ton.src = TON[nr].ton; ton.play().catch(() => {}); }
+function spiele(nr, k) { aus(); jetzt = nr; knopf = k; k.dataset.ruhe = k.textContent; k.textContent = k.textContent.replace('▶', '■'); k.classList.add('laeuft'); klinge(nr); }
 /** Noch einmal tippen hält an. */
 const tippe = (nr, k) => { const selbst = knopf === k; stopp(); if (!selbst) spiele(nr, k); };
-ton.onended = () => { aus(); if (folge.length) uhr = setTimeout(naechster, 300); else stopp(); };
+const vorbei = () => { aus(); if (folge.length) uhr = setTimeout(naechster, 300); else stopp(); };
 function naechster() { const nr = folge.shift(), k = document.querySelector(`#toene [data-nr="${nr}"]`); if (!k) return stopp(); k.closest('.t').scrollIntoView({ block: 'center', behavior: 'smooth' }); spiele(nr, k); }
 const benutzt = (nr, ohne = '') => Object.keys(NAMEN).filter((k) => k !== ohne && Z.zug[k]?.includes(nr));
 
