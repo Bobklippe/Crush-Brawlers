@@ -216,11 +216,12 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
     return null;
   }
   // Aufzug oder Bauklotz. Steht der andere auch darauf, wird dort gekämpft
-  if (unter && arena.mond && (ziel.boden === k.boden || (k.boden === 5 && Math.abs(ziel.x) < 4500))) return null;
+  // Unter den äußeren Klötzen ist fester Boden, unter dem mittleren ein Krater
+  if (unter && arena.mond && (ziel.boden === k.boden || k.boden < 6)) return null;
   if (unter) return { x: nach(ziel.x), y: 0, tasten: ziel.y > k.y + 1500 || arena.mond ? Taste.Springen : 0 };
   // Über dem Abgrund: weiter in Flugrichtung, solange es noch reicht
   if (k.x < haupt.links || k.x > haupt.rechts) {
-    const drueben = Math.abs(ziel.x - k.x) > 500 && k.vx * (ziel.x - k.x) > 0 && k.y > haupt.oben - 300 && Math.abs(k.x) < 7000;
+    const drueben = Math.abs(ziel.x - k.x) > 500 && k.vx * (ziel.x - k.x) > 0 && k.y > haupt.oben - 300 && Math.abs(k.x) < (arena.mond ? 8000 : 7000);
     if (drueben) return { x: nach(ziel.x), y: 0, tasten: k.vy < 0 && k.doppelsprungFrei > 0 ? frisch(Taste.Springen) : k.vy > 0 ? Taste.Springen : 0 };
   }
   return null;
@@ -321,6 +322,9 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   // Zurück zur Arena
   const draussen = k.x < haupt.links || k.x > haupt.rechts;
   if (k.boden < 0 && draussen) {
+    // Beim Mondritt über der Tiefe: platzen lassen, das wirft sie wieder hinauf, und die Luftsprünge hat sie noch.
+    // Vorerst nur auf dem Traummond, sonst wäre sie als Computer in den anderen Arenen zu stark (dort erst `eifer` neu messen)
+    if (arena.mond && reitet(k)) return { x: zurMitte * 100, y: 0, tasten: k.vy < 0 && k.y < haupt.oben + 200 ? frisch(Taste.Angriff) : 0 };
     const springen = k.vy <= 0 && k.y < haupt.oben - 400 && k.doppelsprungFrei > 0 && wurf((z.schritt >> 7) + laune, wer + 80, 100) < kann.rueckkehr;
     // Erst der Doppelsprung, dann zur Seite, zuletzt nach oben
     if (k.lage === Lage.Luft && k.doppelsprungFrei === 0 && k.hilflos === 0 && k.vy < 0 && wurf((z.schritt >> 6) + laune, wer + 90, 100) < kann.rueckkehr) {
@@ -458,7 +462,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
 
   if (k.boden >= 0 && dy > 1700 && weit < 3200 && ruhig < 70) tasten = frisch(Taste.Springen) || Taste.Springen;
   else if (k.boden < 0 && dy > 900 && k.vy < 40 && k.doppelsprungFrei > 0) tasten = frisch(Taste.Springen);
-  else if (k.boden > 0 && arena.plattformen[k.boden]?.durchlaessig && ((!arena.dreht && !arena.mond) || (z.flutLage === 0 && Math.abs(k.x) < 4300)) && dy < -1200 && k.seitUnten === 0) y = -100;
+  else if (k.boden > 0 && arena.plattformen[k.boden]?.durchlaessig && ((!arena.dreht && !arena.mond) || (z.flutLage === 0 && Math.abs(k.x) < 4300 && (!arena.mond || k.boden !== 6))) && dy < -1200 && k.seitUnten === 0) y = -100;
   else if (k.boden >= 0 && weit > 1500 && weit < 3000 && flink < 5) tasten = frisch(Taste.Springen);
   return { x, y, tasten };
 }

@@ -3,7 +3,7 @@
  * kein Zugriff auf Bild, Uhr oder Browser. Gleiche Eingaben ergeben immer das gleiche Ergebnis.
  */
 import type { Arena } from './arena';
-import { hoeheBei } from './arena';
+import { hoeheBei, mondplatz } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { bewegeGeschosse, lawine, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
@@ -383,7 +383,7 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
       if (anzahl > 2) {
         // Gleichmäßig über die Hauptfläche verteilt, alle schauen zur Mitte
         const weit = Math.min(7600, (arena.plattformen[0]?.rechts ?? 7600) - 500);
-        k.x = (-weit + (2 * weit * i) / (anzahl - 1)) | 0;
+        k.x = arena.mond ? mondplatz(i, anzahl) : (-weit + (2 * weit * i) / (anzahl - 1)) | 0;
         k.blick = k.x > 0 ? -1 : 1;
       }
       if (regeln.leben) k.leben = regeln.leben;
@@ -1523,7 +1523,7 @@ function bewege(
     const leben = mehrere ? k.leben - 1 : k.leben;
     Object.assign(k, neuerKaempfer(arena), {
       leben,
-      x: alle.length > 2 ? arena.dreht || arena.mond ? (-3600 + (7200 * wer) / (alle.length - 1)) | 0 : (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
+      x: arena.mond ? alle.length > 2 ? mondplatz(wer, alle.length) : mehrere && wer % 2 ? 2600 : -2600 : alle.length > 2 ? arena.dreht ? (-3600 + (7200 * wer) / (alle.length - 1)) | 0 : (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
       blick: mehrere && wer % 2 ? -1 : 1,
       y: arena.erscheint,
       boden: -1,

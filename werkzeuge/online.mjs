@@ -36,6 +36,8 @@ pruefe('Beide sehen sich', await warte(a, zahl, 2) && await warte(b, zahl, 2));
 await a.click('.raum .kampflos'); await b.waitForSelector('.regeln');
 // Fünftes Wort im Aufruf: die Arena
 if (process.argv[5]) { await a.click(`[data-merk="karte ${process.argv[5]}"]`); pruefe('Beide sehen die gewählte Arena', await warte(b, (k) => window.netz().lobby?.karte === k, process.argv[5])); await a.screenshot({ path: 'pruefbilder/online_arena.png' }); }
+// Fünf Leben, damit das blinde Durcheinander die Runde nicht vorzeitig beendet
+await a.click('[data-merk="leben 5"]'); await a.waitForTimeout(400);
 await b.tap('.raum .kampflos'); await a.waitForSelector('.raum .kampflos:not(:disabled)');
 await a.click('.raum .kampflos');
 pruefe('Kampf startet auf beiden', await warte(a, () => window.netz().laeuft) && await warte(b, () => window.netz().laeuft));
@@ -49,7 +51,8 @@ const naehe = () => a.evaluate(() => window.figur(1).x - window.figur(0).x);
 const zusammen = async () => {
   const [ta, tb] = (await naehe()) > 0 ? ['KeyD', 'KeyA'] : ['KeyA', 'KeyD'];
   await Promise.all([a.keyboard.down(ta), b.keyboard.down(tb)]);
-  await warte(a, () => Math.abs(window.figur(1).x - window.figur(0).x) < 800, null, 5000);
+  // Auf dem Mond liegen Krater dazwischen: hüpfend hinüber
+  for (let i = 0; i < 14 && !(await warte(a, () => Math.abs(window.figur(1).x - window.figur(0).x) < 800, null, 350)); i++) if (process.argv[5] === 'traummond') { await Promise.all([a.keyboard.press('Space', { delay: 60 }), b.keyboard.press('Space', { delay: 60 })]); }
   await Promise.all([a.keyboard.up(ta), b.keyboard.up(tb)]);
 };
 await zusammen();
@@ -60,7 +63,8 @@ await a.screenshot({ path: 'pruefbilder/online_kampf_pc.png' }); await b.screens
 await a.waitForTimeout(2500);
 const stand = (s) => s.evaluate(() => [0, 1].map((i) => { const k = window.figur(i); return `${k.prozent}/${k.leben}`; }).join(' '));
 const [sa, sb] = await Promise.all([stand(a), stand(b)]);
-pruefe('Schaden und Leben sind gleich, und es gab Treffer', sa === sb && /[1-9]\d*\/|\/[012]/.test(sa), `${sa} | ${sb}`);
+pruefe('Die Runde läuft noch', !(await a.evaluate(() => !!document.querySelector('.geschafft') || !window.netz().laeuft)));
+pruefe('Schaden und Leben sind gleich, und es ist etwas passiert', sa === sb && /[1-9]\d*\/|\/[0-4]/.test(sa), `${sa} | ${sb}`);
 
 // Funkloch: Die Leitung zum Server reißt mitten im Kampf ab
 await b.evaluate(() => window.leitungen.at(-1).close()); await b.waitForTimeout(4500);
@@ -72,7 +76,7 @@ pruefe('Menü des einen hält den anderen nicht auf', (await b.evaluate(() => wi
 
 // Das Handy läuft dreimal in die Tiefe
 await b.keyboard.down('KeyD');
-pruefe('Runde endet auf beiden', await warte(a, () => document.querySelector('.geschafft') !== null, null, 45000) && await warte(b, () => document.querySelector('.geschafft') !== null));
+pruefe('Runde endet auf beiden', await warte(a, () => document.querySelector('.geschafft') !== null, null, 75000) && await warte(b, () => document.querySelector('.geschafft') !== null));
 await b.keyboard.up('KeyD');
 const zahlen = (s) => s.evaluate(() => [...document.querySelectorAll('.ende dd')].slice(1).map((d) => d.textContent).join());
 pruefe('Schadenszähler stimmen überein', (await zahlen(a)) === (await zahlen(b)), `${await zahlen(a)} | ${await zahlen(b)}`);

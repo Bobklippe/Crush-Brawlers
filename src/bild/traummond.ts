@@ -11,7 +11,7 @@ import { BROCKEN, KLOTZ, SCHWEBEN, stelleMond } from '../regeln/traummond';
 import { Form, type Teilchensystem } from './effekte';
 import { EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
-import { ball, bett, BLAU, brocken, farbe, gelaende, GELB, landschaft, meteorit, rakete, ringe, ROSA, scholle, sichel, stern, teddy, wagen, WEISS, wuerfel } from './spielzeug';
+import { ball, bett, BLAU, brocken, farbe, gelaende, GELB, landschaft, meteorit, rakete, ringe, ROSA, SCHLUND, schlundwand, scholle, sichel, stern, teddy, wagen, WEISS, wuerfel } from './spielzeug';
 
 const STAUB = new Color(0.52, 0.51, 0.49), SCHUB = new Color(0.9, 1.5, 3.0);
 /** Schweif von Rakete, Meteorit und Sternschnuppe. */
@@ -37,12 +37,13 @@ export class TraummondBild {
     const stoff = gemaelde('fest', guete), G = this.gruppe;
     const weich = (g: BufferGeometry, m: Material = stoff) => { const n = new Mesh(g, m); n.layers.set(EBENE_WEICH); return n; };
     const teil = (t: BufferGeometry[], x: number, y: number, z: number, g = 1, dreh = 0) => { const m = weich(eins(t)); m.position.set(x, y, z); m.rotation.y = dreh; m.scale.setScalar(g); G.add(m); return m; };
-    // Nur die drei Schollen werfen den einmal gerechneten Schatten
+    // Nur die vier Schollen werfen den einmal gerechneten Schatten
     TRAUMMOND.plattformen.forEach((p, i) => G.add(new Mesh(scholle(p, i), stoff)));
     G.add(weich(landschaft(stufe)));
+    G.add(weich(eins(SCHLUND.map(schlundwand))));
 
     // Felsbrocken, wie sie auf den Mondfotos überall herumliegen: hinten auf den Schollen (mit Schatten) und verstreut im Gelände
-    const hier = [[-11.2, -3.9, 0.55], [-8.4, -4.4, 0.34], [-4.2, -4.3, 0.62], [-3.3, -4.6, 0.28], [1.5, -4.4, 0.40], [4.3, -3.9, 0.52], [7.6, -4.3, 0.46], [11.4, -3.8, 0.60], [-9.8, 1.65, 0.16], [-2.2, 1.7, 0.13], [0.5, 1.75, 0.10], [2.9, 1.7, 0.17], [8.9, 1.65, 0.15]] as const;
+    const hier = [[-11.4, -3.9, 0.55], [-9.0, -4.4, 0.34], [-4.4, -4.3, 0.62], [-3.4, -4.6, 0.28], [2.2, -4.4, 0.40], [4.5, -3.9, 0.52], [8.7, -4.3, 0.46], [11.5, -3.8, 0.60], [-10.0, 1.65, 0.16], [-2.4, 1.7, 0.13], [3.6, 1.75, 0.10], [2.9, 1.7, 0.17], [9.6, 1.65, 0.15]] as const;
     const boden = (x: number) => { const p = TRAUMMOND.plattformen.find((q) => x * 1000 >= q.links && x * 1000 <= q.rechts); return p ? hoeheBei(p, x * 1000) / 1000 : 0; };
     G.add(new Mesh(eins(hier.map(([x, z, r], i) => brocken(r, i).translate(x, boden(x) + r * 0.12, z))), stoff));
     const dort: BufferGeometry[] = [], wieViele = { niedrig: 45, mittel: 90, hoch: 140 }[stufe];
@@ -68,10 +69,10 @@ export class TraummondBild {
     teil(bett(), 14.5, gelaende(14.5, -15) - 0.3, -15, 1.35, -0.5);
     teil(rakete(), 3.6, gelaende(3.6, -21) + 4.2, -21, 3.1, 0.3).rotation.z = -0.10;
     teil(ringe(), -4.6, gelaende(-4.6, -12) + 1.7, -12, 1.9);
-    teil([ball()], 7.4, gelaende(7.4, -10.5) + 1.2, -10.5, 1.35, 0.6).rotation.z = 0.4;
+    teil([ball()], 9.6, gelaende(9.6, -10.5) + 1.2, -10.5, 1.35, 0.6).rotation.z = 0.4;
     for (const [x, z, y, i, g, w] of [
       [-21, -22, 0, 0, 3.4, 0.3], [-17.4, -23, 0, 2, 3.2, -0.2], [-19.4, -22.6, 1, 4, 3, 0.6], [23, -26, 0, 1, 3.8, -0.4], [27, -27, 0, 5, 3.6, 0.2],
-      [24.8, -26.4, 1, 3, 3.4, 0.1], [25, -26.4, 2, 0, 2.8, 0.7], [-1.2, -15, 0, 3, 1.4, 0.5], [10.6, -9.8, 0, 2, 1.1, -0.4],
+      [24.8, -26.4, 1, 3, 3.4, 0.1], [25, -26.4, 2, 0, 2.8, 0.7], [-1.2, -15, 0, 3, 1.4, 0.5], [12.6, -9.8, 0, 2, 1.1, -0.4],
     ] as const) teil(wuerfel(1, i), x, gelaende(x, z) + g * (0.45 + y * 0.95), z, g, w);
 
     // Eine kleine Holzeisenbahn zieht hinten ihre Runde
@@ -94,7 +95,7 @@ export class TraummondBild {
     const klein: [BufferGeometry, number][] = [
       [eins(wuerfel(0.42, 0)), 0.21], [eins(wuerfel(0.42, 4)), 0.21], [stern(0.30, 0.5, 0.12, GELB), 0.25], [ball().scale(0.27, 0.27, 0.27), 0.27], [eins(stift), 0.07], [eins(ringe()).scale(0.32, 0.32, 0.32), 0.32],
     ];
-    const orte = [[-10.6, -2.6], [-8.9, -3.4], [-7.9, -2.2], [-4.1, -3.2], [-2.6, -2.4], [-1.1, -3.7], [0.7, -2.6], [2.2, -3.5], [3.9, -2.5], [7.9, -3.2], [9.2, -2.3], [10.7, -3.4]] as const;
+    const orte = [[-11.2, -2.6], [-10.1, -3.4], [-8.8, -2.2], [-4.9, -3.2], [-3.6, -2.4], [-2.2, -3.7], [2.2, -2.6], [3.2, -3.5], [4.7, -2.5], [8.8, -3.2], [9.9, -2.3], [11.4, -3.4]] as const;
     orte.forEach(([x, z], i) => {
       if (stufe === 'niedrig' && i % 2) return;
       const [g, y] = klein[(i * 5 + 1) % klein.length]!, netz = weich(g);
@@ -136,10 +137,10 @@ export class TraummondBild {
   /** `a` ist der Anteil bis zum nächsten Rechenschritt. */
   schritt(dt: number, z: Zustand, a: number): void {
     const zeit = gemeinsam.uZeit.value as number, p = stelleMond(TRAUMMOND, z).plattformen;
-    this.kloetze.forEach((g, i) => { const q = p[3 + i]!; g.position.y = (q.oben - (q.fahrt?.y ?? 0) * (1 - a)) / 1000; });
+    this.kloetze.forEach((g, i) => { const q = p[4 + i]!; g.position.y = (q.oben - (q.fahrt?.y ?? 0) * (1 - a)) / 1000; });
     // Steckt jemand hinter einem Klotz, weicht er zurück, sonst sähe man die Figur nicht
     this.kloetze.forEach((g, i) => {
-      const q = p[3 + i]!, verdeckt = z.kaempfer.some((k) => k.x > q.links - 400 && k.x < q.rechts + 400 && k.y < q.oben - 60 && k.y > q.oben - 2700);
+      const q = p[4 + i]!, verdeckt = z.kaempfer.some((k) => k.x > q.links - 400 && k.x < q.rechts + 400 && k.y < q.oben - 60 && k.y > q.oben - 2700);
       g.position.z += ((verdeckt ? -1.25 : 0) - g.position.z) * (1 - Math.exp(-dt * 14));
     });
     // Alles Lose hebt ab und kracht am Ende wieder herunter

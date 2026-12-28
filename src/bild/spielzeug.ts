@@ -141,6 +141,9 @@ const KRATER = [[-17, -13, 4.5], [-6.5, -19, 5], [9, -15, 4], [22, -20, 6.5], [-
 /** Viele kleine Krater, nur gemalt. */
 const FLACH = Array.from({ length: 70 }, (_, i) => [((i * 61.8) % 90) - 45, -5 - ((i * 37.7) % 48), 0.5 + ((i * 7.3) % 1.7)] as const);
 
+/** Mitten der Krater ohne Boden, in Metern. */
+export const SCHLUND = [-6.7, 0, 6.7] as const;
+
 /** Geländehöhe hinter der Kampffläche. */
 export function gelaende(x: number, z: number): number {
   let y = -1.1 + Math.sin(x * 0.31 + z * 0.17) * 0.35 + Math.sin(x * 0.11 - z * 0.23 + 2) * 0.7;
@@ -149,8 +152,8 @@ export function gelaende(x: number, z: number): number {
     const d = Math.hypot(x - a, (z - b) * 1.15) / r;
     if (d < 1.5) y += (d < 0.86 ? -0.24 * r * (1 - (d / 0.86) ** 2) : 0) + 0.13 * r * Math.exp(-(((d - 1) / 0.17) ** 2));
   }
-  // Die beiden Abgründe reichen ein Stück nach hinten
-  for (const s of [-1, 1]) { const d = Math.hypot((x - s * 5.9) / 2.3, (z + 4) / 4.6); y -= 13 * Math.max(0, 1 - d * d); }
+  // Die drei Krater ohne Boden reichen ein Stück nach hinten, mit aufgeworfenem Rand
+  for (const a of SCHLUND) { const d = Math.hypot((x - a) / 2.2, (z + 4) / 5.2); y += d < 1 ? -34 * (1 - d ** 6) : 0.55 * Math.exp(-(((d - 1.10) / 0.13) ** 2)); }
   return y;
 }
 
@@ -172,7 +175,23 @@ export function landschaft(stufe: Stufe): BufferGeometry {
     // Kraterböden dunkel, Ränder hell, sonst verschwimmt alles im Licht
     for (const [a, b, r] of KRATER) { const d = Math.hypot(x - a, (z - b) * 1.15) / r; if (d < 1.4) l *= d < 0.9 ? 0.50 + 0.35 * d * d : 1 + 0.55 * Math.exp(-(((d - 1.02) / 0.10) ** 2)); }
     for (const [a, b, r] of FLACH) { const d = Math.hypot(x - a, (z - b) * 1.1) / r; if (d < 1.4) l *= d < 0.85 ? 0.62 + 0.25 * d : 1 + 0.35 * Math.exp(-(((d - 1) / 0.14) ** 2)); }
+    l *= Math.max(0.015, 1 - Math.max(0, -y - 2.2) * 0.22);
+    // In den Kratern ohne Boden ist es schwarz, sobald man über den Rand schaut
+    for (const a of SCHLUND) { const d = Math.hypot((x - a) / 2.2, (z + 4) / 5.2); if (d < 1.2) l *= d < 0.98 ? 0.012 : 1.25; }
     f.set([0.265 * l, 0.262 * l, 0.258 * l], i * 3);
+  }
+  return fertig(g, f);
+}
+
+/** Rückwand eines Kraters ohne Boden: oben zerklüfteter Fels, nach unten verschwindet alles im Schwarz. */
+export function schlundwand(mitte: number): BufferGeometry {
+  const n = 72, tiefen = [-0.12, 0.10, 0.35, 0.7, 1.1, 1.6, 2.2, 3.0, 4.0, 16], reihe = tiefen.length, g = new PlaneGeometry(1, 1, n, reihe - 1), p = g.getAttribute('position'), f = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const w = Math.PI * (1.12 - 1.24 * ((i % (n + 1)) / n)), t = tiefen[Math.floor(i / (n + 1))]!, zackig = 0.035 * Math.sin(w * 13 + mitte) + 0.03 * Math.sin(w * 29 + t * 2.3) + 0.03 * Math.sin(t * 4.1 + w * 5), eng = 0.985 - Math.min(0.10, t * 0.05) + zackig * Math.min(1, Math.max(0, t) * 1.5);
+    const x = mitte + Math.cos(w) * 2.2 * eng, z = -4 - Math.sin(w) * 5.2 * eng, rx = mitte + Math.cos(w) * 2.2 * 1.06, rz = -4 - Math.sin(w) * 5.2 * 1.06;
+    p.setXYZ(i, x, gelaende(rx, rz) - t, z);
+    const l = 0.24 * Math.exp(-Math.max(0, t) * 1.25) * (0.9 + 0.2 * Math.sin(w * 17 + t * 6));
+    f.set([l, l * 0.99, l * 0.98], i * 3);
   }
   return fertig(g, f);
 }
@@ -211,6 +230,8 @@ export function scholle(fl: Plattform, nr: number): BufferGeometry {
       }
       if (Math.min(x0 - links, rechts - x0) < 1e-3) x += (x0 < (links + rechts) / 2 ? 1 : -1) * (tief * 0.05 + Math.max(0, Math.sin(y * 2.1 + z0 * 1.3)) * 0.25 * rund);
       l *= 0.95 - Math.min(0.62, tief * 0.085);
+      // An den Kraterwänden verschluckt die Tiefe das Licht
+      if (Math.min(x0 - links, rechts - x0) < 0.02 && z0 < 1.9) l *= Math.max(0.02, 1 - tief * 0.30);
     }
     p.setXYZ(i, x, y + auf, z);
     const k = Math.min(1, tief * 0.12);

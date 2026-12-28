@@ -65,20 +65,26 @@ export const LEUCHTTURM: Arena = {
   grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 16500 },
 };
 
-/** Adnayas Heimat: drei Mondflächen, dazwischen tiefe Krater. Die Bauklötze (3, 4, 5) hängt `stelle` in jedem Schritt an. */
+/** Adnayas Heimat: vier Mondflächen, dazwischen drei Krater ohne Boden, einer genau in der Mitte. Die Bauklötze (4, 5, 6) hängt `stelle` in jedem Schritt an. */
 export const TRAUMMOND: Arena = {
   name: 'traummond',
   mond: true,
   erscheint: 6800,
   plattformen: [
-    { links: -4800, rechts: 4800, oben: 0, durchlaessig: false, profil: [[-4800, 0], [-3100, 430], [-1300, 0], [-500, 40], [1900, 640], [3700, 60], [4800, 0]] },
-    { links: -12000, rechts: -7000, oben: 500, durchlaessig: false, profil: [[-12000, 0], [-10300, 460], [-8900, 60], [-7900, 190], [-7000, 0]] },
-    { links: 7000, rechts: 12000, oben: 500, durchlaessig: false, profil: [[7000, 0], [8300, 330], [9600, 20], [10900, 420], [12000, 0]] },
+    { links: -5400, rechts: -1400, oben: 0, durchlaessig: false, profil: [[-5400, 0], [-4200, 380], [-3100, 20], [-2300, 420], [-1400, 0]] },
+    { links: 1400, rechts: 5400, oben: 0, durchlaessig: false, profil: [[1400, 0], [2300, 300], [3200, 60], [4400, 620], [5400, 0]] },
+    { links: -12200, rechts: -8000, oben: 500, durchlaessig: false, profil: [[-12200, 0], [-10600, 460], [-9400, 60], [-8700, 240], [-8000, 0]] },
+    { links: 8000, rechts: 12200, oben: 500, durchlaessig: false, profil: [[8000, 0], [9100, 340], [10200, 20], [11300, 420], [12200, 0]] },
   ],
-  start: { x: -1500, y: 0 },
-  abstandStart: 3000,
+  start: { x: -3400, y: 0 },
+  abstandStart: 3400,
   grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 15500 },
 };
+/** Traummond: Hier beginnen und erscheinen mehr als zwei, nie über einem Krater. Die ersten so vielen, von links nach rechts. */
+const MONDPLAETZE = [-4700, -2100, 2100, 4700, -9000, 9000, -11000, 11000] as const;
+export function mondplatz(wer: number, anzahl: number): number {
+  return MONDPLAETZE.slice(0, anzahl).sort((a, b) => a - b)[wer] ?? -3400;
+}
 
 export const ARENEN: Record<ArenaName, Arena> = { dachgarten: DACHGARTEN, leuchtturm: LEUCHTTURM, traummond: TRAUMMOND };
 export const ARENA_WAHL = Object.keys(ARENEN) as ArenaName[];

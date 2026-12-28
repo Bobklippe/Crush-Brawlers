@@ -36,7 +36,7 @@ export const BROCKEN_STOSS = { stoss: [82, 57], basis: 170, wachs: 105 } as cons
 export const ABSTURZ_STOSS = { stoss: [0, 100], basis: 150, wachs: 25 } as const;
 const RAND = 18000;
 
-export const KLOTZ = { x: 5900, halb: 1000, unten: 300, oben: 3700, mitteHalb: 1500, mitteUnten: 2600, mitteOben: 4300 } as const;
+export const KLOTZ = { x: 3400, halb: 900, unten: 2500, oben: 4300, mitteHalb: 1000, mitteUnten: 3300, mitteOben: 5000 } as const;
 
 /** Auf und ab mit Pause an beiden Enden. */
 function hoehe(t: number, unten: number, oben: number, fahrt: number, pause: number): number {
@@ -51,11 +51,11 @@ function klotz(t: number, x: number, halb: number, unten: number, oben: number, 
   return { links: x - halb, rechts: x + halb, oben: y, durchlaessig: true, fahrt: { x: 0, y: y - davor } };
 }
 
-/** Die Arena in diesem Schritt: Hinter den drei Mondflächen stehen die Klötze links, rechts und in der Mitte. */
+/** Die Arena in diesem Schritt: Hinter den vier Mondflächen stehen die Klötze links, rechts und in der Mitte. */
 export function stelleMond(arena: Arena, z: Zustand): Arena {
   const s = z.schritt, k = KLOTZ;
   return { ...arena, plattformen: [
-    ...arena.plattformen.slice(0, 3),
+    ...arena.plattformen.slice(0, 4),
     klotz(s + 230, -k.x, k.halb, k.unten, k.oben, 180, 50), klotz(s, k.x, k.halb, k.unten, k.oben, 180, 50),
     klotz(s + 90, 0, k.mitteHalb, k.mitteUnten, k.mitteOben, 240, 60),
   ] };

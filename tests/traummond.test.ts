@@ -3,7 +3,6 @@ import { hoeheBei, TRAUMMOND } from '../src/regeln/arena';
 import { Schlag } from '../src/regeln/angriffe';
 import { denke } from '../src/regeln/computer';
 import { neuesGedaechtnis } from '../src/regeln/lernen';
-import { stelle } from '../src/regeln/leuchtturm';
 import { KEINE_EINGABE as still, kopiere, Lage, neuesSpiel, Phase, pruefsumme, rechneSchritt, Taste, type Eingabe, type Ereignis, type Zustand } from '../src/regeln/spiel';
 import { BROCKEN, SCHWEBEN } from '../src/regeln/traummond';
 import { neueUebung, uebe } from '../src/regeln/uebung';
@@ -50,7 +49,7 @@ describe('Traummond', () => {
     for (let i = 0; i < 4000; i++) {
       zufall = (zufall * 1103515245 + 12345) & 0x7fffffff;
       const x = Math.floor(i / 70) % 2 ? 100 : -100, tasten = [0, 0, 0, Taste.Springen, Taste.Angriff, Taste.Spezial][(zufall >> 8) % 6]!;
-      lauf(z, 1, { x: Math.abs(z.kaempfer[0]!.x) > 4200 ? -Math.sign(z.kaempfer[0]!.x) * 100 : x, y: 0, tasten });
+      lauf(z, 1, { x: z.kaempfer[0]!.x < -4600 ? 100 : z.kaempfer[0]!.x > -2200 ? -100 : x, y: 0, tasten });
       for (const k of z.kaempfer) {
         const p = TRAUMMOND.plattformen.find((q) => k.x > q.links && k.x < q.rechts);
         if (!p || k.y < p.oben - 1) continue;
@@ -58,8 +57,13 @@ describe('Traummond', () => {
         if (k.boden === 0) hoch = Math.max(hoch, k.y);
       }
     }
-    expect(hoch).toBeGreaterThan(400);
+    expect(hoch).toBeGreaterThan(300);
     for (const p of TRAUMMOND.plattformen) for (const x of [p.links, p.rechts]) expect(hoeheBei(p, x)).toBe(p.oben);
+  });
+  it('drei Krater ohne Boden: Wer hineinfällt, verliert ein Leben und erscheint über festem Boden', () => {
+    const fest = (x: number) => TRAUMMOND.plattformen.some((p) => x > p.links + 300 && x < p.rechts - 300);
+    for (const x of [-6700, 0, 6700]) { const z = neu(); setze(z, 0, x, 300); const e = lauf(z, 200); expect(e.some((q) => q.art === 'hinaus' && q.wer === 0), String(x)).toBe(true); expect(z.kaempfer[0]!.leben).toBe(2); expect(fest(z.kaempfer[0]!.x)).toBe(true); }
+    for (let n = 1; n <= 8; n++) { const z = neuesSpiel(TRAUMMOND, 3, n); for (const k of z.kaempfer) expect(fest(k.x), `${n} ${k.x}`).toBe(true); }
   });
   it('reißt nur herunter, wer zu hoch ist. Wer steht oder tief schwebt, landet ohne Schaden', () => {
     for (const [y, tief] of [[8500, false], [2900, true]] as const) {
@@ -77,8 +81,7 @@ describe('Traummond', () => {
     const t = e.find((x) => x.art === 'treffer'); expect(t && 'y' in t ? t.y : 0).toBeGreaterThan(2500);
   });
   it('über einem Krater reißt es niemanden in die Tiefe, er kann sich noch retten', () => {
-    const z = schwebt(4), k = z.kaempfer[0]!; setze(z, 0, -4850, 6000); const p = stelle(TRAUMMOND, z).plattformen[3]!;
-    k.x = p.rechts + 60 > -4800 ? p.rechts : k.x; lauf(z, 6, { x: 0, y: 0, tasten: 0 }); expect(k.leben).toBe(3);
+    const z = schwebt(4), k = z.kaempfer[0]!; setze(z, 0, -6700, 6000); lauf(z, 6); expect(k.leben).toBe(3);
   });
   it('fliegendes Spielzeug trifft jeden nur einmal, macht Schaden und schubst weg. Ausweichen hilft', () => {
     for (const weg of [false, true]) {
@@ -98,12 +101,29 @@ describe('Traummond', () => {
       for (const k of [...z.kaempfer, ...z.brocken]) expect([k.x, k.y, k.vx, k.vy].every(Number.isInteger)).toBe(true);
     }
   });
+  it('der Computer reitet auf Adnayas Mond nicht in die Krater', () => {
+    let unten = 0;
+    for (let r = 0; r < 6; r++) {
+      const w = [FIGUREN.onno, FIGUREN.adnaya], z = neuesSpiel(TRAUMMOND, 100 + r, 2, { wind: false }), g = [neuesGedaechtnis('mittel'), neuesGedaechtnis('mittel')];
+      for (let i = 0; i < 9000 && z.phase !== Phase.Vorbei; i++) for (const e of rechneSchritt(z, g.map((q, n) => denke(z, n, TRAUMMOND, r, q, w[n])), TRAUMMOND, w)) if (e.art === 'hinaus' && e.wer === 1 && e.y < -9000) unten++;
+    }
+    expect(unten).toBeLessThan(3);
+  });
   it('jede Figur kommt mit eigener Kraft über den Krater', () => {
     for (const w of Object.values(FIGUREN)) for (const r of [1, -1]) {
       const z = neuesSpiel(TRAUMMOND, 5, 2), k = z.kaempfer[0]!; while (z.phase !== Phase.Kampf) rechneSchritt(z, [], TRAUMMOND, [w, w]);
-      Object.assign(k, { x: 3900 * r, blick: r });
-      for (let i = 0; i < 160 && k.boden < 1; i++) rechneSchritt(z, [{ x: Math.abs(k.x) > 7600 ? -40 * r : 100 * r, y: 0, tasten: Math.abs(k.x) > 4300 && k.boden === 0 ? Taste.Springen : 0 }, still], TRAUMMOND, [w, w]);
-      expect(k.leben).toBe(3); expect(k.boden).toBeGreaterThan(0);
+      // Erst über den mittleren Krater, dann über den äußeren
+      for (const [von, ab, bis] of [[-3000, -1900, 1400], [3300, 4900, 8000]] as const) {
+        Object.assign(k, { x: von * r, y: 400, vx: 0, vy: 0, boden: -1, lage: Lage.Luft, blick: r });
+        // Hinüber springen, drüben zur Mitte der Fläche lenken und landen
+        let da = false; const fest = () => (k.boden >= 0 || k.lage === Lage.Haengen) && k.x * r >= bis;
+        for (let i = 0; i < 200 && !fest(); i++) {
+          da ||= k.x * r > bis + 200;
+          const springt = !da && k.x * r > ab && (k.boden >= 0 || k.vy > 0 || (k.doppelsprungFrei > 0 && !(k.letzteTasten & Taste.Springen)));
+          rechneSchritt(z, [{ x: da && k.x * r + k.vx * r * 12 > bis + 2000 ? -100 * r : 100 * r, y: 0, tasten: springt ? Taste.Springen : 0 }, still], TRAUMMOND, [w, w]);
+        }
+        expect([k.leben, fest()]).toEqual([3, true]);
+      }
     }
   });
   it('die Übungsfigur stürzt nie ab', () => {
