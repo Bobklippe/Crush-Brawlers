@@ -35,6 +35,10 @@ await a.fill('.neuerFreund input', B); await a.keyboard.press('Enter');
 pruefe('Tippen löst im Hintergrund nichts aus', await a.evaluate(() => !!document.querySelector('.titel.imRaum')));
 pruefe('Anfrage poppt beim anderen auf', await warte(b, () => document.querySelector('.post.an'))); await b.waitForTimeout(500); await bild(b, 'anfrage'); await b.tap('.post .ja');
 pruefe('Freund ist online zu sehen', await warte(a, () => document.querySelector('.freund.da .ja:not(:disabled)'))); await bild(a, 'freunde');
+// Wer gerade kämpft, bleibt in der Liste
+await b.tap('.titel .computer'); await b.tap('.staerke .mittel'); await b.tap('.kampflos');
+pruefe('Kämpfender Freund bleibt sichtbar', await warte(a, (n) => [...document.querySelectorAll('.freund')].some((z) => z.textContent.includes(n) && z.querySelector('[data-text=freundKampf]') && z.checkVisibility({ opacityProperty: true }) && z.getBoundingClientRect().height > 20), B)); await a.waitForTimeout(400); await bild(a, 'freund_kaempft');
+await b.reload(); await b.waitForSelector('.titel.bereit', { timeout: 60000 }); await a.waitForSelector('.freund.da .ja:not(:disabled)');
 await a.click('.freund.da .ja'); pruefe('Eingeladener steht grau in der Lobby', await warte(a, () => document.querySelector('.platz.geladen')));
 pruefe('Einladung poppt auf', await warte(b, () => /Lobby/.test(document.querySelector('.post.an')?.textContent ?? ''))); await b.waitForTimeout(500); await bild(b, 'einladung'); await bild(a, 'geladen');
 await b.tap('.post .ja'); pruefe('Nach dem Annehmen in derselben Lobby', await warte(a, () => window.netz().lobby.leute.length === 2) && await warte(b, () => window.netz().lobby?.leute.length === 2));

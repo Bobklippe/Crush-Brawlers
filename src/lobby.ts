@@ -249,7 +249,8 @@ export class Lobby {
       const k = knopf('ja', drin ? 'istDrin' : geladen ? 'eingeladen' : 'einladen', `lade ${f.name}`, () => r.sage({ art: '#lade', name: f.name }));
       const nurWeg = f.lage === 'weg' && !f.meldung && !geladen;
       k.disabled = drin || geladen || voll || nurWeg;
-      const z = zeile(f.lage, f.name, f.clan, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k]));
+      // Nicht einfach „kampf“: So heißt schon die Anzeige im Kampf, und die ist hier unsichtbar
+      const z = zeile(f.lage === 'kampf' ? 'spielend' : f.lage, f.name, f.clan, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k]));
       z.firstElementChild!.classList.add('mitBild');
       z.firstElementChild!.prepend(kopfbild(f.bild));
       d.append(z);

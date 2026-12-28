@@ -314,7 +314,7 @@ html, body {
 .freunde h3 { font-size: 21px; margin: 0; } .freunde .hilfe { margin: 0; font-size: 17px; line-height: 1.25; color: #d9c9e8; }
 .freund { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 2px 0 12px; border-radius: 12px; background: rgb(67 48 107 / 0.5); }
 .freund .wer { flex: 1; min-width: 0; display: grid; line-height: 1.15; } .freund .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.freund small::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #7d728f; } .freund.da small::before { background: #63e05c; } .freund.lobby small::before, .freund.kampf small::before { background: var(--gold); }
+.freund small::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #7d728f; } .freund.da small::before { background: #63e05c; } .freund.lobby small::before, .freund.spielend small::before { background: var(--gold); }
 .freund.weg .name { color: #a99cbd; } .freund.neu { background: rgb(185 120 15 / 0.45); } .freund.neu small::before { display: none; }
 .freund .ja { font-size: 17px; padding: 2px 12px; min-height: 40px; }
 .neuerFreund { display: flex; gap: 6px; } .neuerFreund button { padding: 2px 12px; font-size: 17px; }
