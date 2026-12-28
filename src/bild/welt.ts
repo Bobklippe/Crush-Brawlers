@@ -151,7 +151,8 @@ export class Welt {
     this.dach = [s.gruppe, qualm, this.arena.gruppe, blaetter];
     this.vorlagen = { tilda, onno };
     this.nachgeladen = this.ladeNach(lader, 'adnaya', g.dreiecke);
-    void this.nachgeladen.then(() => this.ladeTurm(lader, g.dreiecke));
+    this.turmLader = () => this.ladeTurm(lader, g.dreiecke);
+    if (einstellungen.arena === 'leuchtturm') void this.nachgeladen.then(() => this.holeTurm());
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
     this.spezial = new Spezialbild(sachen, g.schatten, this.teilchen);
@@ -217,6 +218,7 @@ export class Welt {
     this.ort = ort;
     stimmeEin(ort);
     this.himmel.zeige(ort === 'leuchtturm');
+    if (ort === 'leuchtturm') this.holeTurm();
     if (ort === 'leuchtturm' && !this.turm) {
       this.turm = new LeuchtturmBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
       this.szene.add(this.turm.gruppe);
@@ -255,7 +257,15 @@ export class Welt {
     }
   }
 
-  /** Der Leuchtturm lädt ganz zuletzt. Wer schneller ist, kämpft so lange auf einfachen Klippen. */
+  private turmLader: (() => Promise<void>) | null = null;
+  /** Holt das Modell des Leuchtturms, sobald jemand die Arena wählt. Beim ersten Start wäre es zu viel. */
+  holeTurm(): void {
+    const lade = this.turmLader;
+    this.turmLader = null;
+    void lade?.();
+  }
+
+  /** Wer schneller ist, kämpft so lange auf einfachen Klippen. */
   private async ladeTurm(lader: GLTFLoader, dreiecke: number): Promise<void> {
     for (let versuch = 0; versuch < 4; versuch++) {
       try {
