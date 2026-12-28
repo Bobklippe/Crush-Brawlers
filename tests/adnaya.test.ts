@@ -46,6 +46,17 @@ describe('Adnaya', () => {
     const q = steigAuf(-3000, 6000); q.lauf(200); expect(reitet(q.k)).toBe(true); q.lauf(228);
     expect(q.e.filter((x) => x.art === 'mond').length).toBe(1); expect(q.k.angriff).toBe(-1); expect(q.k.lage).toBe(Lage.Stehen);
   });
+  it('rettet sich mit dem Mond: bleibt am Rand stehen, hüpft in der Luft zweimal und platzt beim dritten Mal nach oben', () => {
+    const rand = DACHGARTEN.plattformen[0]!.rechts, r = steigAuf(rand - 150, -3000);
+    r.lauf(100);
+    expect(r.k.boden).toBe(0);
+    r.k.x = rand - 50; r.lauf(12, { x: 100 });
+    expect(r.k.boden).toBe(-1); expect(reitet(r.k)).toBe(true);
+    for (let i = 0; i < 2; i++) { r.lauf(1, { x: -100, tasten: Taste.Springen }); expect(r.k.vy).toBeGreaterThan(200); expect(reitet(r.k)).toBe(true); r.lauf(3, { x: -100 }); }
+    const y = r.k.y; r.lauf(1, { x: -100, tasten: Taste.Springen }); r.lauf(1);
+    expect(reitet(r.k)).toBe(false); expect(r.k.y).toBeGreaterThan(y + 1000);
+    r.lauf(120, { x: -100 }); expect(r.k.leben).toBe(3); expect(r.k.boden).toBeGreaterThanOrEqual(0);
+  });
   it('wer sie oben trifft, holt sie herunter', () => {
     const r = steigAuf(-3000, 6000); Object.assign(r.o, { x: r.k.x + 450, y: fussVon(r.k) + 350, boden: -1, lage: Lage.Luft, vy: 0, vx: 0, blick: -1, schutz: 0 });
     for (let i = 0; i < 30 && r.k.prozent === 0; i++) r.e.push(...rechneSchritt(r.z, [nichts, { ...nichts, tasten: Taste.Angriff }], DACHGARTEN, W));

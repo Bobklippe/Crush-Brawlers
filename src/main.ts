@@ -265,7 +265,7 @@ function zeigeLobby(): void {
   const r = raum;
   if (!r) return;
   lobby.zeige(r);
-  if (r.stand?.karte === 'leuchtturm') welt?.holeTurm();
+  if (r.stand?.karte && !laeuft) welt?.bereite(r.stand.karte as typeof arena.name);
   if (r.stand?.leute.some((m) => m.fassung !== r.ich?.fassung) && !laeuft) void pruefeFassung(() => !laeuft);
   if (laeuft) { if (endeGezeigt && modus === 'online' && r.punkte) oberflaeche.zeigePunkte(r.punkte); } else oberflaeche.zeigeRaum();
 }
@@ -515,7 +515,7 @@ function zeigeTitelbild(): void {
 let heldWar = '';
 const heldIst = () => { const f = einstellungen.figuren[0]; return `${f} ${einstellungen.kleid[f]}`; };
 beiAenderung(() => {
-  if (einstellungen.arena === 'leuchtturm') welt?.holeTurm();
+  if (!laeuft) welt?.bereite(einstellungen.arena);
   if (heldWar === heldIst()) return;
   heldWar = heldIst();
   if (laeuft || !welt) return;
@@ -528,6 +528,7 @@ async function los(): Promise<void> {
   const w = new Welt(flaeche);
   await w.lade((t) => oberflaeche.fortschritt(t));
   welt = w;
+  w.bereite(einstellungen.arena);
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');
   if (frage.has('beobachten')) Object.assign(window, {

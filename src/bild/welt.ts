@@ -216,6 +216,40 @@ export class Welt {
     this.passeAn();
   }
 
+  private mondFertig = false;
+  /** Ein Stück Traummond bauen, `true` heißt fertig. */
+  private baueMond(): boolean {
+    if (this.mondFertig) return true;
+    if (!this.mond) {
+      this.mond = new TraummondBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
+      this.mond.gruppe.visible = false;
+      this.szene.add(this.mond.gruppe);
+    }
+    return this.mondFertig = this.mond.weiter();
+  }
+
+  private bereitet: ArenaName | null = null;
+  /** Baut die gewählte Arena schon im Menü in kleinen Stücken, damit der Kampf ohne Hänger beginnt. */
+  bereite(ort: ArenaName): void {
+    if (this.bereitet === ort) return;
+    this.bereitet = ort;
+    if (ort === 'leuchtturm') { if (this.turmteile) this.probiere(ort); else this.holeTurm(); }
+    if (ort === 'dachgarten') setTimeout(() => this.probiere(ort), 300);
+    if (ort !== 'traummond') return;
+    const stueck = () => { if (this.baueMond()) this.probiere(ort); else setTimeout(stueck, 60); };
+    setTimeout(stueck, 300);
+  }
+
+  /** Ein unsichtbares Bild der Arena. Sonst stünde das erste Bild im Kampf still, bis der Grafikchip alles eingerichtet hat. */
+  private probiere(ort: ArenaName): void {
+    if (this.gestartet) return;
+    const vorher = this.ort, k = this.kamera.clone();
+    k.position.set(0, 4, 26);
+    k.lookAt(0, 3, 0);
+    k.updateMatrixWorld();
+    void this.nach.probe(this.szene, k, () => { if (this.gestartet) return false; this.zeigeArena(ort); return true; }, () => this.zeigeArena(vorher)).catch(() => { /* dann eben beim ersten Bild */ });
+  }
+
   /** Wechselt den Schauplatz. */
   private zeigeArena(ort: ArenaName): void {
     if (ort === this.ort) return;
@@ -223,10 +257,7 @@ export class Welt {
     stimmeEin(ort);
     this.himmel.zeige(ort);
     gemeinsam.uNass.value = 0;
-    if (ort === 'traummond' && !this.mond) {
-      this.mond = new TraummondBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
-      this.szene.add(this.mond.gruppe);
-    }
+    if (ort === 'traummond') while (!this.baueMond());
     if (this.mond) this.mond.gruppe.visible = ort === 'traummond';
     if (ort === 'leuchtturm') this.holeTurm();
     if (ort === 'leuchtturm' && !this.turm) {
@@ -287,6 +318,7 @@ export class Welt {
         this.turmteile = teile;
         this.turm?.moebliere(teile);
         this.schattenAlt = true;
+        if (this.bereitet === 'leuchtturm') this.probiere('leuchtturm');
         return;
       } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
     }

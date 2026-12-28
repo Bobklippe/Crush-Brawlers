@@ -290,7 +290,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
   const stufe = { leicht: 0, mittel: 1, schwer: 2 }[g?.stufe ?? 'mittel'] as 0 | 1 | 2;
   /** Schwere Figuren treffen härter, dafür schlägt der Computer mit ihnen seltener zu als mit leichten. */
-  const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm?.[stufe] : arena.mond ? w.eiferMond?.[stufe] : undefined) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
+  const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm?.[stufe] : arena.mond ? w.eiferMond?.[stufe] : w.eiferDach?.[stufe]) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
   const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);
@@ -322,9 +322,8 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   // Zurück zur Arena
   const draussen = k.x < haupt.links || k.x > haupt.rechts;
   if (k.boden < 0 && draussen) {
-    // Beim Mondritt über der Tiefe: platzen lassen, das wirft sie wieder hinauf, und die Luftsprünge hat sie noch.
-    // Vorerst nur auf dem Traummond, sonst wäre sie als Computer in den anderen Arenen zu stark (dort erst `eifer` neu messen)
-    if (arena.mond && reitet(k)) return { x: zurMitte * 100, y: 0, tasten: k.vy < 0 && k.y < haupt.oben + 200 ? frisch(Taste.Angriff) : 0 };
+    // Beim Mondritt über der Tiefe: erst die Luftsprünge, dann platzen lassen, das wirft sie noch einmal hinauf
+    if (reitet(k)) return { x: zurMitte * 100, y: 0, tasten: k.vy < 0 && k.y < haupt.oben + 200 ? frisch(k.doppelsprungFrei > 0 ? Taste.Springen : Taste.Angriff) : 0 };
     const springen = k.vy <= 0 && k.y < haupt.oben - 400 && k.doppelsprungFrei > 0 && wurf((z.schritt >> 7) + laune, wer + 80, 100) < kann.rueckkehr;
     // Erst der Doppelsprung, dann zur Seite, zuletzt nach oben
     if (k.lage === Lage.Luft && k.doppelsprungFrei === 0 && k.hilflos === 0 && k.vy < 0 && wurf((z.schritt >> 6) + laune, wer + 90, 100) < kann.rueckkehr) {
@@ -347,7 +346,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
       const fester = arena.plattformen.some((p) => !p.weg && k.x > p.links - 300 && k.x < p.rechts + 300 && k.y > p.oben - 200);
       const amRand = k.boden >= 0 && (k.zielX > 0 ? haupt.rechts - k.x : k.x - haupt.links) < 1500 && (ziel.x - k.x) * k.zielX > 0 && (ziel.x > haupt.rechts || ziel.x < haupt.links);
       const lohnt = ziel.lage !== Lage.Getroffen && !unverwundbar(ziel) && weit < r + 600 && Math.abs(dy - r) < r + 700 && k.zielRest < 110 && ruhig < kann.konter;
-      if (!fester && k.vy < 0) return { x: zurMitte * 100, y: 0, tasten: frisch(Taste.Angriff) };
+      if (!fester && k.vy < 0) return { x: zurMitte * 100, y: 0, tasten: frisch(k.doppelsprungFrei > 0 ? Taste.Springen : Taste.Angriff) };
       const y = k.zielGross < kann.mond - 4 ? 100 : k.zielGross > kann.mond + 4 ? -100 : 0;
       return { x: amRand ? -seite * 100 : fehlt > 0 ? 100 : -100, y, tasten: lohnt ? frisch(Taste.Angriff) : dy > r * 2 && weit < 2600 && k.boden >= 0 ? frisch(Taste.Springen) : 0 };
     }

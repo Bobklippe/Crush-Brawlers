@@ -20,6 +20,8 @@ export interface FigurWerte {
   eifer?: number;
   /** Dasselbe für den Leuchtturm. Mit drei Sprüngen ist man dort im Vorteil, das gleicht der Computer aus. */
   eiferTurm?: readonly [leicht: number, mittel: number, schwer: number];
+  /** Dasselbe für den Dachgarten, sonst gilt `eifer`. */
+  eiferDach?: readonly [leicht: number, mittel: number, schwer: number];
   /** Dasselbe für den Traummond. */
   eiferMond?: readonly [leicht: number, mittel: number, schwer: number];
   /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
@@ -80,7 +82,7 @@ export const FIGUREN = {
     spezial: ONNO_SPEZIAL,
     gewicht: 120,
     eifer: 76,
-    eiferTurm: [66, 66, 66],
+    eiferTurm: [73, 73, 69],
     eiferMond: [97, 87, 91],
     rauswurfAb: 120,
     lauftempo: 80,
@@ -105,9 +107,10 @@ export const FIGUREN = {
     wuerfe: ADNAYA_WUERFE,
     spezial: ADNAYA_SPEZIAL,
     gewicht: 66,
-    eifer: 250,
-    eiferTurm: [165, 245, 360],
-    eiferMond: [101, 112, 125],
+    eifer: 100,
+    eiferDach: [135, 90, 80],
+    eiferTurm: [105, 85, 100],
+    eiferMond: [98, 85, 90],
     rauswurfAb: 120,
     lauftempo: 109,
     absprungDauer: 3,
@@ -233,7 +236,7 @@ export const MOND = {
   keim: 10, anfang: 110, kleinster: 75, groesster: 180, wechsel: 2, waechst: 10,
   /** Rolltempo des kleinsten und des größten Mondes, und wie schnell er darauf beschleunigt. */
   tempo: [205, 135], schwung: 9,
-  sprung: 300,
+  sprung: 300, luftsprung: 270,
   /** So viel Kraft in Prozent bleibt dem größten. */
   schwaechster: 60,
   /** Alle so viele Schritte kann er denselben Gegner wieder überrollen. */

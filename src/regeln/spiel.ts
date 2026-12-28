@@ -1036,11 +1036,12 @@ function waehleSpezial(k: Kaempfer, x: number, y: number): number {
 }
 
 /** Auf dem Mond: lenken, hüpfen, mit hoch und runter die Größe ändern. Angriff oder Spezial lässt ihn platzen. */
-function reite(k: Kaempfer, wer: number, x: number, y: number, [von, dauer]: readonly [number, number], neu: number, w: FigurWerte, ereignisse: Ereignis[]): void {
+function reite(k: Kaempfer, wer: number, x: number, y: number, [von, dauer]: readonly [number, number], neu: number, w: FigurWerte, schwebt: boolean, ereignisse: Ereignis[]): void {
   if (k.zeit === von && k.zielGross === 0) {
     k.zielGross = MOND.keim;
     k.zielRest = dauer;
-    k.zielX = k.blick * 90;
+    // Rollt nur los, wohin der Stick zeigt. Von allein ginge es am Rand sofort in die Tiefe
+    k.zielX = Math.abs(x) >= 40 ? k.blick * 90 : 0;
     k.getroffen = 0;
     k.doppelsprungFrei = w.luftspruenge;
     ereignisse.push({ art: 'mondritt', wer });
@@ -1053,11 +1054,19 @@ function reite(k: Kaempfer, wer: number, x: number, y: number, [von, dauer]: rea
   k.zielX = naehere(k.zielX, (tempo * x / 100) | 0, x === 0 ? 3 : MOND.schwung);
   k.vx = k.zielX;
   if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
-  if (k.sprungVorgemerkt > 0 && k.boden >= 0) {
-    k.boden = -1;
-    k.vy = MOND.sprung;
-    ereignisse.push({ art: 'sprung', wer });
+  if (k.sprungVorgemerkt > 0) {
     k.sprungVorgemerkt = 0;
+    if (k.boden >= 0) {
+      k.boden = -1;
+      k.vy = MOND.sprung;
+      ereignisse.push({ art: 'sprung', wer });
+    } else if (schwebt) k.vy = Math.max(k.vy, SCHWEBEN.abheben);
+    else if (k.doppelsprungFrei > 0) {
+      // Ihre Luftsprünge hat sie auch auf dem Mond
+      k.doppelsprungFrei--;
+      k.vy = MOND.luftsprung;
+      ereignisse.push({ art: 'doppelsprung', wer });
+    } else k.zielRest = 1; // Keiner mehr übrig: Der Mond platzt und wirft sie hoch
   }
   k.zielRest--;
   if (dauer - k.zielRest > MOND.waechst + 4 && neu & (Taste.Angriff | Taste.Spezial)) k.zielRest = 0;
@@ -1115,7 +1124,7 @@ function fuehreSpezial(k: Kaempfer, wer: number, x: number, y: number, neu: numb
   const s = spezialVon(k, w);
   if (!s) return;
   if (s.wirft !== undefined && k.zeit === s.anlauf + 1) wirf(z, wer, s.wirft, ereignisse);
-  if (s.reitet) reite(k, wer, x, y, s.reitet, neu, w, ereignisse);
+  if (s.reitet) reite(k, wer, x, y, s.reitet, neu, w, schwerelos(z), ereignisse);
   if (s.lawine && k.zeit === s.anlauf + 1) lawine(z, wer, s.lawine, ereignisse);
   if (s.steht && k.zeit <= s.steht) k.vx = k.vy = 0;
   if (s.hub) {
@@ -1904,6 +1913,7 @@ function verschiebe(
       k.schnellfall = 0;
       k.durchfallen = 0;
       if (reitet(k)) {
+        k.doppelsprungFrei = w.luftspruenge;
         if (tempo > 40) ereignisse.push({ art: 'landung', wer, hart, tempo });
         return;
       }

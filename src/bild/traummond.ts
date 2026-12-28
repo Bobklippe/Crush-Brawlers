@@ -24,7 +24,7 @@ interface Flieger { netz: Mesh; bahn: Mesh; art: number }
 export class TraummondBild {
   readonly gruppe = new Group();
   private readonly kloetze: Group[] = [];
-  private readonly formen: { g: BufferGeometry; m: Material }[];
+  private formen: { g: BufferGeometry; m: Material }[] = [];
   private readonly fliegt: Flieger[] = [];
   private readonly lose: Lose[] = [];
   private readonly mobile = new Group();
@@ -33,19 +33,33 @@ export class TraummondBild {
   private sturz = 0;
   private staubt = 0;
 
+  private readonly bau: Generator<void>;
+
   constructor(guete: number, private readonly stufe: Stufe, private readonly teilchen: Teilchensystem) {
+    this.bau = this.baue(guete, stufe);
+  }
+
+  /** Baut das nächste Stück, `true` heißt fertig. So stockt das Menü nicht, während der Mond entsteht. */
+  weiter(): boolean {
+    return this.bau.next().done === true;
+  }
+
+  private *baue(guete: number, stufe: Stufe): Generator<void> {
     const stoff = gemaelde('fest', guete), G = this.gruppe;
     const weich = (g: BufferGeometry, m: Material = stoff) => { const n = new Mesh(g, m); n.layers.set(EBENE_WEICH); return n; };
     const teil = (t: BufferGeometry[], x: number, y: number, z: number, g = 1, dreh = 0) => { const m = weich(eins(t)); m.position.set(x, y, z); m.rotation.y = dreh; m.scale.setScalar(g); G.add(m); return m; };
     // Nur die vier Schollen werfen den einmal gerechneten Schatten
-    TRAUMMOND.plattformen.forEach((p, i) => G.add(new Mesh(scholle(p, i), stoff)));
+    for (const [i, p] of TRAUMMOND.plattformen.entries()) { G.add(new Mesh(scholle(p, i), stoff)); yield; }
     G.add(weich(landschaft(stufe)));
+    yield;
     G.add(weich(eins(SCHLUND.map(schlundwand))));
 
+    yield;
     // Felsbrocken, wie sie auf den Mondfotos überall herumliegen: hinten auf den Schollen (mit Schatten) und verstreut im Gelände
     const hier = [[-11.4, -3.9, 0.55], [-9.0, -4.4, 0.34], [-4.4, -4.3, 0.62], [-3.4, -4.6, 0.28], [2.2, -4.4, 0.40], [4.5, -3.9, 0.52], [8.7, -4.3, 0.46], [11.5, -3.8, 0.60], [-10.0, 1.65, 0.16], [-2.4, 1.7, 0.13], [3.6, 1.75, 0.10], [2.9, 1.7, 0.17], [9.6, 1.65, 0.15]] as const;
     const boden = (x: number) => { const p = TRAUMMOND.plattformen.find((q) => x * 1000 >= q.links && x * 1000 <= q.rechts); return p ? hoeheBei(p, x * 1000) / 1000 : 0; };
     G.add(new Mesh(eins(hier.map(([x, z, r], i) => brocken(r, i).translate(x, boden(x) + r * 0.12, z))), stoff));
+    yield;
     const dort: BufferGeometry[] = [], wieViele = { niedrig: 45, mittel: 90, hoch: 140 }[stufe];
     for (let i = 0; i < wieViele; i++) {
       const z = -6.5 - ((i * 0.618) % 1) ** 1.6 * 46, x = (((i * 0.7549) % 1) - 0.5) * (26 - z * 1.5), r = 0.16 + ((i * 0.5698) % 1) ** 3 * (0.7 - z * 0.035);
@@ -53,6 +67,7 @@ export class TraummondBild {
     }
     G.add(weich(eins(dort)));
 
+    yield;
     // Bauklötze zum Draufspringen, Reihenfolge wie in den Regeln: links, rechts, Mitte
     for (const s of [-1, 1, 0]) {
       const q = new Group(), n = s ? 2 : 3, t: BufferGeometry[] = [];
@@ -64,6 +79,7 @@ export class TraummondBild {
       this.kloetze.push(q);
     }
 
+    yield;
     // Riesiges Spielzeug im Hintergrund
     teil(teddy(), -13.5, gelaende(-13.5, -11) - 0.2, -11, 1.75, 0.45);
     teil(bett(), 14.5, gelaende(14.5, -15) - 0.3, -15, 1.35, -0.5);
@@ -75,10 +91,12 @@ export class TraummondBild {
       [24.8, -26.4, 1, 3, 3.4, 0.1], [25, -26.4, 2, 0, 2.8, 0.7], [-1.2, -15, 0, 3, 1.4, 0.5], [12.6, -9.8, 0, 2, 1.1, -0.4],
     ] as const) teil(wuerfel(1, i), x, gelaende(x, z) + g * (0.45 + y * 0.95), z, g, w);
 
+    yield;
     // Eine kleine Holzeisenbahn zieht hinten ihre Runde
     for (let i = 0; i < 4; i++) { const m = weich(eins(wagen(i))); m.scale.setScalar(1.5); this.zug.add(m); }
     G.add(this.zug);
 
+    yield;
     // Mobile aus Sternen und Monden, die Fäden kommen von irgendwo ganz oben
     for (let i = 0; i < 7; i++) {
       const a = new Group();
@@ -90,6 +108,7 @@ export class TraummondBild {
     }
     G.add(this.mobile);
 
+    yield;
     // Kleinkram, der sonst herumliegt und bei Schwerelosigkeit aufsteigt
     const stift = [farbe(new CylinderGeometry(0.07, 0.07, 0.9, 6).rotateZ(Math.PI / 2), BLAU), farbe(new ConeGeometry(0.07, 0.18, 6).rotateZ(-Math.PI / 2).translate(0.54, 0, 0), WEISS)];
     const klein: [BufferGeometry, number][] = [
@@ -103,6 +122,7 @@ export class TraummondBild {
       this.lose.push({ netz, x, y: boden(x) + y, z, hoch: 2.2 + ((i * 7) % 11) * 0.75, takt: i * 1.7, dreh: 0.3 + (i % 5) * 0.17 });
     });
 
+    yield;
     // Was trifft. Alles ist auf einen Meter Halbmesser gebracht, die Rakete zeigt nach rechts
     const leuchtet = new ShaderMaterial({
       uniforms: gemeinsam,

@@ -103,6 +103,21 @@ export class Nachbearbeitung {
     this.r.render(this.buehne, this.kamera);
   }
 
+  /** Zeichnet einmal unsichtbar, damit der Grafikchip alles schon kennt. Übersetzt vorher im Hintergrund, was neu ist. */
+  async probe(welt: Scene, kamera: PerspectiveCamera, davor: () => boolean, danach: () => void): Promise<void> {
+    const r = this.r;
+    if (!this.szene) return;
+    r.setRenderTarget(this.szene);
+    const fertig = r.compileAsync(welt, kamera);
+    r.setRenderTarget(null);
+    await fertig;
+    if (!this.szene || !davor()) return;
+    r.setRenderTarget(this.szene);
+    r.render(welt, kamera);
+    r.setRenderTarget(null);
+    danach();
+  }
+
   zeichne(welt: Scene, kamera: PerspectiveCamera, zeit: number, dunkel: number, nacht = 0): void {
     const s = this.szene;
     if (!s) return;
