@@ -1,7 +1,7 @@
 /** Alles, was fliegt oder liegt: Dachziegel, Lichtstoß und Laternenfalle. */
 import { schwerelos } from './traummond';
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
-import type { Arena } from './arena';
+import { hoeheBei, type Arena } from './arena';
 import { blocke, fussVon, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Zustand, verbuendet } from './spiel';
 import type { FigurWerte } from './werte';
 
@@ -51,10 +51,13 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
     let weg = g.zeit >= a.dauer ? 1 : 0;      // 1: verlischt, 2: prallt auf, 3: hat getroffen
     if (g.liegt < 0 && a.schwerkraft) arena.plattformen.forEach((p, i) => {
       const unten = a.liegt ? 0 : halb;
-      if (weg || g.x < p.links || g.x > p.rechts || altY - unten < p.oben || g.y - unten > p.oben || g.vy > 0) return;
-      g.y = p.oben + unten;
+      const oben = hoeheBei(p, g.x);
+      if (weg || g.x < p.links || g.x > p.rechts || altY - unten < p.oben || g.y - unten > oben || g.vy > 0) return;
+      g.y = oben + unten;
       if (a.liegt) { g.liegt = i; g.vx = 0; } else weg = 2;
     });
+    // Was geradeaus fliegt, streicht über Hügel hinweg
+    if (!weg && !a.schwerkraft) for (const p of arena.plattformen) if (p.profil && g.x > p.links && g.x < p.rechts && g.y >= p.oben) g.y = Math.max(g.y, hoeheBei(p, g.x) + 420);
     // Gegen die Hauswand
     if (!weg && g.liegt < 0) for (const p of arena.plattformen) if (!p.durchlaessig && g.y < p.oben - 100 && g.x > p.links && g.x < p.rechts) weg = 2;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TRAUMMOND } from '../src/regeln/arena';
+import { hoeheBei, TRAUMMOND } from '../src/regeln/arena';
 import { Schlag } from '../src/regeln/angriffe';
 import { denke } from '../src/regeln/computer';
 import { neuesGedaechtnis } from '../src/regeln/lernen';
@@ -38,10 +38,28 @@ describe('Traummond', () => {
   it('man landet, bleibt ohne Gegensteuern stehen und hebt jederzeit wieder ab', () => {
     const z = schwebt(), k = z.kaempfer[0]!;
     setze(z, 0, -3500, 1200); lauf(z, 60, { x: 0, y: -100, tasten: 0 });
-    expect([k.boden, k.y]).toEqual([0, 0]);
+    expect([k.boden, k.y]).toEqual([0, hoeheBei(TRAUMMOND.plattformen[0]!, k.x)]);
     lauf(z, 100); expect(k.boden).toBe(0);
     lauf(z, 30, { x: 0, y: 100, tasten: 0 }); expect(k.y).toBeGreaterThan(1500);
     lauf(z, 200, { x: 0, y: 100, tasten: Taste.Springen }); expect(k.leben).toBe(3); expect(k.y).toBeLessThan(TRAUMMOND.grenze.oben);
+  });
+  it('Hügel tragen: Füße bleiben am Boden, Sprünge und Würfe landen auf dem Hang, niemand fällt hindurch', () => {
+    const z = neuesSpiel(TRAUMMOND, 9, 2, { wind: false }); lauf(z, 150);
+    let hoch = 0, zufall = 7;
+    for (const k of z.kaempfer) k.leben = 99;
+    for (let i = 0; i < 4000; i++) {
+      zufall = (zufall * 1103515245 + 12345) & 0x7fffffff;
+      const x = Math.floor(i / 70) % 2 ? 100 : -100, tasten = [0, 0, 0, Taste.Springen, Taste.Angriff, Taste.Spezial][(zufall >> 8) % 6]!;
+      lauf(z, 1, { x: Math.abs(z.kaempfer[0]!.x) > 4200 ? -Math.sign(z.kaempfer[0]!.x) * 100 : x, y: 0, tasten });
+      for (const k of z.kaempfer) {
+        const p = TRAUMMOND.plattformen.find((q) => k.x > q.links && k.x < q.rechts);
+        if (!p || k.y < p.oben - 1) continue;
+        expect(k.y).toBeGreaterThanOrEqual(hoeheBei(p, k.x) - 160);
+        if (k.boden === 0) hoch = Math.max(hoch, k.y);
+      }
+    }
+    expect(hoch).toBeGreaterThan(400);
+    for (const p of TRAUMMOND.plattformen) for (const x of [p.links, p.rechts]) expect(hoeheBei(p, x)).toBe(p.oben);
   });
   it('reißt nur herunter, wer zu hoch ist. Wer steht oder tief schwebt, landet ohne Schaden', () => {
     for (const [y, tief] of [[8500, false], [2900, true]] as const) {

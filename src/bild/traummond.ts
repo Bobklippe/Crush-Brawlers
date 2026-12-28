@@ -5,15 +5,15 @@
 import { AdditiveBlending, type BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Stufe } from '../einstellungen';
-import { TRAUMMOND } from '../regeln/arena';
+import { hoeheBei, TRAUMMOND } from '../regeln/arena';
 import type { Zustand } from '../regeln/spiel';
 import { BROCKEN, KLOTZ, SCHWEBEN, stelleMond } from '../regeln/traummond';
 import { Form, type Teilchensystem } from './effekte';
 import { EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
-import { ball, bett, BLAU, farbe, gelaende, GELB, landschaft, meteorit, rakete, ringe, ROSA, scholle, sichel, stern, teddy, wagen, WEISS, wuerfel } from './spielzeug';
+import { ball, bett, BLAU, brocken, farbe, gelaende, GELB, landschaft, meteorit, rakete, ringe, ROSA, scholle, sichel, stern, teddy, wagen, WEISS, wuerfel } from './spielzeug';
 
-const STAUB = new Color(0.62, 0.56, 0.74), SCHUB = new Color(0.9, 1.5, 3.0);
+const STAUB = new Color(0.52, 0.51, 0.49), SCHUB = new Color(0.9, 1.5, 3.0);
 /** Schweif von Rakete, Meteorit und Sternschnuppe. */
 const GLUT: Record<number, Color> = { 2: new Color(3, 1.2, 0.3), 4: new Color(2.6, 0.7, 0.2), 5: new Color(3, 2, 0.7) };
 const eins = (t: BufferGeometry[]) => mergeGeometries(t.map((q) => (q.index ? q.toNonIndexed() : q)));
@@ -38,8 +38,19 @@ export class TraummondBild {
     const weich = (g: BufferGeometry, m: Material = stoff) => { const n = new Mesh(g, m); n.layers.set(EBENE_WEICH); return n; };
     const teil = (t: BufferGeometry[], x: number, y: number, z: number, g = 1, dreh = 0) => { const m = weich(eins(t)); m.position.set(x, y, z); m.rotation.y = dreh; m.scale.setScalar(g); G.add(m); return m; };
     // Nur die drei Schollen werfen den einmal gerechneten Schatten
-    TRAUMMOND.plattformen.forEach((p, i) => G.add(new Mesh(scholle(p.links / 1000, p.rechts / 1000, p.oben / 1000, i), stoff)));
+    TRAUMMOND.plattformen.forEach((p, i) => G.add(new Mesh(scholle(p, i), stoff)));
     G.add(weich(landschaft(stufe)));
+
+    // Felsbrocken, wie sie auf den Mondfotos überall herumliegen: hinten auf den Schollen (mit Schatten) und verstreut im Gelände
+    const hier = [[-11.2, -3.9, 0.55], [-8.4, -4.4, 0.34], [-4.2, -4.3, 0.62], [-3.3, -4.6, 0.28], [1.5, -4.4, 0.40], [4.3, -3.9, 0.52], [7.6, -4.3, 0.46], [11.4, -3.8, 0.60], [-9.8, 1.65, 0.16], [-2.2, 1.7, 0.13], [0.5, 1.75, 0.10], [2.9, 1.7, 0.17], [8.9, 1.65, 0.15]] as const;
+    const boden = (x: number) => { const p = TRAUMMOND.plattformen.find((q) => x * 1000 >= q.links && x * 1000 <= q.rechts); return p ? hoeheBei(p, x * 1000) / 1000 : 0; };
+    G.add(new Mesh(eins(hier.map(([x, z, r], i) => brocken(r, i).translate(x, boden(x) + r * 0.12, z))), stoff));
+    const dort: BufferGeometry[] = [], wieViele = { niedrig: 45, mittel: 90, hoch: 140 }[stufe];
+    for (let i = 0; i < wieViele; i++) {
+      const z = -6.5 - ((i * 0.618) % 1) ** 1.6 * 46, x = (((i * 0.7549) % 1) - 0.5) * (26 - z * 1.5), r = 0.16 + ((i * 0.5698) % 1) ** 3 * (0.7 - z * 0.035);
+      dort.push(brocken(r, i + 40, r > 0.6 ? 2 : 1).translate(x, gelaende(x, z) + r * 0.1, z));
+    }
+    G.add(weich(eins(dort)));
 
     // Bauklötze zum Draufspringen, Reihenfolge wie in den Regeln: links, rechts, Mitte
     for (const s of [-1, 1, 0]) {
@@ -88,7 +99,7 @@ export class TraummondBild {
       if (stufe === 'niedrig' && i % 2) return;
       const [g, y] = klein[(i * 5 + 1) % klein.length]!, netz = weich(g);
       G.add(netz);
-      this.lose.push({ netz, x, y: (Math.abs(x) > 6 ? 0.5 : 0) + y, z, hoch: 2.2 + ((i * 7) % 11) * 0.75, takt: i * 1.7, dreh: 0.3 + (i % 5) * 0.17 });
+      this.lose.push({ netz, x, y: boden(x) + y, z, hoch: 2.2 + ((i * 7) % 11) * 0.75, takt: i * 1.7, dreh: 0.3 + (i % 5) * 0.17 });
     });
 
     // Was trifft. Alles ist auf einen Meter Halbmesser gebracht, die Rakete zeigt nach rechts

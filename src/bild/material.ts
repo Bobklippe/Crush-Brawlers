@@ -61,7 +61,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp sampler2DShadow;
 varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
-uniform float uZeit, uBlitz, uBoe, uNass, uOrt; uniform vec3 uStrahl, uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
+uniform float uZeit, uBlitz, uBoe, uNass, uOrt, uGrau; uniform vec3 uStrahl, uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
 uniform sampler2D uPinsel;
 uniform float uTreffer;
 ${RUHIG}
@@ -127,6 +127,25 @@ void main() {
     basis *= vec3(0.50, 0.50, 0.56);
   #endif
 
+  #ifdef ART_FEST
+    // Mondboden: unzählige kleine Krater und Körnung statt Pinselstrichen
+    float bunt = max(vFarbe.r, max(vFarbe.g, vFarbe.b)) - min(vFarbe.r, min(vFarbe.g, vFarbe.b));
+    if (uGrau > 0.5 && bunt < 0.05) {
+      bool flach = N.y > 0.55, quer = !flach && abs(N.x) > abs(N.z); vec2 q = flach ? vWelt.xz : quer ? vWelt.zy : vWelt.xy; vec2 kipp = vec2(0.0); float hell = 1.0, weg = length(cameraPosition - vWelt);
+      for (int i = 0; i < 3; i++) {
+        float g = i == 0 ? 0.62 : i == 1 ? 1.7 : 4.6, nah = i == 0 ? 1.0 : smoothstep(i == 1 ? 95.0 : 40.0, i == 1 ? 45.0 : 18.0, weg);
+        vec2 z = floor(q * g + float(i) * 13.7), f = fract(q * g + float(i) * 13.7); float w = h1(vec3(z, float(i)));
+        float r = 0.14 + 0.24 * h1(vec3(z, 5.0)); vec2 m = vec2(h1(vec3(z, 2.0)), h1(vec3(z, 3.0))) * (1.0 - 2.4 * r) + 1.2 * r, d = f - m; float l = length(d) / r;
+        if (w < 0.62 && l < 1.2) { float innen = smoothstep(0.12, 0.55, l) * smoothstep(1.02, 0.78, l), rand = smoothstep(0.84, 1.0, l) * smoothstep(1.2, 1.04, l);
+          kipp += d / (r * max(l, 0.05)) * (rand * 0.55 - innen * 0.95) * nah; hell *= 1.0 + nah * (rand * 0.22 - smoothstep(0.95, 0.30, l) * 0.26); }
+      }
+      float korn = texture2D(uPinsel, q * 1.9).g - 0.5, korn2 = h1(vec3(floor(q * 34.0), 1.0)) - 0.5;
+      basis = vFarbe * hell * (1.0 + korn * 0.34 + korn2 * 0.16 * smoothstep(26.0, 10.0, weg)); strich *= 0.22;
+      // Eine Kraterwand neigt sich zur Mitte: Die zur Sonne gewandte Seite leuchtet, die andere liegt im Schatten
+      N = normalize(N + (flach ? vec3(kipp.x, 0.0, kipp.y) : quer ? vec3(0.0, kipp.y, kipp.x) : vec3(kipp, 0.0)) * 0.95);
+    }
+  #endif
+
   float ndl = dot(N, uSonne);
   #if defined(ART_LAUB) || defined(ART_STOFF)
     float durch = max(0.0, dot(-V, normalize(uSonneHimmel + vec3(0., .3, 0.))));
@@ -152,7 +171,7 @@ void main() {
     // Die Stadt versinkt schon im Schatten, nur Giebel und Firste fangen noch Licht
     licht *= mix(0.10, 0.62, smoothstep(-6.0, 9.0, vWelt.y)) * mix(1.0, 0.55, smoothstep(-30.0, 40.0, vWelt.x));
   #endif
-  vec3 schattenton = mix(vec3(0.30, 0.17, 0.42), vec3(1.0), smoothstep(0.0, 0.95, ao));
+  vec3 schattenton = mix(mix(vec3(0.30, 0.17, 0.42), vec3(0.24), uGrau), vec3(1.0), smoothstep(0.0, 0.95, ao));
   float hoch = N.y * 0.5 + 0.5;
   vec3 umgebung = mix(uBodenlicht, uHimmelslicht, hoch) * schattenton;
   umgebung += vec3(0.8, 0.9, 1.6) * uBlitz * (0.25 + 0.5 * hoch) * ao;
@@ -171,7 +190,7 @@ void main() {
       vec3 gh = vWelt - vec3(-4.2, 1.0, -2.3);
       c += basis * vec3(1.9, 0.78, 0.20) * exp(-dot(gh, gh) * 0.22) * (0.4 + 0.6 * ao);
       c += basis * vec3(0.55, 0.24, 0.07) * smoothstep(2.5, 6.0, vWelt.y) * smoothstep(4.0, 0.0, abs(vWelt.z + 1.4)) * ao;
-    } else {
+    } else if (uGrau < 0.5) {
       // Laternen auf den Klippen, Onnos Tür und Fenster. Links und rechts stehen sie gleich
       vec3 s = vec3(abs(vWelt.x), vWelt.yz), l1 = s - vec3(3.91, 1.43, -1.55), l2 = s - vec3(7.45, 2.28, -1.5), l3 = vWelt - vec3(-0.6, 1.6, -2.3);
       float fl = 0.92 + 0.08 * sin(uZeit * 6.0 + vWelt.x) * sin(uZeit * 2.7);
@@ -208,7 +227,7 @@ void main() {
   #if !defined(ART_FIGUR) && !defined(ART_STADT)
     // Alles hinter der Kampffläche tritt zurück, damit die Figuren vorn klar bleiben
     float hinten = smoothstep(-1.0, -2.4, vWelt.z);
-    c = mix(c, c * vec3(0.58, 0.55, 0.80), hinten * (mat > 0.75 ? 0.0 : 1.0));
+    c = mix(c, c * mix(vec3(0.58, 0.55, 0.80), vec3(0.74), uGrau), hinten * (mat > 0.75 ? 0.0 : 1.0));
   #endif
 
   #if defined(ART_LAUB)
@@ -217,7 +236,7 @@ void main() {
   #endif
   #ifdef ART_FEST
     // Geöltes Holz schimmert im Gegenlicht. Im Regen wird es dunkel und spiegelt den Himmel, zuerst in den Pfützen.
-    if (N.y > 0.6 && vWelt.z > -4.0 && mat < 0.25) {
+    if (uGrau < 0.5 && N.y > 0.6 && vWelt.z > -4.0 && mat < 0.25) {
       float nass = 0.0;
       vec2 kraus = vec2(0.0);
       if (uNass > 0.01) {

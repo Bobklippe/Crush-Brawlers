@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Stufe } from '../einstellungen';
+import { hoeheBei, type Plattform } from '../regeln/arena';
 
 export const ROT = new Color(0.62, 0.07, 0.06), BLAU = new Color(0.05, 0.20, 0.66), GELB = new Color(0.86, 0.50, 0.05), GRUEN = new Color(0.10, 0.44, 0.13);
 export const LILA = new Color(0.36, 0.12, 0.58), ROSA = new Color(0.82, 0.26, 0.42), WEISS = new Color(0.80, 0.76, 0.70), HOLZ = new Color(0.46, 0.25, 0.11);
@@ -97,7 +98,7 @@ export function meteorit(): BufferGeometry {
     p.setXYZ(i, v.x * r, v.y * r, v.z * r);
   }
   g.computeVertexNormals();
-  return farbe(g, new Color(0.24, 0.19, 0.27));
+  return farbe(g, new Color(0.17, 0.165, 0.16));
 }
 
 export function teddy(): BufferGeometry[] {
@@ -171,23 +172,31 @@ export function landschaft(stufe: Stufe): BufferGeometry {
     // Kraterböden dunkel, Ränder hell, sonst verschwimmt alles im Licht
     for (const [a, b, r] of KRATER) { const d = Math.hypot(x - a, (z - b) * 1.15) / r; if (d < 1.4) l *= d < 0.9 ? 0.50 + 0.35 * d * d : 1 + 0.55 * Math.exp(-(((d - 1.02) / 0.10) ** 2)); }
     for (const [a, b, r] of FLACH) { const d = Math.hypot(x - a, (z - b) * 1.1) / r; if (d < 1.4) l *= d < 0.85 ? 0.62 + 0.25 * d : 1 + 0.35 * Math.exp(-(((d - 1) / 0.14) ** 2)); }
-    f.set([0.235 * l, 0.215 * l, 0.335 * l], i * 3);
+    f.set([0.265 * l, 0.262 * l, 0.258 * l], i * 3);
   }
   return fertig(g, f);
 }
 
 /** Eine begehbare Mondfläche: oben glatt mit gemalten kleinen Kratern, vorn und an den Seiten zerfurcht mit runden Löchern. */
-export function scholle(links: number, rechts: number, oben: number, nr: number): BufferGeometry {
-  const b = rechts - links, h = 11, g0 = new BoxGeometry(b, h, 7.2, Math.round(b * 5), 44, 24);
+export function scholle(fl: Plattform, nr: number): BufferGeometry {
+  const links = fl.links / 1000, rechts = fl.rechts / 1000, oben = fl.oben / 1000, b = rechts - links, h = 11, g0 = new BoxGeometry(b, h, 7.2, Math.round(b * 8), 40, 40);
   g0.deleteAttribute('uv');
   g0.deleteAttribute('normal');
   const g = mergeVertices(g0), p = g.getAttribute('position'), f = new Float32Array(p.count * 3);
   const r = (n: number) => { const s = Math.sin((n + nr * 17) * 91.7) * 4375.5; return s - Math.floor(s); };
   const loch = Array.from({ length: Math.round(b * 1.5) }, (_, i) => [links + r(i) * b, oben - 1.1 - r(i + 50) * 6.5, 0.25 + r(i + 90) * 0.75] as const);
   const delle = Array.from({ length: Math.round(b * 1.1) }, (_, i) => [links + 0.5 + r(i + 200) * (b - 1), -3.9 + r(i + 230) * 5.1, 0.25 + r(i + 260) * 0.65] as const);
+  // Große Krater neben der Laufbahn: hinten ganz, vorn vom Rand angeschnitten
+  const gross = Array.from({ length: Math.round(b * 0.62) }, (_, i) => [links + 0.9 + ((i + 0.5 + (r(i + 300) - 0.5) * 0.7) / Math.round(b * 0.62)) * (b - 1.8), i % 2 ? -2.7 - r(i + 330) * 1.2 : 1.75 + r(i + 340) * 0.3, 0.6 + r(i + 360) * 0.5] as const);
   for (let i = 0; i < p.count; i++) {
     const x0 = p.getX(i) + (links + rechts) / 2, y = p.getY(i) + oben - h / 2, z0 = p.getZ(i) - 1.6, tief = oben - y, rund = Math.min(1, tief / 0.5);
-    let x = x0, z = z0, l = 1;
+    let x = x0, z = z0, l = 1, auf = Math.max(0, 1 - tief / 1.6) * (hoeheBei(fl, x0 * 1000) / 1000 - oben);
+    if (tief < 1.2) for (const [a, c, q] of gross) {
+      const d = Math.hypot(x0 - a, (z0 - c) * 1.05) / q;
+      // In der Laufbahn bleibt der Boden, wo die Regeln ihn haben
+      const frei = Math.min(1, Math.max(0, Math.abs(z0) - 0.35) / 0.6) * (1 - tief / 1.2);
+      if (d < 1.5) { auf += ((d < 0.88 ? -0.40 * q * (1 - (d / 0.88) ** 2) : 0) + 0.13 * q * Math.exp(-(((d - 1) / 0.17) ** 2))) * frei; if (tief < 1e-3) l *= d < 0.88 ? 0.62 + 0.3 * d : 1 + 0.25 * Math.exp(-(((d - 1) / 0.14) ** 2)); }
+    }
     if (tief < 1e-3) {
       // Oben genau eben, nur Farbe
       for (const [a, c, q] of delle) { const d = Math.hypot(x - a, (z - c) * 1.1) / q; if (d < 1.4) l *= d < 0.8 ? 0.52 + 0.28 * d : 1 + 0.55 * Math.exp(-(((d - 1) / 0.16) ** 2)); }
@@ -203,9 +212,30 @@ export function scholle(links: number, rechts: number, oben: number, nr: number)
       if (Math.min(x0 - links, rechts - x0) < 1e-3) x += (x0 < (links + rechts) / 2 ? 1 : -1) * (tief * 0.05 + Math.max(0, Math.sin(y * 2.1 + z0 * 1.3)) * 0.25 * rund);
       l *= 0.95 - Math.min(0.62, tief * 0.085);
     }
-    p.setXYZ(i, x, y, z);
+    p.setXYZ(i, x, y + auf, z);
     const k = Math.min(1, tief * 0.12);
-    f.set([(0.27 - 0.09 * k) * l, (0.25 - 0.12 * k) * l, (0.35 - 0.04 * k) * l], i * 3);
+    f.set([(0.172 - 0.072 * k) * l, (0.171 - 0.071 * k) * l, (0.173 - 0.069 * k) * l], i * 3);
   }
   return fertig(g, f);
+}
+
+/** Kantiger Felsbrocken, unten abgeflacht. */
+export function brocken(r: number, nr: number, fein = 2): BufferGeometry {
+  const roh = new IcosahedronGeometry(1, fein);
+  roh.deleteAttribute('uv');
+  roh.deleteAttribute('normal');
+  const g = mergeVertices(roh), p = g.getAttribute('position'), v = new Vector3(), e: Vector3[] = [];
+  const z = (n: number) => { const s = Math.sin((n + nr * 13) * 57.3) * 3517.3; return s - Math.floor(s); };
+  // Mit ein paar Ebenen beschnitten, so entstehen Bruchkanten
+  for (let i = 0; i < 9; i++) e.push(new Vector3(z(i) - 0.5, z(i + 20) - 0.35, z(i + 40) - 0.5).normalize());
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    let w = 1.12;
+    e.forEach((n, j) => { const d = v.dot(n); if (d > 0.1) w = Math.min(w, (0.68 + z(j + 60) * 0.3) / d); });
+    p.setXYZ(i, v.x * w * r * 1.25, Math.max(v.y * w * r * (0.75 + z(80) * 0.3), -r * 0.25), v.z * w * r);
+  }
+  const o = g.toNonIndexed();
+  o.computeVertexNormals();
+  const h = 0.17 + z(90) * 0.08;
+  return farbe(o, new Color(h, h * 0.985, h * 0.955));
 }

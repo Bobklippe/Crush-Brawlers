@@ -3,6 +3,7 @@
  * kein Zugriff auf Bild, Uhr oder Browser. Gleiche Eingaben ergeben immer das gleiche Ergebnis.
  */
 import type { Arena } from './arena';
+import { hoeheBei } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { bewegeGeschosse, lawine, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
@@ -661,6 +662,8 @@ function nass(z: Zustand, arena: Arena, k: Kaempfer, tief: number): boolean {
 function fahreMit(z: Zustand, arena: Arena): void {
   for (const k of z.kaempfer) {
     const p = arena.plattformen[k.boden];
+    // Auch wer geschoben oder gehalten wird, bleibt mit den Füßen auf dem Hügel
+    if (p?.profil) k.y = hoeheBei(p, k.x);
     if (p?.weg) {
       loese(k, z.kaempfer);
       k.boden = -1;
@@ -1864,7 +1867,7 @@ function verschiebe(
     const p = arena.plattformen[k.boden];
     // Über die Kante schiebt die Böe niemanden, der auf den Füßen steht
     if (p && wind && k.x >= p.links && k.x <= p.rechts) k.x = begrenze(k.x + wind, p.links, p.rechts);
-    if (p && k.x >= p.links && k.x <= p.rechts) return;
+    if (p && k.x >= p.links && k.x <= p.rechts) { if (p.profil) k.y = hoeheBei(p, k.x); return; }
     // Beim Zuschlagen und Liegen rutscht man nicht über die Kante, der Mond rollt darüber hinweg.
     if (p && !reitet(k) && (k.lage === Lage.Angriff || k.lage === Lage.Liegen || (k.lage >= Lage.Schild && k.lage !== Lage.LuftAusweichen))) {
       k.x = begrenze(k.x, p.links, p.rechts);
@@ -1889,10 +1892,13 @@ function verschiebe(
     // Durch die Drehscheibe fällt nur, wer im Stehen nach unten tippt. Ein Tritt aus der Luft endete sonst im Meer.
     // Ein Stampfer schlägt auf jeder Plattform auf
     if (p.durchlaessig && !stampft && ((untenGehalten && !p.scheibe) || k.durchfallen > 0)) continue;
-    if (k.vy <= 0 && drueber && altY >= p.oben - Math.max(0, p.fahrt?.y ?? 0) && k.y <= p.oben) {
+    const oben = drueber ? hoeheBei(p, k.x) : p.oben;
+    // Wer im Steigen gegen einen Hang fliegt, gleitet an ihm hoch
+    if (p.profil && drueber && k.vy > 0 && altY >= p.oben && k.y < oben) k.y = oben;
+    if (k.vy <= 0 && drueber && altY >= p.oben - Math.max(0, p.fahrt?.y ?? 0) && k.y <= oben) {
       const tempo = -k.vy;
       const hart = tempo >= BODEN.hartAb;
-      k.y = p.oben;
+      k.y = oben;
       k.vy = 0;
       k.boden = i;
       k.schnellfall = 0;

@@ -1,7 +1,7 @@
 import { RUHIG } from './licht';
 import { STERNE } from './nachthimmel';
 
-/** Himmel über dem Traummond: schwarzes All mit bunten Nebeln, langsam ziehende Erde, Ringplanet, Sternschnuppen und ab und zu die Sonne. */
+/** Himmel über dem Traummond: schwarzes All mit hellen Sternen und Milchstraße nach dem Vorbild der Apollo-Fotos, langsam ziehende Erde, Ringplanet, Sternschnuppen und ab und zu die Sonne. */
 export const MONDHIMMEL = /* glsl */ `
 varying vec3 vR; ${RUHIG}
 uniform sampler2D uPinsel; uniform float uZeit;
@@ -10,19 +10,21 @@ vec2 bahn(float t,float hoch){ return vec2(1.15-2.3*t,-.10+hoch*sin(3.1416*t)); 
 void main(){
   vec3 R=normalize(vR); float az=atan(R.x,-R.z), el=asin(clamp(R.y,-1.,1.)); vec2 q=vec2(az*cos(el*.8),el);
   float p=texture2D(uPinsel,vec2(az*1.1,el*2.6)).r-.5, p2=texture2D(uPinsel,vec2(az*.42+uZeit*.0008,el*.9)).r, p3=texture2D(uPinsel,vec2(az*.95-uZeit*.0011+.4,el*2.1)).r;
-  vec3 c=mix(vec3(.060,.040,.150),vec3(.012,.012,.058),smoothstep(-.05,.55,el+p*.06));
-  // Nebel in Traumfarben, mit breitem Pinsel
-  float band=exp(-pow(el-.33-.22*sin(az*1.6+.5),2.)*9.), dicht=smoothstep(.36,.74,p2*.62+p3*.42);
-  c+=mix(vec3(.42,.10,.40),vec3(.07,.26,.50),smoothstep(-.55,.6,az+p*.6))*dicht*band*.50;
-  c+=vec3(.62,.30,.20)*smoothstep(.58,.80,p3*.6+p2*.42)*band*.26;
-  float frei=1.-dicht*band*.45;
-  // Alles zieht ganz langsam vorbei
+  // Ohne Luft ist der Himmel schwarz, bis hinunter zum Horizont. Nur ein Hauch Blau
+  vec3 c=mix(vec3(.0035,.0040,.0100),vec3(.0015,.0016,.0050),smoothstep(0.,.5,el));
+  // Milchstraße: schräges Band aus kaltem und warmem Sternenstaub mit dunklen Wolken darin
+  float quer=dot(R,normalize(vec3(.66,-.74,.05))), breit=exp(-quer*quer*30.), kern=exp(-quer*quer*190.), wol=p2*.6+p3*.4;
+  float staub=smoothstep(.36,.62,wol), riss=smoothstep(.50,.40,texture2D(uPinsel,vec2(az*1.5+quer*1.7,el*1.1+.2)).r)*kern;
+  c+=(vec3(.018,.025,.066)*breit*(.4+staub)+mix(vec3(.055,.055,.12),vec3(.20,.145,.10),staub)*kern*(.35+.9*staub))*(1.-riss*.85);
+  c+=vec3(.10,.025,.06)*smoothstep(.60,.78,p3)*breit*.5;
+  float frei=1.-riss*.7;
+  // Alles zieht ganz langsam vorbei. Drei Größen Sterne, hell und klar
   vec2 zug=q+vec2(uZeit*.0022,0.);
-  c+=(sterne(zug*40.,.36+band*.2,.10)*1.7+sterne(zug*96.+31.,.40+band*.3,.13)*.75)*frei;
+  c+=(sterne(zug*24.,.30,.050)*5.0+sterne(zug*46.+9.,.42+breit*.25,.10)*2.9+sterne(zug*110.+31.,.42+breit*.5,.15)*1.7)*frei;
   // Sonne: steigt alle anderthalb Minuten auf und blendet kurz
   float ts=fract(uZeit/96.+.30); vec2 S=bahn(clamp((ts-.05)/.5,0.,1.),.31); float da=smoothstep(.05,.12,ts)*smoothstep(.55,.48,ts), ds=length(q-S);
-  c+=(vec3(3.2,2.3,1.5)*exp(-ds*15.)+vec3(.55,.32,.30)*exp(-ds*3.6))*da+vec3(24.,20.,15.)*smoothstep(.040,.033,ds)*da;
-  float w=atan(q.y-S.y,q.x-S.x); c+=vec3(1.7,1.25,.9)*exp(-ds*6.5)*pow(abs(sin(w*4.+.4)),22.)*da*.8;
+  c+=(vec3(3.0,2.7,2.3)*exp(-ds*22.)+vec3(.16,.15,.14)*exp(-ds*6.))*da+vec3(24.,20.,15.)*smoothstep(.040,.033,ds)*da;
+  float w=atan(q.y-S.y,q.x-S.x); c+=vec3(1.5,1.4,1.25)*exp(-ds*7.5)*pow(abs(sin(w*4.+.4)),22.)*da*.8;
   // Die kleine Erde, dreht sich unter ihren Wolken
   vec2 E=vec2(-.13+.07*sin(uZeit*.011),.185+.015*sin(uZeit*.017)), m=q-E; float r=.066, d=length(m);
   if(d<r*1.02){ vec2 u=m/r; float z=sqrt(max(1.-dot(u,u),0.)); vec2 k=vec2(atan(u.x,z)+uZeit*.035,asin(clamp(u.y,-1.,1.)));

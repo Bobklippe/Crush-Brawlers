@@ -3,7 +3,7 @@
  * Dann schwebt jeder frei, Spielzeug und Meteoriten fliegen durchs Bild. Kommt sie zurück, reißt sie jeden herunter, der zu hoch ist.
  * Alles folgt allein aus dem Spielzustand, nur ganze Zahlen.
  */
-import type { Arena, Plattform } from './arena';
+import { hoeheBei, type Arena, type Plattform } from './arena';
 import type { Brocken, Zustand } from './spiel';
 
 export const SCHWEBEN = {
@@ -66,7 +66,7 @@ export const schwerelos = (z: Zustand): boolean => z.schwebeLage === 2;
 /** Höhe über der nächsten Fläche darunter, -1 über einem Krater. */
 export function ueberGrund(arena: Arena, x: number, y: number): number {
   let b = -1;
-  for (const p of arena.plattformen) if (!p.weg && x >= p.links && x <= p.rechts && y >= p.oben && (b < 0 || y - p.oben < b)) b = y - p.oben;
+  for (const p of arena.plattformen) if (!p.weg && x >= p.links && x <= p.rechts && y >= p.oben) { const h = Math.max(0, y - hoeheBei(p, x)); if (b < 0 || h < b) b = h; }
   return b;
 }
 

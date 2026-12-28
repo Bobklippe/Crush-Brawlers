@@ -13,6 +13,8 @@ export interface Plattform {
   fahrt?: { x: number; y: number };
   /** Weg der linken und rechten Ecke in diesem Schritt, falls er anders ist als `fahrt`. */
   ecken?: readonly [number, number];
+  /** Hügel und Senken: Stützpunkte als Ort und Höhe über `oben`, dazwischen weich verbunden. An beiden Ecken muss die Höhe 0 sein, sie wird nie negativ. */
+  profil?: readonly (readonly [x: number, hoch: number])[];
   /** Teil der Drehscheibe am Leuchtturm. */
   scheibe?: boolean;
 }
@@ -69,9 +71,9 @@ export const TRAUMMOND: Arena = {
   mond: true,
   erscheint: 6800,
   plattformen: [
-    { links: -4800, rechts: 4800, oben: 0, durchlaessig: false },
-    { links: -12000, rechts: -7000, oben: 500, durchlaessig: false },
-    { links: 7000, rechts: 12000, oben: 500, durchlaessig: false },
+    { links: -4800, rechts: 4800, oben: 0, durchlaessig: false, profil: [[-4800, 0], [-3100, 430], [-1300, 0], [-500, 40], [1900, 640], [3700, 60], [4800, 0]] },
+    { links: -12000, rechts: -7000, oben: 500, durchlaessig: false, profil: [[-12000, 0], [-10300, 460], [-8900, 60], [-7900, 190], [-7000, 0]] },
+    { links: 7000, rechts: 12000, oben: 500, durchlaessig: false, profil: [[7000, 0], [8300, 330], [9600, 20], [10900, 420], [12000, 0]] },
   ],
   start: { x: -1500, y: 0 },
   abstandStart: 3000,
@@ -80,3 +82,15 @@ export const TRAUMMOND: Arena = {
 
 export const ARENEN: Record<ArenaName, Arena> = { dachgarten: DACHGARTEN, leuchtturm: LEUCHTTURM, traummond: TRAUMMOND };
 export const ARENA_WAHL = Object.keys(ARENEN) as ArenaName[];
+
+/** Höhe der Fläche an dieser Stelle. */
+export function hoeheBei(p: Plattform, x: number): number {
+  if (!p.profil) return p.oben;
+  for (let i = 1; i < p.profil.length; i++) {
+    const [b, hb] = p.profil[i]!, [a, ha] = p.profil[i - 1]!;
+    if (x > b) continue;
+    const t = Math.max(0, (((x - a) * 1000) / (b - a)) | 0);
+    return p.oben + ha + (((hb - ha) * Math.floor((t * t * (3000 - 2 * t)) / 1000000)) / 1000 | 0);
+  }
+  return p.oben;
+}

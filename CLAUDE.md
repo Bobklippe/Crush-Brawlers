@@ -81,6 +81,8 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 
 - Adnayas Traummond (Kinderzimmer auf dem Mond, bisher grobe Fassung): Bauklötze, Schwerelosigkeit, fliegende Brocken und Absturz rechnet `src/regeln/traummond.ts`,
   das Bild `src/bild/traummond.ts` mit den Formen in `spielzeug.ts`, den Himmel `mondhimmel.ts`. Prüfen mit `node werkzeuge/traummond.mjs`. Eigene Musik, Klänge und Blender-Modelle folgen nach dem Absegnen.
+  Hügel stehen als `profil` an der Plattform, Höhe immer mit `hoeheBei` aus `arena.ts` abfragen. `uGrau` schaltet die violetten Schatten ab und rechnet kleine Krater.
+- Vor jeder neuen Arena oder Figur zuerst echte Fotos und Vorbilder im Internet ansehen und die eigenen Bilder daran messen. Boden und Himmel müssen sich klar unterscheiden, nie alles in einer Farbe.
 
 ## Anleitung im Spiel
 

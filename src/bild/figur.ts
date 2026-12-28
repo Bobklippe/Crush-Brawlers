@@ -3,7 +3,7 @@ import {
   type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
 } from 'three';
 import { Farbspur } from './farbspur';
-import { DACHGARTEN, type Plattform } from '../regeln/arena';
+import { DACHGARTEN, hoeheBei, type Plattform } from '../regeln/arena';
 
 /** Flächen der laufenden Arena, für die Schattenflecke unter den Füßen. Setzt `Welt` in jedem Bild. */
 export const flaechen: { jetzt: readonly Plattform[] } = { jetzt: DACHGARTEN.plattformen };
@@ -700,14 +700,15 @@ export class FigurBild {
     else this.farbspur.leere();
 
     // Kontaktschatten auf der nächsten Fläche darunter
-    let boden = -999;
+    let boden = -999, hang = 0;
     for (const p of flaechen.jetzt) {
-      if (x * 1000 >= p.links && x * 1000 <= p.rechts && p.oben <= neu.y + 60) boden = Math.max(boden, p.oben / 1000);
+      if (x * 1000 >= p.links && x * 1000 <= p.rechts && p.oben <= neu.y + 60) { const h = hoeheBei(p, x * 1000) / 1000; if (h > boden) { boden = h; hang = p.profil ? Math.atan((hoeheBei(p, x * 1000 + 150) - hoeheBei(p, x * 1000 - 150)) / 300) : 0; } }
     }
     this.bodenHoehe = boden;
     const hoch = y - boden;
     this.fleck.visible = hoch < 9;
     this.fleck.position.set(0, -hoch + 0.015, 0.02);
+    this.fleck.rotation.z = hang;
     const g = (1 + hoch * 0.10) * (0.35 + 0.65 * this.aussehen.gross);
     this.fleck.scale.set(g, 1, g);
     (this.fleck.material as MeshBasicMaterial).opacity = 0.62 / (1 + hoch * 0.42);
