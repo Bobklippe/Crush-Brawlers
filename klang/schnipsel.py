@@ -2,6 +2,7 @@
 Anhören, Aussortieren und Zuordnen. Das Bild der Videos bleibt unbeachtet. Alles bleibt auf diesem PC.
 
 Aufruf: python klang/schnipsel.py [Ordner, sonst aufnahmen/] [Ausgabe, sonst .werkzeuge/schnipsel/]
+Liegt in der Ausgabe eine urteil.json ({"datei@sekunde": [Stufe 1 bis 3, Punkte]}), ordnet sie die Schnipsel: 1 Kind, 2 vielleicht, 3 bleibt weg.
 Ergebnis: stimme.html (eine einzige Datei mit allen Schnipseln), dazu die Schnipsel als MP3 und liste.json.
 """
 import base64
@@ -140,7 +141,13 @@ def main():
             s *= min(0.89 / max(np.abs(s).max(), 1e-6), 0.16 / max(np.sqrt(np.square(s).mean()), 1e-6))
             liste.append(dict(quelle=name, von=round(a / 100, 2), dauer=round(len(s) / R, 2), hoehe=round(hoehe), klar=round(klar, 2), kind=bool(hoehe >= 250 and klar >= 0.25), ton=s))
         print(f"{name}: {len(x) / R:.0f} s, {len(gefunden)} Stellen")
-    liste.sort(key=lambda e: not e["kind"])     # Vermutlich das Kind zuerst, sonst in der Reihenfolge der Videos
+    urteil = os.path.join(aus, "urteil.json")
+    if os.path.exists(urteil):
+        u = json.load(open(urteil, encoding="utf-8"))
+        for e in liste: e["stufe"], e["punkte"] = u.get(f"{e['quelle']}@{e['von']}", [3, 0])
+        liste = sorted((e for e in liste if e["stufe"] < 3), key=lambda e: (e["stufe"], -e["punkte"]))
+        for e in liste: e["kind"] = e["stufe"] == 1
+    else: liste.sort(key=lambda e: not e["kind"])     # Vermutlich das Kind zuerst, sonst in der Reihenfolge der Videos
     for i, e in enumerate(liste, 1):
         s = e.pop("ton"); e["nr"] = i; p = os.path.join(aus, f"{i:03d}.mp3")
         aud.Sound.buffer(np.stack([s], 1).astype(np.float32), R).write(p, R, 1, aud.FORMAT_S16, aud.CONTAINER_MP3, aud.CODEC_MP3, 96000, 4096)

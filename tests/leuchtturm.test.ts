@@ -128,4 +128,18 @@ describe('Leuchtturm', () => {
       expect(ertrunken, `${verhalten} ${start}`).toBeLessThanOrEqual(1);
     }
   });
+
+  it('schlägt beim Landen nach unten, statt durch die Plattform zu fallen', () => {
+    for (const taste of [Taste.Angriff, Taste.Spezial]) for (const lage of [Lage.Landen, Lage.Stehen]) {
+      const z = neu(false), k = z.kaempfer[0]!;
+      aufScheibe(z, 2000);
+      Object.assign(k, { lage, zeit: 0, landeDauer: 6, letzteTasten: 0, seitUnten: 0 });
+      const ev = [...lauf(z, 1, { x: 0, y: -100, tasten: taste }), ...lauf(z, 10, { x: 0, y: -100, tasten: 0 })];
+      expect(ev.some((e) => e.art === 'durchfall')).toBe(false);
+      expect(ev.some((e) => e.art === 'schlag' && e.wer === 0)).toBe(true);
+    }
+    // Ohne Schlag geht es weiter wie gewohnt hinunter
+    const z = neu(false); aufScheibe(z, 2000); lauf(z, 20);
+    expect(lauf(z, 2, { x: 0, y: -100, tasten: 0 }).some((e) => e.art === 'durchfall')).toBe(true);
+  });
 });

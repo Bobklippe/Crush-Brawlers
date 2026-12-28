@@ -54,7 +54,7 @@ function seite(n) {
   const c = $('inhalt'); c.replaceChildren(); $('zurueck').hidden = n === 1; $('alle').hidden = n !== 1; $('weiter').textContent = n === 3 ? 'Kopieren' : 'Weiter';
   if (n === 1) {
     $('titel').textContent = 'Adnayas Stimme: aussortieren'; $('hilfe').textContent = 'Antippen zum Anhören. Grüner Haken bleibt, rotes Kreuz fliegt raus. Was offen bleibt, fliegt auch raus.';
-    for (const [t, l] of [['Vermutlich vom Kind', D.schnipsel.filter((s) => s.kind)], ['Eher Erwachsene oder Geräusche', D.schnipsel.filter((s) => !s.kind)]]) if (l.length) c.append(el('h2', '', `${t} (${l.length})`), ...l.map(schnipsel));
+    for (const [t, l] of [['Vermutlich vom Kind', D.schnipsel.filter((s) => s.kind)], ['Vielleicht, bitte genau hinhören', D.schnipsel.filter((s) => !s.kind)]]) if (l.length) c.append(el('h2', '', `${t} (${l.length})`), ...l.map(schnipsel));
   } else if (n === 2) {
     $('titel').textContent = 'Welcher Ton zu welcher Bewegung?'; $('hilfe').textContent = 'Was ihr frei lasst, suche ich passend aus. Ein Schnipsel darf mehrmals vorkommen.';
     for (const [g, l] of D.zuege) {

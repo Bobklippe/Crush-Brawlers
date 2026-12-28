@@ -172,7 +172,7 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
     const r = nach(x);
     if (k.y >= oben) return { x: r, y: 0, tasten: 0 };
     if (k.vy < 60 && k.doppelsprungFrei > 0 && k.hilflos === 0) return { x: r, y: 0, tasten: frisch(Taste.Springen) };
-    if (k.vy < 0 && k.y < oben - 900 && k.doppelsprungFrei === 0 && k.hilflos === 0) return { x: Math.abs(r) ? r : 0, y: 100, tasten: frisch(Taste.Spezial) };
+    if (k.vy < 0 && k.y < oben - 250 && k.doppelsprungFrei === 0 && k.hilflos === 0) return { x: Math.abs(r) ? r : 0, y: 100, tasten: frisch(Taste.Spezial) };
     return { x: r, y: 0, tasten: k.vy > 0 ? Taste.Springen : 0 };
   };
   /** Zu dieser Stelle laufen und am Rand abspringen. */
@@ -181,13 +181,13 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
     return { x: nach(x), y: 0, tasten: amRand && (x > rand.rechts || x < rand.links) ? Taste.Springen : 0 };
   };
   if (unter?.scheibe) {
-    // Mit der Fahrtrichtung mitdenken: Rechts holt einen die Kante ein, links schiebt einen das Tor hinunter
-    if (k.x > unter.rechts - 800) return { x: -100, y: 0, tasten: 0 };
-    // Dreht sie sich links hinaus, rechtzeitig über die Lücke auf die nächste springen
-    if (unter.rechts < 1200 && unter.links <= -SCHEIBE.halb + 300) {
+    // Dreht sie sich links hinaus, rechtzeitig über die Lücke auf die nächste springen. In der Mitte ist die Lücke am schmalsten
+    if (unter.rechts < 2200 && unter.links <= -SCHEIBE.halb + 300) {
       const folgt = arena.plattformen.find((p) => p.scheibe && !p.weg && p !== unter && p.links > unter.rechts);
       if (folgt) return lauf(Math.min(folgt.links + 900, folgt.rechts), unter);
     }
+    // Mit der Fahrtrichtung mitdenken: Rechts holt einen die Kante ein, links schiebt einen das Tor hinunter
+    if (k.x > unter.rechts - (unter.rechts < SCHEIBE.halb ? 900 + Math.abs(unter.ecken?.[1] ?? 0) * 25 : 800)) return { x: -100, y: 0, tasten: 0 };
     if (k.x < unter.links + 700 && unter.rechts > -3500) return { x: 100, y: 0, tasten: 0 };
     return null;
   }
@@ -195,7 +195,13 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
   const spaet = wurf(laune + (z.schritt >> 9), wer + 260, flink ? 60 : 200);
   const flut = (z.flutLage === 1 && z.flutRest < FLUT.warnung - spaet) || (z.flutLage === 2 && z.flutRest > FLUT.dauer - FLUT.sinktAb - 60);
   if (flut && scheibe) {
-    const rand = Math.min(600, (scheibe.rechts - scheibe.links) >> 1), x = Math.min(Math.max(k.x, scheibe.links + rand), scheibe.rechts - rand);
+    // In der Luft zählt das nächste Stück, nicht das breiteste. Was links gleich verschwindet, nur im Notfall
+    let nahe = scheibe;
+    // Bis zur Landung fährt die rechte Kante noch ein Stück nach links weg
+    const vor = unter ? 0 : k.vy > 0 ? 1000 : 500;
+    const fehlt = (p: Plattform) => Math.max(p.links + 500 - k.x, k.x - p.rechts + 500 + vor, 0) + (p.rechts < -4500 ? 4000 : p.rechts < 1500 ? 1200 : 0);
+    if (!unter) for (const p of arena.plattformen) if (p.scheibe && !p.weg && fehlt(p) < fehlt(nahe)) nahe = p;
+    const rand = Math.min(600, (nahe.rechts - nahe.links) >> 1), x = Math.max(Math.min(Math.max(k.x, nahe.links + rand), nahe.rechts - rand - vor), nahe.links + 300);
     if (k.lage === Lage.Haengen) return { x: 0, y: 100, tasten: 0 };
     if (!unter) return steige(x, SCHEIBE.oben + 100);
     if (k.lage === Lage.Schild || k.lage === Lage.Senken) return KEINE_EINGABE;
@@ -219,7 +225,10 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
 
 /** `laune` ist der Startwert der Runde, damit sich nicht jede gleich spielt. */
 export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
-  const e = ueberlege(z, wer, bau, laune, g, w), k = z.kaempfer[wer];
+  let e = ueberlege(z, wer, bau, laune, g, w);
+  const k = z.kaempfer[wer];
+  // Wer beim Landen noch die Sprungtaste hält, muss erst loslassen, sonst springt er nie wieder ab
+  if (bau.dreht && k && e.tasten === Taste.Springen && k.letzteTasten & Taste.Springen && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen)) e = { ...e, tasten: 0 };
   // Bei Flut nicht aus Versehen durch die Scheibe hinunter ins Wasser
   return bau.dreht && z.flutLage && k && k.boden >= 0 && e.y < 0 && !(e.tasten & Taste.Schild) && k.lage !== Lage.Schild && !(e.tasten & ~k.letzteTasten & (Taste.Angriff | Taste.Spezial)) ? { ...e, y: Math.max(e.y, -40) } : e;
 }
@@ -233,7 +242,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   const mitte = (haupt.links + haupt.rechts) / 2 | 0;
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
   /** Schwere Figuren treffen härter, dafür schlägt der Computer mit ihnen seltener zu als mit leichten. */
-  const eifer = (n: number) => (n * (w.eifer ?? 10000 / w.gewicht) / 100) | 0;
+  const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm : undefined) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
   const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);

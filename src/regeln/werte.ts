@@ -18,6 +18,8 @@ export interface FigurWerte {
   gewicht: number;
   /** Wie oft der Computer mit dieser Figur zuschlägt, in Prozent. Ohne Angabe zählt das Gewicht: Schwere schlagen seltener. */
   eifer?: number;
+  /** Dasselbe für den Leuchtturm. Mit drei Sprüngen ist man dort im Vorteil, das gleicht der Computer aus. */
+  eiferTurm?: number;
   /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
   rauswurfAb: number;
   /** 100 ist normal. */
@@ -97,6 +99,7 @@ export const FIGUREN = {
     spezial: ADNAYA_SPEZIAL,
     gewicht: 66,
     eifer: 230,
+    eiferTurm: 160,
     rauswurfAb: 120,
     lauftempo: 109,
     absprungDauer: 3,
