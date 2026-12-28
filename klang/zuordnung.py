@@ -43,7 +43,12 @@ def main():
             p = os.path.join(aus, f"{nr:03d}.{endung}"); aud.Sound.buffer(np.stack([x], 1).astype(np.float32), rate).write(p, rate, 1, form, behaelter, codec, 128000, 4096)
         teile = np.array_split(np.abs(x), 32); m = max(t.max() for t in teile) or 1
         liste.append(dict(nr=nr, dauer=round(len(x) / rate, 2), welle=[round(float(t.max() / m), 2) for t in teile], ton="data:audio/mpeg;base64," + base64.b64encode(open(p, "rb").read()).decode()))
-    daten = json.dumps(dict(schnipsel=liste, zuege=ZUEGE), ensure_ascii=False).replace("</", "<\\/")
+    # Schon Entschiedenes steht in zuordnung.txt: bewegung=nummer@lautstärke+nummer@lautstärke
+    p = os.path.join(aus, "zuordnung.txt"); start = {}
+    if os.path.exists(p):
+        for k, v in re.findall(r"(\w+)=([\d@+]+)", open(p, encoding="utf-8").read().split("Wunsch:")[0]):
+            start[k] = [[int(x) for x in (t + "@70").split("@")[:2]] for t in v.split("+")]
+    daten = json.dumps(dict(start=start, schnipsel=liste, zuege=ZUEGE), ensure_ascii=False).replace("</", "<\\/")
     ziel = os.path.join(aus, "Adnayas-Stimme-zuordnen.html")
     open(ziel, "w", encoding="utf-8").write(open(os.path.join(HIER, "zuordnung.html"), encoding="utf-8").read().replace("/*DATEN*/null", daten))
     print(f"{len(liste)} Töne, zusammen {sum(e['dauer'] for e in liste):.1f} s, {len(schnitt)} geschnitten. {os.path.getsize(ziel) / 1e6:.1f} MB")

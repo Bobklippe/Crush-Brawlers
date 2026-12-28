@@ -8,7 +8,11 @@ body{margin:0;background:var(--nacht);color:var(--hell);font:16px/1.4 system-ui,
 main,header{max-width:760px;margin:auto;padding:16px}main{padding-top:0}h1{font-size:26px;margin:0 0 4px;color:var(--gold)}h2{font-size:17px;margin:26px 0 8px;color:var(--gold)}p{margin:4px 0 0;opacity:.85}
 button,textarea{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--rand);min-height:48px}button{cursor:pointer;padding:0 14px}button:focus-visible{outline:3px solid var(--gold)}
 .z{background:var(--karte);border-radius:16px;padding:10px 10px 10px 14px;margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.z>span{flex:1 1 180px}.z.hat{box-shadow:inset 4px 0 var(--gut)}
-.chip{background:#1c4a35}.waehle{background:none;border:2px solid var(--gold);color:var(--gold)}
+.chip{background:#1c4a35}.laut{flex:1 0 100%;display:grid;grid-template-columns:72px 1fr 52px;gap:12px;align-items:center}.laut output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:48px;margin:0;background:none;touch-action:pan-y;cursor:pointer}input:focus-visible{outline:3px solid var(--gold);border-radius:12px}
+input::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--gold) var(--v),var(--rand) var(--v))}input::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--gold) var(--v),var(--rand) var(--v))}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-10px;border-radius:50%;background:var(--hell);border:3px solid var(--karte)}input::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--hell);border:3px solid var(--karte)}
+.waehle{background:none;border:2px solid var(--gold);color:var(--gold)}
 #blatt{position:fixed;inset:0;background:var(--nacht);display:flex;flex-direction:column;z-index:2}#blatt>div{width:100%;max-width:760px;margin:0 auto;padding:12px 16px}
 #kopf{border-bottom:2px solid var(--rand)}#kopf h2{margin:0;font-size:21px}#kopf div{display:flex;gap:8px;margin-top:8px}#kopf button{flex:1}#frei[aria-pressed=true]{background:var(--gold);color:#2a1740}
 #toene{flex:1;overflow-y:auto;overscroll-behavior:contain}
@@ -27,13 +31,20 @@ footer{position:fixed;inset:auto 0 0;background:#120a22f2;border-top:2px solid v
 <script>
 const D = /*DATEN*/null, $ = (i) => document.getElementById(i), el = (t, k = '', x = '') => { const e = document.createElement(t); e.className = k; e.textContent = x; return e; };
 const ORT = 'adnayas-zuordnung-1', NAMEN = Object.fromEntries(D.zuege.flatMap(([, l]) => l)), TON = Object.fromEntries(D.schnipsel.map((s) => [s.nr, s]));
-let Z = { zug: {}, wunsch: '', frei: false };
+const MITTE = 70;
+let Z = { zug: Object.fromEntries(Object.entries(D.start).map(([k, l]) => [k, l.map(([nr]) => nr)])), laut: Object.fromEntries(Object.entries(D.start).flatMap(([k, l]) => l.map(([nr, v]) => [`${k}:${nr}`, v]))), wunsch: '', frei: false };
 try { Z = { ...Z, ...JSON.parse(localStorage.getItem(ORT) || '{}') }; } catch { /* ohne Speicher geht es auch */ }
+/** Lautstärke 0 bis 100, je Bewegung und Ton. */
+const laut = (k, nr) => Z.laut[`${k}:${nr}`] ?? MITTE;
 const merke = () => { try { localStorage.setItem(ORT, JSON.stringify(Z)); } catch { /* egal */ } };
 const ton = new Audio(); let verlauf = false, folge = [], jetzt = 0, knopf = null, offen = '', ende = false, uhr = 0;
 const zeit = (nr) => `${TON[nr].dauer.toFixed(1).replace('.', ',')} s`;
 // Zwei Wege: das normale Abspielen, und wenn Gerät oder Vorschaufenster das ablehnt, der direkte Weg über Web Audio.
-let lauf = 0, direkt = false, werk = null, quelle = null, wacht = 0;
+// iPhone und iPad lassen die Lautstärke beim normalen Abspielen nicht ändern, dort gleich der zweite Weg.
+ton.volume = .5; const starr = ton.volume !== .5;
+let pegel = MITTE, regler = null;
+function stelle(v) { pegel = v; ton.volume = v / 100; if (regler) regler.gain.value = v / 100; }
+let lauf = 0, direkt = starr, werk = null, quelle = null, wacht = 0;
 const melde = (t) => { $('meldung').textContent = t; $('meldung').hidden = !t; };
 function still() { lauf++; clearTimeout(wacht); ton.pause(); if (quelle) { quelle.onended = null; try { quelle.stop(); } catch { /* schon aus */ } quelle = null; } }
 function klinge(nr) {
@@ -51,16 +62,16 @@ async function klingeDirekt(nr, dies) {
     if (!werk) throw new Error('kein Web Audio');
     const s = TON[nr]; if (!s.klang) { const r = atob(s.ton.split(',')[1]), b = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) b[i] = r.charCodeAt(i); s.klang = await new Promise((ok, nein) => werk.decodeAudioData(b.buffer, ok, nein)); }
     if (dies !== lauf) return;
-    quelle = werk.createBufferSource(); quelle.buffer = s.klang; quelle.connect(werk.destination); quelle.onended = () => { if (dies === lauf) { still(); vorbei(); } }; quelle.start();
+    quelle = werk.createBufferSource(); quelle.buffer = s.klang; regler = werk.createGain(); regler.gain.value = pegel / 100; quelle.connect(regler); regler.connect(werk.destination); quelle.onended = () => { if (dies === lauf) { still(); vorbei(); } }; quelle.start();
     wacht = setTimeout(() => { if (dies === lauf && werk.state !== 'running') scheitert(); }, 900);
   } catch { if (dies === lauf) scheitert(); }
 }
 function scheitert() { stopp(); melde('Hier darf die Seite keinen Ton abspielen. Bitte die Datei herunterladen und direkt in Chrome oder Safari öffnen.'); }
 function stopp() { folge = []; clearTimeout(uhr); still(); aus(); $('reihe').textContent = '▶ Alle anhören'; }
 function aus() { if (knopf) { knopf.classList.remove('laeuft'); knopf.textContent = knopf.dataset.ruhe; } knopf = null; jetzt = 0; }
-function spiele(nr, k) { aus(); jetzt = nr; knopf = k; k.dataset.ruhe = k.textContent; k.textContent = k.textContent.replace('▶', '■'); k.classList.add('laeuft'); klinge(nr); }
+function spiele(nr, k, v = MITTE) { aus(); stelle(v); jetzt = nr; knopf = k; k.dataset.ruhe = k.textContent; k.textContent = k.textContent.replace('▶', '■'); k.classList.add('laeuft'); klinge(nr); }
 /** Noch einmal tippen hält an. */
-const tippe = (nr, k) => { const selbst = knopf === k; stopp(); if (!selbst) spiele(nr, k); };
+const tippe = (nr, k, v) => { const selbst = knopf === k; stopp(); if (!selbst) spiele(nr, k, v); };
 const vorbei = () => { aus(); if (folge.length) uhr = setTimeout(naechster, 300); else stopp(); };
 function naechster() { const nr = folge.shift(), k = document.querySelector(`#toene [data-nr="${nr}"]`); if (!k) return stopp(); k.closest('.t').scrollIntoView({ block: 'center', behavior: 'smooth' }); spiele(nr, k); }
 const benutzt = (nr, ohne = '') => Object.keys(NAMEN).filter((k) => k !== ohne && Z.zug[k]?.includes(nr));
@@ -73,7 +84,7 @@ function toene() {
   for (const s of D.schnipsel) {
     const wo = benutzt(s.nr, offen); if (Z.frei && wo.length && !Z.zug[offen]?.includes(s.nr)) continue;
     const r = el('div', 't'), p = el('button', 'play', '▶'), m = el('div', 'm', `Nr. ${s.nr} · ${zeit(s.nr)}`), w = el('div', 'w'), n = el('button', 'nimm');
-    p.dataset.nr = s.nr; p.ariaLabel = `Nr. ${s.nr} anhören`; p.onclick = () => tippe(s.nr, p);
+    p.dataset.nr = s.nr; p.ariaLabel = `Nr. ${s.nr} anhören`; p.onclick = () => tippe(s.nr, p, laut(offen, s.nr));
     for (const x of s.welle) { const i = el('i'); i.style.height = `${8 + x * 92}%`; w.append(i); }
     m.append(w); if (wo.length) m.append(el('small', '', `schon bei: ${wo.map((k) => NAMEN[k]).join(', ')}`));
     const zeige = () => { const ja = !!Z.zug[offen]?.includes(s.nr); r.classList.toggle('ja', ja); n.ariaPressed = ja; n.textContent = ja ? '✓ Dabei' : 'Nehmen'; $('gewaehlt').textContent = Z.zug[offen]?.length ? `Gewählt: ${Z.zug[offen].map((x) => 'Nr. ' + x).join(', ')}` : 'Noch nichts gewählt'; };
@@ -86,7 +97,7 @@ $('fertig').onclick = () => { if (verlauf) history.back(); else schliesse(); }; 
 $('frei').onclick = () => { Z.frei = !Z.frei; merke(); stopp(); toene(); };
 $('reihe').onclick = () => { if (jetzt || folge.length) return stopp(); folge = [...document.querySelectorAll('#toene .play')].map((k) => +k.dataset.nr); $('reihe').textContent = '■ Stopp'; if (folge.length) naechster(); else stopp(); };
 
-const antwort = () => `Adnayas Zuordnung\n${Object.keys(NAMEN).filter((k) => Z.zug[k]).map((k) => `${k}=${Z.zug[k].join('+')}`).join(', ') || 'mach du'}${Z.wunsch.trim() ? `\nWunsch: ${Z.wunsch.trim()}` : ''}`;
+const antwort = () => `Adnayas Zuordnung\n${Object.keys(NAMEN).filter((k) => Z.zug[k]).map((k) => `${k}=${Z.zug[k].map((nr) => `${nr}@${laut(k, nr)}`).join('+')}`).join(', ') || 'mach du'}${Z.wunsch.trim() ? `\nWunsch: ${Z.wunsch.trim()}` : ''}`;
 function male() {
   const c = $('inhalt'); c.replaceChildren(); $('zurueck').hidden = !ende; $('weiter').textContent = ende ? 'Kopieren' : 'Weiter';
   const n = Object.keys(Z.zug).length; $('stand').textContent = ende ? '' : `${n} von ${Object.keys(NAMEN).length} haben einen Ton`;
@@ -94,13 +105,22 @@ function male() {
     $('titel').textContent = 'Fertig'; $('hilfe').textContent = 'Wünsche dazuschreiben, dann kopieren und im Chat bei Claude einfügen.';
     const w = el('textarea'), a = el('textarea'); w.placeholder = 'Eigene Wünsche (freiwillig)'; w.value = Z.wunsch; a.readOnly = true; a.id = 'antwort'; a.value = antwort(); w.oninput = () => { Z.wunsch = w.value; merke(); a.value = antwort(); }; c.append(w, a); return;
   }
-  $('titel').textContent = 'Welcher Ton zu welcher Bewegung?'; $('hilfe').textContent = 'Bei einer Bewegung auf „Aussuchen“ tippen, Töne anhören und nehmen. Nehmt ihr mehrere, wechseln sie sich im Spiel ab. Was frei bleibt, suche ich aus.';
+  $('titel').textContent = 'Welcher Ton zu welcher Bewegung?'; $('hilfe').textContent = 'Bei einer Bewegung auf „Aussuchen“ tippen, Töne anhören und nehmen. Nehmt ihr mehrere, wechseln sie sich im Spiel ab. Mit dem Regler stellt ihr die Lautstärke ein, links 0, rechts 100. Was frei bleibt, suche ich aus.';
   for (const [g, l] of D.zuege) {
     c.append(el('h2', '', g));
     for (const [k, name] of l) {
       const r = el('div', 'z' + (Z.zug[k] ? ' hat' : '')), b = el('button', 'waehle', Z.zug[k] ? 'Ändern' : 'Aussuchen'); b.ariaLabel = `${name}: ${b.textContent}`; b.onclick = () => oeffne(k); r.append(el('span', '', name));
-      for (const nr of Z.zug[k] ?? []) { const p = el('button', 'chip', `▶ ${nr}`); p.ariaLabel = `Nr. ${nr} anhören`; p.onclick = () => tippe(nr, p); r.append(p); }
-      r.append(b); c.append(r);
+      r.append(b);
+      for (const nr of Z.zug[k] ?? []) {
+        const e = el('div', 'laut'), p = el('button', 'chip', `▶ ${nr}`), g = el('input'), t = el('output'); p.ariaLabel = `Nr. ${nr} anhören`; p.onclick = () => tippe(nr, p, laut(k, nr));
+        g.type = 'range'; g.min = 0; g.max = 100; g.step = 5; g.value = laut(k, nr); g.ariaLabel = `Lautstärke von Nr. ${nr} bei ${name}`;
+        const zeige = () => { t.textContent = `${g.value} %`; g.style.setProperty('--v', `${g.value}%`); }; zeige();
+        g.oninput = () => { Z.laut[`${k}:${nr}`] = +g.value; zeige(); if (knopf === p) stelle(+g.value); };
+        // Nach dem Loslassen gleich hören, wie es klingt
+        g.onchange = () => { merke(); if (knopf !== p) { stopp(); spiele(nr, p, +g.value); } };
+        e.append(p, g, t); r.append(e);
+      }
+      c.append(r);
     }
   }
 }
