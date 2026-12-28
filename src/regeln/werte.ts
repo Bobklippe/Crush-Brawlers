@@ -243,6 +243,8 @@ export const MOND = {
   takt: 40,
   rollt: { schaden: 10, stoss: [74, 67], basis: 200, wachs: 145 },
   platzt: { schaden: 14, stoss: [60, 80], basis: 230, wachs: 218 },
+  /** Schwerelos hält er mehr aus: Ein Treffer unter diesem Schaden kostet nur so viele Schritte Zeit. */
+  haeltAus: 12, kostet: 70,
   /** Reichweite beim Platzen, in Prozent des Mondes. */
   welle: 155,
 } as const;

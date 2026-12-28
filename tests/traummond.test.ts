@@ -3,7 +3,7 @@ import { hoeheBei, TRAUMMOND } from '../src/regeln/arena';
 import { Schlag } from '../src/regeln/angriffe';
 import { denke } from '../src/regeln/computer';
 import { neuesGedaechtnis } from '../src/regeln/lernen';
-import { KEINE_EINGABE as still, kopiere, Lage, neuesSpiel, Phase, pruefsumme, rechneSchritt, Taste, type Eingabe, type Ereignis, type Zustand } from '../src/regeln/spiel';
+import { KEINE_EINGABE as still, kopiere, Lage, neuesSpiel, Phase, pruefsumme, rechneSchritt, reitet, schleudere, Taste, type Eingabe, type Ereignis, type Zustand } from '../src/regeln/spiel';
 import { BROCKEN, SCHWEBEN } from '../src/regeln/traummond';
 import { neueUebung, uebe } from '../src/regeln/uebung';
 import { FIGUREN } from '../src/regeln/werte';
@@ -90,6 +90,18 @@ describe('Traummond', () => {
       const e: Ereignis[] = []; for (let i = 0; i < 130; i++) { z.brocken = z.brocken.slice(0, 1); e.push(...lauf(z, 1, weg ? { x: 0, y: -100, tasten: 0 } : still)); }
       const t = e.filter((x) => x.art === 'treffer' && x.wer === 0 && x.angriff === Schlag.Brocken);
       expect(t.length).toBe(weg ? 0 : 1); if (!weg) { expect(k.prozent).toBe(BROCKEN[1].schaden); expect(k.x).toBeGreaterThan(-1000); }
+    }
+  });
+  it('schwerelos hält Adnayas Mond Spielzeug und leichte Treffer aus, ein kräftiger wirft sie herunter', () => {
+    const w = [FIGUREN.adnaya, FIGUREN.tilda], ritt = () => { const z = schwebt(); setze(z, 0, -2000, 5000); setze(z, 1, 9000, 9000); z.kaempfer[0]!.super = 1000; for (let i = 0; i < 60; i++) { z.brocken = []; rechneSchritt(z, [{ x: 0, y: 0, tasten: i < 2 ? Taste.Schild | Taste.Spezial : 0 }], TRAUMMOND, w); } expect(reitet(z.kaempfer[0]!)).toBe(true); return z; };
+    const z = ritt(), k = z.kaempfer[0]!;
+    z.brocken = [{ art: 4, x: k.x - 1200, y: k.y + 900, vx: 140, vy: 0, warte: 0, zeit: 0, getroffen: 0 }];
+    for (let i = 0; i < 20; i++) rechneSchritt(z, [], TRAUMMOND, w);
+    expect(reitet(k)).toBe(true); expect(k.prozent).toBe(0); expect(z.brocken[0]!.vx).toBe(-140);
+    for (const [schaden, haelt] of [[7, true], [16, false]] as const) {
+      const y = ritt(), o = y.kaempfer[0]!, rest = o.zielRest;
+      schleudere(y, { fern: true, von: 1, auf: 0, a: { stoss: [70, 70], basis: 200, wachs: 100 }, schaden, richtung: 1, angriff: Schlag.Seite, x: o.x, y: o.y }, w[0]!, TRAUMMOND, []);
+      expect(reitet(o)).toBe(haelt); expect(o.prozent).toBe(schaden); if (haelt) expect(o.zielRest).toBeLessThan(rest);
     }
   });
   it('bleibt auf allen Geräten gleich und rechnet nur mit ganzen Zahlen', () => {

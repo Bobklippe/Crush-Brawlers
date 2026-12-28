@@ -546,6 +546,14 @@ function rammt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigniss
       if (!w || b.getroffen & (1 << auf) || o.leben <= 0 || o.gerissen || o.amEnde === 2 || unverwundbar(o)) return;
       const dx = Math.max(0, Math.abs(o.x - b.x) - w.halbeBreite), dy = Math.max(0, o.y - b.y, b.y - o.y - hoeheVon(o, w));
       if (dx * dx + dy * dy > art.halb * art.halb) return;
+      if (reitet(o)) {
+        // Der Mond ist stärker als jedes Spielzeug: Er schleudert es zurück, jetzt trifft es die anderen
+        b.getroffen = 1 << auf;
+        b.vx = -b.vx;
+        b.vy = 60;
+        ereignisse.push({ art: 'panzer', wer: auf, von: auf, x: b.x, y: b.y, schaden: 0 });
+        return;
+      }
       b.getroffen |= 1 << auf;
       const t: Hieb = { fern: true, von: auf, auf, a: BROCKEN_STOSS, schaden: art.schaden, richtung: b.vx > 0 ? 1 : -1, angriff: Schlag.Brocken, x: (o.x + b.x) >> 1, y: (o.y + 900 + b.y) >> 1 };
       if (!blocke(o, o, t, ereignisse)) schleudere(z, t, w, arena, ereignisse);
@@ -764,6 +772,16 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
     o.prozent = Math.min(o.prozent + t.schaden, 999);
     if (o.prozent >= w.rauswurfAb) o.amEnde = 1;
     o.starre = 3;
+    if (!t.fern) k.starre = Math.max(k.starre, 6);
+    ladeBeide(z, t.von, t.auf, t.schaden, t.angriff, ereignisse);
+    ereignisse.push({ art: 'panzer', wer: t.auf, von: t.von, x: t.x, y: t.y, schaden: t.schaden });
+    return;
+  }
+  // Schwerelos wirft sie erst ein kräftiger Treffer vom Mond, leichte lassen ihn nur früher vergehen
+  if (reitet(o) && schwerelos(z) && !raus && t.schaden < MOND.haeltAus && o.zielRest > MOND.kostet) {
+    o.prozent = Math.min(o.prozent + t.schaden, 999);
+    if (o.prozent >= w.rauswurfAb) o.amEnde = 1;
+    o.zielRest -= MOND.kostet;
     if (!t.fern) k.starre = Math.max(k.starre, 6);
     ladeBeide(z, t.von, t.auf, t.schaden, t.angriff, ereignisse);
     ereignisse.push({ art: 'panzer', wer: t.auf, von: t.von, x: t.x, y: t.y, schaden: t.schaden });
@@ -1048,7 +1066,8 @@ function reite(k: Kaempfer, wer: number, x: number, y: number, [von, dauer]: rea
   }
   if (k.zielRest <= 0) return;
   if (dauer - k.zielRest < MOND.waechst) k.zielGross += ((MOND.anfang - MOND.keim) / MOND.waechst) | 0;
-  else k.zielGross = begrenze(k.zielGross + (y >= 40 ? MOND.wechsel : y <= -40 ? -MOND.wechsel : 0), MOND.kleinster, MOND.groesster);
+  // Schwerelos fliegt man mit hoch und runter, die Größe bleibt
+  else if (!schwebt) k.zielGross = begrenze(k.zielGross + (y >= 40 ? MOND.wechsel : y <= -40 ? -MOND.wechsel : 0), MOND.kleinster, MOND.groesster);
   const [schnell, traege] = MOND.tempo, tempo = schnell - (((schnell - traege) * Math.max(0, k.zielGross - MOND.kleinster)) / (MOND.groesster - MOND.kleinster) | 0);
   // `zielX` ist beim Ritt das Rolltempo
   k.zielX = naehere(k.zielX, (tempo * x / 100) | 0, x === 0 ? 3 : MOND.schwung);
