@@ -45,6 +45,12 @@ await b.tap('.kronenfrage .ja'); pruefe('Er ist jetzt Anführer', await warte(a,
 await b.tap('.gibKrone'); await a.waitForSelector('.kronenfrage'); await a.click('.kronenfrage .ja'); pruefe('Und zurück', await warte(b, () => { const l = window.netz().lobby; return l.chef !== l.ich; }));
 // Gewerteter Kampf zu zweit
 await a.click('.raum .kampflos'); pruefe('Weiter nimmt alle mit', await warte(b, () => document.querySelector('.regeln')));
+for (const [w, h] of [[568, 300], [667, 320], [740, 340], [851, 354]]) {
+  await b.setViewportSize({ width: w, height: h }); await b.waitForTimeout(250);
+  const k = await b.evaluate(() => { const e = document.querySelector('.raum .kampflos'), r = e.getBoundingClientRect(); return [r.top, r.bottom, innerHeight, document.elementFromPoint(r.left + r.width / 2, r.bottom - 4) === e]; });
+  pruefe(`Bereit-Knopf ganz im Bild ${w}x${h}`, k[0] >= 0 && k[1] <= k[2] && k[3], k.join(' ')); await bild(b, `knopf_${w}`);
+}
+await b.setViewportSize({ width: 740, height: 340 });
 pruefe('Zählt für die Rangliste', (await stand(a)).wertet); pruefe('Start wartet auf Bereit', await a.isDisabled('.raum .kampflos'));
 await b.tap('.raum .kampflos'); await a.waitForSelector('.raum .kampflos:not(:disabled)'); await a.waitForTimeout(300); await bild(a, 'kampf_pc'); await bild(b, 'kampf_handy');
 await a.click('.raum .kampflos'); pruefe('Kampf läuft', await warte(b, () => window.netz().laeuft && window.netz().schritt > 5)); await a.waitForTimeout(2500); await bild(a, 'duell');

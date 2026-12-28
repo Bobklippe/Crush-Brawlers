@@ -75,6 +75,10 @@ export class Welt {
   private readonly einschlagOrt = new Vector3();
   /** Nahaufnahme beim entscheidenden Treffer: Restzeit und Ort. */
   private nahZeit = 0;
+  /** Wie fest die Kamera die eigene Figur schon hält, 0 bis 1. */
+  private halt = 0;
+  /** Wessen Bildschirm das ist. -1: zwei Leute an einem Gerät, dann zählen alle gleich viel. */
+  ich = -1;
   private readonly nahOrt = new Vector3();
   /** Am Handy: Bereich, den die Tasten nicht verdecken (Anteile der Breite). */
   frei: { von: number; bis: number; oben: number } | null = null;
@@ -460,36 +464,56 @@ export class Welt {
 
   /** Ausschnitt für mehrere Figuren: alle im Bild, unten Platz für die Anzeige. */
   private rahmen(dt: number, neu: Zustand): void {
-    const da = this.figuren.filter((f, i) => i < this.aktiv && f.gruppe.visible);
     const k = this.kamera, tan = Math.tan(MathUtils.degToRad(k.fov / 2));
-    let x0 = 99, x1 = -99, y0 = 99, y1 = -99;
     const sieger = neu.phase === Phase.Vorbei && neu.phaseZeit > 40 ? this.figuren[neu.sieger] : undefined;
-    for (const f of sieger ? [sieger] : da) {
-      const x = MathUtils.clamp(f.mitte.x, -15.5, 15.5), y = MathUtils.clamp(f.mitte.y, -7, 11.5);
+    const meine = !sieger && this.ich >= 0 && this.ich < this.aktiv ? this.figuren[this.ich] : undefined, ich = meine?.gruppe.visible ? this.imBild(meine) : null;
+    // Die eigene Figur bleibt in der Mitte des Bildes: höchstens so weit rückt sie zum Rand, in Anteilen der halben Bildbreite und -höhe
+    const zone = 0.5, seite = 2.9, hoch = 2.7, weiteste = ich ? (k.aspect < 1.6 ? 29 : 25) : 36;
+    const fern = weiteste * tan * (1 + zone), fernX = fern * k.aspect - seite, fernY = fern - hoch;
+    let x0 = 99, x1 = -99, y0 = 99, y1 = -99;
+    this.figuren.forEach((f, i) => {
+      if (sieger ? f !== sieger : i >= this.aktiv || !f.gruppe.visible) return;
+      let { x, y } = this.imBild(f);
+      // Wer weiter weg ist, als die Kamera zurückfahren darf, steht außerhalb. Ein Schild am Bildrand zeigt, wo.
+      if (ich) { x = MathUtils.clamp(x, ich.x - fernX, ich.x + fernX); y = MathUtils.clamp(y, ich.y - fernY, ich.y + fernY); }
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-    }
+    });
     if (x0 > x1) return;
     // Am Leuchtturm muss man von unten immer sehen, wo die Scheibe gerade ist
     if (this.ort === 'leuchtturm' && !sieger) y1 = Math.max(y1, 4.6);
-    let abstand = Math.max((y1 - y0) / 2 + 2.7, ((x1 - x0) / 2 + 2.9) / k.aspect) / tan;
+    let halbX = (x1 - x0) / 2 + seite, halbY = (y1 - y0) / 2 + hoch;
+    if (ich) {
+      halbX = Math.max(halbX, (Math.max(x1 - ich.x, ich.x - x0) + seite) / (1 + zone));
+      halbY = Math.max(halbY, (Math.max(y1 - ich.y, ich.y - y0) + hoch) / (1 + zone));
+    }
+    let abstand = Math.max(halbY, halbX / k.aspect) / tan;
     const frei = sieger ? null : this.frei;
     if (frei) abstand = Math.max(abstand, (x1 - x0 + 1.5) / (2 * k.aspect * tan * (frei.bis - frei.von)));
-    abstand = sieger ? 8.2 : MathUtils.clamp(abstand, 11.6, 36);
+    abstand = sieger ? 8.2 : MathUtils.clamp(abstand, 11.6, weiteste);
+    const H = abstand * tan, W = H * k.aspect;
     let x = (x0 + x1) / 2, y = (y0 + y1) / 2 + (sieger ? 0.25 : 0.35) - (sieger ? 0 : abstand * 0.022);
     if (sieger) x -= 1.5;     // Platz für die Schrift
     if (!sieger) { x *= 0.93; y = Math.max(y, 0.9 - abstand * 0.02); }
     if (frei) {
-      // Die Kamera schwenkt gerade so weit, dass beide neben den Tasten stehen
-      const breit = 2 * abstand * tan * k.aspect;
-      x = Math.max(x, x1 + 0.75 - (frei.bis - 0.5) * breit);
-      x = Math.min(x, x0 - 0.75 + (0.5 - frei.von) * breit);
-      // Steht jemand außen auf der Tastenseite, rutscht das Bild hoch, bis die Füße über den Tasten sind
-      const rechts = frei.von < 1 - frei.bis, aussen = 0.5 + (rechts ? x1 - x : x - x0) / breit;
-      const fuss = y0 - 0.95 - (0.5 - frei.oben) * 2 * abstand * tan;
-      y -= Math.max(0, y - fuss) * MathUtils.smoothstep(aussen, 0.52, 0.68);
+      // Die Kamera schwenkt so weit, dass möglichst alle neben den Tasten stehen
+      x = Math.max(x, x1 + 0.75 - (frei.bis - 0.5) * 2 * W);
+      x = Math.min(x, x0 - 0.75 + (0.5 - frei.von) * 2 * W);
+    }
+    if (ich) {
+      x = MathUtils.clamp(x, ich.x - zone * W, ich.x + zone * W);
+      y = MathUtils.clamp(y, ich.y - zone * H, ich.y + zone * H);
+    }
+    if (frei) {
+      const links = ich?.x ?? x0, rechts = ich?.x ?? x1;
+      x = Math.max(x, rechts + 0.75 - (frei.bis - 0.5) * 2 * W);
+      x = Math.min(x, links - 0.75 + (0.5 - frei.von) * 2 * W);
+      // Steht jemand außen auf der Tastenseite, rutscht das Bild hoch, bis die Füße über den Tasten sind. Aber nie so weit, dass oben jemand verschwindet
+      const aussen = 0.5 + (frei.von < 1 - frei.bis ? x1 - x : x - x0) / (2 * W), fuss = y0 - 0.95 - (0.5 - frei.oben) * 2 * H;
+      y -= Math.min(Math.max(0, y - fuss) * MathUtils.smoothstep(aussen, 0.52, 0.68), Math.max(0, y + H - y1 - 2.2));
     }
     let flink = abstand > this.abstand ? 5.5 : 2.2;
-    if (this.nahZeit > 0) {
+    const nah = this.nahZeit > 0;
+    if (nah) {
       this.nahZeit -= dt;
       ({ x, y } = this.nahOrt);
       abstand = 7.2;
@@ -498,6 +522,18 @@ export class Welt {
     this.abstand = MathUtils.damp(this.abstand, abstand, flink, dt);
     this.blick.x = MathUtils.damp(this.blick.x, x, flink + 1, dt);
     this.blick.y = MathUtils.damp(this.blick.y, y, flink + 1, dt);
+    // Egal wie schnell sie fliegt: Die eigene Figur bleibt im Bild. Nach dem Wiedererscheinen gleitet die Kamera erst hin
+    this.halt = ich && !nah ? Math.min(1, this.halt + dt / 0.7) : 0;
+    if (ich && this.halt > 0) {
+      const g = MathUtils.lerp(4, 0.68, this.halt) * this.abstand * tan;
+      this.blick.x = MathUtils.clamp(this.blick.x, ich.x - g * k.aspect, ich.x + g * k.aspect);
+      this.blick.y = MathUtils.clamp(this.blick.y, ich.y - g, ich.y + g);
+    }
+  }
+
+  /** Stelle einer Figur für die Kamera, begrenzt auf die Arena. */
+  private imBild(f: FigurBild): { x: number; y: number } {
+    return { x: MathUtils.clamp(f.mitte.x, -15.5, 15.5), y: MathUtils.clamp(f.mitte.y, -7, 11.5) };
   }
 
   private fuehreKamera(dt: number, neu: Zustand): void {

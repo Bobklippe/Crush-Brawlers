@@ -460,7 +460,10 @@ function gewitter(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereign
 
 /** Füllt die Superleiste. */
 function lade(z: Zustand, wer: number, punkte: number, ereignisse: Ereignis[]): void {
-  const k = z.kaempfer[wer]!, davor = k.super;
+  ladeAuf(z.kaempfer[wer]!, wer, punkte, ereignisse);
+}
+function ladeAuf(k: Kaempfer, wer: number, punkte: number, ereignisse: Ereignis[]): void {
+  const davor = k.super;
   k.super = Math.min(SUPER.voll, k.super + punkte);
   if (davor < SUPER.voll && k.super === SUPER.voll) ereignisse.push({ art: 'superbereit', wer });
 }
@@ -749,6 +752,7 @@ export function blocke(o: Kaempfer, k: Kaempfer, t: Hieb, ereignisse: Ereignis[]
   if (!t.fern) k.starre = Math.max(k.starre, starre + (perfekt ? SCHILD.perfektStarre : 0));
   ereignisse.push({ art: 'block', wer: t.auf, von: t.von, x: t.x, y: t.y, schaden: t.schaden, angriff: t.angriff, perfekt });
   if (perfekt) {
+    if (o !== k) ladeAuf(o, t.auf, SUPER.perfekt, ereignisse);
     o.vx = 0;
     wechsle(o, Lage.Stehen);
     return true;

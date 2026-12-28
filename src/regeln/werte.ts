@@ -213,14 +213,14 @@ export const MOND = {
   schwaechster: 60,
   /** Alle so viele Schritte kann er denselben Gegner wieder überrollen. */
   takt: 40,
-  rollt: { schaden: 11, stoss: [74, 67], basis: 195, wachs: 125 },
-  platzt: { schaden: 13, stoss: [60, 80], basis: 225, wachs: 200 },
+  rollt: { schaden: 12, stoss: [74, 67], basis: 200, wachs: 145 },
+  platzt: { schaden: 15, stoss: [60, 80], basis: 230, wachs: 218 },
   /** Reichweite beim Platzen, in Prozent des Mondes. */
   welle: 155,
 } as const;
 
 /** Superleiste. Sie füllt sich mit jedem Prozent, das man austeilt oder einsteckt, und bleibt nach einem Rauswurf erhalten. */
-export const SUPER = { voll: 1000, teiltAus: 6, stecktEin: 3 } as const;
+export const SUPER = { voll: 1000, teiltAus: 10, stecktEin: 6, /** Sofort dazu für einen perfekten Block. */ perfekt: 120 } as const;
 
 export const KAMPF = {
   leben: 3,

@@ -456,7 +456,17 @@ export class Oberflaeche {
     const m = this.tafeln[i]?.marke;
     if (!m) return;
     m.style.opacity = ort ? '1' : '0';
-    if (ort) m.style.transform = `translate(${(ort.x * innerWidth).toFixed(1)}px, ${(ort.y * innerHeight).toFixed(1)}px) translate(-50%, -100%) translateY(-21px)`;
+    if (!ort) return;
+    let x = ort.x * innerWidth, y = ort.y * innerHeight - 21, fern = '';
+    // Steht jemand außerhalb des Bildes, bleibt das Schild am Rand und zeigt in seine Richtung
+    if (ort.x < 0 || ort.x > 1 || ort.y < -0.02 || ort.y > 1.06) {
+      const b = m.offsetWidth / 2 + 20, h = m.offsetHeight;
+      fern = ort.x < 0 ? 'links' : ort.x > 1 ? 'rechts' : ort.y < 0 ? 'oben' : 'unten';
+      x = Math.min(Math.max(x, b), innerWidth - b);
+      y = Math.min(Math.max(y, h + 70), innerHeight - 100);
+    }
+    if (m.dataset.fern !== fern) m.dataset.fern = fern;
+    m.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
 
   /** Große Schrift in der Bildmitte: 3, 2, 1, Los! */

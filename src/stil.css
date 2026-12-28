@@ -463,3 +463,21 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .besetzung .orte { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--papier); font-size: 18px; text-shadow: 0 2px 8px rgb(20 8 40 / 0.9); }
 .besetzung .orte .ort { font-size: 18px; padding: 8px 14px; }
 .besetzung .orte .ort[aria-pressed='true'] { background: var(--gold); color: #2a1740; }
+
+/* Wer außerhalb des Bildes steht: Schild am Rand mit Pfeil in seine Richtung */
+.marke[data-fern]:not([data-fern='']) { overflow: visible; box-shadow: 0 0 0 2px var(--papier); }
+.marke[data-fern]:not([data-fern=''])::after { display: block; left: auto; right: auto; top: auto; border: 9px solid transparent; }
+.marke[data-fern=links]::after { right: calc(100% + 2px); top: calc(50% - 9px); border-left: 0; border-right-color: var(--papier); }
+.marke[data-fern=rechts]::after { left: calc(100% + 2px); top: calc(50% - 9px); border-right: 0; border-left-color: var(--papier); }
+.marke[data-fern=oben]::after { bottom: calc(100% + 2px); left: calc(50% - 9px); border-top: 0; border-bottom-color: var(--papier); }
+.marke[data-fern=unten]::after { top: calc(100% + 2px); left: calc(50% - 9px); border-bottom: 0; border-top-color: var(--papier); }
+
+/* Lobby: Die Knöpfe unten bleiben immer ganz zu sehen, der Rest rollt darunter durch */
+.raum > * { flex: none; }
+.raum > .unten { position: sticky; bottom: -16px; z-index: 2; margin: 0 -20px -16px; padding: 10px 20px 16px; background: linear-gradient(transparent, rgb(33 20 59) 10px); }
+@media (max-height: 480px) {
+  .raum > .unten { bottom: -9px; margin: 0 -14px -9px; padding: 9px 14px; }
+  .raum .regeln .wahl button { min-height: 40px; padding: 0 9px; font-size: 16px; } .raum .regeln { gap: 6px 10px; }
+  .raum .meine .karte { width: 70px; font-size: 14px; } .raum .meine { align-items: center; }
+  .raum .chip { padding: 2px 8px 2px 4px; border-bottom-width: 3px; line-height: 1.1; }
+}

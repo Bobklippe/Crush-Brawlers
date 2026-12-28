@@ -413,6 +413,7 @@ function bild(t: number): void {
   freunde.zeigeLage(laeuft && modus !== 'ueben' ? 'kampf' : raum ? 'lobby' : 'da');
   post.ruhe(laeuft && modus === 'online' && !endeGezeigt);
   welt.frei = touch.freierBereich();
+  welt.ich = !laeuft || modus === 'zwei' ? -1 : modus === 'online' ? ich : 0;
   if (oberflaeche.waehlt && !oberflaeche.offen) padMenue();
   const tempo = (SPIELTEMPO / 100) * (laeuft && modus === 'ueben' ? uebung.tempo / 100 : 1) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
   oberflaeche.bildrate(dt, () => { const i = welt!.info(); return `${text(i.stufe)} ${i.pixel.join('×')}`; });

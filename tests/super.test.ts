@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Schlag } from '../src/regeln/angriffe';
 import { DACHGARTEN } from '../src/regeln/arena';
-import { kopiere, Lage, neuesSpiel, Phase, pruefsumme, rechneSchritt, Taste, type Eingabe, type Ereignis } from '../src/regeln/spiel';
+import { blocke, kopiere, Lage, neuesSpiel, Phase, pruefsumme, rechneSchritt, Taste, type Eingabe, type Ereignis } from '../src/regeln/spiel';
 import { FIGUREN, SUPER } from '../src/regeln/werte';
 
 type Name = keyof typeof FIGUREN;
@@ -68,5 +68,13 @@ describe('Superangriff', () => {
     const a = kopiere(s.z);
     a.kaempfer[0]!.super--;
     expect(pruefsumme(a)).not.toBe(pruefsumme(s.z));
+  });
+  it('ein perfekter Block lädt die Leiste, ein gewöhnlicher nicht', () => {
+    for (const perfekt of [true, false]) {
+      const o = neuesSpiel(DACHGARTEN, 1, 2, {}).kaempfer[1]!, k = neuesSpiel(DACHGARTEN, 1, 2, {}).kaempfer[0]!;
+      Object.assign(o, { lage: perfekt ? Lage.Senken : Lage.Schild, zeit: 0, super: 0, schild: 5000 });
+      blocke(o, k, { von: 0, auf: 1, a: { schaden: 4, stoss: [1, 0], basis: 1, wachs: 1 }, schaden: 4, richtung: 1, angriff: 0, x: 0, y: 0 } as never, []);
+      expect(o.super).toBe(perfekt ? SUPER.perfekt : 0);
+    }
   });
 });
