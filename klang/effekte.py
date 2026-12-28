@@ -275,7 +275,7 @@ if __name__ == "__main__":
         luecke = np.zeros(int(0.06 * R))
         teile += [x, luecke]
         ort += (len(x) + len(luecke)) / R
-    schreibe("effekte.mp3", mit_marke(np.concatenate(teile)[:, None]), 112000)
+    schreibe("effekte.mp3", mit_marke(np.concatenate(teile)[:, None]), 96000)
     ziel = os.path.join(os.path.dirname(__file__), "..", "src", "klang", "marken.ts")
     os.makedirs(os.path.dirname(ziel), exist_ok=True)
     with open(ziel, "w", encoding="utf8", newline="\n") as f:
