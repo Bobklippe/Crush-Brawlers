@@ -85,7 +85,8 @@ class Ton {
       this.stuecke.set('belohnung', await this.hole('belohnung'));
       await this.holeKampf(this.will && this.will !== 'titel' ? this.will : 'kampf');
       this.beginne();
-      this.stimme = await this.hole('stimme-adnaya');
+      this.vorneFertig = true;
+      if (this.stimmeGewollt || einstellungen.figuren.includes('adnaya')) await this.holeStimme();
     } catch (e) {
       console.warn('Ton nicht verfügbar', e);
     }
@@ -141,6 +142,16 @@ class Ton {
     return { stopp: this.gib(`ruf-${name}`, this.stimme, [ab, dauer], { ...a, laut: (a.laut ?? 1) * laut * STIMME_LAUT }), dauer: dauer + (a.nach ?? 0) };
   }
   private readonly dran = new Map<Ruf, number>();
+
+  private vorneFertig = false;
+  private stimmeGewollt = false;
+  private stimmeKommt: Promise<void> | null = null;
+  /** Lädt Adnayas Stimme erst, wenn sie gebraucht wird, und nie vor den anderen Klängen. */
+  holeStimme(): Promise<void> {
+    this.stimmeGewollt = true;
+    if (!this.ctx || !this.vorneFertig) return Promise.resolve();
+    return this.stimmeKommt ??= this.hole('stimme-adnaya').then((a) => { this.stimme = a; }, () => { this.stimmeKommt = null; });
+  }
 
   private gib(name: string, g: Aufnahme | null, [ab, dauer]: readonly [number, number], a: Art): () => void {
     const ctx = this.ctx;

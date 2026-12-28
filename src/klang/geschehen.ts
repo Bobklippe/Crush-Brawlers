@@ -31,7 +31,13 @@ const RANG = { brabbeln: 0, bewegung: 1, schlag: 2, schmerz: 3, gross: 4 } as co
 
 /** Figur ausgesucht: Adnaya meldet sich. */
 let wahlRuf: (() => void) | null = null;
-export function begruesse(f: Wahl): void { wahlRuf?.(); wahlRuf = f === 'adnaya' ? ton.rufe('gewaehlt').stopp : null; }
+let gewaehlt: Wahl | null = null;
+export function begruesse(f: Wahl): void {
+  wahlRuf?.();
+  wahlRuf = null;
+  gewaehlt = f;
+  if (f === 'adnaya') void ton.holeStimme().then(() => { if (gewaehlt === 'adnaya') { wahlRuf?.(); wahlRuf = ton.rufe('gewaehlt').stopp; } });
+}
 
 /** Übersetzt, was in den Regeln passiert, in Klänge. Spielt nur ab, entscheidet nichts. */
 export class Geschehen {
@@ -209,6 +215,7 @@ export class Geschehen {
   begleite(z: Zustand, ab: (i: number) => number, figur: (i: number) => Wahl, kampf: boolean, dt: number): void {
     let eng = 0;
     z.kaempfer.forEach((k, i) => {
+      if (figur(i) === 'adnaya') void ton.holeStimme();
       const laeuft = k.lage === Lage.Rennen || k.lage === Lage.Gehen;
       this.weg[i] = laeuft ? (this.weg[i] ?? 0) + Math.abs(k.vx) * dt * 60 : 700;
       if (this.weg[i]! > KOERPER[figur(i)].schritt) {
