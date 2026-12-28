@@ -153,6 +153,10 @@ pruefe('Ohne Anmeldung des anderen zählt es nicht', lobby(k.x)?.wertet === fals
   fa.close(); fb.close();
 }
 const l = await ruf('liste'), lo = await ruf('liste', { figur: 'onno' });
+for (const [wer, zeichen] of [[A.name, a.zeichen], [B.name, b.zeichen]]) {
+  const p = await ruf('ich', {}, zeichen), g = Object.values(p.werte).filter((w) => w.siege + w.niederlagen > 0), soll = Math.round(g.reduce((n, w) => n + w.punkte, 0) / g.length), z = (await ruf('liste', { figur: 'alle' })).zeilen;
+  pruefe(`„Alle“ zeigt den Durchschnitt aus ${g.length} Figuren`, p.schnitt === soll && z.find((q) => q.name === wer)?.punkte === soll && p.platz === z.filter((q) => q.punkte > soll).length + 1, [g, soll, p.schnitt, p.platz]);
+}
 pruefe('Rangliste ist sortiert und zeigt nur Namen', l.zeilen.findIndex((z) => z.name === A.name) < l.zeilen.findIndex((z) => z.name === B.name) && Object.keys(l.zeilen[0]).sort().join() === 'bild,clan,figur,name,niederlagen,punkte,siege', l);
 pruefe('Je Figur eine eigene Liste', lo.zeilen.some((z) => z.name === B.name) && !lo.zeilen.some((z) => z.name === A.name), lo);
 // Gegnersuche

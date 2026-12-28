@@ -5,7 +5,7 @@ import { SERVER } from './adresse';
 export interface Wert { punkte: number; siege: number; niederlagen: number }
 /** Womit sich ein Spieler zeigt, unabhängig davon, wen er gerade spielt. */
 export interface Spielerbild { figur: Wahl; kleid: number }
-export interface Profil { name: string; bild: Spielerbild; werte: Record<Wahl, Wert>; platz: number; clan: Kuerzel | null; /** Vorher geht Umbenennen nicht. 0 heißt: jederzeit. */ umbenennenAb: number; }
+export interface Profil { name: string; bild: Spielerbild; werte: Record<Wahl, Wert>; platz: number; /** Durchschnitt aller gespielten Figuren. */ schnitt: number; clan: Kuerzel | null; /** Vorher geht Umbenennen nicht. 0 heißt: jederzeit. */ umbenennenAb: number; }
 export interface ClanLadung extends Kuerzel { id: string; name: string; von: string }
 export interface ClanZeile { nr: number; name: string; text: string; zeit: number }
 export interface ClanStand {

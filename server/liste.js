@@ -21,6 +21,8 @@ const istHex = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
 const gleich = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % b.length); return d === 0; };
 const fehler = (grund, status = 400) => ({ status, daten: { fehler: grund } });
 
+const SCHNITT = 'CAST(ROUND(AVG(punkte)) AS INTEGER)';
+
 export class Liste extends DurableObject {
   constructor(ctx, umgebung) {
     super(ctx, umgebung);
@@ -96,9 +98,10 @@ export class Liste extends DurableObject {
   }
   profil(s) {
     const w = this.werteVon(s.id), gespielt = FIGUREN.filter((f) => w[f].siege + w[f].niederlagen > 0);
-    const beste = gespielt.length ? Math.max(...gespielt.map((f) => w[f].punkte)) : 0;
-    const platz = beste ? this.eine('SELECT COUNT(*) AS n FROM (SELECT wer, MAX(punkte) AS p FROM wert GROUP BY wer) WHERE p > ?', beste).n + 1 : 0;
-    return { name: s.name, bild: this.bildVon(s.id), werte: w, platz, clan: this.clanVon(s.id), umbenennenAb: this.namensperre(s) };
+    // Gesamtwertung: Durchschnitt aller Figuren, mit denen schon gewertet gekämpft wurde
+    const schnitt = gespielt.length ? this.eine(`SELECT ${SCHNITT} AS p FROM wert WHERE wer = ?`, s.id).p : 0;
+    const platz = schnitt ? this.eine(`SELECT COUNT(*) AS n FROM (SELECT ${SCHNITT} AS p FROM wert GROUP BY wer) WHERE p > ?`, schnitt).n + 1 : 0;
+    return { name: s.name, bild: this.bildVon(s.id), werte: w, platz, schnitt, clan: this.clanVon(s.id), umbenennenAb: this.namensperre(s) };
   }
 
   /** Alle Anfragen außer den Räumen. */
@@ -289,8 +292,8 @@ export class Liste extends DurableObject {
 
   liste(figur) {
     const eine = FIGUREN.includes(figur);
-    // Bei „Alle“ zählen die Punkte der stärksten Figur und die Kämpfe mit allen. Daneben steht das Spielerbild
-    const zeilen = this.sql.exec(`SELECT w.wer, s.name, w.figur, MAX(w.punkte) AS punkte, SUM(w.siege) AS siege, SUM(w.niederlagen) AS niederlagen FROM wert w JOIN spieler s ON s.id = w.wer ${eine ? 'WHERE w.figur = ?' : ''} GROUP BY w.wer ORDER BY punkte DESC, siege DESC LIMIT 100`, ...(eine ? [figur] : [])).toArray().map(({ wer, ...z }) => ({ ...z, clan: this.clanVon(wer), ...(eine ? {} : { bild: this.bildVon(wer) }) }));
+    // Bei „Alle“ zählt der Durchschnitt der gespielten Figuren, dazu die Kämpfe mit allen. Daneben steht das Spielerbild
+    const zeilen = this.sql.exec(`SELECT w.wer, s.name, w.figur, ${SCHNITT} AS punkte, SUM(w.siege) AS siege, SUM(w.niederlagen) AS niederlagen FROM wert w JOIN spieler s ON s.id = w.wer ${eine ? 'WHERE w.figur = ?' : ''} GROUP BY w.wer ORDER BY 4 DESC, 5 DESC LIMIT 100`, ...(eine ? [figur] : [])).toArray().map(({ wer, ...z }) => ({ ...z, clan: this.clanVon(wer), ...(eine ? {} : { bild: this.bildVon(wer) }) }));
     return { zeilen, spieler: this.eine('SELECT COUNT(*) AS n FROM spieler').n };
   }
 

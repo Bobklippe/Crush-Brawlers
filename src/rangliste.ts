@@ -101,7 +101,7 @@ export class Rangliste {
     const p = konto.profil, name = el('h3'), platz = el('p', 'hilfe'), werte = el('div', 'werte');
     schreibeName(name, p?.name ?? '…', p?.clan);
     if (p) {
-      if (p.platz) platz.textContent = `${text('platz')} ${p.platz}`; else beschrifte(platz, 'nochKeinPlatz');
+      if (p.platz) platz.textContent = `${text('platz')} ${p.platz} · Ø ${p.schnitt}`; else beschrifte(platz, 'nochKeinPlatz');
       for (const f of WAHL) {
         const w = p.werte[f], d = el('div'), i = el('i'), b = el('b'), s = el('small');
         i.style.backgroundImage = bildnis(f);
