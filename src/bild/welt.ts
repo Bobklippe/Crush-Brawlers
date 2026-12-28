@@ -1,13 +1,12 @@
-import { umrissBild } from './umriss';
 import { Color, type Group, type Object3D, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { einstellungen, type Stufe } from '../einstellungen';
-import { boe, Phase, verbuendet, type Ereignis, type Zustand, reitet } from '../regeln/spiel';
+import { Lage, boe, Phase, verbuendet, type Ereignis, type Zustand, reitet } from '../regeln/spiel';
 import { Schlag, Wurfding } from '../regeln/angriffe';
 import { FIGUREN } from '../regeln/werte';
-import { FARBTON, LEUCHTFARBEN, UMRISSFARBEN, verteileKleider } from '../farben';
+import { FARBTON, LEUCHTFARBEN, REINFARBEN, verteileKleider } from '../farben';
 import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
 import { rauch, sturm, Teilchensystem, treibgut } from './effekte';
@@ -180,7 +179,7 @@ export class Welt {
       let f = this.gebaut.get(s);
       if (!f) {
         const v = this.vorlagen[name]!, figur = clone(v.scene);
-        f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!), new Color(...UMRISSFARBEN[farbe]!));
+        f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!), new Color(...REINFARBEN[farbe]!));
         if (art) faerbeUm(figur, name, art, FARBTON[art]);
         this.gebaut.set(s, f);
         this.szene.add(f.gruppe);
@@ -198,8 +197,6 @@ export class Welt {
     const h = Math.max(2, Math.round(this.flaeche.clientHeight * dpr));
     this.r.setSize(b, h, false);
     this.nach.groesse(b, h, g);
-    umrissBild.uBild.value.set(b, h);
-    umrissBild.uDick.value = Math.max(2 * dpr, h * 0.0052);
     this.kamera.aspect = b / h;
     // Ändert sich nur die Auflösung, bleiben die Schatten. Neu rechnen würde mitten im Kampf stocken.
     if (schattenArt === this.schattenArt) return;
@@ -232,8 +229,6 @@ export class Welt {
     this.schattenAlt = true;
   }
 
-  /** Im Kampf leuchtet jeder in seiner Farbe, auf dem Titelbild nicht. */
-  private umrisse(): void { for (const f of this.figuren) f.umriss.an = this.aktiv > 1; }
 
   /** Neue Runde mit so vielen Figuren. */
   starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten', kleider?: readonly number[]): void {
@@ -244,7 +239,6 @@ export class Welt {
     this.aktiv = anzahl;
     this.nahZeit = 0;
     this.figuren.forEach((f, i) => { f.gruppe.visible = i < anzahl; });
-    this.umrisse();
   }
 
   /** Lädt im Hintergrund, was der erste Start nicht braucht. Bis dahin steht Tilda für die fehlende Figur da. */
@@ -258,7 +252,6 @@ export class Welt {
           const sichtbar = this.figuren.map((f) => f.gruppe.visible);
           this.besetze(this.gewaehlt.wahl, this.gewaehlt.farben, this.gewaehlt.wunsch);
           this.figuren.forEach((f, i) => { f.gruppe.visible = sichtbar[i] ?? false; });
-          this.umrisse();
         }
         return;
       } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
@@ -481,6 +474,9 @@ export class Welt {
     n.value = Math.abs(s) > 0.3 ? Math.min(1, n.value + t * 0.75) : n.value < 0.01 ? 0 : n.value * Math.exp(-t / 11);
     gemeinsam.uWeg.value += t * (1.78 * (1 - Math.abs(s)) + s * 15);
     this.sturm.visible = Math.abs(s) > 0.16;
+    const jubelt = neu.kaempfer.some((k, i) => i < this.aktiv && k.lage === Lage.Sieg);
+    const kampf = this.gestartet && this.aktiv > 1 && !jubelt ? 1 : 0;
+    gemeinsam.uKampf.value = Math.abs(gemeinsam.uKampf.value - kampf) < 0.004 ? kampf : MathUtils.damp(gemeinsam.uKampf.value, kampf, 2.5, echt);
     this.himmel.schritt(t, einstellungen.ruhig);
     if (this.ort === 'dachgarten') this.arena.schritt(t, this.zeit, neu.windLage, neu.windRichtung);
     druck.schritt(t);

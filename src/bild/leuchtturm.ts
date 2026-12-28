@@ -13,7 +13,7 @@ import { AUFZUG, FLUT, SCHEIBE, stelle, wasserstand, wellenfront } from '../rege
 import type { Zustand } from '../regeln/spiel';
 import { vogelschar, type Schar } from './arena';
 import { Form, mischung, type Teilchensystem } from './effekte';
-import { EBENE_WEICH, gemeinsam } from './licht';
+import { EBENE_WEICH, gemeinsam, RUHIG } from './licht';
 import { gemaelde } from './material';
 
 const TIEF = SCHEIBE.tiefe / 1000, OBEN = SCHEIBE.oben / 1000, AUSSEN = Math.hypot(SCHEIBE.halb, SCHEIBE.tiefe) / 1000;
@@ -196,7 +196,7 @@ export class LeuchtturmBild {
         float stand(vec2 p){ vec2 k=kamm(p); return mix(uPegel-uSog*1.3,${HOCH.toFixed(1)},k.x)+k.y*2.6+duenung(p)*exp(-max(-p.y-20.,0.)*.012); }
         void main(){ vec3 p=position; p.y=stand(p.xz); float e=.35; vN=normalize(vec3(p.y-stand(p.xz+vec2(e,0.)),e,p.y-stand(p.xz+vec2(0.,e))));
           vH=duenung(p.xz); vK=kamm(p.xz).y; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-      fragmentShader: `uniform float uZeit,uPegel,uBlitz,uAblauf; uniform vec3 uSonneHimmel,uSonnenfarbe,uDunstWarm,uDunstKalt,uStrahl; uniform sampler2D uPinsel; varying vec3 vW,vN; varying float vK,vH; ${STRAHL}
+      fragmentShader: `uniform float uZeit,uPegel,uBlitz,uAblauf; uniform vec3 uSonneHimmel,uSonnenfarbe,uDunstWarm,uDunstKalt,uStrahl; uniform sampler2D uPinsel; varying vec3 vW,vN; varying float vK,vH; ${STRAHL} ${RUHIG}
         float block(vec2 p,vec2 m,vec2 h){ return length(max(abs(p-m)-h,0.)); }
         void main(){ float weit=length(vW-cameraPosition), fern=smoothstep(14.,120.,weit);
           vec2 a=texture2D(uPinsel,vW.xz*vec2(.075,.13)+uZeit*vec2(.016,.009)).rr, b=texture2D(uPinsel,vW.zx*vec2(.21,.12)-uZeit*vec2(.021,.013)+.4).rr;
@@ -222,7 +222,7 @@ export class LeuchtturmBild {
           c=mix(c,vec3(.26,.40,.58)*(.65+.7*g)+vec3(1.5,.9,.36)*s,clamp(schaum,0.,1.)*.86);
           c+=vec3(.3,.4,.8)*uBlitz*.7*f;
           vec3 dunst=mix(uDunstKalt,uDunstWarm,clamp(pow(max(dot(r,uSonneHimmel),0.),13.)*.95+.06,0.,1.));
-          c=mix(c,dunst*1.15+vec3(.012,.030,.045),smoothstep(60.,300.,weit)); gl_FragColor=vec4(c,1.); }`,
+          c=mix(c,dunst*1.15+vec3(.012,.030,.045),smoothstep(60.,300.,weit)); gl_FragColor=vec4(ruhig(c,smoothstep(-1.,-6.,vW.z)),1.); }`,
     }));
     see.frustumCulled = false;
     this.gruppe.add(see);

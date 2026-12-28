@@ -1,5 +1,5 @@
 import { DoubleSide, FrontSide, ShaderMaterial, type IUniform } from 'three';
-import { gemeinsam } from './licht';
+import { gemeinsam, RUHIG } from './licht';
 
 export type Art = 'fest' | 'figur' | 'laub' | 'stoff' | 'stadt' | 'vogel';
 
@@ -64,11 +64,12 @@ varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; v
 uniform float uZeit, uBlitz, uBoe, uNass, uOrt; uniform vec3 uStrahl, uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
 uniform sampler2D uPinsel;
 uniform float uTreffer;
+${RUHIG}
 #ifndef ART_STADT
 uniform vec4 uKnall[3]; uniform vec3 uKnallfarbe[3];
 #endif
 #ifdef ART_FIGUR
-uniform vec3 uKante;
+uniform vec3 uKante, uSpieler;
 #endif
 #ifndef ART_STADT
 uniform sampler2DShadow uSchattenFest, uSchattenNah; uniform mat4 uSchattenFestM, uSchattenNahM; uniform vec2 uSchattenPixel;
@@ -279,6 +280,19 @@ void main() {
     unten *= 1.0 - 0.75 * uOrt;
     float d = clamp(tiefe + unten * mix(0.80, 0.55, step(-6.0, vWelt.z)) * (1.0 - tiefe), 0.0, 0.97);
     c = mix(c, dunst + vec3(0.3, 0.35, 0.8) * uBlitz * 0.5, d);
+  #endif
+  #ifndef ART_FIGUR
+    #ifdef ART_LAUB
+      c = ruhig(c, mix(0.62, 1.0, smoothstep(-0.6, -2.2, vWelt.z)));
+    #else
+      c = ruhig(c, smoothstep(-0.9, -2.6, vWelt.z));
+    #endif
+  #endif
+  #ifdef ART_FIGUR
+    // Scheinwerfer in der Spielerfarbe, schräg von hinten oben: weich auf Haar, Schultern und Rücken
+    float schein = smoothstep(0.12, 0.80, rand + strich * 0.14) * smoothstep(-0.35, 0.60, N.y * 0.80 + abs(N.x) * 0.45);
+    // Es verdrängt dort das übrige Licht, sonst würde Blau auf Gelb nur weiß
+    c = mix(c, uSpieler * (0.34 + 0.40 * dot(basis, vec3(0.33))) + basis * 0.06, uKampf * schein * mix(0.55, 0.92, ao));
   #endif
   c = mix(c, vec3(4.0), uTreffer);
   #ifdef ART_FIGUR

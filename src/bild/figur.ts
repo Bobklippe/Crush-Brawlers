@@ -2,7 +2,7 @@ import {
   AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3,
   type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
 } from 'three';
-import { Umriss } from './umriss';
+import { Farbspur } from './farbspur';
 import { DACHGARTEN, type Plattform } from '../regeln/arena';
 
 /** Flächen der laufenden Arena, für die Schattenflecke unter den Füßen. Setzt `Welt` in jedem Bild. */
@@ -111,7 +111,7 @@ export class FigurBild {
   private readonly wind = new Vector3();
   private readonly material: ShaderMaterial;
   private readonly fleck: Mesh;
-  readonly umriss: Umriss;
+  private readonly farbspur: Farbspur;
   private gier = 1.12;
   /** Auf dem Titelbild bestimmt der Finger, wohin sie schaut. */
   fest: number | null = null;
@@ -153,8 +153,8 @@ export class FigurBild {
   /** Diesen Punkt sieht sie an, meist den nächsten Gegner. */
   schau: Vector3 | null = null;
 
-  constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), umrissfarbe: Color = farbe) {
-    this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) } });
+  constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), reinfarbe: Color = farbe) {
+    this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) }, uSpieler: { value: reinfarbe } });
     const knochen = this.knochen, bild = AUSSEHEN[name];
     this.aussehen = bild;
     this.werte = FIGUREN[name];
@@ -166,7 +166,8 @@ export class FigurBild {
       }
       if ((o as Bone).isBone) knochen.set(o.name, o as Bone);
     });
-    this.umriss = new Umriss(figur, umrissfarbe);
+    this.farbspur = new Farbspur(reinfarbe, 0.18 + 0.34 * bild.gross);
+    this.gruppe.add(this.farbspur.netz);
     this.dreh.add(figur);
     this.kipp.add(this.dreh);
     this.gruppe.add(this.kipp);
@@ -219,7 +220,7 @@ export class FigurBild {
   raeumeAuf(): void {
     this.mixer.stopAllAction();
     this.material.dispose();
-    this.umriss.material.dispose();
+    this.farbspur.raeumeAuf();
     this.gruppe.traverse((o) => { if (o instanceof SkinnedMesh) { o.skeleton.dispose(); if (o.userData.eigen) o.geometry.dispose(); } });
   }
 
@@ -454,7 +455,6 @@ export class FigurBild {
     const gleich = alt.lage === neu.lage && alt.angriff === neu.angriff && neu.zeit >= alt.zeit;
     const z = gleich ? MathUtils.lerp(alt.zeit, neu.zeit, u) : neu.zeit;
     const aufMond = reitet(neu);
-    this.umriss.zeige(neu.lage === Lage.Sieg);
     if (aufMond) {
       // Balanciert mit trippelnden Schritten, je schneller er rollt, desto mehr
       const v = MathUtils.smoothstep(Math.abs(vx), 1, 5);
@@ -692,6 +692,9 @@ export class FigurBild {
     const weicht = neu.lage >= Lage.Ausweichen && neu.lage <= Lage.LuftAusweichen && unverwundbar(neu) ? 0.028 : 0;
     const glut = neu.laedt > 0 ? (0.012 + neu.ladung * 0.0009) * (1 + Math.sin(zeit * 50)) : 0;
     this.material.uniforms.uTreffer!.value = Math.max(zeitE * 0.9, this.blitz * (einstellungen.ruhig ? 0.15 : 0.42), schutz, glut, weicht, bereit ? 0.012 + 0.012 * Math.sin(zeit * 7) : 0);
+
+    if (gemeinsam.uKampf.value > 0 && !erscheint && neu.leben > 0) this.farbspur.schritt(altern, this.mitte, MathUtils.smoothstep(Math.max(v, schwingt ? Math.abs(vx) * 2 : 0), 5, 10.5));
+    else this.farbspur.leere();
 
     // Kontaktschatten auf der nächsten Fläche darunter
     let boden = -999;

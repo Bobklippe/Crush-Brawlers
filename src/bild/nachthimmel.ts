@@ -1,6 +1,8 @@
+import { RUHIG } from './licht';
+
 /** Sternennacht über dem Leuchtturm: Milchstraße, großer Mond, Nordlicht, Sternschnuppen und mondbeschienene Wolken. */
 export const NACHTHIMMEL = /* glsl */ `
-varying vec3 vR;
+varying vec3 vR; ${RUHIG}
 uniform sampler2D uWolken, uPinsel; uniform float uZeit, uWeg, uBlitz, uBlitzArt; uniform vec3 uSonneHimmel, uBlitzOrt, uDunstWarm, uDunstKalt;
 float h(float n){ return fract(sin(n)*43758.5453); }
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -67,5 +69,5 @@ void main(){
   }
   vec3 dunst=mix(uDunstKalt,uDunstWarm,clamp(pow(max(dot(R,uSonneHimmel),0.),13.)*.95+.06,0.,1.));
   c=mix(c,dunst*1.15+vec3(.012,.030,.045),smoothstep(.040,-.012,el)*.94);
-  gl_FragColor=vec4(min(c,vec3(12.)),1.);
+  gl_FragColor=vec4(ruhig(min(c,vec3(12.)),1.),1.);
 }`;

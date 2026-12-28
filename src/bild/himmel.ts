@@ -1,9 +1,9 @@
 import { BackSide, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, RedFormat, RepeatWrapping, ShaderMaterial, SphereGeometry, TextureLoader, Vector3, type Texture } from 'three';
-import { gemeinsam } from './licht';
+import { gemeinsam, RUHIG } from './licht';
 import { NACHTHIMMEL } from './nachthimmel';
 
 const FRAGMENT = /* glsl */ `
-varying vec3 vR;
+varying vec3 vR; ${RUHIG}
 uniform sampler2D uWolken, uPinsel; uniform float uZeit, uWeg, uBlitz, uBlitzArt; uniform vec3 uSonneHimmel, uBlitzOrt;
 float h(float n){ return fract(sin(n)*43758.5453); }
 float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h(i),h(i+1.),f); }
@@ -69,7 +69,7 @@ void main(){
   }
   vec3 dunst=mix(vec3(.060,.070,.225),vec3(1.02,.34,.13),clamp(pow(max(dot(R,uSonneHimmel),0.),13.)*.95+.06,0.,1.));
   c=mix(c,dunst,smoothstep(.055,-.05,el)*.92);
-  gl_FragColor=vec4(min(c,vec3(30.)),1.);
+  gl_FragColor=vec4(ruhig(min(c,vec3(30.)),1.),1.);
 }`;
 
 export class Himmel {

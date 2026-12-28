@@ -24,7 +24,7 @@ export class Klingenbogen {
       uniforms: { f: { value: farbe } }, side: DoubleSide, transparent: true, depthWrite: false,
       blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor,
       vertexShader: 'attribute vec2 wert; varying vec2 w; void main(){ w=wert; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec2 w; uniform vec3 f; void main(){ float k=pow(clamp(w.x,0.,1.),2.4)*max(w.y,0.); float kante=smoothstep(.80,.97,w.x); gl_FragColor=vec4((f*.75*k+vec3(2.6,2.3,1.9)*kante*w.y*w.y)*smoothstep(1.,.985,w.x),1.); }',
+      fragmentShader: 'varying vec2 w; uniform vec3 f; void main(){ float k=pow(clamp(w.x,0.,1.),2.4)*max(w.y,0.); float kante=smoothstep(.80,.97,w.x); gl_FragColor=vec4((f*.75*k+(f*.55+vec3(1.0,.9,.8))*kante*w.y*w.y)*smoothstep(1.,.985,w.x),1.); }',
     }));
     this.netz.frustumCulled = false;
     this.netz.renderOrder = 78;

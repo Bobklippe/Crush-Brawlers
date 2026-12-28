@@ -27,6 +27,8 @@ export const gemeinsam = {
   uDunstWarm: { value: new Color(1.02, 0.34, 0.13) },
   uDunstKalt: { value: new Color(0.060, 0.070, 0.225) },
   uBlitz: { value: 0 },
+  /** Im Kampf 1: Der Hintergrund tritt zurück, jeder Kämpfer bekommt Licht in seiner Farbe. */
+  uKampf: { value: 0 },
   /** 0 Dachgarten, 1 Leuchtturm. */
   uOrt: { value: 0 },
   /** Richtung des Leuchtfeuers (x, z) und seine Stärke. Es hat drei Strahlen, je 120 Grad auseinander. */
@@ -41,6 +43,9 @@ export const gemeinsam = {
   uSchattenNahM: { value: new Matrix4() },
   uSchattenPixel: { value: new Vector2(1 / 2048, 1 / 512) },
 };
+
+/** GLSL: nimmt dem Hintergrund im Kampf etwas Farbe und Helligkeit, `k` ist der Anteil. */
+export const RUHIG = 'uniform float uKampf; vec3 ruhig(vec3 c,float k){ return mix(c,mix(vec3(dot(c,vec3(.3,.55,.15))),c,.66)*vec3(.60,.60,.68),k*uKampf); }';
 
 /** Lichtstimmung je Arena: Abendsonne über den Dächern, Mondnacht am Leuchtturm. */
 const STIMMUNG = {
