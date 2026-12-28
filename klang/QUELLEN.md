@@ -19,3 +19,7 @@ Alle stehen laut ihren Anbietern unter CC0 1.0 (gemeinfrei): auch gewerblich nut
 
 - Stimmen berechnet mit dem Sprachmodell Kokoro-82M (Apache-2.0), ausgeführt lokal mit sherpa-onnx (Apache-2.0). Bearbeitet mit eigenen Skripten.
 - Musik und Geräusche ohne Stimme: aus dem eigenen Logofilm getrennt mit UVR-MDX-NET.
+
+## Adnayas Stimme
+
+`stimme-adnaya.mp3`: eigene Aufnahmen von HenSoKai Studio. Nicht frei verwendbar, alle Rechte vorbehalten.

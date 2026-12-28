@@ -386,6 +386,7 @@ function zeigeStand(): void {
     endeGezeigt = true;
     ton.spiele('sieg');
     const s = jetzt.sieger;
+    geschehen.jubel(s, s >= 0 ? wieFigur(s) : undefined);
     const sek = Math.round((jetzt.schritt - jetzt.phaseZeit - KAMPF.bereitDauer) / SCHRITTE_PRO_SEKUNDE / (SPIELTEMPO / 100));
     const dauer = [['dauer'], `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`] as const;
     if (modus === 'online') {

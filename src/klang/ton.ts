@@ -1,5 +1,6 @@
 import { beiAenderung, einstellungen } from '../einstellungen';
 import { MARKEN, VORLAUF, type Klang } from './marken';
+import { ADNAYA_RUFE, type Ruf } from './stimmen';
 
 /** `kampf` gehört zum Dachgarten, `turm` zum Leuchtturm, `mond` zum Traummond. */
 type Kampfstueck = 'kampf' | 'turm' | 'mond';
@@ -15,6 +16,8 @@ const JUBEL = 8;
 /** So viel spielt jedes Stück vor und nach der Schleife weiter. */
 const UEBERHANG = 0.15;
 const STIMMEN = 26;
+/** Abstimmung von Adnayas Stimme zu den übrigen Geräuschen. Untereinander gelten die Lautstärken aus der Zuordnung. */
+const STIMME_LAUT = 0.85;
 
 interface Aufnahme { puffer: AudioBuffer; /** Beginn des Inhalts, nach dem Knacks am Anfang. */ ab: number }
 export interface Art { /** -1 links bis 1 rechts. */ ort?: number; laut?: number; hoehe?: number; nach?: number }
@@ -34,13 +37,14 @@ class Ton {
   private harmonie!: GainNode;
   private jubelBis = 0;
   private geraeusche: Aufnahme | null = null;
+  private stimme: Aufnahme | null = null;
   private readonly stuecke = new Map<string, Aufnahme>();
   private laeuft: { was: Stueck; laut: GainNode; quellen: AudioBufferSourceNode[]; seit: number } | null = null;
   private will: Stueck | null = null;
   private stimmen = 0;
   private hitzig = 0;
   private gedaempft = false;
-  private readonly zuletzt = new Map<Klang, number>();
+  private readonly zuletzt = new Map<string, number>();
 
   constructor() {
     for (const n of ['pointerup', 'touchend', 'keydown'] as const) addEventListener(n, () => this.wecke(), { capture: true, passive: true });
@@ -81,6 +85,7 @@ class Ton {
       this.stuecke.set('belohnung', await this.hole('belohnung'));
       await this.holeKampf(this.will && this.will !== 'titel' ? this.will : 'kampf');
       this.beginne();
+      this.stimme = await this.hole('stimme-adnaya');
     } catch (e) {
       console.warn('Ton nicht verfügbar', e);
     }
@@ -127,14 +132,24 @@ class Ton {
   get bereit(): boolean { return this.ctx?.state === 'running'; }
 
   /** Spielt ein Geräusch. Gibt eine Funktion zurück, die es abbricht. */
-  spiele(name: Klang, a: Art = {}): () => void {
-    const ctx = this.ctx, g = this.geraeusche;
+  spiele(name: Klang, a: Art = {}): () => void { return this.gib(name, this.geraeusche, MARKEN[name], a); }
+
+  /** Adnayas Stimme. Gibt es mehrere Töne für denselben Anlass, wechseln sie sich ab. Dazu, wie lange er dauert. */
+  rufe(name: Ruf, a: Art = {}): { stopp: () => void; dauer: number } {
+    const l: readonly (readonly [number, number, number])[] = ADNAYA_RUFE[name], i = ((this.dran.get(name) ?? -1) + 1) % l.length, [ab, dauer, laut] = l[i]!;
+    this.dran.set(name, i);
+    return { stopp: this.gib(`ruf-${name}`, this.stimme, [ab, dauer], { ...a, laut: (a.laut ?? 1) * laut * STIMME_LAUT }), dauer: dauer + (a.nach ?? 0) };
+  }
+  private readonly dran = new Map<Ruf, number>();
+
+  private gib(name: string, g: Aufnahme | null, [ab, dauer]: readonly [number, number], a: Art): () => void {
+    const ctx = this.ctx;
     if (!ctx || !g || ctx.state !== 'running' || this.stimmen >= STIMMEN || !einstellungen.geraeuschLaut) return () => {};
     // Dasselbe zweimal im selben Augenblick klingt nur lauter und blechern
     const jetzt = ctx.currentTime;
     if (!a.nach && jetzt - (this.zuletzt.get(name) ?? -1) < 0.035) return () => {};
     this.zuletzt.set(name, jetzt);
-    const [ab, dauer] = MARKEN[name], q = ctx.createBufferSource(), laut = ctx.createGain();
+    const q = ctx.createBufferSource(), laut = ctx.createGain();
     q.buffer = g.puffer;
     q.playbackRate.value = a.hoehe ?? 1;
     laut.gain.value = a.laut ?? 1;
@@ -259,7 +274,7 @@ class Ton {
 
   /** Nur zum Prüfen. */
   info(): object {
-    return { zustand: this.ctx?.state, geraeusche: !!this.geraeusche, versatz: this.geraeusche && +(this.geraeusche.ab - VORLAUF).toFixed(4), stuecke: [...this.stuecke.keys()], musik: this.laeuft?.was ?? null, hitze: this.hitzig, schichten: this.schichten.map((g) => +g.gain.value.toFixed(2)), jubel: !!this.ctx && this.ctx.currentTime < this.jubelBis, gedaempft: this.gedaempft, stimmen: this.stimmen };
+    return { zustand: this.ctx?.state, geraeusche: !!this.geraeusche, stimme: !!this.stimme, versatz: this.geraeusche && +(this.geraeusche.ab - VORLAUF).toFixed(4), stuecke: [...this.stuecke.keys()], musik: this.laeuft?.was ?? null, hitze: this.hitzig, schichten: this.schichten.map((g) => +g.gain.value.toFixed(2)), jubel: !!this.ctx && this.ctx.currentTime < this.jubelBis, gedaempft: this.gedaempft, stimmen: this.stimmen };
   }
 }
 

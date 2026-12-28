@@ -65,7 +65,8 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - Umdrehen geht mitten im Schlag (`drehe` in `spiel.ts`, Grenzen in `UMDREHEN`): Ausholen dreht mit, Ausklingen bricht ab. Vorgemerkte Schläge merken sich die Richtung vom Druck.
 - Im Kampf erkennt man jede Figur an weichem Licht von hinten in ihrer Spielerfarbe (`uSpieler` in `material.ts`, `REINFARBEN`), einer gemalten Farbspur bei Tempo
   (`src/bild/farbspur.ts`) und einem ruhigeren Hintergrund (`uKampf`, `RUHIG` in `licht.ts`). Kein Umriss um die Figuren. Neue Arenen und eigene Hintergrund-Shader damit prüfen.
-- Adnayas Schallwellen und ihren Mondritt zeichnet `src/bild/schall.ts`. Prüfen mit `node werkzeuge/adnaya.mjs`. Ihre Stimme ist berechnet (`stimme` in `klang/effekte.py`), bis echte Aufnahmen kommen.
+- Adnayas Schallwellen und ihren Mondritt zeichnet `src/bild/schall.ts`. Prüfen mit `node werkzeuge/adnaya.mjs`. Ihre Stimme ist echt: `klang/zuordnung.py` baut die Seite zum Zuordnen,
+  `klang/stimme.py` die Datei fürs Spiel, `RUFE` in `geschehen.ts` den Anlass. Lautstärken aus der Zuordnung gelten unverändert. Prüfen mit `node werkzeuge/stimme.mjs`.
 - Balance einer neuen Figur gegen alle anderen auf allen drei Stufen messen, Ziel 40 bis 60 % Siege. Ab der dritten Figur lädt das Modell erst nach dem Titelbild (`ladeNach` in `welt.ts`).
 - Mienen, Blick zum Gegner, Ausholen und Nachschwingen legt `src/bild/ausdruck.ts` über jede Bewegung. Jede neue Figur braucht dafür die
   Knochen `braue`, `lid`, `mund` und einen Eintrag `mund` in `src/bild/figur.ts`. Prüfen mit `node werkzeuge/bewegung.mjs`.

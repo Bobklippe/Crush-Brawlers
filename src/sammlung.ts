@@ -3,6 +3,7 @@ import { ANLEITUNGEN } from './anleitung';
 import { bildnis } from './bildnisse';
 import { aendere, einstellungen, WAHL } from './einstellungen';
 import { KLEIDER } from './farben';
+import { begruesse } from './klang/geschehen';
 import { Schlag } from './regeln/angriffe';
 import { FIGUREN, type FigurWerte } from './regeln/werte';
 import { beschrifte, text, type TextSchluessel } from './texte';
@@ -28,7 +29,7 @@ export class Sammlung {
     const k = el('button', `karte ${f}`);
     k.type = 'button';
     k.append(el('i'), el('span', '', ANLEITUNGEN[f].kurz));
-    k.addEventListener('click', () => { aendere({ figuren: [f, einstellungen.figuren[1]] }); this.male(); });
+    k.addEventListener('click', () => { aendere({ figuren: [f, einstellungen.figuren[1]] }); begruesse(f); this.male(); });
     return k;
   });
   private readonly designs = Array.from({ length: KLEIDER }, (_, n) => {

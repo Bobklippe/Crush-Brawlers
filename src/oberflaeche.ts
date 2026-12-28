@@ -6,6 +6,7 @@ import { SERVER } from './netz/adresse';
 import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
 import { ClanFenster } from './clan';
 import { einsetzen, schreibeName, type Kuerzel } from './namen';
+import { begruesse } from './klang/geschehen';
 import { ton } from './klang/ton';
 import { freunde } from './netz/freunde';
 import { Rangliste } from './rangliste';
@@ -282,6 +283,7 @@ export class Oberflaeche {
           const neu: typeof einstellungen.figuren = [...einstellungen.figuren];
           neu[seite] = f;
           aendere({ figuren: neu });
+          begruesse(f);
           this.maleKarten();
         });
         g.append(k);
