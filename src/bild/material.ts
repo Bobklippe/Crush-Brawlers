@@ -132,12 +132,19 @@ void main() {
     float bunt = max(vFarbe.r, max(vFarbe.g, vFarbe.b)) - min(vFarbe.r, min(vFarbe.g, vFarbe.b));
     if (uGrau > 0.5 && bunt < 0.05) {
       bool flach = N.y > 0.55, quer = !flach && abs(N.x) > abs(N.z); vec2 q = flach ? vWelt.xz : quer ? vWelt.zy : vWelt.xy; vec2 kipp = vec2(0.0); float hell = 1.0, weg = length(cameraPosition - vWelt);
+      // Jede Lage ist anders gedreht, die meisten Zellen bleiben leer, und wenige große stehen neben vielen winzigen. Sonst sähe es aus wie Tapete
+      float dicht = smoothstep(0.38, 0.62, texture2D(uPinsel, q * 0.043 + 0.17).r);
       for (int i = 0; i < 3; i++) {
-        float g = i == 0 ? 0.62 : i == 1 ? 1.7 : 4.6, nah = i == 0 ? 1.0 : smoothstep(i == 1 ? 95.0 : 40.0, i == 1 ? 45.0 : 18.0, weg);
-        vec2 z = floor(q * g + float(i) * 13.7), f = fract(q * g + float(i) * 13.7); float w = h1(vec3(z, float(i)));
-        float r = 0.14 + 0.24 * h1(vec3(z, 5.0)); vec2 m = vec2(h1(vec3(z, 2.0)), h1(vec3(z, 3.0))) * (1.0 - 2.4 * r) + 1.2 * r, d = f - m; float l = length(d) / r;
-        if (w < 0.62 && l < 1.2) { float innen = smoothstep(0.12, 0.55, l) * smoothstep(1.02, 0.78, l), rand = smoothstep(0.84, 1.0, l) * smoothstep(1.2, 1.04, l);
-          kipp += d / (r * max(l, 0.05)) * (rand * 0.55 - innen * 0.95) * nah; hell *= 1.0 + nah * (rand * 0.22 - smoothstep(0.95, 0.30, l) * 0.26); }
+        float g = i == 0 ? 0.36 : i == 1 ? 0.95 : 2.7, nah = i == 0 ? 1.0 : smoothstep(i == 1 ? 95.0 : 40.0, i == 1 ? 45.0 : 18.0, weg), dreh = 0.5 + float(i) * 1.1;
+        mat2 M = mat2(cos(dreh), sin(dreh), -sin(dreh), cos(dreh)); vec2 o = M * q * g + float(i) * 13.7, z = floor(o), f = o - z;
+        float w = h1(vec3(z, float(i))), r = 0.06 + 0.32 * pow(h1(vec3(z, 5.0)), 1.9), alt = 0.30 + 0.70 * h1(vec3(z, 7.0));
+        vec2 m = vec2(h1(vec3(z, 2.0)), h1(vec3(z, 3.0))) * (1.0 - 2.5 * r) + 1.25 * r, d = f - m; float ri = atan(d.y, d.x);
+        // Kein Krater ist ganz rund, und alte sind flach und verwaschen
+        float l = length(d) / (r * (1.0 + 0.09 * sin(ri * 2.0 + w * 40.0) + 0.05 * sin(ri * 5.0 + w * 90.0)));
+        if (w < mix(0.34, 0.74, dicht) && l < 1.2) {
+          float innen = smoothstep(0.12, 0.55, l) * smoothstep(1.02, 0.78, l), rand = smoothstep(0.84, 1.0, l) * smoothstep(1.2, 1.04, l);
+          kipp += (d * M) / (r * max(l, 0.05)) * (rand * 0.55 - innen * 0.95) * nah * alt; hell *= 1.0 + nah * alt * (rand * 0.22 - smoothstep(0.95, 0.30, l) * 0.26);
+        }
       }
       float korn = texture2D(uPinsel, q * 1.9).g - 0.5, korn2 = h1(vec3(floor(q * 34.0), 1.0)) - 0.5;
       basis = vFarbe * hell * (1.0 + korn * 0.34 + korn2 * 0.16 * smoothstep(26.0, 10.0, weg)); strich *= 0.22;
