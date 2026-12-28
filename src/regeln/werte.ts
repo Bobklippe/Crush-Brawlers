@@ -52,6 +52,7 @@ export const FIGUREN = {
     wuerfe: TILDA_WUERFE,
     spezial: TILDA_SPEZIAL,
     gewicht: 85,
+    eiferTurm: 125,
     rauswurfAb: 120,
     lauftempo: 120,
     absprungDauer: 3,
@@ -75,6 +76,8 @@ export const FIGUREN = {
     wuerfe: ONNO_WUERFE,
     spezial: ONNO_SPEZIAL,
     gewicht: 120,
+    eifer: 76,
+    eiferTurm: 66,
     rauswurfAb: 120,
     lauftempo: 80,
     absprungDauer: 5,
@@ -98,8 +101,8 @@ export const FIGUREN = {
     wuerfe: ADNAYA_WUERFE,
     spezial: ADNAYA_SPEZIAL,
     gewicht: 66,
-    eifer: 230,
-    eiferTurm: 160,
+    eifer: 250,
+    eiferTurm: 245,
     rauswurfAb: 120,
     lauftempo: 109,
     absprungDauer: 3,
@@ -147,6 +150,20 @@ export const EINGABE = {
   vormerkenHandy: 9,
   /** Nach dem Verlassen einer Fläche darf man noch so lange normal abspringen. */
   kantenGnade: 5,
+};
+
+/** Umdrehen mitten im Schlag. Der Schlag bricht dann ab, aber nie, solange er gerade trifft. */
+export const UMDREHEN = {
+  /** Beim Ausholen dreht sich der Schlag bis so viele Einzelbilder vor dem Treffen noch mit. */
+  vorTreffer: 1,
+  /** Ein Wuchtschlag nur in der ersten Hälfte, damit der Gegner ihn noch lesen kann (in Prozent des Anlaufs). */
+  wuchtBis: 50,
+  /** Danach: So viel Prozent des Ausklingens müssen vorbei sein: daneben, getroffen, schwerer Schlag. */
+  daneben: 25,
+  getroffen: 60,
+  schwer: 60,
+  /** So lange lässt sich ein Griff noch drehen. */
+  griff: 3,
 };
 
 /** Festhalten an der Kante. Alle Abstände von der Ecke aus gemessen. */
@@ -216,8 +233,8 @@ export const MOND = {
   schwaechster: 60,
   /** Alle so viele Schritte kann er denselben Gegner wieder überrollen. */
   takt: 40,
-  rollt: { schaden: 12, stoss: [74, 67], basis: 200, wachs: 145 },
-  platzt: { schaden: 15, stoss: [60, 80], basis: 230, wachs: 218 },
+  rollt: { schaden: 10, stoss: [74, 67], basis: 200, wachs: 145 },
+  platzt: { schaden: 14, stoss: [60, 80], basis: 230, wachs: 218 },
   /** Reichweite beim Platzen, in Prozent des Mondes. */
   welle: 155,
 } as const;

@@ -167,15 +167,15 @@ klang("superbereit", hall(zusammen(*[(metall(0.7, f, GLOCKE[:4], 6), 0.07 * i, 0
 # Dachlawine: Pfiff auf zwei Fingern, dann poltert das ganze Dach
 pfiff = np.concatenate([gleiten(0.16, 1500, 2500, 20, "voll"), gleiten(0.22, 2500, 1750, 9, "voll")])
 pfiff = pfiff * huelle(len(pfiff), 0.02, 0.05) + band(rauschen(len(pfiff) / R + 0.01)[:len(pfiff)], 1500, 4000) * 0.12
-poltern = zusammen(*[(a("sammlung", "^Rock-falling", i, 0.7, 0.85 + 0.05 * (i % 4)), 0.62 + 0.24 * i, 0.4 + 0.05 * i) for i in range(9)], (norm(band(rauschen(2.3), 70, 420)) * np.interp(np.linspace(0, 1, int(2.3 * R)), [0, 0.3, 0.9, 1], [0, 0.7, 1, 0]), 0.6, 0.55))
+poltern = zusammen(*[(a("sammlung", "^Rock-falling", i, 0.7, 0.85 + 0.05 * (i % 4)), 0.62 + 0.24 * i, 0.4 + 0.025 * i) for i in range(17)], (norm(band(rauschen(4.2), 70, 420)) * np.interp(np.linspace(0, 1, int(4.2 * R)), [0, 0.3, 0.9, 1], [0, 0.7, 1, 0]), 0.6, 0.55))
 klang("lawine", hall(saettige(zusammen((norm(pfiff), 0.16, 0.55), (K["wucht1"], 0.5, 0.8), (poltern, 0, 0.9)), 1.5), 0.14, 0.9), 0.82)
 klang("schornstein", hall(saettige(zusammen((K["explosion"][:int(1.0 * R)], 0, 0.7), (a("sammlung", "^Rock-breaking-01", 0, 0.8, 0.75), 0, 1), (a("sammlung", "^Rock-breaking-02", 0, 0.8, 0.8), 0.03, 0.8), (a("sammlung", "^Rock-falling-03", 0, 0.8), 0.25, 0.6), (a("sammlung", "^Rock-falling-07", 0, 0.8), 0.45, 0.4), (bauch(0.8, 140, 36, 5, 10), 0, 1)), 2.0), 0.14, 0.9), 0.96)
-# Leuchtfeuer: Licht sammelt sich (0,75 s), dann brüllt der Strahl eine Sekunde lang mit dem Nebelhorn darunter
+# Leuchtfeuer: Licht sammelt sich (0,75 s), dann brüllt der Strahl zwei Sekunden lang mit dem Nebelhorn darunter
 t = zeit(0.76) / 0.76
 sammelt = norm(np.sin(2 * np.pi * np.cumsum(180 + 900 * t ** 2.2) / R) + 0.5 * np.sin(2 * np.pi * np.cumsum(271 + 1350 * t ** 2.2) / R)) * t ** 1.5
-strahl = zusammen((norm(band(rauschen(1.15), 300, 7000)), 0, 0.5), (obertoene(110, 1.15, 14, 0.9), 0, 0.6), (obertoene(110.9, 1.15, 14, 0.9), 0, 0.5), (gleiten(1.15, 1700, 1100, 2, "voll"), 0, 0.12))
-strahl = norm(strahl * np.interp(np.arange(len(strahl)) / R, [0, 0.02, 0.9, 1.15], [0, 1, 0.85, 0]) * (0.85 + 0.15 * np.sin(2 * np.pi * 24 * np.arange(len(strahl)) / R)))
-klang("leuchtfeuer", hall(saettige(zusammen((sammelt, 0, 0.4), (wisch(0.76, 300, 4800, 0.3, 0.98), 0, 0.45), (strahl, 0.75, 1), (horn, 0.75, 0.75), (K["schwer0"], 0.75, 0.9)), 1.7), 0.2, 1.1), 0.92)
+strahl = zusammen((norm(band(rauschen(2.1), 300, 7000)), 0, 0.5), (obertoene(110, 2.1, 14, 0.9), 0, 0.6), (obertoene(110.9, 2.1, 14, 0.9), 0, 0.5), (gleiten(2.1, 1700, 1100, 2, "voll"), 0, 0.12))
+strahl = norm(strahl * np.interp(np.arange(len(strahl)) / R, [0, 0.02, 1.8, 2.1], [0, 1, 0.85, 0]) * (0.85 + 0.15 * np.sin(2 * np.pi * 24 * np.arange(len(strahl)) / R)))
+klang("leuchtfeuer", hall(saettige(zusammen((sammelt, 0, 0.4), (wisch(0.76, 300, 4800, 0.3, 0.98), 0, 0.45), (strahl, 0.75, 1), (horn, 0.75, 0.75), (horn, 1.6, 0.6), (K["schwer0"], 0.75, 0.9)), 1.7), 0.2, 1.1), 0.92)
 # Adnaya: berechnete Kinderstimme als Platzhalter, bis die echten Aufnahmen da sind
 VOKAL = {"a": (1050, 1700, 3500), "e": (760, 2600, 3800), "i": (440, 3300, 4300), "o": (680, 1200, 3400), "u": (470, 1050, 3300), "m": (330, 1300, 2900), "ä": (950, 2250, 3700)}
 

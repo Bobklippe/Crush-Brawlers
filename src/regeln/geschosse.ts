@@ -24,7 +24,7 @@ export function lawine(z: Zustand, wer: number, anzahl: number, ereignisse: Erei
     const d = (o.x - k.x) * k.blick;
     if (o.leben > 0 && !verbuendet(z, i, wer) && d > 600 && d < 9000 && (weit === 4200 || d < weit)) weit = d;
   });
-  for (let i = 0; i < anzahl; i++) neu(Wurfding.Hagel, weit - 700 + (((i * 5) % anzahl) * 2 - anzahl) * 160, a.start[1] + i * 1000, a);
+  for (let i = 0; i < anzahl; i++) neu(Wurfding.Hagel, weit - 700 + ((((i * 5) % anzahl) * 2 - anzahl) * 3000 / anzahl | 0), a.start[1] + i * 1000, a);
   neu(Wurfding.Schornstein, weit, s.start[1] + (anzahl + 1) * 1000, s);
   ereignisse.push({ art: 'geworfen', wer, was: Wurfding.Hagel });
 }

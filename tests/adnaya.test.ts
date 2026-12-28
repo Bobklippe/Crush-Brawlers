@@ -39,11 +39,11 @@ describe('Adnaya', () => {
     expect(klein[0]).toBe(MOND.kleinster); expect(gross[0]).toBe(MOND.groesster);
     expect(gross[1]).toBeGreaterThan(0); expect(klein[1]).toBeGreaterThan(gross[1]);
   });
-  it('platzt auf Knopfdruck und spätestens nach dreieinhalb Sekunden, danach kann sie wieder springen', () => {
+  it('platzt auf Knopfdruck und spätestens nach sieben Sekunden, danach kann sie wieder springen', () => {
     const r = steigAuf(-3000, 6000); r.lauf(8); r.lauf(1, { tasten: Taste.Angriff }); r.lauf(1);
     expect(r.e.filter((x) => x.art === 'mond').length).toBe(1);
     expect(reitet(r.k)).toBe(false); expect(r.k.y).toBeGreaterThan(1500); expect(r.k.doppelsprungFrei).toBe(FIGUREN.adnaya.luftspruenge);
-    const q = steigAuf(-3000, 6000); q.lauf(260);
+    const q = steigAuf(-3000, 6000); q.lauf(200); expect(reitet(q.k)).toBe(true); q.lauf(228);
     expect(q.e.filter((x) => x.art === 'mond').length).toBe(1); expect(q.k.angriff).toBe(-1); expect(q.k.lage).toBe(Lage.Stehen);
   });
   it('wer sie oben trifft, holt sie herunter', () => {

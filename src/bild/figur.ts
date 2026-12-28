@@ -2,11 +2,12 @@ import {
   AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3,
   type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
 } from 'three';
+import { Umriss } from './umriss';
 import { DACHGARTEN, type Plattform } from '../regeln/arena';
 
 /** Flächen der laufenden Arena, für die Schattenflecke unter den Füßen. Setzt `Welt` in jedem Bild. */
 export const flaechen: { jetzt: readonly Plattform[] } = { jetzt: DACHGARTEN.plattformen };
-import { Schlag } from '../regeln/angriffe';
+import { Schlag, type Spezial } from '../regeln/angriffe';
 import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer, fussVon, reitet } from '../regeln/spiel';
 import { SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, SUPER, type FigurWerte } from '../regeln/werte';
 import { einstellungen } from '../einstellungen';
@@ -110,6 +111,7 @@ export class FigurBild {
   private readonly wind = new Vector3();
   private readonly material: ShaderMaterial;
   private readonly fleck: Mesh;
+  readonly umriss: Umriss;
   private gier = 1.12;
   /** Auf dem Titelbild bestimmt der Finger, wohin sie schaut. */
   fest: number | null = null;
@@ -149,7 +151,7 @@ export class FigurBild {
   /** Diesen Punkt sieht sie an, meist den nächsten Gegner. */
   schau: Vector3 | null = null;
 
-  constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34)) {
+  constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), umrissfarbe: Color = farbe) {
     this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) } });
     const knochen = this.knochen, bild = AUSSEHEN[name];
     this.aussehen = bild;
@@ -162,6 +164,7 @@ export class FigurBild {
       }
       if ((o as Bone).isBone) knochen.set(o.name, o as Bone);
     });
+    this.umriss = new Umriss(figur, umrissfarbe);
     this.dreh.add(figur);
     this.kipp.add(this.dreh);
     this.gruppe.add(this.kipp);
@@ -214,6 +217,7 @@ export class FigurBild {
   raeumeAuf(): void {
     this.mixer.stopAllAction();
     this.material.dispose();
+    this.umriss.material.dispose();
     this.gruppe.traverse((o) => { if (o instanceof SkinnedMesh) { o.skeleton.dispose(); if (o.userData.eigen) o.geometry.dispose(); } });
   }
 
@@ -437,6 +441,7 @@ export class FigurBild {
     const gleich = alt.lage === neu.lage && alt.angriff === neu.angriff && neu.zeit >= alt.zeit;
     const z = gleich ? MathUtils.lerp(alt.zeit, neu.zeit, u) : neu.zeit;
     const aufMond = reitet(neu);
+    this.umriss.zeige(neu.lage === Lage.Sieg);
     if (aufMond) {
       // Balanciert mit trippelnden Schritten, je schneller er rollt, desto mehr
       const v = MathUtils.smoothstep(Math.abs(vx), 1, 5);
@@ -444,8 +449,13 @@ export class FigurBild {
       w.rennen = v;
       tempo = 16;
     } else if (s && werte) {
-      const dauer = werte.anlauf + werte.aktiv + werte.ende;
-      let bildNr = z;
+      let dauer = werte.anlauf + werte.aktiv + werte.ende, bildNr = z;
+      const gebaut = (werte as Spezial).gebaut;
+      if (gebaut) {
+        // Der lange Teil läuft langsamer ab, Ausholen und Ausklingen behalten ihr Tempo
+        dauer += gebaut - werte.aktiv;
+        bildNr = z <= werte.anlauf ? z : z < werte.anlauf + werte.aktiv ? werte.anlauf + ((z - werte.anlauf) * gebaut) / werte.aktiv : z + gebaut - werte.aktiv;
+      }
       if (werte.wucht) bildNr = neu.laedt > 0 ? Math.min(neu.ladung, AUSGEHOLT) : z < werte.anlauf ? AUSGEHOLT + (z * (werte.anlauf - AUSGEHOLT)) / werte.anlauf : z;
       w[s[0]] = 1;
       tempo = 75;

@@ -258,7 +258,7 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: Figur
     r.append(g);
     return r;
   }));
-  teil('teilBoden', null, a.boden.map(zug));
+  teil('teilBoden', 'hilfeUmdrehen', a.boden.map(zug));
   const mitHilfe = (superangriff: boolean) => a.spezial.filter((z) => (z.schlag === Schlag.Super) === superangriff).flatMap((z) => [zug(z), et('p', 'hilfe wozu', z.hilfe)]);
   teil('teilSpezial', null, mitHilfe(false));
   teil('teilSuper', 'hilfeSuper', mitHilfe(true));

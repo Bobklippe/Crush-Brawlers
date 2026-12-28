@@ -117,6 +117,8 @@ export interface Spezial extends Angriff {
   halten?: number;
   /** Ab diesem Einzelbild reitet sie auf dem Mond, höchstens so viele Einzelbilder. */
   reitet?: readonly [number, number];
+  /** Für so viele Einzelbilder ist der mittlere Teil der Bewegung in Blender gebaut, im Spiel wird er gedehnt. */
+  gebaut?: number;
   /** Lässt nach dem Anlauf Ziegel und zuletzt einen Schornstein vom Himmel fallen. */
   lawine?: number;
 }
@@ -154,15 +156,15 @@ export const TILDA_SPEZIAL: readonly Spezial[] = [
   { anlauf: 11, aktiv: 13, ende: 32, schaden: 6, kasten: [-200, 900, 0, 750], stoss: [50, 87], basis: 170, wachs: 110, landung: 14, flach: [5, 27], sturm: [11, 25, 195] },
   { anlauf: 9, aktiv: 9, ende: 16, schaden: 7, kasten: [-300, 800, 900, 2700], stoss: [25, 97], basis: 185, wachs: 110, landung: 16, hub: [10, 392, 130] },
   { anlauf: 4, aktiv: 3, ende: 26, schaden: 3, kasten: [-300, 950, 300, 1600], stoss: [92, 40], basis: 170, wachs: 40, landung: 8, spiegelt: [3, 24] },
-  { anlauf: 26, aktiv: 1, ende: 22, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, panzer: [0, 28, 99], steht: 27, lawine: 14 },
+  { anlauf: 26, aktiv: 1, ende: 22, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, panzer: [0, 28, 99], steht: 27, lawine: 28 },
 ];
 export const ONNO_SPEZIAL: readonly Spezial[] = [
   { anlauf: 18, aktiv: 1, ende: 35, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Licht },
   { anlauf: 17, aktiv: 14, ende: 30, schaden: 12, kasten: [-100, 1300, 300, 1700], stoss: [80, 60], basis: 190, wachs: 185, landung: 18, panzer: [8, 28, 12], sturm: [16, 31, 165] },
   { anlauf: 13, aktiv: 8, ende: 20, schaden: 8, kasten: [-1100, 1100, -400, 1300], stoss: [72, 69], basis: 190, wachs: 120, beidseitig: true, landung: 20, hub: [14, 372, 45] },
   { anlauf: 13, aktiv: 1, ende: 20, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Laterne },
-  { anlauf: 36, aktiv: 45, ende: 30, schaden: 14, kasten: [500, 40000, 450, 2650], stoss: [84, 54], basis: 240, wachs: 225, landung: 14, panzer: [0, 82, 99], steht: 81,
-    folge: { alle: 8, schaden: 4, stoss: [97, 12], basis: 50, wachs: 0 } },
+  { anlauf: 36, aktiv: 90, ende: 30, schaden: 12, kasten: [500, 40000, 450, 2650], stoss: [84, 54], basis: 240, wachs: 225, landung: 14, panzer: [0, 127, 99], steht: 126, gebaut: 45,
+    folge: { alle: 10, schaden: 3, stoss: [97, 12], basis: 50, wachs: 0 } },
 ];
 
 /** Adnaya: kurze Arme, dafür trägt ihre Stimme. Fast jeder Schlag ist eine Schallwelle. */
@@ -196,5 +198,5 @@ export const ADNAYA_SPEZIAL: readonly Spezial[] = [
   { anlauf: 8, aktiv: 13, ende: 15, schaden: 5, kasten: [-500, 700, 200, 1650], stoss: [22, 97], basis: 170, wachs: 95, landung: 14, hub: [9, 398, 145] },
   { anlauf: 9, aktiv: 21, ende: 20, schaden: 5, kasten: [-1500, 1500, 0, 750], stoss: [70, 71], basis: 175, wachs: 110, beidseitig: true, landung: 10,
     folge: { alle: 7, schaden: 2, stoss: [15, 60], basis: 60, wachs: 0 } },
-  { anlauf: 14, aktiv: 1, ende: 14, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, panzer: [0, 13, 99], steht: 13, reitet: [14, 168] },
+  { anlauf: 14, aktiv: 1, ende: 14, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, panzer: [0, 13, 99], steht: 13, reitet: [14, 336] },
 ];

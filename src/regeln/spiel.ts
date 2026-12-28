@@ -6,7 +6,7 @@ import type { Arena } from './arena';
 import { Schlag, type Angriff, type Spezial } from './angriffe';
 import { bewegeGeschosse, lawine, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
-import { AUSWEICHEN, BLITZ, BODEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, SUPER, WIND, type FigurWerte } from './werte';
+import { AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, SUPER, WIND, type FigurWerte } from './werte';
 
 export const Taste = {
   Springen: 1,
@@ -134,6 +134,9 @@ export interface Kaempfer {
   /** 1: Dieser Flug lässt sich nicht verbiegen, siehe `kombosImmer`. */
   gebannt: number;
   spezialVorgemerkt: number;
+  /** Wohin der Stick beim letzten Druck auf Angriff oder Spezial zeigte. */
+  merkX: number;
+  merkY: number;
   /** 1, solange der Spezialangriff zur Seite in der Luft noch frei ist. */
   seiteFrei: number;
   /** 1 nach dem Spezial nach oben: Bis zur Landung oder Kante geht nur noch lenken. */
@@ -300,6 +303,8 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     letzteRichtung: 0,
     kantenGriffe: 0,
     spezialVorgemerkt: 0,
+    merkX: 0,
+    merkY: 0,
     seiteFrei: 1,
     hilflos: 0,
     super: 0,
@@ -384,7 +389,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
-    nimm(k.spezialVorgemerkt); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest);
+    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest);
   }
   for (const g of z.geschosse) {
     nimm(g.art); nimm(g.wer); nimm(g.x); nimm(g.y); nimm(g.vx); nimm(g.vy); nimm(g.zeit); nimm(g.staerke); nimm(g.liegt); nimm(g.gross); nimm(g.getroffen);
@@ -870,6 +875,38 @@ function freieBahn(o: Kaempfer, arena: Arena): void {
   }
 }
 
+/** Dreht um, auch mitten im Schlag: beim Ausholen dreht er sich mit, beim Ausklingen bricht er ab. */
+function drehe(k: Kaempfer, x: number, w: FigurWerte): void {
+  if (k.boden < 0 && k.lage !== Lage.Angriff) return;
+  // Zählt auch, wenn die Richtung nur kurz zusammen mit der Taste angetippt war
+  const r = Math.abs(x) >= 40 ? x : k.angriffVorgemerkt > 0 || k.spezialVorgemerkt > 0 ? k.merkX : 0;
+  if (Math.abs(r) < 40 || r * k.blick > 0) return;
+  if (k.lage === Lage.Landen || (k.lage === Lage.Greifen && k.zeit <= UMDREHEN.griff)) {
+    k.blick = -k.blick;
+    return;
+  }
+  if (k.lage !== Lage.Angriff || k.angriff === Schlag.Super) return;
+  const spezial = spezialVon(k, w), a = spezial ?? w.angriffe[k.angriff];
+  // In der Luft trifft „zurück“ nach hinten, dort drehen sich nur Spezialangriffe
+  if (!a || (k.boden < 0 && !spezial)) return;
+  const wucht = k.angriff >= Schlag.WuchtSeite && k.angriff <= Schlag.WuchtTief;
+  if (k.laedt > 0 || (wucht ? k.zeit * 100 <= a.anlauf * UMDREHEN.wuchtBis : k.zeit <= a.anlauf - UMDREHEN.vorTreffer)) {
+    // Ein Sturm, der schon läuft, bleibt in seiner Richtung
+    if (spezial?.sturm && k.zeit >= spezial.sturm[0]) return;
+    k.blick = -k.blick;
+    return;
+  }
+  if (spezial || k.boden < 0) return;
+  const danach = k.zeit - a.anlauf - a.aktiv;
+  const ab = wucht || k.angriff === Schlag.Lauf ? UMDREHEN.schwer : k.getroffen ? UMDREHEN.getroffen : UMDREHEN.daneben;
+  if (danach <= 0 || danach * 100 < a.ende * ab) return;
+  k.blick = -k.blick;
+  k.angriff = -1;
+  k.ladung = 0;
+  k.vx = (k.vx / 2) | 0;
+  wechsle(k, Lage.Stehen);
+}
+
 /** Welcher Angriff passt zu Stick und Lage? */
 function waehleAngriff(k: Kaempfer, x: number, y: number): number {
   if (y >= EINGABE.runterAb && Math.abs(y) >= Math.abs(x)) return k.boden >= 0 ? Schlag.Hoch : Schlag.LuftHoch;
@@ -877,7 +914,7 @@ function waehleAngriff(k: Kaempfer, x: number, y: number): number {
   const vor = x * k.blick;
   if (k.boden < 0) return vor >= 40 ? Schlag.LuftVorn : vor <= -40 ? Schlag.LuftHinten : Schlag.LuftNeutral;
   if (Math.abs(x) < 40) return Schlag.Leicht;
-  return k.lage === Lage.Rennen && Math.abs(k.vx) > 125 ? Schlag.Lauf : Schlag.Seite;
+  return k.lage === Lage.Rennen && k.vx * k.blick > 125 ? Schlag.Lauf : Schlag.Seite;
 }
 
 /** Welcher Spezialangriff passt zum Stick? -1, wenn er gerade nicht geht. */
@@ -1003,6 +1040,11 @@ function schlage(k: Kaempfer, wer: number, nummer: number, ereignisse: Ereignis[
   ereignisse.push({ art: 'schlag', wer, angriff: nummer });
 }
 
+/** Vorgemerkt ist ein Schlag nach hinten: Der wartet, bis man sich umdrehen kann. */
+function willZurueck(k: Kaempfer): boolean {
+  return k.merkX * k.blick <= -40;
+}
+
 /** Läuft in jedem Schritt eines Angriffs. Meldet, ob der Angriff noch andauert. */
 function fuehreAngriff(k: Kaempfer, wer: number, tasten: number, w: FigurWerte, ereignisse: Ereignis[]): void {
   const a = spezialVon(k, w) ?? w.angriffe[k.angriff];
@@ -1040,7 +1082,7 @@ function fuehreAngriff(k: Kaempfer, wer: number, tasten: number, w: FigurWerte, 
   // Taste noch unten: kurz ausgeholt warten, ob es ein Wuchtschlag wird. Sonst träfe vorher der leichte Schlag.
   if (k.boden >= 0 && k.gehalten > 0 && k.gehalten < KAMPF.haltenAb && k.zeit >= a.anlauf && k.zeit <= a.anlauf + 1
     && k.angriff <= Schlag.Lauf && k.angriff !== Schlag.Nachschlag && k.getroffen === 0) k.zeit = a.anlauf;
-  if (k.angriff === Schlag.Leicht && k.zeit > a.anlauf + a.aktiv && k.angriffVorgemerkt > 0) {
+  if (k.angriff === Schlag.Leicht && k.zeit > a.anlauf + a.aktiv && k.angriffVorgemerkt > 0 && !willZurueck(k)) {
     schlage(k, wer, Schlag.Nachschlag, ereignisse);
     return;
   }
@@ -1078,6 +1120,10 @@ function bewege(
   if (neu & Taste.Schild) k.schildVorgemerkt = (tasten & Taste.Touch ? EINGABE.vormerkenHandy : EINGABE.vormerkenPc) + 1;
   if (neu & Taste.Angriff) k.angriffVorgemerkt = (tasten & Taste.Touch ? EINGABE.vormerkenHandy : EINGABE.vormerkenPc) + 1;
   if (neu & Taste.Spezial) k.spezialVorgemerkt = (tasten & Taste.Touch ? EINGABE.vormerkenHandy : EINGABE.vormerkenPc) + 1;
+  if (neu & (Taste.Angriff | Taste.Spezial)) {
+    k.merkX = x;
+    k.merkY = y;
+  }
   // Schild und Spezial zusammen, egal was zuerst kommt
   const beide = Taste.Schild | Taste.Spezial;
   if (k.super >= SUPER.voll && (neu & beide) && (tasten & beide) === beide) k.superVorgemerkt = (tasten & Taste.Touch ? EINGABE.vormerkenHandy : EINGABE.vormerkenPc) + 1;
@@ -1148,6 +1194,9 @@ function bewege(
   }
   if (k.kanteSperre > 0) k.kanteSperre--;
 
+  drehe(k, x, w);
+  // Beim Druck gezeigt, inzwischen losgelassen: Es gilt die Richtung vom Druck
+  const los = Math.abs(x) < 40 && Math.abs(y) < EINGABE.runterAb, sx = los ? k.merkX : x, sy = los ? k.merkY : y;
   const bereit = k.boden >= 0
     ? k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen || k.lage === Lage.Wenden || (k.lage === Lage.Landen && k.zeit >= k.landeDauer)
     : k.lage === Lage.Luft && k.hilflos === 0;
@@ -1160,11 +1209,11 @@ function bewege(
     k.schnellfall = 0;
     schlage(k, wer, Schlag.Super, ereignisse);
   }
-  const spezial = bereit && k.lage !== Lage.Angriff && k.spezialVorgemerkt > 0 ? waehleSpezial(k, x, y) : -1;
+  const spezial = bereit && k.lage !== Lage.Angriff && k.spezialVorgemerkt > 0 ? waehleSpezial(k, sx, sy) : -1;
   // Angriff und Schild fast gleichzeitig: Aus dem Schlag wird noch ein Griff
   if (k.boden >= 0 && k.lage === Lage.Angriff && k.laedt === 0 && k.zeit <= 3 && k.angriff <= Schlag.Lauf && (neu & Taste.Schild)) packe(k, wer, 0, ereignisse);
   else if (bereit && k.lage !== Lage.Angriff && k.boden >= 0 && k.angriffVorgemerkt > 0 && (tasten & Taste.Schild)) {
-    if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
+    if (Math.abs(sx) >= 40) k.blick = sx > 0 ? 1 : -1;
     packe(k, wer, 0, ereignisse);
   } else if (bereit && k.lage !== Lage.Angriff && k.boden >= 0 && k.sprungVorgemerkt === 0 && (tasten & Taste.Schild)) {
     k.schildVorgemerkt = 0;
@@ -1174,12 +1223,16 @@ function bewege(
     wechsle(k, Lage.Schild);
     ereignisse.push({ art: 'schild', wer });
   } else if (spezial >= 0) {
-    if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
+    if (Math.abs(sx) >= 40) k.blick = sx > 0 ? 1 : -1;
     if (spezial === Schlag.SpezialSeite && k.boden < 0) k.seiteFrei = 0;
     schlage(k, wer, spezial, ereignisse);
   } else if (bereit && k.lage !== Lage.Angriff && k.angriffVorgemerkt > 0) {
-    if (k.boden >= 0 && Math.abs(x) >= 40 && k.lage !== Lage.Rennen) k.blick = x > 0 ? 1 : -1;
-    schlage(k, wer, waehleAngriff(k, x, y), ereignisse);
+    if (k.boden >= 0 && sx * k.blick <= -40) {
+      k.blick = -k.blick;
+      // Aus vollem Lauf nicht rückwärts weiterrutschen
+      if (k.vx * k.blick < 0) k.vx = (k.vx / 3) | 0;
+    }
+    schlage(k, wer, waehleAngriff(k, sx, sy), ereignisse);
   }
 
   if (bereit && k.lage === Lage.Luft && k.schildVorgemerkt > 0 && k.luftAusweichenFrei > 0 && k.hilflos === 0) {
@@ -1259,9 +1312,11 @@ function bewege(
   } else if (k.boden >= 0) bodenSteuerung(k, wer, x, tippRunter, tasten, arena, w, ereignisse);
   else luftSteuerung(k, wer, x, tippRunter, w, ereignisse);
   if (k.sprungVorgemerkt > 0) k.sprungVorgemerkt--;
-  if (k.angriffVorgemerkt > 0) k.angriffVorgemerkt--;
+  // Ein Schlag nach hinten bleibt vorgemerkt, bis der laufende abbricht
+  const wartet = k.lage === Lage.Angriff && k.boden >= 0 && willZurueck(k);
+  if (k.angriffVorgemerkt > (wartet ? 1 : 0)) k.angriffVorgemerkt--;
   if (k.schildVorgemerkt > 0) k.schildVorgemerkt--;
-  if (k.spezialVorgemerkt > 0) k.spezialVorgemerkt--;
+  if (k.spezialVorgemerkt > (wartet ? 1 : 0)) k.spezialVorgemerkt--;
 
   if (k.lage === Lage.Getroffen && k.amEnde === 2) {
     k.x += k.vx;

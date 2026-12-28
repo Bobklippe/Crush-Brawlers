@@ -53,7 +53,9 @@ describe('Voller Balken', () => {
         const vor = kopiere(z);
         for (const e of rechneSchritt(z, [denke(z, 0, DACHGARTEN, r), denke(z, 1, DACHGARTEN, r * 9)], DACHGARTEN, W)) {
           if (e.art !== 'treffer') continue;
+          // Zwei Ziegel der Lawine können im selben Schritt treffen, dann zählt der erste schon mit
           expect(e.raus).toBe(vor.kaempfer[e.wer]!.prozent >= VOLL);
+          vor.kaempfer[e.wer]!.prozent += e.schaden;
           if (e.raus) raus++;
         }
         for (const k of z.kaempfer) if (k.amEnde === 2) expect(k.lage).toBe(Lage.Getroffen);

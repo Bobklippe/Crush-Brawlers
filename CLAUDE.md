@@ -61,6 +61,8 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - Sturmböen: Regeln in `src/regeln/spiel.ts` (`WIND` in `werte.ts`), Bild mit `node werkzeuge/wind.mjs` prüfen. Der Boden wird dabei nass (`uNass`).
 - Blitze im Sturm (`BLITZ`) und Superleiste (`SUPER`) stehen in `werte.ts`, ihre Bilder in `src/bild/gewalten.ts`. Prüfen mit `node werkzeuge/gewalten.mjs` und `super.mjs`.
 - Jede Figur hat einen Superangriff, der zu ihrem Stil passt: fünfter Eintrag in ihren Spezialangriffen, Bewegung `super` in Blender, eigener Klang. Auslösen mit Schild und Spezial.
+- Umdrehen geht mitten im Schlag (`drehe` in `spiel.ts`, Grenzen in `UMDREHEN`): Ausholen dreht mit, Ausklingen bricht ab. Vorgemerkte Schläge merken sich die Richtung vom Druck.
+- Im Kampf hat jede Figur einen schimmernden Umriss in ihrer Spielerfarbe (`src/bild/umriss.ts`, `UMRISSFARBEN`). Neue Arenen damit prüfen.
 - Adnayas Schallwellen und ihren Mondritt zeichnet `src/bild/schall.ts`. Prüfen mit `node werkzeuge/adnaya.mjs`. Ihre Stimme ist berechnet (`stimme` in `klang/effekte.py`), bis echte Aufnahmen kommen.
 - Balance einer neuen Figur gegen alle anderen auf allen drei Stufen messen, Ziel 40 bis 60 % Siege. Ab der dritten Figur lädt das Modell erst nach dem Titelbild (`ladeNach` in `welt.ts`).
 - Mienen, Blick zum Gegner, Ausholen und Nachschwingen legt `src/bild/ausdruck.ts` über jede Bewegung. Jede neue Figur braucht dafür die
