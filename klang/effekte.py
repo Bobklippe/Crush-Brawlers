@@ -218,6 +218,36 @@ fall = gleiten(0.95, 1900, 260, 1.6, "voll") * np.linspace(0.25, 1, int(0.95 * R
 klang("mondfall", hall(zusammen((norm(fall), 0, 0.45), (norm(band(rauschen(0.95), 200, 3000)) * np.linspace(0, 1, int(0.95 * R)) ** 2, 0, 0.7), *[(metall(0.5, f, GLOCKE[:3], 7), 0.12 * i, 0.22) for i, f in enumerate((1976, 1568, 1319, 988, 784, 659))]), 0.2, 0.6), 0.66)
 klang("mondsturz", hall(saettige(zusammen((a("sammlung", "^Explosion-01", 0, 1.1, 0.75), 0, 1), (a("sammlung", "^Rock-breaking-01", 0, 0.8, 0.7), 0, 0.8), (bauch(1.3, 150, 34, 3, 6), 0, 1.1), (a("wisch", "cinematic-metal-big", 0, 1.3, 0.8), 0, 0.6), *[(metall(1.1, f, GLOCKE[:4], 4), 0.03 + 0.05 * i, 0.25) for i, f in enumerate((988, 1319, 1661, 1976))]), 2.2), 0.2, 1.1), 0.96)
 
+# Leuchtturm: Glockenboje, Nebelhorn und Brandung, dazu die große Flut
+klang("bojenglocke", hall(zusammen((a("sammlung", "^Bell-01", 0, 1.6, 0.62, 200), 0, 1), (a("sammlung", "^Bell-01", 0, 1.2, 0.60, 200), 0.62, 0.5)), 0.35, 1.4), 0.4)
+klang("schiffshorn", hall(zusammen(*[(norm(obertoene(f, 1.7, 9, 0.9)[:int(1.7 * R)] * huelle(int(1.7 * R), 0.16, 0.35)), 0, g) for f, g in ((42, 1), (49, 0.7), (54, 0.35))]), 0.45, 2.0, 120, 3000), 0.4)
+klang("flutwarnung", hall(zusammen(*[(a("sammlung", "^Bell-01", 0, 0.8, 0.8, 250), 0.42 * i, 0.9) for i in range(5)], *[(norm(obertoene(f, 1.0, 10, 0.8)[:int(1.0 * R)] * huelle(int(1.0 * R), 0.06, 0.2)), 0.1 + 1.15 * j, 0.7) for j in range(2) for f in (45, 52)],
+                                      (a("sammlung", "^Loop-water-02", 0, 2.4, 0.6, zack=False) * np.linspace(1, 0.1, len(a("sammlung", "^Loop-water-02", 0, 2.4, 0.6, zack=False))), 0, 0.6)), 0.25, 1.2), 0.72)
+_n = int(3.4 * R)
+_roll = norm(band(rauschen(3.4)[:_n], 60, 2600)) * np.interp(np.linspace(0, 1, _n), [0, 0.35, 0.5, 1], [0.05, 0.7, 1, 0])
+klang("flut", hall(saettige(zusammen((_roll, 0, 1.0), (a("wisch", "cinematic-thunder-big", 0, 2.4, 0.7), 1.1, 0.8), (a("sammlung", "^Splash-0[13579]", 0, 1.6, 0.55), 1.2, 0.9), (a("sammlung", "^Splash-1[135]", 1, 1.6, 0.6), 1.45, 0.8), (bauch(1.6, 90, 34, 2.4, 5), 1.05, 0.9)), 1.6), 0.2, 1.2), 0.92)
+for i in range(3):
+    klang(f"brandung{i}", hall(zusammen((norm(band(rauschen(2.2), 180, 4200)) * np.interp(np.linspace(0, 1, len(rauschen(2.2))), [0, 0.22, 0.4, 1], [0, 1, 0.55, 0]), 0, 1), (a("sammlung", "^Splash-", 3 * i + 2, 1.2, 0.6), 0.35, 0.55)), 0.2, 0.9), 0.4)
+klang("platsch", hall(saettige(zusammen((a("sammlung", "^Splash-", 1, 1.3, 0.62), 0, 1), (a("sammlung", "^Splash-", 9, 1.1, 0.8), 0.05, 0.7), (bauch(0.4, 180, 50, 8), 0, 0.8)), 1.8), 0.15, 0.7), 0.85)
+
+
+def moewe(rufe, saat):
+    """Möwenschrei: Der Ton springt hoch, hält kurz und kippt rau nach unten."""
+    teile = []
+    for j in range(rufe):
+        d = 0.30 - 0.03 * j
+        y = stimme(d, (980 - 40 * j, 1420 - 60 * j, 1300 - 60 * j, 860), "iäa", 0.55, 0.12, saat + j)
+        teile.append((band(y, 700, 7000), 0.27 * j, 1 - 0.14 * j))
+    return hall(zusammen(*teile), 0.4, 1.3)
+
+
+klang("moewe0", moewe(3, 80), 0.3)
+klang("moewe1", moewe(5, 90), 0.3)
+n_ = int(2.6 * R)
+_f = np.interp(np.linspace(0, 1, n_), [0, 0.25, 0.55, 0.8, 1], [150, 210, 175, 330, 240]) * (1 + 0.01 * np.sin(np.linspace(0, 80, n_)))
+_ph = 2 * np.pi * np.cumsum(_f) / R
+klang("walgesang", hall(sum(np.sin(h * _ph) / h ** 1.1 for h in (1, 2, 3, 4)) * huelle(n_, 0.4, 0.8), 0.6, 2.6, 100, 2500), 0.34)
+
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):

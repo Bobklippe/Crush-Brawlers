@@ -5,7 +5,7 @@ import type { Klang } from './marken';
 import { ton, type Art } from './ton';
 
 /** Wie viele Fassungen es von einem Klang gibt. */
-const FASSUNGEN = { ruf: 4, brabbeln: 3, schwung: 4, wucht: 3, kette: 3, leicht: 5, mittel: 4, schwer: 3, schritt: 5, block: 3 } as const;
+const FASSUNGEN = { ruf: 4, brabbeln: 3, brandung: 3, moewe: 2, schwung: 4, wucht: 3, kette: 3, leicht: 5, mittel: 4, schwer: 3, schritt: 5, block: 3 } as const;
 const zuletzt: Partial<Record<keyof typeof FASSUNGEN, number>> = {};
 /** Eine zufällige Fassung, aber nie dieselbe zweimal hintereinander. */
 const einer = (name: keyof typeof FASSUNGEN): Klang => {
@@ -44,11 +44,11 @@ export class Geschehen {
         continue;
       }
       if (e.art === 'flut') {
-        // Vorläufig: Die eigenen Klänge der Flut kommen mit der fertigen Arena
-        if (e.was) ton.spiele(e.was === 1 ? 'boewarnung' : 'boe', { ort: e.richtung * -0.35, hoehe: 0.7 });
+        if (e.was) ton.spiele(e.was === 1 ? 'flutwarnung' : 'flut', { ort: e.richtung * -0.35 });
+        if (e.was === 2) ton.ducke(0.5, 1.6);
         continue;
       }
-      if (e.art === 'platsch') { ton.spiele('hart', { ort: e.x / 19000, hoehe: 0.6, laut: 1.3 }); continue; }
+      if (e.art === 'platsch') { ton.spiele('platsch', { ort: e.x / 19000, hoehe: streue() }); continue; }
       if (e.art === 'blitz') {
         ton.spiele(e.was === 1 ? 'blitzwarnung' : 'blitz', { ort: e.x / 19000, hoehe: streue() });
         if (e.was === 2) ton.ducke(0.4, 0.5);
@@ -106,6 +106,18 @@ export class Geschehen {
         case 'hinaus': spiele('hinaus', { hoehe: 1 }); ton.ducke(0.4, 0.5); if (z.phase === Phase.Kampf) ton.belohne(); break;
       }
     }
+  }
+
+  /** Zeit bis zum nächsten Geräusch der Umgebung: Brandung, Möwen, Boje, Schiff, Wal. */
+  private readonly warte = [1, 5, 8, 17, 26];
+  /** Was man am Leuchtturm immer hört, leise und an wechselnden Stellen. */
+  meer(dt: number): void {
+    const dran = [['brandung', 3.2, 3], ['moewe', 7, 9], ['bojenglocke', 9, 7], ['schiffshorn', 26, 22], ['walgesang', 30, 25]] as const;
+    dran.forEach(([n, mindestens, dazu], i) => {
+      if ((this.warte[i]! -= dt) > 0) return;
+      this.warte[i] = mindestens + Math.random() * dazu;
+      ton.spiele(n === 'brandung' || n === 'moewe' ? einer(n) : n, { ort: n === 'bojenglocke' ? 0.5 : Math.random() * 1.4 - 0.7, laut: n === 'brandung' ? 0.55 : 0.5, hoehe: streue(1, 0.08) });
+    });
   }
 
   private schlag(a: number, wer: Wahl, spiele: (n: Klang, art?: Art) => void): void {

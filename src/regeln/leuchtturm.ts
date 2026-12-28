@@ -1,7 +1,8 @@
 /**
  * Bewegte Teile der Arena „Leuchtturm“: Drehscheibe, Aufzüge und Flut. Alles folgt allein aus dem Spielzustand, nur ganze Zahlen.
  *
- * Die Scheibe dreht sich um den Turm, dessen Achse hinter der Kampfebene steht. Zwei gegenüberliegende Viertel tragen eine Plattform.
+ * Die Scheibe dreht sich um den Turm, dessen Achse hinter der Kampfebene steht. Drei Viertelkreise tragen je eine Plattform, dazwischen
+ * liegen drei gleich große Lücken von 30 Grad. So ist immer eine Plattform erreichbar, und man kann von einer zur nächsten springen.
  * Begehbar ist genau das Stück, das gerade durch die Kampfebene läuft. Es kommt rechts herein und verschwindet links.
  */
 import type { Arena, Plattform } from './arena';
@@ -16,6 +17,8 @@ export const SCHEIBE = {
   umlauf: 2160,
   /** Schmaler als so trägt sie noch nicht oder nicht mehr. */
   schmalste: 1500,
+  /** So viele Plattformen, gleichmäßig verteilt. */
+  zahl: 3,
   /** So weit hält das Felstor die Kämpfer vom Rand weg. */
   tor: 650,
 } as const;
@@ -27,7 +30,7 @@ export const FLUT = {
   ruhe: -5200,
   hoch: 4300,
   ertrinkt: 700,
-  /** Beginnt bei dieser Stellung der Scheibe (je halbe Umdrehung), damit immer eine Plattform bereitsteht. */
+  /** Beginnt bei dieser Stellung der Scheibe (je Plattform), damit immer eine Plattform bereitsteht. */
   beginn: 100,
   warnung: 240,
   dauer: 960,
@@ -37,7 +40,7 @@ export const FLUT = {
   weit: 19000,
 } as const;
 
-const HALB = SCHEIBE.umlauf / 2, VIERTEL = SCHEIBE.umlauf / 4, SICHT = 58 * 6, FERN = 1_000_000;
+const ABSTAND = SCHEIBE.umlauf / SCHEIBE.zahl, VIERTEL = SCHEIBE.umlauf / 4, SICHT = 58 * 6, FERN = 1_000_000;
 /** 5000 mal Tangens für jedes Grad. Als Tabelle, weil Winkelfunktionen nicht auf jedem Gerät gleich runden. */
 const QUER = [0, 87, 175, 262, 350, 437, 526, 614, 703, 792, 882, 972, 1063, 1154, 1247, 1340, 1434, 1529, 1625, 1722, 1820, 1919, 2020, 2122, 2226, 2332, 2439, 2548, 2659, 2772, 2887, 3004, 3124, 3247, 3373, 3501, 3633, 3768, 3906, 4049, 4195, 4346, 4502, 4663, 4828, 5000, 5178, 5362, 5553, 5752, 5959, 6174, 6400, 6635, 6882, 7141, 7413, 7699, 8002, 8321];
 
@@ -50,7 +53,7 @@ function quer(w: number): number {
 }
 
 function viertel(dreh: number, n: number): Plattform {
-  const t = (dreh + n * HALB) % SCHEIBE.umlauf, vorn = SICHT - t, a = quer(vorn), b = quer(vorn + VIERTEL);
+  const t = (dreh + n * ABSTAND) % SCHEIBE.umlauf, vorn = SICHT - t, a = quer(vorn), b = quer(vorn + VIERTEL);
   /** Die Kanten laufen außen schneller durch die Kampfebene als in der Mitte. */
   const ecken = [a - quer(vorn + 1), b - quer(vorn + VIERTEL + 1)] as const;
   const links = Math.max(a, -SCHEIBE.halb), rechts = Math.min(b, SCHEIBE.halb);
@@ -73,10 +76,11 @@ function aufzug(schritt: number, seite: number): Plattform {
   return { links: seite * AUFZUG.x - AUFZUG.halb, rechts: seite * AUFZUG.x + AUFZUG.halb, oben: y, durchlaessig: true, fahrt: { x: 0, y: y - hoehe(t - 1 + 480) } };
 }
 
+const DREI = [0, 1, 2] as const;
 /** Die Arena, wie sie in diesem Schritt steht. Feste Arenen bleiben, wie sie sind. */
 export function stelle(arena: Arena, z: Zustand): Arena {
   if (!arena.dreht) return arena;
-  return { ...arena, plattformen: [...arena.plattformen.slice(0, 3), aufzug(z.schritt, -1), aufzug(z.schritt, 1), viertel(z.dreh, 0), viertel(z.dreh, 1)] };
+  return { ...arena, plattformen: [...arena.plattformen.slice(0, 3), aufzug(z.schritt, -1), aufzug(z.schritt, 1), ...DREI.map((n) => viertel(z.dreh, n))] };
 }
 
 /** Das breiteste begehbare Stück der Scheibe. */
@@ -104,7 +108,7 @@ export function wasserstand(z: Zustand, x: number): number {
 export function gezeiten(z: Zustand, kampf: boolean): number {
   z.dreh = (z.dreh + 1) % SCHEIBE.umlauf;
   if (z.flutLage === 0) {
-    if (!z.windAn || !kampf || z.dreh % HALB !== (FLUT.beginn - FLUT.warnung + HALB) % HALB || --z.flutRest > 0) return -1;
+    if (!z.windAn || !kampf || z.dreh % ABSTAND !== (FLUT.beginn - FLUT.warnung + ABSTAND) % ABSTAND || --z.flutRest > 0) return -1;
     z.flutLage = 1;
     z.flutRest = FLUT.warnung;
     z.flutRichtung = (z.zufall >>> 7) & 1 ? 1 : -1;
@@ -112,7 +116,7 @@ export function gezeiten(z: Zustand, kampf: boolean): number {
   }
   if (--z.flutRest > 0) return -1;
   z.flutLage = z.flutLage === 1 ? 2 : 0;
-  // In Ruhe zählt `flutRest` halbe Umdrehungen
-  z.flutRest = z.flutLage === 2 ? FLUT.dauer : 1 + ((z.zufall >>> 9) & 1);
+  // In Ruhe zählt `flutRest`, wie viele Plattformen noch vorbeiziehen
+  z.flutRest = z.flutLage === 2 ? FLUT.dauer : 2 + ((z.zufall >>> 9) & 1);
   return z.flutLage;
 }

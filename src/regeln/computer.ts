@@ -183,6 +183,11 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
   if (unter?.scheibe) {
     // Mit der Fahrtrichtung mitdenken: Rechts holt einen die Kante ein, links schiebt einen das Tor hinunter
     if (k.x > unter.rechts - 800) return { x: -100, y: 0, tasten: 0 };
+    // Dreht sie sich links hinaus, rechtzeitig über die Lücke auf die nächste springen
+    if (unter.rechts < 1200 && unter.links <= -SCHEIBE.halb + 300) {
+      const folgt = arena.plattformen.find((p) => p.scheibe && !p.weg && p !== unter && p.links > unter.rechts);
+      if (folgt) return lauf(Math.min(folgt.links + 900, folgt.rechts), unter);
+    }
     if (k.x < unter.links + 700 && unter.rechts > -3500) return { x: 100, y: 0, tasten: 0 };
     return null;
   }

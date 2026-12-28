@@ -1,6 +1,6 @@
-// Prüft im echten Browser, ob Ton startet, Musik wechselt und im Kampf Klänge kommen. Aufruf: node werkzeuge/klang.mjs [adresse]
+// Prüft im echten Browser, ob Ton startet, Musik wechselt und im Kampf Klänge kommen. Aufruf: node werkzeuge/klang.mjs [adresse] [arena]
 import { starteBrowser } from './browser.mjs';
-const [adresse = 'http://localhost:5173/'] = process.argv.slice(2);
+const [adresse = 'http://localhost:5173/', arena = 'dachgarten'] = process.argv.slice(2), stueck = arena === 'dachgarten' ? 'kampf' : 'turm';
 const br = await starteBrowser(true); let fehler = 0;
 const pruefe = (n, ok, m = '') => { console.log(ok ? 'ok    ' : 'FEHLER', n, ok ? '' : JSON.stringify(m)); if (!ok) fehler++; };
 const s = await (await br.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
@@ -12,12 +12,13 @@ await s.addInitScript(() => {
   const st = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const k = this.loop ? 'schleife' : a[1].toFixed(2); window.__n[k] = (window.__n[k] ?? 0) + 1; return st.apply(this, a); };
 });
 const ton = () => s.evaluate(() => window.ton()), warte = (f, t = 15000) => s.waitForFunction(f, null, { timeout: t }).then(() => true, () => false);
+await s.addInitScript(([a, m]) => { window.__stueck = m; localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ fassung: 2, arena: a })); }, [arena, stueck]);
 await s.goto(`${adresse}?beobachten`); await s.waitForSelector('.titel.bereit', { timeout: 60000 });
 pruefe('Alle Dateien geladen', await warte(() => window.ton().stuecke.length === 7, 30000), await ton());
 console.log('       Versatz durch MP3:', (await ton()).versatz, 's');
 await s.mouse.click(900, 200); pruefe('Nach dem ersten Klick läuft die Titelmusik', await warte(() => window.ton().musik === 'titel' && window.__pegel > 0.01), await ton());
 await s.evaluate(() => { window.__n = {}; window.gruppe(2); });
-pruefe('Kampfmusik mit allen fünf Spuren', await warte(() => window.ton().musik === 'kampf' && window.__n.schleife === 5), await ton());
+pruefe('Kampfmusik mit allen fünf Spuren', await warte(() => window.ton().musik === window.__stueck && window.__n.schleife === 5), await ton());
 await s.waitForTimeout(3500);
 for (let i = 0; i < 26; i++) { await s.keyboard.press(['KeyJ', 'KeyK', 'Space', 'KeyJ'][i % 4]); await s.waitForTimeout(260); if (i % 6 === 0) { await s.keyboard.down('KeyD'); await s.waitForTimeout(350); await s.keyboard.up('KeyD'); } }
 const n = await s.evaluate(() => Object.keys(window.__n).length); pruefe('Viele verschiedene Klänge im Kampf', n > 12, n); console.log('       Verschiedene Klänge:', n, 'lauteste Spitze:', (await s.evaluate(() => window.__max)).toFixed(2));
@@ -25,10 +26,10 @@ pruefe('Nichts übersteuert', await s.evaluate(() => window.__max) < 1.0, await 
 pruefe('Keine Stimme bleibt hängen', await s.evaluate(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await new Promise((r) => setTimeout(r, 3500)); return window.ton().stimmen; }) < 8, await ton());
 // Die Musik wächst mit dem Balken, und beim Rauswurf kommt die Belohnungsmelodie
 await s.evaluate(() => window.gruppe(2)); await s.waitForFunction(() => window.runde().phase === 1, null, { timeout: 15000 });
-const stand = async (p) => { for (let i = 0; i < 12; i++) { await s.evaluate((q) => { for (const j of [0, 1]) window.stelle(j, { prozent: q, x: j ? 6000 : -6000, vx: 0 }); }, p); await s.waitForTimeout(250); } return (await ton()).schichten; };
+const stand = async (p) => { for (let i = 0; i < 12; i++) { await s.evaluate((q) => { for (const j of [0, 1]) window.stelle(j, { prozent: q, x: (j ? 1 : -1) * (window.__stueck === 'turm' ? 2000 : 6000), vx: 0 }); }, p); await s.waitForTimeout(250); } return (await ton()).schichten; };
 const stufen = []; for (const p of [0, 30, 60, 115]) stufen.push(await stand(p));
 console.log('       Schichten bei 0, 30, 60, 115 %:', JSON.stringify(stufen));
 const zahl = stufen.map((x) => x.reduce((a, b) => a + b, 0)); pruefe('Je röter der Balken, desto mehr Instrumente', zahl.every((z, i) => !i || z > zahl[i - 1] + 0.3), zahl);
-await s.evaluate(() => window.stelle(1, { x: 90000, prozent: 100 })); pruefe('Belohnungsmelodie beim Rauswurf', await warte(() => window.ton().jubel, 3000), await ton());
-await s.waitForTimeout(1200); console.log('       Pegel dabei:', (await s.evaluate(() => window.__pegel)).toFixed(2)); pruefe('Danach geht die Musik weiter', await warte(() => !window.ton().jubel && window.ton().musik === 'kampf', 6000), await ton());
+console.log('       Leben davor:', await s.evaluate(() => [0, 1].map((i) => window.figur(i).leben).join(' '))); await s.evaluate(() => window.stelle(1, { x: 90000, prozent: 100 })); pruefe('Belohnungsmelodie beim Rauswurf', await warte(() => window.ton().jubel, 3000), await ton());
+await s.waitForTimeout(1200); console.log('       Pegel dabei:', (await s.evaluate(() => window.__pegel)).toFixed(2)); pruefe('Danach geht die Musik weiter', await warte(() => !window.ton().jubel && window.ton().musik === window.__stueck, 6000), await ton());
 await br.close(); process.exit(fehler ? 1 : 0);

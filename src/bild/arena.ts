@@ -114,27 +114,12 @@ export function baueArena(wurzel: Object3D, guete: number): ArenaBild {
     m.layers.set(EBENE_WEICH);
   });
 
-  // Vögel: sitzen, erschrecken bei harten Landungen und kehren später zurück
   const vogel = hole('vogel');
-  const plaetze = [
+  const schar = vogel ? vogelschar(vogel.geometry, [
     [-6.2, 4.42, -1.42], [-5.7, 4.42, -1.42], [-3.6, 4.42, -1.42], [3.4, 4.42, -1.42], [3.9, 4.42, -1.42], [6.0, 4.42, -1.42],
     [-4.9, 3.0, -3.7], [-4.5, 3.0, -3.7], [-3.3, 3.0, -3.7], [1.0, 1.02, -4.85], [1.5, 1.02, -4.85], [-0.6, 1.02, -4.85],
-  ].map(([x, y, z]) => new Vector3(x, y, z));
-  const fern = 9;
-  const V = plaetze.map((p) => ({ heim: p, p: p.clone(), v: new Vector3(), los: -1, blick: Math.random() < 0.5 ? 1 : -1 }));
-  let voegel: InstancedMesh | null = null;
-  let daten: InstancedBufferAttribute | null = null;
-  if (vogel) {
-    const g = vogel.geometry.clone();
-    daten = new InstancedBufferAttribute(new Float32Array((V.length + fern) * 4), 4);
-    daten.setUsage(DynamicDrawUsage);
-    g.setAttribute('aDaten', daten);
-    voegel = new InstancedMesh(g, gemaelde('vogel', guete), V.length + fern);
-    voegel.frustumCulled = false;
-    voegel.layers.set(EBENE_WEICH);
-    gruppe.add(voegel);
-  }
-  const m = new Matrix4(), q = new Quaternion(), auf = new Vector3(0, 1, 0), vor = new Vector3(), eins = new Vector3(1, 1, 1);
+  ], guete) : null;
+  if (schar) gruppe.add(schar.netz);
 
   let hahnDreh = 0, hahnLage = 0;
   return {
@@ -150,7 +135,28 @@ export function baueArena(wurzel: Object3D, guete: number): ArenaBild {
       const h = Math.min(dt, 1 / 30);
       hahnDreh += (fehlt * (lage ? 60 : 9) - hahnDreh * (lage ? 3.4 : 4)) * h;
       hahn.rotation.y += hahnDreh * h;
-      if (!voegel || !daten) return;
+      schar?.schritt(dt, zeit);
+    },
+    aufscheuchen(x, y) { schar?.aufscheuchen(x, y); },
+  };
+}
+
+export interface Schar { netz: InstancedMesh; schritt(dt: number, zeit: number): void; aufscheuchen(x: number, y: number): void }
+
+/** Vögel: sitzen auf ihren Plätzen, erschrecken bei harten Treffern und kehren später zurück. Neun weitere kreisen in der Ferne. */
+export function vogelschar(geometrie: BufferGeometry, orte: readonly (readonly [number, number, number])[], guete: number, gross = 1): Schar {
+  const plaetze = orte.map(([x, y, z]) => new Vector3(x, y, z)), fern = 9;
+  const V = plaetze.map((p) => ({ heim: p, p: p.clone(), v: new Vector3(), los: -1, blick: Math.random() < 0.5 ? 1 : -1 }));
+  const g = geometrie.clone(), daten = new InstancedBufferAttribute(new Float32Array((V.length + fern) * 4), 4);
+  daten.setUsage(DynamicDrawUsage);
+  g.setAttribute('aDaten', daten);
+  const voegel = new InstancedMesh(g, gemaelde('vogel', guete), V.length + fern);
+  voegel.frustumCulled = false;
+  voegel.layers.set(EBENE_WEICH);
+  const m = new Matrix4(), q = new Quaternion(), auf = new Vector3(0, 1, 0), vor = new Vector3(), eins = new Vector3(gross, gross, gross), weit = new Vector3(2.1, 2.1, 2.1).multiplyScalar(gross);
+  return {
+    netz: voegel,
+    schritt(dt, zeit) {
       V.forEach((b, i) => {
         let amp = 0;
         if (b.los >= 0) {
@@ -163,9 +169,9 @@ export function baueArena(wurzel: Object3D, guete: number): ArenaBild {
             if (t < 0.5) b.v.y += dt * 11;
           } else {
             const ziel = vor.copy(b.heim).sub(b.p);
-            const weit = ziel.length();
-            b.v.lerp(ziel.multiplyScalar(Math.min(6, 1.2 + weit) / Math.max(weit, 0.01)), Math.min(1, dt * 2.2));
-            if (weit < 0.12) {
+            const rest = ziel.length();
+            b.v.lerp(ziel.multiplyScalar(Math.min(6, 1.2 + rest) / Math.max(rest, 0.01)), Math.min(1, dt * 2.2));
+            if (rest < 0.12) {
               b.los = -1;
               b.p.copy(b.heim);
               b.v.set(0, 0, 0);
@@ -179,14 +185,14 @@ export function baueArena(wurzel: Object3D, guete: number): ArenaBild {
         q.setFromAxisAngle(auf, w);
         const hupf = b.los < 0 ? Math.max(0, Math.sin(zeit * 1.1 + i * 2.7) - 0.96) * 1.6 : 0;
         m.compose(vor.copy(b.p).setY(b.p.y + 0.07 + hupf), q, eins);
-        voegel!.setMatrixAt(i, m);
-        daten!.setXYZW(i, 22 + (i % 5), i * 1.7, amp, 0);
+        voegel.setMatrixAt(i, m);
+        daten.setXYZW(i, 22 + (i % 5), i * 1.7, amp, 0);
       });
       for (let i = 0; i < fern; i++) {
         const t = zeit * 0.10 + i * 0.12 + (i % 2) * 0.05;
         const x = Math.sin(t) * 30 + 8 + (i % 3) * 1.8, z = -48 + Math.cos(t) * 14 + (i % 4) * 2;
         q.setFromAxisAngle(auf, Math.atan2(Math.sin(t) * 14, Math.cos(t) * 30));
-        m.compose(vor.set(x, 13 + Math.sin(t * 2.3 + i) * 1.6 + (i % 4) * 0.7, z), q, new Vector3(2.1, 2.1, 2.1));
+        m.compose(vor.set(x, 13 + Math.sin(t * 2.3 + i) * 1.6 + (i % 4) * 0.7, z), q, weit);
         voegel.setMatrixAt(V.length + i, m);
         daten.setXYZW(V.length + i, 8 + (i % 3), i * 2.1, 0.6, 0);
       }

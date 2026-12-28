@@ -144,8 +144,9 @@ function geschieht(liste: readonly Ereignis[], z: Zustand): void {
 /** Musik passend zum Ort: ruhig auf dem Titel und beim Üben, treibend im Kampf, Stille für den Siegerruf. */
 function toene(dt: number, steht: boolean): void {
   const kampf = laeuft && modus !== 'ueben';
-  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : 'kampf');
+  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : arena.dreht ? 'turm' : 'kampf');
   ton.daempfe(kampf && (steht || zeitlupe > 0));
+  if (laeuft && !steht && arena.dreht) geschehen.meer(dt);
   if (laeuft && !steht) geschehen.begleite(jetzt, (i) => werte[i]!.rauswurfAb, wieFigur, kampf, dt * SPIELTEMPO / 100);
 }
 
@@ -531,7 +532,7 @@ async function los(): Promise<void> {
       laeuft = true;
       oberflaeche.spielt('online', f, 0, { namen: f.map((_, i) => `Spieler ${i + 1}`), clans: f.map((_, i) => (i % 3 ? { kuerzel: ['ABC', '=★→', 'Zx9'][i % 3]!, farbe: i, schrift: i % 6 } : null)), farben: f.map((_, i) => i), leben: 5, kleider: [] });
       w.starte(n, f, undefined, arena.name);
-    }, wetter: (richtung = 1) => { Object.assign(jetzt, { windLage: 1, windRest: 1, windRichtung: richtung }); }, ton: () => ton.info(), figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
+    }, wetter: (richtung = 1) => { Object.assign(jetzt, { windLage: 1, windRest: 1, windRichtung: richtung }); }, ton: () => ton.info(), held: () => w.heldDreh, figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {

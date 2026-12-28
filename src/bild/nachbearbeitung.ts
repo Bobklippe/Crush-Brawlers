@@ -44,7 +44,7 @@ export class Nachbearbeitung {
   readonly einschlagFarbe = new Color(1, 1, 1);
 
   constructor(private readonly r: WebGLRenderer) {
-    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel,boe,nacht; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
+    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel,boe,nacht,uOrt; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
       vec3 film(vec3 x){ x*=.80; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       void main(){
         vec2 zug=vec2(0.); float kante=0.;
@@ -53,7 +53,7 @@ export class Nachbearbeitung {
         // Am Rand der Welle zerfällt das Licht in Farben, wie in dickem Glas
         if(dot(zug,zug)>1e-7){ c.r=texture2D(t,u+zug*1.45).r; c.b=texture2D(t,u+zug*.55).b; c+=c*kante*14.; }
         c+=texture2D(g,u).rgb*.55;
-        if(mitStrahl>.5) c+=texture2D(s,u).rgb*vec3(1.,.72,.45)*.55;
+        if(mitStrahl>.5) c+=texture2D(s,u).rgb*mix(vec3(1.,.72,.45)*.55,vec3(.62,.85,1.15)*.16,uOrt);
         // Randabdunklung ins Violette
         vec2 q=(u-.5)*vec2(1.,.92); float v=smoothstep(.28,.80,length(q));
         c=mix(c,c*vec3(.34,.27,.56),v*.9);
@@ -76,7 +76,7 @@ export class Nachbearbeitung {
         c+=(fract(sin(dot(gl_FragCoord.xy+fract(zeit)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;
         gl_FragColor=vec4(c,1.);
       }`,
-      { t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, nacht: { value: 0 }, boe: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, wellen: { value: this.wellen }, einschlag: { value: this.einschlag }, einschlagFarbe: { value: this.einschlagFarbe } });
+      { uOrt: gemeinsam.uOrt, t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, nacht: { value: 0 }, boe: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, wellen: { value: this.wellen }, einschlag: { value: this.einschlag }, einschlagFarbe: { value: this.einschlagFarbe } });
     this.buehne.add(this.flaeche);
     this.flaeche.frustumCulled = false;
   }

@@ -6,9 +6,9 @@ const pruefe = (n, ok, m = '') => { console.log(ok ? 'ok    ' : 'FEHLER', n, ok 
 const br = await starteBrowser(true);
 for (const [n, o, f] of [['pc', { viewport: { width: 1280, height: 720 } }, 'tilda'], ['handy', { viewport: { width: 740, height: 340 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, 'adnaya'], ['tablet', { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true }, 'onno']]) {
   const s = await (await br.newContext(o)).newPage(); s.on('pageerror', (e) => pruefe('Kein Absturz', false, e.message)); s.on('console', (m) => { if (m.type() === 'error') pruefe('Keine Meldung', false, m.text().slice(0, 200)); });
-  await s.goto(`${adresse}?beobachten&pruefen`); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.waitForTimeout(2500);
+  await s.goto(`${adresse}?beobachten`); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.waitForTimeout(2500);
   await s.screenshot({ path: `pruefbilder/held_${n}_1.png` });
-  await s.click('.sammlungsknopf'); await s.click(`.sammlung .karte.${f}`); await s.waitForTimeout(600); const steht = () => s.evaluate(() => window.pruefung?.welt.figuren[0].fest); const vorher = await steht(); await s.click('.sammlung .design:nth-of-type(4)'); await s.waitForTimeout(900); await s.screenshot({ path: `pruefbilder/held_${n}_2.png` });
+  await s.click('.sammlungsknopf'); await s.click(`.sammlung .karte.${f}`); await s.waitForTimeout(600); const steht = () => s.evaluate(() => window.held()); const vorher = await steht(); await s.click('.sammlung .design:nth-of-type(4)'); await s.waitForTimeout(900); await s.screenshot({ path: `pruefbilder/held_${n}_2.png` });
   pruefe(`${n}: Umziehen dreht die Figur nicht`, typeof vorher === 'number' && Math.abs((await steht()) - vorher) < 0.001, `${vorher} ${await steht()}`);
   const b = await s.locator('.held').boundingBox(); await s.mouse.move(b.x + 80, b.y + 150); await s.mouse.down(); await s.mouse.move(b.x + 260, b.y + 150, { steps: 8 }); await s.waitForTimeout(150); await s.mouse.up();
   pruefe(`${n}: Alles in der Sammlung ist zu sehen`, await s.evaluate(() => [...document.querySelectorAll('.sammlung button')].every((k) => { const r = k.getBoundingClientRect(); return r.width > 24 && r.top >= 0 && r.bottom <= innerHeight; })));

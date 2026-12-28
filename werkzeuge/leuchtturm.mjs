@@ -4,11 +4,11 @@ const [adresse = 'http://localhost:5173/', stufe = 'hoch', b = '1280', h = '720'
 const br = await starteBrowser(true), s = await (await br.newContext({ viewport: { width: +b, height: +h } })).newPage();
 s.on('pageerror', (e) => console.log('FEHLER', e.message)); s.on('console', (m) => { if (m.type() === 'error') console.log('FEHLER', m.text().slice(0, 900)); });
 await s.addInitScript((q) => localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ figuren: ['tilda', 'onno'], fassung: 2, qualitaet: q, sprache: 'de', arena: 'leuchtturm' })), stufe);
-await s.goto(`${adresse}?pruefen`); await s.waitForSelector('.titel.bereit', { timeout: 60000 });
+await s.goto(`${adresse}?pruefen`); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.waitForLoadState('networkidle'); await s.waitForTimeout(1500);
 const bild = (n) => s.screenshot({ path: `pruefbilder/turm_${n}.png` });
 await s.evaluate(() => { const p = window.pruefung; p.starte('zwei'); p.lauf(230, {}, false); });
 // Spult bis zu dieser Stellung der Scheibe vor
-const bis = (u) => s.evaluate((u) => { const p = window.pruefung; for (let i = 0; i < 1200 && p.zustand().dreh % 1080 !== u; i++) p.lauf(1, {}, false); }, u);
+const bis = (u) => s.evaluate((u) => { const p = window.pruefung; for (let i = 0; i < 1200 && p.zustand().dreh % 720 !== u % 720; i++) p.lauf(1, {}, false); }, u);
 const setze = (orte) => s.evaluate((o) => { const p = window.pruefung; o.forEach(([x, y], i) => Object.assign(p.zustand().kaempfer[i], { x, y, vx: 0, vy: 0, boden: -1, kante: -1, lage: 5, leben: 3 })); p.lauf(45, {}, true); }, orte);
 await s.evaluate(() => { window.pruefung.zustand().flutRest = 9; });
 await bis(80); await setze([[-2000, 50], [1500, 50]]); await bild('1scheibe_kommt');

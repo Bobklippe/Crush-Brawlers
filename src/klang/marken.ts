@@ -89,6 +89,17 @@ export const MARKEN = {
   mondruf: [107.6654, 1.8500],
   mondfall: [109.5754, 1.7000],
   mondsturz: [111.3354, 2.4000],
-  sieg: [113.7954, 4.6000],
+  bojenglocke: [113.7954, 3.2200],
+  schiffshorn: [117.0754, 3.7000],
+  flutwarnung: [120.8354, 3.6800],
+  flut: [124.5754, 4.7000],
+  brandung0: [129.3354, 3.1000],
+  brandung1: [132.4954, 3.1000],
+  brandung2: [135.6554, 3.1000],
+  platsch: [138.8154, 1.8846],
+  moewe0: [140.7600, 2.0800],
+  moewe1: [142.9000, 2.5600],
+  walgesang: [145.5200, 5.2000],
+  sieg: [150.7800, 4.6000],
 } as const;
 export type Klang = keyof typeof MARKEN;

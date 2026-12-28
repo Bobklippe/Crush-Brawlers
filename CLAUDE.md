@@ -72,7 +72,8 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 - Neue Arena: erst eine grobe, spielbare Fassung zeigen und absegnen lassen, dann ausarbeiten. Fertig sieht sie mindestens so gut aus wie der Dachgarten
   (Hintergrund, Himmel, Wetter, Tiere) und hat eigene Musik.
 - Bewegte Flächen, Drehscheibe und Flut rechnet `src/regeln/leuchtturm.ts` (`stelle` liefert die Arena für diesen Schritt), das Bild macht
-  `src/bild/leuchtturm.ts`. Auswahl in Kampfwahl und Lobby, `server/raum.js` muss den Namen kennen. Prüfen mit `node werkzeuge/leuchtturm.mjs`.
+  `src/bild/leuchtturm.ts` (Nacht, drei Scheibenteile), die Modelle `blender/leuchtturm.py`, den Himmel `src/bild/nachthimmel.ts`, das Licht je Arena `stimmeEin` in `licht.ts`,
+  die Musik `klang/musik_leuchtturm.py`. Im Speicher liegt immer nur die Kampfmusik einer Arena. Auswahl in Kampfwahl und Lobby, `server/raum.js` muss den Namen kennen. Prüfen mit `node werkzeuge/leuchtturm.mjs`.
 
 ## Anleitung im Spiel
 

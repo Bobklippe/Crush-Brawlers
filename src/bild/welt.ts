@@ -12,7 +12,7 @@ import { baueArena, type ArenaBild } from './arena';
 import { rauch, sturm, Teilchensystem, treibgut } from './effekte';
 import { Himmel, ladeWolken } from './himmel';
 import { druck } from './druck';
-import { EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten } from './licht';
+import { EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten, stimmeEin } from './licht';
 import { Nachbearbeitung } from './nachbearbeitung';
 import { pinselstruktur } from './pinsel';
 import { machLeichter } from './leichter';
@@ -46,6 +46,8 @@ export class Welt {
   private arena!: ArenaBild;
   /** Entsteht erst, wenn jemand die Arena wählt. */
   private turm: LeuchtturmBild | null = null;
+  /** Modelle des Leuchtturms, sobald sie geladen sind. */
+  private turmteile: Map<string, BufferGeometry> | null = null;
   private dach: Object3D[] = [];
   private ort: ArenaName = 'dachgarten';
   private figuren: FigurBild[] = [];
@@ -80,7 +82,7 @@ export class Welt {
   /** Nahaufnahme beim entscheidenden Treffer: Restzeit und Ort. */
   private nahZeit = 0;
   /** Drehung der Figur auf dem Titelbild und ihr Schwung nach dem Loslassen. */
-  private heldDreh = HELD_VORN;
+  heldDreh = HELD_VORN;
   private heldSchwung = 0;
   /** Wie fest die Kamera die eigene Figur schon hält, 0 bis 1. */
   private halt = 0;
@@ -149,6 +151,7 @@ export class Welt {
     this.dach = [s.gruppe, qualm, this.arena.gruppe, blaetter];
     this.vorlagen = { tilda, onno };
     this.nachgeladen = this.ladeNach(lader, 'adnaya', g.dreiecke);
+    void this.nachgeladen.then(() => this.ladeTurm(lader, g.dreiecke));
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
     this.spezial = new Spezialbild(sachen, g.schatten, this.teilchen);
@@ -212,7 +215,13 @@ export class Welt {
   private zeigeArena(ort: ArenaName): void {
     if (ort === this.ort) return;
     this.ort = ort;
-    if (ort === 'leuchtturm' && !this.turm) { this.turm = new LeuchtturmBild(GUETE[this.stufe].schatten); this.szene.add(this.turm.gruppe); }
+    stimmeEin(ort);
+    this.himmel.zeige(ort === 'leuchtturm');
+    if (ort === 'leuchtturm' && !this.turm) {
+      this.turm = new LeuchtturmBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
+      this.szene.add(this.turm.gruppe);
+      if (this.turmteile) this.turm.moebliere(this.turmteile);
+    }
     if (this.turm) this.turm.gruppe.visible = ort === 'leuchtturm';
     for (const o of this.dach) o.visible = ort === 'dachgarten';
     this.schattenAlt = true;
@@ -244,6 +253,27 @@ export class Welt {
         return;
       } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
     }
+  }
+
+  /** Der Leuchtturm lädt ganz zuletzt. Wer schneller ist, kämpft so lange auf einfachen Klippen. */
+  private async ladeTurm(lader: GLTFLoader, dreiecke: number): Promise<void> {
+    for (let versuch = 0; versuch < 4; versuch++) {
+      try {
+        const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/leuchtturm.glb`);
+        await machLeichter([{ wurzel: g.scene, fehler: 0.0006 }], dreiecke);
+        const teile = new Map<string, BufferGeometry>();
+        g.scene.traverse((o) => { if (o instanceof Mesh) teile.set(o.name, o.geometry as BufferGeometry); });
+        this.turmteile = teile;
+        this.turm?.moebliere(teile);
+        this.schattenAlt = true;
+        return;
+      } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
+    }
+  }
+
+  private scheuche(x: number, y: number): void {
+    if (this.ort === 'leuchtturm') this.turm!.aufscheuchen(x, y);
+    else this.arena.aufscheuchen(x, y);
   }
 
   /** Neue Figur oder neues Design für das Titelbild. */
@@ -316,7 +346,7 @@ export class Welt {
     for (const e of liste) {
       if (e.art === 'wind') {
         // Vögel spüren es zuerst
-        if (e.was === 1) for (const x of [-6, 0, 6]) this.arena.aufscheuchen(x, 3);
+        if (e.was === 1) for (const x of [-6, 0, 6]) this.scheuche(x, 3);
         if (e.was === 2 && !einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.1);
         continue;
       }
@@ -327,7 +357,7 @@ export class Welt {
         this.himmel.einschlag();
         this.leuchte(x, 1.2, BLITZLICHT, 1.8, 0.45);
         this.druckwelle(x, 0.3, 0.04);
-        this.arena.aufscheuchen(x, 0);
+        this.scheuche(x, 0);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.3);
         continue;
       }
@@ -375,7 +405,7 @@ export class Welt {
         if (!gross) continue;
         if (kraft > 0.36) this.druckwelle(x, y, 0.012 + kraft * 0.03);
         else druck.stoss(x, y, 7 + kraft * 26, 1.9);
-        if (kraft > 0.5) this.arena.aufscheuchen(x, y);
+        if (kraft > 0.5) this.scheuche(x, y);
       }
       if (e.art === 'block') {
         const x = e.x / 1000, y = e.y / 1000, r = einstellungen.ruhig;
@@ -397,7 +427,7 @@ export class Welt {
       }
       if (e.art === 'landung' && e.hart) {
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.13);
-        this.arena.aufscheuchen(k.x / 1000, k.y / 1000);
+        this.scheuche(k.x / 1000, k.y / 1000);
       }
       if (e.art === 'hinaus') {
         z.kaempfer.forEach((o, i) => { if (i !== e.wer && o.leben > 0 && !verbuendet(z, i, e.wer)) this.figuren[i]?.freue(); });
@@ -433,10 +463,14 @@ export class Welt {
     gemeinsam.uWeg.value += t * (1.78 * (1 - Math.abs(s)) + s * 15);
     this.sturm.visible = Math.abs(s) > 0.16;
     this.himmel.schritt(t, einstellungen.ruhig);
-    this.arena.schritt(t, this.zeit, neu.windLage, neu.windRichtung);
+    if (this.ort === 'dachgarten') this.arena.schritt(t, this.zeit, neu.windLage, neu.windRichtung);
     druck.schritt(t);
     flaechen.jetzt = stelle(ARENEN[this.ort], neu).plattformen;
-    if (this.ort === 'leuchtturm') this.turm!.schritt(t, neu, a, einstellungen.ruhig);
+    if (this.ort === 'leuchtturm') {
+      this.turm!.schritt(t, neu, a, einstellungen.ruhig, this.kamera);
+      n.value = this.turm!.nass;
+      this.himmel.unruhig = neu.flutLage > 0;
+    }
     this.heldDreh += this.heldSchwung * echt;
     this.heldSchwung *= Math.exp(-echt * 2.6);
     this.figuren.forEach((f, i) => {

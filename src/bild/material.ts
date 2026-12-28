@@ -61,7 +61,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp sampler2DShadow;
 varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
-uniform float uZeit, uBlitz, uBoe, uNass; uniform vec3 uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
+uniform float uZeit, uBlitz, uBoe, uNass, uOrt; uniform vec3 uStrahl, uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
 uniform sampler2D uPinsel;
 uniform float uTreffer;
 #ifndef ART_STADT
@@ -87,6 +87,13 @@ float schattenprobe(sampler2DShadow s, mat4 m, vec3 p, float px, float bias) {
   #endif
 }
 #endif
+// Wie hell das Leuchtfeuer hier gerade ist. Drei Strahlen: Kosinus des dreifachen Winkels
+float leuchtfeuer(vec3 p) {
+  vec2 d = p.xz - vec2(0.0, -5.0); float weg = length(d); float k = dot(d / (weg + 0.01), uStrahl.xy);
+  k = max(0.0, 4.0 * k * k * k - 3.0 * k); k *= k; k *= k; k *= k;
+  float h = (p.y - 7.4) * 0.13;
+  return k * uStrahl.z * exp(-h * h) * smoothstep(1.5, 4.0, weg);
+}
 float h1(vec3 p) { return fract(sin(dot(p, vec3(12.989, 78.233, 37.719))) * 43758.5453); }
 void main() {
   vec3 N = normalize(vN);
@@ -158,9 +165,19 @@ void main() {
 
   #ifndef ART_STADT
     // Warmer Schein aus dem Gewächshaus und von den Lichterketten
-    vec3 gh = vWelt - vec3(-4.2, 1.0, -2.3);
-    c += basis * vec3(1.9, 0.78, 0.20) * exp(-dot(gh, gh) * 0.22) * (0.4 + 0.6 * ao);
-    c += basis * vec3(0.55, 0.24, 0.07) * smoothstep(2.5, 6.0, vWelt.y) * smoothstep(4.0, 0.0, abs(vWelt.z + 1.4)) * ao;
+    float ls = 0.0;
+    if (uOrt < 0.5) {
+      vec3 gh = vWelt - vec3(-4.2, 1.0, -2.3);
+      c += basis * vec3(1.9, 0.78, 0.20) * exp(-dot(gh, gh) * 0.22) * (0.4 + 0.6 * ao);
+      c += basis * vec3(0.55, 0.24, 0.07) * smoothstep(2.5, 6.0, vWelt.y) * smoothstep(4.0, 0.0, abs(vWelt.z + 1.4)) * ao;
+    } else {
+      // Laternen auf den Klippen, Onnos Tür und Fenster. Links und rechts stehen sie gleich
+      vec3 s = vec3(abs(vWelt.x), vWelt.yz), l1 = s - vec3(3.91, 1.43, -1.55), l2 = s - vec3(7.45, 2.28, -1.5), l3 = vWelt - vec3(-0.6, 1.6, -2.3);
+      float fl = 0.92 + 0.08 * sin(uZeit * 6.0 + vWelt.x) * sin(uZeit * 2.7);
+      c += basis * vec3(2.9, 1.18, 0.30) * (exp(-dot(l1, l1) * 0.36) + exp(-dot(l2, l2) * 0.36) + 0.85 * exp(-dot(l3, l3) * 0.17)) * fl * (0.4 + 0.6 * ao);
+      ls = leuchtfeuer(vWelt);
+      c += basis * vec3(3.1, 1.85, 0.72) * ls * (0.55 + 0.45 * max(0.0, dot(N, normalize(vec3(0.0, 7.4, -5.0) - vWelt)))) * ao;
+    }
   #endif
 
   #ifndef ART_STADT
@@ -180,7 +197,7 @@ void main() {
   float rand = 1.0 - max(dot(N, V), 0.0);
   float zurSonne = smoothstep(-0.5, 0.7, dot(N, normalize(vec3(-0.75, 0.55, -0.35))));
   #ifdef ART_FIGUR
-    c = c * 1.12 + basis * vec3(0.46, 0.38, 0.42);
+    c = c * 1.12 + basis * mix(vec3(0.46, 0.38, 0.42), vec3(0.62, 0.50, 0.40), uOrt);
     float r = smoothstep(0.52, 0.86, rand + strich * 0.12);
     c += (uRand * zurSonne * 0.95 + uKante * (1.0 - zurSonne)) * r * mix(0.35, 1.0, ao) * (0.30 + basis * 0.55);
   #elif !defined(ART_STADT)
@@ -210,8 +227,8 @@ void main() {
       vec3 Nn = normalize(N + vec3(kraus.x, 0.0, kraus.y) * mix(strich * 0.5, 0.16 + 0.30 * abs(uBoe), nass));
       vec3 R = reflect(-V, Nn);
       float so = max(dot(R, uSonneHimmel), 0.0), fr = 0.08 + 0.62 * pow(1.0 - max(dot(Nn, V), 0.0), 4.0);
-      vec3 himmel = mix(vec3(0.30, 0.16, 0.42), vec3(0.95, 0.42, 0.26), pow(so, 5.0)) + uSonnenfarbe * (pow(so, 40.0) * 0.6 + pow(so, 200.0) * 2.5);
-      himmel *= mix(1.0, 0.35, smoothstep(0.55, 0.0, R.y) * smoothstep(2.0, 0.0, abs(vWelt.x + R.x * 3.0 + 4.2)));
+      vec3 himmel = (uOrt < 0.5 ? mix(vec3(0.30, 0.16, 0.42), vec3(0.95, 0.42, 0.26), pow(so, 5.0)) : mix(vec3(0.06, 0.12, 0.26), vec3(0.30, 0.48, 0.80), pow(so, 5.0)) + vec3(1.5, 0.8, 0.28) * ls) + uSonnenfarbe * (pow(so, 40.0) * 0.6 + pow(so, 200.0) * 2.5);
+      if (uOrt < 0.5) himmel *= mix(1.0, 0.35, smoothstep(0.55, 0.0, R.y) * smoothstep(2.0, 0.0, abs(vWelt.x + R.x * 3.0 + 4.2)));
       c *= 1.0 - uNass * (0.36 + 0.26 * smoothstep(0.0, 0.5, nass));
       c += himmel * fr * mix(0.10 * (0.5 + strich) + 0.12 * uNass, 0.95, nass) * mix(0.45, 1.0, sch) * ao;
     }
@@ -246,7 +263,7 @@ void main() {
       #ifdef ART_FIGUR
         c = vFarbe * 1.25;
       #else
-        c = vFarbe * vec3(2.0, 1.05, 0.55) * fl * (0.8 + strich * 1.3) * mix(0.35, 1.0, ao) * (0.45 + 0.75 * exp(-pow((vWelt.x + 4.2) * 0.62, 2.0) - pow(vWelt.y - 1.2, 2.0) * 0.5 + (vWelt.y < 0.0 ? 1.4 : 0.0)));
+        c = vFarbe * vec3(2.0, 1.05, 0.55) * fl * (0.8 + strich * 1.3) * mix(0.35, 1.0, ao) * (uOrt > 0.5 ? 1.15 : 0.45 + 0.75 * exp(-pow((vWelt.x + 4.2) * 0.62, 2.0) - pow(vWelt.y - 1.2, 2.0) * 0.5 + (vWelt.y < 0.0 ? 1.4 : 0.0)));
       #endif
     #endif
   }
@@ -259,6 +276,7 @@ void main() {
     float weit = length(cameraPosition - vWelt);
     float tiefe = 1.0 - exp(-max(-vWelt.z - 3.0, 0.0) * 0.0105);
     float unten = smoothstep(-1.5, -15.0, vWelt.y);
+    unten *= 1.0 - 0.75 * uOrt;
     float d = clamp(tiefe + unten * mix(0.80, 0.55, step(-6.0, vWelt.z)) * (1.0 - tiefe), 0.0, 0.97);
     c = mix(c, dunst + vec3(0.3, 0.35, 0.8) * uBlitz * 0.5, d);
   #endif

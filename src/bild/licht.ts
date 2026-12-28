@@ -27,6 +27,10 @@ export const gemeinsam = {
   uDunstWarm: { value: new Color(1.02, 0.34, 0.13) },
   uDunstKalt: { value: new Color(0.060, 0.070, 0.225) },
   uBlitz: { value: 0 },
+  /** 0 Dachgarten, 1 Leuchtturm. */
+  uOrt: { value: 0 },
+  /** Richtung des Leuchtfeuers (x, z) und seine Stärke. Es hat drei Strahlen, je 120 Grad auseinander. */
+  uStrahl: { value: new Vector3(0, 1, 0) },
   /** Licht von Treffern und Explosionen: Ort und Stärke, dazu die Farbe. */
   uKnall: { value: [new Vector4(), new Vector4(), new Vector4()] },
   uKnallfarbe: { value: [new Color(), new Color(), new Color()] },
@@ -37,6 +41,24 @@ export const gemeinsam = {
   uSchattenNahM: { value: new Matrix4() },
   uSchattenPixel: { value: new Vector2(1 / 2048, 1 / 512) },
 };
+
+/** Lichtstimmung je Arena: Abendsonne über den Dächern, Mondnacht am Leuchtturm. */
+const STIMMUNG = {
+  dachgarten: { am: SONNE_HIMMEL.toArray(), sonne: [2.55, 1.16, 0.42], himmel: [0.115, 0.19, 0.55], boden: [0.20, 0.075, 0.15], rand: [3.2, 1.45, 0.55], warm: [1.02, 0.34, 0.13], kalt: [0.060, 0.070, 0.225] },
+  leuchtturm: { am: [-0.27, 0.245, -1], sonne: [0.74, 1.02, 1.72], himmel: [0.135, 0.215, 0.50], boden: [0.045, 0.10, 0.17], rand: [1.0, 1.7, 3.1], warm: [0.125, 0.225, 0.40], kalt: [0.018, 0.045, 0.110] },
+} as const;
+
+export function stimmeEin(ort: keyof typeof STIMMUNG): void {
+  const s = STIMMUNG[ort];
+  SONNE_HIMMEL.fromArray(s.am).normalize();
+  gemeinsam.uSonnenfarbe.value.fromArray(s.sonne);
+  gemeinsam.uHimmelslicht.value.fromArray(s.himmel);
+  gemeinsam.uBodenlicht.value.fromArray(s.boden);
+  gemeinsam.uRand.value.fromArray(s.rand);
+  gemeinsam.uDunstWarm.value.fromArray(s.warm);
+  gemeinsam.uDunstKalt.value.fromArray(s.kalt);
+  gemeinsam.uOrt.value = ort === 'leuchtturm' ? 1 : 0;
+}
 
 /** Die Achsen der Schattenkamera. */
 const QUER = new Vector3(0, 1, 0).cross(SONNE).normalize(), AUF = SONNE.clone().cross(QUER);

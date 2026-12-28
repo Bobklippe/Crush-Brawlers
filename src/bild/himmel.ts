@@ -1,5 +1,6 @@
 import { BackSide, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, RedFormat, RepeatWrapping, ShaderMaterial, SphereGeometry, TextureLoader, Vector3, type Texture } from 'three';
 import { gemeinsam } from './licht';
+import { NACHTHIMMEL } from './nachthimmel';
 
 const FRAGMENT = /* glsl */ `
 varying vec3 vR;
@@ -73,6 +74,10 @@ void main(){
 
 export class Himmel {
   readonly netz: Mesh;
+  private readonly tag: ShaderMaterial;
+  private nacht: ShaderMaterial | null = null;
+  /** Nachts blitzt es nur, solange sich eine Flut ankündigt. */
+  unruhig = true;
   private readonly u;
   private naechster = 2.2;
   private staerke = 0;
@@ -81,22 +86,32 @@ export class Himmel {
 
   constructor(wolken: Texture) {
     this.u = {
-      uZeit: gemeinsam.uZeit, uWeg: gemeinsam.uWeg, uPinsel: gemeinsam.uPinsel, uSonneHimmel: gemeinsam.uSonneHimmel,
+      uZeit: gemeinsam.uZeit, uWeg: gemeinsam.uWeg, uPinsel: gemeinsam.uPinsel, uSonneHimmel: gemeinsam.uSonneHimmel, uDunstWarm: gemeinsam.uDunstWarm, uDunstKalt: gemeinsam.uDunstKalt,
       uWolken: { value: wolken }, uBlitz: { value: 0 }, uBlitzArt: { value: 0 }, uBlitzOrt: { value: new Vector3(0.4, 0.15, -1).normalize() },
     };
-    const m = new ShaderMaterial({
-      uniforms: this.u, side: BackSide, depthWrite: false,
-      vertexShader: 'varying vec3 vR; void main(){ vR=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-      fragmentShader: FRAGMENT,
-    });
-    this.netz = new Mesh(new SphereGeometry(100, 24, 16), m);
+    this.tag = this.material(FRAGMENT);
+    this.netz = new Mesh(new SphereGeometry(100, 24, 16), this.tag);
     this.netz.frustumCulled = false;
     this.netz.renderOrder = 50;   // nach allem Festen: verdeckte Pixel kosten dann nichts
   }
 
+  private material(fragmentShader: string): ShaderMaterial {
+    return new ShaderMaterial({
+      uniforms: this.u, side: BackSide, depthWrite: false,
+      vertexShader: 'varying vec3 vR; void main(){ vR=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
+      fragmentShader,
+    });
+  }
+
+  /** Abendhimmel oder Sternennacht. Der Nachthimmel entsteht erst, wenn man ihn braucht. */
+  zeige(nacht: boolean): void {
+    this.netz.material = nacht ? (this.nacht ??= this.material(NACHTHIMMEL)) : this.tag;
+    this.unruhig = !nacht;
+  }
+
   schritt(dt: number, ruhig: boolean): void {
     this.naechster -= dt * (1 + 3 * Math.abs(gemeinsam.uBoe.value));
-    if (this.naechster <= 0) {
+    if (this.naechster <= 0 && this.unruhig) {
       this.naechster = 3 + Math.random() * 6;
       this.rest = 0.35 + Math.random() * 0.5;
       this.staerke = 0.6 + Math.random() * 0.4;
