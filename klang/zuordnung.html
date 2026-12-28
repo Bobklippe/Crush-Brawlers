@@ -105,7 +105,7 @@ function male() {
     $('titel').textContent = 'Fertig'; $('hilfe').textContent = 'Wünsche dazuschreiben, dann kopieren und im Chat bei Claude einfügen.';
     const w = el('textarea'), a = el('textarea'); w.placeholder = 'Eigene Wünsche (freiwillig)'; w.value = Z.wunsch; a.readOnly = true; a.id = 'antwort'; a.value = antwort(); w.oninput = () => { Z.wunsch = w.value; merke(); a.value = antwort(); }; c.append(w, a); return;
   }
-  $('titel').textContent = 'Welcher Ton zu welcher Bewegung?'; $('hilfe').textContent = 'Bei einer Bewegung auf „Aussuchen“ tippen, Töne anhören und nehmen. Nehmt ihr mehrere, wechseln sie sich im Spiel ab. Mit dem Regler stellt ihr die Lautstärke ein, links 0, rechts 100. Was frei bleibt, suche ich aus.';
+  $('titel').textContent = 'Welcher Ton zu welcher Bewegung?'; $('hilfe').textContent = 'Bei einer Bewegung auf „Aussuchen“ tippen, Töne anhören und nehmen. Nehmt ihr mehrere, wechseln sie sich im Spiel ab. Mit dem Regler stellt ihr die Lautstärke ein, links 0, rechts 100. Genau so laut kommt der Ton ins Spiel. Was frei bleibt, suche ich aus.';
   for (const [g, l] of D.zuege) {
     c.append(el('h2', '', g));
     for (const [k, name] of l) {

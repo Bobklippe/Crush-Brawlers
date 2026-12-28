@@ -15,6 +15,7 @@ import bpy  # noqa: F401  (aud gibt es nur zusammen mit bpy)
 import aud
 
 HIER = os.path.dirname(os.path.abspath(__file__))
+LAUT = 0.32
 ZUEGE = [
     ("Leise Momente", [("stehen", "Steht herum und brabbelt"), ("sprung", "Springt"), ("luftsprung", "Zweiter und dritter Sprung"), ("schild", "Schild: hält sich die Ohren zu"), ("ausweichen", "Weicht aus")]),
     ("Schläge (Angriff)", [("leicht", "Leichter Angriff im Stehen"), ("nach", "Nachschlag"), ("seite", "Ruf nach vorn"), ("hoch", "Ruf nach oben"), ("tief", "Aufstampfen"), ("lauf", "Bauchklatscher aus dem Rennen"), ("luft", "Schläge in der Luft")]),
@@ -37,6 +38,9 @@ def main():
         s = aud.Sound.file(os.path.join(ein, f"{nr:03d}.mp3")); rate = int(s.specs[0]); x = np.asarray(s.data(), dtype=np.float64).mean(1)
         if abs(len(x) / rate - dauern[nr]) > 0.06: print(f"Nr. {nr}: {len(x) / rate:.3f} s statt {dauern[nr]} s")
         a, b = schnitt.get(nr, (0, dauern[nr])); x = x[round(a * rate):round(b * rate)].copy()
+        # Alle gleich laut machen, gemessen an der lautesten Zehntelsekunde. Die Datei ist der Stand bei 100, die Mitte (70) liegt 3 dB darunter
+        n = rate // 10; stark = max(np.sqrt(np.square(x[i:i + n]).mean()) for i in range(0, max(1, len(x) - n), n // 10))
+        x *= LAUT / stark; g = np.abs(x) > .7; x[g] = np.sign(x[g]) * (.7 + .25 * np.tanh((np.abs(x[g]) - .7) / .25))
         # Nur ein Hauch Blende gegen Knackser an den Schnittstellen
         v, h = round(rate * .004), round(rate * .012); x[:v] *= np.linspace(0, 1, v); x[-h:] *= np.linspace(1, 0, h)
         for endung, form, behaelter, codec in (("wav", aud.FORMAT_S16, aud.CONTAINER_WAV, aud.CODEC_PCM), ("mp3", aud.FORMAT_S16, aud.CONTAINER_MP3, aud.CODEC_MP3)):
