@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Adnayas Stimme zuordnen</title>
+<style>
+:root{--nacht:#1b1030;--karte:#2a1a47;--rand:#46316e;--hell:#fff3dc;--gold:#ffc65a;--gut:#58d68d}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--nacht);color:var(--hell);font:16px/1.4 system-ui,sans-serif;padding-bottom:100px}body.zu{overflow:hidden}
+main,header{max-width:760px;margin:auto;padding:16px}main{padding-top:0}h1{font-size:26px;margin:0 0 4px;color:var(--gold)}h2{font-size:17px;margin:26px 0 8px;color:var(--gold)}p{margin:4px 0 0;opacity:.85}
+button,textarea{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--rand);min-height:48px}button{cursor:pointer;padding:0 14px}button:focus-visible{outline:3px solid var(--gold)}
+.z{background:var(--karte);border-radius:16px;padding:10px 10px 10px 14px;margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.z>span{flex:1 1 180px}.z.hat{box-shadow:inset 4px 0 var(--gut)}
+.chip{background:#1c4a35}.waehle{background:none;border:2px solid var(--gold);color:var(--gold)}
+#blatt{position:fixed;inset:0;background:var(--nacht);display:flex;flex-direction:column;z-index:2}#blatt>div{width:100%;max-width:760px;margin:0 auto;padding:12px 16px}
+#kopf{border-bottom:2px solid var(--rand)}#kopf h2{margin:0;font-size:21px}#kopf div{display:flex;gap:8px;margin-top:8px}#kopf button{flex:1}#frei[aria-pressed=true]{background:var(--gold);color:#2a1740}
+#toene{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.t{display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center;background:var(--karte);border:2px solid transparent;border-radius:16px;padding:8px;margin:0 0 8px}.t.ja{border-color:var(--gut)}
+.play{width:56px;height:56px;padding:0;font-size:22px;background:var(--gold);color:#2a1740}.laeuft{background:var(--gut)!important;color:#08220f!important}
+.nimm[aria-pressed=true]{background:var(--gut);color:#08220f;font-weight:700}.nimm{min-width:104px;height:56px}
+.w{display:flex;align-items:center;gap:1px;height:26px;margin-top:3px}.w i{flex:1;background:var(--gold);border-radius:2px;min-height:2px;opacity:.75}.m{font-size:14px;min-width:0}.m small{opacity:.75;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer{position:fixed;inset:auto 0 0;background:#120a22f2;border-top:2px solid var(--rand)}footer div,#fuss{display:flex;gap:10px;align-items:center}footer div{max-width:760px;margin:auto;padding:12px 16px}footer span,#fuss span{flex:1}#fuss{border-top:2px solid var(--rand)}
+.los{background:var(--gold);color:#2a1740;font-weight:700}textarea{width:100%;min-height:120px;padding:12px;margin-top:12px;background:var(--karte)}
+</style>
+<header><h1 id="titel"></h1><p id="hilfe"></p></header><main id="inhalt"></main>
+<footer><div><button id="zurueck">Zurück</button><span id="stand"></span><button class="los" id="weiter"></button></div></footer>
+<section id="blatt" role="dialog" aria-modal="true" aria-labelledby="fuer" hidden><div id="kopf"><h2 id="fuer"></h2><div><button id="frei">Nur unbenutzte</button><button id="reihe">▶ Alle anhören</button></div></div><div id="toene"></div><div id="fuss"><span id="gewaehlt"></span><button class="los" id="fertig">Fertig</button></div></section>
+<script>
+const D = /*DATEN*/null, $ = (i) => document.getElementById(i), el = (t, k = '', x = '') => { const e = document.createElement(t); e.className = k; e.textContent = x; return e; };
+const ORT = 'adnayas-zuordnung-1', NAMEN = Object.fromEntries(D.zuege.flatMap(([, l]) => l)), TON = Object.fromEntries(D.schnipsel.map((s) => [s.nr, s]));
+let Z = { zug: {}, wunsch: '', frei: false };
+try { Z = { ...Z, ...JSON.parse(localStorage.getItem(ORT) || '{}') }; } catch { /* ohne Speicher geht es auch */ }
+const merke = () => { try { localStorage.setItem(ORT, JSON.stringify(Z)); } catch { /* egal */ } };
+const ton = new Audio(); let verlauf = false, folge = [], jetzt = 0, knopf = null, offen = '', ende = false, uhr = 0;
+const zeit = (nr) => `${TON[nr].dauer.toFixed(1).replace('.', ',')} s`;
+function stopp() { folge = []; clearTimeout(uhr); ton.pause(); aus(); $('reihe').textContent = '▶ Alle anhören'; }
+function aus() { if (knopf) { knopf.classList.remove('laeuft'); knopf.textContent = knopf.dataset.ruhe; } knopf = null; jetzt = 0; }
+function spiele(nr, k) { aus(); jetzt = nr; knopf = k; k.dataset.ruhe = k.textContent; k.textContent = k.textContent.replace('▶', '■'); k.classList.add('laeuft'); ton.src = TON[nr].ton; ton.play().catch(() => {}); }
+/** Noch einmal tippen hält an. */
+const tippe = (nr, k) => { const selbst = knopf === k; stopp(); if (!selbst) spiele(nr, k); };
+ton.onended = () => { aus(); if (folge.length) uhr = setTimeout(naechster, 300); else stopp(); };
+function naechster() { const nr = folge.shift(), k = document.querySelector(`#toene [data-nr="${nr}"]`); if (!k) return stopp(); k.closest('.t').scrollIntoView({ block: 'center', behavior: 'smooth' }); spiele(nr, k); }
+const benutzt = (nr, ohne = '') => Object.keys(NAMEN).filter((k) => k !== ohne && Z.zug[k]?.includes(nr));
+
+function oeffne(k) {
+  offen = k; stopp(); $('fuer').textContent = NAMEN[k]; $('blatt').hidden = false; document.body.classList.add('zu'); try { history.pushState({ blatt: 1 }, ''); verlauf = true; } catch { verlauf = false; } toene(); $('toene').scrollTop = 0;
+}
+function toene() {
+  const c = $('toene'); c.replaceChildren(); $('frei').ariaPressed = Z.frei;
+  for (const s of D.schnipsel) {
+    const wo = benutzt(s.nr, offen); if (Z.frei && wo.length && !Z.zug[offen]?.includes(s.nr)) continue;
+    const r = el('div', 't'), p = el('button', 'play', '▶'), m = el('div', 'm', `Nr. ${s.nr} · ${zeit(s.nr)}`), w = el('div', 'w'), n = el('button', 'nimm');
+    p.dataset.nr = s.nr; p.ariaLabel = `Nr. ${s.nr} anhören`; p.onclick = () => tippe(s.nr, p);
+    for (const x of s.welle) { const i = el('i'); i.style.height = `${8 + x * 92}%`; w.append(i); }
+    m.append(w); if (wo.length) m.append(el('small', '', `schon bei: ${wo.map((k) => NAMEN[k]).join(', ')}`));
+    const zeige = () => { const ja = !!Z.zug[offen]?.includes(s.nr); r.classList.toggle('ja', ja); n.ariaPressed = ja; n.textContent = ja ? '✓ Dabei' : 'Nehmen'; $('gewaehlt').textContent = Z.zug[offen]?.length ? `Gewählt: ${Z.zug[offen].map((x) => 'Nr. ' + x).join(', ')}` : 'Noch nichts gewählt'; };
+    n.onclick = () => { const l = Z.zug[offen] ?? [], neu = l.includes(s.nr) ? l.filter((x) => x !== s.nr) : [...l, s.nr]; if (neu.length) Z.zug[offen] = neu; else delete Z.zug[offen]; merke(); zeige(); };
+    zeige(); r.append(p, m, n); c.append(r);
+  }
+}
+function schliesse() { stopp(); $('blatt').hidden = true; document.body.classList.remove('zu'); const y = scrollY; male(); scrollTo(0, y); }
+$('fertig').onclick = () => { if (verlauf) history.back(); else schliesse(); }; onpopstate = () => { if (!$('blatt').hidden) schliesse(); };
+$('frei').onclick = () => { Z.frei = !Z.frei; merke(); stopp(); toene(); };
+$('reihe').onclick = () => { if (jetzt || folge.length) return stopp(); folge = [...document.querySelectorAll('#toene .play')].map((k) => +k.dataset.nr); $('reihe').textContent = '■ Stopp'; if (folge.length) naechster(); else stopp(); };
+
+const antwort = () => `Adnayas Zuordnung\n${Object.keys(NAMEN).filter((k) => Z.zug[k]).map((k) => `${k}=${Z.zug[k].join('+')}`).join(', ') || 'mach du'}${Z.wunsch.trim() ? `\nWunsch: ${Z.wunsch.trim()}` : ''}`;
+function male() {
+  const c = $('inhalt'); c.replaceChildren(); $('zurueck').hidden = !ende; $('weiter').textContent = ende ? 'Kopieren' : 'Weiter';
+  const n = Object.keys(Z.zug).length; $('stand').textContent = ende ? '' : `${n} von ${Object.keys(NAMEN).length} haben einen Ton`;
+  if (ende) {
+    $('titel').textContent = 'Fertig'; $('hilfe').textContent = 'Wünsche dazuschreiben, dann kopieren und im Chat bei Claude einfügen.';
+    const w = el('textarea'), a = el('textarea'); w.placeholder = 'Eigene Wünsche (freiwillig)'; w.value = Z.wunsch; a.readOnly = true; a.id = 'antwort'; a.value = antwort(); w.oninput = () => { Z.wunsch = w.value; merke(); a.value = antwort(); }; c.append(w, a); return;
+  }
+  $('titel').textContent = 'Welcher Ton zu welcher Bewegung?'; $('hilfe').textContent = 'Bei einer Bewegung auf „Aussuchen“ tippen, Töne anhören und nehmen. Nehmt ihr mehrere, wechseln sie sich im Spiel ab. Was frei bleibt, suche ich aus.';
+  for (const [g, l] of D.zuege) {
+    c.append(el('h2', '', g));
+    for (const [k, name] of l) {
+      const r = el('div', 'z' + (Z.zug[k] ? ' hat' : '')), b = el('button', 'waehle', Z.zug[k] ? 'Ändern' : 'Aussuchen'); b.ariaLabel = `${name}: ${b.textContent}`; b.onclick = () => oeffne(k); r.append(el('span', '', name));
+      for (const nr of Z.zug[k] ?? []) { const p = el('button', 'chip', `▶ ${nr}`); p.ariaLabel = `Nr. ${nr} anhören`; p.onclick = () => tippe(nr, p); r.append(p); }
+      r.append(b); c.append(r);
+    }
+  }
+}
+$('zurueck').onclick = () => { ende = false; male(); scrollTo(0, 0); };
+$('weiter').onclick = async () => { stopp(); if (!ende) { ende = true; male(); scrollTo(0, 0); return; } const a = $('antwort'); try { await navigator.clipboard.writeText(a.value); } catch { a.select(); document.execCommand('copy'); } $('weiter').textContent = 'Kopiert ✓'; };
+male();
+</script></html>
