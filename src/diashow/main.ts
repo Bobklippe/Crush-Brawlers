@@ -68,10 +68,13 @@ function satz(): string {
 const antwort = () => `${S.titel}: ${satz()}${wunsch.value.trim() ? `\nMöglichkeit X: ${wunsch.value.trim()}` : ''}`;
 
 /** Bildfelder: bei „Alle“ nebeneinander, hochkant zwei Spalten. */
-function verteile(): void {
-  const b = schau.clientWidth, h = schau.clientHeight;
-  sicht = { k: 1, x: 0, y: 0 };
-  const oben = $('header').offsetHeight, unten = $('footer').offsetHeight;
+function verteile(neu = false): void {
+  const b = schau.clientWidth, h = schau.clientHeight, art = seite === 'alle' ? 'alle' : `${nah}`;
+  // Wer nur den Buchstaben oder ein Teil wechselt, behält Zoom und Ausschnitt genau so, wie er sie eingestellt hat
+  if (neu || art !== davorArt) { sicht = { k: 1, x: 0, y: 0 }; fuss = {}; }
+  davorArt = art;
+  // Auch ein längerer Text unten darf das Bild nicht verrücken
+  const oben = $('header').offsetHeight, wo = seite === 'alle' || seite === 'mischen' ? seite : 'einzeln', unten = fuss[wo] = Math.max(fuss[wo] ?? 0, $('footer').offsetHeight);
   felder.replaceChildren();
   if (seite !== 'alle') {
     const quer = b > h * 1.15;
@@ -80,6 +83,7 @@ function verteile(): void {
     if (!quer) felder.append(rahmen(f, ''));
     grund = [f];
     buehne.zeige([seite === 'mischen' ? mix : gleich(seite)], [f]);
+    if (sicht.k > 1) lupe(1, 0, 0);
     return;
   }
   const v = S.varianten.filter((x) => x.buchstabe !== JETZT);
@@ -102,6 +106,8 @@ function verteile(): void {
 /** Lupe über der ganzen Ansicht: k-fach vergrößert und verschoben. */
 let sicht = { k: 1, x: 0, y: 0 };
 let grund: Feld[] = [];
+/** Welche Ansicht zuletzt zu sehen war und wie viel Platz unten je Ansicht frei bleibt. */
+let davorArt = '', fuss: Record<string, number> = {};
 /** Vergrößert um den Punkt (x, y) und verschiebt um (dx, dy). */
 function lupe(mal: number, x: number, y: number, dx = 0, dy = 0): void {
   const k = Math.min(7, Math.max(1, sicht.k * mal)), q = k / sicht.k, b = schau.clientWidth, h = schau.clientHeight;
@@ -202,7 +208,7 @@ schau.addEventListener('click', (e) => {
   if (!k) return;
   if (k.classList.contains('feld') && weg > 8) return;      // war Drehen, kein Tippen
   if (k.dataset.seite) gehe(k.dataset.seite);
-  else if (k.dataset.zug) { bewegung = k.dataset.zug; if (nah) TUN.nah!(k); buehne.bewege(bewegung); male(); }
+  else if (k.dataset.zug) { bewegung = k.dataset.zug; buehne.bewege(bewegung); male(); }
   else if (k.dataset.teil) {
     mix = { ...mix, [k.dataset.teil]: k.dataset.wert! }; merke(); male();
     schau.querySelector<HTMLElement>(`[data-teil="${k.dataset.teil}"][data-wert="${k.dataset.wert}"]`)?.focus();
@@ -215,13 +221,13 @@ addEventListener('keydown', (e) => {
   else if (S.varianten.some((v) => v.buchstabe === e.key.toUpperCase())) gehe(e.key.toUpperCase());
 });
 wunsch.addEventListener('input', merke);
-addEventListener('resize', verteile);
+addEventListener('resize', () => verteile(true));
 
 const pruefen = new URLSearchParams(location.search).has('pruefen');
 buehne.lade(S).then(() => {
   schau.classList.add('bereit');
   male();
-  void document.fonts.ready.then(verteile);
+  void document.fonts.ready.then(() => verteile(true));
   let davor = performance.now();
   const lauf = (jetzt: number) => {
     const dt = Math.min(0.1, (jetzt - davor) / 1000);
