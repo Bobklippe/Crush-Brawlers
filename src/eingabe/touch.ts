@@ -87,6 +87,9 @@ export class TouchGamepad {
     this.stern.classList.toggle('an', bereit);
   }
 
+  /** Beepbobs Dauerstrahl ist bereit: Die Spezialtaste pulsiert türkis, solange sich Halten lohnt. */
+  setzeStrahl(bereit: boolean): void { this.el.classList.toggle('strahlbereit', bereit); }
+
   private ordne(): void {
     const e = einstellungen;
     this.r = 34 * e.knopfGroesse;   // sichtbarer Durchmesser 68, nie unter 61 Pixel

@@ -146,6 +146,7 @@ html, body {
 .viele .kraft.superbereit { width: 52px; font-size: 10px; line-height: 14px; height: 14px; right: 4px; }
 @keyframes superpuls { from { filter: brightness(0.92); } to { filter: brightness(1.25); } }
 .superknopf { position: absolute; left: calc(50% - var(--r) * 0.74); top: calc(50% - var(--r) * 0.74); width: calc(var(--r) * 1.48); height: calc(var(--r) * 1.48); border-radius: 50%; display: grid; place-content: center; background: #ffab1f; border: 2.5px solid #fff6e0; box-shadow: 0 0 22px 7px rgb(255 160 30 / 0.95); opacity: 0; scale: 0.4; transition: opacity 0.15s, scale 0.25s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.strahlbereit .knopf.spezial { background: #14a596; box-shadow: 0 0 18px 5px #35f2dc; animation: superpuls 0.4s ease-in-out infinite alternate; }
 .superknopf.an { opacity: 1; scale: 1; animation: superpuls 0.5s ease-in-out infinite alternate; }
 .superknopf svg { width: calc(var(--r) * 0.8); fill: #7a2f00; }
 @keyframes warnen { from { border-color: rgb(20 8 40); } to { border-color: #fff3dc; } }

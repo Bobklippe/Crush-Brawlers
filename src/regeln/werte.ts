@@ -89,8 +89,8 @@ export const FIGUREN = {
     spezial: ONNO_SPEZIAL,
     gewicht: 120,
     eifer: 76,
-    eiferTurm: [73, 73, 69],
-    eiferMond: [97, 87, 91],
+    eiferTurm: [82, 77, 80],
+    eiferMond: [100, 91, 97],
     eiferSchiff: [97, 92, 95],
     rauswurfAb: 120,
     lauftempo: 80,
@@ -117,7 +117,7 @@ export const FIGUREN = {
     gewicht: 66,
     eifer: 100,
     eiferDach: [118, 78, 66],
-    eiferTurm: [105, 85, 100],
+    eiferTurm: [100, 81, 88],
     eiferMond: [98, 85, 90],
     eiferSchiff: [92, 76, 76],
     rauswurfAb: 120,
@@ -145,10 +145,10 @@ export const FIGUREN = {
     spezial: KAI_SPEZIAL,
     gewicht: 116,
     eifer: 100,
-    eiferDach: [76, 88, 92],
-    eiferTurm: [122, 138, 150],
-    eiferMond: [106, 118, 124],
-    eiferSchiff: [106, 122, 155],
+    eiferDach: [74, 78, 80],
+    eiferTurm: [106, 112, 120],
+    eiferMond: [102, 109, 118],
+    eiferSchiff: [98, 112, 126],
     schiesst: 5,
     flug: { voll: 150, laedt: 3, schwebt: 12, hoch: 95, runter: -110, schub: 24 },
     rauswurfAb: 120,
@@ -299,7 +299,7 @@ export const SUPER = { voll: 1000, teiltAus: 10, stecktEin: 6, /** Sofort dazu f
  * Er trifft alle `takt` Schritte. Der Winkel steht in Hundertsteln Steigung. Der Rückstoß drückt am Boden und in der Luft nach hinten.
  */
 export const STRAHL = {
-  energie: 150, dauer: 480, takt: 6, schaden: 2, stoss: [92, 38], basis: 62, wachs: 22,
+  energie: 126, dauer: 480, takt: 6, schaden: 2, stoss: [92, 38], basis: 60, wachs: 17,
   start: [1200, 1400], halb: 400, weite: 11000, winkel: 60, schwenk: 3, bereit: 4,
   rueck: 78, rueckLuft: 88, schub: 26, sinkt: -58,
 } as const;

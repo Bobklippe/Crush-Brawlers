@@ -41,7 +41,7 @@ await a.click('[data-merk="leben 5"]'); await a.waitForTimeout(400);
 await b.tap('.raum .kampflos'); await a.waitForSelector('.raum .kampflos:not(:disabled)');
 await a.click('.raum .kampflos');
 pruefe('Kampf startet auf beiden', await warte(a, () => window.netz().laeuft) && await warte(b, () => window.netz().laeuft));
-const paar = (s) => s.evaluate(() => [...document.querySelectorAll('.tafel')].filter((t) => t.offsetParent).map((t) => t.querySelector('.bildnis').style.backgroundImage.match(/tilda|onno|adnaya/)[0]).join());
+const paar = (s) => s.evaluate(() => [...document.querySelectorAll('.tafel')].filter((t) => t.offsetParent).map((t) => t.querySelector('.bildnis').style.backgroundImage.match(/tilda|onno|adnaya|kai/)[0]).join());
 pruefe('Figuren passen', (await paar(a)) === `tilda,${zweite}` && (await paar(b)) === `tilda,${zweite}`, `${await paar(a)} | ${await paar(b)}`);
 await warte(a, () => window.runde().phase === 1);
 if (weg !== 'server') pruefe('Geräte reden direkt miteinander', await warte(a, () => window.netz().direkt === true)); else pruefe('Alles läuft über den Server', await a.evaluate(() => !window.netz().direkt));
