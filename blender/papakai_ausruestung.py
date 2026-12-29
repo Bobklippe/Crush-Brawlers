@@ -373,21 +373,14 @@ def sw_b(F):        # Sichelschwinge: geschwungen mit gezacktem Rücken
     klinge(F, [(0, -.035), (.35, -.055), (.75, -.045), (1.05, .02), (1.28, .16), (1.02, .115), (.80, .07), (.78, .10), (.55, .045), (.53, .075), (.30, .030), (0, .040)], [(.02, -.012), (.36, -.028), (.75, -.014), (1.04, .055), (1.18, .118), (1.0, .075), (.70, .022), (.35, .0), (.02, .015)])
 
 
-def sw_c(F):        # Hackbeil: Stahlrücken mit glühender Schneide
-    knauf(F, STAHL, GOLD); gr(F, .11, [(0, .03), (.01, .055), (.05, .055), (.06, .03)], ZWEIT, 8); zier(F, [(0, .0), (0, .12), (.98, .15), (1.10, .10), (1.10, .0)], .17, STAHL, .020, b="klinge")
-    for i in range(3): zier(F, [(0, .03), (.02, .10), (.20, .108), (.20, .035)], .27 + .28 * i, ZWEIT, .026, b="klinge")
-    klinge(F, [(0, -.075), (0, .012), (1.11, .012), (1.11, -.03), (1.00, -.10)], [(.02, -.045), (.02, -.005), (1.08, -.005), (1.0, -.06)])
+def sw_c(F, g=1.0):        # Hackbeil: Stahlrücken mit glühender Schneide. `g` vergrößert die Klinge, der Griff bleibt handgroß
+    m = lambda um: [(x * g, y * g) for x, y in um]
+    knauf(F, STAHL, GOLD); gr(F, .11, [(0, .03 * g), (.01, .055 * g), (.05, .055 * g), (.06, .03 * g)], ZWEIT, 8); zier(F, m([(0, .0), (0, .12), (.98, .15), (1.10, .10), (1.10, .0)]), .17, STAHL, .020 * g, b="klinge")
+    for i in range(3): zier(F, m([(0, .03), (.02, .10), (.20, .108), (.20, .035)]), .17 + (.10 + .28 * i) * g, ZWEIT, .026 * g, b="klinge")
+    klinge(F, m([(0, -.075), (0, .012), (1.11, .012), (1.11, -.03), (1.00, -.10)]), m([(.02, -.045), (.02, -.005), (1.08, -.005), (1.0, -.06)]), .013 * g, .020 * g)
 
 
-def sw_k(F):        # Eure Mischung: Hackbeil, doppelt so lang, am breitesten bei zwei Dritteln, zur Spitze wieder etwas schmaler
-    knauf(F, STAHL, GOLD); gr(F, .105, [(0, .034), (.012, .066), (.060, .066), (.072, .034)], ZWEIT, 8)
-    for q in (-1, 1): zier(F, [(0, .02), (.05, .02), (.075, .15), (.035, .13)], .10, STAHL, .022, h=q)
-    zier(F, [(0, .012), (0, .115), (.70, .148), (1.46, .190), (1.50, .186), (2.13, .118), (2.20, .055), (2.20, .012)], .17, STAHL, .022, b="klinge")
-    # Rückenverstärkung mit Aussparungen und eine dünne Lichtader
-    for i in range(6):
-        a = .12 + .315 * i; h = (.112 + .052 * min(1, a / 1.46)) * (1 if a < 1.45 else .80); zier(F, [(0, .038), (.025, h), (.235, h + .004), (.260, .038)], .17 + a, ZWEIT, .029, b="klinge")
-    zier(F, [(.10, .022), (.10, .030), (2.06, .030), (2.06, .022)], .17, ENERGIE, .031, b="klinge")
-    klinge(F, [(0, -.072), (0, .012), (2.20, .012), (2.20, -.020), (2.08, -.078), (1.48, -.132), (.70, -.100)], [(.02, -.042), (.02, -.004), (2.16, -.004), (2.05, -.046), (1.47, -.088), (.70, -.062)])
+def sw_k(F): sw_c(F, 1.2)        # Eure Mischung: das Hackbeil, ein Fünftel größer
 
 
 def sw_d(F):        # Florett: nadelschlank, dazu ein Lichtring

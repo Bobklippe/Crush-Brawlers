@@ -82,7 +82,7 @@ export const PAPA_KAI: Sammlung = {
   frage: 'Welcher Anzug passt zu Beepbop?',
   modell: 'modelle/entwuerfe-kai.glb',
   figurweise: {
-    zuege: [zug('stehen', 'Stehen', 0, 1.24, 2.75, 1.75), zug('rennen', 'Rennen', 0.75, 1.2, 2.75, 1.9), zug('schuss', 'Schuss', 1.0, 1.24, 2.9, 2.5), zug('schwert', 'Schwert', 0.55, 1.45, 3.7, 3.4), zug('flug', 'Fliegen', 0.1, 1.55, 3.3, 2.5), zug('feger', 'Feger', 0.85, 0.95, 2.6, 2.3)],
+    zuege: [zug('stehen', 'Stehen', 0, 1.24, 2.75, 1.75), zug('rennen', 'Rennen', 0.75, 1.2, 2.75, 1.9), zug('schuss', 'Schuss', 1.0, 1.24, 2.9, 2.5), zug('schwert', 'Schwert', 0.55, 1.32, 3.2, 2.7), zug('flug', 'Fliegen', 0.1, 1.55, 3.3, 2.5), zug('feger', 'Feger', 0.85, 0.95, 2.6, 2.3)],
     // Reihenfolge: Hauptfarbe, dunkler, Zweitfarbe, dunkler, Zierde, Schmuck, Rahmen, Stahl, Energie, Kern, Schwarz, Schein
     farben: {
       A: ['#85837e', '#5c5b59', '#1b1d21', '#121317', '#c3c7cc', '#2f3338', '#141518', '#8b9198', '#12d8c6', '#d6fff8', '#08090b', '#063f3c'],
@@ -99,7 +99,7 @@ export const PAPA_KAI: Sammlung = {
     },
   },
   varianten: [
-    { buchstabe: 'K', name: 'Eure Mischung', text: 'Helm B, Anzug A, Flügel D, Kanone D, Farbe C. Das Schwert von C, aber doppelt so lang und zur Spitze wieder schmaler' },
+    { buchstabe: 'K', name: 'Eure Mischung', text: 'Helm B, Anzug A, Flügel D, Kanone D, Farbe C. Das Schwert von C, 20 % größer' },
     { buchstabe: 'A', name: 'Erzengel', text: 'Strahlenkranz am Helm, Schwanenflügel aus Metall, Zwillingsschiene, breite Engelsklinge' },
     { buchstabe: 'B', name: 'Nachtfalke', text: 'Raubvogelhaube, Rabenschwingen aus schmalen Klingen, Klauenkanone, gezackte Sichel' },
     { buchstabe: 'C', name: 'Titan', text: 'Der Wuchtigste: Taucherhelm, vier Klappen mit Triebwerken, Drehkanone, glühendes Hackbeil' },
@@ -116,7 +116,7 @@ export const PAPA_KAI: Sammlung = {
     { netz: 'Anzug', name: 'Anzug', varianten: KAIS(['klassisch', 'spitz und schlank', 'wuchtig', 'schnittig', 'kristallin', 'Lamellen', 'Prunk', 'geflickt', 'Panzer eines Käfers', 'glatt und rund', 'wie A']) },
     { netz: 'Fluegel', name: 'Flügel', varianten: KAIS(['Schwan', 'Rabe', 'Triebwerke', 'Jet', 'Kristall', 'Fächer', 'Falke', 'Sonnensegel', 'Libelle', 'Lichtfedern', 'wie D']) },
     { netz: 'Kanone', name: 'Kanone', varianten: KAIS(['Zwillingsschiene', 'Klaue', 'Drehkanone', 'Triebwerk', 'Prisma', 'Drachenmaul', 'Sonnenscheibe', 'Spulen', 'Stachel', 'Ringe', 'wie D']) },
-    { netz: 'Schwert', name: 'Schwert', varianten: KAIS(['Engelsklinge', 'gezackte Sichel', 'Hackbeil', 'Florett', 'Splitter', 'gebogen', 'Sichelschwert', 'Leuchtröhre', 'doppelt', 'Ringklinge', 'langes Hackbeil']) },
+    { netz: 'Schwert', name: 'Schwert', varianten: KAIS(['Engelsklinge', 'gezackte Sichel', 'Hackbeil', 'Florett', 'Splitter', 'gebogen', 'Sichelschwert', 'Leuchtröhre', 'doppelt', 'Ringklinge', 'großes Hackbeil']) },
     { netz: 'Farbe', name: 'Farbe', varianten: KAIS(['Titan und Schwarz', 'ganz schwarz', 'Gusseisen', 'Chrom', 'Blaustahl', 'Schwarz und Bronze', 'dunkles Titan', 'gebrauchter Stahl', 'schwarzgrün', 'helles Titan', 'wie C']) },
   ],
 };

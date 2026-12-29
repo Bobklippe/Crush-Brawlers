@@ -182,7 +182,7 @@ def export(nur=None):
     for b in nur or T.BUCHSTABEN:
         for t in ("Anzug", *T.TEILE):
             F = T.baue(t, b)
-            if t == "Schwert": bogen(F, 2.55 if b == "K" else 1.62)
+            if t == "Schwert": bogen(F, 1.80 if b == "K" else 1.62)
             netze.append(F.netz(f"{t}_{b}", kante=34, schatten=.22, strahlen=32))
     tilda.GELENKE = GELENKE; ar = tilda.skelett(netze[0]); ar.name = "PapaKai"
     for ob in netze[1:]: ob.parent = ar; ob.modifiers.new("Skelett", "ARMATURE").object = ar
