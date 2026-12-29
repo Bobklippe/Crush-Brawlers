@@ -331,6 +331,12 @@ klang("besessen", _weich(hall(zusammen((_ton(.8, [(0, 330), (.3, 420), (1, 150)]
 klang("giftnebel", _weich(hall(zusammen((_hauch(2.0, 110, 600, .4), 0, .9), *[(bauch(.22, 150 + 30 * (i_ % 3), 260 + 40 * (i_ % 2), 14), .3 + i_ * .21, .5) for i_ in range(7)]), .3, 1.2), 1200), .5)
 klang("tausch", _weich(hall(saettige(zusammen((metall(2.0, 98, GLOCKE[:5], 2.2), 0, 1), (bauch(.9, 130, 34, 4.5), 0, 1.1), (_ton(.7, [(0, 160), (1, 520)], (1, .3), 0) * huelle(int(.7 * R), .3, .3), 0, .35)), 1.4), .35, 1.7), 2200), .8)
 klang("bluete", _weich(hall(zusammen(*[(metall(1.0, f_, GLOCKE[:3], 5), i_ * .045, .7) for i_, f_ in enumerate((392, 494, 587, 784))], (abkling(norm(band(rauschen(.3), 250, 2000, flanke=2)), 16), 0, .5)), .4, 1.5), 2800), .55)
+# Feuerdrache und Riesenadler: tief und rau, der Adler nur aus der Ferne
+_grollen = zusammen((_ton(1.7, [(0, 62), (.25, 118), (.6, 96), (1, 48)], (1, .9, .7, .5, .35), .10, 31) * huelle(int(1.7 * R), .12, .8), 0, 1), (_ton(1.6, [(0, 125), (.3, 236), (1, 88)], (1, .6, .4), .14, 47) * huelle(int(1.6 * R), .18, .8), .04, .5), (_hauch(1.7, 90, 900, .25), 0, .55), (bauch(1.1, 105, 36, 3.5), 0, .8))
+klang("drache", _weich(hall(saettige(_grollen, 2.4), .4, 2.0), 1700), .80)
+klang("schwinge", _weich(zusammen((_hauch(.62, 60, 420, .35), 0, 1), (bauch(.5, 88, 34, 7), .08, .8)), 700), .50)
+klang("feuerstoss", _weich(hall(saettige(zusammen((_hauch(1.6, 70, 800, .12), 0, 1), (_hauch(1.5, 300, 1800, .2), .02, .35), (bauch(.9, 120, 38, 4), 0, .7)), 1.6), .25, 1.2), 1800), .62)
+klang("adlerschrei", _weich(hall(_ton(.75, [(0, 640), (.15, 900), (1, 560)], (1, .5, .25), .03, 28) * huelle(int(.75 * R), .02, .4), .55, 2.2), 1500), .34)
 klang("dornen", _weich(zusammen((abkling(norm(band(rauschen(.22), 300, 2400, flanke=2)), 22), 0, .9), (bauch(.25, 220, 80, 15), 0, .9)), 2600), .55)
 
 # Siegerruf in E-Dur, mit der ganzen Band

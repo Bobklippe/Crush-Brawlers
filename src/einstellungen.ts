@@ -13,6 +13,9 @@ export interface Einstellungen {
   knopfGroesse: number;
   knopfDeckkraft: number;
   gespiegelt: boolean;
+  /** Fester Platz des Touch-Sticks: 0 ganz außen und unten, 1 weit zur Mitte und nach oben. */
+  stickWeit: number;
+  stickHoch: number;
   /** Sichtbarkeit der Schadensbalken über den Figuren, 0 blendet sie aus. */
   balken: number;
   /** Lautstärke von 0 bis 1. */
@@ -38,7 +41,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, stickWeit: 0.25, stickHoch: 0.25, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -59,6 +62,8 @@ function lade(): Einstellungen {
       const kleid = r.kleid as Partial<Record<Wahl, unknown>> | undefined;
       e.kleid = Object.fromEntries(WAHL.map((f) => { const n = Number(kleid?.[f]); return [f, Number.isInteger(n) && n > 0 && n < KLEIDER ? n : 0]; })) as Record<Wahl, number>;
       e.arena = ARENA_WAHL.find((a) => a === r.arena) ?? e.arena;
+      if (typeof r.stickWeit === 'number') e.stickWeit = Math.min(1, Math.max(0, r.stickWeit));
+      if (typeof r.stickHoch === 'number') e.stickHoch = Math.min(1, Math.max(0, r.stickHoch));
       if (typeof r.balken === 'number') e.balken = Math.min(1, Math.max(0, r.balken));
       if (typeof r.musikLaut === 'number') e.musikLaut = Math.min(1, Math.max(0, r.musikLaut));
       if (typeof r.geraeuschLaut === 'number') e.geraeuschLaut = Math.min(1, Math.max(0, r.geraeuschLaut));

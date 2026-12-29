@@ -144,7 +144,11 @@ export const MARKEN = {
   giftnebel: [268.3770, 3.2000],
   tausch: [271.6370, 3.7000],
   bluete: [275.3970, 2.6350],
-  dornen: [278.0920, 0.2500],
-  sieg: [278.4020, 4.6000],
+  drache: [278.0920, 3.7000],
+  schwinge: [281.8520, 0.6200],
+  feuerstoss: [282.5320, 2.8000],
+  adlerschrei: [285.3920, 2.9500],
+  dornen: [288.4020, 0.2500],
+  sieg: [288.7120, 4.6000],
 } as const;
 export type Klang = keyof typeof MARKEN;

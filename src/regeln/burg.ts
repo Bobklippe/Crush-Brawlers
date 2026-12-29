@@ -5,24 +5,35 @@
  * Alles folgt allein aus dem Spielzustand, nur ganze Zahlen (48 Schritte sind eine Sekunde).
  */
 import type { Arena, Plattform } from './arena';
+import { Haerte, lang, ruhe } from './gefahr';
 import type { Zustand } from './spiel';
 
 export const TAG = {
-  /** So lange ist es hell, danach dämmert es, dann ist Nacht. In den letzten `kraeht` Schritten der Nacht kündigt sich der Morgen an. */
-  hell: 2400, daemmert: 190, nacht: 1300, kraeht: 150,
+  /** Bei mittlerer Härte. So lange ist es hell, danach dämmert es, dann ist Nacht. In den letzten `kraeht` Schritten der Nacht kündigt sich der Morgen an. */
+  hell: 2400, daemmert: 190, nacht: 2600, kraeht: 150,
   /** Der Kampf beginnt am Morgen, die Sonne ist schon aufgegangen. */
   beginn: 420,
 } as const;
-const ABEND = TAG.hell, NACHT = ABEND + TAG.daemmert;
-export const ZYKLUS = NACHT + TAG.nacht;
+/** Wann es dämmert, wann die Nacht beginnt, wie lang sie ist und wann der Tag von vorn anfängt, je nach Härte. */
+export const abend = (z: Zustand): number => ruhe(z, TAG.hell);
+export const nachtbeginn = (z: Zustand): number => abend(z) + TAG.daemmert;
+export const nachtlaenge = (z: Zustand): number => lang(z, TAG.nacht);
+export const zyklus = (z: Zustand): number => nachtbeginn(z) + nachtlaenge(z);
+/** Dieselbe Tageszeit auf der mittleren Uhr, für Himmel und Licht. */
+export function normuhr(z: Zustand, uhr: number): number {
+  const a = abend(z), n = nachtbeginn(z), graut = zyklus(z) - TAG.kraeht, N = TAG.hell + TAG.daemmert;
+  if (uhr <= a) return (uhr * TAG.hell) / a;
+  if (uhr <= n) return uhr - a + TAG.hell;
+  return uhr >= graut ? uhr - graut + N + TAG.nacht - TAG.kraeht : N + ((uhr - n) * (TAG.nacht - TAG.kraeht)) / (graut - n);
+}
 /** Ohne Gefahren bleibt es heller Vormittag. */
 const VORMITTAG = 900;
 
 /** Wechselnde Gefahren der Nacht, als Bits. */
 export const Spuk = { Haende: 1, Besessen: 2, Gift: 4, Glocke: 8 } as const;
 const SPUK = [1, 2, 4, 8] as const;
-/** Eine Gefahr dauert so lange. Die erste beginnt kurz nach Einbruch der Nacht, die zweite danach. */
-export const SPUKZEIT = { erster: 130, zweiter: 650, dauer: 490 } as const;
+/** Die erste Gefahr beginnt kurz nach Einbruch der Nacht. Alle teilen sich die Zeit bis zum Hahnenschrei, mit etwas Luft dazwischen. */
+export const SPUKZEIT = { erster: 130, luft: 110, laengstens: 760 } as const;
 
 export const HAENDE = {
   /** So lange sind die Blumen dunkel und der Boden schimmert, so lange greifen sie, dann kommt eine neue Stelle. */
@@ -47,18 +58,23 @@ export const BLUMENORTE = [[-6900, 0, 0], [-3300, 0, 0], [3300, 0, 1], [6900, 0,
 export const Teil = { HofLinks: 0, HofRechts: 1, Rosen: 2, Turmrest: 3, Torbogen: 4, Bruecke: 5, Balkon: 6, Wehrgang: 7, MondLinks: 8, MondRechts: 9 } as const;
 const FERN = 1_000_000;
 
-export const istNacht = (z: Zustand): boolean => z.uhr >= NACHT;
+export const istNacht = (z: Zustand): boolean => z.uhr >= nachtbeginn(z);
 /** Schritte seit Einbruch der Nacht, am Tag negativ. */
-export const nachtzeit = (z: Zustand): number => z.uhr - NACHT;
+export const nachtzeit = (z: Zustand): number => z.uhr - nachtbeginn(z);
 /** Der Morgen kündigt sich an: Gleich zerfallen die Geistermauern. */
-export const graut = (z: Zustand): boolean => z.uhr >= ZYKLUS - TAG.kraeht;
-export const daemmert = (z: Zustand): boolean => z.uhr >= ABEND && z.uhr < NACHT;
+export const graut = (z: Zustand): boolean => z.uhr >= zyklus(z) - TAG.kraeht;
+export const daemmert = (z: Zustand): boolean => z.uhr >= abend(z) && z.uhr < nachtbeginn(z);
+
+/** Wie viele Gefahren diese Nacht hat und wie viel Zeit jede bekommt. */
+const spukraum = (z: Zustand): number => ((nachtlaenge(z) - TAG.kraeht - SPUKZEIT.erster) / (z.spuk >> 8 ? 3 : z.spuk >> 4 ? 2 : 1)) | 0;
+export const spukdauer = (z: Zustand): number => Math.min(SPUKZEIT.laengstens, spukraum(z) - SPUKZEIT.luft);
 
 /** Läuft diese Gefahr gerade? Dann die Schritte seit ihrem Beginn, sonst -1. */
 export function spukzeit(z: Zustand, was: number): number {
-  const n = nachtzeit(z);
-  for (const [art, ab] of [[z.spuk & 15, SPUKZEIT.erster], [z.spuk >> 4, SPUKZEIT.zweiter]] as const) if (art === was && n >= ab && n < ab + SPUKZEIT.dauer) return n - ab;
-  return -1;
+  const n = nachtzeit(z) - SPUKZEIT.erster;
+  if (n < 0 || !z.spuk) return -1;
+  const raum = spukraum(z), nr = (n / raum) | 0, t = n % raum;
+  return nr < 3 && ((z.spuk >> (nr * 4)) & 15) === was && t < spukdauer(z) ? t : -1;
 }
 
 /** Wo der Mondschein steht: Mitte, Rest, bis er weiterwandert, und wie hell er ist (0 bis 100). `y` ist die Höhe des Mauerstücks darin. */
@@ -68,7 +84,7 @@ export function mondschein(z: Zustand, i: 0 | 1): Strahl | null {
   const n = nachtzeit(z);
   if (n < 0) return null;
   const t = n + (i ? 215 : 0), nr = ((t / MONDSCHEIN.dauer) | 0) + z.naechte, r = t % MONDSCHEIN.dauer, ort = ORTE[i][nr % 3]!;
-  const ende = Math.min(MONDSCHEIN.dauer - r, TAG.nacht - n), hell = Math.max(0, Math.min(100, ((Math.min(r, n) * 100) / MONDSCHEIN.wechsel) | 0, ((ende * 100) / MONDSCHEIN.wechsel) | 0));
+  const ende = Math.min(MONDSCHEIN.dauer - r, nachtlaenge(z) - n), hell = Math.max(0, Math.min(100, ((Math.min(r, n) * 100) / MONDSCHEIN.wechsel) | 0, ((ende * 100) / MONDSCHEIN.wechsel) | 0));
   // Er wandert langsam, hin und her
   const s = r % 400, weg = (s < 200 ? s : 400 - s) * 4;
   return { x: ort[0] - 400 + weg, y: ort[1], hell, rest: ende, fahrt: s === 0 ? 0 : s <= 200 ? 4 : -4 };
@@ -82,7 +98,7 @@ export function imMondschein(z: Zustand, x: number): boolean {
 export function giftstand(z: Zustand): number | null {
   const t = spukzeit(z, Spuk.Gift), weg = GIFT.hoch - GIFT.tief;
   if (t < 0) return null;
-  const teil = Math.min(1000, ((t * 1000) / GIFT.steigt) | 0, (((SPUKZEIT.dauer - t) * 1000) / GIFT.sinkt) | 0);
+  const teil = Math.min(1000, ((t * 1000) / GIFT.steigt) | 0, (((spukdauer(z) - t) * 1000) / GIFT.sinkt) | 0);
   return GIFT.tief + ((weg * teil) / 1000 | 0);
 }
 
@@ -111,24 +127,25 @@ export function stelleBurg(arena: Arena, z: Zustand): Arena {
 export function dreheUhr(z: Zustand, kampf: boolean): number {
   if (!z.windAn) {
     const war = istNacht(z);
-    if (war || z.uhr >= ABEND) z.uhr = 0;
+    if (war || z.uhr >= abend(z)) z.uhr = 0;
     else if (z.uhr < VORMITTAG) z.uhr++;
     return war ? 0 : -1;
   }
   if (!kampf) return -1;
   z.uhr++;
-  if (z.uhr === ABEND) {
-    // Diese Nacht kommt, was letzte Nacht nicht da war. In der ersten nur eins davon
-    const alt = (z.spuk & 15) | (z.spuk >> 4), frei = SPUK.filter((s) => !(alt & s)), a = frei[(z.zufall >>> 6) % frei.length]!;
-    // Hände und Gift zusammen wären gemein: Wer festsitzt, kann nicht nach oben
-    const dazu = SPUK.filter((s) => s !== a && !(alt & s) && (s | a) !== (Spuk.Haende | Spuk.Gift));
-    z.spuk = a | (z.naechte > 0 && dazu.length ? dazu[(z.zufall >>> 11) % dazu.length]! << 4 : 0);
+  if (z.uhr === abend(z)) {
+    // Zwei Gefahren in der ersten Nacht, später bei mittlerer Härte und darüber drei. Zuerst kommt, was letzte Nacht gefehlt hat
+    const alt = z.spuk, war = (s: number) => [0, 4, 8].some((q) => ((alt >> q) & 15) === s), topf = [...SPUK.filter((s) => !war(s)), ...SPUK.filter(war)];
+    const dreh = (von: number, n: number, r: number) => { for (let i = 0; i < n; i++) { const j = i + ((r >>> (i * 3)) % (n - i)); [topf[von + i], topf[von + j]] = [topf[von + j]!, topf[von + i]!]; } };
+    const neu = SPUK.filter((s) => !war(s)).length;
+    dreh(0, neu, z.zufall >>> 6); dreh(neu, 4 - neu, z.zufall >>> 15);
+    z.spuk = topf[0]! | (topf[1]! << 4) | (z.naechte > 0 && z.haerte >= Haerte.Mittel ? topf[2]! << 8 : 0);
     z.naechte++;
     return 1;
   }
-  if (z.uhr === NACHT) return 2;
-  if (z.uhr === ZYKLUS - TAG.kraeht) return 3;
-  if (z.uhr < ZYKLUS) return -1;
+  if (z.uhr === nachtbeginn(z)) return 2;
+  if (z.uhr === zyklus(z) - TAG.kraeht) return 3;
+  if (z.uhr < zyklus(z)) return -1;
   z.uhr = 0;
   return 0;
 }

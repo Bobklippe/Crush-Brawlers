@@ -70,19 +70,24 @@ async function handy() {
   pruefe('Tasten mindestens 56 Pixel', Object.values(m).every((k) => k[2] >= 56), Math.round(m.springen[2]));
   pruefe('Tasten im Bild', Object.values(m).every(([x, y, w]) => x + w / 2 <= 851 && y + w / 2 <= 393 && y - w / 2 >= 0));
   let a = await f(s);
-  await t('touchStart', [150, 260, 1]); await t('touchMove', [210, 260, 1]); await s.waitForFunction((x) => window.figur().lage === 2 && window.figur().x > x + 1000, a.x, { timeout: 3000 }).catch(() => {});
-  let b = await f(s); pruefe('Stick rennt', b.lage === 2 && b.x > a.x + 1000);
-  const beides = hoechste(s, 900); await t('touchStart', [210, 260, 1], [m.springen[0], m.springen[1], 2]);
-  const h = await beides; b = await f(s); pruefe('Laufen und Springen zugleich', h > 2300 && b.vx > 80);
+  // Der Stick hat einen festen Platz: Wer daneben aufsetzt, verschiebt ihn nicht, und ganz am Rand geht es nach links
+  const mitte = () => s.evaluate(() => { const r = document.querySelector('.stick').getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; });
+  const [X, Y] = await mitte();
+  await t('touchStart', [4, Y, 1]); await s.waitForTimeout(450); let b = await f(s); pruefe('Daumen ganz am linken Rand läuft nach links', b.vx < -50 || b.x < a.x - 500, `${a.x} -> ${b.x}`);
+  pruefe('Stick bleibt an seinem Platz', (await mitte()).join() === `${X},${Y}`); await t('touchEnd'); await s.waitForTimeout(400); a = await f(s);
+  await t('touchStart', [X, Y, 1]); await t('touchMove', [X + 60, Y, 1]); await s.waitForFunction((x) => window.figur().lage === 2 && window.figur().x > x + 1000, a.x, { timeout: 3000 }).catch(() => {});
+  b = await f(s); pruefe('Stick rennt', b.lage === 2 && b.x > a.x + 1000);
+  const beides = hoechste(s, 900); await t('touchStart', [X + 60, Y, 1], [m.springen[0], m.springen[1], 2]);
+  const h = await beides; b = await f(s); pruefe('Laufen und Springen zugleich', h > 2300 && b.vx > 80, `Höhe ${h}, Tempo ${b.vx}, x ${b.x}`);
   const gedr = () => s.evaluate(() => [...document.querySelectorAll('.gedrueckt')].map((k) => k.classList[1]).sort().join('+'));
-  await t('touchMove', [210, 260, 1], [m.angriff[0], m.angriff[1], 2]); pruefe('Daumen rutscht zu Angriff', (await gedr()) === 'angriff');
-  await t('touchMove', [210, 260, 1], [(m.angriff[0] + m.schild[0]) / 2, (m.angriff[1] + m.schild[1]) / 2, 2]); pruefe('Zwischen Schild und Angriff gelten beide', (await gedr()) === 'angriff+schild');
+  await t('touchMove', [X + 60, Y, 1], [m.angriff[0], m.angriff[1], 2]); pruefe('Daumen rutscht zu Angriff', (await gedr()) === 'angriff');
+  await t('touchMove', [X + 60, Y, 1], [(m.angriff[0] + m.schild[0]) / 2, (m.angriff[1] + m.schild[1]) / 2, 2]); pruefe('Zwischen Schild und Angriff gelten beide', (await gedr()) === 'angriff+schild');
   await t('touchEnd'); pruefe('Loslassen löst alles', (await gedr()) === '');
   await s.waitForFunction(() => window.figur().boden >= 0 && window.figur().lage === 0, null, { timeout: 8000 });
   await t('touchStart', [(m.angriff[0] + m.schild[0]) / 2, (m.angriff[1] + m.schild[1]) / 2, 3]);
   pruefe('Ein Daumen zwischen Schild und Angriff greift', await s.waitForFunction(() => window.figur().lage === 21, null, { timeout: 1500 }).then(() => true, () => false)); await t('touchEnd');
   await s.waitForFunction(() => window.figur().lage === 0, null, { timeout: 4000 });
-  await t('touchStart', [150, 260, 1]); await t('touchMove', [170, 260, 1]); await s.waitForTimeout(300); b = await f(s); pruefe('Leichtes Neigen geht', b.lage === 1, `Lage ${b.lage}`); await t('touchEnd');
+  await t('touchStart', [X, Y, 1]); await t('touchMove', [X + 24, Y, 1]); await s.waitForTimeout(300); b = await f(s); pruefe('Leichtes Neigen geht', b.lage === 1, `Lage ${b.lage}`); await t('touchEnd');
   await s.keyboard.press('KeyA'); await s.waitForTimeout(50); pruefe('Tastatur blendet das Gamepad aus', await s.evaluate(() => !document.querySelector('.gamepad').classList.contains('an')));
   // Tasten einstellen: Das Gamepad scheint durch das Menü
   await s.tap('.rad'); await s.waitForTimeout(200);
@@ -94,7 +99,7 @@ async function handy() {
   await s.tap('.menue .haupt'); await s.waitForTimeout(1300);
   pruefe('Bildrate wird angezeigt', /^\d+ fps/.test(await s.textContent('.rate')), await s.textContent('.rate'));
   // Hochkant steht der Kampf still
-  await t('touchStart', [150, 260, 1]); await t('touchMove', [90, 260, 1]); await s.waitForTimeout(200);
+  await t('touchStart', [X, Y, 1]); await t('touchMove', [X - 60, Y, 1]); await s.waitForTimeout(200);
   await s.setViewportSize({ width: 393, height: 851 }); pruefe('Hochkant kommt der Hinweis', await s.isVisible('.drehen'));
   await s.waitForTimeout(200); a = await f(s); await s.waitForTimeout(500); b = await f(s); pruefe('Hochkant steht das Spiel still', a.x === b.x && a.zeit === b.zeit);
   await t('touchEnd');

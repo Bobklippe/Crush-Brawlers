@@ -19,7 +19,7 @@ it('paar', () => {
     for (const g of GEGNER) {
       let siege = 0, zeit = 0, flug = 0; const tod = [[0, 0, 0], [0, 0, 0]]; const d: Record<number, number> = {}, d2: Record<number, number> = {}, raus: Record<number, number> = {}, raus2: Record<number, number> = {}; let letzt = [-1, -1];
       for (let r = 0; r < N; r++) {
-        const ich = r & 1, W = ich ? [FIGUREN[g], FIGUREN[FIG]] : [FIGUREN[FIG], FIGUREN[g]], z = neuesSpiel(A[ort], 900 + r * 37, 2, { wind: true }), m = [neuesGedaechtnis(s), neuesGedaechtnis(s)];
+        const ich = r & 1, W = ich ? [FIGUREN[g], FIGUREN[FIG]] : [FIGUREN[FIG], FIGUREN[g]], z = neuesSpiel(A[ort], 900 + r * 37, 2, { wind: true, haerte: { leicht: 1, mittel: 2, schwer: 3 }[s] }), m = [neuesGedaechtnis(s), neuesGedaechtnis(s)];
         const zul = [-999, -999], leb = [0, 0], vor = [0, 0];
         for (let i = 0; i < 24000 && z.phase !== Phase.Vorbei; i++) {
           const e = rechneSchritt(z, [denke(z, 0, A[ort], r, m[0], W[0]), denke(z, 1, A[ort], r, m[1], W[1])], A[ort], W);

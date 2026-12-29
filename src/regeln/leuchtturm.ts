@@ -8,6 +8,7 @@
 import { stelleBurg } from './burg';
 import type { Arena, Plattform } from './arena';
 import { etage } from './etage';
+import { lang } from './gefahr';
 import type { Zustand } from './spiel';
 import { stelleSchiff } from './traeger';
 import { stelleMond } from './traummond';
@@ -37,10 +38,12 @@ export const FLUT = {
   /** Beginnt bei dieser Stellung der Scheibe (je Plattform), damit immer eine Plattform bereitsteht. */
   beginn: 100,
   warnung: 240,
-  dauer: 960,
-  /** So lange läuft die Welle durchs Bild, ab wann das Wasser wieder sinkt. */
+  dauer: 1340,
+  /** So lange läuft die Welle durchs Bild, und so lange vor dem Ende sinkt das Wasser. */
   welle: 144,
-  sinktAb: 760,
+  sinkt: 200,
+  /** So viele Plattformen ziehen je nach Härte dazwischen vorbei, manchmal eine mehr. */
+  ruhepause: [3, 2, 2, 1],
   weit: 19000,
 } as const;
 
@@ -104,16 +107,16 @@ export function rettung(arena: Arena): Plattform | null {
 
 /** Wo die Flutwelle gerade steht, nur während sie durchs Bild läuft, sonst null. */
 export function wellenfront(z: Zustand): number | null {
-  const t = FLUT.dauer - z.flutRest;
+  const t = lang(z, FLUT.dauer) - z.flutRest;
   return z.flutLage === 2 && t < FLUT.welle ? z.flutRichtung * (-FLUT.weit + ((FLUT.weit * 2 * t / FLUT.welle) | 0)) : null;
 }
 
 /** Höhe der Wasseroberfläche an dieser Stelle. */
 export function wasserstand(z: Zustand, x: number): number {
   if (z.flutLage !== 2) return FLUT.ruhe;
-  const front = wellenfront(z), t = FLUT.dauer - z.flutRest;
+  const front = wellenfront(z), t = FLUT.sinkt - z.flutRest;
   if (front !== null) return (front - x) * z.flutRichtung >= 0 ? FLUT.hoch : FLUT.ruhe;
-  return t < FLUT.sinktAb ? FLUT.hoch : FLUT.hoch - (((FLUT.hoch - FLUT.ruhe) * (t - FLUT.sinktAb) / (FLUT.dauer - FLUT.sinktAb)) | 0);
+  return t < 0 ? FLUT.hoch : FLUT.hoch - (((FLUT.hoch - FLUT.ruhe) * t / FLUT.sinkt) | 0);
 }
 
 /** Dreht die Scheibe weiter und lässt die Flut kommen und gehen. Meldet die neue Lage der Flut, sonst -1. */
@@ -129,6 +132,6 @@ export function gezeiten(z: Zustand, kampf: boolean): number {
   if (--z.flutRest > 0) return -1;
   z.flutLage = z.flutLage === 1 ? 2 : 0;
   // In Ruhe zählt `flutRest`, wie viele Plattformen noch vorbeiziehen
-  z.flutRest = z.flutLage === 2 ? FLUT.dauer : 2 + ((z.zufall >>> 9) & 1);
+  z.flutRest = z.flutLage === 2 ? lang(z, FLUT.dauer) : (FLUT.ruhepause[z.haerte] ?? 2) + ((z.zufall >>> 9) & 1);
   return z.flutLage;
 }

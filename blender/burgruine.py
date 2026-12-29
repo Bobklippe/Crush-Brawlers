@@ -63,9 +63,13 @@ def offen(F, p, fl, c, mat=MATT):
         q = [Vector(p[i]) for i in f]; nor = (q[1] - q[0]).cross(q[2] - q[0]); F.f.append(tuple(n + i for i in (f if nor.y <= 0 else reversed(f))))
 
 
-def blatt(F, o, g, c):
+def blatt(F, o, g, c, fein=False):
     """Ein einfaches Efeublatt."""
     x, y, z = o; w = R.uniform(-.7, .7); s, k = math.sin(w) * g, math.cos(w) * g
+    if fein:  # fünf Lappen wie echter Efeu, die Adern bleiben hell
+        q = [(0, .32), (-.50, .58), (-.66, .05), (-.30, -.16), (0, -1.0), (.30, -.16), (.66, .05), (.50, .58)]
+        p = [(x, y - .05, z)] + [(x + (u * k + v * s) * 1.1, y - (.0 if i % 2 else .03), z + (v * k - u * s) * 1.1) for i, (u, v) in enumerate(q)]
+        offen(F, p, [(0, 1, 2, 3), (0, 3, 4, 5), (0, 5, 6, 7), (0, 7, 8, 1)], [ton(misch(c, EFEU2, .5), .1)] + [ton(misch(c, EFEU, .35), .1)] * 8); return
     p = [(x, y, z + g * .5), (x - k * .6, y - .05, z + s * .3), (x - s * .5, y - .02, z - g * .75), (x + k * .6, y - .05, z - s * .3)]
     offen(F, p, [(0, 1, 2, 3)], c)
 
@@ -74,13 +78,21 @@ def efeu(F, x, y, z, lang, breit=.5, dicht=16):
     """Hängender oder kletternder Efeu von (x, z) abwärts."""
     for i in range(int(lang * dicht)):
         t = R.random() ** .8; w = breit * (1 - t * .7)
-        blatt(F, (x + R.uniform(-w, w), y - R.uniform(.02, .12), z - t * lang), R.uniform(.09, .19), ton(misch(EFEU, EFEU2, R.random() ** 1.5), .15))
+        blatt(F, (x + R.uniform(-w, w), y - R.uniform(.02, .12), z - t * lang), R.uniform(.09, .19), ton(misch(EFEU, EFEU2, R.random() ** 1.5), .15), True)
 
 
 def gras(F, x, y, z, n=5, g=.22):
-    for _ in range(n):
-        a = x + R.uniform(-.18, .18); q = y + R.uniform(-.12, .12); s = R.uniform(-.10, .10); h = g * R.uniform(.6, 1.3); c = misch(GRAS, GRAS2, R.random())
-        F.teil([(a - .018, q, z), (a + .018, q, z), (a + s, q - .02, z + h), (a, q + .02, z)], [(0, 1, 2), (1, 3, 2), (3, 0, 2), (0, 3, 1)], [ton(GRAS), ton(GRAS), ton(c), ton(GRAS)])
+    for _ in range(n + 2):
+        a = x + R.uniform(-.17, .17); q = y + R.uniform(-.12, .12); s = R.uniform(-.14, .14); h = g * R.uniform(.55, 1.5); c = misch(GRAS, GRAS2, R.random()); u = ton(misch(GRAS, EFEU, .4))
+        offen(F, [(a - .024, q, z), (a + .024, q, z), (a + s * .35 + .017, q - .02, z + h * .6), (a + s * .35 - .017, q - .02, z + h * .6), (a + s, q - .05, z + h)], [(0, 1, 2, 3), (3, 2, 4)], [u, u, ton(misch(u, c, .6)), ton(misch(u, c, .6)), ton(misch(c, GRAS2, .5))])
+
+
+def wiesenblume(F, x, y, z):
+    """Gänseblümchen, Butterblume oder Glockenblume, jede nur ein paar Dreiecke."""
+    h = R.uniform(.13, .27); s = R.uniform(-.05, .05); c, m, g = R.choice(((farbe("#fff6e2"), farbe("#f2b32c"), .055), (farbe("#ffd23c"), farbe("#e08a1c"), .045), (farbe("#e58ad0"), farbe("#fff0c0"), .05), (farbe("#fff6e2"), farbe("#f2b32c"), .06)))
+    offen(F, [(x - .008, y, z), (x + .008, y, z), (x + s, y - .01, z + h)], [(0, 1, 2)], GRAS)
+    p = [(x + s, y - .05, z + h)] + [(x + s + math.cos(.6283 * j) * g * (1.25 if j % 2 else .5), y - .03, z + h + math.sin(.6283 * j) * g * (1.25 if j % 2 else .5)) for j in range(10)]
+    offen(F, p, [(0, 1 + j, 1 + (j + 1) % 10) for j in range(10)], [m] + [c] * 10)
 
 
 def felsen(F, x0, x1, y0, y1, z0, z1, n=17, seg=30, schmal=.55):
@@ -157,6 +169,7 @@ def hof(s):
     for i in range(6): quader(F, (innen + s * R.uniform(.0, .3), R.uniform(-1.4, 1.5), -.5 - i * .42), (R.uniform(.4, .8), R.uniform(.5, .9), .4), stein(), wackel=.05)
     for x, l, w in ((a + .5, 1.9, .45), (a + 2.1, 1.1, .5), (a + 3.4, 2.3, .4), (b - 1.6, 1.6, .5), (b - 1.0, 2.2, .3)): efeu(F, x, -1.83, -.02, l, w)
     for i in range(46): gras(F, R.uniform(a + .1, b - .1), R.choice((R.uniform(-1.72, -1.55), R.uniform(1.4, 4))), 0, 5, .2)
+    for i in range(26): wiesenblume(F, R.uniform(a + .1, b - .1), R.choice((R.uniform(-1.72, -1.5), R.uniform(1.4, 3.6))), 0)
     # Trümmer im hinteren Teil des Hofs
     for i in range(12): quader(F, (R.uniform(a + .6, b - .6), R.uniform(2.6, 4), .16), (R.uniform(.35, .7), R.uniform(.35, .6), .34), misch(stein(), MOOS, R.uniform(0, .5)), Matrix.Rotation(R.uniform(0, 3), 3, "Z") @ dreh_y(R.uniform(-.3, .3)), wackel=.04)
     # Rückwand mit Spitzbogenfenstern, zur Schlucht hin zerfallen
@@ -192,6 +205,7 @@ def turmrest():
     for x, l in ((-6.8, 1.5), (-5.9, .8), (-4.6, 1.8)): efeu(F, x, -1.0, 2.86, l, .35)
     efeu(F, -7.2, 2.6, 8.2, 5.2, .8, 22)
     for _ in range(12): gras(F, R.uniform(-6.9, -4.4), R.uniform(.6, 2.1), 2.9, 5, .2)
+    for _ in range(9): wiesenblume(F, R.uniform(-6.9, -4.4), R.uniform(-.9, 2.0), 2.9)
     return F
 
 
@@ -202,7 +216,7 @@ def torbogen():
     spitzbogen(F, 5.65, 1.5, 1.0, 1.75, 1.25, .3, .8, 7)
     zinnen(F, 4.35, 6.95, 1.95, 2.9, .5, .55, .35, .15)
     # Zerbrochene Rundtürmchen auf Kragsteinen links und rechts dahinter
-    for x, h in ((3.9, 5.4), (7.4, 7.0)):
+    for x, h in ((3.9, 3.9), (7.4, 6.2)):
         z = 0
         while z < h:
             hh = .45
@@ -212,7 +226,7 @@ def torbogen():
                 quader(F, (x + math.cos(w) * .78, 3.4 + math.sin(w) * .78, z + .22), (.36, .42, .43), stein(), Matrix.Rotation(w, 3, "Z"), .03)
             z += hh
         F.schlauch([(x, 3.4, 0), (x, 3.4, h - 1.2)], .68, DUNKEL, 12); efeu(F, x - .2, 2.55, h - .8, h * .6, .5, 18)
-    wasserspeier(F, (7.9, 2.7, 5.6), -.6, .85); wasserspeier(F, (3.3, 2.7, 4.0), math.pi + .6, .7)
+    wasserspeier(F, (7.9, 2.7, 4.9), -.6, .85); wasserspeier(F, (3.3, 2.7, 3.0), math.pi + .6, .7)
     for x, l in ((4.5, 1.6), (5.5, .7), (6.8, 2.0)): efeu(F, x, -1.0, 2.86, l, .35)
     return F
 
@@ -249,11 +263,12 @@ def rosen(auf):
 def giebel():
     """Der große Klostergiebel hinter der Schlucht, nach dem Vorbild von Tintern: Man sieht durch das Fenster in den Himmel."""
     F = Form(); y = 0
-    oben = lambda x: 15.2 - abs(x) * 1.55 if abs(x) < 4.4 else 6.4 + 1.3 * math.sin(x * 1.9) - (abs(x) - 4.4) * .5
-    loch = lambda x, z: im_bogen(x, z, 0, 5.2, 5.2, 4.6, .8) or (x * x + (z - 11.6) ** 2 < .62) or any(im_bogen(x, z, q, 3.2, 1.3, 1.1, .8) for q in (-5.9, 5.9))
-    wand(F, -7.6, 7.6, y, -7, 15, .9, oben=oben, loch=loch, h=.52, b=.95, moos=.06, fein=False)
+    oben = lambda x: 15.2 - abs(x) * 1.55 if -3.9 < x < 2.6 else 7.4 + 1.2 * math.sin(x * 2.6) - (abs(x) - 3) * 1.25
+    loch = lambda x, z: im_bogen(x, z, 0, 5.2, 5.2, 4.6, .8) or (x * x + (z - 11.6) ** 2 < .62)
+    felsen(F, -6.2, 6.0, -1.9, 3.2, -1.1, -15, 13, 26, .5); efeu(F, -3, -2.2, -1.2, 4, 1.2, 14); efeu(F, 2.6, -2.2, -1.2, 5, 1.0, 14)
+    for i in range(16): quader(F, (R.uniform(2.2, 5.4), R.uniform(-1.8, -.6), -1.1 + R.uniform(.1, .5)), (R.uniform(.5, 1), R.uniform(.5, .9), .5), misch(stein(), MOOS, R.uniform(0, .6)), Matrix.Rotation(R.uniform(0, 3), 3, 'Z'), .04, .05)
+    wand(F, -5.0, 4.6, y, -1.3, 15, .9, oben=oben, loch=loch, h=.52, b=.95, moos=.06, fein=False)
     spitzbogen(F, 0, y - .1, 5.2, 5.2, 4.6, .42, 1.15, 13)
-    for q in (-5.9, 5.9): spitzbogen(F, q, y - .1, 3.2, 1.3, 1.1, .24, 1.1, 6)
     c = ton(STEIN[2]); s = .085
     for x in (-1.3, 0, 1.3): F.schlauch([(x, y, .8), (x, y, 5.4 if x else 6.0)], s * 1.2, c, 6)
     for x in (-1.95, -.65, .65, 1.95):
@@ -261,11 +276,11 @@ def giebel():
     for m, r in (((0, 7.65), 1.25), ((-1.35, 6.75), .42), ((1.35, 6.75), .42)):
         F.schlauch([(m[0] + math.cos(6.2832 * i / 20) * r, y, m[1] + math.sin(6.2832 * i / 20) * r) for i in range(21)], s * 1.1, c, 6)
     for i in range(6): w = i * 1.0472; F.schlauch([(math.cos(6.2832 * j / 12) * .4 + math.cos(w) * .74, y, 7.65 + math.sin(6.2832 * j / 12) * .4 + math.sin(w) * .74) for j in range(13)], s * .8, c, 5)
-    for x, h in ((-7.7, 9.5), (7.7, 8.2), (-4.5, 11), (4.5, 9.8)):
-        for i in range(round((h + 7) / .55)): quader(F, (x, y - .35, -7 + (i + .5) * (h + 7) / round((h + 7) / .55)), (.95, 1.5, .56), stein(), fase=0, wackel=.03)
+    for x, h in ((-4.5, 10.5), (4.4, 5.6)):
+        for i in range(round((h + 1.3) / .55)): quader(F, (x, y - .35, -1.3 + (i + .5) * (h + 1.3) / round((h + 1.3) / .55)), (.95, 1.5, .56), stein(), fase=0, wackel=.03)
         F.ringe([[(x + sx * .5, y - .35 + sy * .7, h - .1) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(x + sx * .03, y - .35 + sy * .03, h + 1.9) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]], [stein(), stein()])
-    for x, z, l, b in ((-7, 6.5, 6, .9), (-3.6, 9, 4.5, .8), (3.4, 9.6, 3.2, .6), (6.9, 6, 7, .9), (5, 5.5, 3, .7)):
-        for i in range(int(l * 16)): t = R.random(); blatt(F, (x + R.uniform(-b, b) * (1 - t * .5), y - 1.15 if abs(x) > 6 else y - .55, z - t * l), R.uniform(.2, .36), ton(misch(EFEU, EFEU2, R.random())))
+    for x, z, l, b in ((-4.5, 9.4, 7, .7), (-3.6, 9, 4.5, .7), (3.4, 9.2, 3.6, .6), (4.4, 5.2, 5, .7)):
+        for i in range(int(l * 16)): t = R.random(); blatt(F, (x + R.uniform(-b, b) * (1 - t * .5), y - 1.15 if abs(x) > 4 else y - .55, z - t * l), R.uniform(.2, .36), ton(misch(EFEU, EFEU2, R.random())))
     return F
 
 
@@ -350,7 +365,7 @@ def huegel():
             for i in range(n + 1):
                 x = (i / n - .5) * (y * 2.6 + 60); u = x / (y + 20)
                 kamm = basis + hoch * (.55 + .45 * abs(u) ** .8 + .22 * math.sin(u * 4.1 + ph) + .10 * math.sin(u * 11 + ph * 3))
-                if y > 70: kamm += 9 * math.exp(-((x - 17) / 13) ** 2)
+                if y > 70: kamm += 9 * math.exp(-((x - 11) / 12) ** 2)
                 r.append((x, y - (4 - t) * 3.2, kamm - (4 - t) ** 1.5 * 1.5)); farb.append(ton(farbe(c), .2))
             ringe.append(r)
         p = [q for r in ringe for q in r]; k = n + 1
@@ -368,6 +383,35 @@ def tanne(etagen, seg, hoch=6.0):
         F.p += [Vector(q) for q in aussen] + [Vector((0, 0, z + h)), Vector((0, 0, z + .1))]; F.c += [ton(misch(c, TANNE2, .5), .15) for _ in aussen] + [misch(c, TANNE, .5), TANNE]; F.m += [MATT] * (seg + 2); F.w += [{}] * (seg + 2)
         F.f += [(n + j, n + (j + 1) % seg, n + seg) for j in range(seg)] + [(n + (j + 1) % seg, n + j, n + seg + 1) for j in range(seg)]
     return F
+
+
+def tanne_nah(hoch=6.0):
+    """Tanne aus einzelnen, hängenden Ästen mit gezackten Rändern."""
+    F = Form(); F.schlauch([(0, 0, -1), (.03, 0, hoch * .5), (0, 0, hoch * .97)], [.19, .12, .02], RINDE, 6); n = 18
+    for i in range(n):
+        t = i / n; z = .55 + t * (hoch - .75); l = 1.95 * (1 - t) ** .8 + .16; zahl = 9 if i < 11 else 6
+        for j in range(zahl):
+            w = 6.2832 * (j + .5 * (i % 2)) / zahl + R.uniform(-.2, .2); L = l * R.uniform(.92, 1.12) * (.74 if j % 2 else 1.06); dx, dy = math.cos(w), math.sin(w); b = L * .30 + .08; c = misch(TANNE, TANNE2, min(1, t * .5 + R.random() * .5)); fall = .58 + .22 * (1 - t); p, f = [], []
+            for k, (u, v) in enumerate(((0, .18), (.36, 1.0), (.66, .72), (1.0, .02))):
+                h = z + .10 * L * math.sin(u * 2.4) - fall * L * u * u; m = (dx * L * u, dy * L * u)
+                for s in (-1, 0, 1): q = u - .10 * abs(s); p.append((dx * L * q - dy * s * b * v, dy * L * q + dx * s * b * v, h - ((.06 + .36 * L * v) if s else 0))); f.append(ton(misch(c, TANNE if u < .3 else TANNE2, .7 if u < .3 else .55 * u), .12))
+            o = len(F.p); F.p += [Vector(q) for q in p]; F.c += f; F.m += [MATT] * 12; F.w += [{}] * 12
+            for k in range(3): a = o + k * 3; F.f += [(a, a + 3, a + 4, a + 1), (a + 1, a + 4, a + 5, a + 2)]
+    return F
+
+
+def banner():
+    """Zerschlissenes Banner mit Flechtknoten, hängt von z = 0 nach unten. Das Spiel lässt es wehen."""
+    F = Form(); nx, nz = 10, 16; rot, rot2 = farbe("#a51f33"), farbe("#6d1428"); p, c = [], []
+    for k in range(nz + 1):
+        for i in range(nx + 1):
+            u, v = i / nx - .5, k / nz; fetzen = (.16 * abs(math.sin(i * 1.9)) + .10 * math.sin(i * 4.1)) if k == nz else 0
+            p.append((u * 1.1 * (1 - .06 * math.sin(v * 9)), 0, -v * 2.7 + fetzen - (.22 * (1 - abs(u) * 2) if k > nz - 3 else 0)))
+            c.append(ton(GOLD if abs(u) > .44 else misch(rot, rot2, min(1, v * .7 + .25 * abs(math.sin(i * 1.3)))), .08))
+    n = nx + 1; offen(F, p, [(k * n + i, k * n + i + 1, (k + 1) * n + i + 1, (k + 1) * n + i) for k in range(nz) for i in range(nx)], c)
+    for m in range(3): w = m * 2.0944 + 1.5708; F.schlauch([(math.cos(w) * .13 + math.cos(6.2832 * j / 14) * .17, -.03, -1.05 + math.sin(w) * .13 + math.sin(6.2832 * j / 14) * .17) for j in range(15)], .020, GOLD, 4, GLANZ)
+    F.schlauch([(math.cos(6.2832 * j / 20) * .36, -.03, -1.05 + math.sin(6.2832 * j / 20) * .36) for j in range(21)], .022, GOLD, 4, GLANZ)
+    F.schlauch([(-.68, 0, .02), (.68, 0, .02)], .035, HOLZ, 6); return F
 
 
 # ---------------------------------------------------------------- Nur nachts
@@ -436,7 +480,7 @@ def blume():
 
 
 TEILE = (("hof_l", lambda: hof(-1), .8), ("hof_r", lambda: hof(1), .8), ("turmrest", turmrest, .8), ("torbogen", torbogen, .8), ("rosenfels", rosenfels, .8), ("rosen_auf", lambda: rosen(1), .3), ("rosen_zu", lambda: rosen(0), .3),
-         ("giebel", giebel, .8), ("uhrturm", uhrturm, .8), ("schloss", lambda: schloss(0), 2), ("fenster", lambda: schloss(1), .1), ("huegel", huegel, .1), ("eiche", eiche, .4), ("tanne", lambda: tanne(9, 14), .6), ("tanne_fern", lambda: tanne(5, 8), .6),
+         ("giebel", giebel, .8), ("uhrturm", uhrturm, .8), ("schloss", lambda: schloss(0), 2), ("fenster", lambda: schloss(1), .1), ("huegel", huegel, .1), ("eiche", eiche, .4), ("tanne", tanne_nah, .5), ("banner", banner, .3), ("tanne_fern", lambda: tanne(5, 8), .6),
          ("bruecke", bruecke, .4), ("balkon", balkon, .4), ("wehrgang", wehrgang, .4), ("mauerstueck", mauerstueck, .4), ("hand", hand, .2), ("blume", blume, .15))
 if __name__ == "__main__":
     leeren(); bilder = "bilder" in sys.argv
@@ -445,7 +489,7 @@ if __name__ == "__main__":
         if n == "schloss": R.seed(99)
         o = f().netz(n, kante=35, schatten=s, strahlen=10 if bilder else 20)
         if bilder:
-            o.location = {"giebel": (0, 15, 0), "uhrturm": (-12.5, 12, 0), "schloss": (17, 74, 5), "fenster": (17, 74, 5), "tanne": (12.5, 7, -2), "tanne_fern": (15, 9, -2), "mauerstueck": (-3, 0, 5.3), "hand": (-3, 0, 0), "eiche": (-14.5, 5, -2), "blume": (3.3, 0, 0)}.get(n, (0, 0, 0))
+            o.location = {"giebel": (-2.6, 17, 0), "uhrturm": (-12.5, 12, 0), "schloss": (17, 74, 5), "fenster": (17, 74, 5), "tanne": (12.5, 7, -2), "tanne_fern": (15, 9, -2), "mauerstueck": (-3, 0, 5.3), "hand": (-3, 0, 0), "eiche": (-14.5, 5, -2), "blume": (3.3, 0, 0)}.get(n, (0, 0, 0))
             if n == "rosen_zu": o.hide_render = True
     if not bilder: ausgeben("burgruine")
     else: studio(1600, 900, 24); kamera((0, -26, 5.5), (0, 0, 2.6), 36); bild("burg_vorn"); kamera((-9, -13, 5), (-4, 1, 1.5), 34); bild("burg_nah")

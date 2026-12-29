@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { einstellungen, type Stufe } from '../einstellungen';
 import { BURGRUINE } from '../regeln/arena';
-import { BLUMENORTE, dunkel, giftstand, graut, HAENDE, istNacht, mondschein, nachtzeit, schlagzahl, Spuk, spukzeit } from '../regeln/burg';
+import { normuhr, BLUMENORTE, dunkel, giftstand, graut, HAENDE, istNacht, mondschein, nachtzeit, schlagzahl, Spuk, spukzeit } from '../regeln/burg';
 import type { Ereignis, Zustand } from '../regeln/spiel';
 import { stelleTageszeit } from './burghimmel';
 import { Form, type Teilchensystem } from './effekte';
@@ -199,17 +199,28 @@ export class BurgBild {
     };
     for (const n of ['hof_l', 'hof_r', 'turmrest', 'torbogen', 'rosenfels']) lege(n, 0, 0, 0, 1, 0, false);
     this.rosen = [lege('rosen_auf'), lege('rosen_zu')];
-    lege('giebel', 0, -0.4, -15); lege('uhrturm', -12.5, 0, -12); lege('schloss', 17, 5, -74); lege('huegel');
+    lege('giebel', -2.7, -0.4, -17, 0.96, 0.10); lege('uhrturm', -12.5, 0, -12); lege('schloss', 11, 5.5, -74); lege('huegel');
     // Fenster im fernen Schloss: tagsüber dunkel, abends geht Licht an
     this.fenster = new ShaderMaterial({ uniforms: { uZeit: gemeinsam.uZeit, uAn: { value: 0 } }, vertexShader: PUNKT, fragmentShader: `${KOPF} uniform float uAn,uZeit; void main(){ float z=fract(sin(dot(floor(vWelt.xy*.8),vec2(12.9,78.2)))*437.5); gl_FragColor=vec4(mix(vec3(.10,.11,.16),vec3(3.4,1.7,.55)*(.9+.1*sin(uZeit*3.+z*40.)),smoothstep(z*.8,z*.8+.2,uAn)*step(.18,z)),1.); }` });
-    lege('fenster', 17, 5, -74, 1, 0, true, this.fenster);
+    lege('fenster', 11, 5.5, -74, 1, 0, true, this.fenster);
+    // Banner aus besseren Zeiten, sie wehen im Abendwind
+    const tuch = new ShaderMaterial({ side: DoubleSide, uniforms: { uZeit: gemeinsam.uZeit, uSonnenfarbe: gemeinsam.uSonnenfarbe, uHimmelslicht: gemeinsam.uHimmelslicht, uSonne: gemeinsam.uSonne, uPinsel: gemeinsam.uPinsel },
+      vertexShader: `${KOPF} attribute vec3 color; uniform float uZeit; varying float vFalte; void main(){ vec3 p=position; float w=clamp(-p.y*.42,0.,1.), t=uZeit*1.5+modelMatrix[3].x; float a=sin(p.y*2.1+p.x*2.4+t)*.6+sin(p.y*3.7-p.x*3.1+t*1.63)*.4; p.z+=a*w*.30+w*w*.12; p.x+=sin(t*.6+p.y)*.10*w; vFalte=cos(p.y*2.1+p.x*2.4+t)*w; vec4 q=modelMatrix*vec4(p,1.); vWelt=q.xyz; vUv=vec2(uv.x,1.-uv.y); vFarbe=color; vN=normal; vB=position; gl_Position=projectionMatrix*viewMatrix*q; }`,
+      fragmentShader: `${KOPF} uniform vec3 uSonnenfarbe,uHimmelslicht,uSonne; uniform sampler2D uPinsel; varying float vFalte; void main(){ float s=texture2D(uPinsel,vB.xy*.9).r-.5; float l=clamp(.55+.45*vFalte,0.,1.); gl_FragColor=vec4(vFarbe*(1.+s*.35)*(uSonnenfarbe*l*.85+uHimmelslicht*(.75+.35*l)),1.); }` });
+    for (const [x, y, z, g, r] of [[-4.45, 5.9, -1.55, 0.92, 0.42], [7.42, 5.2, -2.1, 0.82, 0]] as const) lege('banner', x, y, z, g, r, true, tuch);
+    // Wasserfall aus den Hügeln ins Tal, mit Gischt am Fuß
+    const fall = new Mesh(new PlaneGeometry(1, 1, 1, 1), new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uZeit: gemeinsam.uZeit, uPinsel: gemeinsam.uPinsel, uSonnenfarbe: gemeinsam.uSonnenfarbe, uHimmelslicht: gemeinsam.uHimmelslicht, uDunstWarm: gemeinsam.uDunstWarm },
+      vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `varying vec2 vU; uniform float uZeit; uniform sampler2D uPinsel; uniform vec3 uSonnenfarbe,uHimmelslicht,uDunstWarm; void main(){ float t=pow(1.-vU.y,.6), st=smoothstep(.62,.58,vU.y)+smoothstep(.36,.32,vU.y); float b=.055+.030*st+.02*(1.-vU.y), x=(vU.x-.5-.035*(st-1.)-.02*sin(vU.y*7.))/b; float a=texture2D(uPinsel,vec2(x*.33,vU.y*.5*(1.2-.4*vU.y)+uZeit*.20)).r, c=texture2D(uPinsel,vec2(x*.8+.4,vU.y*.9+uZeit*.33)).r;
+        float A=smoothstep(1.,.72,abs(x)+(a-.5)*.5)*smoothstep(1.,.93,vU.y+(a-.5)*.05)*(.62+.5*c); float g=(smoothstep(.30,.0,vU.y)*smoothstep(.5,.1,abs(vU.x-.5))+.7*smoothstep(.07,.0,abs(vU.y-.60))*smoothstep(.16,.02,abs(vU.x-.5))+.6*smoothstep(.07,.0,abs(vU.y-.34))*smoothstep(.2,.02,abs(vU.x-.5)))*(.45+.7*texture2D(uPinsel,vU*vec2(1.4,.8)+vec2(uZeit*.02,-uZeit*.05)).r); vec3 f=(uSonnenfarbe*.36+uHimmelslicht*1.25)*(.62+.75*a*c*1.6); f=mix(f,uDunstWarm*1.15,g*.6+t*.12); gl_FragColor=vec4(f,clamp(max(A,g),0.,1.)*smoothstep(.0,.12,vU.y)); }` }));
+    fall.scale.set(15, 17, 1); fall.position.set(3.6, -0.9, -40.2); fall.layers.set(EBENE_WEICH); this.gruppe.add(fall);
     // Zwei Felsinseln neben der Burg mit alten Eichen
     for (const [o, s] of [[LINKS, 1], [RECHTS, -1]] as const) {
       const m = lege('rosenfels', 0, 0, 0, 1); m.scale.set(2.1 * s, 1.6, 2.2); m.position.set(o.x - 10.1 * 2.1 * s, o.y + 1.3 * 1.6, o.z + 1);
       lege('eiche', o.x + 0.9 * s * -1, o.y - 0.1, o.z - 2.2, 1.45, s > 0 ? 0.3 : 2.7);
     }
     // Tannen: nahe einzeln, der Wald auf den Hügeln als eine Menge
-    const nahe: [number, number, number, number][] = [[-22, -6, -10, 1.7], [-19.5, -6.5, -13, 2.2], [-25.5, -7, -14, 2.5], [21.5, -6, -11, 1.9], [24.5, -7, -14, 2.5], [14.6, -7.5, -15, 2.0], [28, -7, -13, 2.1], [-29, -7, -12, 2.2], [-9.4, -7.5, -19, 2.5], [10.4, -7.5, -18, 2.3]];
+    const nahe: [number, number, number, number][] = [[-22, -6, -10, 1.7], [-19.5, -6.5, -13, 2.2], [-25.5, -7, -14, 2.5], [21.5, -6, -11, 1.9], [24.5, -7, -14, 2.5], [14.6, -7.5, -15, 2.0], [28, -7, -13, 2.1], [-29, -7, -12, 2.2], [-9.4, -7.5, -19, 2.5], [10.4, -7.5, -18, 2.3], [-1.6, -12, -8, 1.45], [1.3, -12.5, -10.5, 1.6], [0.1, -11.8, -6.5, 1.15], [3.6, -10.5, -13, 1.5]];
     const nah = new InstancedMesh(teile.get('tanne')!, wald, nahe.length);
     nahe.forEach(([x, y, z, g], i) => setze(nah, i, x, y, z, 0, zufall(i) * 6, 0, g));
     const zahl = wenig ? 130 : hoch ? 340 : 230, viele = new InstancedMesh(teile.get('tanne_fern')!, fern, zahl);
@@ -248,7 +259,7 @@ export class BurgBild {
       const m = new Mesh(t(n), stoff); m.position.set(x, y, z); m.scale.setScalar(g); m.rotation.y = ry; m.layers.set(EBENE_WEICH); this.gruppe.add(m); this.tiere.set(n, m); return m;
     };
     tier('einhorn', LINKS.x + 1.2, LINKS.y, LINKS.z + 1.6, 1.15, 0.25); tier('troll', RECHTS.x - 0.6, RECHTS.y - 0.1, RECHTS.z + 1.2, 1.25, -0.45); tier('trollaugen', RECHTS.x - 0.6, RECHTS.y - 0.1, RECHTS.z + 1.2, 1.25, -0.45);
-    tier('pilzring', LINKS.x + 0.4, LINKS.y, LINKS.z + 2.6, 1.2); tier('gruener_mann', -12.5, 4.7, -9.95, 1.35); tier('wichtel', -2.75, 0, -2.3, 1.0, -0.9); tier('hahn', 3.95, 4.95, -2.75, 1.15); tier('eule', 7.35, 6.5, -2.75, 1.0, -0.9); tier('drache', 0, 20, -60, 2.2);
+    tier('pilzring', LINKS.x + 0.4, LINKS.y, LINKS.z + 2.6, 1.2); tier('gruener_mann', -12.5, 4.7, -9.95, 1.35); tier('wichtel', -2.75, 0, -2.3, 1.0, -0.9); tier('hahn', 3.95, 3.78, -2.75, 1.15); tier('eule', 7.35, 5.85, -2.75, 1.0, -0.9); 
     const spuk = (n: string, g: number, stark: number) => { const s = geisterstoff(0, stark), m = new Mesh(t(n), s); m.scale.setScalar(g); m.layers.set(EBENE_WEICH); m.renderOrder = 63; m.visible = false; this.gruppe.add(m); this.spuk.push({ m, s, was: n }); };
     spuk('weisse_frau', 1.75, 0.8); spuk('reiter', 2.6, 0.95);
     for (let i = 0; i < 6; i++) spuk('elfe', 1.15, 0.85);
@@ -274,11 +285,6 @@ export class BurgBild {
       // Ab und zu huscht eine kleine Gruppe durchs Bild
       const d = 11 + i % 2 * 3, p = ((z + (i % 3) * 0.5 + Math.floor(i / 3) * 4.7) % d) / 3.2, r = i % 2 ? 1 : -1; o.x = r * (-20 + p * 40); o.y = 5 + (i % 3) * 1.7 + Math.sin(p * 9 + i) * 1.2; o.z = -3.2 - (i % 4) * 2; o.ry = r > 0 ? 0 : Math.PI; o.da = p < 1 ? 1 : 0;
     });
-    schar(null, 'fl_drache', 1, 2.2, 2.6, 0.5, tag, (_i, z, o) => this.drachenort(z, o));
-  }
-
-  private drachenort(z: number, o: { x: number; y: number; z: number; ry: number }): void {
-    const a = z * 0.13; o.x = 17 + Math.cos(a) * 24; o.z = -66 + Math.sin(a) * 15; o.y = 25 + Math.sin(a * 2) * 2.5; o.ry = -a - Math.PI / 2;
   }
 
   aufscheuchen(): void { this.schreck = 1; }
@@ -309,7 +315,7 @@ export class BurgBild {
     this.zeit += dt;
     this.schreck = Math.max(0, this.schreck - dt * 0.35);
     this.kraehtNoch = Math.max(0, this.kraehtNoch - dt);
-    const t = this.zeit, jetzt = z.windAn ? z.uhr + a : z.uhr, n = this.nacht = stelleTageszeit(jetzt), da = istNacht(z), viel = einstellungen.ruhig ? 0.5 : 1, teil = this.teilchen;
+    const t = this.zeit, jetzt = z.windAn ? z.uhr + a : z.uhr, n = this.nacht = stelleTageszeit(normuhr(z, jetzt)), da = istNacht(z), viel = einstellungen.ruhig ? 0.5 : 1, teil = this.teilchen;
     const weich = (von: number, nach: number, tempo: number) => von + (nach - von) * (1 - Math.exp(-dt * tempo));
     if (this.fenster) this.fenster.uniforms.uAn!.value = n;
     this.uhr.uniforms.uZahl!.value = schlagzahl(z);
@@ -392,7 +398,6 @@ export class BurgBild {
     const troll = tier('troll'), auf = n > 0.8; troll.scale.setScalar(1.25 + (auf ? Math.sin(t * 1.4) * 0.018 : 0)); tier('trollaugen').visible = auf && Math.sin(t * 0.9) + Math.sin(t * 0.37) > -1.35; tier('trollaugen').scale.copy(troll.scale);
     const h = tier('hahn'); h.rotation.z = this.kraehtNoch > 0 ? 0.35 + Math.sin(t * 24) * 0.06 : Math.sin(t * 1.1) * 0.05;
     const eule = tier('eule'); eule.rotation.y = -0.9 + Math.round(Math.sin(t * 0.33)) * 0.7;
-    const d = tier('drache'), o = { x: 0, y: 0, z: 0, ry: 0 }; this.drachenort(t, o); d.visible = tag; d.position.set(o.x, o.y + Math.sin(t * 2.6) * -0.4, o.z); d.rotation.y = o.ry;
     const x = tier('hexe'), f = ((t + 6) % 26) / 11; x.visible = n > 0.6 && f < 1; x.position.set(40 - f * 80, 8 + f * 7 + Math.sin(f * 14) * 1.0, -52); x.rotation.set(0, Math.PI, 0.1);
     const nt = nachtzeit(z), geistert = Math.max(0, n * 2 - 1);
     this.spuk.forEach((q, i) => {

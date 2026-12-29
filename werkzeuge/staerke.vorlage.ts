@@ -42,7 +42,7 @@ const FASSUNGEN: Record<string, (k: K, l: (typeof LERNEN)['leicht'], s: Staerke)
 };
 it('staerke', () => {
   const aus: string[] = [];
-  for (const [name, f] of Object.entries(FASSUNGEN)) for (const s of ['leicht', 'mittel', 'schwer'] as const) {
+  for (const [name, f] of Object.entries(FASSUNGEN)) for (const s of ['sehrleicht', 'leicht', 'mittel', 'schwer'] as const) {
     Object.assign(KOENNEN[s], ALT[s]); Object.assign(LERNEN[s], ALTL[s]);
     f(KOENNEN[s], LERNEN[s], s);
     aus.push(`${name.padEnd(12)} ${s.padEnd(7)}` + (Object.keys(MENSCHEN) as (keyof typeof MENSCHEN)[]).map((w) => { const m = miss(s, w, 60); return `${w}: teilt ${m.teilt.toFixed(0)} steckt ${m.steckt.toFixed(0)} Mensch gewinnt ${m.mensch.toFixed(0)}%`; }).join(' | '));

@@ -1,5 +1,7 @@
 import { Color, Vector3 } from 'three';
-import { TAG, ZYKLUS } from '../regeln/burg';
+import { TAG } from '../regeln/burg';
+
+const ZYKLUS = TAG.hell + TAG.daemmert + TAG.nacht;
 import { gemeinsam, RUHIG, SONNE_HIMMEL } from './licht';
 import { STERNE } from './nachthimmel';
 
@@ -29,7 +31,7 @@ const TAGESLAUF: readonly Stimmung[] = [
   { um: ZYKLUS, ...MORGENROT },
 ];
 
-/** Stellt Licht und Himmel auf die Uhrzeit der Regeln. Gibt zurück, wie sehr es Nacht ist (0 bis 1). */
+/** Stellt Licht und Himmel auf die Uhrzeit bei mittlerer Härte (`normuhr`). Gibt zurück, wie sehr es Nacht ist (0 bis 1). */
 export function stelleTageszeit(uhr: number): number {
   let i = 0;
   while (i < TAGESLAUF.length - 2 && uhr >= TAGESLAUF[i + 1]!.um) i++;
@@ -46,7 +48,7 @@ export function stelleTageszeit(uhr: number): number {
   s.set(-0.60 + 1.16 * lauf, 0.012 + 0.21 * Math.sin(Math.PI * Math.min(1.1, Math.max(-0.1, lauf))), Math.max(0, 1 - nacht * 1.6) * (1 - 0.72 * Math.sin(Math.PI * Math.min(1, Math.max(0, lauf)))));
   const m = burgzeit.uMondort.value, n = (uhr - abend) / TAG.nacht;
   // Er steht im großen Kirchenfenster, wie auf den Bildern der Romantiker
-  m.set(0.085 - 0.13 * n, 0.085 + 0.045 * Math.sin(Math.PI * Math.min(1, Math.max(0, 0.1 + n * 0.8))), nacht);
+  m.set(-0.015 - 0.12 * n, 0.095 + 0.045 * Math.sin(Math.PI * Math.min(1, Math.max(0, 0.1 + n * 0.8))), nacht);
   const g = nacht > 0.5 ? m : s;
   SONNE_HIMMEL.set(Math.sin(g.x) * Math.cos(g.y), Math.sin(Math.max(0.03, g.y)), -Math.cos(g.x) * Math.cos(g.y)).normalize();
   return nacht;

@@ -343,7 +343,7 @@ export class LeuchtturmBild {
     // Vor der Flut zieht sich das Meer sichtbar zurück
     u.uSog.value += ((z.flutLage === 1 || front !== null ? 1 : 0) - u.uSog.value) * Math.min(1, dt * 1.4);
     this.pegel += (wasserstand(z, 0) / 1000 - this.pegel) * Math.min(1, dt * 4);
-    const sinkt = z.flutLage === 2 && FLUT.dauer - z.flutRest > FLUT.sinktAb;
+    const sinkt = z.flutLage === 2 && z.flutRest < FLUT.sinkt;
     u.uAblauf.value = sinkt ? 1 : u.uAblauf.value * Math.exp(-dt / 2.6);
     this.nass = Math.max(0.32, sinkt || this.pegel > -1 ? 1 : this.nass * Math.exp(-dt / 10));
     // Die Welle reißt Gischt mit

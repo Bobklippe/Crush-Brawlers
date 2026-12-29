@@ -17,17 +17,17 @@ function kurzDavor(wind = true): Zustand {
 const laufe = (z: Zustand, n: number) => { for (let i = 0; i < n; i++) { rechneSchritt(z, still, DACHGARTEN, W); z.blitzRest = 0; } };
 
 describe('Sturmböen', () => {
-  it('kündigen sich drei Sekunden an, wehen zwanzig und kommen etwa alle 45 Sekunden', () => {
+  it('kündigen sich drei Sekunden an, wehen 28 und kommen etwa alle 53 Sekunden', () => {
     const z = neuesSpiel(DACHGARTEN, 9, 2, { wind: true }), zeiten: number[][] = [];
-    for (let i = 0; i < 9000; i++) { z.kaempfer.forEach((k) => { k.leben = 3; k.schutz = 9; }); for (const e of rechneSchritt(z, still, DACHGARTEN, W)) if (e.art === 'wind') zeiten.push([e.was, i, e.richtung]); }
+    for (let i = 0; i < 12000; i++) { z.kaempfer.forEach((k) => { k.leben = 3; k.schutz = 9; }); for (const e of rechneSchritt(z, still, DACHGARTEN, W)) if (e.art === 'wind') zeiten.push([e.was, i, e.richtung]); }
     const los = zeiten.filter((t) => t[0] === 2).map((t) => t[1]!);
     expect(los.length).toBeGreaterThanOrEqual(4);
     zeiten.forEach((t, i) => {
       if (t[0] === 2) { expect(t[1]! - zeiten[i - 1]![1]!).toBe(WIND.warnung); expect(t[2]).toBe(zeiten[i - 1]![2]); }
       if (t[0] === 0) expect(t[1]! - zeiten[i - 1]![1]!).toBe(WIND.dauer);
     });
-    expect(WIND.dauer / 48).toBe(20);
-    los.slice(1).forEach((t, i) => { const s = (t - los[i]!) / 48; expect(s).toBeGreaterThan(38); expect(s).toBeLessThan(55); });
+    expect(Math.round(WIND.dauer / 48)).toBe(28);
+    los.slice(1).forEach((t, i) => { const s = (t - los[i]!) / 48; expect(s).toBeGreaterThan(46); expect(s).toBeLessThan(63); });
   });
 
   it('schieben ohne Schaden, Leichte weiter als Schwere, aber niemanden von der Kante', () => {
@@ -125,7 +125,7 @@ describe('Blitze im Sturm', () => {
   it('kommen alle fünf Sekunden und nur im Sturm', () => {
     const z = kurzDavor(), wann: number[] = [];
     for (let i = 0; i < 1800; i++) { z.kaempfer.forEach((k) => { k.schutz = 9; }); for (const e of rechneSchritt(z, still, DACHGARTEN, W)) if (e.art === 'blitz' && e.was === 2) { wann.push(i); expect(z.windLage).toBe(2); } }
-    expect(wann.length).toBe(4);
+    expect(wann.length).toBe(6);
     wann.slice(1).forEach((t, i) => expect(t - wann[i]!).toBe(240));
   });
 });

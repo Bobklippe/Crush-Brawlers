@@ -4,11 +4,12 @@
  * Alles folgt allein aus dem Spielzustand, nur ganze Zahlen.
  */
 import { hoeheBei, type Arena, type Plattform } from './arena';
+import { lang, ruhe } from './gefahr';
 import type { Brocken, Zustand } from './spiel';
 
 export const SCHWEBEN = {
-  /** Schritte bis zum ersten Mal, dazwischen, angekündigt und schwerelos (24 Sekunden). */
-  erste: 1000, pause: 1500, streuung: 400, warnung: 240, dauer: 1152,
+  /** Schritte bis zum ersten Mal, dazwischen, angekündigt und schwerelos (31 Sekunden), alles bei mittlerer Härte. */
+  erste: 1000, pause: 1400, streuung: 400, warnung: 240, dauer: 1500,
   /** So lange vor dem Ende warnt das Spiel, dass die Schwerkraft zurückkommt. */
   zurueck: 260,
   /** Höchsttempo aus eigener Kraft, Schub je Schritt, Ausrollen ohne Stick und Bremse nach einem Treffer. */
@@ -81,13 +82,13 @@ export function schwebezeit(z: Zustand, kampf: boolean): number {
   if (!kampf) return -1;
   if (--z.schwebeRest > 0) return z.schwebeLage === 2 && z.schwebeRest === SCHWEBEN.zurueck ? 3 : -1;
   z.schwebeLage = (z.schwebeLage + 1) % 3;
-  z.schwebeRest = z.schwebeLage === 1 ? SCHWEBEN.warnung : z.schwebeLage === 2 ? SCHWEBEN.dauer : SCHWEBEN.pause + (z.zufall >>> 9) % SCHWEBEN.streuung;
+  z.schwebeRest = z.schwebeLage === 1 ? SCHWEBEN.warnung : z.schwebeLage === 2 ? lang(z, SCHWEBEN.dauer) : ruhe(z, SCHWEBEN.pause) + (z.zufall >>> 9) % SCHWEBEN.streuung;
   return z.schwebeLage;
 }
 
 /** Schickt neue Brocken los und bewegt alle weiter. */
 export function treibe(z: Zustand): void {
-  if (z.schwebeLage === 2 && z.schwebeRest > SCHWEBEN.zurueck - 60 && z.schwebeRest < SCHWEBEN.dauer - 60 && z.schwebeRest % SCHWEBEN.takt === 0) {
+  if (z.schwebeLage === 2 && z.schwebeRest > SCHWEBEN.zurueck - 60 && z.schwebeRest < lang(z, SCHWEBEN.dauer) - 60 && z.schwebeRest % SCHWEBEN.takt === 0) {
     const n = z.zufall >>> 3, seite = n & 1 ? 1 : -1, art = (n >>> 1) % BROCKEN.length, b = BROCKEN[art]!;
     const da = z.kaempfer.filter((k) => k.leben > 0), ziel = (n >>> 5) % 5 < 2 ? da[(n >>> 9) % da.length] : undefined;
     const tx = ziel ? ziel.x : 0, ty = Math.min(Math.max(ziel ? ziel.y + 800 : 900 + (n >>> 7) % 8600, 800), 10000);

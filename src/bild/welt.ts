@@ -22,6 +22,7 @@ import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
 import { LeuchtturmBild } from './leuchtturm';
 import { BurgBild } from './burgruine';
+import { Drachenschau, type Drachenlaut, type Szene as Drachenszene } from './drache';
 import { spiegelgeist } from '../regeln/spiel';
 import { TraegerBild } from './traeger';
 import { TraummondBild } from './traummond';
@@ -172,7 +173,7 @@ export class Welt {
     this.turmLader = () => this.ladeArena(lader, 'leuchtturm', g.dreiecke);
     this.mondLader = () => this.ladeArena(lader, 'traummond', g.dreiecke);
     this.schiffLader = () => this.ladeArena(lader, 'traeger', g.dreiecke);
-    this.burgLader = async () => { await this.ladeArena(lader, 'burgruine', g.dreiecke); await this.ladeArena(lader, 'burgwesen', g.dreiecke); };
+    this.burgLader = async () => { await this.ladeArena(lader, 'burgruine', g.dreiecke); await this.ladeArena(lader, 'burgwesen', g.dreiecke); await this.ladeDrachen(lader); };
     if (einstellungen.arena === 'leuchtturm') void this.nachgeladen.then(() => this.holeTurm());
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
@@ -280,6 +281,7 @@ export class Welt {
       if (this.wesen) this.burg.belebe(this.wesen);
     }
     if (this.burg) this.burg.gruppe.visible = ort === 'burgruine';
+    if (this.drachen) this.drachen.gruppe.visible = ort === 'burgruine';
     if (ort !== 'burgruine') for (const s of this.spiegel) if (s) s.bild.gruppe.visible = false;
     if (ort === 'traummond') this.holeMond();
     if (ort === 'traummond' && !this.mond) {
@@ -399,6 +401,22 @@ export class Welt {
   }
 
   /** Lädt die Modelle einer Arena. Wer schneller ist, kämpft so lange auf einfachen Felsen. */
+  private drachen: Drachenschau | null = null;
+  /** Laute von Drache und Adler, die Lautstärke hängt an der Entfernung. */
+  drachenlaut: ((was: Drachenlaut, laut: number) => void) | null = null;
+  /** Reiner Schmuck: Schlägt das Laden fehl, bleibt der Himmel eben leer. */
+  private async ladeDrachen(lader: GLTFLoader): Promise<void> {
+    try {
+      const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/drache.glb`), hol = (n: string) => g.scene.getObjectByName(n)!;
+      const d = this.drachen = new Drachenschau(hol('drache_skelett'), hol('adler_skelett'), this.teilchen);
+      d.laut = (was, laut) => this.drachenlaut?.(was, laut);
+      d.ueber = () => { druck.stoss(this.kamera.position.x, 5, 9, 9); if (!einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.16); };
+      d.gruppe.visible = this.ort === 'burgruine';
+      this.szene.add(d.gruppe);
+    } catch { /* ohne Drachen geht es auch */ }
+  }
+  zeigeDrachen(was: Drachenszene): void { this.drachen?.starte(was, this.kamera); }
+
   private async ladeArena(lader: GLTFLoader, ort: 'leuchtturm' | 'traummond' | 'traeger' | 'burgruine' | 'burgwesen', dreiecke: number): Promise<void> {
     for (let versuch = 0; versuch < 4; versuch++) {
       try {
@@ -636,7 +654,7 @@ export class Welt {
       this.himmel.unruhig = neu.flutLage > 0;
     }
     if (this.ort === 'traummond') this.mond!.schritt(t, neu, a);
-    if (this.ort === 'burgruine') { this.burg!.schritt(t, neu, a); this.zeigeSpiegel(t, alt, neu, a); }
+    if (this.ort === 'burgruine') { this.burg!.schritt(t, neu, a); this.drachen?.schritt(t, this.kamera, this.gestartet); this.zeigeSpiegel(t, alt, neu, a); }
     if (this.ort === 'traeger') {
       const s = this.schiff!;
       s.schritt(t, neu, a);

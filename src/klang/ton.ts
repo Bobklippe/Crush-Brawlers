@@ -2,11 +2,11 @@ import { beiAenderung, einstellungen } from '../einstellungen';
 import { MARKEN, VORLAUF, type Klang } from './marken';
 import { ADNAYA_RUFE, type Ruf } from './stimmen';
 
-/** `kampf` gehört zum Dachgarten, `turm` zum Leuchtturm, `mond` zum Traummond, `traeger` zum Trägerschiff. */
-type Kampfstueck = 'kampf' | 'turm' | 'mond' | 'traeger';
+/** `kampf` gehört zum Dachgarten, `turm` zum Leuchtturm, `mond` zum Traummond, `traeger` zum Trägerschiff, `burg` zur Burgruine. */
+type Kampfstueck = 'kampf' | 'turm' | 'mond' | 'traeger' | 'burg';
 export type Stueck = 'titel' | Kampfstueck;
 /** Länge der Schleifen in Sekunden, passend zu Tempo und Takten in `klang/musik.py`. */
-const LAENGE = { titel: (16 * 4 * 60) / 75, kampf: (32 * 4 * 60) / 150, turm: (32 * 4 * 60) / 150, mond: (32 * 4 * 60) / 150, traeger: (32 * 4 * 60) / 150 } as const;
+const LAENGE = { titel: (16 * 4 * 60) / 75, kampf: (32 * 4 * 60) / 150, turm: (32 * 4 * 60) / 150, mond: (32 * 4 * 60) / 150, traeger: (32 * 4 * 60) / 150, burg: (32 * 4 * 60) / 150 } as const;
 const SCHLAG = 60 / 150;
 /** Die Kampfmusik besteht aus Schichten. Takt und Grund laufen immer, die anderen kommen zwischen `von` und `bis` dazu. */
 const SCHICHTEN = [{ n: 'takt', von: -1, bis: 0 }, { n: 'grund', von: -1, bis: 0 }, { n: 'streicher', von: 0.1, bis: 0.35 }, { n: 'gitarre', von: 0.38, bis: 0.62 }, { n: 'wild', von: 0.68, bis: 0.92 }] as const;
@@ -100,7 +100,7 @@ class Ton {
     try {
       const neu = await Promise.all(SCHICHTEN.map(async (s) => [datei(was, s.n), await this.hole(datei(was, s.n))] as const));
       if (this.holt !== was) return;
-      for (const alt of ['kampf', 'turm', 'mond', 'traeger'] as const) if (alt !== was) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n));
+      for (const alt of ['kampf', 'turm', 'mond', 'traeger', 'burg'] as const) if (alt !== was) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n));
       for (const [n, a] of neu) this.stuecke.set(n, a);
       this.beginne();
     } catch { if (this.holt === was) this.holt = null; }

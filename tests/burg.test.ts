@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BURGRUINE } from '../src/regeln/arena';
 import { Schlag } from '../src/regeln/angriffe';
-import { dunkel, giftstand, GLOCKE, HAENDE, istNacht, nachtzeit, Spuk, SPUKZEIT, TAG, Teil, ZYKLUS } from '../src/regeln/burg';
+import { dunkel, giftstand, GLOCKE, HAENDE, istNacht, nachtzeit, Spuk, SPUKZEIT, TAG, Teil } from '../src/regeln/burg';
 import { denke } from '../src/regeln/computer';
 import { neuesGedaechtnis } from '../src/regeln/lernen';
 import { stelle } from '../src/regeln/leuchtturm';
@@ -9,7 +9,7 @@ import { KEINE_EINGABE as still, kopiere, Lage, neuesSpiel, Phase, pruefsumme, r
 import { neueUebung, uebe } from '../src/regeln/uebung';
 import { FIGUREN } from '../src/regeln/werte';
 
-const W = [FIGUREN.tilda, FIGUREN.onno], NACHT = TAG.hell + TAG.daemmert;
+const W = [FIGUREN.tilda, FIGUREN.onno], NACHT = TAG.hell + TAG.daemmert, ZYKLUS = NACHT + TAG.nacht;
 const neu = (start = 5) => { const z = neuesSpiel(BURGRUINE, start, 2, { wind: true }); while (z.phase !== Phase.Kampf) rechneSchritt(z, [], BURGRUINE, W); return z; };
 const lauf = (z: Zustand, n: number, e: Eingabe = still, f: Eingabe = still) => { const a: Ereignis[] = []; for (let i = 0; i < n; i++) a.push(...rechneSchritt(z, [e, f], BURGRUINE, W)); return a; };
 /** So viele Schritte nach Einbruch der Nacht, mit diesem Spuk als erster Gefahr. */
@@ -18,12 +18,14 @@ const setze = (z: Zustand, i: number, x: number, y = 0, boden = 0) => Object.ass
 const tipp = (t: number, x = 0): Eingabe => ({ x, y: 0, tasten: t });
 
 describe('Burgruine', () => {
-  it('Tag und Nacht wechseln, jede Nacht spukt es anders, in der ersten nur einmal', () => {
+  it('Tag und Nacht wechseln, jede Nacht spukt es anders, in der ersten seltener', () => {
     const z = neu(), was: number[] = [], spuk: number[] = [];
     for (let i = 0; i < ZYKLUS * 4; i++) { for (const k of z.kaempfer) { k.leben = 99; k.prozent = 0; } for (const e of rechneSchritt(z, [], BURGRUINE, W)) if (e.art === 'tageszeit') { was.push(e.was); if (e.was === 1) spuk.push(z.spuk); } }
     expect(was.slice(0, 8)).toEqual([1, 2, 3, 0, 1, 2, 3, 0]);
-    expect(spuk[0]! >> 4).toBe(0);
-    for (let i = 1; i < 4; i++) { const a = (spuk[i]! & 15) | (spuk[i]! >> 4), b = (spuk[i - 1]! & 15) | (spuk[i - 1]! >> 4); expect(a & b).toBe(0); expect(spuk[i]! >> 4).toBeGreaterThan(0); expect(a).not.toBe(Spuk.Haende | Spuk.Gift); }
+    const teile = (s: number) => [s & 15, (s >> 4) & 15, s >> 8].filter(Boolean);
+    expect(teile(spuk[0]!)).toHaveLength(2);
+    // Keine Gefahr doppelt, und was letzte Nacht gefehlt hat, kommt zuerst
+    for (let i = 1; i < 4; i++) { const a = teile(spuk[i]!), alt = teile(spuk[i - 1]!); expect(new Set(a).size).toBe(3); for (const s of [1, 2, 4, 8].filter((q) => !alt.includes(q))) expect(a.slice(0, 4 - alt.length)).toContain(s); }
   });
   it('ohne Gefahren wird es nie Nacht', () => { const z = neu(); z.windAn = 0; lauf(z, 5000); expect(istNacht(z)).toBe(false); });
   it('nachts trägt die Brücke, man läuft einfach hinüber, und am Morgen stürzt man ab', () => {

@@ -178,7 +178,7 @@ html, body {
 .gamepad { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
 .gamepad.an { opacity: 1; }
 .gamepad.an :is(.stick, .knopf) { opacity: var(--deck, 0.75); }
-.stick { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0.55; }
+.stick { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0.55; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: content-box; }
 .stick.aktiv { opacity: 1; }
 .stick::before { content: ''; position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; background: rgb(29 18 51 / 0.34); border: 2.5px solid rgb(255 241 218 / 0.5); }
 .knauf { position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff6e6, #f0c890); box-shadow: 0 4px 0 #8a4a35, 0 8px 16px rgb(20 8 40 / 0.45); }

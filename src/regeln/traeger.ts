@@ -4,14 +4,15 @@
  * Und das ganze Schiff rollt, dann rutscht alles zur Seite. Alles folgt allein aus dem Spielzustand, nur ganze Zahlen.
  */
 import type { Arena, Plattform } from './arena';
+import { lang, ruhe } from './gefahr';
 import type { Zustand } from './spiel';
 
 export const Teil = { Ruhe: 0, Anflug: 1, Landet: 2, Parkt: 3, SonneWarnt: 4, Sonne: 5, Zuendet: 6, Startet: 7, RollWarnt: 8, Rollt: 9 } as const;
 /** Was nacheinander kommt und wie viele Schritte es dauert (48 sind eine Sekunde). Danach geht es von vorn los. */
 export const ABLAUF: readonly (readonly [teil: number, dauer: number])[] = [
-  [Teil.Ruhe, 260], [Teil.Anflug, 120], [Teil.Landet, 110], [Teil.Parkt, 150], [Teil.SonneWarnt, 200], [Teil.Sonne, 800], [Teil.Parkt, 70], [Teil.Zuendet, 120], [Teil.Startet, 130],
+  [Teil.Ruhe, 260], [Teil.Anflug, 120], [Teil.Landet, 110], [Teil.Parkt, 150], [Teil.SonneWarnt, 200], [Teil.Sonne, 1060], [Teil.Parkt, 70], [Teil.Zuendet, 120], [Teil.Startet, 130],
   [Teil.Ruhe, 220], [Teil.Anflug, 120], [Teil.Landet, 110], [Teil.Parkt, 110], [Teil.Zuendet, 120], [Teil.Startet, 130],
-  [Teil.Ruhe, 160], [Teil.RollWarnt, 190], [Teil.Rollt, 960],
+  [Teil.Ruhe, 160], [Teil.RollWarnt, 190], [Teil.Rollt, 1280],
 ];
 
 export const JAEGER = {
@@ -32,8 +33,13 @@ export const LIFT = { x: 4900, halb: 1300, oben: 2700, fahrt: 170, pause: 120 } 
 const FERN = 900000;
 
 export const teilVon = (z: Zustand): number => ABLAUF[z.ablauf]?.[0] ?? Teil.Ruhe;
+/** So lange dauert dieser Eintrag bei der Härte des Kampfs. Schiffe fliegen immer gleich schnell. */
+export function dauerVon(z: Zustand, nr: number): number {
+  const [t, n] = ABLAUF[nr] ?? [Teil.Ruhe, 0];
+  return t === Teil.Ruhe ? ruhe(z, n) : t === Teil.Sonne || t === Teil.Rollt ? lang(z, n) : n;
+}
 /** Schritte seit Beginn des jetzigen Teils. */
-const seit = (z: Zustand): number => (ABLAUF[z.ablauf]?.[1] ?? 0) - z.ablaufRest;
+const seit = (z: Zustand): number => dauerVon(z, z.ablauf) - z.ablaufRest;
 export const parkt = (z: Zustand): boolean => { const t = teilVon(z); return t >= Teil.Parkt && t <= Teil.Zuendet; };
 
 /** Wo der Jäger gerade ist: Mitte und Unterseite, sonst null. */
@@ -49,10 +55,10 @@ export function jaeger(z: Zustand): { x: number; y: number } | null {
 /** Wohin der Jäger gerade fliegt: bei der Landung zu seinem Platz, beim Start zurück. */
 export const flugrichtung = (z: Zustand): number => (teilVon(z) === Teil.Anflug || teilVon(z) === Teil.Landet ? z.jaegerSeite : -z.jaegerSeite);
 
-/** Schräglage in Tausendsteln, mit Vorzeichen: dreimal, immer abwechselnd zur einen und zur anderen Seite. */
+/** Schräglage in Tausendsteln, mit Vorzeichen: viermal, immer abwechselnd zur einen und zur anderen Seite. */
 export function neigung(z: Zustand): number {
   if (teilVon(z) !== Teil.Rollt) return 0;
-  const halb = 320, n = seit(z), h = n % halb, rampe = 70;
+  const halb = dauerVon(z, z.ablauf) >> 2, n = seit(z), h = n % halb, rampe = 70;
   return z.ablaufRichtung * (((n / halb) | 0) % 2 ? -1 : 1) * ((Math.min(rampe, h, halb - h) * 1000 / rampe) | 0);
 }
 
@@ -60,7 +66,7 @@ export function neigung(z: Zustand): number {
 export function sonnenstand(z: Zustand): number | null {
   const t = teilVon(z);
   if (t !== Teil.Sonne) return null;
-  return z.ablaufRichtung * (SONNE.schraeg - ((SONNE.schraeg * 2 * seit(z) / 800) | 0));
+  return z.ablaufRichtung * (SONNE.schraeg - ((SONNE.schraeg * 2 * seit(z) / dauerVon(z, z.ablauf)) | 0));
 }
 
 /** Liegt dieser Punkt im Schatten? Schatten werfen Dächer, Brücke, hochgefahrene Aufzüge und das geparkte Schiff. */
@@ -102,13 +108,13 @@ export function schalte(z: Zustand, kampf: boolean): number {
   if (!z.windAn || (!kampf && z.ablauf > 0)) {
     if (!z.ablauf) return -1;
     z.ablauf = 0;
-    z.ablaufRest = ABLAUF[0]![1];
+    z.ablaufRest = dauerVon(z, 0);
     return Teil.Ruhe;
   }
   if (!kampf || --z.ablaufRest > 0) return -1;
   z.ablauf = (z.ablauf + 1) % ABLAUF.length;
-  const [t, dauer] = ABLAUF[z.ablauf]!;
-  z.ablaufRest = dauer;
+  const t = ABLAUF[z.ablauf]![0];
+  z.ablaufRest = dauerVon(z, z.ablauf);
   z.jaegerTraf = 0;
   if (t === Teil.Anflug) z.jaegerSeite = (z.zufall >>> 7) & 1 ? 1 : -1;
   if (t === Teil.SonneWarnt || t === Teil.RollWarnt) z.ablaufRichtung = (z.zufall >>> 9) & 1 ? 1 : -1;

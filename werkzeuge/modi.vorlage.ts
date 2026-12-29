@@ -20,7 +20,7 @@ it('modi', () => {
     for (let r = 0; r < N; r++) {
       // Reihum gemischt: Jede Figur kommt gleich oft vor und steht auf jedem Platz
       let s = r * 7919 + 13; const topf = [...F]; for (let i = topf.length - 1; i > 0; i--) { s = (s * 1103 + 12345) % 1000003; const j = s % (i + 1); [topf[i], topf[j]] = [topf[j]!, topf[i]!]; }
-      const wer = teams.map((_, i) => topf[i % 5]!), W = wer.map((f) => FIGUREN[f]), z = neuesSpiel(A[ort], 500 + r * 37, teams.length, { wind: true, teams }), m = teams.map(() => neuesGedaechtnis(stufe));
+      const wer = teams.map((_, i) => topf[i % 5]!), W = wer.map((f) => FIGUREN[f]), z = neuesSpiel(A[ort], 500 + r * 37, teams.length, { wind: true, teams, haerte: { leicht: 1, mittel: 2, schwer: 3 }[stufe] }), m = teams.map(() => neuesGedaechtnis(stufe));
       let i = 0;
       for (; i < 24000 && z.phase !== Phase.Vorbei; i++) { const e = rechneSchritt(z, teams.map((_, k) => denke(z, k, A[ort], r + k * 5, m[k], W[k])), A[ort], W); m.forEach((g, k) => beobachte(g, z, e, k)); }
       zeit += i; if (z.phase !== Phase.Vorbei || z.sieger < 0) { offen++; continue; }

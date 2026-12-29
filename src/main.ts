@@ -10,7 +10,7 @@ import { Oberflaeche, vollbild, type Modus } from './oberflaeche';
 import { denke } from './regeln/computer';
 import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
-import { beiAenderung, WAHL, einstellungen, type Wahl } from './einstellungen';
+import { beiAenderung, WAHL, einstellungen, STAERKEN, type Wahl } from './einstellungen';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
 import { ton } from './klang/ton';
@@ -147,7 +147,7 @@ function geschieht(liste: readonly Ereignis[], z: Zustand): void {
 /** Musik passend zum Ort: ruhig auf dem Titel und beim Üben, treibend im Kampf, Stille für den Siegerruf. */
 function toene(dt: number, steht: boolean): void {
   const kampf = laeuft && modus !== 'ueben';
-  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : arena.dreht || arena.burg ? 'turm' : arena.mond ? 'mond' : arena.schiff ? 'traeger' : 'kampf');
+  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : arena.dreht ? 'turm' : arena.burg ? 'burg' : arena.mond ? 'mond' : arena.schiff ? 'traeger' : 'kampf');
   ton.schwebe(kampf && !!arena.mond && jetzt.schwebeLage === 2);
   ton.daempfe(kampf && (steht || zeitlupe > 0));
   if (laeuft && !steht && arena.dreht) geschehen.meer(dt);
@@ -488,7 +488,8 @@ function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[
   werte = anzahl > 1 ? paar.map((f) => FIGUREN[f]) : [FIGUREN[einstellungen.figuren[0]]];
   laune = startwert;
   gedaechtnis = neuesGedaechtnis(einstellungen.gegner);
-  jetzt = neuesSpiel(arena, startwert, anzahl, regeln);
+  // Nur gegen den Computer hängen auch die Gefahren am Schwierigkeitsgrad, sonst gilt die mittlere Härte
+  jetzt = neuesSpiel(arena, startwert, anzahl, m === 'computer' ? { ...regeln, haerte: STAERKEN.indexOf(einstellungen.gegner) } : regeln);
   uebung = neueUebung(uebung);
   if (m === 'ueben') {
     jetzt.phase = Phase.Kampf;
@@ -552,6 +553,7 @@ async function los(): Promise<void> {
   const w = new Welt(flaeche);
   await w.lade((t) => oberflaeche.fortschritt(t));
   welt = w;
+  w.drachenlaut = (was, laut) => { if (laeuft) ton.spiele(was, { laut: laut * 0.8 }); };
   w.bereite(einstellungen.arena);
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');

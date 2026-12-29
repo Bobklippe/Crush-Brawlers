@@ -39,15 +39,15 @@ describe('Trägerschiff', () => {
     bei(z, Teil.Startet); lauf(z, 3); expect(z.kaempfer[0]!.boden).not.toBe(8);
   });
   it('die Sonne brennt im Freien, im Schatten nicht, und wirft niemanden hinaus', () => {
-    const z = neu(); bei(z, Teil.Sonne); lauf(z, 400); expect(sonnenstand(z)).toBe(0);
+    const z = neu(); bei(z, Teil.Sonne); lauf(z, 530); expect(sonnenstand(z)).toBe(0);
     const a = stelle(TRAEGER, z); expect(imSchatten(a, z, 0, 700, 0)).toBe(true); expect(imSchatten(a, z, 6500, 700, 0)).toBe(false); expect(imSchatten(a, z, 9000, 700, 0)).toBe(true);
     setze(z, 0, 0); setze(z, 1, -9000, 0, 1); for (const k of z.kaempfer) k.prozent = 0;
     lauf(z, 90); expect(z.kaempfer[0]!.prozent).toBe(0); expect(z.kaempfer[1]!.prozent).toBeGreaterThan(1);
-    z.kaempfer[1]!.prozent = 300; bei(z, Teil.Sonne); lauf(z, 100); expect(z.kaempfer[1]!.leben).toBe(3); expect(z.kaempfer[1]!.amEnde).toBe(1);
+    z.kaempfer[1]!.prozent = 300; bei(z, Teil.Sonne); lauf(z, 220); expect(z.kaempfer[1]!.leben).toBe(3); expect(z.kaempfer[1]!.amEnde).toBe(1);
   });
   it('zu jeder Zeit gibt es bei Sonne auf dem mittleren Deck Schatten', () => {
     const z = neu(); bei(z, Teil.Sonne);
-    for (let i = 0; i < 799; i++) { z.ablaufRest = 800 - i; const a = stelle(TRAEGER, z), s = sonnenstand(z)!; let da = 0; for (let x = -3500; x <= 3500; x += 100) if (imSchatten(a, z, x, 700, s)) da++; expect(da).toBeGreaterThan(12); }
+    for (let i = 0; i < 1059; i++) { z.ablaufRest = 1060 - i; const a = stelle(TRAEGER, z), s = sonnenstand(z)!; let da = 0; for (let x = -3500; x <= 3500; x += 100) if (imSchatten(a, z, x, 700, s)) da++; expect(da).toBeGreaterThan(12); }
   });
   it('bei Schräglage rutscht man übers Deck und hinunter, der Schild hält, Gegenlaufen auch', () => {
     const z = neu(); setze(z, 0, 0); setze(z, 1, -9000, 0, 1); bei(z, Teil.Rollt); lauf(z, 200); expect(neigung(z)).toBe(1000);

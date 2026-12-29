@@ -6,8 +6,8 @@ import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import { zerteilt, type Arena, type Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { FLUT, rettung, SCHEIBE, stelle } from './leuchtturm';
-import { giftstand, HAENDE, istNacht, Spuk, SPUKZEIT, spukzeit, TAG, Teil as Burgteil, ZYKLUS } from './burg';
-import { ABLAUF, flugrichtung, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
+import { giftstand, HAENDE, istNacht, Spuk, spukdauer, spukzeit, TAG, Teil as Burgteil, zyklus } from './burg';
+import { ABLAUF, dauerVon, flugrichtung, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
 import { schwerelos } from './traummond';
 import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
 import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, STRAHL, SUPER, type FigurWerte } from './werte';
@@ -48,6 +48,7 @@ interface Koennen {
 }
 /** Gemessen mit `werkzeuge/staerke.vorlage.ts`: Die Stufen teilen gegen Menschen ein Viertel weniger aus als zuerst. */
 export const KOENNEN: Record<Staerke, Koennen> = {
+  sehrleicht: { takt: 17, untaetig: 26, lauf: 66, angriff: 11, strafe: 9, wucht: 8, schild: 9, konter: 20, griffSchild: 8, griff: 1, ausweichen: 0, rueckkehr: 65, lenkt: 25, spezial: 1, blitz: 25, super: 1, daneben: 2200, mond: 165 },
   leicht: { takt: 12, untaetig: 12, lauf: 83, angriff: 17, strafe: 16, wucht: 12, schild: 17, konter: 38, griffSchild: 16, griff: 2, ausweichen: 0, rueckkehr: 80, lenkt: 50, spezial: 2, blitz: 45, super: 4, daneben: 1600, mond: 150 },
   mittel: { takt: 8, untaetig: 0, lauf: 100, angriff: 15, strafe: 15, wucht: 12, schild: 29, konter: 75, griffSchild: 20, griff: 2, ausweichen: 0, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 80, super: 10, daneben: 800, mond: 125 },
   schwer: { takt: 7, untaetig: 0, lauf: 100, angriff: 16, strafe: 21, wucht: 11, schild: 38, konter: 75, griffSchild: 23, griff: 2, ausweichen: 29, rueckkehr: 100, lenkt: 100, spezial: 3, blitz: 95, super: 20, daneben: 300, mond: 95 },
@@ -217,7 +218,7 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
   }
   // Wie früh er losrennt, hängt von der Stufe und etwas Zufall ab
   const spaet = wurf(laune + (z.schritt >> 9), wer + 260, flink ? 60 : 200);
-  const flut = (z.flutLage === 1 && z.flutRest < FLUT.warnung - spaet) || (z.flutLage === 2 && z.flutRest > FLUT.dauer - FLUT.sinktAb - 60);
+  const flut = (z.flutLage === 1 && z.flutRest < FLUT.warnung - spaet) || (z.flutLage === 2 && z.flutRest > FLUT.sinkt - 60);
   if (flut && scheibe) {
     // In der Luft zählt das nächste Stück, nicht das breiteste. Was links gleich verschwindet, nur im Notfall
     let nahe = scheibe;
@@ -262,7 +263,7 @@ function nachtgefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: K
   if (!istNacht(z) || k.lage === Lage.Schild || k.lage === Lage.Getroffen || k.lage === Lage.Erscheinen) return null;
   const p = arena.plattformen[k.boden], merkt = flink || wurf(laune + z.naechte * 7 + (z.schritt >> 8), wer + 370, 100) < 50;
   if (!merkt) return null;
-  if (z.uhr > ZYKLUS - TAG.kraeht + 25 && p?.geist) {
+  if (z.uhr > zyklus(z) - TAG.kraeht + 25 && p?.geist) {
     const hin = k.x < 0 ? -3000 : 3000, rand = hin > k.x ? k.x > p.rechts - 500 : k.x < p.links + 500;
     return { x: hin > k.x ? 100 : -100, y: 0, tasten: rand && k.boden !== Burgteil.Bruecke ? Taste.Springen : 0 };
   }
@@ -274,7 +275,7 @@ function nachtgefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: K
     }
   }
   const gift = giftstand(z);
-  if (gift !== null && gift > -1200 && spukzeit(z, Spuk.Gift) < SPUKZEIT.dauer - 110 && k.y < 1700) {
+  if (gift !== null && gift > -1200 && spukzeit(z, Spuk.Gift) < spukdauer(z) - 110 && k.y < 1700) {
     // Auf den nächsten Turmrest oder Torbogen hinauf. Dort wird weitergekämpft
     const q = arena.plattformen[k.x < 0 ? Burgteil.Turmrest : Burgteil.Torbogen]!, x = Math.max(q.links + 500, Math.min(k.x, q.rechts - 500)), r = Math.abs(x - k.x) < 150 ? 0 : x > k.x ? 100 : -100;
     if (Math.abs(ziel.x - k.x) < 1200 && Math.abs(ziel.y - k.y) < 800 && k.giftig === 0) return null;
@@ -299,7 +300,7 @@ function deckgefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Ka
   if ((t === Teil.SonneWarnt && z.ablaufRest < 110) || t === Teil.Sonne) {
     if (!p || !merkt) return null;
     // Wo ist gleich Schatten? Etwas vorausdenken, denn er wandert
-    const vor = { ...z, ablauf: ABLAUF.findIndex((q) => q[0] === Teil.Sonne), ablaufRest: t === Teil.Sonne ? Math.max(1, z.ablaufRest - 24) : 800 };
+    const sonne = ABLAUF.findIndex((q) => q[0] === Teil.Sonne), vor = { ...z, ablauf: sonne, ablaufRest: t === Teil.Sonne ? Math.max(1, z.ablaufRest - 24) : dauerVon(z, sonne) };
     const stand = sonnenstand(vor)!, kuehl = (x: number) => imSchatten(arena, vor, x, k.y + 700, stand) && imSchatten(arena, vor, x - 350, k.y + 700, stand) && imSchatten(arena, vor, x + 350, k.y + 700, stand);
     if (kuehl(k.x)) return null;
     let hin: number | null = null;
@@ -406,7 +407,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   if (!ziel || !haupt) return KEINE_EINGABE;
   const mitte = (haupt.links + haupt.rechts) / 2 | 0;
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
-  const stufe = { leicht: 0, mittel: 1, schwer: 2 }[g?.stufe ?? 'mittel'] as 0 | 1 | 2;
+  const stufe = { sehrleicht: 0, leicht: 0, mittel: 1, schwer: 2 }[g?.stufe ?? 'mittel'] as 0 | 1 | 2;
   /** Schwere Figuren treffen härter, dafür schlägt der Computer mit ihnen seltener zu als mit leichten. */
   const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm?.[stufe] : arena.mond ? w.eiferMond?.[stufe] : arena.schiff ? w.eiferSchiff?.[stufe] : arena.burg ? w.eiferBurg?.[stufe] : w.eiferDach?.[stufe]) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */

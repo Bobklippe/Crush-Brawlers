@@ -108,8 +108,10 @@ Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und
   Hügel stehen als `profil` an der Plattform, Höhe immer mit `hoeheBei` aus `arena.ts` abfragen. `uGrau` schaltet die violetten Schatten ab und rechnet kleine Krater.
 - Beepbobs Trägerschiff (Flugdeck im Erdorbit, ausgearbeitet, nur Raumschiffe, keine Flugzeuge und keine Propeller): Ablauf der Gefahren (`ABLAUF`: Schiff landet und startet, Sonne brennt außerhalb der Schatten, Deck kippt) und Aufzüge rechnet `src/regeln/traeger.ts`,
   das Bild `src/bild/traeger.ts` (Modelle aus `blender/traeger.py`, danach `node werkzeuge/traeger.mjs packe`; Schatten nach derselben Formel wie `imSchatten`), den Himmel `erdhimmel.ts` mit echter Erdkarte aus `blender/erde.py`. Jäger fegen beim Landen und Starten quer übers Deck. Eigene Klänge sind tief und kurz (kein Rauschen, nichts Hohes), die Musik macht `klang/musik_traeger.py`. Prüfen mit `node werkzeuge/traeger.mjs`.
-- Sojinas Burgruine (Märchenwald, Tag und Nacht, grobe Fassung zum Testen): Tageslauf, Geistermauern (`Teil`: stehen nur nachts, zerfallen am Morgen), Mondschein, Spiegelgeist und wechselnder Spuk (Geisterhände, Besessenheit, Giftnebel, Glocke; `Spuk`) rechnet `src/regeln/burg.ts`,
-  das Bild `src/bild/burgruine.ts`, Himmel und Tageslicht `burghimmel.ts`, die Modelle `blender/burgruine.py` und `burgwesen.py` (Märchenwesen im Hintergrund), danach `node werkzeuge/traeger.mjs packe burgruine` bzw. `burgwesen`. Musik vorläufig vom Leuchtturm. Prüfen mit `node werkzeuge/burgruine.mjs`.
+- Sojinas Burgruine (Märchenwald, Tag und Nacht, ausgearbeitet): Tageslauf, Geistermauern (`Teil`: stehen nur nachts, zerfallen am Morgen), Mondschein, Spiegelgeist und wechselnder Spuk (Geisterhände, Besessenheit, Giftnebel, Glocke; `Spuk`) rechnet `src/regeln/burg.ts`,
+  das Bild `src/bild/burgruine.ts`, Himmel und Tageslicht `burghimmel.ts`, die Modelle `blender/burgruine.py` und `burgwesen.py` (Märchenwesen im Hintergrund), danach `node werkzeuge/traeger.mjs packe burgruine` bzw. `burgwesen`. Musik `klang/musik_burgruine.py`. Prüfen mit `node werkzeuge/burgruine.mjs`.
+  Feuerdrache und Riesenadler am Himmel sind reiner Schmuck: Modell `blender/drache.py`, Flug, Szenen und Feuer `src/bild/drache.ts` (Bahnen in Bildanteilen und Tiefe, gemischt aus einem Beutel). Prüfen mit `node werkzeuge/drache.mjs`.
+- Länge und Abstand aller Gefahren hängen an der Schwierigkeit (`GEFAHR` in `src/regeln/gefahr.ts`, `haerte` im Zustand): schwerer heißt länger und öfter, aber auch auf „Sehr leicht“ bleiben sie ein tragender Teil. Üben, zu zweit und online gilt Mittel. Neue Gefahr: immer über `lang` und `ruhe`, `tests/gefahr.test.ts` prüft den Anteil.
 - Über der höchsten festen Fläche hat jede Arena bewegte obere Etagen: Orte und Fahrpläne in `src/regeln/etage.ts` (`orte`, `stelle` hängt sie an), Bild `src/bild/etage.ts`, Modelle `blender/etagen.py`. Sie kommen auch aus der Tiefe, tragen nur vorn (`z` gleich 0) und blinken, bevor sie verschwinden.
   Neue Arena: gleich dort eintragen. Prüfen mit `node werkzeuge/etagen.mjs`. Kombo-Tests laufen mit `flach: true` ohne sie.
 - Arenen werden schon im Menü geladen und vorbereitet (`bereite` und `probiere` in `welt.ts`, `probe` in `nachbearbeitung.ts`), sonst stockt der Kampfstart. Neue Arena dort eintragen.
@@ -119,6 +121,7 @@ Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und
 
 ## Touch
 
+- Der Stick hat einen festen Platz (Regler `stickWeit` und `stickHoch`) und wandert nie mit, sonst fehlt am Bildrand der Weg nach außen. Auf der ganzen Bildhälfte zählt die Richtung von seiner Mitte aus.
 - Ein Daumen darf zwei Tasten zugleich drücken: `deckt` in `src/eingabe/daumen.ts`, Tests in `tests/daumen.test.ts`. Springen und Schlagen im selben Schritt heißt: erst springen, dann in der Luft schlagen (`erstSpringen` in `spiel.ts`).
 
 ## Anleitung im Spiel

@@ -16,7 +16,7 @@ const ZEICHEN: Record<Knopfname, string> = {
 /** Mitte des Menüknopfs oben rechts. Auf halbem Weg von dort zur äußeren Taste liegt die Supertaste. */
 const MENUE_Y = 34;
 
-/** Gamepad auf dem Bildschirm: Stick unter dem linken Daumen, vier Tasten als Raute rechts. */
+/** Gamepad auf dem Bildschirm: Stick an festem Platz links, vier Tasten als Raute rechts. */
 export class TouchGamepad {
   readonly el = document.createElement('div');
   private readonly stick = document.createElement('div');
@@ -27,7 +27,10 @@ export class TouchGamepad {
   private feldRand = 0.76;
   /** Oberkante der mittleren Tasten als Anteil der Höhe. */
   private feldOben = 0.6;
-  private daumen: { id: number; mx: number; my: number } | null = null;
+  private daumen: number | null = null;
+  /** Feste Mitte des Sticks. Wandert nie mit, sonst fehlt am Bildrand der Weg nach außen. */
+  private mx = 0;
+  private my = 0;
   private readonly finger = new Map<number, number>();
   private x = 0;
   private y = 0;
@@ -115,7 +118,7 @@ export class TouchGamepad {
     // Der Schild ragt am höchsten ins Bild, neben ihm soll niemand verschwinden
     this.feldRand = (e.gespiegelt ? mx + this.r + 6 : mx - this.r - 6) / innerWidth;
     this.feldOben = (my - this.r - 6) / innerHeight;
-    if (!this.daumen) this.ruhestick();
+    this.setzeStick();
   }
 
   /** Bereich zwischen Tasten und Bildrand, in dem Figuren gut zu sehen sind (Anteile der Breite), und ab welcher Höhe
@@ -125,15 +128,17 @@ export class TouchGamepad {
     return einstellungen.gespiegelt ? { von: this.feldRand, bis: 0.94, oben: this.feldOben } : { von: 0.06, bis: this.feldRand, oben: this.feldOben };
   }
 
-  private ruhestick(): void {
-    const b = innerWidth, seite = 118;
-    this.setzeStick(einstellungen.gespiegelt ? b - seite : seite, innerHeight - 112);
-    this.knauf.style.transform = '';
-    this.stick.classList.remove('aktiv');
+  private setzeStick(): void {
+    const e = einstellungen, c = getComputedStyle(this.stick), rand = parseFloat(e.gespiegelt ? c.paddingRight : c.paddingLeft) || 0;
+    const seite = 84 + rand + e.stickWeit * Math.max(0, innerWidth * 0.32 - 84 - rand);
+    this.mx = e.gespiegelt ? innerWidth - seite : seite;
+    this.my = innerHeight - (78 + e.stickHoch * Math.max(0, innerHeight * 0.52 - 78));
+    this.stick.style.transform = `translate(${this.mx}px, ${this.my}px)`;
   }
 
-  private setzeStick(x: number, y: number): void {
-    this.stick.style.transform = `translate(${x}px, ${y}px)`;
+  private ruhestick(): void {
+    this.knauf.style.transform = '';
+    this.stick.classList.remove('aktiv');
   }
 
   /** Welche Tasten deckt dieser Finger ab? Zwischen zwei Nachbarn zählen beide (siehe `daumen.ts`). */
@@ -149,10 +154,9 @@ export class TouchGamepad {
     e.preventDefault();
     const stickSeite = einstellungen.gespiegelt ? e.clientX > innerWidth * 0.5 : e.clientX < innerWidth * 0.5;
     if (stickSeite) {
-      if (this.daumen) return;
-      this.daumen = { id: e.pointerId, mx: e.clientX, my: e.clientY };
+      if (this.daumen !== null) return;
+      this.daumen = e.pointerId;
       this.stick.classList.add('aktiv');
-      this.setzeStick(e.clientX, e.clientY);
       this.neige(e.clientX, e.clientY);
     } else {
       this.finger.set(e.pointerId, 0);
@@ -161,12 +165,12 @@ export class TouchGamepad {
   }
 
   private zieh(e: PointerEvent): void {
-    if (this.daumen?.id === e.pointerId) this.neige(e.clientX, e.clientY);
+    if (this.daumen === e.pointerId) this.neige(e.clientX, e.clientY);
     else if (this.finger.has(e.pointerId)) this.druecke(e.pointerId, this.treffer(e));
   }
 
   private ende(e: PointerEvent): void {
-    if (this.daumen?.id === e.pointerId) {
+    if (this.daumen === e.pointerId) {
       this.daumen = null;
       this.x = this.y = 0;
       this.ruhestick();
@@ -174,21 +178,15 @@ export class TouchGamepad {
   }
 
   private neige(x: number, y: number): void {
-    const d = this.daumen;
-    if (!d) return;
-    const R = 52;
-    let dx = x - d.mx, dy = y - d.my;
-    const l = Math.hypot(dx, dy);
-    if (l > R) {   // Der Stick folgt dem Daumen ein Stück
-      const zu = l - R;
-      d.mx += (dx / l) * zu;
-      d.my += (dy / l) * zu;
-      this.setzeStick(d.mx, d.my);
-      dx = (dx / l) * R;
-      dy = (dy / l) * R;
-    }
+    // Überall auf der linken Hälfte zählt die Richtung von der festen Mitte aus, auch weit neben dem Ring
+    const R = 52, RUHE = 7;
+    let dx = x - this.mx, dy = y - this.my;
+    const l = Math.hypot(dx, dy), zu = l > R ? R / l : 1;
+    dx *= zu; dy *= zu;
     this.knauf.style.transform = `translate(${dx}px, ${dy}px)`;
-    const f = (n: number) => Math.round(Math.max(-1, Math.min(1, n / (R * 0.88))) * 100);
+    // Genau in der Mitte aufsetzen heißt stehen bleiben, danach steigt es ohne Sprung an
+    const k = l < RUHE ? 0 : (Math.min(l, R) - RUHE) / Math.min(l, R);
+    const f = (n: number) => Math.round(Math.max(-1, Math.min(1, (n * k) / (R * 0.88 - RUHE))) * 100);
     this.x = f(dx);
     this.y = f(-dy);
   }

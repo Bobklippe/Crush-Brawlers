@@ -1,6 +1,6 @@
 """Märchen- und Geisterwesen der Burgruine. Aufruf: python blender/burgwesen.py [bilder]
 
-Tag: Einhorn, Wichtel, Fee, Rabe, ferner Drache, Schmetterling. Nacht: Weiße Frau, kopfloser Reiter, tanzende Elfen, Hexe auf dem Besen, Eule, Fledermaus,
+Tag: Einhorn, Wichtel, Fee, Rabe, Schmetterling. Nacht: Weiße Frau, kopfloser Reiter, tanzende Elfen, Hexe auf dem Besen, Eule, Fledermaus,
 Besessenheitsgeist. Der Troll ist am Tag ein moosiger Felsen, nachts gehen seine Augen auf. Der Hahn kündigt den Morgen an.
 Blick nach +X, die Kamera steht bei -Y. Flügel sind eigene Teile, das Spiel schlägt mit ihnen (`fluegel` liegt in +Y-Richtung, Gelenk bei 0).
 Vorbilder: Weiße Frau der Hohenzollern (Schleier, Schlüsselbund), Elfenreigen bei Sonnenuntergang, Leschi zwischen Tannen, Schleiereule, Kolkrabe.
@@ -130,16 +130,6 @@ def hexe():
     blattform(F, [(.08, .06, .70), (-.35, .06, .62), (-.90, .06, .72), (-1.15, .06, .50), (-.85, .06, .38), (-.95, .06, .18), (-.35, .06, .10)], (0, .015, 0), farbe("#3d2a4d")); return F
 
 
-def drache():
-    """Ferner Drache, der tagsüber ums Schloss kreist. Flügel extra."""
-    F = Form(); c, b = farbe("#5b7d52"), farbe("#c9a45e")
-    F.schlauch([(-2.9, 0, .25), (-2.2, 0, .02), (-1.4, 0, .06), (-.6, 0, 0), (.1, 0, 0), (.6, 0, .16), (1.05, 0, .50), (1.45, 0, .62)], [.01, .07, .14, .27, .30, .20, .13, .12], c, 9); F.schlauch([(-.7, 0, -.14), (0, 0, -.20), (.55, 0, .02)], [.12, .19, .10], b, 7)
-    F.schlauch([(1.38, 0, .66), (1.62, 0, .64), (1.95, 0, .55)], [.15, .14, .06], c, 8); F.schlauch([(1.5, 0, .55), (1.85, 0, .44)], [.09, .04], b, 6)
-    for s in (-1, 1): F.schlauch([(1.42, s * .08, .75), (1.15, s * .15, .98)], [.04, .005], b, 5); F.schlauch([(-.35, s * .18, -.1), (-.75, s * .24, -.35), (-1.0, s * .22, -.30)], [.11, .07, .03], c, 6)
-    for i in range(9): x = -1.8 + i * .32; F.schlauch([(x, 0, .10 + (.18 if -.9 < x < .4 else 0)), (x - .08, 0, .34 + (.12 if -.9 < x < .4 else 0))], [.05, .004], b, 4)
-    blattform(F, [(-2.8, 0, .24), (-3.05, 0, .52), (-3.35, 0, .32), (-3.05, 0, .10)], (0, .02, 0), b); return F
-
-
 def troll():
     """Schlafender Troll: Am Tag hält man ihn für einen bemoosten Felsen. Schaut zur Kamera (-Y)."""
     F = Form()
@@ -203,10 +193,9 @@ def geist():
 FEDER = [(.10, 0), (.13, .25), (.06, .55), (-.05, .78), (-.09, .62), (-.15, .66), (-.16, .48), (-.22, .46), (-.18, .20), (-.12, 0)]
 HAUTFLUEGEL = [(.06, 0), (.10, .22), (.16, .30), (.05, .62), (-.05, .48), (-.13, .50), (-.10, .32), (-.18, .24), (-.10, .10), (-.08, 0)]
 FALTER = [(.02, 0), (.10, .06), (.13, .15), (.05, .17), (.0, .10), (-.05, .14), (-.10, .10), (-.06, .02), (-.02, 0)]
-TEILE = (("einhorn", einhorn), ("reiter", reiter), ("weisse_frau", weisse_frau), ("elfe", elfe), ("wichtel", wichtel), ("fee", fee), ("rabe", rabe), ("fledermaus", fledermaus), ("eule", eule), ("hexe", hexe), ("drache", drache), ("troll", troll), ("trollaugen", trollaugen),
+TEILE = (("einhorn", einhorn), ("reiter", reiter), ("weisse_frau", weisse_frau), ("elfe", elfe), ("wichtel", wichtel), ("fee", fee), ("rabe", rabe), ("fledermaus", fledermaus), ("eule", eule), ("hexe", hexe), ("troll", troll), ("trollaugen", trollaugen),
          ("pilzring", pilzring), ("gruener_mann", gruener_mann), ("hahn", hahn), ("geist", geist),
-         ("fl_rabe", lambda: fluegel(FEDER, farbe("#2b2b3a"))), ("fl_fledermaus", lambda: fluegel(HAUTFLUEGEL, farbe("#4d3550"))), ("fl_drache", lambda: fluegel([(x * 5, y * 4.6) for x, y in HAUTFLUEGEL], farbe("#8f5d3e"), .03)),
-         ("fl_falter", lambda: fluegel(FALTER, farbe("#ffa338"), .003)), ("fl_fee", lambda: fluegel([(x * 1.3, y * 1.4) for x, y in FALTER], farbe("#bfe8ff"), .003, LICHT)))
+         ("fl_rabe", lambda: fluegel(FEDER, farbe("#2b2b3a"))), ("fl_fledermaus", lambda: fluegel(HAUTFLUEGEL, farbe("#4d3550"))), ("fl_falter", lambda: fluegel(FALTER, farbe("#ffa338"), .003)), ("fl_fee", lambda: fluegel([(x * 1.3, y * 1.4) for x, y in FALTER], farbe("#bfe8ff"), .003, LICHT)))
 if __name__ == "__main__":
     leeren(); bilder = "bilder" in sys.argv; k = 0
     for n, f in TEILE:

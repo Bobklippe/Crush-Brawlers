@@ -25,6 +25,6 @@ await bild('1morgen', 60, mitte); await bild('2mittag', 1150, [[-2600, 50], [560
 await bild('4daemmerung', 2500, mitte); await bild('5nacht', N + 60, [[-800, 50], [900, 50]], 45);
 await bild('6weit', N + 900, [[-9600, 2250], [9800, 2350]], 40); await bild('7haende', N + 127, mitte, 92, { spuk: 1 });
 await bild('8gift', N + 300, [[-5600, 2950], [5600, 2950]], 40, { spuk: 4 }); await bild('9glocke', N + 380, mitte, 40, { spuk: 8 });
-await bild('10geist', N + 260, mitte, 40, { spuk: 2, besetzt: 0, besetztIn: 0 }); await bild('11morgengrau', N + 1220, [[-800, 50], [900, 50]], 40);
+await bild('10geist', N + 260, mitte, 40, { spuk: 2, besetzt: 0, besetztIn: 0 }); await bild('11morgengrau', N + 2520, [[-800, 50], [900, 50]], 40);
 await bild('12insel', 1300, [[-7300, 50], [-4600, 2950]]); await bild('13rosen', 1700, [[9800, -1200], [6000, 50]]); await bild('14elfen', N + 700, [[-10800, 2250], [-6000, 50]]);
 await br.close();

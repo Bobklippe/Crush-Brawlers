@@ -687,11 +687,11 @@ export class Oberflaeche {
       h.addEventListener('change', () => { aendere({ [k]: h.checked }); if (k === 'gespiegelt') this.probe(h); });
       zeile(s, h);
     };
-    const regler = (s: TextSchluessel, k: 'knopfGroesse' | 'knopfDeckkraft' | 'balken' | 'musikLaut' | 'geraeuschLaut', min: number, max: number) => {
+    const regler = (s: TextSchluessel, k: 'knopfGroesse' | 'knopfDeckkraft' | 'stickWeit' | 'stickHoch' | 'balken' | 'musikLaut' | 'geraeuschLaut', min: number, max: number) => {
       const r = el('input');
       Object.assign(r, { type: 'range', min: String(min), max: String(max), step: '0.05' });
       r.value = String(einstellungen[k]);
-      r.addEventListener('input', () => { aendere({ [k]: Number(r.value) }); if (k.startsWith('knopf')) this.probe(r); });
+      r.addEventListener('input', () => { aendere({ [k]: Number(r.value) }); if (k.startsWith('knopf') || k.startsWith('stick')) this.probe(r); });
       if (k === 'geraeuschLaut') r.addEventListener('change', () => ton.spiele('mittel0'));
       zeile(s, r);
     };
@@ -702,6 +702,8 @@ export class Oberflaeche {
     regler('balken', 'balken', 0, 1);
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);
+    regler('stickWeit', 'stickWeit', 0, 1);
+    regler('stickHoch', 'stickHoch', 0, 1);
     haken('gespiegelt', 'gespiegelt');
     haken('bildrate', 'bildrate');
     for (const g of GERAETE) {

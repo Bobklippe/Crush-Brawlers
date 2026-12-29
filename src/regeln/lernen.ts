@@ -49,6 +49,7 @@ export interface LernWerte {
 }
 /** Leicht fällt lange auf dieselbe Masche herein, schwer hat sie nach etwa zwei Treffern durchschaut. */
 export const LERNEN = {
+  sehrleicht: { neu: 4, wieder: 10, vergisst: 9, hoechstens: 30 },
   leicht: { neu: 9, wieder: 22, vergisst: 7, hoechstens: 58 },
   mittel: { neu: 15, wieder: 35, vergisst: 6, hoechstens: 85 },
   schwer: { neu: 22, wieder: 42, vergisst: 4, hoechstens: 92 },

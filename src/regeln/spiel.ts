@@ -7,7 +7,8 @@ import { hoeheBei, hofplatz, mondplatz, zerteilt } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { bewegeGeschosse, lawine, ritte, strahle, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
-import { BESESSEN, BLUMEN, BLUMENORTE, dreheUhr, dunkel, GIFT, giftstand, GLOCKE, HAENDE, imMondschein, istNacht, MONDSCHEIN, nachtzeit, ROSEN, SPIEGEL, Spuk, SPUKZEIT, spukzeit, TAG, Teil as Burgteil } from './burg';
+import { BESESSEN, BLUMEN, BLUMENORTE, dreheUhr, dunkel, GIFT, giftstand, GLOCKE, HAENDE, imMondschein, istNacht, MONDSCHEIN, nachtlaenge, nachtzeit, ROSEN, SPIEGEL, Spuk, spukdauer, spukzeit, TAG, Teil as Burgteil } from './burg';
+import { lang, ruhe } from './gefahr';
 import { ABLAUF, imSchatten, flugrichtung, JAEGER, JAEGER_STOSS, jaeger, neigung, ROLLEN, schalte, SONNE, sonnenstand, Teil, teilVon } from './traeger';
 import { ABSTURZ_STOSS, BROCKEN, BROCKEN_STOSS, schwebezeit, SCHWEBEN, schwerelos, treibe, ueberGrund } from './traummond';
 import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, KONTER, MOND, SCHILD, STRAHL, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
@@ -221,6 +222,8 @@ export interface Zustand {
   kombosImmer: number;
   /** 1: Es gibt Böen. */
   windAn: number;
+  /** Wie oft und wie lange Gefahren kommen: Platz in `GEFAHR`. */
+  haerte: number;
   /** 0 ruhig, 1 angekündigt, 2 die Böe weht. */
   windLage: number;
   /** Schritte bis zur nächsten Lage. */
@@ -248,7 +251,7 @@ export interface Zustand {
   ablaufRichtung: number;
   jaegerSeite: number;
   jaegerTraf: number;
-  /** Burgruine: Tageszeit in Schritten, wie viele Nächte es schon gab und was in dieser spukt (`Spuk`, die zweite Gefahr vier Bits höher). */
+  /** Burgruine: Tageszeit in Schritten, wie viele Nächte es schon gab und was in dieser spukt (`Spuk`, jede weitere Gefahr vier Bits höher). */
   uhr: number;
   naechte: number;
   spuk: number;
@@ -423,7 +426,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
   };
 }
 
-export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean } = {}): Zustand {
+export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean; haerte?: number } = {}): Zustand {
   return {
     teams: regeln.teams ? [...regeln.teams] : Array.from({ length: anzahl }, (_, i) => i),
     schritt: 0,
@@ -435,6 +438,7 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
     geschosse: [],
     kombosImmer: 0,
     windAn: regeln.wind ? 1 : 0,
+    haerte: regeln.haerte ?? 2,
     windLage: 0,
     windRest: WIND.erste,
     windRichtung: 1,
@@ -500,7 +504,7 @@ export function pruefsumme(z: Zustand): number {
   nimm(z.schritt);
   nimm(z.zufall);
   nimm(z.phase); nimm(z.phaseZeit); nimm(z.sieger); nimm(z.kombosImmer);
-  nimm(z.windAn); nimm(z.windLage); nimm(z.windRest); nimm(z.windRichtung); nimm(z.blitzRest); nimm(z.blitzX);
+  nimm(z.windAn); nimm(z.haerte); nimm(z.windLage); nimm(z.windRest); nimm(z.windRichtung); nimm(z.blitzRest); nimm(z.blitzX);
   nimm(z.dreh); nimm(z.flutLage); nimm(z.flutRest); nimm(z.flutRichtung); nimm(z.schwebeLage); nimm(z.schwebeRest);
   nimm(z.ablauf); nimm(z.ablaufRest); nimm(z.ablaufRichtung); nimm(z.jaegerSeite); nimm(z.jaegerTraf);
   nimm(z.uhr); nimm(z.naechte); nimm(z.spuk); nimm(z.handX); nimm(z.handAuf); nimm(z.besetzt); nimm(z.besetztIn);
@@ -562,7 +566,7 @@ function wetter(z: Zustand, ereignisse: Ereignis[]): void {
   if (--z.windRest > 0) return;
   z.windLage = (z.windLage + 1) % 3;
   if (z.windLage === 1) z.windRichtung = (z.zufall >>> 7) & 1 ? 1 : -1;
-  z.windRest = z.windLage === 1 ? WIND.warnung : z.windLage === 2 ? WIND.dauer : WIND.pause + (z.zufall >>> 9) % WIND.streuung;
+  z.windRest = z.windLage === 1 ? WIND.warnung : z.windLage === 2 ? lang(z, WIND.dauer) : ruhe(z, WIND.pause) + (z.zufall >>> 9) % WIND.streuung;
   z.blitzRest = z.windLage === 2 ? BLITZ.erster : 0;
   ereignisse.push({ art: 'wind', wer: -1, was: z.windLage, richtung: z.windRichtung });
 }
@@ -718,7 +722,7 @@ function burgnacht(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereig
   // Geisterhände: Erst wird es dort dunkel, dann greifen sie zu
   const h = spukzeit(z, Spuk.Haende), hr = h % HAENDE.takt;
   if (h >= 0) {
-    if (hr === 0 && h + HAENDE.takt <= SPUKZEIT.dauer) {
+    if (hr === 0 && h + HAENDE.takt <= spukdauer(z)) {
       const da = alle.filter((k) => greifbar(k) && k.boden >= 0 && !arena.plattformen[k.boden]?.geist && !arena.plattformen[k.boden]?.hoch), q = z.zufall >>> 5, ziel = da[q % Math.max(1, da.length)];
       z.handAuf = ziel ? ziel.boden : (q >>> 3) & 1;
       const p = arena.plattformen[z.handAuf]!;
@@ -774,7 +778,7 @@ function burgnacht(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereig
   }
 
   // Leuchtblumen platzen unter jedem Schlag. Ihr Staub befreit alle ringsum
-  if (n < TAG.nacht - TAG.kraeht) alle.forEach((k, wer) => {
+  if (n < nachtlaenge(z) - TAG.kraeht) alle.forEach((k, wer) => {
     if (k.lage !== Lage.Angriff || k.laedt > 0 || k.versteckt > 0) return;
     const a = spezialVon(k, wert(wer)) ?? wert(wer).angriffe[k.angriff];
     if (!a || a.schaden === 0 || k.zeit <= a.anlauf || k.zeit > a.anlauf + a.aktiv) return;
@@ -855,7 +859,7 @@ function ladeBeide(z: Zustand, von: number, auf: number, schaden: number, angrif
 /** Stärke der Böe in Hundertsteln, mit Vorzeichen. Schwillt an und wieder ab. */
 export function boe(z: Zustand): number {
   if (z.windLage !== 2) return 0;
-  return z.windRichtung * ((Math.min(WIND.rampe, z.windRest, WIND.dauer - z.windRest + 1) * 100) / WIND.rampe | 0);
+  return z.windRichtung * ((Math.min(WIND.rampe, z.windRest, lang(z, WIND.dauer) - z.windRest + 1) * 100) / WIND.rampe | 0);
 }
 
 /** Schub der Böe auf eine Figur in diesem Schritt. Leichte trägt es weiter als schwere. */
@@ -900,7 +904,7 @@ export function rechneSchritt(
   } else wetter(z, ereignisse);
   const arena = stelle(bau, z);
   fahreMit(z, arena);
-  if (bau.mond && z.schwebeLage === 2 && z.schwebeRest === SCHWEBEN.dauer) hebeAb(z);
+  if (bau.mond && z.schwebeLage === 2 && z.schwebeRest === lang(z, SCHWEBEN.dauer)) hebeAb(z);
   if (bau.mond && z.schwebeLage === 0 && ereignisse.some((e) => e.art === 'schwebe') && z.phase === Phase.Kampf) reisse(z, arena, ereignisse);
   const frei = z.phase === Phase.Kampf;
   if (frei) z.kaempfer.forEach((k, wer) => {

@@ -21,6 +21,7 @@ function siege(a: Staerke, b: Staerke, runden: number): number {
 }
 
 describe('Schwierigkeitsgrade', () => {
+  it('Leicht schlägt Sehr leicht deutlich', () => expect(siege('leicht', 'sehrleicht', 12)).toBeGreaterThanOrEqual(10), 30000);
   it('Mittel schlägt Leicht deutlich', () => expect(siege('mittel', 'leicht', 12)).toBeGreaterThanOrEqual(10), 30000);
   it('Schwer schlägt Mittel deutlich', () => expect(siege('schwer', 'mittel', 24)).toBeGreaterThanOrEqual(14), 30000);
 });
