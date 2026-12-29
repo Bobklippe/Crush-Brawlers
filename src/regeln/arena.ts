@@ -19,7 +19,7 @@ export interface Plattform {
   scheibe?: boolean;
 }
 
-/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm, Adnaya den Traummond, Beepbop das Trägerschiff. */
+/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm, Adnaya den Traummond, Beepbob das Trägerschiff. */
 export type ArenaName = 'dachgarten' | 'leuchtturm' | 'traummond' | 'traeger';
 
 export interface Arena {
@@ -88,7 +88,7 @@ export function mondplatz(wer: number, anzahl: number): number {
   return MONDPLAETZE.slice(0, anzahl).sort((a, b) => a - b)[wer] ?? -3400;
 }
 
-/** Beepbops Heimat: Flugdeck eines Trägerschiffs im Erdorbit. Zwischen den drei Deckteilen fahren Aufzüge in offenen Schächten, darüber Hangardächer und die Brücke. */
+/** Beepbobs Heimat: Flugdeck eines Trägerschiffs im Erdorbit. Zwischen den drei Deckteilen fahren Aufzüge in offenen Schächten, darüber Hangardächer und die Brücke. */
 export const TRAEGER: Arena = {
   name: 'traeger',
   schiff: true,

@@ -138,7 +138,7 @@ export const FIGUREN = {
     hoehe: 1000,
     kante: { tiefe: 780, abstand: 230, oben: 150, unten: 1750 },
   },
-  /** Beepbop. Der Arbeitsname `kai` steckt noch in Dateinamen und gespeicherten Konten. */
+  /** Beepbob. Der Arbeitsname `kai` steckt noch in Dateinamen und gespeicherten Konten. */
   kai: {
     angriffe: KAI_ANGRIFFE,
     wuerfe: KAI_WUERFE,

@@ -18,7 +18,7 @@ class Gelenk {
   dreh(q: Quaternion): void { this.b.quaternion.copy(this.welt).invert().multiply(q).multiply(this.welt).premultiply(this.ruhe); }
 }
 
-/** Beepbops Anzug: Flügel klappen nur im Flug aus, Düsen flammen, wenn sie schieben. */
+/** Beepbobs Anzug: Flügel klappen nur im Flug aus, Düsen flammen, wenn sie schieben. */
 export class Exo {
   private readonly federn: { g: Gelenk; q: number; w: number }[] = [];
   private readonly wurzeln: { g: Gelenk; q: number }[] = [];

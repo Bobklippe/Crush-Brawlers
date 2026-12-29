@@ -26,7 +26,7 @@ const sonnenstoff = () => new ShaderMaterial({
     }`,
 });
 
-/** Beepbops Plasma: Schuss, kleine Sonne, Bodenwellen des Stampfers und das Mündungsfeuer nach oben. */
+/** Beepbobs Plasma: Schuss, kleine Sonne, Bodenwellen des Stampfers und das Mündungsfeuer nach oben. */
 export class Plasmabild {
   readonly gruppe = new Group();
   private readonly bolzen: Mesh[] = [];

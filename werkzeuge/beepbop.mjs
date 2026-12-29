@@ -1,4 +1,4 @@
-// Beepbop im laufenden Spiel: Stand, Lauf, Flug, Schüsse und alle Schläge. Aufruf: node werkzeuge/beepbop.mjs <adresse> [arena] [Namen,…]
+// Beepbob im laufenden Spiel: Stand, Lauf, Flug, Schüsse und alle Schläge. Aufruf: node werkzeuge/beepbob.mjs <adresse> [arena] [Namen,…]
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/', arena = 'traeger', nur] = process.argv.slice(2);
 const br = await starteBrowser(true);

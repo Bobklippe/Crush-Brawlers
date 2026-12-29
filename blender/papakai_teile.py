@@ -1,4 +1,4 @@
-"""Baukasten für Beepbops Exo-Anzug: Skelett, Formen aus Platten und Rohren, dazu die zehn Entwürfe A bis J für
+"""Baukasten für Beepbobs Exo-Anzug: Skelett, Formen aus Platten und Rohren, dazu die zehn Entwürfe A bis J für
 Anzug, Helm, Flügel, Kanone und Schwert. Jedes Teil passt zu jedem anderen.
 
 Statt fertiger Farben trägt jeder Punkt eine Nummer (rot = Farbplatz, grün = Helligkeit). Die Farben setzt erst die

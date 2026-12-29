@@ -51,7 +51,7 @@ const ADNAYAS_SCHLAEGE: readonly Schlagbild[] = [
 ];
 
 /** Klinge links, Kanone rechts. Was sie nach oben schießt, malt plasma.ts. */
-const BEEPBOPS_SCHLAEGE: readonly Schlagbild[] = [
+const BEEPBOBS_SCHLAEGE: readonly Schlagbild[] = [
   ['leicht', 'faust'], ['nach', 'fuss'], ['seite', 'hammer'], ['hoch', 'hammer'], ['tief', 'fuss'], ['lauf', 'fuss'], ['lneutral', 'hammer'], ['lvorn', 'hammer'],
   ['lhinten', 'fuss'], ['lhoch', null], ['ltief', 'hammer'], ['wseite', 'hammer'], ['whoch', null], ['wtief', 'hammer'],
 ];
@@ -101,7 +101,7 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
     rennt: 1.9, geht: 0.72, breite: 0.70, kopf: 0.60, mitte: 0.52, gross: 0.56, mund: { y: 0.613, z: 0.150, neigt: 0.35, breit: 0.026, hoch: 0.040 }, ruft: true, weg: 0.74,
   },
   kai: {
-    schlaege: BEEPBOPS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', null], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 8,
+    schlaege: BEEPBOBS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', null], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 8,
     waffe: { hammer: ['klinge', 1.28, 'klinge', 0.30], faust: ['muendung', 0.05, 'unterarmR', 0.10], fuss: ['fussR', 0.24, 'unterschenkelR', 0.06] },
     // Der Helm hat keinen Mund, die Augen zeigen die Stimmung
     rennt: 4.4, geht: 2.1, breite: 1.12, kopf: 1.46, mitte: 1.12, gross: 1.22, mund: { y: 1.98, z: 0.12, neigt: 0, breit: 0, hoch: 0 }, exo: true,

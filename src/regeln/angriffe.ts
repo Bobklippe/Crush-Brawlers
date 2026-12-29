@@ -237,7 +237,7 @@ export const ADNAYA_SPEZIAL: readonly Spezial[] = [
   { anlauf: 10, aktiv: 6, ende: 50, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, sturz: { tempo: 300, heilt: 12, aufprall: { schaden: 1, kasten: [-1300, 1300, -100, 800], stoss: [90, 43], basis: 120, wachs: 0 } } },
 ];
 
-/** Beepbop: hält mit der Plasmakanone auf Abstand. Kommt ihm jemand nah, hilft das Laserschwert, mit beiden Händen geführt. */
+/** Beepbob: hält mit der Plasmakanone auf Abstand. Kommt ihm jemand nah, hilft das Laserschwert, mit beiden Händen geführt. */
 export const KAI_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 5, aktiv: 3, ende: 11, schaden: 4, kasten: [0, 1200, 550, 1850], stoss: [92, 38], basis: 75, wachs: 50, schub: 30, kombo: 25 },
   { anlauf: 5, aktiv: 3, ende: 14, schaden: 5, kasten: [0, 1300, 500, 1900], stoss: [80, 60], basis: 140, wachs: 110, schub: 40 },

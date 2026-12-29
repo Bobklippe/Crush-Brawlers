@@ -1,5 +1,5 @@
 /**
- * Beepbops Heimat „Trägerschiff“: offenes Flugdeck im Erdorbit. Drei Gefahren laufen in einem festen Ablauf:
+ * Beepbobs Heimat „Trägerschiff“: offenes Flugdeck im Erdorbit. Drei Gefahren laufen in einem festen Ablauf:
  * Ein Raumschiff fegt zur Landung quer übers Deck, parkt und startet in Gegenrichtung. Die Sonne geht auf und brennt, nur im Schatten ist man sicher.
  * Und das ganze Schiff rollt, dann rutscht alles zur Seite. Alles folgt allein aus dem Spielzustand, nur ganze Zahlen.
  */

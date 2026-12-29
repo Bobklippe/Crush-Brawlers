@@ -1,5 +1,5 @@
 /**
- * Beepbops Arena: Flugdeck eines Trägerschiffs im Erdorbit, noch als grobe Fassung aus einfachen Formen.
+ * Beepbobs Arena: Flugdeck eines Trägerschiffs im Erdorbit, noch als grobe Fassung aus einfachen Formen.
  * Was begehbar ist und was trifft, sagen allein die Regeln (`src/regeln/traeger.ts`).
  * Hier: Deck, Turm, Hangars, Aufzüge, der Jäger, die wandernden Sonnenstrahlen und Schatten.
  */

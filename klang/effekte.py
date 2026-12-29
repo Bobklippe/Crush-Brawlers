@@ -281,7 +281,7 @@ _n = int(1.9 * R)
 _aechz = norm(np.tanh(2 * np.sin(2 * np.pi * np.cumsum(np.interp(np.linspace(0, 1, _n), [0, 0.3, 0.6, 1], [92, 138, 104, 74]) * (1 + 0.05 * np.sin(np.linspace(0, 160, _n)))) / R))) * huelle(_n, 0.25, 0.7)
 klang("rumpf", _weich(hall(zusammen((_aechz, 0, 0.7), (metall(1.6, 118, GLOCKE[:4], 2.4), 0.10, 0.8), (metall(1.4, 87, GLOCKE[:4], 2.4), 0.75, 0.7)), 0.35, 1.5), 1500), 0.55)
 
-# Beepbop: Plasma, Laserklinge und Düsen. Alles tief und rund, kein Piepsen
+# Beepbob: Plasma, Laserklinge und Düsen. Alles tief und rund, kein Piepsen
 def _summen(d, von, bis, zittert=0.0, rate=38):
     n = int(d * R); u = np.linspace(0, 1, n); f = np.interp(u, [0, .35, 1], [von, bis, von * .9]) * (1 + zittert * np.sin(2 * np.pi * rate * u * d))
     w = 2 * np.pi * np.cumsum(f) / R

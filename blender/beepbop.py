@@ -1,6 +1,6 @@
-"""Beepbop fürs Spiel: die gewählte Mischung K als ein Modell mit echten Farben, dazu alle Bewegungen.
+"""Beepbob fürs Spiel: die gewählte Mischung K als ein Modell mit echten Farben, dazu alle Bewegungen.
 
-Aufruf mit dem Python von Blender: python blender/beepbop.py export | bilder | kampf [Namen]
+Aufruf mit dem Python von Blender: python blender/beepbob.py export | bilder | kampf [Namen]
 Formen aus papakai_teile.py und papakai_ausruestung.py. Die Bewegungen bauen auf tilda_bewegung.py auf: Zahlen in Tildas Maßen,
 `setze` rechnet sie auf den großen Anzug um. Das Schwert liegt in der linken Hand, die Kanone sitzt am rechten Unterarm.
 Flügel, Düsen und Mündungslicht bewegt das Spiel selbst (src/bild/exo.ts). Zeiten wie KAI_ANGRIFFE in src/regeln/angriffe.ts.
@@ -103,7 +103,7 @@ def rand(h, z, n, an=3, ab=7):
 
 
 def zeit(f, alt, neu, wie=None, luft=False, **fest):
-    """Tildas Bewegung auf Beepbops Zeiten dehnen: Stützstellen (Einzelbild alt -> neu), die letzte ist die Dauer."""
+    """Tildas Bewegung auf Beepbobs Zeiten dehnen: Stützstellen (Einzelbild alt -> neu), die letzte ist die Dauer."""
     def g(t):
         z = t * neu[-1]; h = f(1)
         for a0, a1, b0, b1 in zip(alt, alt[1:], neu, neu[1:]):
@@ -262,8 +262,8 @@ def pruefen(ar):
 
 
 if __name__ == "__main__":
-    leeren(); ob = bauen().netz("Beepbop_Netz", kante=34, schatten=.26, strahlen=64)
-    tilda.GELENKE = GELENKE; ar = tilda.skelett(ob); ar.name = "Beepbop"; eingeklappt(ar)
+    leeren(); ob = bauen().netz("Beepbob_Netz", kante=34, schatten=.26, strahlen=64)
+    tilda.GELENKE = GELENKE; ar = tilda.skelett(ob); ar.name = "Beepbob"; eingeklappt(ar)
     if "export" in sys.argv:
         for pb in ar.pose.bones: pb.scale = (1, 1, 1); pb.rotation_quaternion = (1, 0, 0, 0)
         alle(ar); ausgeben("kai", animation=True)

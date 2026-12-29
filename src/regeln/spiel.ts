@@ -159,7 +159,7 @@ export interface Kaempfer {
   gerissen: number;
   /** Trägerschiff: so lange steht er schon ungeschützt in der Sonne. */
   hitze: number;
-  /** Beepbop: verbrauchte Flugenergie in Schritten, und 1, solange die Düsen gerade brennen. */
+  /** Beepbob: verbrauchte Flugenergie in Schritten, und 1, solange die Düsen gerade brennen. */
   flugWeg: number;
   fliegt: number;
 }

@@ -15,7 +15,7 @@ function runde(x0 = -3000, x1 = 6000) {
 }
 const flieg = Taste.Springen;
 
-describe('Beepbop', () => {
+describe('Beepbob', () => {
   it('fliegt mit gehaltener Sprungtaste nur so lange, wie die Energie reicht', () => {
     const r = runde(); let geflogen = 0;
     for (let i = 0; i < 400; i++) { r.lauf(1, { tasten: flieg }); geflogen += r.k.fliegt; }

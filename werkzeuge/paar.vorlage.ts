@@ -1,4 +1,4 @@
-// Misst Beepbops Siege gegen alle anderen. Aufruf: nach tests/zz_paar.test.ts kopieren, dann ARENA=dach,turm,mond,schiff N=150 npx vitest run tests/zz_paar.test.ts
+// Misst Beepbobs Siege gegen alle anderen. Aufruf: nach tests/zz_paar.test.ts kopieren, dann ARENA=dach,turm,mond,schiff N=150 npx vitest run tests/zz_paar.test.ts
 // D=1 zeigt die Treffer je Angriff, X='{"eiferDach":[90,90,90]}' probiert Werte aus. Ergebnis: .werkzeuge/paar_*.txt, die Kopie danach löschen
 import { it } from 'vitest';
 import { writeFileSync } from 'node:fs';

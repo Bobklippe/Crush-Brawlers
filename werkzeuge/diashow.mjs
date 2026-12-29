@@ -3,7 +3,7 @@ import { starteBrowser } from './browser.mjs';
 const adresse = process.argv[2] ?? 'http://localhost:5173/';
 const FORMATE = { pc: [1600, 900, false], quer: [844, 390, true], hoch: [390, 844, true] };
 const figur = process.argv[3] ?? 'adnaya';
-const SOLL = { sojina: { b: 'Kriegerin', teile: ['Krone', 'Farbe'], antwort: 'Sojina: Gesicht A, Schmuck A, Haare A, Kleidung A, Schwert A, Stiefel A, Farbe C' }, kai: { b: 'Nachtfalke', teile: ['Helm', 'Farbe'], antwort: 'Beepbop: Helm A, Anzug A, Flügel A, Kanone A, Schwert A, Farbe C' }, onno: { b: 'Sturmerprobt', antwort: 'Onnos Kopf: Gesicht A, Bart A, Haare C' }, adnaya: { b: 'Frech', antwort: 'Adnayas Kopf: Gesicht A, Haare C' }, tilda: { b: 'Frech', antwort: 'Tildas Kopf: Gesicht A, Haare C' } }[figur];
+const SOLL = { sojina: { b: 'Kriegerin', teile: ['Krone', 'Farbe'], antwort: 'Sojina: Gesicht A, Schmuck A, Haare A, Kleidung A, Schwert A, Stiefel A, Farbe C' }, kai: { b: 'Nachtfalke', teile: ['Helm', 'Farbe'], antwort: 'Beepbob: Helm A, Anzug A, Flügel A, Kanone A, Schwert A, Farbe C' }, onno: { b: 'Sturmerprobt', antwort: 'Onnos Kopf: Gesicht A, Bart A, Haare C' }, adnaya: { b: 'Frech', antwort: 'Adnayas Kopf: Gesicht A, Haare C' }, tilda: { b: 'Frech', antwort: 'Tildas Kopf: Gesicht A, Haare C' } }[figur];
 const br = await starteBrowser(true);
 const pruefe = (ok, was) => console.log(ok ? 'ok    ' : 'FEHLER', was);
 await Promise.all((process.argv[4] ? [process.argv[4]] : Object.keys(FORMATE)).map(async (art) => {
