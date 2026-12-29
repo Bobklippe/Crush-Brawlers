@@ -159,6 +159,9 @@ export interface Kaempfer {
   gerissen: number;
   /** Trägerschiff: so lange steht er schon ungeschützt in der Sonne. */
   hitze: number;
+  /** Beepbop: verbrauchte Flugenergie in Schritten, und 1, solange die Düsen gerade brennen. */
+  flugWeg: number;
+  fliegt: number;
 }
 
 /** Fliegt während der Schwerelosigkeit durchs Bild, siehe `traummond.ts`. */
@@ -271,6 +274,10 @@ export type Ereignis =
   | { art: 'mond'; wer: number; x: number; y: number; gross: number }
   | { art: 'gespiegelt'; wer: number; x: number; y: number }
   | { art: 'hub'; wer: number }
+  /** Düsen gezündet, die Flügel klappen aus. */
+  | { art: 'flug'; wer: number }
+  /** Die kleine Sonne ist geplatzt. */
+  | { art: 'knall'; wer: number; x: number; y: number }
   /** Stampfer schlägt auf. */
   | { art: 'aufprall'; wer: number; angriff: number; x: number; y: number }
   | { art: 'auftauchen'; wer: number; x: number; y: number }
@@ -359,6 +366,8 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     trost: 0,
     gerissen: 0,
     hitze: 0,
+    flugWeg: 0,
+    fliegt: 0,
     serie: 0,
     gebannt: 0,
   };
@@ -445,7 +454,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
-    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.hitze);
+    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.hitze); nimm(k.flugWeg); nimm(k.fliegt);
   }
   for (const g of z.geschosse) {
     nimm(g.art); nimm(g.wer); nimm(g.x); nimm(g.y); nimm(g.vx); nimm(g.vy); nimm(g.zeit); nimm(g.staerke); nimm(g.liegt); nimm(g.gross); nimm(g.getroffen);
@@ -857,6 +866,7 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
   o.starre = starre;
   o.seiteFrei = 1;
   o.hilflos = 0;
+  o.fliegt = 0;
   o.spezialVorgemerkt = 0;
   o.kante = -1;
   o.angriff = -1;
@@ -1198,6 +1208,7 @@ function fuehreSpezial(k: Kaempfer, wer: number, x: number, y: number, neu: numb
   const s = spezialVon(k, w);
   if (!s) return;
   if (s.wirft !== undefined && k.zeit === s.anlauf + 1) wirf(z, wer, s.wirft, ereignisse);
+  if (s.wellen !== undefined && k.boden >= 0 && k.zeit === s.anlauf + s.aktiv + 1) { wirf(z, wer, s.wellen, ereignisse, k.blick); wirf(z, wer, s.wellen, ereignisse, -k.blick); }
   if (s.reitet) reite(k, wer, x, y, s.reitet, neu, w, schwerelos(z), ereignisse);
   if (s.lawine && k.zeit === s.anlauf + 1) lawine(z, wer, s.lawine, ereignisse);
   if (s.steht && k.zeit <= s.steht) k.vx = k.vy = 0;
@@ -1372,6 +1383,8 @@ function bewege(
     k.starre--;
     return;
   }
+  const flog = k.fliegt;
+  k.fliegt = 0;
   k.zeit = Math.min(k.zeit + 1, 1_000_000);
   if (k.superVorgemerkt > 0) k.superVorgemerkt--;
   if (k.schutz > 0) k.schutz--;
@@ -1533,7 +1546,10 @@ function bewege(
     fuehreAngriff(k, wer, tasten, w, ereignisse);
     if (k.boden >= 0) k.vx = naehere(k.vx, 0, a === Schlag.Lauf ? 4 : BODEN.bremse);
     else if (schwebt) schwebe(k, x, y, 0, w);
-    else fliege(k, wer, x, tippRunter && a < Schlag.SpezialStand, w, ereignisse);
+    else {
+      fliege(k, wer, x, tippRunter && a < Schlag.SpezialStand && !flog, w, ereignisse);
+      if (a <= Schlag.SpezialStand && !sturzVon(k, w)) duese(k, wer, y, tasten, flog, w, ereignisse);
+    }
     const sturz = sturzVon(k, w);
     if (sturz && k.boden < 0 && k.zeit <= sturz.anlauf + sturz.aktiv) {
       const los = k.zeit > sturz.anlauf;
@@ -1582,7 +1598,10 @@ function bewege(
     if (k.durchfallen > 0) k.durchfallen--;
     if (k.sprungVorgemerkt > 0) { k.sprungVorgemerkt = 0; k.vy = Math.max(k.vy, SCHWEBEN.abheben); }
     schwebe(k, x, y, tasten, w);
-  } else luftSteuerung(k, wer, x, tippRunter, w, ereignisse);
+  } else {
+    luftSteuerung(k, wer, x, tippRunter && !flog, w, ereignisse);
+    duese(k, wer, y, tasten, flog, w, ereignisse);
+  }
   if (k.sprungVorgemerkt > 0) k.sprungVorgemerkt--;
   // Ein Schlag nach hinten bleibt vorgemerkt, bis der laufende abbricht
   const wartet = k.lage === Lage.Angriff && k.boden >= 0 && willZurueck(k);
@@ -1660,6 +1679,7 @@ function greife(
       // Wiederholtes Greifen schützt immer weniger
       k.schutz = Math.max(k.schutz, KAMPF.schutzAnKante - k.kantenGriffe * 6);
       k.kantenGriffe++;
+      if (w.flug) k.flugWeg = Math.min(k.flugWeg, w.flug.voll >> 1);
       k.seiteFrei = 1;
       k.hilflos = 0;
       k.angriff = -1;
@@ -1733,6 +1753,7 @@ function bodenSteuerung(
   k.kantenGriffe = 0;
   k.seiteFrei = 1;
   k.hilflos = 0;
+  if (w.flug) k.flugWeg = Math.max(0, k.flugWeg - w.flug.laedt);
   k.gnade = EINGABE.kantenGnade;
   const richtung = x > 0 ? 1 : x < 0 ? -1 : 0;
   const rennen = x >= EINGABE.rennenAb || x <= -EINGABE.rennenAb;
@@ -1925,6 +1946,17 @@ function fliege(
   } else k.vx = naehere(k.vx, 0, w.luftBremse);
 
   k.vy = k.schnellfall ? -w.schnellfallTempo : Math.max(k.vy - w.schwerkraft, -w.fallTempo);
+}
+
+/** Düsenflug: Wer die Sprungtaste hält, schwebt, sobald der Sprung ausläuft. Der Stick steuert hoch und runter, auch während er zuschlägt oder schießt. */
+function duese(k: Kaempfer, wer: number, y: number, tasten: number, flog: number, w: FigurWerte, ereignisse: Ereignis[]): void {
+  const f = w.flug;
+  if (!f || !(tasten & Taste.Springen) || k.boden >= 0 || k.hilflos > 0 || k.flugWeg >= f.voll || (!flog && k.vy > f.hoch)) return;
+  if (!flog) ereignisse.push({ art: 'flug', wer });
+  k.fliegt = 1;
+  k.flugWeg++;
+  k.schnellfall = 0;
+  k.vy = naehere(k.vy, y >= EINGABE.runterAb ? f.hoch : y <= -EINGABE.runterAb ? f.runter : f.schwebt, f.schub + w.schwerkraft);
 }
 
 /** Schwerelos: mit Trägheit in jede Richtung, die Sprungtaste schiebt nach oben. Wer nichts drückt, treibt weiter. */

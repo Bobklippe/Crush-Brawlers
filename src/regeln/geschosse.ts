@@ -6,12 +6,12 @@ import { blocke, fussVon, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, 
 import type { FigurWerte } from './werte';
 
 /** Neues Geschoss vor der Figur. Sind schon zu viele unterwegs, verschwindet das älteste. */
-export function wirf(z: Zustand, wer: number, art: number, ereignisse: Ereignis[]): void {
+export function wirf(z: Zustand, wer: number, art: number, ereignisse: Ereignis[], blick = z.kaempfer[wer]?.blick ?? 1): void {
   const k = z.kaempfer[wer], a = GESCHOSSE[art];
   if (!k || !a) return;
   const eigene = z.geschosse.filter((g) => g.wer === wer && g.art === art);
   if (eigene.length >= a.hoechstens) z.geschosse.splice(z.geschosse.indexOf(eigene[0]!), 1);
-  z.geschosse.push({ art, wer, x: k.x + k.blick * a.start[0], y: k.y + a.start[1], vx: k.blick * a.vx, vy: a.vy, zeit: 0, staerke: 100 + k.ladung * 2, liegt: -1, gross: 100 + k.ladung * 2, getroffen: 0 });
+  z.geschosse.push({ art, wer, x: k.x + blick * a.start[0], y: k.y + a.start[1], vx: blick * a.vx, vy: a.vy, zeit: 0, staerke: 100 + k.ladung * 2, liegt: -1, gross: 100 + k.ladung * 2, getroffen: 0 });
   ereignisse.push({ art: 'geworfen', wer, was: art });
 }
 
@@ -28,6 +28,18 @@ export function lawine(z: Zustand, wer: number, anzahl: number, ereignisse: Erei
   for (let i = 0; i < anzahl; i++) neu(Wurfding.Hagel, weit - 700 + ((((i * 5) % anzahl) * 2 - anzahl) * 3000 / anzahl | 0), a.start[1] + i * 1000, a);
   neu(Wurfding.Schornstein, weit, s.start[1] + (anzahl + 1) * 1000, s);
   ereignisse.push({ art: 'geworfen', wer, was: Wurfding.Hagel });
+}
+
+/** Die kleine Sonne platzt und reißt alles ringsum mit. */
+function knalle(z: Zustand, g: Geschoss, a: NonNullable<(typeof GESCHOSSE)[number]['knall']>, schlag: number, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+  ereignisse.push({ art: 'knall', wer: g.wer, x: g.x, y: g.y });
+  z.kaempfer.forEach((o, auf) => {
+    const w = werte[auf] ?? werte[0], k = z.kaempfer[g.wer];
+    if (!w || !k || verbuendet(z, auf, g.wer) || unverwundbar(o)) return;
+    if (!beruehrt(g, a.halb, o.x - w.halbeBreite, o.x + w.halbeBreite, fussVon(o), fussVon(o) + hoeheVon(o, w))) return;
+    const t: Hieb = { fern: true, von: g.wer, auf, a, schaden: a.schaden, richtung: o.x >= g.x ? 1 : -1, angriff: schlag, x: (g.x + o.x) >> 1, y: (g.y + fussVon(o) + 900) >> 1 };
+    if (!blocke(o, k, t, ereignisse)) schleudere(z, t, w, arena, ereignisse);
+  });
 }
 
 const beruehrt = (g: Geschoss, halb: number, x0: number, x1: number, y0: number, y1: number) =>
@@ -58,6 +70,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
     });
     // Was geradeaus fliegt, streicht über Hügel hinweg
     if (!weg && !a.schwerkraft) for (const p of arena.plattformen) if (p.profil && g.x > p.links && g.x < p.rechts && g.y >= p.oben) g.y = Math.max(g.y, hoeheBei(p, g.x) + 420);
+    if (!weg && a.amBoden && !arena.plattformen.some((p) => !p.weg && g.x >= p.links && g.x <= p.rechts && Math.abs(hoeheBei(p, g.x) + a.start[1] - g.y) < 500)) weg = 1;
     // Gegen die Hauswand
     if (!weg && g.liegt < 0) for (const p of arena.plattformen) if (!p.durchlaessig && g.y < p.oben - 100 && g.x > p.links && g.x < p.rechts) weg = 2;
 
@@ -72,9 +85,10 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
       if (beruehrt(g, halb, x0, x1, k.y + s.kasten[2], k.y + s.kasten[3])) weg = 2;
     });
 
+    if (a.takt && g.zeit % a.takt === 0) g.getroffen = 0;
     if (!weg && kampf && g.zeit > (a.scharfAb ?? 0)) z.kaempfer.forEach((o, auf) => {
       const w = werte[auf] ?? werte[0];
-      if (weg || verbuendet(z, auf, g.wer) || !w || unverwundbar(o)) return;
+      if (weg || (g.getroffen & (1 << auf)) || verbuendet(z, auf, g.wer) || !w || unverwundbar(o)) return;
       if (!beruehrt(g, halb, o.x - w.halbeBreite, o.x + w.halbeBreite, fussVon(o), fussVon(o) + hoeheVon(o, w))) return;
       const schaden = (a.schaden * g.staerke / 100) | 0;
       const s = o.lage === Lage.Angriff ? spezialVon(o, w) : undefined;
@@ -88,13 +102,15 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
         ereignisse.push({ art: 'gespiegelt', wer: auf, x: g.x, y: g.y });
         return;
       }
-      weg = 3;
+      if (a.takt) g.getroffen |= 1 << auf;
+      else weg = 3;
       const hieb: Hieb = { von: g.wer, auf, a: g.staerke < 100 ? { ...a, wachs: (a.wachs * g.staerke / 100) | 0 } : a, schaden, richtung: a.liegt ? (o.x >= g.x ? 1 : -1) : g.vx < 0 ? -1 : 1, angriff: a.schlag, x: a.liegt ? (g.x + o.x) >> 1 : g.x, y: a.liegt ? g.y + 500 : g.y, fern: true };
       const k = z.kaempfer[g.wer];
       if (k && !blocke(o, k, hieb, ereignisse)) schleudere(z, hieb, w, arena, ereignisse);
     });
     const e = arena.grenze;
     if (g.x < e.links || g.x > e.rechts || g.y < e.unten) weg = 1;
+    if (weg && a.knall && kampf) knalle(z, g, a.knall, a.schlag, werte, arena, ereignisse);
     if (weg) ereignisse.push({ art: 'geschossEnde', wer: g.wer, was: g.art, x: g.x, y: g.y, wie: weg });
     else bleiben.push(g);
   }

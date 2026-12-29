@@ -140,6 +140,8 @@ export interface Spezial extends Angriff {
   gebaut?: number;
   /** Lässt nach dem Anlauf Ziegel und zuletzt einen Schornstein vom Himmel fallen. */
   lawine?: number;
+  /** Schickt beim Aufprall dieses Geschoss nach beiden Seiten über den Boden. */
+  wellen?: number;
 }
 export interface GeschossArt extends Pick<Angriff, 'schaden' | 'stoss' | 'basis' | 'wachs' | 'kombo'> {
   schlag: number;
@@ -158,8 +160,14 @@ export interface GeschossArt extends Pick<Angriff, 'schaden' | 'stoss' | 'basis'
   scharfAb?: number;
   /** Wächst je Schritt um so viel Prozent. */
   waechst?: number;
+  /** Fliegt durch Gegner hindurch und trifft alle so viele Schritte wieder. */
+  takt?: number;
+  /** Läuft am Boden entlang und vergeht am Rand. */
+  amBoden?: boolean;
+  /** Explodiert am Ende seines Weges, mit so großer halber Reichweite. */
+  knall?: Pick<Angriff, 'schaden' | 'stoss' | 'basis' | 'wachs'> & { halb: number };
 }
-export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2, Hagel: 3, Schornstein: 4, Schall: 5 } as const;
+export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2, Hagel: 3, Schornstein: 4, Schall: 5, Plasma: 6, Sonne: 7, Welle: 8 } as const;
 export const GESCHOSSE: readonly GeschossArt[] = [
   { schlag: Schlag.SpezialStand, schaden: 5, stoss: [84, 54], basis: 90, wachs: 55, vx: 215, vy: 75, schwerkraft: 7, dauer: 90, halb: 200, start: [700, 1150], hoechstens: 2 },
   { schlag: Schlag.SpezialStand, schaden: 7, stoss: [88, 47], basis: 120, wachs: 80, vx: 185, vy: 0, schwerkraft: 0, dauer: 32, halb: 330, start: [900, 1150], hoechstens: 1 },
@@ -167,6 +175,10 @@ export const GESCHOSSE: readonly GeschossArt[] = [
   { schlag: Schlag.Super, schaden: 4, stoss: [30, 95], basis: 105, wachs: 20, vx: 22, vy: -225, schwerkraft: 1, dauer: 240, halb: 260, start: [900, 9500], hoechstens: 99 },
   { schlag: Schlag.Super, schaden: 16, stoss: [62, 78], basis: 235, wachs: 235, vx: 8, vy: -210, schwerkraft: 1, dauer: 240, halb: 720, start: [900, 9500], hoechstens: 99, fest: true },
   { schlag: Schlag.SpezialStand, schaden: 5, stoss: [86, 51], basis: 95, wachs: 60, vx: 175, vy: 0, schwerkraft: 0, dauer: 32, halb: 270, start: [450, 640], hoechstens: 2, waechst: 2 },
+  { schlag: Schlag.SpezialStand, schaden: 5, stoss: [90, 43], basis: 85, wachs: 58, vx: 215, vy: 0, schwerkraft: 0, dauer: 38, halb: 230, start: [1200, 1400], hoechstens: 2 },
+  { schlag: Schlag.Super, schaden: 3, stoss: [97, 20], basis: 60, wachs: 0, vx: 92, vy: 0, schwerkraft: 0, dauer: 104, halb: 780, start: [1500, 1400], hoechstens: 1, fest: true, takt: 10,
+    knall: { schaden: 13, stoss: [70, 71], basis: 240, wachs: 220, halb: 2100 } },
+  { schlag: Schlag.SpezialSturz, schaden: 5, stoss: [45, 89], basis: 150, wachs: 75, vx: 170, vy: 0, schwerkraft: 0, dauer: 20, halb: 330, start: [500, 330], hoechstens: 2, amBoden: true },
 ];
 
 /** Im Stand, zur Seite, nach oben, nach unten, Super: in der Reihenfolge der Nummern ab SpezialStand. */
@@ -221,4 +233,39 @@ export const ADNAYA_SPEZIAL: readonly Spezial[] = [
     folge: { alle: 7, schaden: 2, stoss: [15, 60], basis: 60, wachs: 0 } },
   { anlauf: 14, aktiv: 1, ende: 14, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, panzer: [0, 13, 99], steht: 13, reitet: [14, 336] },
   { anlauf: 10, aktiv: 6, ende: 50, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, sturz: { tempo: 300, heilt: 12, aufprall: { schaden: 1, kasten: [-1300, 1300, -100, 800], stoss: [90, 43], basis: 120, wachs: 0 } } },
+];
+
+/** Beepbop: hält mit der Plasmakanone auf Abstand. Kommt ihm jemand nah, hilft das Laserschwert, mit beiden Händen geführt. */
+export const KAI_ANGRIFFE: readonly Angriff[] = [
+  { anlauf: 5, aktiv: 3, ende: 11, schaden: 4, kasten: [0, 1200, 850, 1850], stoss: [92, 38], basis: 75, wachs: 50, schub: 30, kombo: 25 },
+  { anlauf: 5, aktiv: 3, ende: 14, schaden: 5, kasten: [0, 1300, 700, 1900], stoss: [80, 60], basis: 140, wachs: 110, schub: 40 },
+  { anlauf: 8, aktiv: 4, ende: 17, schaden: 8, kasten: [0, 1800, 500, 1900], stoss: [84, 54], basis: 140, wachs: 150, schub: 35 },
+  { anlauf: 7, aktiv: 5, ende: 17, schaden: 7, kasten: [-600, 1100, 1200, 2950], stoss: [12, 99], basis: 195, wachs: 135, kombo: 90 },
+  { anlauf: 6, aktiv: 5, ende: 15, schaden: 6, kasten: [0, 1500, 0, 550], stoss: [42, 91], basis: 170, wachs: 90, kombo: 130 },
+  { anlauf: 8, aktiv: 9, ende: 17, schaden: 9, kasten: [-100, 1300, 0, 1000], stoss: [62, 78], basis: 175, wachs: 130 },
+  { anlauf: 6, aktiv: 9, ende: 11, schaden: 7, kasten: [-1250, 1250, 500, 1700], stoss: [80, 60], basis: 135, wachs: 135, beidseitig: true, landung: 7 },
+  { anlauf: 9, aktiv: 5, ende: 15, schaden: 10, kasten: [0, 1700, 250, 1950], stoss: [82, 57], basis: 145, wachs: 180, landung: 11 },
+  { anlauf: 8, aktiv: 4, ende: 15, schaden: 10, kasten: [-1500, 0, 400, 1500], stoss: [-85, 53], basis: 150, wachs: 190, landung: 11 },
+  { anlauf: 7, aktiv: 6, ende: 14, schaden: 8, kasten: [-650, 900, 1500, 3000], stoss: [12, 99], basis: 160, wachs: 155, landung: 9 },
+  { anlauf: 12, aktiv: 6, ende: 24, schaden: 5, kasten: [-450, 550, -600, 1000], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 480, aufprall: { schaden: 9, kasten: [-1300, 1300, -100, 1100], stoss: [35, 94], basis: 185, wachs: 150 } } },
+  { anlauf: 16, aktiv: 4, ende: 27, schaden: 15, kasten: [-100, 2250, 300, 2150], stoss: [77, 64], basis: 192, wachs: 335, wucht: true, schub: 65 },
+  { anlauf: 16, aktiv: 6, ende: 28, schaden: 14, kasten: [-650, 850, 1300, 3600], stoss: [8, 100], basis: 200, wachs: 370, wucht: true },
+  { anlauf: 14, aktiv: 5, ende: 27, schaden: 13, kasten: [-1950, 1950, 0, 900], stoss: [80, 60], basis: 192, wachs: 300, wucht: true, beidseitig: true },
+];
+export const KAI_WUERFE: readonly Wurf[] = [
+  { anlauf: 15, ende: 17, schaden: 9, stoss: [86, 50], basis: 255, wachs: 110, bahn: [250, 350, 1050, 450] },
+  { anlauf: 17, ende: 18, schaden: 10, stoss: [-84, 54], basis: 255, wachs: 130, bahn: [100, 1700, -1050, 600] },
+  { anlauf: 15, ende: 17, schaden: 7, stoss: [6, 100], basis: 270, wachs: 100, bahn: [500, 0, 250, 1400], kombo: 50 },
+  { anlauf: 18, ende: 14, schaden: 7, stoss: [38, 92], basis: 222, wachs: 55, bahn: [500, 1700, 850, 0], kombo: 60 },
+];
+/** Plasmaschuss, Düsenrutscher, Raketenstart, Klingenwirbel, Kleine Sonne, Triebwerksstampfer. */
+export const KAI_SPEZIAL: readonly Spezial[] = [
+  { anlauf: 13, aktiv: 1, ende: 24, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 8, wirft: Wurfding.Plasma, halten: 40 },
+  { anlauf: 10, aktiv: 15, ende: 28, schaden: 7, kasten: [-300, 1250, 0, 850], stoss: [48, 88], basis: 175, wachs: 115, landung: 15, flach: [6, 26], sturm: [10, 25, 185] },
+  { anlauf: 9, aktiv: 9, ende: 17, schaden: 7, kasten: [-650, 650, -900, 900], stoss: [55, 84], basis: 180, wachs: 110, beidseitig: true, landung: 17, hub: [10, 372, 95] },
+  { anlauf: 10, aktiv: 19, ende: 22, schaden: 6, kasten: [-1700, 1700, 500, 1900], stoss: [76, 65], basis: 185, wachs: 125, beidseitig: true, landung: 12,
+    folge: { alle: 6, schaden: 2, stoss: [12, 60], basis: 60, wachs: 0 } },
+  { anlauf: 36, aktiv: 1, ende: 30, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 12, panzer: [0, 38, 99], steht: 40, wirft: Wurfding.Sonne },
+  { anlauf: 13, aktiv: 6, ende: 28, schaden: 4, kasten: [-500, 550, -450, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, wellen: Wurfding.Welle,
+    sturz: { tempo: 440, aufprall: { schaden: 7, kasten: [-900, 900, -100, 1300], stoss: [25, 97], basis: 180, wachs: 135 } } },
 ];
