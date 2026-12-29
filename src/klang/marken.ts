@@ -111,6 +111,17 @@ export const MARKEN = {
   sonnenglut: [193.9922, 4.0000],
   versengt: [198.0522, 0.1600],
   rumpf: [198.2722, 3.6500],
-  sieg: [201.9822, 4.6000],
+  saebel0: [201.9822, 1.0200],
+  saebel1: [203.0622, 1.0200],
+  saebel2: [204.1422, 1.0200],
+  plasma: [205.2222, 1.0500],
+  plasmatreffer: [206.3322, 0.3000],
+  schub: [206.6922, 0.9500],
+  sonneladen: [207.7022, 1.6600],
+  sonnenschuss: [209.4222, 2.3000],
+  sonnenknall: [211.7822, 3.1000],
+  triebstampfer: [214.9422, 1.9000],
+  klingensturz: [216.9022, 1.7000],
+  sieg: [218.6622, 4.6000],
 } as const;
 export type Klang = keyof typeof MARKEN;

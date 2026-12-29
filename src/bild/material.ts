@@ -164,7 +164,7 @@ void main() {
     }
   #endif
 
-  #ifdef FARBPLAETZE
+  #if defined(FARBPLAETZE) || defined(METALL)
     // Panzerfugen: schmale Linien in unregelmäßigen Abständen, dazu kleine Wartungsklappen
     if (mat > 0.25 && mat < 0.75) {
       vec3 g = abs(vRuhe); vec2 q = a.x > a.y ? vRuhe.zy : vec2(vRuhe.y, g.x); if (a.x > 0.55) q = vRuhe.zy;
@@ -296,7 +296,7 @@ void main() {
   if (mat > 0.25 && mat < 0.75) {
     vec3 H = normalize(uSonne + V);
     float g = pow(max(dot(N, H), 0.0), 42.0);
-    #ifdef FARBPLAETZE
+    #if defined(FARBPLAETZE) || defined(METALL)
       // Blankes Metall: fast kein eigenes Licht, dafür spiegelt es Lampe, Himmel, Horizont und dunklen Boden, längs gebürstet
       vec3 S = reflect(-V, normalize(N + vec3(0.0, strich * 0.10, 0.0)));
       vec3 e = mix(vec3(0.10, 0.09, 0.12), vec3(0.62, 0.70, 0.86), smoothstep(-0.05, 0.85, S.y)) * mix(0.30, 1.0, smoothstep(-0.30, 0.04, S.y));
@@ -326,7 +326,7 @@ void main() {
     #else
       float fl = 0.93 + 0.07 * sin(uZeit * 7.0 + vWelt.x * 9.0) * sin(uZeit * 3.1 + vWelt.x * 5.0);
       #ifdef ART_FIGUR
-        #ifdef FARBPLAETZE
+        #if defined(FARBPLAETZE) || defined(METALL)
           c = vFarbe * 2.0;
         #else
           c = vFarbe * 1.25;
@@ -360,6 +360,10 @@ void main() {
   #ifdef ART_FIGUR
     // Scheinwerfer in der Spielerfarbe, schräg von hinten oben: weich auf Haar, Schultern und Rücken
     float schein = smoothstep(0.12, 0.80, rand + strich * 0.14) * smoothstep(-0.35, 0.60, N.y * 0.80 + abs(N.x) * 0.45);
+    #ifdef METALL
+      // Dunkles Metall würde sonst ganz rot oder blau: nur eine schmale helle Kante
+      schein = smoothstep(0.52, 0.95, rand) * smoothstep(-0.35, 0.60, N.y * 0.80 + abs(N.x) * 0.45) * 0.9;
+    #endif
     // Es verdrängt dort das übrige Licht, sonst würde Blau auf Gelb nur weiß
     c = mix(c, uSpieler * (0.34 + 0.40 * dot(basis, vec3(0.33))) + basis * 0.06, uKampf * schein * mix(0.55, 0.92, ao));
   #endif

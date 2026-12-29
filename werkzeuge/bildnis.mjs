@@ -5,7 +5,7 @@ const adresse = process.argv[2] ?? 'http://localhost:5173/';
 // Erst am Ende schreiben: Neue Dateien laden die Seite im Entwicklungsserver neu
 const fertig = [];
 const br = await starteBrowser(true);
-await Promise.all((process.argv[3]?.split(',') ?? ['tilda', 'onno', 'adnaya']).map(async (figur) => {
+await Promise.all((process.argv[3]?.split(',') ?? ['tilda', 'onno', 'adnaya', 'kai']).map(async (figur) => {
   const s = await (await br.newContext({ viewport: { width: 512, height: 512 } })).newPage();
   await s.addInitScript((f) => localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ figuren: [f, f], fassung: 2 })), figur);
   await s.goto(`${adresse}?pruefen`); await s.waitForFunction('window.pruefung', null, { timeout: 40000 }); await s.evaluate(() => window.pruefung.welt.nachgeladen);

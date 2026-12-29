@@ -5,7 +5,7 @@ import { Lage, neuesSpiel, Phase, rechneSchritt, Taste, type Eingabe } from '../
 import { FIGUREN } from '../src/regeln/werte';
 
 const RUHE: Eingabe = { x: 0, y: 0, tasten: 0 };
-const A = Taste.Angriff, namen = ['tilda', 'onno', 'adnaya'] as const;
+const A = Taste.Angriff, namen = ['tilda', 'onno', 'adnaya', 'kai'] as const;
 /** Spielt eine Eingabefolge und merkt sich jeden begonnenen Schlag mit seiner Blickrichtung. */
 function spiele(name: (typeof namen)[number], folge: (i: number) => Eingabe, schritte = 70) {
   const W = [FIGUREN[name], FIGUREN.tilda], z = neuesSpiel(DACHGARTEN, 5, 2, { wind: false });

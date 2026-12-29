@@ -29,6 +29,15 @@ export function faerbeUm(figur: Object3D, name: FigurName, art = 1, ton = 0): vo
         if (n > 3) neu[i * n + 3] = 1;
         continue;
       }
+      if (name === 'kai') {
+        // Türkis leuchtet bei jedem Design gleich, nur das Metall bekommt einen Anflug von Farbe. Zweites Design: helles Titan
+        const leuchtet = h.h > 0.44 && h.h < 0.56 && h.s > 0.45, rahmen = h.l < 0.17;
+        if (!leuchtet && art === 1) c.setHSL(0.58, 0.05, rahmen ? h.l * 1.1 : Math.min(0.82, h.l * 1.9), SRGBColorSpace);
+        else if (!leuchtet) c.setHSL(ton, rahmen ? 0.12 : 0.36, h.l * (rahmen ? 1 : 0.98), SRGBColorSpace);
+        neu[i * n] = c.r; neu[i * n + 1] = c.g; neu[i * n + 2] = c.b;
+        if (n > 3) neu[i * n + 3] = 1;
+        continue;
+      }
       if (name === 'onno') {
         // Drittes Design: Gelb trägt er schon von Haus aus, deshalb hier anthrazit mit sonnengelbem Pullover
         const dunkel = art === 2;

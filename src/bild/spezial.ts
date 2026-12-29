@@ -6,6 +6,7 @@ import { Form, type Teilchensystem } from './effekte';
 import type { FigurBild } from './figur';
 import { EBENE_FIGUR, EBENE_WEICH } from './licht';
 import { gemaelde } from './material';
+import { Plasmabild } from './plasma';
 import { Schallbild } from './schall';
 import { Stampferbild } from './stampfer';
 
@@ -24,6 +25,7 @@ export class Spezialbild {
   private readonly hand: () => { ziegel: Mesh; blech: Mesh; haken: Mesh; seil: Mesh };
   private readonly schall: Schallbild;
   private readonly stampfer: Stampferbild;
+  private readonly plasma: Plasmabild;
   private readonly p = new Vector3();
   private readonly q = new Vector3();
   private readonly d = new Quaternion();
@@ -31,7 +33,8 @@ export class Spezialbild {
   constructor(dinge: ReadonlyMap<string, BufferGeometry>, guete: number, private readonly teilchen: Teilchensystem) {
     this.schall = new Schallbild(dinge, guete, teilchen);
     this.stampfer = new Stampferbild(dinge, guete, teilchen);
-    this.gruppe.add(this.schall.gruppe, this.stampfer.gruppe);
+    this.plasma = new Plasmabild(teilchen);
+    this.gruppe.add(this.schall.gruppe, this.stampfer.gruppe, this.plasma.gruppe);
     const stoff = gemaelde('figur', guete);
     const netz = (n: string) => {
       const g = dinge.get(n);
@@ -71,7 +74,8 @@ export class Spezialbild {
   ereignis(e: Ereignis, k: Kaempfer, farbe: Color): { x: number; y: number; welle: number; ruck: number; /** Lichtblitz: Farbe, Stärke, Dauer. */ licht?: Color; hell?: number; dauer?: number } | null {
     if (e.art === 'heilung') return this.stampfer.heile(k.x / 1000, k.y / 1000);
     if (e.art === 'aufprall' || e.art === 'auftauchen') return this.stampfer.ereignis(e, this.wer.get(k)?.name ?? '', farbe);
-    if (e.art === 'mond' || e.art === 'mondritt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe);
+    if (e.art === 'mond' || e.art === 'mondritt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was === Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe);
+    if (e.art === 'knall' || e.art === 'flug' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Plasma) || (e.art === 'hub' && this.wer.get(k)?.name === 'kai')) return this.plasma.ereignis(e, k, this.wer.get(k));
     const t = this.teilchen, r = einstellungen.ruhig, x = k.x / 1000, y = k.y / 1000;
     const ring = (rx: number, ry: number, g: number, dauer: number, f: Color, a = 0.85, streck = 1) =>
       t.neu({ x: rx, y: ry, z: 0.45, form: Form.Ring, dreh: 0, streck, g0: g * 0.2, g1: g, dauer, glut: 0.9 }, f, a);
@@ -186,6 +190,7 @@ export class Spezialbild {
     let bei = 0;
     this.schall.schritt(dt, z, a, figuren);
     this.stampfer.schritt(dt, zeit, z, a, figuren);
+    this.plasma.schritt(dt, zeit, z, a, figuren);
     for (const g of z.geschosse) {
       const art = GESCHOSSE[g.art], reihe = this.vorrat[g.art];
       if (!art || !reihe) continue;

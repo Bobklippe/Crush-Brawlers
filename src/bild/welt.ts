@@ -157,7 +157,8 @@ export class Welt {
     this.szene.add(this.teilchen.netz, blaetter, this.sturm);
     this.dach = [s.gruppe, qualm, this.arena.gruppe, blaetter];
     this.vorlagen = { tilda, onno };
-    this.nachgeladen = this.ladeNach(lader, 'adnaya', g.dreiecke);
+    // Die Lieblingsfigur zuerst, die anderen danach
+    this.nachgeladen = (einstellungen.figuren[0] === 'kai' ? ['kai', 'adnaya'] as const : ['adnaya', 'kai'] as const).reduce((p, n) => p.then(() => this.ladeNach(lader, n, g.dreiecke)), Promise.resolve());
     this.turmLader = () => this.ladeArena(lader, 'leuchtturm', g.dreiecke);
     this.mondLader = () => this.ladeArena(lader, 'traummond', g.dreiecke);
     if (einstellungen.arena === 'leuchtturm') void this.nachgeladen.then(() => this.holeTurm());

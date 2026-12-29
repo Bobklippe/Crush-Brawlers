@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ANLEITUNGEN } from '../src/anleitung';
 import { spieleKombo } from './kombos';
 
-const FIGUR = ['tilda', 'onno', 'adnaya'] as const;
+const FIGUR = ['tilda', 'onno', 'adnaya', 'kai'] as const;
 
 describe('Anleitung', () => {
   it('jede Kombo klappt im angegebenen Bereich, auch wenn der Gegner gegenlenkt', () => {

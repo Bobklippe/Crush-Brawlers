@@ -131,6 +131,11 @@ html, body {
 /* Der Rand bleibt klarer als die Füllung, damit man die Länge auch vor Pflanzen erkennt */
 .schadensbalken::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgb(20 8 40 / var(--rand, 1)); }
 .schadensbalken.voll::after { animation: warnen 0.7s ease-in-out infinite alternate; }
+/* Treibstoff fürs Fliegen: türkiser Strich über dem Schadensbalken, nur solange etwas fehlt */
+.treibstoff { position: absolute; left: 0; right: 0; bottom: calc(100% + 2px); height: 4px; border-radius: 3px; background: rgb(8 22 34 / 0.7); opacity: 0; transition: opacity 0.25s; overflow: hidden; }
+.treibstoff.an { opacity: 1; }
+.treibstoff::before { content: ''; position: absolute; inset: 0; background: #3ff0dc; transform-origin: left; transform: scaleX(var(--rest, 1)); }
+.treibstoff.knapp::before { background: #ff8a4a; }
 /* Superleiste: dünn unter dem Schadensbalken und unten in der Tafel */
 .schadensbalken::before { content: ''; position: absolute; left: 0; right: 0; top: calc(100% + 1px); height: 5px; border-radius: 3px; background: linear-gradient(90deg, #ffd45e var(--super, 0%), rgb(20 8 40 / 0.6) var(--super, 0%)); opacity: var(--rand, 1); }
 .schadensbalken.superbereit::before { background: #fff0b8; box-shadow: 0 0 8px 2px #ffb52e; animation: superpuls 0.5s ease-in-out infinite alternate; }
