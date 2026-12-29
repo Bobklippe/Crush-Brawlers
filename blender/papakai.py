@@ -1,4 +1,4 @@
-"""Papa Kai: die zehn Entwürfe an einem Skelett, dazu sechs Bewegungen für die Dia-Show.
+"""Beepbop: die zehn Entwürfe an einem Skelett, dazu sechs Bewegungen für die Dia-Show.
 
 Aufruf mit dem Python von Blender: python blender/papakai.py export
 Arme und Beine werden aus Zielpunkten für Hände und Füße gerechnet, das Schwert aus einer Richtung.

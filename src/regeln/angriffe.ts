@@ -11,6 +11,8 @@ export const Schlag = {
   Blitz: 24,
   /** Traummond: von fliegendem Spielzeug getroffen, und aus großer Höhe heruntergerissen. */
   Brocken: 25, Absturz: 26,
+  /** Trägerschiff: vom landenden oder startenden Jäger erfasst. */
+  Jaeger: 27,
 } as const;
 
 export interface Angriff {

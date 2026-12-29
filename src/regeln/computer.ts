@@ -3,9 +3,10 @@
  * Nur ganze Zahlen. Was er in der Runde lernt, steht in `lernen.ts`: Gleiche Runden ergeben immer gleiche Eingaben.
  */
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
-import type { Arena, Plattform } from './arena';
+import { zerteilt, type Arena, type Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { FLUT, rettung, SCHEIBE, stelle } from './leuchtturm';
+import { ABLAUF, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
 import { schwerelos } from './traummond';
 import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
 import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, SUPER, type FigurWerte } from './werte';
@@ -167,6 +168,7 @@ function insel(arena: Arena, k: Kaempfer, z: Zustand): number {
 /** Leuchtturm: Weg über die Abgründe und bei Flut rechtzeitig hinauf auf die Scheibe. Ohne Ergebnis kämpft er ganz normal. */
 function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number, flink: boolean, laune: number): Eingabe | null {
   if (k.lage === Lage.Angriff || k.lage === Lage.Hochziehen || k.lage === Lage.LuftAusweichen) return null;
+  if (arena.schiff && unterwegs(z)) { const e = deckgefahr(z, wer, arena, k, ziel, frisch, laune, flink); if (e) return e; }
   const unter = arena.plattformen[k.boden], scheibe = rettung(arena), nach = (x: number) => (Math.abs(x - k.x) < 150 ? 0 : x > k.x ? 100 : -100);
   /** Erst im Doppelsprung hinauf, dann mit dem Spezial nach oben. */
   const steige = (x: number, oben: number): Eingabe => {
@@ -218,11 +220,49 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
   // Aufzug oder Bauklotz. Steht der andere auch darauf, wird dort gekämpft
   // Unter den äußeren Klötzen ist fester Boden, unter dem mittleren ein Krater
   if (unter && arena.mond && (ziel.boden === k.boden || k.boden < 6)) return null;
+  // Auf den Dächern über dem festen Deck kämpft er ganz normal
+  if (unter && arena.schiff && (ziel.boden === k.boden || k.boden < 6)) return null;
   if (unter) return { x: nach(ziel.x), y: 0, tasten: ziel.y > k.y + 1500 || arena.mond ? Taste.Springen : 0 };
   // Über dem Abgrund: weiter in Flugrichtung, solange es noch reicht
   if (k.x < haupt.links || k.x > haupt.rechts) {
     const drueben = Math.abs(ziel.x - k.x) > 500 && k.vx * (ziel.x - k.x) > 0 && k.y > haupt.oben - 300 && Math.abs(k.x) < (arena.mond ? 8000 : 7000);
     if (drueben) return { x: nach(ziel.x), y: 0, tasten: k.vy < 0 && k.doppelsprungFrei > 0 ? frisch(Taste.Springen) : k.vy > 0 ? Taste.Springen : 0 };
+  }
+  return null;
+}
+
+const unterwegs = (z: Zustand): boolean => teilVon(z) !== Teil.Ruhe && teilVon(z) !== Teil.Parkt;
+/** Trägerschiff: dem Jäger ausweichen, bei Sonne in den Schatten, bei Schräglage dagegenhalten. */
+function deckgefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kaempfer, frisch: (t: number) => number, laune: number, flink: boolean): Eingabe | null {
+  const t = teilVon(z), s = z.jaegerSeite, p = arena.plattformen[k.boden];
+  if (k.lage === Lage.Schild || k.lage === Lage.Getroffen || k.lage === Lage.Erscheinen) return null;
+  // Manchmal passt er nicht auf, je nach Stufe
+  const merkt = flink || wurf(laune + z.ablauf * 7 + (z.schritt >> 8), wer + 310, 100) < 45;
+  if ((t === Teil.Anflug || t === Teil.Landet) && merkt && p && k.y < 1500 && k.x * s > 6300) return { x: -s * 100, y: 0, tasten: k.x * s < 6800 ? frisch(Taste.Springen) : 0 };
+  if (t === Teil.Startet && merkt) {
+    const j = jaeger(z)!, nah = (j.x - k.x) * s;
+    if (nah > 1500 && nah < 4600 && k.y < 1700 && j.y < 1500) return { x: 0, y: 0, tasten: k.boden >= 0 ? frisch(Taste.Springen) : k.vy < 40 && k.doppelsprungFrei > 0 ? frisch(Taste.Springen) : k.vy > 0 ? Taste.Springen : 0 };
+  }
+  if ((t === Teil.SonneWarnt && z.ablaufRest < 110) || t === Teil.Sonne) {
+    if (!p || !merkt) return null;
+    // Wo ist gleich Schatten? Etwas vorausdenken, denn er wandert
+    const vor = { ...z, ablauf: ABLAUF.findIndex((q) => q[0] === Teil.Sonne), ablaufRest: t === Teil.Sonne ? Math.max(1, z.ablaufRest - 24) : 800 };
+    const stand = sonnenstand(vor)!, kuehl = (x: number) => imSchatten(arena, vor, x, k.y + 700, stand) && imSchatten(arena, vor, x - 350, k.y + 700, stand) && imSchatten(arena, vor, x + 350, k.y + 700, stand);
+    if (kuehl(k.x)) return null;
+    let hin: number | null = null;
+    for (const q of p.durchlaessig ? [p] : arena.plattformen.slice(0, 3)) for (let x = q.links + 500; x <= q.rechts - 500; x += 300) {
+      const weg = (v: number) => Math.abs(v - k.x) + (v < p.links || v > p.rechts ? 1500 : 0);
+      if ((hin === null || weg(x) < weg(hin)) && kuehl(x)) hin = x;
+    }
+    // Kein Schatten in Reichweite: von Dach oder Aufzug hinunter, sonst weiterkämpfen
+    if (hin === null) return p.durchlaessig && Math.abs(k.x) < 3500 ? { x: 0, y: k.seitUnten === 0 ? -100 : 0, tasten: 0 } : null;
+    if (Math.abs(ziel.x - k.x) < 1300 && Math.abs(ziel.y - k.y) < 900 && Math.abs(hin - k.x) > 2500) return null;
+    const amRand = hin > k.x ? k.x > p.rechts - 500 : k.x < p.links + 500;
+    return { x: hin > k.x ? 100 : -100, y: 0, tasten: amRand && (hin > p.rechts || hin < p.links) ? Taste.Springen : 0 };
+  }
+  if (t === Teil.Rollt && p) {
+    const n = neigung(z), b = n > 0 ? 1 : -1, rand = n > 0 ? p.rechts - k.x : k.x - p.links;
+    if (Math.abs(n) > 250 && rand < (flink ? 2600 : 1200) && !(Math.abs(ziel.x - k.x) < 1200 && rand > 1400)) return { x: -b * 100, y: 0, tasten: 0 };
   }
   return null;
 }
@@ -273,7 +313,7 @@ export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaec
   let e = ueberlege(z, wer, bau, laune, g, w);
   const k = z.kaempfer[wer];
   // Wer beim Landen noch die Sprungtaste hält, muss erst loslassen, sonst springt er nie wieder ab
-  if ((bau.dreht || bau.mond) && k && e.tasten === Taste.Springen && k.letzteTasten & Taste.Springen && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen)) e = { ...e, tasten: 0 };
+  if (zerteilt(bau) && k && e.tasten === Taste.Springen && k.letzteTasten & Taste.Springen && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen)) e = { ...e, tasten: 0 };
   // Kurz bevor die Schwerkraft zurückkommt, hebt er nicht mehr ab
   if (schwerelos(z) && k && k.boden >= 0 && z.schwebeRest < 90 + KOENNEN[g?.stufe ?? 'mittel'].rueckkehr) e = { ...e, y: e.tasten & Taste.Angriff ? e.y : Math.min(e.y, 40), tasten: e.tasten & ~Taste.Springen };
   // Bei Flut nicht aus Versehen durch die Scheibe hinunter ins Wasser
@@ -284,13 +324,13 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   if (!k || z.phase !== 1) return KEINE_EINGABE;
   let ziel = null;
   for (const o of z.kaempfer) if (z.teams[z.kaempfer.indexOf(o)] !== z.teams[wer] && o.leben > 0 && (!ziel || Math.abs(o.x - k.x) < Math.abs(ziel.x - k.x))) ziel = o;
-  const arena = stelle(bau, z), hier = arena.dreht || arena.mond ? insel(arena, k, z) : 0, haupt = arena.plattformen[hier];
+  const arena = stelle(bau, z), hier = zerteilt(arena) ? insel(arena, k, z) : 0, haupt = arena.plattformen[hier];
   if (!ziel || !haupt) return KEINE_EINGABE;
   const mitte = (haupt.links + haupt.rechts) / 2 | 0;
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
   const stufe = { leicht: 0, mittel: 1, schwer: 2 }[g?.stufe ?? 'mittel'] as 0 | 1 | 2;
   /** Schwere Figuren treffen härter, dafür schlägt der Computer mit ihnen seltener zu als mit leichten. */
-  const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm?.[stufe] : arena.mond ? w.eiferMond?.[stufe] : w.eiferDach?.[stufe]) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
+  const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm?.[stufe] : arena.mond ? w.eiferMond?.[stufe] : arena.schiff ? w.eiferSchiff?.[stufe] : w.eiferDach?.[stufe]) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
   const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);
@@ -312,7 +352,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   if (schwerelos(z)) {
     const weg = schwebeweg(z, wer, arena, k, ziel, w, frisch, laune, kann, eifer(kann.angriff), flink);
     if (weg) return weg;
-  } else if ((arena.dreht || arena.mond) && k.lage !== Lage.Getroffen) {
+  } else if (zerteilt(arena) && k.lage !== Lage.Getroffen) {
     const weg = wegweiser(z, wer, arena, k, ziel, haupt, frisch, wurf((z.schritt >> 7) + laune, wer + 80, 100) < kann.rueckkehr, laune);
     if (weg) return weg;
   }
@@ -461,7 +501,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
 
   if (k.boden >= 0 && dy > 1700 && weit < 3200 && ruhig < 70) tasten = frisch(Taste.Springen) || Taste.Springen;
   else if (k.boden < 0 && dy > 900 && k.vy < 40 && k.doppelsprungFrei > 0) tasten = frisch(Taste.Springen);
-  else if (k.boden > 0 && arena.plattformen[k.boden]?.durchlaessig && ((!arena.dreht && !arena.mond) || (z.flutLage === 0 && Math.abs(k.x) < 4300 && (!arena.mond || k.boden !== 6))) && dy < -1200 && k.seitUnten === 0) y = -100;
+  else if (k.boden > 0 && arena.plattformen[k.boden]?.durchlaessig && (!zerteilt(arena) || (z.flutLage === 0 && Math.abs(k.x) < (arena.schiff ? 3500 : 4300) && (!arena.mond || k.boden !== 6))) && dy < -1200 && k.seitUnten === 0) y = -100;
   else if (k.boden >= 0 && weit > 1500 && weit < 3000 && flink < 5) tasten = frisch(Taste.Springen);
   return { x, y, tasten };
 }

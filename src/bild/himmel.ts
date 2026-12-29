@@ -1,4 +1,5 @@
 import { BackSide, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, RedFormat, RepeatWrapping, ShaderMaterial, SphereGeometry, TextureLoader, Vector3, type Texture } from 'three';
+import { ERDHIMMEL } from './erdhimmel';
 import { gemeinsam, RUHIG } from './licht';
 import type { ArenaName } from '../regeln/arena';
 import { MONDHIMMEL } from './mondhimmel';
@@ -79,6 +80,7 @@ export class Himmel {
   private readonly tag: ShaderMaterial;
   private nacht: ShaderMaterial | null = null;
   private all: ShaderMaterial | null = null;
+  private erde: ShaderMaterial | null = null;
   /** Nachts blitzt es nur, solange sich eine Flut ankündigt. */
   unruhig = true;
   private readonly u;
@@ -90,6 +92,8 @@ export class Himmel {
   constructor(wolken: Texture) {
     this.u = {
       uZeit: gemeinsam.uZeit, uWeg: gemeinsam.uWeg, uPinsel: gemeinsam.uPinsel, uSonneHimmel: gemeinsam.uSonneHimmel, uDunstWarm: gemeinsam.uDunstWarm, uDunstKalt: gemeinsam.uDunstKalt,
+      /** Trägerschiff: Erdkarte, Schräglage, Ort und Stärke der Sonne. */
+      uErde: { value: null as Texture | null }, uRoll: { value: 0 }, uSonne2: { value: new Vector3() },
       uWolken: { value: wolken }, uBlitz: { value: 0 }, uBlitzArt: { value: 0 }, uBlitzOrt: { value: new Vector3(0.4, 0.15, -1).normalize() },
     };
     this.tag = this.material(FRAGMENT);
@@ -108,8 +112,21 @@ export class Himmel {
 
   /** Abendhimmel, Sternennacht oder Weltall. Entsteht erst, wenn man ihn braucht. */
   zeige(ort: ArenaName): void {
-    this.netz.material = ort === 'traummond' ? (this.all ??= this.material(MONDHIMMEL)) : ort === 'leuchtturm' ? (this.nacht ??= this.material(NACHTHIMMEL)) : this.tag;
+    if (ort === 'traeger' && !this.u.uErde.value) {
+      const t = new TextureLoader().load(`${import.meta.env.BASE_URL}erde.webp`);
+      t.wrapS = RepeatWrapping;
+      t.generateMipmaps = false;
+      t.minFilter = LinearFilter;
+      this.u.uErde.value = t;
+    }
+    this.netz.material = ort === 'traeger' ? (this.erde ??= this.material(ERDHIMMEL)) : ort === 'traummond' ? (this.all ??= this.material(MONDHIMMEL)) : ort === 'leuchtturm' ? (this.nacht ??= this.material(NACHTHIMMEL)) : this.tag;
     this.unruhig = ort === 'dachgarten';
+  }
+
+  /** Trägerschiff: Schräglage im Bogenmaß, die Sonne von -1 links bis 1 rechts und ihre Stärke. */
+  lage(roll: number, sonne: number, stark: number): void {
+    this.u.uRoll.value = roll;
+    this.u.uSonne2.value.set(sonne * 0.50, 0.15 + 0.05 * (1 - sonne * sonne), stark);
   }
 
   schritt(dt: number, ruhig: boolean): void {

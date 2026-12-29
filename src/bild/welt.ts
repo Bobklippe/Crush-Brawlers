@@ -20,6 +20,7 @@ import { GUETE, merkeStufe, schaetze, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
 import { LeuchtturmBild } from './leuchtturm';
+import { TraegerBild } from './traeger';
 import { TraummondBild } from './traummond';
 import { ARENEN, type ArenaName } from '../regeln/arena';
 import { stelle } from '../regeln/leuchtturm';
@@ -219,13 +220,14 @@ export class Welt {
     this.passeAn();
   }
 
+  private schiff: TraegerBild | null = null;
   private bereitet: ArenaName | null = null;
   /** Baut die gewählte Arena schon im Menü in kleinen Stücken, damit der Kampf ohne Hänger beginnt. */
   bereite(ort: ArenaName): void {
     if (this.bereitet === ort) return;
     this.bereitet = ort;
     if (ort === 'leuchtturm') { if (this.turmteile) this.probiere(ort); else this.holeTurm(); }
-    if (ort === 'dachgarten') setTimeout(() => this.probiere(ort), 300);
+    if (ort === 'dachgarten' || ort === 'traeger') setTimeout(() => this.probiere(ort), 300);
     if (ort === 'traummond') { if (this.mondteile) this.probiere(ort); else this.holeMond(); }
   }
 
@@ -246,6 +248,11 @@ export class Welt {
     stimmeEin(ort);
     this.himmel.zeige(ort);
     gemeinsam.uNass.value = 0;
+    if (ort === 'traeger' && !this.schiff) {
+      this.schiff = new TraegerBild(GUETE[this.stufe].schatten, this.teilchen);
+      this.szene.add(this.schiff.gruppe);
+    }
+    if (this.schiff) this.schiff.gruppe.visible = ort === 'traeger';
     if (ort === 'traummond') this.holeMond();
     if (ort === 'traummond' && !this.mond) {
       this.mond = new TraummondBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
@@ -513,7 +520,7 @@ export class Welt {
     this.zeit += t;
     gemeinsam.uZeit.value = this.zeit;
     // Die Böe schwillt weich an. Schon während der Warnung frischt es auf.
-    const ziel = boe(neu) / 100 + (neu.windLage === 1 ? neu.windRichtung * 0.13 : 0);
+    const ziel = this.ort === 'traeger' ? 0 : boe(neu) / 100 + (neu.windLage === 1 ? neu.windRichtung * 0.13 : 0);
     this.boe = MathUtils.damp(this.boe, ziel, 5, t);
     const s = Math.abs(this.boe) < 0.004 ? 0 : this.boe;
     gemeinsam.uBoe.value = s;
@@ -535,6 +542,12 @@ export class Welt {
       this.himmel.unruhig = neu.flutLage > 0;
     }
     if (this.ort === 'traummond') this.mond!.schritt(t, neu, a);
+    if (this.ort === 'traeger') {
+      const s = this.schiff!;
+      s.schritt(t, neu, a);
+      this.himmel.lage(-s.schraeg * (einstellungen.ruhig ? 0.12 : 0.30), s.sonnenort, s.sonne);
+      gemeinsam.uSonnenfarbe.value.setRGB(1.75 + s.sonne * 1.1, 1.72 + s.sonne * 0.2, 1.70 - s.sonne * 0.6);
+    }
     this.schwebt = MathUtils.damp(this.schwebt, neu.schwebeLage === 2 ? 1 : 0, neu.schwebeLage === 2 ? 2 : 9, t);
     if (this.schwebt > 0.3) neu.kaempfer.forEach((k, i) => {
       const v = alt.kaempfer[i], dx = v ? k.vx - v.vx : 0, dy = v ? k.vy - v.vy : 0;
@@ -709,6 +722,8 @@ export class Welt {
     // Bei Flut bleibt die Kamera über dem Wasser
     if (this.ort === 'leuchtturm') k.position.y = Math.max(k.position.y, this.turm!.pegel + 2.6);
     k.lookAt(MathUtils.lerp(tx, this.blick.x, e) + rx * 0.6, MathUtils.lerp(ty + 0.12, this.blick.y, e) + ry * 0.6, 0);
+    // Das Trägerschiff rollt: Das Deck kippt, und die Erde kippt dahinter noch weiter
+    if (this.ort === 'traeger') k.rotateZ(this.schiff!.schraeg * (einstellungen.ruhig ? 0.05 : 0.15));
     k.updateProjectionMatrix();
   }
 

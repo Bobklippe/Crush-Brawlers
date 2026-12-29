@@ -24,6 +24,8 @@ export interface FigurWerte {
   eiferDach?: readonly [leicht: number, mittel: number, schwer: number];
   /** Dasselbe für den Traummond. */
   eiferMond?: readonly [leicht: number, mittel: number, schwer: number];
+  /** Dasselbe auf dem Trägerschiff. */
+  eiferSchiff?: readonly [leicht: number, mittel: number, schwer: number];
   /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
   rauswurfAb: number;
   /** 100 ist normal. */
@@ -58,6 +60,7 @@ export const FIGUREN = {
     gewicht: 85,
     eiferTurm: [125, 125, 125],
     eiferMond: [108, 110, 113],
+    eiferSchiff: [98, 104, 98],
     rauswurfAb: 120,
     lauftempo: 120,
     absprungDauer: 3,
@@ -84,6 +87,7 @@ export const FIGUREN = {
     eifer: 76,
     eiferTurm: [73, 73, 69],
     eiferMond: [97, 87, 91],
+    eiferSchiff: [97, 92, 95],
     rauswurfAb: 120,
     lauftempo: 80,
     absprungDauer: 5,
@@ -111,6 +115,7 @@ export const FIGUREN = {
     eiferDach: [135, 90, 80],
     eiferTurm: [105, 85, 100],
     eiferMond: [98, 85, 90],
+    eiferSchiff: [92, 76, 76],
     rauswurfAb: 120,
     lauftempo: 109,
     absprungDauer: 3,

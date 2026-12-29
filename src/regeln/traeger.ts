@@ -1,0 +1,113 @@
+/**
+ * Beepbops Heimat „Trägerschiff“: offenes Flugdeck im Erdorbit. Drei Gefahren laufen in einem festen Ablauf:
+ * Ein Raumschiff landet, parkt und startet quer übers Deck. Die Sonne geht auf und brennt, nur im Schatten ist man sicher.
+ * Und das ganze Schiff rollt, dann rutscht alles zur Seite. Alles folgt allein aus dem Spielzustand, nur ganze Zahlen.
+ */
+import type { Arena, Plattform } from './arena';
+import type { Zustand } from './spiel';
+
+export const Teil = { Ruhe: 0, Anflug: 1, Landet: 2, Parkt: 3, SonneWarnt: 4, Sonne: 5, Zuendet: 6, Startet: 7, RollWarnt: 8, Rollt: 9 } as const;
+/** Was nacheinander kommt und wie viele Schritte es dauert (48 sind eine Sekunde). Danach geht es von vorn los. */
+export const ABLAUF: readonly (readonly [teil: number, dauer: number])[] = [
+  [Teil.Ruhe, 480], [Teil.Anflug, 110], [Teil.Landet, 110], [Teil.Parkt, 150], [Teil.SonneWarnt, 200], [Teil.Sonne, 800], [Teil.Parkt, 70], [Teil.Zuendet, 120], [Teil.Startet, 130],
+  [Teil.Ruhe, 420], [Teil.RollWarnt, 190], [Teil.Rollt, 960],
+  [Teil.Ruhe, 380], [Teil.Anflug, 110], [Teil.Landet, 110], [Teil.Parkt, 280], [Teil.Zuendet, 120], [Teil.Startet, 130],
+];
+
+export const JAEGER = {
+  /** Wo er parkt (rechts, sonst gespiegelt), halbe Länge, Höhe des Rückens. */
+  platz: 9000, halb: 1700, hoch: 1500,
+  schadenLandung: 10, schadenStart: 14,
+} as const;
+export const JAEGER_STOSS = { stoss: [78, 62], basis: 180, wachs: 105 } as const;
+export const SONNE = {
+  /** So weit wandern die Schatten je Meter Höhe, von Rand zu Rand. */
+  schraeg: 1900,
+  /** So lange hält man es in der Sonne aus, danach alle `takt` Schritte ein Prozent. */
+  schonfrist: 30, takt: 24, hoechstens: 45,
+} as const;
+/** Schub je Schritt bei voller Schräglage und Gewicht 100. Der Schild hält einen mit Magnetstiefeln am Deck. */
+export const ROLLEN = { boden: 66, schild: 10, luft: 74 } as const;
+export const LIFT = { x: 4900, halb: 1300, oben: 2700, fahrt: 170, pause: 120 } as const;
+const FERN = 900000;
+
+export const teilVon = (z: Zustand): number => ABLAUF[z.ablauf]?.[0] ?? Teil.Ruhe;
+/** Schritte seit Beginn des jetzigen Teils. */
+const seit = (z: Zustand): number => (ABLAUF[z.ablauf]?.[1] ?? 0) - z.ablaufRest;
+export const parkt = (z: Zustand): boolean => { const t = teilVon(z); return t >= Teil.Parkt && t <= Teil.Zuendet; };
+
+/** Wo der Jäger gerade ist: Mitte und Unterseite, sonst null. */
+export function jaeger(z: Zustand): { x: number; y: number } | null {
+  const t = teilVon(z), n = seit(z), s = z.jaegerSeite;
+  if (parkt(z)) return { x: s * JAEGER.platz, y: 0 };
+  if (t === Teil.Landet) { const r = 110 - n, q = ((r * r * 1000) / 12100) | 0; return { x: s * (JAEGER.platz + q * 11), y: q * 8 }; }
+  if (t !== Teil.Startet) return null;
+  const x = JAEGER.platz - ((n * n * 175) / 100 | 0);
+  return { x: s * x, y: x < -5000 ? ((-5000 - x) * 45 / 100) | 0 : 0 };
+}
+
+/** Schräglage in Tausendsteln, mit Vorzeichen: erst zur einen, dann zur anderen Seite. */
+export function neigung(z: Zustand): number {
+  if (teilVon(z) !== Teil.Rollt) return 0;
+  const halb = 480, n = seit(z), h = n % halb, rampe = 90;
+  return z.ablaufRichtung * (n < halb ? 1 : -1) * ((Math.min(rampe, h, halb - h) * 1000 / rampe) | 0);
+}
+
+/** Wie weit die Sonne schräg steht: Versatz zur Sonne hin je 1000 Höhe. Null heißt, sie scheint nicht. */
+export function sonnenstand(z: Zustand): number | null {
+  const t = teilVon(z);
+  if (t !== Teil.Sonne) return null;
+  return z.ablaufRichtung * (SONNE.schraeg - ((SONNE.schraeg * 2 * seit(z) / 800) | 0));
+}
+
+/** Liegt dieser Punkt im Schatten? Schatten werfen Dächer, Brücke, hochgefahrene Aufzüge und das geparkte Schiff. */
+export function imSchatten(arena: Arena, z: Zustand, x: number, y: number, stand: number): boolean {
+  for (const p of arena.plattformen) {
+    if (p.weg || p.oben <= y) continue;
+    const bei = x + ((stand * (p.oben - y) / 1000) | 0);
+    if (bei >= p.links && bei <= p.rechts) return true;
+  }
+  const j = parkt(z) ? jaeger(z) : null;
+  if (!j || y > JAEGER.hoch) return false;
+  const a = x - j.x, b = a + ((stand * (JAEGER.hoch - y) / 1000) | 0);
+  return Math.min(a, b) <= JAEGER.halb && Math.max(a, b) >= -JAEGER.halb;
+}
+
+function hoehe(t: number): number {
+  const weg = LIFT.oben, r = t % ((LIFT.fahrt + LIFT.pause) * 2);
+  if (r < LIFT.fahrt) return (weg * r / LIFT.fahrt) | 0;
+  if (r < LIFT.fahrt + LIFT.pause) return weg;
+  if (r < LIFT.fahrt * 2 + LIFT.pause) return weg - ((weg * (r - LIFT.fahrt - LIFT.pause) / LIFT.fahrt) | 0);
+  return 0;
+}
+function lift(t: number, seite: number): Plattform {
+  const y = hoehe(t);
+  return { links: seite * LIFT.x - LIFT.halb, rechts: seite * LIFT.x + LIFT.halb, oben: y, durchlaessig: true, fahrt: { x: 0, y: y - hoehe(t - 1) } };
+}
+
+/** Die Arena in diesem Schritt: hinter Deck, Dächern und Brücke die Aufzüge (6, 7) und der Rücken des geparkten Jägers (8). */
+export function stelleSchiff(arena: Arena, z: Zustand): Arena {
+  const da = parkt(z), m = z.jaegerSeite * JAEGER.platz, um = LIFT.fahrt + LIFT.pause;
+  return { ...arena, plattformen: [
+    ...arena.plattformen.slice(0, 6), lift(z.schritt + um * 2, -1), lift(z.schritt + um * 3, 1),
+    { links: da ? m - JAEGER.halb + 300 : FERN, rechts: da ? m + JAEGER.halb - 300 : FERN, oben: JAEGER.hoch, durchlaessig: true, weg: !da, fahrt: { x: 0, y: 0 }, griff: [false, false] },
+  ] };
+}
+
+/** Schaltet zur nächsten Gefahr weiter. Meldet den neuen Teil, sonst -1. */
+export function schalte(z: Zustand, kampf: boolean): number {
+  if (!z.windAn || (!kampf && z.ablauf > 0)) {
+    if (!z.ablauf) return -1;
+    z.ablauf = 0;
+    z.ablaufRest = ABLAUF[0]![1];
+    return Teil.Ruhe;
+  }
+  if (!kampf || --z.ablaufRest > 0) return -1;
+  z.ablauf = (z.ablauf + 1) % ABLAUF.length;
+  const [t, dauer] = ABLAUF[z.ablauf]!;
+  z.ablaufRest = dauer;
+  z.jaegerTraf = 0;
+  if (t === Teil.Anflug) z.jaegerSeite = (z.zufall >>> 7) & 1 ? 1 : -1;
+  if (t === Teil.SonneWarnt || t === Teil.RollWarnt) z.ablaufRichtung = (z.zufall >>> 9) & 1 ? 1 : -1;
+  return t;
+}

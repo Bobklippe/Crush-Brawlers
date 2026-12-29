@@ -183,7 +183,7 @@ export class Raum extends DurableObject {
     if (['lobby', 'kampf'].includes(n.schritt)) l.schritt = n.schritt;
     if (['alle', 'teams'].includes(n.modus)) l.modus = n.modus;
     if (Number.isInteger(n.leben) && n.leben >= 1 && n.leben <= 5) l.leben = n.leben;
-    if (['dachgarten', 'leuchtturm', 'traummond'].includes(n.karte)) l.karte = n.karte;
+    if (['dachgarten', 'leuchtturm', 'traummond', 'traeger'].includes(n.karte)) l.karte = n.karte;
     if (n.wind === 0 || n.wind === 1) l.wind = n.wind;
     await this.neuerStand();
   }

@@ -219,14 +219,14 @@ void main() {
       vec3 gh = vWelt - vec3(-4.2, 1.0, -2.3);
       c += basis * vec3(1.9, 0.78, 0.20) * exp(-dot(gh, gh) * 0.22) * (0.4 + 0.6 * ao);
       c += basis * vec3(0.55, 0.24, 0.07) * smoothstep(2.5, 6.0, vWelt.y) * smoothstep(4.0, 0.0, abs(vWelt.z + 1.4)) * ao;
-    } else if (uGrau < 0.5) {
+    } else if (uGrau < 0.25) {
       // Laternen auf den Klippen, Onnos Tür und Fenster. Links und rechts stehen sie gleich
       vec3 s = vec3(abs(vWelt.x), vWelt.yz), l1 = s - vec3(3.91, 1.43, -1.55), l2 = s - vec3(7.45, 2.28, -1.5), l3 = vWelt - vec3(-0.6, 1.6, -2.3);
       float fl = 0.92 + 0.08 * sin(uZeit * 6.0 + vWelt.x) * sin(uZeit * 2.7);
       c += basis * vec3(2.9, 1.18, 0.30) * (exp(-dot(l1, l1) * 0.36) + exp(-dot(l2, l2) * 0.36) + 0.85 * exp(-dot(l3, l3) * 0.17)) * fl * (0.4 + 0.6 * ao);
       ls = leuchtfeuer(vWelt);
       c += basis * vec3(3.1, 1.85, 0.72) * ls * (0.55 + 0.45 * max(0.0, dot(N, normalize(vec3(0.0, 7.4, -5.0) - vWelt)))) * ao;
-    } else {
+    } else if (uGrau > 0.5) {
       // Traummond: Pilzlampen am hinteren Rand der Flächen, links und rechts gleich, und der Schimmer der Lichterkette
       vec3 s = vec3(abs(vWelt.x), vWelt.yz), l1 = s - vec3(4.55, 0.95, -3.7), l2 = s - vec3(11.35, 1.65, -3.7);
       float fl = 0.96 + 0.04 * sin(uZeit * 2.1 + vWelt.x * 0.3);
@@ -331,7 +331,7 @@ void main() {
           c = vFarbe * 1.25;
         #endif
       #else
-        if (uGrau > 0.5) c = vFarbe * vec3(2.5, 2.2, 1.75) * (0.80 + 0.28 * max(dot(N, V), 0.0)) * (0.96 + 0.04 * fl);
+        if (uGrau > 0.25) c = vFarbe * vec3(2.5, 2.2, 1.75) * (0.80 + 0.28 * max(dot(N, V), 0.0)) * (0.96 + 0.04 * fl);
         else c = vFarbe * vec3(2.0, 1.05, 0.55) * fl * (0.8 + strich * 1.3) * mix(0.35, 1.0, ao) * (uOrt > 0.5 ? 1.15 : 0.45 + 0.75 * exp(-pow((vWelt.x + 4.2) * 0.62, 2.0) - pow(vWelt.y - 1.2, 2.0) * 0.5 + (vWelt.y < 0.0 ? 1.4 : 0.0)));
       #endif
     #endif

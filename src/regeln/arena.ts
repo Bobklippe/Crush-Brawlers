@@ -19,8 +19,8 @@ export interface Plattform {
   scheibe?: boolean;
 }
 
-/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm, Adnaya den Traummond. */
-export type ArenaName = 'dachgarten' | 'leuchtturm' | 'traummond';
+/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm, Adnaya den Traummond, Beepbop das Trägerschiff. */
+export type ArenaName = 'dachgarten' | 'leuchtturm' | 'traummond' | 'traeger';
 
 export interface Arena {
   name: ArenaName;
@@ -28,6 +28,8 @@ export interface Arena {
   dreht?: boolean;
   /** Mit Bauklötzen und Schwerelosigkeit statt Sturm, siehe `traummond.ts`. */
   mond?: boolean;
+  /** Mit Aufzügen, Raumschiffen, Sonnenaufgang und Schräglage statt Sturm, siehe `traeger.ts`. */
+  schiff?: boolean;
   /** Höhe, in der man nach einem Rauswurf wieder erscheint. */
   erscheint: number;
   plattformen: readonly Plattform[];
@@ -86,7 +88,28 @@ export function mondplatz(wer: number, anzahl: number): number {
   return MONDPLAETZE.slice(0, anzahl).sort((a, b) => a - b)[wer] ?? -3400;
 }
 
-export const ARENEN: Record<ArenaName, Arena> = { dachgarten: DACHGARTEN, leuchtturm: LEUCHTTURM, traummond: TRAUMMOND };
+/** Beepbops Heimat: Flugdeck eines Trägerschiffs im Erdorbit. Zwischen den drei Deckteilen fahren Aufzüge in offenen Schächten, darüber Hangardächer und die Brücke. */
+export const TRAEGER: Arena = {
+  name: 'traeger',
+  schiff: true,
+  erscheint: 7600,
+  plattformen: [
+    { links: -3600, rechts: 3600, oben: 0, durchlaessig: false },
+    { links: -11600, rechts: -6200, oben: 0, durchlaessig: false },
+    { links: 6200, rechts: 11600, oben: 0, durchlaessig: false },
+    { links: -3500, rechts: -1300, oben: 2700, durchlaessig: true },
+    { links: 1300, rechts: 3500, oben: 2700, durchlaessig: true },
+    { links: -1300, rechts: 1300, oben: 4900, durchlaessig: true },
+  ],
+  start: { x: -1500, y: 0 },
+  abstandStart: 2800,
+  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 15500 },
+};
+
+/** Arenen aus mehreren Flächen mit Abgründen dazwischen. */
+export const zerteilt = (a: Arena): boolean => !!(a.dreht || a.mond || a.schiff);
+
+export const ARENEN: Record<ArenaName, Arena> = { dachgarten: DACHGARTEN, leuchtturm: LEUCHTTURM, traummond: TRAUMMOND, traeger: TRAEGER };
 export const ARENA_WAHL = Object.keys(ARENEN) as ArenaName[];
 
 /** Höhe der Fläche an dieser Stelle. */

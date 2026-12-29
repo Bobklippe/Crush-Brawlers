@@ -3,10 +3,11 @@
  * kein Zugriff auf Bild, Uhr oder Browser. Gleiche Eingaben ergeben immer das gleiche Ergebnis.
  */
 import type { Arena } from './arena';
-import { hoeheBei, mondplatz } from './arena';
+import { hoeheBei, mondplatz, zerteilt } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { bewegeGeschosse, lawine, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
+import { ABLAUF, imSchatten, JAEGER, JAEGER_STOSS, jaeger, neigung, ROLLEN, schalte, SONNE, sonnenstand, Teil, teilVon } from './traeger';
 import { ABSTURZ_STOSS, BROCKEN, BROCKEN_STOSS, schwebezeit, SCHWEBEN, schwerelos, treibe, ueberGrund } from './traummond';
 import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
 
@@ -156,6 +157,8 @@ export interface Kaempfer {
   trost: number;
   /** Traummond: Höhe, aus der die Schwerkraft gerade herunterreißt, sonst 0. */
   gerissen: number;
+  /** Trägerschiff: so lange steht er schon ungeschützt in der Sonne. */
+  hitze: number;
 }
 
 /** Fliegt während der Schwerelosigkeit durchs Bild, siehe `traummond.ts`. */
@@ -221,6 +224,12 @@ export interface Zustand {
   schwebeLage: number;
   schwebeRest: number;
   brocken: Brocken[];
+  /** Trägerschiff: Nummer in `ABLAUF`, restliche Schritte, Richtung von Sonne und Schräglage, Seite des Jägers und wen er schon getroffen hat, als Bits. */
+  ablauf: number;
+  ablaufRest: number;
+  ablaufRichtung: number;
+  jaegerSeite: number;
+  jaegerTraf: number;
   kaempfer: Kaempfer[];
   geschosse: Geschoss[];
   /** Je Kämpfer die Nummer seines Teams. Jeder für sich heißt: lauter verschiedene. Ändert sich im Kampf nie. */
@@ -277,6 +286,10 @@ export type Ereignis =
   | { art: 'flut'; wer: number; was: number; richtung: number }
   /** `was`: 1 angekündigt, 2 die Schwerkraft fällt aus, 3 gleich ist sie zurück, 0 sie ist zurück. */
   | { art: 'schwebe'; wer: number; was: number }
+  /** Trägerschiff: `was` ist der neue Abschnitt aus `Teil`. */
+  | { art: 'traeger'; wer: number; was: number; seite: number; richtung: number }
+  /** Die Sonne brennt: ein Prozent Schaden. */
+  | { art: 'versengt'; wer: number }
   /** Im Meer versunken. Gleich danach folgt `hinaus`. */
   | { art: 'platsch'; wer: number; x: number; y: number }
   /** Die Superleiste ist voll. */
@@ -345,6 +358,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     versteckt: 0,
     trost: 0,
     gerissen: 0,
+    hitze: 0,
     serie: 0,
     gebannt: 0,
   };
@@ -374,6 +388,11 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
     schwebeLage: 0,
     schwebeRest: SCHWEBEN.erste,
     brocken: [],
+    ablauf: 0,
+    ablaufRest: ABLAUF[0]![1],
+    ablaufRichtung: 1,
+    jaegerSeite: 1,
+    jaegerTraf: 0,
     kaempfer: Array.from({ length: anzahl }, (_, i) => {
       const k = neuerKaempfer(arena);
       if (anzahl > 1) {
@@ -415,6 +434,7 @@ export function pruefsumme(z: Zustand): number {
   nimm(z.phase); nimm(z.phaseZeit); nimm(z.sieger); nimm(z.kombosImmer);
   nimm(z.windAn); nimm(z.windLage); nimm(z.windRest); nimm(z.windRichtung); nimm(z.blitzRest); nimm(z.blitzX);
   nimm(z.dreh); nimm(z.flutLage); nimm(z.flutRest); nimm(z.flutRichtung); nimm(z.schwebeLage); nimm(z.schwebeRest);
+  nimm(z.ablauf); nimm(z.ablaufRest); nimm(z.ablaufRichtung); nimm(z.jaegerSeite); nimm(z.jaegerTraf);
   for (const t of z.teams) nimm(t);
   for (const k of z.kaempfer) {
     nimm(k.x); nimm(k.y); nimm(k.vx); nimm(k.vy); nimm(k.blick); nimm(k.lage); nimm(k.zeit);
@@ -425,7 +445,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
-    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen);
+    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.hitze);
   }
   for (const g of z.geschosse) {
     nimm(g.art); nimm(g.wer); nimm(g.x); nimm(g.y); nimm(g.vx); nimm(g.vy); nimm(g.zeit); nimm(g.staerke); nimm(g.liegt); nimm(g.gross); nimm(g.getroffen);
@@ -561,6 +581,35 @@ function rammt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigniss
   }
 }
 
+/** Der Jäger erfasst beim Landen und Starten jeden, der ihm im Weg ist, aber jeden nur einmal. */
+function ueberrollt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+  const t = teilVon(z), j = jaeger(z);
+  // Kurz vor dem Aufsetzen ist er langsam und schiebt niemanden mehr weg
+  if (!j || (t !== Teil.Startet && (t !== Teil.Landet || z.ablaufRest < 24))) return;
+  z.kaempfer.forEach((o, auf) => {
+    const w = werte[auf] ?? werte[0];
+    if (!w || z.jaegerTraf & (1 << auf) || o.leben <= 0 || o.amEnde === 2 || unverwundbar(o)) return;
+    if (Math.abs(o.x - j.x) > JAEGER.halb + w.halbeBreite || o.y > j.y + JAEGER.hoch - 100 || o.y + hoeheVon(o, w) < j.y + 150) return;
+    z.jaegerTraf |= 1 << auf;
+    const h: Hieb = { fern: true, von: auf, auf, a: JAEGER_STOSS, schaden: t === Teil.Startet ? JAEGER.schadenStart : JAEGER.schadenLandung, richtung: -z.jaegerSeite, angriff: Schlag.Jaeger, x: o.x, y: o.y + 900 };
+    if (!blocke(o, o, h, ereignisse)) schleudere(z, h, w, arena, ereignisse);
+  });
+}
+
+/** Wer in der Sonne steht, dem wird es heiß, dann brennt es. Hinauswerfen kann sie niemanden. */
+function brennt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+  const stand = sonnenstand(z);
+  z.kaempfer.forEach((k, wer) => {
+    const w = werte[wer] ?? werte[0];
+    if (!w || stand === null || k.leben <= 0 || k.amEnde === 2 || k.lage === Lage.Erscheinen || k.versteckt > 0 || imSchatten(arena, z, k.x, k.y + 700, stand)) { k.hitze = Math.max(0, k.hitze - 3); return; }
+    k.hitze = Math.min(k.hitze + 1, SONNE.hoechstens);
+    if (k.hitze < SONNE.schonfrist || k.schutz > 0 || z.schritt % SONNE.takt) return;
+    k.prozent = Math.min(k.prozent + 1, 999);
+    if (k.prozent >= w.rauswurfAb && k.amEnde === 0) k.amEnde = 1;
+    ereignisse.push({ art: 'versengt', wer });
+  });
+}
+
 /** Füllt die Superleiste. */
 function lade(z: Zustand, wer: number, punkte: number, ereignisse: Ereignis[]): void {
   ladeAuf(z.kaempfer[wer]!, wer, punkte, ereignisse);
@@ -584,6 +633,8 @@ export function boe(z: Zustand): number {
 
 /** Schub der Böe auf eine Figur in diesem Schritt. Leichte trägt es weiter als schwere. */
 function schub(k: Kaempfer, z: Zustand, w: FigurWerte): number {
+  const n = neigung(z);
+  if (n) return k.versteckt > 0 || k.kante >= 0 || stuerzt(k, w) ? 0 : ((n * (k.boden < 0 ? ROLLEN.luft : k.lage === Lage.Schild || k.lage === Lage.Liegen ? ROLLEN.schild : ROLLEN.boden)) / 1000) | 0;
   const b = boe(z);
   if (!b || k.versteckt > 0 || stuerzt(k, w) || (k.lage === Lage.Angriff && k.zeit <= (spezialVon(k, w)?.steht ?? -1))) return 0;
   const kraft = k.boden < 0 ? WIND.luft : k.lage === Lage.Schild || k.lage === Lage.Liegen ? WIND.schild : WIND.boden;
@@ -613,9 +664,12 @@ export function rechneSchritt(
     const was = schwebezeit(z, z.phase === Phase.Kampf);
     if (was >= 0) ereignisse.push({ art: 'schwebe', wer: -1, was });
     treibe(z);
+  } else if (bau.schiff) {
+    const was = schalte(z, z.phase === Phase.Kampf);
+    if (was >= 0) ereignisse.push({ art: 'traeger', wer: -1, was, seite: z.jaegerSeite, richtung: z.ablaufRichtung });
   } else wetter(z, ereignisse);
   const arena = stelle(bau, z);
-  if (bau.dreht || bau.mond) fahreMit(z, arena);
+  if (zerteilt(bau)) fahreMit(z, arena);
   if (bau.mond && z.schwebeLage === 2 && z.schwebeRest === SCHWEBEN.dauer) hebeAb(z);
   if (bau.mond && z.schwebeLage === 0 && ereignisse.some((e) => e.art === 'schwebe') && z.phase === Phase.Kampf) reisse(z, arena, ereignisse);
   const frei = z.phase === Phase.Kampf;
@@ -640,6 +694,7 @@ export function rechneSchritt(
       griffe(z, werte, arena, ereignisse);
       gewitter(z, werte, arena, ereignisse);
       if (z.brocken.length) rammt(z, werte, arena, ereignisse);
+      if (bau.schiff) { ueberrollt(z, werte, arena, ereignisse); brennt(z, werte, arena, ereignisse); }
       for (const k of z.kaempfer) if (k.leben <= 0 && !k.ausSeit) k.ausSeit = z.schritt;
       const uebrig = z.kaempfer.filter((k) => k.leben > 0);
       if (new Set(uebrig.map((k) => z.teams[z.kaempfer.indexOf(k)])).size < 2) {
@@ -995,7 +1050,7 @@ function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
 /** Richtet den Flug hinaus so aus, dass kein Haus im Weg steht. */
 function freieBahn(o: Kaempfer, arena: Arena): void {
   // Zwischen den Klippen gibt es nur einen Weg: nach oben
-  if ((arena.dreht || arena.mond) && o.y < 900 && Math.abs(o.x) < 11800) { o.vy = Math.max(Math.abs(o.vy), Math.abs(o.vx)); return; }
+  if (zerteilt(arena) && o.y < 900 && Math.abs(o.x) < 11800) { o.vy = Math.max(Math.abs(o.vy), Math.abs(o.vx)); return; }
   for (const p of arena.plattformen) {
     if (p.durchlaessig) continue;
     if (o.y >= p.oben) {
@@ -1551,7 +1606,7 @@ function bewege(
     const leben = mehrere ? k.leben - 1 : k.leben;
     Object.assign(k, neuerKaempfer(arena), {
       leben,
-      x: arena.mond ? alle.length > 2 ? mondplatz(wer, alle.length) : mehrere && wer % 2 ? 2600 : -2600 : alle.length > 2 ? arena.dreht ? (-3600 + (7200 * wer) / (alle.length - 1)) | 0 : (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
+      x: arena.mond ? alle.length > 2 ? mondplatz(wer, alle.length) : mehrere && wer % 2 ? 2600 : -2600 : alle.length > 2 ? arena.schiff ? (-3000 + (6000 * wer) / (alle.length - 1)) | 0 : arena.dreht ? (-3600 + (7200 * wer) / (alle.length - 1)) | 0 : (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
       blick: mehrere && wer % 2 ? -1 : 1,
       y: arena.erscheint,
       boden: -1,
@@ -1894,8 +1949,14 @@ function verschiebe(
   else {
     const p = arena.plattformen[k.boden];
     // Über die Kante schiebt die Böe niemanden, der auf den Füßen steht
-    if (p && wind && k.x >= p.links && k.x <= p.rechts) k.x = begrenze(k.x + wind, p.links, p.rechts);
+    // Bei Schräglage dagegen rutscht man auch hinunter, außer hinter dem Schild
+    if (p && wind && k.x >= p.links && k.x <= p.rechts) k.x = arena.schiff && k.lage !== Lage.Schild ? k.x + wind : begrenze(k.x + wind, p.links, p.rechts);
     if (p && k.x >= p.links && k.x <= p.rechts) { if (p.profil) k.y = hoeheBei(p, k.x); return; }
+    // Steht der Aufzug auf Deckhöhe, läuft man einfach darüber
+    if (p && arena.schiff) {
+      const i = arena.plattformen.findIndex((q) => q !== p && !q.weg && Math.abs(q.oben - k.y) <= 60 && k.x >= q.links && k.x <= q.rechts);
+      if (i >= 0) { k.boden = i; k.y = arena.plattformen[i]!.oben; return; }
+    }
     // Beim Zuschlagen und Liegen rutscht man nicht über die Kante, der Mond rollt darüber hinweg.
     if (p && !reitet(k) && (k.lage === Lage.Angriff || k.lage === Lage.Liegen || (k.lage >= Lage.Schild && k.lage !== Lage.LuftAusweichen))) {
       k.x = begrenze(k.x, p.links, p.rechts);

@@ -39,7 +39,7 @@ function knopf(klasse: string, s: TextSchluessel, merk: string, tu: () => void):
 }
 export const nameVon = (name: string | null, sitz: number): string => name ?? `${text('gast')} ${sitz + 1}`;
 
-export const ARENATEXT: Record<ArenaName, TextSchluessel> = { dachgarten: 'karteDachgarten', leuchtturm: 'karteLeuchtturm', traummond: 'karteTraummond' };
+export const ARENATEXT: Record<ArenaName, TextSchluessel> = { dachgarten: 'karteDachgarten', leuchtturm: 'karteLeuchtturm', traummond: 'karteTraummond', traeger: 'karteTraeger' };
 
 /** Lobby mit zwei Seiten: „Leute“ zum Einladen und „Kampf“ für Regeln, Figuren und Start. */
 export class Lobby {
@@ -284,7 +284,7 @@ export class Lobby {
     gruppe('regelModus', ...(['alle', 'teams'] as const).map((m) => wahl(knopf('', m === 'alle' ? 'modusAlle' : 'modusTeams', `modus ${m}`, () => r.sage({ art: '#regeln', modus: m })), s.modus === m)));
     gruppe('regelLeben', ...[1, 2, 3, 4, 5].map((n) => { const k = wort('button', '', String(n)); k.type = 'button'; k.dataset.merk = `leben ${n}`; k.addEventListener('click', () => r.sage({ art: '#regeln', leben: n })); return wahl(k, s.leben === n); }));
     gruppe('regelKarte', ...ARENA_WAHL.map((a) => wahl(knopf('', ARENATEXT[a], `karte ${a}`, () => r.sage({ art: '#regeln', karte: a })), s.karte === a)));
-    gruppe('windKurz', ...[1, 0].map((n) => wahl(knopf('', s.karte === 'traummond' ? (n ? 'mitSchwebe' : 'ohneSchwebe') : s.karte === 'leuchtturm' ? (n ? 'mitFlut' : 'ohneFlut') : n ? 'mitWind' : 'ohneWind', `wind ${n}`, () => r.sage({ art: '#regeln', wind: n })), s.wind === n)));
+    gruppe('windKurz', ...[1, 0].map((n) => wahl(knopf('', s.karte === 'traummond' ? (n ? 'mitSchwebe' : 'ohneSchwebe') : s.karte === 'traeger' ? (n ? 'mitGefahr' : 'ohneGefahr') : s.karte === 'leuchtturm' ? (n ? 'mitFlut' : 'ohneFlut') : n ? 'mitWind' : 'ohneWind', `wind ${n}`, () => r.sage({ art: '#regeln', wind: n })), s.wind === n)));
 
     const meine = el('div', 'meine');
     for (const f of WAHL) {

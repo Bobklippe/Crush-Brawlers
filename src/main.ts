@@ -23,8 +23,9 @@ import { Spielraum, type Start } from './netz/spielraum';
 import { Lobby, nameVon, Post } from './lobby';
 import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
+import { neigung, Teil, teilVon } from './regeln/traeger';
 import { SCHWEBEN } from './regeln/traummond';
-import { ARENEN, DACHGARTEN, type Arena, type ArenaName } from './regeln/arena';
+import { ARENEN, DACHGARTEN, type Arena, type ArenaName, zerteilt } from './regeln/arena';
 import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, plaetze, rechneSchritt, verbuendet, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
 import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, SUPER, type FigurWerte } from './regeln/werte';
 import { text } from './texte';
@@ -331,7 +332,7 @@ function starteOnline(s: Start, platz: number): void {
 function rechne(e: readonly Eingabe[]): void {
   jetzt.kombosImmer = einstellungen.kombosImmer ? 1 : 0;
   // Beim Üben bleibt es windstill, sonst wären die Kombos Glückssache. Die Flut kommt auch dort, den Weg nach oben will man ja üben.
-  jetzt.windAn = einstellungen.wind && (modus !== 'ueben' || arena.dreht || arena.mond) && jetzt.kaempfer.length > 1 ? 1 : 0;
+  jetzt.windAn = einstellungen.wind && (modus !== 'ueben' || zerteilt(arena)) && jetzt.kaempfer.length > 1 ? 1 : 0;
   davor = kopiere(jetzt);
   const ereignisse = rechneSchritt(jetzt, e, arena, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
@@ -362,6 +363,13 @@ function zeigeStand(): void {
   else if (arena.mond) {
     const s = jetzt.schwebeLage, endet = s === 2 && jetzt.schwebeRest <= SCHWEBEN.zurueck;
     oberflaeche.wind(endet ? 1 : s, endet ? -1 : 1, endet ? 'schwebe3' : s === 2 ? 'schwebe2' : 'schwebe1');
+  } else if (arena.schiff) {
+    const t = teilVon(jetzt), s = jetzt.jaegerSeite, r = jetzt.ablaufRichtung;
+    if (t === Teil.Anflug || t === Teil.Landet) oberflaeche.wind(1, -s, 'schiffLandet');
+    else if (t === Teil.Zuendet || t === Teil.Startet) oberflaeche.wind(1, -s, 'schiffStartet');
+    else if (t === Teil.SonneWarnt || t === Teil.Sonne) oberflaeche.wind(t === Teil.Sonne ? 2 : 1, -r, t === Teil.Sonne ? 'sonneBrennt' : 'sonneWarnt');
+    else if (t === Teil.RollWarnt || t === Teil.Rollt) oberflaeche.wind(t === Teil.Rollt ? 2 : 1, neigung(jetzt) || r, t === Teil.Rollt ? 'rollt' : 'rollWarnt');
+    else oberflaeche.wind(0, 1);
   } else oberflaeche.wind(jetzt.windLage, jetzt.windRichtung);
   const orte = jetzt.kaempfer.map((_, i) => (jetzt.phase === Phase.Vorbei ? null : welt!.ueberKopf(i)));
   orte.forEach((o, i) => oberflaeche.schadensbalken(i, o, jetzt.kaempfer[i]!.prozent, werte[i]!.rauswurfAb));

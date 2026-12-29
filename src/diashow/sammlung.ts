@@ -77,9 +77,9 @@ const zug = (id: string, name: string, blick: number, mitte: number, hoch: numbe
 const KAIS = (n: string[]): Record<string, string> => Object.fromEntries(n.map((x, i) => ['ABCDEFGHIJ'[i]!, x]));
 
 export const PAPA_KAI: Sammlung = {
-  figur: 'kai', name: 'Papa Kai', beispiel: 'Helm von B, aber mit Visier, Kanone dicker', kopf: 0.56, gross: 1.25,
-  titel: 'Papa Kai',
-  frage: 'Welcher Anzug passt zu Papa Kai?',
+  figur: 'kai', name: 'Beepbop', beispiel: 'Helm von B, aber mit Visier, Kanone dicker', kopf: 0.56, gross: 1.25,
+  titel: 'Beepbop',
+  frage: 'Welcher Anzug passt zu Beepbop?',
   modell: 'modelle/entwuerfe-kai.glb',
   figurweise: {
     zuege: [zug('stehen', 'Stehen', 0, 1.24, 2.75, 1.75), zug('rennen', 'Rennen', 0.75, 1.2, 2.75, 1.9), zug('schuss', 'Schuss', 1.0, 1.24, 2.9, 2.5), zug('schwert', 'Schwert', 0.55, 1.32, 3.2, 2.7), zug('flug', 'Fliegen', 0.1, 1.55, 3.3, 2.5), zug('feger', 'Feger', 0.85, 0.95, 2.6, 2.3)],

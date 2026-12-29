@@ -1,3 +1,4 @@
+import { Teil } from '../regeln/traeger';
 import type { Wahl } from '../einstellungen';
 import { Schlag, Wurfding } from '../regeln/angriffe';
 import { Lage, Phase, type Ereignis, type Zustand } from '../regeln/spiel';
@@ -92,6 +93,17 @@ export class Geschehen {
         else { ton.spiele('mondkracht'); ton.ducke(0.4, 0.9); }
         continue;
       }
+      if (e.art === 'traeger') {
+        // Vorläufige Klänge, bis die Arena ihre eigenen bekommt
+        if (e.was === Teil.Anflug || e.was === Teil.Zuendet) ton.spiele('warnung', { ort: e.seite * 0.4 });
+        else if (e.was === Teil.Landet || e.was === Teil.Startet) { ton.spiele('boe', { ort: e.seite * 0.4, hoehe: e.was === Teil.Startet ? 1.35 : 0.8 }); ton.ducke(0.5, 0.8); }
+        else if (e.was === Teil.SonneWarnt) ton.spiele('mondwarnung');
+        else if (e.was === Teil.Sonne) ton.spiele('leuchtfeuer', { hoehe: 0.7 });
+        else if (e.was === Teil.RollWarnt) { ton.spiele('mondalarm'); ton.ducke(0.6, 1); }
+        else if (e.was === Teil.Rollt) { ton.spiele('mondkracht', { hoehe: 0.7 }); ton.ducke(0.5, 1); }
+        continue;
+      }
+      if (e.art === 'versengt') { ton.spiele('zisch', { hoehe: 1.3 }); continue; }
       if (e.art === 'platsch') { ton.spiele('platsch', { ort: e.x / 19000, hoehe: streue() }); continue; }
       if (e.art === 'blitz') {
         ton.spiele(e.was === 1 ? 'blitzwarnung' : 'blitz', { ort: e.x / 19000, hoehe: streue() });

@@ -1,4 +1,4 @@
-"""Zehn Helme, Flügel, Kanonen und Lichtschwerter für Papa Kai, je Buchstabe A bis J. Baukasten in papakai_teile.py."""
+"""Zehn Helme, Flügel, Kanonen und Lichtschwerter für Beepbop, je Buchstabe A bis J. Baukasten in papakai_teile.py."""
 from papakai_teile import *
 
 

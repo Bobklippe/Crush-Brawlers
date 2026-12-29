@@ -54,6 +54,7 @@ const STIMMUNG = {
   dachgarten: { am: SONNE_HIMMEL.toArray(), sonne: [2.55, 1.16, 0.42], himmel: [0.115, 0.19, 0.55], boden: [0.20, 0.075, 0.15], rand: [3.2, 1.45, 0.55], warm: [1.02, 0.34, 0.13], kalt: [0.060, 0.070, 0.225] },
   leuchtturm: { am: [-0.27, 0.245, -1], sonne: [0.74, 1.02, 1.72], himmel: [0.135, 0.215, 0.50], boden: [0.045, 0.10, 0.17], rand: [1.0, 1.7, 3.1], warm: [0.125, 0.225, 0.40], kalt: [0.018, 0.045, 0.110] },
   traummond: { am: [-0.42, 0.40, -1], sonne: [2.15, 2.05, 1.90], himmel: [0.105, 0.120, 0.170], boden: [0.070, 0.068, 0.072], rand: [2.1, 2.1, 2.4], warm: [0.066, 0.062, 0.062], kalt: [0.050, 0.050, 0.056] },
+  traeger: { am: [-0.42, 0.40, -1], sonne: [1.75, 1.72, 1.70], himmel: [0.12, 0.17, 0.27], boden: [0.055, 0.11, 0.20], rand: [1.5, 1.9, 2.6], warm: [0.030, 0.050, 0.095], kalt: [0.020, 0.034, 0.070] },
 } as const;
 
 export function stimmeEin(ort: keyof typeof STIMMUNG): void {
@@ -66,8 +67,9 @@ export function stimmeEin(ort: keyof typeof STIMMUNG): void {
   gemeinsam.uDunstWarm.value.fromArray(s.warm);
   gemeinsam.uDunstKalt.value.fromArray(s.kalt);
   gemeinsam.uOrt.value = ort === 'dachgarten' ? 0 : 1;
-  gemeinsam.uGrau.value = ort === 'traummond' ? 1 : 0;
-  if (ort === 'traummond') gemeinsam.uStrahl.value.z = 0;
+  // Trägerschiff knapp unter der Hälfte: graue Schatten, aber ohne Krater
+  gemeinsam.uGrau.value = ort === 'traummond' ? 1 : ort === 'traeger' ? 0.49 : 0;
+  if (ort === 'traummond' || ort === 'traeger') gemeinsam.uStrahl.value.z = 0;
 }
 
 /** Die Achsen der Schattenkamera. */
