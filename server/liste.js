@@ -49,6 +49,7 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS clanladung (an TEXT NOT NULL, clan TEXT NOT NULL, von TEXT NOT NULL, PRIMARY KEY (an, clan));
       CREATE TABLE IF NOT EXISTS clanchat (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS chatClan ON clanchat (clan, nr);
+      CREATE TABLE IF NOT EXISTS post (nr INTEGER PRIMARY KEY AUTOINCREMENT, wer TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
     `);
     // Umbau 1: Namen dürfen Sonderzeichen haben und einmal im Monat geändert werden
     if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 1')) ctx.storage.transactionSync(() => {
@@ -117,9 +118,22 @@ export class Liste extends DurableObject {
     if (weg === 'name') return this.nenneUm(ich, k);
     if (weg === 'bild') return this.setzeBild(ich, k);
     if (weg === 'clan') return this.clan(ich, k);
+    if (weg === 'post') return this.wirfEin(ich, k);
     if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
     return fehler('unbekannt', 404);
   }
+
+  /** Gestaltungswünsche aus dem Charaktereditor. Einwerfen dürfen nur die Entwickler. */
+  wirfEin(ich, k) {
+    if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
+    const text = typeof k.text === 'string' ? k.text.replace(/[^\P{C}\n]/gu, '').trim() : '';
+    if (!text || text.length > 1500) return fehler('eingabe');
+    if (!this.darf(`post ${ich.id}`, 20, 600_000)) return fehler('zuoft', 429);
+    this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', ich.id, ich.name, text, Date.now());
+    this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
+    return { status: 200, daten: {} };
+  }
+  briefe(nach) { return this.sql.exec('SELECT nr, name, text, zeit FROM post WHERE nr > ? ORDER BY nr LIMIT 50', nach).toArray(); }
 
   async neu(k, netz) {
     const name = pruefeName(k.name);

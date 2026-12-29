@@ -33,10 +33,6 @@ footer button { pointer-events: auto; }
 .karte strong { font: 400 52px/1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
 .karte h2 { font-size: 24px; line-height: 1.1; }
 .karte .haupt { flex: none; }
-.reihen { display: grid; gap: 6px; }
-.reihe { display: flex; gap: 6px; align-items: center; }
-.reihe span { width: 62px; }
-.reihe button { min-width: 48px; padding: 6px 10px; background: #43306b; }
 .reihe button[aria-pressed=true], nav button[aria-current=true] { background: var(--gold); color: var(--nacht); }
 nav { display: flex; gap: 6px; }
 nav button { min-width: 48px; }
@@ -45,7 +41,7 @@ dialog { margin: auto; width: min(480px, calc(100vw - 32px)); max-height: calc(1
 dialog::backdrop { background: rgb(15 8 30 / 0.65); }
 dialog h2 { font: 400 24px/1.1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
 .satz { font-size: 26px; margin: 8px 0 14px; }
-textarea { display: block; width: 100%; margin: 6px 0; padding: 10px; font: inherit; font-size: 18px; color: var(--papier); background: var(--nacht); border: 1px solid #7a63a8; border-radius: 10px; resize: vertical; user-select: text; -webkit-user-select: text; }
+textarea { display: block; width: 100%; margin: 4px 0 8px; padding: 10px; font: inherit; font-size: 18px; color: var(--papier); background: var(--nacht); border: 1px solid #7a63a8; border-radius: 10px; resize: vertical; user-select: text; -webkit-user-select: text; }
 textarea::placeholder { color: #b9a9d6; }
 .hinweis { color: #d9cdf0; }
 .knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -59,10 +55,9 @@ textarea::placeholder { color: #b9a9d6; }
   #schau { background: none; }
   footer { background: var(--nacht); padding-inline: 10px; }
   .karte { padding: 4px 6px; background: none; flex-wrap: wrap; justify-content: center; }
-  .karte > div:not(.reihen) { flex: 1; }
+  .karte > div { flex: 1; }
   nav { gap: 4px; }
   nav button { min-width: 0; padding: 6px 10px; }
-  .reihe button { min-width: 42px; padding: 6px 8px; }
 }
 /* Handy quer: wenig Höhe */
 @media (max-height: 480px) and (orientation: landscape) {
@@ -73,10 +68,6 @@ textarea::placeholder { color: #b9a9d6; }
   .karte strong { font-size: 34px; }
   .karte h2 { font-size: 20px; }
   .karte p { font-size: 16px; }
-  .reihen { grid-auto-flow: column; gap: 16px; }
-  .reihe span { width: auto; }
-  .reihe { gap: 4px; }
-  .reihe button { min-width: 34px; padding: 4px 7px; }
   [data-art=alle] .karte p { display: none; }
 }
 
@@ -92,26 +83,16 @@ textarea::placeholder { color: #b9a9d6; }
 }
 @media (max-height: 480px) {
   .figuren { margin-top: 2px; }
-  .karte:has(.reihen) { gap: 10px; padding-inline: 8px; }
-  .karte .reihen { gap: 9px; }
-  .karte .reihe { gap: 2px; font-size: 16px; }
-  .karte .reihe button { min-width: 31px; padding: 5px 6px; }
-  .karte:has(.reihen) .haupt { padding-inline: 10px; white-space: nowrap; }
 }
 
 /* Ganze Figuren: Bewegungen als eigene Reihe, sechs Teile mit je zehn Buchstaben */
 .werkzeug:has(.zuege) { flex-wrap: wrap; justify-content: flex-end; }
 .zuege { display: flex; gap: 4px; }
 .zuege button[aria-pressed=true] { background: var(--gold); color: var(--nacht); }
-.karte:has([data-teil=Farbe]) .reihe { gap: 4px; }
-.karte:has([data-teil=Farbe]) .reihe button { min-width: 38px; min-height: 34px; padding: 2px 6px; }
-@media (min-width: 900px) { .karte:has([data-teil=Farbe]) .reihen { grid-template-columns: auto auto; gap: 6px 26px; } .karte:has([data-teil=Farbe]) { max-width: none; } }
 @media (orientation: portrait) {
   header:has(~ .werkzeug .zuege) { padding-bottom: 112px; }
   .werkzeug:has(.zuege) { right: 10px; left: 10px; justify-content: flex-start; }
   .zuege { flex: 1 0 100%; } .zuege button { flex: 1; padding-inline: 2px !important; }
-  .karte:has([data-teil=Farbe]) .reihen { gap: 4px; } .karte:has([data-teil=Farbe]) .reihe span { width: 54px; }
-  .karte:has([data-teil=Farbe]) .reihe { gap: 2px; } .karte:has([data-teil=Farbe]) .reihe button { min-width: 0; width: 29px; min-height: 36px; padding: 0; }
   nav:has(button:nth-child(10)) { gap: 3px; } nav:has(button:nth-child(10)) button { padding: 6px 0; min-width: 24px; } nav:has(button:nth-child(10)) button:is(:first-child, :last-child) { padding-inline: 5px; }
 }
 .ganz[data-art=alle] .feld b { font-size: clamp(22px, 5vh, 48px); } .ganz[data-art=alle] .feld span { font-size: clamp(14px, 2.2vh, 20px); right: 8px; bottom: 8px; }
@@ -123,9 +104,7 @@ textarea::placeholder { color: #b9a9d6; }
   .ganz h1 { display: none; } .ganz header { min-height: 58px; } .ganz .figuren { gap: 3px; margin-top: 4px; } .ganz .figuren a { padding: 5px 9px; }
   .ganz .werkzeug { gap: 4px; flex-wrap: nowrap; } .ganz .werkzeug button { padding: 4px 8px; font-size: 16px; white-space: nowrap; } .ganz .zuege { gap: 3px; }
   /* Mischen: Auswahl rechts neben der Figur statt darunter */
-  .ganz .karte:has(.reihen) { position: fixed; right: max(10px, env(safe-area-inset-right)); top: 62px; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px 10px; }
-  .ganz .karte .reihen { grid-auto-flow: row; gap: 3px; } .ganz .karte .reihe { gap: 2px; } .ganz .karte .reihe span { width: 54px; }
-  .ganz .karte .reihe button { min-width: 0; width: 28px; min-height: 33px; padding: 0; } .ganz .karte .haupt { min-height: 38px; }
+  .ganz .karte .haupt { min-height: 38px; }
   .ganz[data-art=mischen] .rechts { display: none; }
   .ganz[data-art=mischen] nav { gap: 4px; margin-right: auto; } .ganz[data-art=mischen] nav button { min-width: 0; padding-inline: 11px; }
 }
@@ -138,5 +117,49 @@ textarea::placeholder { color: #b9a9d6; }
 /* Elf Entwürfe nebeneinander, hochkant auf schmalen Handys */
 @media (max-width: 480px) {
   nav:has(button:nth-child(12)) { gap: 1px; } nav:has(button:nth-child(12)) button { min-width: 23px; }
-  .karte:has([data-teil=Farbe]) .reihe:has(button:nth-of-type(11)) { gap: 1px; } .karte:has([data-teil=Farbe]) .reihe:has(button:nth-of-type(11)) button { width: 26px; } .karte:has([data-teil=Farbe]) .reihe:has(button:nth-of-type(11)) span { width: 50px; font-size: 14px; }
+}
+
+/* Charaktereditor: Auswahl als Tafel, die sich mit dem Griff stufenlos aufziehen lässt */
+.tafel { display: none; }
+[data-art=mischen] .karte { display: none; }
+[data-art=mischen] footer { padding: 0 0 max(8px, env(safe-area-inset-bottom)); gap: 8px; background: rgb(29 18 51 / 0.92); border-radius: 16px 16px 0 0; pointer-events: auto; justify-items: stretch; }
+[data-art=mischen] nav { justify-content: center; }
+[data-art=mischen] .tafel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
+.griff { min-height: 30px; padding: 0; background: none; touch-action: none; cursor: ns-resize; display: grid; place-items: center; }
+.griff svg { width: 24px; height: 24px; box-sizing: content-box; padding: 0 22px; border-radius: 999px; background: #43306b; fill: none; stroke: var(--gold); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.griff:hover { background: none; }
+.fach { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #7a63a8 transparent; }
+.innen { display: grid; gap: 14px; padding: 2px max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left)); }
+.reihen { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.reihe { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.reihe span { flex: 0 0 62px; }
+.reihe button { flex: 0 1 46px; min-width: 0; min-height: 40px; padding: 0; background: #43306b; }
+.antwort { min-width: 0; }
+.antwort .knoepfe, .antwort textarea { margin-top: 4px; }
+.antwort .knoepfe button { flex: 1; }
+.antwort textarea { touch-action: pan-y; resize: none; }
+.zu .fach { visibility: hidden; }
+.brief { margin: 10px 0; padding: 10px 12px; max-height: 40dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 20px; background: var(--nacht); border-radius: 10px; user-select: text; -webkit-user-select: text; }
+.hinweis:empty { display: none; } .hinweis a { color: var(--gold); }
+button:disabled { opacity: 0.55; cursor: default; } [hidden] { display: none !important; }
+@media (min-width: 900px) {
+  .innen { grid-template-columns: auto minmax(300px, 460px); gap: 28px; justify-content: center; }
+  .reihen { gap: 6px 26px; } .reihen:has(.reihe:nth-child(5)) { grid-template-columns: auto auto; } .reihe button { flex-basis: 40px; width: 40px; }
+}
+/* Handy quer: rechts neben der Figur, der Griff sitzt an der linken Kante */
+.neben[data-art=mischen] footer { background: none; border-radius: 0; pointer-events: none; }
+.neben[data-art=mischen] .tafel { position: fixed; top: 0; padding-top: 58px; right: 0; bottom: 0; grid-template: minmax(0, 1fr) / 30px minmax(0, 1fr); background: rgb(29 18 51 / 0.94); border-radius: 16px 0 0 0; pointer-events: auto; }
+.neben .tafel.zu { width: calc(30px + env(safe-area-inset-right)); }
+.neben .griff { cursor: ew-resize; min-height: 0; } .neben .griff svg { padding: 14px 0; transform: none; } .neben .griff path { transform: rotate(90deg); transform-origin: 12px 12px; }
+.neben .innen { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 4px; }
+.neben .reihe { gap: 3px; } .neben .reihe span { flex-basis: 54px; font-size: 16px; } .neben .reihe button { min-height: 36px; }
+.neben[data-art=mischen] nav { justify-content: flex-start; padding-left: max(10px, env(safe-area-inset-left)); gap: 3px; }
+.neben[data-art=mischen] nav button { min-width: 0; padding-inline: 9px; }
+.neben[data-art=mischen] .rechts { display: none; }
+@media (orientation: portrait) {
+  .ganz header { padding-bottom: 130px; } [data-art=mischen] .pfeil { top: 25%; }
+  dialog .knoepfe button { flex: 1 0 40%; } dialog .knoepfe .haupt { flex-basis: 100%; }
+}
+@media (orientation: portrait) {
+  header p { display: none; } #schau header { min-height: 122px; padding-bottom: 0; } #schau.ganz header { min-height: 150px; }
 }

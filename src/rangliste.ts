@@ -8,7 +8,7 @@ import { bildnis } from './bildnisse';
 import { KLEIDER } from './farben';
 
 export const GRUND: Record<Grund, TextSchluessel> = {
-  zufrueh: 'fehlerZufrueh', kuerzel: 'fehlerKuerzel', clanVergeben: 'fehlerClanVergeben', kuerzelVergeben: 'fehlerKuerzelVergeben', schonClan: 'fehlerSchonClan', schonDrin: 'fehlerSchonDrin', clanVoll: 'fehlerClanVoll', unbekannt: 'freundUnbekannt',
+  zufrueh: 'fehlerZufrueh', nurTeam: 'fehlerKonto', kuerzel: 'fehlerKuerzel', clanVergeben: 'fehlerClanVergeben', kuerzelVergeben: 'fehlerKuerzelVergeben', schonClan: 'fehlerSchonClan', schonDrin: 'fehlerSchonDrin', clanVoll: 'fehlerClanVoll', unbekannt: 'freundUnbekannt',
   eingabe: 'fehlerEingabe', name: 'fehlerName', gesperrt: 'fehlerGesperrt', mail: 'fehlerMail', passwort: 'fehlerPasswort', vergeben: 'fehlerVergeben', konto: 'fehlerKonto', falsch: 'fehlerFalsch', zuoft: 'fehlerZuoft', abgemeldet: 'fehlerAbgemeldet', netz: 'fehlerNetz' };
 
 /** Antworten auf eine Freundschaftsanfrage. */

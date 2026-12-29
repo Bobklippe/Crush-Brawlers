@@ -2,6 +2,7 @@ import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import './diashow.css';
 import { haltAktuell } from '../aktuell';
+import { Ablehnung, konto } from '../netz/konto';
 import { Buehne, KOPFZUEGE, type Feld, type Wahl } from './buehne';
 import { JETZT, SAMMLUNGEN } from './sammlung';
 
@@ -29,35 +30,47 @@ schau.insertAdjacentHTML('beforeend', `
   <button class="pfeil rechts" data-tu="weiter" aria-label="Nächstes Bild">›</button>
   <footer>
     <div class="karte"></div>
+    <section class="tafel" aria-label="Mischen">
+      <button class="griff" aria-label="Auswahl größer oder kleiner ziehen, Antippen klappt sie ein und aus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9.5 12 4.5l5 5M7 14.5l5 5 5-5"/></svg></button>
+      <div class="fach"><div class="innen">
+        <div class="reihen"></div>
+        <div class="antwort">
+          <label for="wunsch">Deine Mischung und Sonderwünsche</label>
+          <textarea id="wunsch" rows="3" maxlength="1500" placeholder="Zum Beispiel: ${S.beispiel}"></textarea>
+          <div class="knoepfe"><button data-tu="uebernehmen">Übernehmen</button><button data-tu="abschicken" class="haupt">Abschicken</button></div>
+        </div>
+      </div></div>
+    </section>
     <nav aria-label="Bilder">${seiten.map((s) => `<button data-seite="${s}">${s === 'alle' ? 'Alle' : s === 'mischen' ? 'Mischen' : kurz(s)}</button>`).join('')}</nav>
   </footer>
   <dialog>
-    <h2>Deine Antwort</h2>
-    <p class="satz"></p>
-    <label for="wunsch">Möglichkeit X: eigene Wünsche</label>
-    <textarea id="wunsch" rows="4" placeholder="Zum Beispiel: ${S.beispiel}"></textarea>
-    <p class="hinweis">Kopieren und im Chat bei Claude einfügen.</p>
-    <div class="knoepfe"><button data-tu="kopieren" class="haupt">Antwort kopieren</button><button data-tu="zu">Weiter ansehen</button></div>
+    <h2>So an Claude abschicken?</h2>
+    <p class="brief"></p>
+    <p class="hinweis" role="status"></p>
+    <div class="knoepfe"><button data-tu="senden" class="haupt">Ja, abschicken</button><button data-tu="kopieren">Text kopieren</button><button data-tu="zu">Zurück</button></div>
   </dialog>
   <p class="laden">${ganz ? ganz.ding ? 'Die Entwürfe werden angelegt …' : 'Die Anzüge werden angelegt …' : 'Die Köpfe werden aufgestellt …'}</p>`);
 
 const $ = <T extends HTMLElement>(s: string) => schau.querySelector<T>(s)!;
-const felder = $('.felder'), karte = $('.karte'), dialog = $<HTMLDialogElement>('dialog'), wunsch = $<HTMLTextAreaElement>('#wunsch');
-const gleich = (b: string): Wahl => Object.fromEntries(S.teile.map((t) => [t.netz, b]));
+const felder = $('.felder'), karte = $('.karte'), reihen = $('.reihen'), tafel = $('.tafel'), griff = $('.griff'), fach = $('.fach'), innen = $('.innen'), hinweis = $('.hinweis'), dialog = $<HTMLDialogElement>('dialog'), wunsch = $<HTMLTextAreaElement>('#wunsch');
+const gleich = (b: string): Wahl => b === S.mischung?.buchstabe ? { ...S.mischung.wahl } : Object.fromEntries(S.teile.map((t) => [t.netz, b]));
 
 let seite: Seite = S.start ?? 'alle';
 let mix: Wahl = S.gewaehlt ?? gleich('A');
 let bewegung = 'stehen';
+/** Die zuletzt übernommene Zeile im Textfeld. Nur sie wird beim nächsten Übernehmen ersetzt. */
+let zeile = '';
 let nah = !ganz, tag = false, dreht = true;
 try {
-  const m = JSON.parse(localStorage.getItem(MERK) ?? 'null') as { mix?: Wahl; wunsch?: string } | null;
+  const m = JSON.parse(localStorage.getItem(MERK) ?? 'null') as { mix?: Wahl; wunsch?: string; zeile?: string } | null;
   if (m?.mix && S.teile.every((t) => m.mix![t.netz]! in t.varianten)) mix = m.mix;
   wunsch.value = m?.wunsch ?? '';
+  zeile = m?.zeile ?? '';
 } catch { /* nichts gemerkt */ }
-const merke = () => { try { localStorage.setItem(MERK, JSON.stringify({ mix, wunsch: wunsch.value })); } catch { /* egal */ } };
+const merke = () => { try { localStorage.setItem(MERK, JSON.stringify({ mix, wunsch: wunsch.value, zeile })); } catch { /* egal */ } };
 
 const buehne = new Buehne(bild);
-haltAktuell(() => !dialog.open);
+haltAktuell(() => !dialog.open && document.activeElement !== wunsch);
 
 function satz(): string {
   const [erster] = S.teile;
@@ -65,22 +78,45 @@ function satz(): string {
   if (S.teile.every((t) => mix[t.netz] === b)) return b === JETZT ? (S.varianten.find((v) => v.buchstabe === JETZT)!.name) : `${b} (${S.varianten.find((v) => v.buchstabe === b)!.name})`;
   return S.teile.map((t) => `${t.name} ${kurz(mix[t.netz]!)}`).join(', ');
 }
-const antwort = () => `${S.titel}: ${satz()}${wunsch.value.trim() ? `\nMöglichkeit X: ${wunsch.value.trim()}` : ''}`;
+const auswahl = () => `${S.titel}: ${satz()}`;
+
+/** Handy quer: Die Auswahl steht rechts neben der Figur, sonst darunter. */
+const quer = () => schau.clientWidth > schau.clientHeight * 1.15;
+const neben = () => quer() && schau.clientHeight <= 480;
+/** Größe der Auswahl als Anteil am Bildschirm, je Lage gemerkt. 0 heißt eingeklappt. */
+const GROESSE = 'charaktereditor:groesse';
+const lage = () => (neben() ? 'neben' : quer() ? 'quer' : 'hoch');
+const teile: Record<string, number> = { neben: 0.46, quer: 0.4, hoch: 0.46 };
+const offen: Record<string, number> = { ...teile };
+try { Object.assign(teile, JSON.parse(localStorage.getItem(GROESSE) ?? '{}')); } catch { /* Vorgabe */ }
+for (const l in teile) if (teile[l]! > 0) offen[l] = teile[l]!;
+/** Stellt die Auswahl auf ihre Größe. Mehr Platz, als der Inhalt braucht, bekommt sie nicht. */
+function stelleTafel(): void {
+  const l = lage(), t = teile[l]!;
+  schau.classList.toggle('neben', l === 'neben');
+  tafel.classList.toggle('zu', t === 0);
+  if (l === 'neben') { tafel.style.width = t ? `${t * schau.clientWidth}px` : ''; fach.style.height = ''; } else { tafel.style.width = ''; fach.style.height = `${Math.min(t * schau.clientHeight, innen.offsetHeight)}px`; }
+}
+/** Platz für die Figur beim Mischen: alles, was die Auswahl frei lässt. */
+function mischfeld(): Feld {
+  const b = schau.clientWidth, h = schau.clientHeight, oben = $('header').offsetHeight, unten = $('footer').offsetHeight;
+  if (neben()) return { x: 0, y: 0, b: b - tafel.offsetWidth, h, unten: 56 };
+  return quer() ? { x: 0, y: 0, b, h, unten: ganz && !nah ? unten : unten * 0.8 } : { x: 0, y: oben, b, h: Math.max(80, h - oben - unten) };
+}
 
 /** Bildfelder: bei „Alle“ nebeneinander, hochkant zwei Spalten. */
 function verteile(neu = false): void {
+  if (seite === 'mischen') stelleTafel();
   const b = schau.clientWidth, h = schau.clientHeight, art = seite === 'alle' ? 'alle' : `${nah}`;
   // Wer nur den Buchstaben oder ein Teil wechselt, behält Zoom und Ausschnitt genau so, wie er sie eingestellt hat
   if (neu || art !== davorArt) { sicht = { k: 1, x: 0, y: 0 }; fuss = {}; }
   davorArt = art;
   // Auch ein längerer Text unten darf das Bild nicht verrücken
-  const oben = $('header').offsetHeight, wo = seite === 'alle' || seite === 'mischen' ? seite : 'einzeln', unten = fuss[wo] = Math.max(fuss[wo] ?? 0, $('footer').offsetHeight);
+  const oben = $('header').offsetHeight, wo = seite === 'alle' ? seite : 'einzeln', unten = fuss[wo] = Math.max(fuss[wo] ?? 0, $('footer').offsetHeight);
   felder.replaceChildren();
   if (seite !== 'alle') {
-    const quer = b > h * 1.15;
-    const neben = !!ganz && quer && h <= 480 && seite === 'mischen';
-    const f: Feld = neben ? { x: 0, y: 0, b: b - karte.offsetWidth - 16, h, unten: 56 } : quer ? { x: 0, y: 0, b, h, unten: (seite === 'mischen' && !ganz) || nah ? unten * 0.6 : unten } : { x: 0, y: oben, b, h: h - oben - unten };
-    if (!quer) felder.append(rahmen(f, ''));
+    const f: Feld = seite === 'mischen' ? mischfeld() : quer() ? { x: 0, y: 0, b, h, unten: nah ? unten * 0.6 : unten } : { x: 0, y: oben, b, h: h - oben - unten };
+    if (!quer()) felder.append(rahmen(f, ''));
     grund = [f];
     buehne.zeige([seite === 'mischen' ? mix : gleich(seite)], [f]);
     if (sicht.k > 1) lupe(1, 0, 0);
@@ -131,8 +167,8 @@ function male(): void {
   if (v) {
     karte.innerHTML = `${v.buchstabe === JETZT ? '' : `<strong>${v.buchstabe}</strong>`}<div><h2>${v.name}</h2><p>${v.text}</p></div><button class="haupt" data-tu="nehmen">${v.buchstabe === JETZT ? 'Den alten nehmen' : `${v.buchstabe} nehmen`}</button>`;
   } else if (seite === 'mischen') {
-    karte.innerHTML = `<div class="reihen">${S.teile.map((t) => `<div class="reihe" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
-      `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('')}</div><button class="haupt" data-tu="fertig">Mischung nehmen</button>`;
+    reihen.innerHTML = S.teile.map((t) => `<div class="reihe" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
+      `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('');
   } else {
     karte.innerHTML = '<p>Tippe auf ' + (ganz ? ganz.ding ?? 'einen Anzug' : 'einen Kopf') + ', um ihn groß zu sehen. Ziehen dreht, zwei Finger oder Mausrad zoomen.</p>';
   }
@@ -146,18 +182,63 @@ function male(): void {
 const naechster = () => ZUEGE[(ZUEGE.findIndex((z) => z.id === bewegung) + 1) % ZUEGE.length]!;
 function gehe(s: Seite): void { seite = s; male(); }
 const blaettere = (n: number) => gehe(seiten[(seiten.indexOf(seite) + n + seiten.length) % seiten.length]!);
-function fertig(): void { merke(); $('.satz').textContent = satz(); $('[data-tu=kopieren]').textContent = 'Antwort kopieren'; dialog.showModal(); }
+const knopf = (tu: string) => $<HTMLButtonElement>(`[data-tu=${tu}]`);
+function melde(k: HTMLElement, text: string, sonst: string): void { k.textContent = text; setTimeout(() => { k.textContent = sonst; }, 1600); }
+
+/** Schreibt die gewählten Buchstaben ins Textfeld. Alles, was sonst darin steht, bleibt. */
+function uebernimm(): void {
+  const neu = auswahl();
+  if (zeile && wunsch.value.includes(zeile)) wunsch.value = wunsch.value.replace(zeile, () => neu);
+  else wunsch.value = wunsch.value.trim() ? `${neu}\n${wunsch.value}` : `${neu}\n`;
+  zeile = neu;
+  merke();
+  melde(knopf('uebernehmen'), 'Übernommen', 'Übernehmen');
+}
+function abschicken(): void {
+  if (!wunsch.value.trim()) uebernimm();
+  $('.brief').textContent = wunsch.value.trim();
+  const alt = zeile && wunsch.value.includes(zeile) && zeile !== auswahl();
+  hinweis.innerHTML = alt ? 'Achtung: Oben sind inzwischen andere Buchstaben gewählt als hier im Text. Mit „Zurück“ und „Übernehmen“ holst du sie dazu.'
+    : konto.angemeldet ? '' : 'Zum Abschicken musst du in diesem Browser <a href="./">im Spiel angemeldet</a> und im Clan HenSoKai sein.';
+  knopf('senden').disabled = false;
+  knopf('senden').hidden = false;
+  knopf('zu').textContent = 'Zurück';
+  dialog.showModal();
+}
+const ABSAGE: Partial<Record<string, string>> = {
+  abgemeldet: 'Dafür musst du in diesem Browser <a href="./">im Spiel angemeldet</a> sein. Danach hierher zurückkommen, dein Text bleibt gespeichert.',
+  nurTeam: 'Abschicken können nur Mitglieder im Clan HenSoKai.', zuoft: 'Das waren sehr viele Nachrichten. Bitte in ein paar Minuten noch einmal.',
+  netz: 'Keine Verbindung. Dein Text ist noch da, versuch es gleich noch einmal.',
+};
+async function sende(): Promise<void> {
+  const k = knopf('senden');
+  k.disabled = true;
+  hinweis.textContent = 'Wird abgeschickt …';
+  try {
+    if (!konto.angemeldet) throw new Ablehnung('abgemeldet');
+    await konto.schicke(wunsch.value.trim());
+    hinweis.textContent = 'Angekommen! Claude liest es, sobald die Arbeit am PC läuft.';
+    k.hidden = true;
+    knopf('zu').textContent = 'Fertig';
+  } catch (f) {
+    hinweis.innerHTML = ABSAGE[f instanceof Ablehnung ? f.grund : 'netz'] ?? 'Das hat nicht geklappt. Kopiere den Text und schick ihn im Chat.';
+    k.disabled = false;
+  }
+}
 
 async function kopiere(knopf: HTMLElement): Promise<void> {
-  merke();
-  try {
-    await navigator.clipboard.writeText(antwort());
-  } catch {
+  const text = wunsch.value.trim();
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
     const t = document.createElement('textarea');
-    t.value = antwort(); dialog.append(t); t.select();
-    document.execCommand('copy'); t.remove();
+    t.value = text; t.readOnly = true; dialog.append(t); t.select(); t.setSelectionRange(0, text.length);
+    ok = document.execCommand('copy'); t.remove();
   }
-  knopf.textContent = 'Kopiert!';
+  if (!ok) {      // Dann wenigstens alles markieren, damit ein langer Druck genügt
+    getSelection()?.selectAllChildren($('.brief'));
+    hinweis.textContent = 'Dieser Browser lässt das Kopieren nicht zu. Der Text ist markiert: lange darauf drücken und „Kopieren“ wählen.';
+  }
+  melde(knopf, ok ? 'Kopiert!' : 'Ging nicht', 'Text kopieren');
 }
 
 const TUN: Record<string, (k: HTMLElement) => void> = {
@@ -166,8 +247,8 @@ const TUN: Record<string, (k: HTMLElement) => void> = {
   licht: () => { tag = !tag; buehne.licht(tag); male(); },
   wind: () => buehne.windstoss(),
   zurueck: () => blaettere(-1), weiter: () => blaettere(1),
-  nehmen: () => { mix = gleich(seite); fertig(); },
-  fertig, kopieren: (k) => void kopiere(k), zu: () => dialog.close(),
+  nehmen: () => { mix = gleich(seite); gehe('mischen'); uebernimm(); },
+  uebernehmen: uebernimm, abschicken, senden: () => void sende(), kopieren: (k) => void kopiere(k), zu: () => dialog.close(),
 };
 
 // Ziehen dreht, Mausrad und zwei Finger holen heran
@@ -201,8 +282,8 @@ addEventListener('pointermove', (e) => {
   buehne.neigung = Math.min(0.6, Math.max(-0.35, buehne.neigung + dy * 0.005));
 });
 for (const n of ['pointerup', 'pointercancel'] as const) addEventListener(n, (e) => { finger.delete(e.pointerId); spreiz = 0; });
-schau.addEventListener('wheel', (e) => { if (dialog.open) return; e.preventDefault(); lupe(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-schau.addEventListener('contextmenu', (e) => { if (!dialog.open) e.preventDefault(); });
+schau.addEventListener('wheel', (e) => { if (dialog.open || (e.target as HTMLElement).closest('.tafel')) return; e.preventDefault(); lupe(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+schau.addEventListener('contextmenu', (e) => { if (!dialog.open && e.target !== wunsch) e.preventDefault(); });
 schau.addEventListener('click', (e) => {
   const k = (e.target as HTMLElement).closest<HTMLElement>('button');
   if (!k) return;
@@ -215,13 +296,58 @@ schau.addEventListener('click', (e) => {
   } else TUN[k.dataset.tu ?? '']?.(k);
 });
 addEventListener('keydown', (e) => {
-  if (dialog.open) return;
+  if (dialog.open || e.target === wunsch || e.target === griff || e.ctrlKey || e.metaKey) return;
   if (e.key === 'ArrowRight') blaettere(1);
   else if (e.key === 'ArrowLeft') blaettere(-1);
   else if (S.varianten.some((v) => v.buchstabe === e.key.toUpperCase())) gehe(e.key.toUpperCase());
 });
 wunsch.addEventListener('input', merke);
-addEventListener('resize', () => verteile(true));
+
+// Der Griff zieht die Auswahl stufenlos auf und zu, Antippen klappt sie ein und aus
+let zug: { x: number; y: number; start: number; weit: number } | null = null;
+function setzeTeil(t: number): void {
+  const l = lage();
+  teile[l] = t < 0.07 ? 0 : Math.min(l === 'neben' ? 0.66 : 0.7, t);
+  if (teile[l]) offen[l] = teile[l]!;
+  stelleTafel();
+  // Nur das Feld ändert sich, Zoom und Blickwinkel bleiben
+  grund = [mischfeld()];
+  lupe(1, 0, 0);
+}
+const merkeTeil = () => { try { localStorage.setItem(GROESSE, JSON.stringify(teile)); } catch { /* egal */ } };
+const klappe = () => { setzeTeil(teile[lage()] ? 0 : offen[lage()]!); merkeTeil(); };
+griff.addEventListener('pointerdown', (e) => {
+  griff.setPointerCapture(e.pointerId);
+  // Vom sichtbaren Rand aus rechnen, damit der Griff am Finger bleibt
+  zug = { x: e.clientX, y: e.clientY, start: neben() ? (tafel.classList.contains('zu') ? 0 : tafel.offsetWidth / schau.clientWidth) : fach.offsetHeight / schau.clientHeight, weit: 0 };
+});
+griff.addEventListener('pointermove', (e) => {
+  if (!zug) return;
+  const dx = zug.x - e.clientX, dy = zug.y - e.clientY;
+  zug.weit = Math.max(zug.weit, Math.hypot(dx, dy));
+  if (zug.weit > 6) setzeTeil(zug.start + (neben() ? dx / schau.clientWidth : dy / schau.clientHeight));
+});
+griff.addEventListener('pointerup', () => { if (!zug) return; const tipp = zug.weit <= 6; zug = null; if (tipp) klappe(); else merkeTeil(); });
+griff.addEventListener('pointercancel', () => { zug = null; });
+griff.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') klappe();
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') setzeTeil(teile[lage()]! + 0.08);
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') setzeTeil(teile[lage()]! - 0.08);
+  else return;
+  e.preventDefault(); merkeTeil();
+});
+
+// Die Bildschirmtastatur ändert nur die Höhe: Dann bleibt der Zoom, und die Auswahl rückt über die Tastatur
+let breite = innerWidth;
+addEventListener('resize', () => { verteile(innerWidth !== breite); breite = innerWidth; });
+const ueberTastatur = () => {
+  const v = visualViewport, zu = v && document.activeElement === wunsch ? Math.max(0, innerHeight - v.offsetTop - v.height) : 0;
+  $('footer').style.transform = zu > 60 ? `translateY(${-zu}px)` : '';
+  if (zu > 60) wunsch.scrollIntoView({ block: 'nearest' });
+};
+visualViewport?.addEventListener('resize', ueberTastatur);
+visualViewport?.addEventListener('scroll', ueberTastatur);
+wunsch.addEventListener('blur', ueberTastatur);
 
 const pruefen = new URLSearchParams(location.search).has('pruefen');
 buehne.lade(S).then(() => {
@@ -241,5 +367,5 @@ buehne.lade(S).then(() => {
   if (pruefen) Object.assign(window, { diashow: buehne });
 }).catch((f: unknown) => {
   console.error(f);
-  $('.laden').textContent = 'Die Dia-Show konnte nicht starten. Bitte die Seite neu laden.';
+  $('.laden').textContent = 'Der Charaktereditor konnte nicht starten. Bitte die Seite neu laden.';
 });

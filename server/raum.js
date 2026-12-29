@@ -16,6 +16,7 @@ export default {
     const url = new URL(anfrage.url), herkunft = anfrage.headers.get('Origin') ?? '';
     const erlaubt = HERKUNFT.some((h) => h.test(herkunft));
     const raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1], weg = /^\/konto\/([a-z]{2,6})$/.exec(url.pathname)?.[1];
+    if (url.pathname === '/post') return lies(anfrage, umgebung, url);
     if (raum) {
       if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
       if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
@@ -40,6 +41,14 @@ export default {
     return Response.json(daten, { status, headers: kopf });
   },
 };
+
+/** Der Briefkasten aus dem Charaktereditor. Lesen geht nur mit dem geheimen Schlüssel POST_GEHEIM. */
+async function lies(anfrage, umgebung, url) {
+  const summe = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+  const soll = umgebung.POST_GEHEIM ?? '', a = await summe(soll), b = await summe((anfrage.headers.get('Authorization') ?? '').replace('Bearer ', ''));
+  if (soll.length < 32 || !crypto.subtle.timingSafeEqual(a, b)) return new Response('Nicht erlaubt', { status: 403 });
+  return Response.json(await umgebung.LISTE.get(umgebung.LISTE.idFromName('alle')).briefe(Number(url.searchParams.get('nach')) || 0), { headers: { 'Cache-Control': 'no-store' } });
+}
 
 const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', chat: [], modus: 'alle', leben: 3, karte: 'dachgarten', wind: 1, kampf: null, nr: 0, runde: 0 });
 

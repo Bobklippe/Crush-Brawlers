@@ -112,6 +112,7 @@ def export():
     F = ST.baue("Koerper"); bogen(F); netze.append(F.netz("Koerper", kante=70, schatten=.20, strahlen=32))
     for b in ST.BUCHSTABEN:
         for t in ST.TEILE: netze.append(ST.baue(t, b).netz(f"{t}_{b}", kante=60 if t in ("Gesicht", "Haare", "Kleid") else 38, schatten=.16, strahlen=28))
+    netze.append(ST.baue("Kleid", "H").netz("Kleid_H", kante=60, schatten=.16, strahlen=28))
     tilda.GELENKE = GELENKE; ar = tilda.skelett(netze[0]); ar.name = "Sojina"
     for ob in netze[1:]: ob.parent = ar; ob.modifiers.new("Skelett", "ARMATURE").object = ar
     P.GELENKE = GELENKE; P.rechne = rechne

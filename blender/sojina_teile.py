@@ -496,13 +496,19 @@ def kleid(F, b):
         U = Rock(.42, .315, 14, .075, saum=BOGEN(30, .020), ab=-.006); streifen(F, U, .90)
         p = mieder(F, rund, v_unten, STOFF, rock=R, hell=lambda a, z: .92); schnuerung(F, p); kante(F, p, rund, LEDER, .0060, .006); guertel(F, p, 1.100, .024, LEDER); tuch(F, p); fell(F)
         s = len(F.p); puff(F, SPITZE, .078, .40, False, bund=LEDER); armschiene(F, LEDER, False)
-    if b == "F":           # Frost: spitze Blütenblätter in Lagen, schulterfreie Puffärmel, hinten lang
+    if b in "FH":          # H ist die gewählte Mischung: wie F, aber mit dem Saum von A und den Armschienen von B
+                           # Frost: spitze Blütenblätter in Lagen, schulterfreie Puffärmel, hinten lang
         for lang, weit, n, slot, h, ph in ((.20, .36, 9, STOFF2, .09, 0), (.40, .335, 8, STOFF, .11, .4), (.66, .285, 7, AKZENT, .12, 0)):
+            if b == "H":
+                if lang > .3: continue      # die oberen Lagen verschwinden bei F ohnehin unter dem Rock
+                U = lambda a: .235 + .10 * math.exp(-(a / .9) ** 2); R2 = Rock(U, .365, 11, .050); R2.bau(F, STOFF, saumslot=AKZENT, saumab=.885); R2.linie(F, .885, .0048, METALL)
+                streifen(F, Rock(lambda a: U(a) + .004, .366, 11, .050, saum=BOGEN(34, .046), ab=.009), .925); continue
             zack = lambda a, n=n, h=h, ph=ph: -h * (1 - abs(((a + ph) * n / math.pi) % 2 - 1)) ; L = lambda a, lang=lang: lang + .10 * math.exp(-(a / .9) ** 2)
             R2 = Rock(lambda a, zack=zack, L=L: L(a) + zack(a), weit, n, .045, ab=.0 if lang < .3 else .004); R2.bau(F, slot, n=113, stufen=9); R2.linie(F, .992, .0036, METALL, n=113, hoch=.0055, ab=-.002)
         herz = lambda a: 1.392 - .030 * math.exp(-(a / .16) ** 2) + .010 * math.exp(-((abs(a) - .55) / .3) ** 2)
         p = mieder(F, herz, v_unten, STOFF, .008, rock=R2, hell=lambda a, z: .85 + .9 * max(0, z - 1.10)); strahlen(F, p, herz, v_unten, METALL, (0, 12, 26, 44)); kante(F, p, herz, METALL, .0050, .006); kante(F, p, v_unten, METALL, .0050, .005, .011)
         F.juwel(p(0, 1.330, .018), X, Z, .013, .022, .009, {"brust": 1}); halsband(F); s = len(F.p); puff(F, AKZENT, .080, .34, True, .13, METALL)
+        if b == "H": armschiene(F)
     if b == "G":           # volle Rüstung mit kurzem Waffenrock
         R = Rock(.66, .235, 8, .02); V = Rock(.36, .30, 9, .03, ab=.004)
         for m in (0, 180): V.bau(F, STOFF, m - 27, m + 27, 19, saumslot=AKZENT, saumab=.92); V.linie(F, .92, .004, METALL, m - 27, m + 27, 19); V.knoten(F, .82, .018, METALL, m - 21, m + 21, 31, 4, .0036)

@@ -15,7 +15,7 @@ export interface ClanStand {
 export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
 export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nur in der Liste über alle Figuren. */ bild?: Spielerbild; punkte: number; siege: number; niederlagen: number }
 /** Gründe, aus denen der Server ablehnt. `netz` heißt: nicht erreichbar. */
-export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt';
+export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt' | 'nurTeam';
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
 
 const SCHLUESSEL = 'crush-brawlers-konto';
@@ -74,6 +74,8 @@ class Konto {
   async loesche(passwort: string): Promise<void> { await this.ruf('weg', { geheim: (await pruefwerte(this.mail, passwort)).geheim }); this.merke('', ''); }
   async nenneUm(name: string): Promise<void> { this.profil = await this.ruf<Profil>('name', { name }); }
   async setzeBild(b: Spielerbild): Promise<void> { this.profil = await this.ruf<Profil>('bild', b); }
+  /** Schickt einen Wunsch aus dem Charaktereditor an die Werkstatt. Geht nur für das Team. */
+  async schicke(text: string): Promise<void> { await this.ruf('post', { text }); }
   /** Ohne `t` nur nachsehen. */
   clan(t?: ClanTat): Promise<ClanStand> { return this.ruf('clan', t); }
   liste(figur: Wahl | 'alle'): Promise<{ zeilen: Zeile[]; spieler: number }> { return this.ruf('liste', { figur }); }
