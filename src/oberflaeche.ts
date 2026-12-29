@@ -496,6 +496,8 @@ export class Oberflaeche {
       x = Math.min(Math.max(x, b), innerWidth - b);
       y = Math.min(Math.max(y, h + 70), innerHeight - 100);
     }
+    // Ganz oben im Bild rutscht das Schild ein Stück herunter, statt abgeschnitten zu werden
+    y = Math.max(y, m.offsetHeight + 4);
     if (m.dataset.fern !== fern) m.dataset.fern = fern;
     m.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }

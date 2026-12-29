@@ -37,6 +37,10 @@ void main(){
     e*=1.-.45*smoothstep(.54,.74,texture2D(uPinsel,(wu+wirbel+vec2(.004,-.003))*vec2(6.,7.)).r); e=mix(e,vec3(.72,.78,.86),wo*.85);
     float glanz=pow(max(dot(reflect(R,N),normalize(vec3(-.45,.75,-.5))),0.),22.); e+=vec3(.20,.18,.14)*glanz*(1.-land)*(1.-wo);
     float rand=1.-max(dot(N,-R),0.); e=e*mix(.95,1.12,uSonne2.z)+vec3(.08,.27,.80)*pow(rand,2.6)*.75+vec3(.008,.024,.07);
+    // Direkt unter dem Schiff liegt die Erde schon im Abendschatten, so bleiben Deck und Kämpfer klar davor
+    float dunkel=smoothstep(-.02,-.30,R.y)*(1.-.35*uSonne2.z); e=mix(e,e*vec3(.20,.27,.46)+vec3(.004,.010,.030),dunkel*.85);
+    // In der Dämmerung gehen auf dem Land die Lichter der Städte an
+    e+=vec3(1.5,.85,.32)*land*(1.-wo)*dunkel*smoothstep(.60,.78,texture2D(uPinsel,uv*vec2(61.,37.)).r)*smoothstep(.48,.66,f)*1.2;
     c=mix(e,vec3(.24,.52,1.05),smoothstep(.80,1.,rand)*.75);
   } else {
     // Lufthülle: hauchdünn und strahlend blau, bei Sonnenaufgang glüht sie

@@ -638,7 +638,7 @@ function schub(k: Kaempfer, z: Zustand, w: FigurWerte): number {
   const b = boe(z);
   if (!b || k.versteckt > 0 || stuerzt(k, w) || (k.lage === Lage.Angriff && k.zeit <= (spezialVon(k, w)?.steht ?? -1))) return 0;
   const kraft = k.boden < 0 ? WIND.luft : k.lage === Lage.Schild || k.lage === Lage.Liegen ? WIND.schild : WIND.boden;
-  return ((b * kraft * 2) / (100 + w.gewicht)) | 0;
+  return ((b * kraft * 2) / (100 + Math.max(w.gewicht, WIND.leichteste))) | 0;
 }
 
 /** Rechnet genau einen Schritt weiter. Verändert `z` und meldet, was passiert ist. */
@@ -669,7 +669,7 @@ export function rechneSchritt(
     if (was >= 0) ereignisse.push({ art: 'traeger', wer: -1, was, seite: z.jaegerSeite, richtung: z.ablaufRichtung });
   } else wetter(z, ereignisse);
   const arena = stelle(bau, z);
-  if (zerteilt(bau)) fahreMit(z, arena);
+  fahreMit(z, arena);
   if (bau.mond && z.schwebeLage === 2 && z.schwebeRest === SCHWEBEN.dauer) hebeAb(z);
   if (bau.mond && z.schwebeLage === 0 && ereignisse.some((e) => e.art === 'schwebe') && z.phase === Phase.Kampf) reisse(z, arena, ereignisse);
   const frei = z.phase === Phase.Kampf;
@@ -1458,7 +1458,9 @@ function bewege(
     k.schnellfall = 0;
     schlage(k, wer, Schlag.Super, ereignisse);
   }
-  const spezial = bereit && k.lage !== Lage.Angriff && k.spezialVorgemerkt > 0 ? waehleSpezial(k, sx, sy) : -1;
+  // Springen und Schlag im selben Augenblick gedrückt (auch mit einem Daumen): erst abspringen, der Schlag folgt in der Luft
+  const erstSpringen = k.boden >= 0 && k.sprungVorgemerkt > 0 && !(tasten & Taste.Schild) && (k.sprungVorgemerkt === k.angriffVorgemerkt || k.sprungVorgemerkt === k.spezialVorgemerkt);
+  const spezial = bereit && !erstSpringen && k.lage !== Lage.Angriff && k.spezialVorgemerkt > 0 ? waehleSpezial(k, sx, sy) : -1;
   // Angriff und Schild fast gleichzeitig: Aus dem Schlag wird noch ein Griff
   if (k.boden >= 0 && k.lage === Lage.Angriff && k.laedt === 0 && k.zeit <= 3 && k.angriff <= Schlag.Lauf && (neu & Taste.Schild)) packe(k, wer, 0, ereignisse);
   else if (bereit && k.lage !== Lage.Angriff && k.boden >= 0 && k.angriffVorgemerkt > 0 && (tasten & Taste.Schild)) {
@@ -1475,7 +1477,7 @@ function bewege(
     if (Math.abs(sx) >= 40) k.blick = sx > 0 ? 1 : -1;
     if (spezial === Schlag.SpezialSeite && k.boden < 0) k.seiteFrei = 0;
     schlage(k, wer, spezial, ereignisse);
-  } else if (bereit && k.lage !== Lage.Angriff && k.angriffVorgemerkt > 0) {
+  } else if (bereit && !erstSpringen && k.lage !== Lage.Angriff && k.angriffVorgemerkt > 0) {
     if (k.boden >= 0 && sx * k.blick <= -40) {
       k.blick = -k.blick;
       // Aus vollem Lauf nicht rückwärts weiterrutschen

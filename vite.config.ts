@@ -1,8 +1,10 @@
-import { defineConfig } from 'vite';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   // Relative Pfade, damit es unter GitHub Pages im Unterordner läuft.
   base: './',
+  // Nebenarbeiten liegen als Kopien unter .claude und haben ihre eigenen Tests
+  test: { exclude: [...configDefaults.exclude, '**/.claude/**'] },
   // Der Ordner docs ist die fertige Fassung. GitHub Pages liefert ihn bei jedem Push direkt aus.
   build: {
     outDir: 'docs', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200,

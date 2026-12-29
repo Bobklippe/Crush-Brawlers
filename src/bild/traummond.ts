@@ -128,12 +128,11 @@ export class TraummondBild {
     steht('teddy', -13.2, -11.5, 1.75, 0.42, -0.10);
     steht('bett', 14.8, -13.8, 1.35, -0.45, -0.2);
     steht('rakete', 3.4, -21.6, 3.1, 0.35, 1.36).rotation.z = -0.07;
-    steht('ringe', -3.3, -12.5, 1.7, 0, 0.92);
     steht('ball', 9.9, -10.8, 1.25, 0.6, 0.93).rotation.z = 0.4;
     this.pferd = steht('schaukelpferd', -7.4, -15.2, 1.65, -0.35);
     for (const [x, z, y, i, g, w] of [
-      [-22, -22, 0, 0, 3.4, 0.3], [-18.4, -23, 0, 2, 3.2, -0.2], [-20.4, -22.6, 1, 4, 3, 0.6], [23, -24.6, 0, 1, 3.8, -0.4], [27, -25.4, 0, 5, 3.6, 0.2],
-      [24.8, -25, 1, 3, 3.4, 0.1], [25, -25, 2, 0, 2.8, 0.7], [-0.4, -14.5, 0, 3, 1.3, 0.5], [6.4, -12.4, 0, 2, 1.1, -0.4], [6.0, -12.5, 1, 4, 0.9, 0.3],
+      [-22, -22, 0, 0, 3.4, 0.3], [-18.4, -23, 0, 2, 3.2, -0.2], [23, -24.6, 0, 1, 3.8, -0.4], [27, -25.4, 0, 5, 3.6, 0.2],
+      [24.8, -25, 1, 3, 3.4, 0.1], [-0.4, -14.5, 0, 3, 1.3, 0.5], [6.4, -12.4, 0, 2, 1.1, -0.4],
     ] as const) teil(`klotz_${i}`, x, gelaende(x, z) + g * (0.47 + y * 0.97), z, g, w);
     for (const [x, z] of LAMPEN) teil('pilzlampe', x, boden(x) - 0.03, z, 1.05, x);
     for (const [x, neigt, c] of STIFTE) { const m = teil(`stift_${c}`, x, boden(x) - 0.1, STIFT_Z, 1); m.rotation.z = neigt; m.scale.set(0.72, 1, 0.72); }
@@ -156,19 +155,19 @@ export class TraummondBild {
     const faden = new CylinderGeometry(0.016, 0.016, 24, 4).translate(0, 12.85, 0), nf = faden.getAttribute('position').count;
     faden.setAttribute('color', new Float32BufferAttribute(Array.from({ length: nf }, () => [0.30, 0.20, 0.08]).flat(), 3));
     faden.getAttribute('uv').array.fill(1);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 5; i++) {
       const a = new Group(), f = new Mesh(faden, stoff);
       f.layers.set(EBENE_WEICH);
       a.add(f);
       teil(i % 2 ? 'stoffmond' : 'stoffstern', 0, 0, 0, 1, 0, a);
-      a.position.set(-16 + i * 5.4, 8.8 + ((i * 37) % 7) * 0.8, -9 - ((i * 5) % 4) * 1.6);
+      a.position.set(-15.5 + i * 7.9, 8.8 + ((i * 37) % 7) * 0.8, -9 - ((i * 5) % 4) * 1.6);
       a.scale.setScalar(0.95 + (i % 3) * 0.25);
       this.mobile.add(a);
     }
 
     // Kleinkram, der sonst herumliegt und bei Schwerelosigkeit aufsteigt: Modell, Größe, Höhe über dem Boden
     const klein = [['klotz_0', 0.44, 0.22], ['klotz_4', 0.44, 0.22], ['stoffstern', 0.42, 0.30], ['ball', 0.27, 0.27], ['klotz_2', 0.44, 0.22], ['ringe', 0.34, 0.34], ['ente', 0.42, 0.17]] as const;
-    const orte = [[-10.3, -3.5], [-9.0, -2.6], [-8.6, -3.9], [-3.5, -2.5], [-2.7, -3.7], [-2.1, -2.6], [2.2, -2.7], [2.8, -3.6], [3.5, -2.5], [8.6, -3.6], [9.2, -2.5], [10.3, -3.5]] as const;
+    const orte = [[-10.3, -3.5], [-9.0, -2.6], [-3.5, -2.5], [-2.1, -2.6], [2.2, -2.7], [2.8, -3.6], [3.5, -2.5], [8.6, -3.6], [10.3, -3.5]] as const;
     orte.forEach(([x, z], i) => {
       if (karg && i % 2) return;
       const [name, g, y] = klein[(i * 5 + 1) % klein.length]!;

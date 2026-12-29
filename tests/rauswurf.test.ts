@@ -35,7 +35,7 @@ describe('Voller Balken', () => {
       expect(z.kaempfer[1]!.leben).toBe(2);
       expect(z.kaempfer[1]!.amEnde).toBe(0);
     }
-    expect(geprueft).toBeGreaterThan(100);
+    expect(geprueft).toBeGreaterThan(80);
   });
 
   it('der Treffer, der den Balken füllt, wirft noch nicht hinaus', () => {

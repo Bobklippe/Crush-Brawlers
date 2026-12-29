@@ -1,3 +1,4 @@
+import { EtagenBild } from './etage';
 import { Color, type Group, type Object3D, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -54,6 +55,7 @@ export class Welt {
   /** Modelle des Leuchtturms, sobald sie geladen sind. */
   private turmteile: Map<string, BufferGeometry> | null = null;
   private mondteile: Map<string, BufferGeometry> | null = null;
+  private schiffteile: Map<string, BufferGeometry> | null = null;
   private mondLader: (() => Promise<void>) | null = null;
   private dach: Object3D[] = [];
   private ort: ArenaName = 'dachgarten';
@@ -155,11 +157,16 @@ export class Welt {
     this.sturm = sturm({ niedrig: 200, mittel: 480, hoch: 900 }[this.stufe]);
     const blaetter = treibgut(g.treibgut);
     this.szene.add(this.teilchen.netz, blaetter, this.sturm);
+    this.etagen = new EtagenBild(g.schatten, this.teilchen);
+    this.szene.add(this.etagen.gruppe);
+    this.etagen.zeige(this.ort);
     this.dach = [s.gruppe, qualm, this.arena.gruppe, blaetter];
     this.vorlagen = { tilda, onno };
+    void this.ladeEtagen(lader, g.dreiecke);
     this.nachgeladen = this.ladeNach(lader, 'adnaya', g.dreiecke);
     this.turmLader = () => this.ladeArena(lader, 'leuchtturm', g.dreiecke);
     this.mondLader = () => this.ladeArena(lader, 'traummond', g.dreiecke);
+    this.schiffLader = () => this.ladeArena(lader, 'traeger', g.dreiecke);
     if (einstellungen.arena === 'leuchtturm') void this.nachgeladen.then(() => this.holeTurm());
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
@@ -221,13 +228,15 @@ export class Welt {
   }
 
   private schiff: TraegerBild | null = null;
+  private etagen!: EtagenBild;
   private bereitet: ArenaName | null = null;
   /** Baut die gewählte Arena schon im Menü in kleinen Stücken, damit der Kampf ohne Hänger beginnt. */
   bereite(ort: ArenaName): void {
     if (this.bereitet === ort) return;
     this.bereitet = ort;
     if (ort === 'leuchtturm') { if (this.turmteile) this.probiere(ort); else this.holeTurm(); }
-    if (ort === 'dachgarten' || ort === 'traeger') setTimeout(() => this.probiere(ort), 300);
+    if (ort === 'traeger') { if (this.schiffteile) this.probiere(ort); else this.holeSchiff(); }
+    if (ort === 'dachgarten') setTimeout(() => this.probiere(ort), 300);
     if (ort === 'traummond') { if (this.mondteile) this.probiere(ort); else this.holeMond(); }
   }
 
@@ -248,9 +257,11 @@ export class Welt {
     stimmeEin(ort);
     this.himmel.zeige(ort);
     gemeinsam.uNass.value = 0;
+    if (ort === 'traeger') this.holeSchiff();
     if (ort === 'traeger' && !this.schiff) {
-      this.schiff = new TraegerBild(GUETE[this.stufe].schatten, this.teilchen);
+      this.schiff = new TraegerBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
       this.szene.add(this.schiff.gruppe);
+      if (this.schiffteile) this.schiff.moebliere(this.schiffteile);
     }
     if (this.schiff) this.schiff.gruppe.visible = ort === 'traeger';
     if (ort === 'traummond') this.holeMond();
@@ -267,6 +278,7 @@ export class Welt {
       if (this.turmteile) this.turm.moebliere(this.turmteile);
     }
     if (this.turm) this.turm.gruppe.visible = ort === 'leuchtturm';
+    this.etagen.zeige(ort);
     for (const o of this.dach) o.visible = ort === 'dachgarten';
     this.schattenAlt = true;
   }
@@ -314,8 +326,29 @@ export class Welt {
     void lade?.();
   }
 
+  private schiffLader: (() => Promise<void>) | null = null;
+  holeSchiff(): void {
+    const lade = this.schiffLader;
+    this.schiffLader = null;
+    void lade?.();
+  }
+
+  private async ladeEtagen(lader: GLTFLoader, dreiecke: number): Promise<void> {
+    for (let versuch = 0; versuch < 4; versuch++) {
+      try {
+        const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/etagen.glb`);
+        await machLeichter([{ wurzel: g.scene, fehler: 0.002 }], dreiecke);
+        const teile = new Map<string, BufferGeometry>();
+        g.scene.traverse((o) => { if (o instanceof Mesh) teile.set(o.name, o.geometry as BufferGeometry); });
+        this.etagen.moebliere(teile);
+        this.etagen.zeige(this.ort);
+        return;
+      } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
+    }
+  }
+
   /** Lädt die Modelle einer Arena. Wer schneller ist, kämpft so lange auf einfachen Felsen. */
-  private async ladeArena(lader: GLTFLoader, ort: 'leuchtturm' | 'traummond', dreiecke: number): Promise<void> {
+  private async ladeArena(lader: GLTFLoader, ort: 'leuchtturm' | 'traummond' | 'traeger', dreiecke: number): Promise<void> {
     for (let versuch = 0; versuch < 4; versuch++) {
       try {
         const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/${ort}.glb`);
@@ -323,6 +356,7 @@ export class Welt {
         const teile = new Map<string, BufferGeometry>();
         g.scene.traverse((o) => { if (o instanceof Mesh) teile.set(o.name, o.geometry as BufferGeometry); });
         if (ort === 'leuchtturm') { this.turmteile = teile; this.turm?.moebliere(teile); }
+        else if (ort === 'traeger') { this.schiffteile = teile; this.schiff?.moebliere(teile); }
         else { this.mondteile = teile; this.mond?.moebliere(teile); }
         this.schattenAlt = true;
         if (this.bereitet === ort) this.probiere(ort);
@@ -536,6 +570,7 @@ export class Welt {
     if (this.ort === 'dachgarten') this.arena.schritt(t, this.zeit, neu.windLage, neu.windRichtung);
     druck.schritt(t);
     flaechen.jetzt = stelle(ARENEN[this.ort], neu).plattformen;
+    this.etagen.schritt(t, neu, a, this.ort, this.zeit);
     if (this.ort === 'leuchtturm') {
       this.turm!.schritt(t, neu, a, einstellungen.ruhig, this.kamera);
       n.value = this.turm!.nass;
@@ -636,13 +671,15 @@ export class Welt {
       halbY = Math.max(halbY, (Math.max(y1 - ich.y, ich.y - y0) + hoch) / (1 + zone));
     }
     let abstand = Math.max(halbY, halbX / k.aspect) / tan;
+    // Unten verdecken die Prozentanzeigen ein Stück, oben steht der Name über dem Kopf
+    if (!sieger) abstand = Math.max(abstand, (y1 - y0 + 3.4) / (2 * tan * 0.80));
     const frei = sieger ? null : this.frei;
     if (frei) abstand = Math.max(abstand, (x1 - x0 + 1.5) / (2 * k.aspect * tan * (frei.bis - frei.von)));
     abstand = sieger ? 8.2 : MathUtils.clamp(abstand, 11.6, weiteste);
     const H = abstand * tan, W = H * k.aspect;
     let x = (x0 + x1) / 2, y = (y0 + y1) / 2 + (sieger ? 0.25 : 0.35) - (sieger ? 0 : abstand * 0.022);
     if (sieger) x -= 1.5;     // Platz für die Schrift
-    if (!sieger) { x *= 0.93; y = Math.max(y, 0.9 - abstand * 0.02); }
+    if (!sieger) { x *= 0.93; y = Math.max(y, 0.9 - abstand * 0.02); y = Math.max(Math.min(y, y0 - 1.2 + 0.64 * H), y1 + 2.2 - 0.96 * H); }
     if (frei) {
       // Die Kamera schwenkt so weit, dass möglichst alle neben den Tasten stehen
       x = Math.max(x, x1 + 0.75 - (frei.bis - 0.5) * 2 * W);
@@ -682,7 +719,7 @@ export class Welt {
 
   /** Stelle einer Figur für die Kamera, begrenzt auf die Arena. */
   private imBild(f: FigurBild): { x: number; y: number } {
-    return { x: MathUtils.clamp(f.mitte.x, -15.5, 15.5), y: MathUtils.clamp(f.mitte.y, -7, 11.5) };
+    return { x: MathUtils.clamp(f.mitte.x, -15.5, 15.5), y: MathUtils.clamp(f.mitte.y, -7, 13) };
   }
 
   private fuehreKamera(dt: number, neu: Zustand): void {

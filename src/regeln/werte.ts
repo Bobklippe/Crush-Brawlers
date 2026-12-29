@@ -112,7 +112,7 @@ export const FIGUREN = {
     spezial: ADNAYA_SPEZIAL,
     gewicht: 66,
     eifer: 100,
-    eiferDach: [135, 90, 80],
+    eiferDach: [118, 78, 66],
     eiferTurm: [105, 85, 100],
     eiferMond: [98, 85, 90],
     eiferSchiff: [92, 76, 76],
@@ -218,6 +218,8 @@ export const WIND = {
   boden: 60,
   schild: 24,
   luft: 138,
+  /** Noch Leichtere trägt es nicht weiter als jemanden mit diesem Gewicht. */
+  leichteste: 100,
 } as const;
 
 /** Blitze im Sturm. Die Stelle leuchtet erst auf, dann schlägt es ein. Trifft jeden in der Säule, ein Schild hält ihn ab. */

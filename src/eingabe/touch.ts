@@ -1,3 +1,4 @@
+import { deckt } from './daumen';
 import { beiAenderung, einstellungen } from '../einstellungen';
 import { Taste, type Eingabe } from '../regeln/spiel';
 import { text } from '../texte';
@@ -132,21 +133,11 @@ export class TouchGamepad {
     this.stick.style.transform = `translate(${x}px, ${y}px)`;
   }
 
-  /** Welche Tasten deckt dieser Finger ab? Zwischen Schild und Angriff zählen beide (Griff). */
-  private treffer(x: number, y: number): number {
+  /** Welche Tasten deckt dieser Finger ab? Zwischen zwei Nachbarn zählen beide (siehe `daumen.ts`). */
+  private treffer(e: PointerEvent): number {
+    const x = e.clientX, y = e.clientY;
     if (this.bereit && Math.hypot(x - this.sternX, y - this.sternY) < this.r * 1.1) return Taste.Schild | Taste.Spezial;
-    let bester: Knopf | null = null, weit = this.r * 1.75;
-    for (const k of this.knoepfe) {
-      const d = Math.hypot(x - k.x, y - k.y);
-      if (d < weit) { weit = d; bester = k; }
-    }
-    if (!bester) return 0;
-    let bits = bester.bit;
-    if (bester.name === 'angriff' || bester.name === 'schild') {
-      const andere = this.knoepfe.find((k) => k.name === (bester.name === 'angriff' ? 'schild' : 'angriff'))!;
-      if (Math.hypot(x - andere.x, y - andere.y) - weit < this.r * 0.5) bits |= andere.bit;
-    }
-    return bits;
+    return deckt(x, y, this.knoepfe, this.r, Math.max(e.width, e.height), Taste.Schild | Taste.Spezial);
   }
 
   private start(e: PointerEvent): void {
@@ -162,13 +153,13 @@ export class TouchGamepad {
       this.neige(e.clientX, e.clientY);
     } else {
       this.finger.set(e.pointerId, 0);
-      this.druecke(e.pointerId, this.treffer(e.clientX, e.clientY));
+      this.druecke(e.pointerId, this.treffer(e));
     }
   }
 
   private zieh(e: PointerEvent): void {
     if (this.daumen?.id === e.pointerId) this.neige(e.clientX, e.clientY);
-    else if (this.finger.has(e.pointerId)) this.druecke(e.pointerId, this.treffer(e.clientX, e.clientY));
+    else if (this.finger.has(e.pointerId)) this.druecke(e.pointerId, this.treffer(e));
   }
 
   private ende(e: PointerEvent): void {

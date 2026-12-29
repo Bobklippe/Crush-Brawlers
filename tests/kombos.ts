@@ -1,9 +1,11 @@
 // Spielt Kombos wie ein Mensch nach: erster Schlag, dann dem Gegner folgen und im richtigen Moment nachsetzen.
-import { DACHGARTEN } from '../src/regeln/arena';
+import { DACHGARTEN as DACH } from '../src/regeln/arena';
 import { Schlag } from '../src/regeln/angriffe';
 import { Lage, neuesSpiel, Phase, rechneSchritt, Taste, type Eingabe } from '../src/regeln/spiel';
 import { FIGUREN } from '../src/regeln/werte';
 
+/** Ohne obere Etagen, sonst landet der Hochgeschleuderte zufällig auf einer Gondel. */
+const DACHGARTEN = { ...DACH, flach: true };
 export const STARTER: Record<string, Eingabe[]> = {
   Leicht: [{ x: 0, y: 0, tasten: Taste.Angriff }], Seite: [{ x: 100, y: 0, tasten: Taste.Angriff }],
   Hoch: [{ x: 0, y: 100, tasten: Taste.Angriff }], Tief: [{ x: 0, y: -100, tasten: Taste.Angriff }],

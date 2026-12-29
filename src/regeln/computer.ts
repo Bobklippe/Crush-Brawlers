@@ -165,11 +165,20 @@ function insel(arena: Arena, k: Kaempfer, z: Zustand): number {
   return b;
 }
 
+const festDrunter = (arena: Arena, x: number): boolean => arena.plattformen.some((q) => !q.durchlaessig && x > q.links + 400 && x < q.rechts - 400);
+
 /** Leuchtturm: Weg über die Abgründe und bei Flut rechtzeitig hinauf auf die Scheibe. Ohne Ergebnis kämpft er ganz normal. */
 function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number, flink: boolean, laune: number): Eingabe | null {
   if (k.lage === Lage.Angriff || k.lage === Lage.Hochziehen || k.lage === Lage.LuftAusweichen) return null;
   if (arena.schiff && unterwegs(z)) { const e = deckgefahr(z, wer, arena, k, ziel, frisch, laune, flink); if (e) return e; }
-  const unter = arena.plattformen[k.boden], scheibe = rettung(arena), nach = (x: number) => (Math.abs(x - k.x) < 150 ? 0 : x > k.x ? 100 : -100);
+  // Obere Etage: Ist unten fester Boden, kämpft er dort ganz normal. Sonst erst dorthin, wo welcher ist
+  const auf = arena.plattformen[k.boden];
+  if (auf?.hoch) {
+    if (ziel.boden === k.boden || ziel.y > k.y + 1500 || festDrunter(arena, k.x)) return null;
+    const p = arena.plattformen.filter((q) => !q.durchlaessig).sort((a, b) => Math.abs(a.links + a.rechts - 2 * k.x) - Math.abs(b.links + b.rechts - 2 * k.x))[0]!;
+    return { x: (p.links + p.rechts) / 2 > k.x ? 100 : -100, y: 0, tasten: 0 };
+  }
+  const unter = auf, scheibe = rettung(arena), nach = (x: number) => (Math.abs(x - k.x) < 150 ? 0 : x > k.x ? 100 : -100);
   /** Erst im Doppelsprung hinauf, dann mit dem Spezial nach oben. */
   const steige = (x: number, oben: number): Eingabe => {
     const r = nach(x);
@@ -193,6 +202,16 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
     if (k.x > unter.rechts - (unter.rechts < SCHEIBE.halb ? 900 + Math.abs(unter.ecken?.[1] ?? 0) * 25 : 800)) return { x: -100, y: 0, tasten: 0 };
     if (k.x < unter.links + 700 && unter.rechts > -3500) return { x: 100, y: 0, tasten: 0 };
     return null;
+  }
+  // Mond: Steht der andere oben auf dem Mobile, über den nächsten Bauklotz hinterher
+  const dort = arena.plattformen[ziel.boden];
+  if (arena.mond && dort?.hoch && z.schwebeLage !== 2 && k.boden !== 2 && k.boden !== 3 && Math.abs(k.x) < 6000 && (flink || wurf(laune + (z.schritt >> 9), wer + 320, 100) < 60)) {
+    if (k.lage === Lage.Haengen) return { x: 0, y: 100, tasten: 0 };
+    if (k.lage === Lage.Schild || k.lage === Lage.Senken || k.lage === Lage.Getroffen) return null;
+    const b = arena.plattformen[k.x < 0 ? 4 : 5]!, mitte = (b.links + b.rechts) >> 1, hin = Math.max(dort.links + 300, Math.min(ziel.x, dort.rechts - 300)), nah = Math.abs(hin - k.x) < 2800 && dort.oben - k.y < 4300;
+    if (k.boden >= 4) return nah ? { x: nach(hin), y: 0, tasten: Taste.Springen } : { x: Math.abs((unter!.links + unter!.rechts) / 2 - k.x) > 300 ? nach((unter!.links + unter!.rechts) / 2) : 0, y: 0, tasten: 0 };
+    if (unter) return Math.abs(mitte - k.x) < 700 ? { x: nach(mitte), y: 0, tasten: Taste.Springen } : { x: nach(mitte), y: 0, tasten: 0 };
+    return nah ? steige(hin, dort.oben + 100) : steige(mitte, b.oben + 100);
   }
   // Wie früh er losrennt, hängt von der Stufe und etwas Zufall ab
   const spaet = wurf(laune + (z.schritt >> 9), wer + 260, flink ? 60 : 200);
@@ -500,7 +519,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
 
   if (k.boden >= 0 && dy > 1700 && weit < 3200 && ruhig < 70) tasten = frisch(Taste.Springen) || Taste.Springen;
   else if (k.boden < 0 && dy > 900 && k.vy < 40 && k.doppelsprungFrei > 0) tasten = frisch(Taste.Springen);
-  else if (k.boden > 0 && arena.plattformen[k.boden]?.durchlaessig && (!zerteilt(arena) || (z.flutLage === 0 && Math.abs(k.x) < (arena.schiff ? 3500 : 4300) && (!arena.mond || k.boden !== 6))) && dy < -1200 && k.seitUnten === 0) y = -100;
+  else if (k.boden > 0 && arena.plattformen[k.boden]?.durchlaessig && (!zerteilt(arena) || (arena.plattformen[k.boden]!.hoch ? z.flutLage === 0 && festDrunter(arena, k.x) : false) || (z.flutLage === 0 && Math.abs(k.x) < (arena.schiff ? 3500 : 4300) && !arena.plattformen[k.boden]!.hoch && (!arena.mond || k.boden !== 6))) && dy < -1200 && k.seitUnten === 0) y = -100;
   else if (k.boden >= 0 && weit > 1500 && weit < 3000 && flink < 5) tasten = frisch(Taste.Springen);
   return { x, y, tasten };
 }

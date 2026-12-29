@@ -1,23 +1,33 @@
 /**
- * Beepbops Arena: Flugdeck eines Trägerschiffs im Erdorbit, noch als grobe Fassung aus einfachen Formen.
+ * Beepbobs Arena: Flugdeck eines Trägerschiffs im Erdorbit, Deck, Aufbauten, Aufzüge und Jäger kommen aus `blender/traeger.py`.
+ * Bis sie geladen sind, stehen hier schlichte Klötze.
  * Was begehbar ist und was trifft, sagen allein die Regeln (`src/regeln/traeger.ts`).
- * Hier: Deck, Turm, Hangars, Aufzüge, der Jäger, die wandernden Sonnenstrahlen und Schatten.
+ * Hier bewegt sich alles: Radarschüssel, Scannerringe, Lämpchen, Energieleitungen, Wartungsroboter, Jäger, Verkehr in der Ferne, Sonnenstrahlen und Schatten.
  */
 import {
-  AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector4,
-} from 'three';
+  AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector4, Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { einstellungen, type Stufe } from '../einstellungen';
 import { TRAEGER } from '../regeln/arena';
+import { stelle } from '../regeln/leuchtturm';
 import type { Zustand } from '../regeln/spiel';
-import { ABLAUF, JAEGER, jaeger, LIFT, neigung, parkt, sonnenstand, stelleSchiff, Teil, teilVon } from '../regeln/traeger';
+import { ABLAUF, JAEGER, jaeger, LIFT, neigung, parkt, sonnenstand, Teil, teilVon } from '../regeln/traeger';
 import { Form, type Teilchensystem } from './effekte';
 import { EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
 
 type Ton = readonly [number, number, number];
-const STAHL: Ton = [0.046, 0.054, 0.072], DUNKEL: Ton = [0.017, 0.020, 0.029], HELL: Ton = [0.115, 0.130, 0.160], GELB: Ton = [0.40, 0.225, 0.018], WEISS: Ton = [0.30, 0.31, 0.33], ROT: Ton = [0.34, 0.035, 0.022];
-const TUERKIS: Ton = [0.05, 0.75, 0.80], WARM: Ton = [0.95, 0.62, 0.27], SCHWARZ: Ton = [0.012, 0.013, 0.018];
-const DUESE = new Color(0.5, 2.2, 3.4), QUALM = new Color(0.45, 0.48, 0.55), GLUT = new Color(3.2, 1.3, 0.3);
+const STAHL: Ton = [0.046, 0.054, 0.072], HELL: Ton = [0.115, 0.130, 0.160];
+/** So viele Schattenwerfer kennt das Sonnenlicht: Dächer, Brücke, Aufzüge, obere Etagen und dreimal das geparkte Schiff. */
+const DAECHER = 11;
+/** Mitte des Scanners und Gelenk der Radarschüssel, wie in `blender/traeger.py`. */
+/** Düsen der beiden Schiffe, die landen und starten: Ort und Halbmesser, passend zu `zange` und `faehre` in blender/traeger.py. */
+const ZANGE = [[1.54, 0.8, 0, 0.26], [1.19, 1.2, 0, 0.09], [1.19, 0.42, 0, 0.09]] as const;
+const FAEHRE = [[1.66, 0.8, 0, 0.18], [0.11, 1.42, 0.92, 0.14], [0.11, 1.42, -0.92, 0.14], [1.81, 1.42, 0.92, 0.14], [1.81, 1.42, -0.92, 0.14]] as const;
+/** Schweif der Schiffe in der Ferne, hinter dem Haupttriebwerk. */
+const SCHWEIF = { geleit: [[4.8, 0, 0, 0.6]], dreizack: [[1.0, 0.92, 0, 0.3]], bomber: [[2.35, 1.08, 0, 0.42]], ringschiff: [[1.8, 1.16, 0, 0.3]], zange: [[1.54, 0.8, 0, 0.28]] } as const;
+const SCANNER = [0, 3.6, -11.8] as const, RADAR = [-7.6, 5.3, -11.2] as const;
+const FUNKEN = new Color(3.4, 2.3, 1.2), DAMPF = new Color(0.42, 0.52, 0.62), DUESE = new Color(0.5, 2.2, 3.4), QUALM = new Color(0.45, 0.48, 0.55), GLUT = new Color(3.2, 1.3, 0.3);
 
 /** Sammelt eingefärbte Grundformen zu einem Netz. `uv` heißt hier Verdeckung und Material: 0 matt, 0,5 Metall, 1 leuchtet. */
 class Bau {
@@ -51,112 +61,51 @@ export class TraegerBild {
   /** Wo sie am Himmel steht, von -1 links bis 1 rechts. */
   sonnenort = 0;
   private readonly lifte: Group[] = [];
+  /** Was landet und startet: von der einen Seite kommt der Zangenjäger, von der anderen die Fähre. */
   private readonly jaeger = new Group();
-  private readonly flammen: Mesh[] = [];
+  private readonly landende: { wurzel: Group; gestell: Mesh | null; flammen: Mesh[] }[] = [];
+  private gestell = 0;
+  private schwebt: Mesh | null = null;
   private readonly bahn: Mesh;
   private readonly strahlen;
+  private readonly sonnenlicht: Mesh[];
   private rauch = 0;
 
-  constructor(guete: number, private readonly teilchen: Teilchensystem) {
+  private readonly grob: Mesh;
+  private readonly lampen = { uZeit: gemeinsam.uZeit, uAlarm: { value: 0 }, uRuhig: { value: 0 } };
+  private readonly radar = new Group();
+  private readonly ringe: Mesh[] = [];
+  private readonly roboter = new Group();
+  private readonly ferne: { netz: Group; tempo: number; y: number; z: number; ab: number }[] = [];
+  private kern: Mesh | null = null;
+  private moebliert = false;
+  private dampft = 1;
+  private funkt = 0;
+
+  constructor(private readonly guete: number, private readonly stufe: Stufe, private readonly teilchen: Teilchensystem) {
     const G = this.gruppe, deck = new Bau();
-    // Drei Deckteile mit Rumpf darunter
-    for (const p of TRAEGER.plattformen.slice(0, 3)) {
-      const a = p.links / 1000, b = p.rechts / 1000;
-      deck.kiste(a, b, -0.45, 0, -7.5, 1.9, STAHL).kiste(a, b, -0.75, -0.45, -7.5, 1.7, HELL, 0.5).kiste(a + 0.25, b - 0.25, -4.6, -0.75, -7.5, 1.25, DUNKEL);
-      // Warnkante, Lichtleiste, Bullaugen, Rippen am Rumpf
-      deck.kiste(a, b, -0.02, 0.012, 1.62, 1.86, GELB);
-      deck.kiste(a + 0.3, b - 0.3, -1.05, -0.97, 1.25, 1.29, TUERKIS, 1);
-      for (let x = a + 0.7; x < b - 0.5; x += 0.95) deck.kiste(x, x + 0.16, -4.6, -0.75, 1.2, 1.42, STAHL);
-      for (let x = a + 1; x < b - 0.7; x += 0.95) for (const y of [-1.9, -2.8]) {
-        const an = Math.round(x * 7 + y * 3) % 3 !== 0;
-        deck.kiste(x + 0.12, x + 0.5, y, y + 0.22, 1.25, 1.27, an ? WARM : SCHWARZ, an ? 1 : 0);
-      }
-      // Plattenfugen und Landestreifen
-      for (let x = Math.ceil(a) + 0.5; x < b; x += 1.5) deck.kiste(x, x + 0.025, 0, 0.006, -7.5, 1.6, SCHWARZ);
-      for (const z of [-0.9, -3.4]) deck.kiste(a, b, 0, 0.005, z, z + 0.03, SCHWARZ);
-      for (let x = a + 0.35; x < b - 0.6; x += 1.2) deck.kiste(x, x + 0.65, 0, 0.01, -2.35, -2.2, WEISS);
-      for (const x of [a, b - 0.3]) for (let z = -7; z < 1.4; z += 0.7) deck.kiste(x, x + 0.3, 0, 0.012, z, z + 0.35, GELB);
-    }
-    // Landekreise an beiden Enden, Leuchtfeuer an den Schächten
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 20; i++) {
-        const w = i / 20 * 6.283;
-        deck.form(new BoxGeometry(0.30, 0.02, 0.12).rotateY(-w + Math.PI / 2).translate(s * 9 + Math.cos(w) * 1.5, 0.005, -0.8 + Math.sin(w) * 1.5), GELB);
-      }
-      for (const x of [3.42, 6.38]) deck.kiste(s * x - 0.07, s * x + 0.07, 0, 0.28, -4.6, -4.46, ROT, 1);
-    }
-    G.add(deck.netz(guete, false));
-
-    // Dächer der Hangars und die Brücke: darunter steht man, darauf auch
-    const dach = new Bau();
-    for (const p of TRAEGER.plattformen.slice(3)) {
+    for (const p of TRAEGER.plattformen) {
       const a = p.links / 1000, b = p.rechts / 1000, y = p.oben / 1000;
-      dach.kiste(a, b, y - 0.22, y, -3.4, 0.9, STAHL).kiste(a, b, y - 0.07, y - 0.01, 0.9, 0.94, GELB);
-      dach.kiste(a + 0.1, b - 0.1, y - 0.30, y - 0.22, -3.2, 0.7, HELL, 0.5).kiste(a + 0.2, b - 0.2, y - 0.33, y - 0.30, 0.35, 0.45, TUERKIS, 1);
+      if (p.durchlaessig) deck.kiste(a, b, y - 0.25, y, -3.4, 0.9, STAHL);
+      else deck.kiste(a, b, -0.45, 0, -7.5, 1.9, STAHL).kiste(a + 0.1, b - 0.1, -5, -0.45, -7.5, 1.2, HELL);
     }
-    G.add(dach.netz(guete, false));
-
-    // Hintergrund: Turm in der Mitte, daneben offene und geschlossene Hangars, abgestellte Jäger
-    const h = new Bau();
-    const turm = new Bau();
-    turm.kiste(-1.6, 1.6, 0, 5.2, -7.4, -4.6, STAHL).kiste(-1.9, 1.9, 5.2, 6.7, -7.6, -4.2, HELL, 0.5).kiste(-1.78, 1.78, 5.65, 6.25, -4.2, -4.14, [0.10, 0.75, 0.95], 1).kiste(-1.3, 1.3, 6.7, 7.3, -7, -5, STAHL);
-    for (let x = -1.5; x < 1.6; x += 0.5) turm.kiste(x - 0.03, x + 0.03, 5.6, 6.3, -4.16, -4.08, DUNKEL);
-    turm.kiste(-0.08, 0.08, 7.3, 10.4, -6.1, -5.94, HELL, 0.5).kiste(-0.9, 0.9, 8.6, 8.7, -6.1, -5.9, HELL, 0.5).kiste(-0.5, 0.5, 9.4, 9.48, -6.1, -5.9, HELL, 0.5).kiste(-0.09, 0.09, 10.4, 10.6, -6.1, -5.9, ROT, 1);
-    for (const y of [1.2, 2.4, 3.6]) for (let i = -2; i <= 2; i++) {
-      const aus = (i + y * 5) % 3 < 1;
-      turm.kiste(i * 0.6 - 0.13, i * 0.6 + 0.13, y, y + 0.13, -4.6, -4.57, aus ? SCHWARZ : WARM, aus ? 0 : 1);
-    }
-    // Rippen, Anbauten und Radarschüsseln machen ihn weniger zum Hochhaus
-    for (const s of [-1, 1]) turm.kiste(s * 1.75 - 0.22, s * 1.75 + 0.22, 0, 3.4, -7, -4.9, HELL, 0.5).kiste(s * 2.3 - 0.5, s * 2.3 + 0.5, 0, 1.5, -7, -4.8, STAHL).kiste(s * 1.1 - 0.05, s * 1.1 + 0.05, 0, 5.2, -4.62, -4.5, HELL, 0.5).kiste(s * 1.95 - 0.03, s * 1.95 + 0.03, 6.7, 8.4, -6, -5.94, HELL, 0.5).form(new CylinderGeometry(0.42, 0.08, 0.22, 12).rotateX(1.1).rotateY(s * 0.5).translate(s * 1.1, 7.6, -5), HELL, 0.5);
-    const turmnetz = turm.netz(guete);
-    turmnetz.position.set(0, -0.3, -5.5);
-    G.add(turmnetz);
-    h.kiste(-3.6, 3.6, -4.6, 0, -14, -7.5, DUNKEL).kiste(-3.6, 3.6, -0.2, -0.01, -14, -7.5, STAHL);
-    for (const s of [-1, 1]) for (const [x, offen] of [[7.6, s < 0]] as const) {
-      const a = s * x - 2.35, b = s * x + 2.35;
-      h.kiste(a, b, 2.5, 3.0, -11.5, -7.3, STAHL).kiste(a, a + 0.35, 0, 2.5, -11.5, -7.3, STAHL).kiste(b - 0.35, b, 0, 2.5, -11.5, -7.3, STAHL).kiste(a, b, 2.38, 2.5, -7.3, -7.22, GELB);
-      if (offen) {
-        h.kiste(a, b, 0, 2.5, -11.6, -11.4, DUNKEL);
-        for (let i = 0; i < 4; i++) h.kiste(a + 0.6 + i, a + 1.2 + i, 2.34, 2.4, -10.8, -7.9, WARM, 1);
-        for (let i = 0; i < 3; i++) h.kiste(a + 0.7 + i * 1.25, a + 1.4 + i * 1.25, 0, 0.6 + (i % 2) * 0.5, -10.9, -10.2, i % 2 ? HELL : GELB);
-      } else {
-        for (let i = 0; i < 6; i++) h.kiste(a + 0.35, b - 0.35, i * 0.41, i * 0.41 + 0.37, -7.7 + (i % 2) * 0.05, -7.6 + (i % 2) * 0.05, HELL, 0.5);
-        h.kiste(s * x - 0.5, s * x + 0.5, 1.4, 1.5, -7.6, -7.5, ROT, 1);
-      }
-      h.kiste(s > 0 ? 6.3 : -17, s > 0 ? 17 : -6.3, -4, -0.02, -11.6, -7.4, DUNKEL);
-    }
-    // Der Bug des Schiffes ragt weit hinaus, darauf Lichter und Geschütztürme
-    h.form(new CylinderGeometry(1.6, 4.2, 26, 6).rotateZ(-Math.PI / 2).translate(26, -4.2, -15), DUNKEL).form(new CylinderGeometry(4.4, 3.2, 24, 6).rotateZ(-Math.PI / 2).translate(-25, -4.4, -15), DUNKEL);
-    for (let i = 0; i < 9; i++) h.kiste(14 + i * 2.4, 14.7 + i * 2.4, -2.4 + i * 0.05, -2.2 + i * 0.05, -11.9 - i * 0.24, -11.7 - i * 0.24, WARM, 1).kiste(-16 - i * 2.2, -15.4 - i * 2.2, -2.2, -2, -11.2, -11, WARM, 1);
-    for (const x of [-20, -27, 21]) h.kiste(x - 1.4, x + 1.4, -1.6, 0.8, -17, -13, STAHL).form(new CylinderGeometry(0.16, 0.16, 4, 8).rotateZ(1.2).translate(x + 2, 0.9, -14.4), HELL, 0.5);
-    G.add(h.netz(guete));
-    for (const [x, z] of [[-7.6, -9.2], [12.6, -9.6], [-12.8, -9.8], [15.4, -9.4]] as const) {
-      const j = this.baueJaeger(guete, false);
-      j.position.set(x, 0, z);
-      j.rotation.y = x > 0 ? 0.7 : 2.4;
-      j.scale.setScalar(0.72);
-      G.add(j);
-    }
-
-    // Aufzüge mit Schienen in den Schächten
+    this.grob = deck.netz(guete, false);
+    G.add(this.grob);
     for (const s of [-1, 1]) {
-      const l = new Bau(), b = LIFT.halb / 1000, g = new Group();
-      l.kiste(-b, b, -0.22, 0, -4.4, 1.7, STAHL).kiste(-b, b, -0.2, -0.02, 1.7, 1.76, GELB).kiste(-b + 0.1, b - 0.1, -0.42, -0.22, -4.2, 1.4, HELL, 0.5);
-      for (let i = -2; i < 3; i++) l.kiste(i * 0.5 - 0.1, i * 0.5 + 0.12, 0, 0.012, 1.0, 1.6, GELB);
-      l.kiste(-0.9, 0.9, 0, 0.01, -1.6, -1.5, WEISS).kiste(-0.9, 0.9, 0, 0.01, -0.4, -0.3, WEISS).kiste(-b, b, -0.38, -0.34, 1.4, 1.44, TUERKIS, 1);
-      g.add(l.netz(guete));
+      const b = LIFT.halb / 1000, g = new Group();
+      g.add(new Bau().kiste(-b, b, -0.22, 0, -4.4, 1.7, STAHL).netz(guete));
       g.position.x = s * LIFT.x / 1000;
-      const schiene = new Bau();
-      for (const d of [-1, 1]) schiene.kiste(d * 1.12 - 0.09, d * 1.12 + 0.09, -5, 3.1, -4.75, -4.55, HELL, 0.5);
-      schiene.kiste(-1.3, 1.3, 3.1, 3.3, -4.8, -4.5, STAHL).kiste(-1.3, 1.3, -5, -0.3, -7.4, -7.2, SCHWARZ);
-      for (let i = 0; i < 5; i++) schiene.kiste(-1.2, 1.2, -4.6 + i, -4.54 + i, -7.2, -7.16, ROT, 1);
-      const n = schiene.netz(guete);
-      n.position.x = g.position.x;
-      G.add(g, n);
+      G.add(g);
       this.lifte.push(g);
     }
 
-    this.jaeger.add(this.baueJaeger(guete, true));
+    for (const duesen of [ZANGE, FAEHRE]) {
+      const wurzel = new Group(), flammen = this.feuer(duesen);
+      // Bis die Modelle da sind: Kapsel, Rahmen und Triebwerksblock
+      wurzel.add(new Bau().kiste(-1.7, -0.8, 0.4, 1.2, -0.4, 0.4, HELL).kiste(-0.8, 0.9, 0.7, 0.9, -0.2, 0.2, HELL).kiste(0.9, 1.5, 0.3, 1.4, -0.6, 0.6, HELL).netz(guete), ...flammen);
+      this.landende.push({ wurzel, gestell: null, flammen });
+      this.jaeger.add(wurzel);
+    }
     this.jaeger.scale.setScalar(1.25);
     this.jaeger.visible = false;
     G.add(this.jaeger);
@@ -174,13 +123,13 @@ export class TraegerBild {
     G.add(this.bahn);
 
     // Sonnenlicht in der Kampfebene: Für jeden Punkt wird wie in den Regeln geprüft, ob etwas die Sonne verdeckt
-    this.strahlen = { uZeit: gemeinsam.uZeit, uPinsel: gemeinsam.uPinsel, uStand: { value: 0 }, uAn: { value: 0 }, uDach: { value: Array.from({ length: 8 }, () => new Vector4()) } };
+    this.strahlen = { uZeit: gemeinsam.uZeit, uPinsel: gemeinsam.uPinsel, uStand: { value: 0 }, uAn: { value: 0 }, uDach: { value: Array.from({ length: DAECHER }, () => new Vector4()) } };
     const licht = (flach: boolean) => new ShaderMaterial({
       transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: this.strahlen,
       vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-      fragmentShader: `varying vec3 vW; uniform float uZeit,uStand,uAn; uniform sampler2D uPinsel; uniform vec4 uDach[8];
+      fragmentShader: `varying vec3 vW; uniform float uZeit,uStand,uAn; uniform sampler2D uPinsel; uniform vec4 uDach[${DAECHER}];
         void main(){ float frei=1., kante=0.; vec2 p=vW.xy;
-          for(int i=0;i<8;i++){ vec4 d=uDach[i]; if(d.w<.5||d.z<=p.y+.03) continue; float x=p.x+uStand*(d.z-p.y), innen=min(x-d.x,d.y-x); frei*=smoothstep(.10,-.10,innen); kante=max(kante,smoothstep(.12,.0,abs(innen))); }
+          for(int i=0;i<${DAECHER};i++){ vec4 d=uDach[i]; if(d.w<.5||d.z<=p.y+.03) continue; float x=p.x+uStand*(d.z-p.y), innen=min(x-d.x,d.y-x); frei*=smoothstep(.10,-.10,innen); kante=max(kante,smoothstep(.12,.0,abs(innen))); }
           float s=texture2D(uPinsel,vec2((p.x-uStand*p.y)*.10,uZeit*.012)).r;
           ${flach ? 'vec3 c=vec3(2.3,1.05,.30)*frei*(.38+.30*s)+vec3(.1,1.5,1.7)*kante*.55; float a=1.;'
             : 'vec3 c=vec3(1.0,.48,.14)*frei*(.03+.22*s*s); float a=smoothstep(-.1,.5,p.y)*smoothstep(11.,5.,p.y)*smoothstep(15.,11.,abs(p.x));'}
@@ -193,40 +142,189 @@ export class TraegerBild {
     luft.renderOrder = 73;
     for (const m of [boden, luft]) { m.layers.set(EBENE_WEICH); m.frustumCulled = false; }
     G.add(boden, luft);
+    this.sonnenlicht = [boden, luft];
   }
 
-  /** Raumjäger, Nase nach links. Eigener Entwurf: gedrungener Keil mit Doppelrumpf und nach vorn gezogenen Flügeln. */
-  private baueJaeger(guete: number, mitFeuer: boolean): Group {
-    const b = new Bau(), g = new Group();
-    b.form(new CylinderGeometry(0.16, 0.52, 1.9, 6).rotateZ(Math.PI / 2).scale(1, 0.72, 1).translate(-0.75, 0.72, 0), HELL, 0.5);
-    b.kiste(0.15, 1.45, 0.40, 1.10, -0.55, 0.55, HELL, 0.5).kiste(0.3, 1.3, 1.1, 1.26, -0.35, 0.35, STAHL).kiste(-0.55, 0.25, 0.95, 1.22, -0.26, 0.26, [0.03, 0.30, 0.38], 1);
-    for (const s of [-1, 1]) {
-      b.form(new BoxGeometry(1.0, 0.09, 1.5).rotateY(s * 0.45).translate(0.55, 0.66, s * 1.1), STAHL).form(new BoxGeometry(0.95, 0.10, 0.14).rotateY(s * 0.45).translate(0.40, 0.67, s * 1.45), ROT);
-      b.form(new CylinderGeometry(0.30, 0.24, 1.5, 10).rotateZ(Math.PI / 2).translate(1.0, 0.62, s * 0.78), DUNKEL, 0.5).form(new CylinderGeometry(0.21, 0.21, 0.06, 10).rotateZ(Math.PI / 2).translate(1.77, 0.62, s * 0.78), TUERKIS, 1);
-      b.form(new BoxGeometry(0.7, 0.62, 0.07).rotateZ(-0.35).translate(1.25, 1.36, s * 0.62), ROT);
-      b.kiste(-0.7, 0.3, 0.52, 0.60, s * 1.72 - 0.04, s * 1.72 + 0.04, STAHL, 0.5);
-    }
-    for (const [x, z] of [[-0.8, 0], [0.9, -0.5], [0.9, 0.5]] as const) b.kiste(x - 0.05, x + 0.05, 0, 0.5, z - 0.05, z + 0.05, STAHL).kiste(x - 0.14, x + 0.14, 0, 0.07, z - 0.12, z + 0.12, DUNKEL);
-    g.add(b.netz(guete));
-    if (mitFeuer) for (const s of [-1, 1]) {
+  /** Triebwerksflammen eines Schiffs, das landet und startet. */
+  private feuer(duesen: readonly (readonly [number, number, number, number])[]): Mesh[] {
+    return duesen.map(([x, y, z, r]) => {
       const f = new Mesh(new CylinderGeometry(0, 0.20, 1, 10, 1, true).translate(0, 0.5, 0).rotateZ(-Math.PI / 2), new ShaderMaterial({
         transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uZeit: gemeinsam.uZeit },
         vertexShader: 'varying float vL; void main(){ vL=position.x; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
         fragmentShader: 'varying float vL; uniform float uZeit; void main(){ gl_FragColor=vec4(mix(vec3(1.6,2.6,3.2),vec3(.1,.7,1.6),vL)*(1.-vL)*(.8+.2*sin(uZeit*70.)),1.); }',
       }));
-      f.position.set(1.8, 0.62, s * 0.78);
+      f.position.set(x, y, z);
+      f.userData.dick = r / 0.2;
       f.layers.set(EBENE_WEICH);
       f.renderOrder = 72;
-      g.add(f);
-      this.flammen.push(f);
+      f.visible = false;
+      return f;
+    });
+  }
+
+  /** Stellt die Modelle auf, sobald sie geladen sind. */
+  moebliere(teile: Map<string, BufferGeometry>): void {
+    if (this.moebliert || !teile.has('deck')) return;
+    this.moebliert = true;
+    const G = this.gruppe, stoff = gemaelde('fest', this.guete), karg = this.stufe === 'niedrig';
+    const kopf = 'varying vec3 vF; varying vec3 vP; attribute vec3 color; void main(){ vF=color; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }';
+    const licht = (haupt: string) => new ShaderMaterial({ uniforms: this.lampen, vertexShader: kopf, side: DoubleSide, fragmentShader: `varying vec3 vF; varying vec3 vP; uniform float uZeit,uAlarm,uRuhig;
+      float zufall(vec3 p){ return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55); } void main(){ vec3 c; ${haupt} gl_FragColor=vec4(c,1.); }` });
+    // Jedes Lämpchen blinkt in seinem eigenen Takt, die roten Warnlichter atmen alle gemeinsam
+    const blinkt = licht(`float w=zufall(floor(vP*3.)), an=smoothstep(.35,.65,fract(uZeit*(.25+w*.9)+w*7.)); an=mix(an,.7,uRuhig); float rot=step(.8,vF.r)*step(vF.g,.12);
+      an=mix(an,.25+.75*pow(.5+.5*sin(uZeit*2.6),3.),rot*(1.-uRuhig)); c=vF*(.25+2.3*an); c=mix(c,vec3(3.2,.5,.12)*(.4+.6*an),uAlarm*.55*(1.-rot));`);
+    const fliesst = licht('float s=fract((vP.x*sign(vP.x)+vP.y*.8+vP.z)*.42+uZeit*.7); c=mix(vF,vec3(1.1,.22,.05),uAlarm)*(.55+2.6*smoothstep(.0,.35,s)*smoothstep(.6,.35,s));');
+    const schirm = licht(`float z=vP.y*26.+vP.x*2., t=floor(uZeit*2.); float an=vF.r>.5?.62+.2*zufall(floor(vP*1.7)+floor(uZeit*.2)):step(.35,zufall(vec3(floor(vP.x*16.),floor(vP.z*22.),t*.3)))*.7+.25+.35*smoothstep(.9,1.,fract(vP.z*2.+uZeit*.4));
+      c=mix(vF,vec3(1.3,.3,.08),vF.r>.5?0.:uAlarm)*an*(vF.r>.5?1.25:1.7)*(.9+.1*sin(z*3.));`);
+    const teil = (name: string, wo: Group, x = 0, y = 0, z = 0, m: ShaderMaterial = stoff, weich = true): Mesh => {
+      const n = new Mesh(teile.get(name)!, m);
+      n.position.set(x, y, z);
+      if (weich) n.layers.set(EBENE_WEICH);
+      wo.add(n);
+      return n;
+    };
+    // Was sich nie bewegt, wird je Stoff zu einem einzigen Netz verschmolzen: weniger Zeichenaufrufe
+    const ruhend = new Map<ShaderMaterial, BufferGeometry[]>();
+    const fest = (name: string, x = 0, z = 0, dreh = 0, gross = 1, m: ShaderMaterial = stoff): void => {
+      const n = new Object3D();
+      n.position.set(x, 0, z); n.rotation.y = dreh; n.scale.setScalar(gross); n.updateMatrix();
+      const g = teile.get(name)!.clone().applyMatrix4(n.matrix);
+      ruhend.set(m, [...(ruhend.get(m) ?? []), g]);
+    };
+    G.remove(this.grob);
+    teil('deck', G, 0, 0, 0, stoff, false);
+    fest('hinten');
+    fest('leds', 0, 0, 0, 1, blinkt);
+    fest('strom', 0, 0, 0, 1, fliesst);
+    fest('schirm', 0, 0, 0, 1, schirm);
+    this.lifte.forEach((g) => {
+      g.clear();
+      teil('lift', g);
+      const x = g.position.x;
+      fest('schacht', x);
+      fest('schacht_leds', x, 0, 0, 1, blinkt);
+      fest('schacht_strom', x, 0, 0, 1, fliesst);
+    });
+    this.landende.forEach((l, i) => {
+      l.wurzel.clear();
+      const name = i ? 'faehre' : 'zange';
+      teil(name, l.wurzel);
+      l.gestell = teil(`${name}_kufen`, l.wurzel);
+      l.wurzel.add(...l.flammen);
+    });
+    // Geparkt steht von jeder Bauart etwas herum
+    for (const [name, x, z, dreh, gross] of ([['ringschiff', -7.4, -9.6, 0.12, 0.95], ['bomber', 13.4, -9.3, 0.55, 0.92], ['dreizack', -13.0, -9.0, 2.5, 1.0], ['faehre', 18.2, -9.2, 0.6, 0.95], ['zange', -17.2, -9.2, 2.6, 0.95]] as const).slice(0, karg ? 2 : 5)) {
+      // Das Ringschiff schwebt im offenen Hangar, die anderen stehen auf ihren Magnetklammern
+      if (name === 'ringschiff') {
+        this.schwebt = teil(name, G, x, 0, z);
+        this.schwebt.rotation.y = dreh;
+        this.schwebt.scale.setScalar(gross);
+      } else for (const n of [name, `${name}_kufen`]) fest(n, x, z, dreh, gross);
     }
-    return g;
+    ruhend.forEach((l, m) => { const n = new Mesh(mergeGeometries(l), m); n.layers.set(EBENE_WEICH); n.matrixAutoUpdate = false; G.add(n); });
+
+    teil('schuessel', this.radar);
+    this.radar.position.set(...RADAR);
+    for (let i = 0; i < 3; i++) this.ringe.push(teil(`ring_${i}`, G, ...SCANNER));
+    G.add(this.schein());
+    // Im Herzen des Scanners schwebt ein Abbild der Erde aus Licht
+    this.kern = new Mesh(new SphereGeometry(0.66, 28, 18), new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: this.lampen,
+      vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vB; void main(){ vP=position; vec4 w=modelMatrix*vec4(position,1.); vN=normalize(mat3(modelMatrix)*normal); vB=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }',
+      fragmentShader: `varying vec3 vP; varying vec3 vN; varying vec3 vB; uniform float uZeit,uAlarm; void main(){ vec3 p=normalize(vP); float r=1.-abs(dot(vN,vB)), la=atan(p.x,p.z)*3.8197, br=p.y*6.;
+        float netz=smoothstep(.10,.0,abs(fract(la)-.5))+smoothstep(.10,.0,abs(fract(br)-.5)), lauf=smoothstep(.16,.0,abs(p.y-sin(uZeit*.9)));
+        gl_FragColor=vec4(mix(vec3(.10,.95,1.05),vec3(1.7,.35,.08),uAlarm)*(.10+.9*pow(r,2.)+.34*netz+.8*lauf),1.); }`,
+    }));
+    this.kern.position.set(...SCANNER);
+    this.kern.layers.set(EBENE_WEICH);
+    this.kern.renderOrder = 40;
+    G.add(this.kern);
+    teil('roboter', this.roboter);
+    teil('roboter_leds', this.roboter, 0, 0, 0, blinkt);
+    G.add(this.radar, this.roboter);
+
+    // Verkehr in der Ferne: Begleitschiffe, Staffeln und Bomber, sie ziehen von rechts nach links
+    for (const [name, z, y, tempo, gross, anzahl] of ([['geleit', -62, 17, 0.9, 1.5, 1], ['dreizack', -52, 14, 9, 1.25, karg ? 2 : 3], ['bomber', -74, 25, 2.2, 1.5, 2], ['ringschiff', -58, 21, 5, 1.3, 1], ['zange', -48, 12, 12, 0.9, 2]] as const).slice(0, karg ? 2 : 5)) {
+      const g = new Group();
+      for (let i = 0; i < anzahl; i++) { const n = teil(name, g, i * 4.4 * gross, (i % 2) * 0.9 + i * 0.5, i * -2); n.scale.setScalar(gross); const f = this.feuer(SCHWEIF[name])[0]!; f.visible = true; f.scale.set(name === 'geleit' ? 3 : 2.6, f.userData.dick as number, f.userData.dick as number); n.add(f); }
+      G.add(g);
+      this.ferne.push({ netz: g, tempo, y, z, ab: this.ferne.length * 0.31 + 0.12 });
+    }
+  }
+
+  /** Weicher Lichtschein um Tore, Leuchten und Triebwerke, damit das Licht auch auf die Umgebung fällt. */
+  private schein(): Mesh {
+    const teile: BufferGeometry[] = [], T: Ton = [0.05, 0.42, 0.50], W: Ton = [0.95, 0.47, 0.14], B: Ton = [0.14, 0.38, 0.95];
+    // Mitte, Breite, Höhe, Farbe, liegt flach auf dem Boden, Art: 0 rund, 1 Lichtkegel nach unten
+    const neu = (x: number, y: number, z: number, b: number, h: number, t: Ton, flach = false, art = 0) => {
+      const g = new PlaneGeometry(b, h), n = 4;
+      if (flach) g.rotateX(-Math.PI / 2);
+      g.translate(x, y, z).setAttribute('color', new Float32BufferAttribute(Array.from({ length: n }, () => [...t]).flat(), 3));
+      g.setAttribute('aArt', new Float32BufferAttribute(new Array<number>(n).fill(art), 1));
+      teile.push(g);
+    };
+    neu(-7.7, 1.6, -9.6, 7, 5.4, W); neu(-7.7, 1.5, -12.6, 6, 4.4, W); neu(-7.7, 0.04, -7.0, 7, 5, W, true);
+    neu(7.7, 1.7, -7.25, 7.5, 5, [0.03, 0.22, 0.27]); neu(0, 0.03, -6.2, 8, 5, T, true); neu(0, 3.0, -12.4, 6, 6, T);
+    // Bodenlicht am Standplatz des Bombers, sonst schwebt er im Dunkeln
+    neu(13.4, 0.03, -7.6, 7.5, 5, [0.75, 0.42, 0.15], true);
+    neu(7.7, 5.0, -8.8, 5.5, 1.6, [0.40, 0.20, 0.07]); neu(-7.6, 4.0, -9.8, 5, 2.4, T);
+    for (const [x, y] of [[-2.4, 2.42], [2.4, 2.42], [0, 4.6]] as const) neu(x, y - 1.35, -2.4, 2.1, 2.7, W, false, 1);
+    for (const x of [-2.4, 2.4]) neu(x, 0.03, -1.9, 2.8, 2.6, W, true);
+    for (const p of TRAEGER.plattformen.slice(0, 3)) {
+      const m = (p.links + p.rechts) / 2000, b = (p.rechts - p.links) / 1000;
+      neu(m, -0.5, 1.80, b * 1.1, 0.75, T); neu(m, -2.08, 1.40, b * 1.1, 0.5, T);
+      for (const s of b > 6 ? [-1, 0, 1] : [-0.6, 0.6]) { const x = m + s * b * 0.3; neu(x, -7.0, 0.7, 1.5, 3.6, B, false, 1); neu(x, -6.1, 1.2, 2.4, 1.6, B); }
+    }
+    const n = new Mesh(mergeGeometries(teile), new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: this.lampen,
+      vertexShader: 'attribute vec3 color; attribute float aArt; varying vec3 vF; varying vec3 vU; void main(){ vF=color; vU=vec3(uv,aArt); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `varying vec3 vF; varying vec3 vU; uniform float uZeit,uAlarm; void main(){ vec2 p=vU.xy*2.-1.; float r=max(0.,1.-dot(p,p)); r*=r;
+        float o=1.-vU.y, k=smoothstep(1.,.35,abs(p.x)/(.42+.58*o))*vU.y*vU.y*smoothstep(0.,.05,o); gl_FragColor=vec4(mix(vF,vec3(.62,.16,.04),uAlarm*step(vF.r,.1)*.7)*(vU.z>.5?k*.42:r*.40),1.); }`,
+    }));
+    n.renderOrder = 30;
+    n.frustumCulled = false;
+    n.layers.set(EBENE_WEICH);
+    return n;
+  }
+
+  /** Alles, was für sich lebt. Bei Gefahr dreht der Scanner schneller und alles leuchtet orange. */
+  private belebe(dt: number, t: number): void {
+    if (this.schwebt) this.schwebt.position.y = 0.75 + 0.07 * Math.sin(gemeinsam.uZeit.value * 1.1);
+    const zeit = gemeinsam.uZeit.value as number, ruhig = einstellungen.ruhig, alarm = t === Teil.Anflug || t === Teil.Landet || t === Teil.SonneWarnt || t === Teil.Zuendet || t === Teil.Startet || t === Teil.RollWarnt || t === Teil.Rollt;
+    const l = this.lampen, u = l.uAlarm.value += ((alarm ? 1 : 0) - l.uAlarm.value) * (1 - Math.exp(-dt * 3));
+    l.uRuhig.value = ruhig ? 1 : 0;
+    if (!this.moebliert) return;
+    this.radar.rotation.set(-0.28 + Math.sin(zeit * 0.23) * 0.16, Math.sin(zeit * 0.31) * 1.15, 0, 'YXZ');
+    this.ringe.forEach((r, i) => { const v = dt * (0.35 + i * 0.22 + u * 0.9); r.rotation.x += v * [0.7, -1, 0.5][i]!; r.rotation.y += v * [1, 0.6, -1.2][i]!; });
+    this.kern!.rotation.y = zeit * 0.4;
+    // Der Wartungsroboter pendelt zwischen den Pulten, hält an und schweißt
+    const p = (zeit * 0.055) % 1, weg = p < 0.36 ? p / 0.36 : p < 0.55 ? 1 : p < 0.91 ? 1 - (p - 0.55) / 0.36 : 0, faehrt = p < 0.36 || (p >= 0.55 && p < 0.91), g = this.roboter, zu = p < 0.55 ? 0 : Math.PI;
+    g.position.set(-2.7 + weg * 4.7, faehrt ? Math.abs(Math.sin(zeit * 9)) * 0.012 : 0, -5.5);
+    g.rotation.y += (zu - g.rotation.y) * (1 - Math.exp(-dt * 4));
+    if (!faehrt && (this.funkt -= dt) < 0) {
+      this.funkt = Math.random() < 0.06 ? 0.5 : 0.035;
+      const s = p < 0.55 ? 1 : -1, x = g.position.x + s * 0.88;
+      this.teilchen.neu({ x, y: 0.4, z: -5.5, vx: s * (Math.random() - 0.7) * 3.4, vy: 0.8 + Math.random() * 2.4, vz: Math.random() * 1.4, form: Form.Funke, zug: 1.2, schwer: 8, streck: 4, g0: 0.045, g1: 0.015, dauer: 0.35 + Math.random() * 0.35, glut: 1 }, FUNKEN, 1);
+      if (!ruhig && Math.random() < 0.4) this.teilchen.neu({ x, y: 0.4, z: -5.45, form: Form.Weich, g0: 0.5, g1: 0.3, dauer: 0.07, glut: 1 }, FUNKEN, 0.35);
+    }
+    // Dampf zischt aus den Leitungen
+    if ((this.dampft -= dt) < 0) {
+      const [x, y, z, v] = ([[-3.6, 1.0, -9.8, 0.5], [3.6, 1.2, -9.8, -0.5], [-6.0, -1.0, 1.0, 0.7], [6.0, -1.0, 1.0, -0.7], [1.6, 1.9, -11, 0.2]] as const)[(zeit * 0.45 | 0) % 5]!;
+      this.dampft = zeit * 0.45 % 1 < 0.45 ? 0.05 : 0.3;
+      if (this.dampft < 0.1) this.teilchen.neu({ x, y, z, vx: v * (1 + Math.random()), vy: 1.6 + Math.random(), form: Form.Weich, zug: 1.6, g0: 0.14, g1: 0.75, dauer: 0.9, vd: 0.7 }, DAMPF, 0.20);
+    }
+    for (const f of this.ferne) {
+      const breit = 40 - f.z * 0.9, q = (zeit * f.tempo / (breit * 2) + f.ab) % 1;
+      f.netz.position.set(breit - q * breit * 2, f.y + Math.sin(zeit * 0.2 + f.ab * 9) * 0.6, f.z);
+      f.netz.rotation.z = Math.sin(zeit * 0.3 + f.ab * 20) * 0.04;
+    }
   }
 
   /** `a` ist der Anteil bis zum nächsten Rechenschritt. */
   schritt(dt: number, z: Zustand, a: number): void {
-    const t = teilVon(z), davor = { ...z, ablaufRest: z.ablaufRest + 1 }, p = stelleSchiff(TRAEGER, z).plattformen, warnt = t === Teil.SonneWarnt ? 1 - z.ablaufRest / 200 : 0;
+    const t = teilVon(z), davor = { ...z, ablaufRest: z.ablaufRest + 1 }, p = stelle(TRAEGER, z).plattformen, warnt = t === Teil.SonneWarnt ? 1 - z.ablaufRest / 200 : 0;
     const weich = (von: number, zu: number, k: number) => von + (zu - von) * (1 - Math.exp(-dt * k));
+    this.belebe(dt, t);
     this.schraeg = weich(this.schraeg, neigung(z) / 1000 + (t === Teil.RollWarnt ? z.ablaufRichtung * 0.05 * Math.sin(z.ablaufRest * 0.12) : 0), 5);
     this.lifte.forEach((g, i) => { const q = p[6 + i]!; g.position.y = (q.oben - (q.fahrt?.y ?? 0) * (1 - a)) / 1000; });
 
@@ -240,7 +338,13 @@ export class TraegerBild {
       f.position.set(x, y + (ruht ? 0 : 0.12), -1.55 + 0.55 * vorn);
       f.rotation.set(0, (s > 0 ? 0 : Math.PI) + Math.PI * (1 - um * um * (3 - 2 * um)), t === Teil.Landet ? (y > 0.3 ? 0.16 : -0.10 * vorn) : t === Teil.Startet && j.y > 0 ? -0.32 : 0);
       const schub = t === Teil.Startet ? 3.2 : t === Teil.Zuendet ? 0.35 + 1.1 * (1 - z.ablaufRest / 120) : t === Teil.Landet ? 0.9 : 0;
-      for (const m of this.flammen) { m.visible = schub > 0; m.scale.set(Math.max(0.01, schub * (0.9 + 0.1 * Math.random())), 1, 1); }
+      // Beim Aufsetzen fahren die Magnetklammern aus, vor dem Start wieder ein
+      this.gestell = weich(this.gestell, ruht && t !== Teil.Zuendet ? 1 : 0, 7);
+      this.landende.forEach((l, i) => {
+        l.wurzel.visible = i === (s > 0 ? 0 : 1);
+        if (l.gestell) { l.gestell.visible = this.gestell > 0.03; l.gestell.scale.y = Math.max(0.03, this.gestell); l.gestell.position.y = 0.38 * (1 - this.gestell); }
+        for (const m of l.flammen) { const d = m.userData.dick as number; m.visible = schub > 0; m.scale.set(Math.max(0.01, schub * (0.45 + 0.4 * d) * (0.9 + 0.1 * Math.random())), d, d); }
+      });
       if (schub > 0 && (this.rauch -= dt) < 0) {
         this.rauch = 0.03;
         const h = t === Teil.Landet ? -s : s;
@@ -261,10 +365,13 @@ export class TraegerBild {
     const l = this.strahlen;
     l.uAn.value = stand !== null ? this.sonne : Math.max(0, this.sonne - 0.45);
     l.uStand.value = this.sonnenort * 1.9;
-    p.slice(3, 8).forEach((q, i) => l.uDach.value[i]!.set(q.links / 1000, q.rechts / 1000, q.oben / 1000, q.oben > 100 ? 1 : 0));
+    // Ohne Sonne kostet ihr Licht auch keine Rechenzeit
+    for (const m of this.sonnenlicht) m.visible = l.uAn.value > 0.004;
+    // Der Rücken des Jägers (8) hat unten seine eigene Rechnung, dahinter stehen die oberen Etagen
+    [...p.slice(3, 8), ...p.slice(9, 12)].forEach((q, i) => l.uDach.value[i]!.set(q.links / 1000, q.rechts / 1000, q.oben / 1000, q.oben > 100 && !q.weg ? 1 : 0));
     // Das geparkte Schiff wirft mit Rücken und Bauch Schatten
     const da = parkt(z), m = s * JAEGER.platz / 1000, halb = JAEGER.halb / 1000;
-    [1.85, 1.1, 0.55].forEach((y, i) => l.uDach.value[5 + i]!.set(m - halb, m + halb, y, da ? 1 : 0));
+    [1.85, 1.1, 0.55].forEach((y, i) => l.uDach.value[DAECHER - 3 + i]!.set(m - halb, m + halb, y, da ? 1 : 0));
     z.kaempfer.forEach((k) => {
       if (k.hitze > 12 && Math.random() < dt * k.hitze * 0.6) {
         const brennt = k.hitze > 29;

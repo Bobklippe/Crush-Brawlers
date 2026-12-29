@@ -146,7 +146,7 @@ function geschieht(liste: readonly Ereignis[], z: Zustand): void {
 /** Musik passend zum Ort: ruhig auf dem Titel und beim Üben, treibend im Kampf, Stille für den Siegerruf. */
 function toene(dt: number, steht: boolean): void {
   const kampf = laeuft && modus !== 'ueben';
-  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : arena.dreht ? 'turm' : arena.mond ? 'mond' : 'kampf');
+  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : arena.dreht ? 'turm' : arena.mond ? 'mond' : arena.schiff ? 'traeger' : 'kampf');
   ton.schwebe(kampf && !!arena.mond && jetzt.schwebeLage === 2);
   ton.daempfe(kampf && (steht || zeitlupe > 0));
   if (laeuft && !steht && arena.dreht) geschehen.meer(dt);

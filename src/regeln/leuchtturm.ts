@@ -6,6 +6,7 @@
  * Begehbar ist genau das Stück, das gerade durch die Kampfebene läuft. Es kommt rechts herein und verschwindet links.
  */
 import type { Arena, Plattform } from './arena';
+import { etage } from './etage';
 import type { Zustand } from './spiel';
 import { stelleSchiff } from './traeger';
 import { stelleMond } from './traummond';
@@ -79,8 +80,13 @@ function aufzug(schritt: number, seite: number): Plattform {
 }
 
 const DREI = [0, 1, 2] as const;
-/** Die Arena, wie sie in diesem Schritt steht. Feste Arenen bleiben, wie sie sind. */
+/** Die Arena, wie sie in diesem Schritt steht. Ganz hinten in der Liste stehen immer die oberen Etagen. */
 export function stelle(arena: Arena, z: Zustand): Arena {
+  const a = unten(arena, z);
+  if (arena.flach) return a;
+  return { ...a, plattformen: [...a.plattformen, ...etage(arena.name, z.schritt)] };
+}
+function unten(arena: Arena, z: Zustand): Arena {
   if (arena.mond) return stelleMond(arena, z);
   if (arena.schiff) return stelleSchiff(arena, z);
   if (!arena.dreht) return arena;

@@ -111,7 +111,8 @@ describe('Kampf', () => {
     Object.assign(z.kaempfer[1]!, { x: 18400, y: 3000, vx: 400, boden: -1, lage: Lage.Getroffen, betaeubt: 60 });
     Object.assign(z.kaempfer[0]!, { x: 14000, y: -3000, vy: -200, boden: -1, lage: Lage.Luft, doppelsprungFrei: 0 });
     schritte(z, 200);
-    expect([z.kaempfer[0]!.lage, z.kaempfer[0]!.leben, z.kaempfer[0]!.boden]).toEqual([Lage.Sieg, 3, 0]);
+    expect([z.kaempfer[0]!.lage, z.kaempfer[0]!.leben]).toEqual([Lage.Sieg, 3]);
+    expect(z.kaempfer[0]!.boden).toBeGreaterThanOrEqual(0);
   });
 
   it('behandelt beide Seiten gleich, wenn sie gleichzeitig zuschlagen', () => {

@@ -15,11 +15,13 @@ export interface Plattform {
   ecken?: readonly [number, number];
   /** Hügel und Senken: Stützpunkte als Ort und Höhe über `oben`, dazwischen weich verbunden. An beiden Ecken muss die Höhe 0 sein, sie wird nie negativ. */
   profil?: readonly (readonly [x: number, hoch: number])[];
+  /** Gehört zu den bewegten oberen Etagen, siehe `etage.ts`. */
+  hoch?: boolean;
   /** Teil der Drehscheibe am Leuchtturm. */
   scheibe?: boolean;
 }
 
-/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm, Adnaya den Traummond, Beepbop das Trägerschiff. */
+/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm, Adnaya den Traummond, Beepbob das Trägerschiff. */
 export type ArenaName = 'dachgarten' | 'leuchtturm' | 'traummond' | 'traeger';
 
 export interface Arena {
@@ -30,6 +32,8 @@ export interface Arena {
   mond?: boolean;
   /** Mit Aufzügen, Raumschiffen, Sonnenaufgang und Schräglage statt Sturm, siehe `traeger.ts`. */
   schiff?: boolean;
+  /** Ohne die bewegten oberen Etagen, für Tests. */
+  flach?: boolean;
   /** Höhe, in der man nach einem Rauswurf wieder erscheint. */
   erscheint: number;
   plattformen: readonly Plattform[];
@@ -49,7 +53,7 @@ export const DACHGARTEN: Arena = {
   ],
   start: { x: -1500, y: 0 },
   abstandStart: 3600,
-  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 15500 },
+  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 17000 },
 };
 
 /** Onnos Heimat: drei Klippen im wilden Meer. Aufzüge (3, 4) und die beiden Viertel der Drehscheibe (5, 6) hängt `stelle` in jedem Schritt an. */
@@ -64,7 +68,7 @@ export const LEUCHTTURM: Arena = {
   ],
   start: { x: -1500, y: 0 },
   abstandStart: 3000,
-  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 16500 },
+  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 17500 },
 };
 
 /** Adnayas Heimat: vier Mondflächen, dazwischen drei Krater ohne Boden, einer genau in der Mitte. Die Bauklötze (4, 5, 6) hängt `stelle` in jedem Schritt an. */
@@ -80,7 +84,7 @@ export const TRAUMMOND: Arena = {
   ],
   start: { x: -3400, y: 0 },
   abstandStart: 3400,
-  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 15500 },
+  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 17000 },
 };
 /** Traummond: Hier beginnen und erscheinen mehr als zwei, nie über einem Krater. Die ersten so vielen, von links nach rechts. */
 const MONDPLAETZE = [-4700, -2100, 2100, 4700, -9000, 9000, -11000, 11000] as const;
@@ -88,7 +92,7 @@ export function mondplatz(wer: number, anzahl: number): number {
   return MONDPLAETZE.slice(0, anzahl).sort((a, b) => a - b)[wer] ?? -3400;
 }
 
-/** Beepbops Heimat: Flugdeck eines Trägerschiffs im Erdorbit. Zwischen den drei Deckteilen fahren Aufzüge in offenen Schächten, darüber Hangardächer und die Brücke. */
+/** Beepbobs Heimat: Flugdeck eines Trägerschiffs im Erdorbit. Zwischen den drei Deckteilen fahren Aufzüge in offenen Schächten, darüber Hangardächer und die Brücke. */
 export const TRAEGER: Arena = {
   name: 'traeger',
   schiff: true,
@@ -103,7 +107,7 @@ export const TRAEGER: Arena = {
   ],
   start: { x: -1500, y: 0 },
   abstandStart: 2800,
-  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 15500 },
+  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 17000 },
 };
 
 /** Arenen aus mehreren Flächen mit Abgründen dazwischen. */

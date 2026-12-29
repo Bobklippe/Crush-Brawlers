@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoeheBei, TRAUMMOND } from '../src/regeln/arena';
+import { hoeheBei, TRAUMMOND as MOND } from '../src/regeln/arena';
 import { Schlag } from '../src/regeln/angriffe';
 import { denke } from '../src/regeln/computer';
 import { neuesGedaechtnis } from '../src/regeln/lernen';
@@ -9,6 +9,8 @@ import { neueUebung, uebe } from '../src/regeln/uebung';
 import { FIGUREN } from '../src/regeln/werte';
 
 const W = [FIGUREN.tilda, FIGUREN.onno];
+/** Ohne obere Etagen, sonst fängt zufällig das Mobile jemanden auf. */
+const TRAUMMOND = { ...MOND, flach: true };
 const neu = (start = 5) => { const z = neuesSpiel(TRAUMMOND, start, 2, { wind: true }); while (z.phase !== Phase.Kampf) rechneSchritt(z, [], TRAUMMOND, W); return z; };
 const lauf = (z: Zustand, n: number, e: Eingabe = still, f: Eingabe = still) => { const a: Ereignis[] = []; for (let i = 0; i < n; i++) { if (z.schwebeRest % SCHWEBEN.takt === 1) z.schwebeRest--; a.push(...rechneSchritt(z, [e, f], TRAUMMOND, W)); } return a; };
 /** Mitten in der Schwerelosigkeit, `rest` Schritte vor dem Ende. */

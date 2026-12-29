@@ -45,6 +45,7 @@ export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Geda
     const unter = stelle(arena, z).plattformen[k.boden];
     // Bei Flut rettet sie sich auf die Scheibe und bleibt dort, bis das Wasser weg ist
     if (z.flutLage) {
+      if (unter?.hoch && !unter.weg) return KEINE_EINGABE;
       if (!unter?.scheibe) return denke(z, 1, arena, laune, g, w);
       const m = (unter.links + unter.rechts) / 2;
       if (Math.abs(k.x - m) > 1200) return { x: k.x > m ? -62 : 62, y: 0, tasten: 0 };
