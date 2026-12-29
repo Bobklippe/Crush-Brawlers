@@ -1,5 +1,5 @@
 """Baukasten für Sojina, die Kriegerprinzessin: Skelett, Körper und sieben Entwürfe A bis G für Gesicht, Schmuck, Haare,
-Kleid, Schwert und Stiefel. Jedes Teil passt zu jedem anderen. A folgt der Skizze.
+Oberteil, Unterteil, Schwert und Stiefel. Jedes Teil passt zu jedem anderen. A folgt der Skizze.
 
 Haut und Haare tragen echte Farben. Stoff, Metall, Juwelen und Leder tragen nur die Nummer ihres Farbplatzes (Blau = 0),
 die Farben dafür setzt die Dia-Show ein. Vorn ist -Y, links ist +X.
@@ -122,8 +122,11 @@ def rumpfgewicht(z):
 
 def koerper(F):
     n = 28; W = [2 * math.pi * j / n for j in range(n)]
-    zz = [.88, .95, 1.02, 1.10, 1.17, 1.24, 1.29, 1.33, 1.37, 1.40, 1.425, 1.45, 1.475, 1.495]
+    zz = [1.04, 1.07, 1.10, 1.17, 1.24, 1.29, 1.33, 1.37, 1.40, 1.425, 1.45, 1.475, 1.495]
     F.ringe([[rumpf(z, a, -.004) for a in W] for z in zz], [HAUT] * len(zz), gewichte=[rumpfgewicht(z) for z in zz])
+    # Hose in der Farbe der Strümpfe: reicht bis unters Mieder und ist im Schritt geschlossen, unterm Rock ist nie Haut zu sehen
+    hz = [(.822, .04), (.828, .34), (.846, .66), (.875, .90), (.91, 1.0), (.95, 1.0), (1.00, 1.0), (1.05, 1.0), (1.09, 1.0), (1.125, 1.0), (1.1251, .96)]
+    F.ringe([[Vector((rumpf(z, a, .0015).x * k, rumpf(z, a, .0015).y * k, z)) for a in W] for z, k in hz], [ton(FUTTER, 1.0)] * len(hz), gewichte=[rumpfgewicht(z) for z, _ in hz])
     F.schlauch([(0, .012, 1.455), (0, .010, 1.50), (0, .010, 1.60)], [(.066, .058), (.052, .050), (.050, .050)], misch(HAUT, HAUT2, .22), 16, gewichte=[{"brust": 1}, {"hals": 1}, {"kopf": 1}], quer=(1, 0, 0))
     v0 = len(F.p)
     # Schlüsselbein
@@ -344,11 +347,16 @@ def rockgewicht(p, a, t):
     return aus
 
 
+BUNDWEITE = .335
+
+
 class Rock:
     """Glockiger Rock. `lang(a)` ist die Höhe des Saums beim Winkel a, `saum(a)` hängt Bögen oder Zacken an die Kante."""
     def __init__(self, lang, weite=.35, falten=11, amp=.055, oben=1.115, saum=None, ab=0.0): self.lang, self.weite, self.falten, self.amp, self.oben, self.saum, self.ab = lang if callable(lang) else (lambda a: lang), weite, falten, amp, oben, saum, ab
     def punkt(self, a, t, ab=0.0):
         z = self.oben + (self.lang(a) - self.oben) * t; g = min(1, max(0, (self.oben - z) / .85)); r = .1315 + (self.weite - .1315) * (1 - (1 - g) ** 1.75); f = 1 + self.amp * glatt(.05, .8, t) * (math.sin(self.falten * a) + .35 * math.sin((self.falten * 2 + 1) * a + 1)); r = r * f + self.ab + ab
+        # Am Bund sind alle Röcke gleich geformt, damit jedes Oberteil auf jeden Rock passt
+        b = glatt(.89, .985, z); r += (.1315 + (BUNDWEITE - .1315) * (1 - (1 - g) ** 1.75) + self.ab + ab - r) * b
         if self.saum: z += self.saum(a) * glatt(.90, 1.0, t)
         return Vector((math.sin(a) * r, -math.cos(a) * r * (.80 + .13 * glatt(0, .4, g)) + .004, z))
     def bau(self, F, slot=STOFF, von=-180, bis=180, n=66, stufen=11, dicke=.008, hell=lambda a, t: 1.0, saumslot=None, saumab=.91):
@@ -462,73 +470,94 @@ def guertel(F, p, z, breit, slot, kurve=None, schnalle=True):
 BOGEN = lambda n, h: (lambda a: -h * abs(math.sin(n * a / 2)) ** .55)
 
 
-def kleid(F, b):
-    """A folgt der Skizze, die anderen sind Abwandlungen von höfisch bis kampfbereit."""
+BUND = Rock(.30, BUNDWEITE, 11, 0)
+
+
+def oberteil(F, b):
+    """Mieder, Ausschnitt, Ärmel, Schultern und Gürtel. A folgt der Skizze, die anderen sind Abwandlungen von höfisch bis kampfbereit."""
     rund = lambda a: 1.432 - .072 * math.exp(-(a / .62) ** 2) + .010 * math.exp(-((abs(a) - 1.2) / .4) ** 2)
     v_unten = lambda a: 1.098 - .105 * max(0, 1 - abs(a) / .85) ** 1.25
     halb = lambda q: 1.0 + q
     s = None
     if b == "A":
-        R = Rock(.27, .365, 11, .050); R.bau(F, saumslot=AKZENT, saumab=.885); R.linie(F, .885, .0048, METALL)
-        S = Rock(.285, .366, 11, .050, saum=BOGEN(34, .046), ab=.001); streifen(F, S, .93)
-        p = mieder(F, rund, v_unten, STOFF, rock=R, hell=lambda a, z: 1.0 if abs(a) > .82 else .82); strahlen(F, p, rund, v_unten); kante(F, p, rund, SPITZE, .0075, .006); kante(F, p, v_unten, METALL, .0050, .005, .010); F.juwel(p(0, 1.352, .016), X, Z, .010, .015, .007, {"brust": 1})
+        p = mieder(F, rund, v_unten, STOFF, rock=BUND, hell=lambda a, z: 1.0 if abs(a) > .82 else .82); strahlen(F, p, rund, v_unten); kante(F, p, rund, SPITZE, .0075, .006); kante(F, p, v_unten, METALL, .0050, .005, .010); F.juwel(p(0, 1.352, .016), X, Z, .010, .015, .007, {"brust": 1})
         s = len(F.p); puff(F)
     if b == "B":           # Kriegerin: vorn geschlitzt, Schulterplatten, Gürtel, Armschienen
-        R = Rock(lambda a: .30 + .10 * math.exp(-(a / .5) ** 2), .36, 11, .055)
-        for von, bis in ((24, 336),): R.bau(F, von=von, bis=bis, saumslot=AKZENT, saumab=.90); R.linie(F, .90, .0044, METALL, von, bis)
-        V = Rock(.40, .30, 7, .02, ab=-.004); V.bau(F, STOFF2, -21, 21, 15, saumslot=AKZENT, saumab=.92); V.knoten(F, .84, .016, METALL, -17, 17, 25, 4, .0035); V.linie(F, .92, .004, METALL, -21, 21, 15)
-        p = mieder(F, rund, v_unten, STOFF, rock=R, hell=lambda a, z: .9); strahlen(F, p, rund, v_unten, METALL, (0, 24)); kante(F, p, rund, METALL, .0060, .006); guertel(F, p, 1.105, .021, LEDER)
+        p = mieder(F, rund, v_unten, STOFF, rock=BUND, hell=lambda a, z: .9); strahlen(F, p, rund, v_unten, METALL, (0, 24)); kante(F, p, rund, METALL, .0060, .006); guertel(F, p, 1.105, .021, LEDER)
         s = len(F.p); schulterplatte(F, 3); armschiene(F)
     if b == "C":           # Keltenkönigin: lang, weite Glockenärmel, Knotenborten
-        R = Rock(.12, .395, 10, .055); R.bau(F, saumslot=STOFF2, saumab=.86, stufen=12); R.linie(F, .86, .0045, METALL); R.linie(F, .985, .0055, METALL); R.knoten(F, .923, .024, METALL)
-        p = mieder(F, rund, v_unten, STOFF, rock=R, hell=lambda a, z: 1.0 if abs(a) > .30 else .7); kante(F, p, rund, METALL, .0060, .006); guertel(F, p, 1.085, .016, METALL, lambda a: 1.085 - .055 * max(0, 1 - abs(a) / 1.2))
+        p = mieder(F, rund, v_unten, STOFF, rock=BUND, hell=lambda a, z: 1.0 if abs(a) > .30 else .7); kante(F, p, rund, METALL, .0060, .006); guertel(F, p, 1.085, .016, METALL, lambda a: 1.085 - .055 * max(0, 1 - abs(a) / 1.2))
         for ph in (0, math.pi):
             zz = [1.09 + .0095 * i for i in range(27)]; F.band([p(.12 * math.sin(ph + i * math.pi / 5), z, .011) for i, z in enumerate(zz)], .0036, METALL, [rumpfgewicht(z) for z in zz], .004, quer=(1, 0, 0))
         torc(F); s = len(F.p); glocke(F)
     if b == "D":           # Rüstungskleid: Brustpanzer, Hüftplatten, vorn kürzer
-        R = Rock(lambda a: .50 - .24 * (.5 - .5 * math.cos(a)), .35, 12, .055, saum=BOGEN(30, .030)); R.bau(F, saumslot=AKZENT, saumab=.90); R.linie(F, .90, .0044, METALL)
-        p = mieder(F, rund, v_unten, METALL, .010, rock=R, mat=GLANZ, hell=lambda a, z: 1.0 if abs(a) > .75 else 1.15); strahlen(F, p, rund, v_unten, METALL2, (0, 20, 42)); kante(F, p, rund, METALL2, .0065, .007, .013); kante(F, p, v_unten, METALL2, .0065, .007, .013)
-        F.juwel(p(0, 1.345, .022), X, Z, .014, .021, .010, {"brust": 1}); s_ = len(F.p)
-        for w, l in ((42, .20), (88, .23), (134, .20)): hueftplatte(F, R, w, l)
-        F.spiegle(s_); s = len(F.p); schulterplatte(F, 4, spitz=.016); armschiene(F)
+        p = mieder(F, rund, v_unten, METALL, .010, rock=BUND, mat=GLANZ, hell=lambda a, z: 1.0 if abs(a) > .75 else 1.15); strahlen(F, p, rund, v_unten, METALL2, (0, 20, 42)); kante(F, p, rund, METALL2, .0065, .007, .013); kante(F, p, v_unten, METALL2, .0065, .007, .013)
+        F.juwel(p(0, 1.345, .022), X, Z, .014, .021, .010, {"brust": 1})
+        s = len(F.p); schulterplatte(F, 4, spitz=.016); armschiene(F)
     if b == "E":           # Hochland: knielang, Karotuch über der Schulter, Fellkragen, Lederschienen
-        R = Rock(.47, .32, 14, .075); R.bau(F, saumslot=AKZENT, saumab=.88, hell=lambda a, t: 1.0 if int((a + 7) * 7) % 2 else .86); R.linie(F, .88, .004, METALL); R.linie(F, .80, .0030, AKZENT)
-        U = Rock(.42, .315, 14, .075, saum=BOGEN(30, .020), ab=-.006); streifen(F, U, .90)
-        p = mieder(F, rund, v_unten, STOFF, rock=R, hell=lambda a, z: .92); schnuerung(F, p); kante(F, p, rund, LEDER, .0060, .006); guertel(F, p, 1.100, .024, LEDER); tuch(F, p); fell(F)
+        p = mieder(F, rund, v_unten, STOFF, rock=BUND, hell=lambda a, z: .92); schnuerung(F, p); kante(F, p, rund, LEDER, .0060, .006); guertel(F, p, 1.100, .024, LEDER); tuch(F, p); fell(F)
         s = len(F.p); puff(F, SPITZE, .078, .40, False, bund=LEDER); armschiene(F, LEDER, False)
-    if b in "FH":          # H ist die gewählte Mischung: wie F, aber mit dem Saum von A und den Armschienen von B
-                           # Frost: spitze Blütenblätter in Lagen, schulterfreie Puffärmel, hinten lang
-        for lang, weit, n, slot, h, ph in ((.20, .36, 9, STOFF2, .09, 0), (.40, .335, 8, STOFF, .11, .4), (.66, .285, 7, AKZENT, .12, 0)):
-            if b == "H":
-                if lang > .3: continue      # die oberen Lagen verschwinden bei F ohnehin unter dem Rock
-                U = lambda a: .235 + .10 * math.exp(-(a / .9) ** 2); R2 = Rock(U, .365, 11, .050); R2.bau(F, STOFF, saumslot=AKZENT, saumab=.885); R2.linie(F, .885, .0048, METALL)
-                streifen(F, Rock(lambda a: U(a) + .004, .366, 11, .050, saum=BOGEN(34, .046), ab=.009), .925); continue
-            zack = lambda a, n=n, h=h, ph=ph: -h * (1 - abs(((a + ph) * n / math.pi) % 2 - 1)) ; L = lambda a, lang=lang: lang + .10 * math.exp(-(a / .9) ** 2)
-            R2 = Rock(lambda a, zack=zack, L=L: L(a) + zack(a), weit, n, .045, ab=.0 if lang < .3 else .004); R2.bau(F, slot, n=113, stufen=9); R2.linie(F, .992, .0036, METALL, n=113, hoch=.0055, ab=-.002)
+    if b in "FH":          # F: Herzausschnitt mit schulterfreien Puffärmeln. H: dazu die Armschienen von B
         herz = lambda a: 1.392 - .030 * math.exp(-(a / .16) ** 2) + .010 * math.exp(-((abs(a) - .55) / .3) ** 2)
-        p = mieder(F, herz, v_unten, STOFF, .008, rock=R2, hell=lambda a, z: .85 + .9 * max(0, z - 1.10)); strahlen(F, p, herz, v_unten, METALL, (0, 12, 26, 44)); kante(F, p, herz, METALL, .0050, .006); kante(F, p, v_unten, METALL, .0050, .005, .011)
+        p = mieder(F, herz, v_unten, STOFF, .008, rock=BUND, hell=lambda a, z: .85 + .9 * max(0, z - 1.10)); strahlen(F, p, herz, v_unten, METALL, (0, 12, 26, 44)); kante(F, p, herz, METALL, .0050, .006); kante(F, p, v_unten, METALL, .0050, .005, .011)
         F.juwel(p(0, 1.330, .018), X, Z, .013, .022, .009, {"brust": 1}); halsband(F); s = len(F.p); puff(F, AKZENT, .080, .34, True, .13, METALL)
         if b == "H": armschiene(F)
     if b == "G":           # volle Rüstung mit kurzem Waffenrock
-        R = Rock(.66, .235, 8, .02); V = Rock(.36, .30, 9, .03, ab=.004)
-        for m in (0, 180): V.bau(F, STOFF, m - 27, m + 27, 19, saumslot=AKZENT, saumab=.92); V.linie(F, .92, .004, METALL, m - 27, m + 27, 19); V.knoten(F, .82, .018, METALL, m - 21, m + 21, 31, 4, .0036)
-        halsz = lambda a: 1.462 - .010 * math.cos(a); p = mieder(F, halsz, v_unten, METALL, .013, rock=R, mat=GLANZ, hell=lambda a, z: 1.0 + .12 * math.cos(a)); strahlen(F, p, lambda a: 1.440, v_unten, METALL2, (0, 22, 48)); kante(F, p, halsz, METALL2, .0065, .008, .015); kante(F, p, v_unten, METALL2, .0065, .008, .016)
+        halsz = lambda a: 1.462 - .010 * math.cos(a); p = mieder(F, halsz, v_unten, METALL, .013, rock=BUND, mat=GLANZ, hell=lambda a, z: 1.0 + .12 * math.cos(a)); strahlen(F, p, lambda a: 1.440, v_unten, METALL2, (0, 22, 48)); kante(F, p, halsz, METALL2, .0065, .008, .015); kante(F, p, v_unten, METALL2, .0065, .008, .016)
         F.schlauch([(0, .010, 1.452), (0, .010, 1.478), (0, .012, 1.512), (0, .013, 1.522)], [(.088, .078), (.070, .066), (.066, .064), (.070, .068)], [ton(METALL), ton(METALL, 1.1), ton(METALL), ton(METALL2)], 24, GLANZ, {"brust": .7, "hals": .3}, quer=(1, 0, 0))
         F.juwel(p(0, 1.350, .026), X, Z, .017, .026, .011, {"brust": 1})
         for q in (1, -1): F.ranke(p(q * .32, 1.395, .018), X * q, Z, .017, {"brust": 1}, -q, dick=.003); F.ranke(p(q * .30, 1.245, .018), X * q, -Z, .015, {"brust": 1}, -q, dick=.003)
         guertel(F, p, 1.100, .015, LEDER); s = len(F.p)
-        for w, l in ((46, .22), (86, .25), (126, .22)): hueftplatte(F, R, w, l)
         schulterplatte(F, 4, spitz=.024); armschiene(F); panzerglieder(F)
     if s is not None: F.spiegle(s)
 
 
+def unterteil(F, b):
+    """Rock mit Saum, Hüft- und Beinplatten."""
+    s = None
+    if b == "A":
+        R = Rock(.27, .365, 11, .050); R.bau(F, saumslot=AKZENT, saumab=.885); R.linie(F, .885, .0048, METALL)
+        S = Rock(.285, .366, 11, .050, saum=BOGEN(34, .046), ab=.001); streifen(F, S, .93)
+    if b == "B":           # Kriegerin: vorn geschlitzt, Schulterplatten, Gürtel, Armschienen
+        R = Rock(lambda a: .30 + .10 * math.exp(-(a / .5) ** 2), .36, 11, .055)
+        for von, bis in ((24, 336),): R.bau(F, von=von, bis=bis, saumslot=AKZENT, saumab=.90); R.linie(F, .90, .0044, METALL, von, bis)
+        V = Rock(.40, .30, 7, .02, ab=-.004); V.bau(F, STOFF2, -21, 21, 15, saumslot=AKZENT, saumab=.92); V.knoten(F, .84, .016, METALL, -17, 17, 25, 4, .0035); V.linie(F, .92, .004, METALL, -21, 21, 15)
+    if b == "C":           # Keltenkönigin: lang, weite Glockenärmel, Knotenborten
+        R = Rock(.12, .395, 10, .055); R.bau(F, saumslot=STOFF2, saumab=.86, stufen=12); R.linie(F, .86, .0045, METALL); R.linie(F, .985, .0055, METALL); R.knoten(F, .923, .024, METALL)
+    if b == "D":           # Rüstungskleid: Brustpanzer, Hüftplatten, vorn kürzer
+        R = Rock(lambda a: .50 - .24 * (.5 - .5 * math.cos(a)), .35, 12, .055, saum=BOGEN(30, .030)); R.bau(F, saumslot=AKZENT, saumab=.90); R.linie(F, .90, .0044, METALL)
+        s = len(F.p)
+        for w, l in ((42, .20), (88, .23), (134, .20)): hueftplatte(F, R, w, l)
+    if b == "E":           # Hochland: knielang, Karotuch über der Schulter, Fellkragen, Lederschienen
+        R = Rock(.47, .32, 14, .075); R.bau(F, saumslot=AKZENT, saumab=.88, hell=lambda a, t: 1.0 if int((a + 7) * 7) % 2 else .86); R.linie(F, .88, .004, METALL); R.linie(F, .80, .0030, AKZENT)
+        U = Rock(.42, .315, 14, .075, saum=BOGEN(30, .020), ab=-.006); streifen(F, U, .90)
+    if b in "FH":          # F: spitze Blütenblätter in Lagen. H: derselbe Schnitt mit dem Saum von A
+        for lang, weit, n, slot, h, ph in ((.20, .36, 9, STOFF2, .09, 0),):
+            if b == "H":
+                U = lambda a: .235 + .10 * math.exp(-(a / .9) ** 2); R2 = Rock(U, .365, 11, .050); R2.bau(F, STOFF, saumslot=AKZENT, saumab=.885); R2.linie(F, .885, .0048, METALL)
+                streifen(F, Rock(lambda a: U(a) + .004, .366, 11, .050, saum=BOGEN(34, .046), ab=.009), .925); continue
+            zack = lambda a, n=n, h=h, ph=ph: -h * (1 - abs(((a + ph) * n / math.pi) % 2 - 1)) ; L = lambda a, lang=lang: lang + .10 * math.exp(-(a / .9) ** 2)
+            R2 = Rock(lambda a, zack=zack, L=L: L(a) + zack(a), weit, n, .045, ab=.0 if lang < .3 else .004); R2.bau(F, slot, n=113, stufen=9); R2.linie(F, .992, .0036, METALL, n=113, hoch=.0055, ab=-.002)
+    if b == "G":           # volle Rüstung mit kurzem Waffenrock
+        R = Rock(.66, .235, 8, .02); V = Rock(.36, .30, 9, .03, ab=.004)
+        for m in (0, 180): V.bau(F, STOFF, m - 27, m + 27, 19, saumslot=AKZENT, saumab=.92); V.linie(F, .92, .004, METALL, m - 27, m + 27, 19); V.knoten(F, .82, .018, METALL, m - 21, m + 21, 31, 4, .0036)
+        s = len(F.p)
+        for w, l in ((46, .22), (86, .25), (126, .22)): hueftplatte(F, R, w, l)
+        beinplatten(F)
+    if s is not None: F.spiegle(s)
+
+
 def panzerglieder(F):
-    """Platten für Oberarm, Ellbogen, Handrücken, Oberschenkel und Knie (linke Seite)."""
+    """Platten für Oberarm, Ellbogen und Handrücken (linke Seite)."""
     a, r1, b, r2 = armpunkte(); d = r1.normalized()
     F.schlauch([a + r1 * t for t in (.36, .40, .62, .82, .85)], [.055, .057, .054, .047, .046], ton(METALL, .95), 16, GLANZ, OG); F.schlauch([a + r1 * .81, a + r1 * .86], .0495, ton(METALL2), 16, GLANZ, OG)
     e = {"oberarm.L": .5, "unterarm.L": .5}; F.kugel(b + Vector((.010, .012, 0)), (.044, .046, .044), ton(METALL, 1.05), 14, 8, GLANZ, e); F.juwel(b + Vector((.056, .008, 0)), Y, Z, .010, .015, .007, e)
     c = Vector(GELENKE["hand.L"][0]); H = {"hand.L": 1}
     for i in range(3): F.kugel(c + Vector((.026 - .001 * i, -.004, -.026 - .022 * i)), (.013, .042 - .002 * i, .017), ton(METALL, 1.1 - .08 * i), 12, 6, GLANZ, H)
+
+
+def beinplatten(F):
+    """Platten für Oberschenkel und Knie (linke Seite)."""
     W = [math.radians(-105 + 210 * i / 12) for i in range(13)]; R = []; T_ = [(.80, .087, .096), (.74, .086, .094), (.66, .076, .084), (.60, .069, .077)]
     for z, x, y in T_: R.append([Vector((.097 + math.sin(w) * x, -.002 - math.cos(w) * y, z)) for w in W] + [Vector((.097 + math.sin(w) * (x - .008), -.002 - math.cos(w) * (y - .008), z)) for w in reversed(W)])
     F.ringe(R, [ton(METALL2), ton(METALL), ton(METALL, 1.05), ton(METALL2)], GLANZ, {"oberschenkel.L": 1})
@@ -704,7 +733,7 @@ def stiefel(F, b):
 
 
 BUCHSTABEN = "ABCDEFG"
-TEILE = {"Gesicht": gesicht, "Krone": krone, "Haare": haare, "Kleid": kleid, "Schwert": schwert, "Stiefel": stiefel}
+TEILE = {"Gesicht": gesicht, "Krone": krone, "Haare": haare, "Oberteil": oberteil, "Unterteil": unterteil, "Schwert": schwert, "Stiefel": stiefel}
 
 
 def baue(teil, b=None):

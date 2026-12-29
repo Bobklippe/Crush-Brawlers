@@ -63,6 +63,8 @@ let zeile = '';
 let nah = !ganz, tag = false, dreht = true;
 try {
   const m = JSON.parse(localStorage.getItem(MERK) ?? 'null') as { mix?: Wahl; wunsch?: string; zeile?: string } | null;
+  // Früher gemerkte Mischungen kennen nur „Kleidung“ für beides
+  if (m?.mix?.Kleid) m.mix = { ...m.mix, Oberteil: m.mix.Kleid, Unterteil: m.mix.Kleid };
   if (m?.mix && S.teile.every((t) => m.mix![t.netz]! in t.varianten)) mix = m.mix;
   wunsch.value = m?.wunsch ?? '';
   zeile = m?.zeile ?? '';

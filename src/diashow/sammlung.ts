@@ -123,10 +123,10 @@ export const PAPA_KAI: Sammlung = {
 
 const SOJINAS = (x: string[]): Record<string, string> => Object.fromEntries(x.map((q, i) => ['ABCDEFGH'[i]!, q]));
 export const SOJINA: Sammlung = {
-  figur: 'sojina', name: 'Sojina', beispiel: 'Kleid von B, aber mit Puffärmeln, Krone kleiner', kopf: 0.2, gross: 0.98,
+  figur: 'sojina', name: 'Sojina', beispiel: 'Rock etwas länger, Krone kleiner', kopf: 0.2, gross: 0.98,
   titel: 'Sojina', start: 'H',
-  mischung: { buchstabe: 'H', wahl: { Gesicht: 'G', Krone: 'A', Haare: 'F', Kleid: 'H', Schwert: 'G', Stiefel: 'F', Farbe: 'E' } },
-  gewaehlt: { Gesicht: 'G', Krone: 'A', Haare: 'F', Kleid: 'H', Schwert: 'G', Stiefel: 'F', Farbe: 'E' },
+  mischung: { buchstabe: 'H', wahl: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Farbe: 'E' } },
+  gewaehlt: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Farbe: 'E' },
   frage: 'Welcher Entwurf passt zu Sojina?',
   modell: 'modelle/entwuerfe-sojina.glb',
   figurweise: {
@@ -157,7 +157,8 @@ export const SOJINA: Sammlung = {
     { netz: 'Gesicht', name: 'Gesicht', varianten: SOJINAS(['kühl', 'streng', 'freundlicher', 'markant', 'selbstsicher', 'Eisaugen', 'entschlossen']) },
     { netz: 'Krone', name: 'Schmuck', varianten: SOJINAS(['sieben Karospitzen', 'Kriegerreif', 'Knotenkrone', 'hohe Königskrone', 'Silberzweige', 'Eiskristalle', 'Flügelreif']) },
     { netz: 'Haare', name: 'Haare', varianten: SOJINAS(['wie gezeichnet', 'vorn zurückgenommen', 'Zöpfe am Gesicht', 'Seitenscheitel', 'Flechtkranz', 'extra lang', 'Kriegszöpfe']) },
-    { netz: 'Kleid', name: 'Kleidung', varianten: SOJINAS(['Skizze', 'geschlitzt mit Schulterplatten', 'bodenlang', 'Rüstungskleid', 'knielang mit Tuch', 'Blütenblätter', 'volle Rüstung', 'F mit Saum von A und Armschienen von B']) },
+    { netz: 'Oberteil', name: 'Oberteil', varianten: SOJINAS(['Puffärmel und Strahlenmieder', 'Schulterplatten und Armschienen', 'weite Glockenärmel', 'Brustpanzer', 'Fellkragen und Tuch', 'schulterfrei mit Halsband', 'volle Rüstung', 'schulterfrei mit Armschienen']) },
+    { netz: 'Unterteil', name: 'Unterteil', varianten: SOJINAS(['weit mit Bogensaum', 'vorn geschlitzt', 'bodenlang mit Knotenborte', 'Hüftplatten, vorn kürzer', 'knielang', 'Blütenblätter', 'kurzer Waffenrock mit Beinplatten', 'vorn kürzer mit Bogensaum']) },
     { netz: 'Schwert', name: 'Schwert', varianten: SOJINAS(['Skizze', 'lang und schlank', 'Blattklinge', 'Königsschwert', 'gewellt', 'Kristall', 'Runenschwert']) },
     { netz: 'Stiefel', name: 'Stiefel', varianten: SOJINAS(['Skizze', 'mit Beinplatte', 'Knotenband', 'Metall', 'Fell und Schnürung', 'hoch und schlank', 'Panzerstiefel']) },
     { netz: 'Farbe', name: 'Farbe', varianten: SOJINAS(['Türkis, Silber, Aquamarin', 'Dunkelblau, Smaragd', 'Petrol, Gold, Saphir', 'Blau, Stahl, Amethyst', 'Türkisgrün, Bronze, Bernstein', 'Eisblau, Diamant', 'Petrol, dunkler Stahl']) },
