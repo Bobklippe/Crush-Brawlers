@@ -84,7 +84,7 @@ describe('Gleiche Eingaben, gleiches Ergebnis', () => {
     const z = neuesSpiel(DACHGARTEN, 2026);
     // Alle Schritte zählen: Der Endstand allein ist nach dem letzten verlorenen Leben immer gleich
     const alle = spiele(z, wildeEingaben(2026, 6000)).reduce((h, p) => (Math.imul(h, 31) + p) | 0, 0);
-    expect(alle).toMatchInlineSnapshot(`1720334445`);
+    expect(alle).toMatchInlineSnapshot(`1423773191`);
   });
 });
 

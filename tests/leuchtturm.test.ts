@@ -104,7 +104,7 @@ describe('Leuchtturm', () => {
       const z = neuesSpiel(LEUCHTTURM, 5, 2, { wind: false }), F = [w, w], k = z.kaempfer[0]!;
       while (z.phase !== Phase.Kampf || !(rettung(stelle(LEUCHTTURM, z))?.links! < -1000 && rettung(stelle(LEUCHTTURM, z))?.rechts! > 4000)) rechneSchritt(z, [still, still], LEUCHTTURM, F);
       k.x = 1000;
-      for (let i = 0; i < 90 && k.boden < 5; i++) rechneSchritt(z, [{ x: 0, y: 0, tasten: i < 22 || i > 24 ? Taste.Springen : 0 }, still], LEUCHTTURM, F);
+      for (let i = 0; i < 90 && k.boden < 5; i++) rechneSchritt(z, [{ x: 0, y: 0, tasten: i < 22 || (i > 24 && i < 48) ? Taste.Springen : 0 }, still], LEUCHTTURM, F);   // wer weiterdrückt, bleibt mit Düsen in der Luft
       expect(k.boden, w.gewicht + '').toBeGreaterThan(4);
     }
   });
