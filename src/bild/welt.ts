@@ -1,5 +1,5 @@
 import { EtagenBild } from './etage';
-import { Color, type Group, type Object3D, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, ShaderMaterial, SkinnedMesh, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
+import { Color, type Group, type Object3D, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Raycaster, Scene, ShaderMaterial, SkinnedMesh, Vector2, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -103,6 +103,8 @@ export class Welt {
   private readonly nahOrt = new Vector3();
   /** Am Handy: Bereich, den die Tasten nicht verdecken (Anteile der Breite). */
   frei: { von: number; bis: number; oben: number } | null = null;
+  /** Arena-Editor: Die Kämpfer sind da, aber nicht zu sehen. */
+  ohneFiguren = false;
   /** Für Prüfbilder: feste Kamera. */
   fest: { auge: Vector3; ziel: Vector3 } | null = null;
 
@@ -705,6 +707,7 @@ export class Welt {
     neu.kaempfer.forEach((kn, i) => {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });
+    if (this.ohneFiguren) { for (const f of this.figuren) f.gruppe.visible = false; for (const s of this.spiegel) if (s) s.bild.gruppe.visible = false; }
     this.spezial.schritt(t, this.zeit, neu, a, this.figuren, gestellt);
     // Solange das Dach herunterkommt, wird es düster und die Erde bebt
     if (neu.geschosse.some((g) => g.art === Wurfding.Hagel || g.art === Wurfding.Schornstein)) {
@@ -864,6 +867,22 @@ export class Welt {
     // Das Trägerschiff rollt: Das Deck kippt, und die Erde kippt dahinter noch weiter
     if (this.ort === 'traeger') k.rotateZ(this.schiff!.schraeg * (einstellungen.ruhig ? 0.09 : 0.27));
     k.updateProjectionMatrix();
+  }
+
+  /** Arena-Editor: was an dieser Stelle des Bildes (-1 bis 1) zu sehen ist und wo es im Raum liegt. Himmel, Funken und Nebel zählen nicht. */
+  sucheBei(x: number, y: number): { ort: Vector3; name: string } | null {
+    const strahl = new Raycaster();
+    strahl.setFromCamera(new Vector2(x, y), this.kamera);
+    strahl.layers.set(EBENE_WELT);
+    strahl.layers.enable(EBENE_FIGUR);
+    const sichtbar = (o: Object3D | null): boolean => !o || (o.visible && sichtbar(o.parent));
+    const da: Mesh[] = [];
+    this.szene.traverse((o) => { if (o instanceof Mesh && o !== this.himmel.netz && sichtbar(o)) da.push(o); });
+    const t = strahl.intersectObjects(da, false)[0];
+    if (!t) return null;
+    let o: Object3D | null = t.object;
+    while (o && !o.name) o = o.parent;
+    return { ort: t.point, name: o?.name ?? '' };
   }
 
   /** Nur für Prüfungen: Zeichenaufrufe und Dreiecke des letzten Bildes. */

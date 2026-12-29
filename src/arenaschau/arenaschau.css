@@ -1,0 +1,72 @@
+:root { --gold: #ffc861; --nacht: #1d1233; --flaeche: #2b1c4d; --hell: #43306b; --papier: #fff1da; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--nacht); color: var(--papier); font: 600 17px/1.3 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+#schau { position: fixed; inset: 0; display: grid; grid: auto minmax(0, 1fr) auto / minmax(0, 1fr) 330px; grid-template-areas: 'kopf rand' 'buehne rand' 'zeit rand'; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+button, select { font: inherit; color: var(--papier); background: var(--hell); border: 0; border-radius: 10px; min-height: 42px; padding: 5px 13px; cursor: pointer; }
+button:hover { background: #5a4490; }
+button[aria-pressed=true], button[aria-current=true], .haupt, .haupt:hover { background: var(--gold); color: var(--nacht); }
+button:disabled { opacity: 0.45; cursor: default; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+header { grid-area: kopf; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: max(8px, env(safe-area-inset-top)) 12px 8px max(14px, env(safe-area-inset-left)); }
+h1 { font: 400 22px/1.1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
+.reihe { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.buehne { grid-area: buehne; position: relative; overflow: hidden; }
+#bild, #striche { position: absolute; inset: 0; width: 100%; height: 100%; }
+#bild { touch-action: none; cursor: grab; }
+#striche { pointer-events: none; }
+.kreist #bild { cursor: crosshair; }
+.werkzeug { position: absolute; top: 10px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.werkzeug button { box-shadow: 0 2px 10px rgb(15 8 30 / 0.5); }
+.jetzt { position: absolute; left: 12px; bottom: 10px; padding: 4px 12px; border-radius: 10px; background: rgb(29 18 51 / 0.82); pointer-events: none; }
+.tipp { position: absolute; right: 12px; top: 10px; max-width: 46%; padding: 6px 12px; border-radius: 10px; background: rgb(29 18 51 / 0.82); pointer-events: none; }
+.laden { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; background: var(--nacht); }
+.bereit .laden { display: none; }
+
+.zeit { grid-area: zeit; padding: 8px 14px max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); display: grid; gap: 6px; }
+.zeit .reihe { align-items: center; }
+.balken { position: relative; padding-top: 30px; }
+.streifen { position: absolute; inset: 0 11px auto; height: 28px; }
+.streifen button { position: absolute; top: 0; height: 28px; min-height: 0; min-width: 0; padding: 0 5px; border-radius: 5px; font-size: 14px; text-align: left; white-space: nowrap; overflow: hidden; background: var(--farbe, var(--hell)); box-shadow: inset 0 0 0 1px var(--nacht); }
+.streifen i { position: absolute; bottom: -5px; height: 4px; border-radius: 2px; background: #ff5a41; }
+input[type=range] { display: block; width: 100%; height: 30px; margin: 0; accent-color: var(--gold); cursor: pointer; touch-action: none; }
+.uhr { min-width: 118px; font-variant-numeric: tabular-nums; }
+
+aside { grid-area: rand; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 12px; background: var(--flaeche); overflow: hidden; }
+h2 { font: 400 17px/1.2 'Bowlby One', Impact, sans-serif; color: var(--gold); margin-bottom: 6px; }
+.figuren { display: flex; gap: 6px; flex-wrap: wrap; }
+.figuren button { width: 50px; height: 50px; padding: 0; border-radius: 12px; background-size: cover; background-position: center top; position: relative; }
+.figuren.neu button::after { content: '+'; position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; border-radius: 9px; background: var(--gold); color: var(--nacht); font-size: 17px; line-height: 17px; }
+.figuren.da button::after { content: '×'; position: absolute; right: 2px; top: 2px; width: 18px; height: 18px; border-radius: 9px; background: var(--nacht); font-size: 17px; line-height: 17px; }
+.figuren.da button { box-shadow: 0 0 0 3px var(--farbe); margin: 3px; width: 44px; height: 44px; }
+.leise { color: #d9cdf0; }
+.wuensche { overflow-y: auto; display: grid; align-content: start; gap: 10px; user-select: text; -webkit-user-select: text; }
+.wunsch { padding: 8px; border-radius: 12px; background: var(--nacht); }
+.wunsch.an { box-shadow: inset 0 0 0 2px var(--gold); }
+.wunsch .oben { display: flex; gap: 8px; }
+.wunsch img { width: 104px; height: 66px; object-fit: cover; border-radius: 7px; cursor: pointer; flex: none; }
+.wunsch b { color: var(--gold); font-size: 20px; }
+.wunsch p { font-size: 15px; line-height: 1.2; }
+.wunsch .weg { margin-left: auto; align-self: start; min-height: 32px; width: 32px; padding: 0; flex: none; }
+.wunsch img:not([src^=data]) { display: none; }
+.figuren.da:not(:empty) { margin-top: 6px; }
+select { max-width: 210px; }
+textarea { display: block; width: 100%; margin-top: 6px; padding: 8px; font: inherit; color: var(--papier); background: var(--flaeche); border: 1px solid #7a63a8; border-radius: 8px; resize: vertical; user-select: text; -webkit-user-select: text; }
+textarea::placeholder { color: #b9a9d6; }
+.unten { display: grid; gap: 6px; }
+.zumRand { display: none; }
+
+/* Handy quer: Die Wünsche liegen über dem Bild und lassen sich wegklappen */
+@media (max-width: 1000px), (max-height: 520px) {
+  body { font-size: 15px; }
+  #schau { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'kopf' 'buehne' 'zeit'; }
+  h1, .tipp { display: none; }
+  header { padding-block: 4px; }
+  button, select { min-height: 38px; padding: 4px 10px; }
+  .zumRand { display: block; margin-left: auto; }
+  aside { position: absolute; z-index: 3; top: 0; right: 0; bottom: 0; width: min(330px, 88vw); transform: translateX(100%); visibility: hidden; transition: transform 0.2s, visibility 0.2s; box-shadow: 0 0 30px rgb(15 8 30 / 0.7); }
+  .rand aside { transform: none; visibility: visible; }
+  .zeit { gap: 2px; padding-block: 2px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { aside { transition: none !important; } }

@@ -25,7 +25,7 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const raum = e.notification.data?.raum ?? '';
   e.waitUntil((async () => {
-    const offen = (await self.clients.matchAll({ type: 'window' })).find((c) => !c.url.includes('diashow'));
+    const offen = (await self.clients.matchAll({ type: 'window' })).find((c) => !/diashow|arena\.html/.test(c.url));
     if (offen) { offen.postMessage({ raum }); return offen.focus(); }
     return self.clients.openWindow(raum ? `./?raum=${raum}` : './');
   })());

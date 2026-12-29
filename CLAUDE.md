@@ -13,7 +13,7 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 | `handbuch/figuren.md` | Figur, Angriff, Super, Bewegung, Mienen, Anleitung, Sammlung, Aufnahmen |
 | `handbuch/klang.md` | Musik, Geräusche |
 | `handbuch/online.md` | Server, Lobby, Rangliste, Chat, Netz |
-| `handbuch/werkzeuge.md` | Charaktereditor, Prüf- und Hilfswerkzeuge, Sichern, Wiederherstellen |
+| `handbuch/werkzeuge.md` | Charaktereditor, Arena-Editor, Prüf- und Hilfswerkzeuge, Sichern, Wiederherstellen |
 | `werkzeuge/balance/REGELWERK.md` | vor jedem Balancing |
 | `.werkzeuge/analyse.txt` (nur lokal, Textfassung der großen Spielanalyse, 100 Seiten) | bei jedem neuen Wunsch zu Regeln, Kampf, Figuren oder Modi: nach Stichworten durchsuchen, nie ganz lesen. Nachschlagewerk, keine Vorlage zum Nachbauen |
 

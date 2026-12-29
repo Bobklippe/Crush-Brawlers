@@ -11,6 +11,14 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 - Neuer Teil im Editor: Netze in Blender benennen, Zeile unter `teile` in `sammlung.ts`, alte gespeicherte Mischungen in `main.ts` umrechnen (Beispiel: `Kleid` wurde zu `Oberteil` und `Unterteil`).
 - Eine Auswahl liegt bis zum Abschicken nur im Browser des Geräts. Abgeschickte Post holt `node .werkzeuge/post.mjs warte` ab. Sofort in den Steckbrief der Figur schreiben, nach dem Einbau auch in `gewaehlt`.
 
+## Arena-Editor (`arena.html?arena=dachgarten|leuchtturm|traummond|traeger|burgruine`)
+
+- Zeigt jede Arena in 3D mit Zeitbalken über einen ganzen Zyklus der Gefahren, vor und zurück. Bis zu acht Kämpfer hereinsetzen und kämpfen lassen, jederzeit anhalten. Einkreisen oder antippen ergibt je Stelle ein Textfeld, Abschicken geht wie beim Charaktereditor (Clan HenSoKai).
+- Code: `src/arenaschau/` (`band.ts` Zeitband, Namen der Flächen und Gefahren, `main.ts` Bedienung). Prüfen mit `node werkzeuge/arenaschau.mjs` und `tests/arenaschau.test.ts`.
+- **Post lesen:** Sie kommt über `node .werkzeuge/post.mjs warte` und beginnt mit „Arena-Wunsch“. Die letzte Zeile ab `#{` enthält Arena, Zeitpunkt, Kämpfer, Kampf, Kamera und Kreis. `node werkzeuge/arenawunsch.mjs '<Zeile>'` macht daraus genau dieses Bild und eine Übersicht in `pruefbilder/`. Immer zuerst ansehen, dann ändern. „Erkannt“ ist nur ein Hinweis, maßgeblich ist das Bild.
+- Der Kampf wird aus den Regeln nachgerechnet. Haben sich Regeln oder Werte seit dem Wunsch geändert, verläuft er anders, dann hilft nur der Text. Arena und Gefahren bleiben gleich.
+- **Neue Arena:** `ZYKLUS`, `NAMEN` und `lage` in `band.ts` ergänzen, dazu `ORTSNAMEN` in `main.ts`.
+
 ## Weitere Werkzeuge
 
 | Werkzeug | Zweck |
