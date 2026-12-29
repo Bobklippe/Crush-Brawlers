@@ -144,7 +144,7 @@ export const SOJINA: Sammlung = {
     },
   },
   varianten: [
-    { buchstabe: 'H', name: 'Eure Mischung', text: 'Gesicht G, Schmuck A, Haare F, Schwert G, Stiefel F, Farbe E. Kleid F mit dem Saum von A und den Armschienen von B' },
+    { buchstabe: 'H', name: 'Eure Mischung', text: 'Gesicht G, Schmuck A, Haare F, Schwert G, Stiefel F, Farbe E. Oberteil F mit den Armschienen von B, geschlitzter Rock von B mit dem Bogensaum von A' },
     { buchstabe: 'A', name: 'Deine Skizze', text: 'So nah wie möglich an der Zeichnung: Puffärmel, Strahlenmieder, Bogensaum, sieben Kronenspitzen' },
     { buchstabe: 'B', name: 'Kriegerin', text: 'Geschlitzter Rock, silberne Schultern und Armschienen, langes schlankes Schwert, strenger Blick' },
     { buchstabe: 'C', name: 'Keltenkönigin', text: 'Bodenlang mit Knotenborten, weite Ärmel, gedrehter Halsreif, Blattklinge' },
@@ -158,7 +158,7 @@ export const SOJINA: Sammlung = {
     { netz: 'Krone', name: 'Schmuck', varianten: SOJINAS(['sieben Karospitzen', 'Kriegerreif', 'Knotenkrone', 'hohe Königskrone', 'Silberzweige', 'Eiskristalle', 'Flügelreif']) },
     { netz: 'Haare', name: 'Haare', varianten: SOJINAS(['wie gezeichnet', 'vorn zurückgenommen', 'Zöpfe am Gesicht', 'Seitenscheitel', 'Flechtkranz', 'extra lang', 'Kriegszöpfe']) },
     { netz: 'Oberteil', name: 'Oberteil', varianten: SOJINAS(['Puffärmel und Strahlenmieder', 'Schulterplatten und Armschienen', 'weite Glockenärmel', 'Brustpanzer', 'Fellkragen und Tuch', 'schulterfrei mit Halsband', 'volle Rüstung', 'schulterfrei mit Armschienen']) },
-    { netz: 'Unterteil', name: 'Unterteil', varianten: SOJINAS(['weit mit Bogensaum', 'vorn geschlitzt', 'bodenlang mit Knotenborte', 'Hüftplatten, vorn kürzer', 'knielang', 'Blütenblätter', 'kurzer Waffenrock mit Beinplatten', 'vorn kürzer mit Bogensaum']) },
+    { netz: 'Unterteil', name: 'Unterteil', varianten: SOJINAS(['weit mit Bogensaum', 'vorn geschlitzt', 'bodenlang mit Knotenborte', 'Hüftplatten, vorn kürzer', 'knielang', 'Blütenblätter', 'kurzer Waffenrock mit Beinplatten', 'B mit Saum von A']) },
     { netz: 'Schwert', name: 'Schwert', varianten: SOJINAS(['Skizze', 'lang und schlank', 'Blattklinge', 'Königsschwert', 'gewellt', 'Kristall', 'Runenschwert']) },
     { netz: 'Stiefel', name: 'Stiefel', varianten: SOJINAS(['Skizze', 'mit Beinplatte', 'Knotenband', 'Metall', 'Fell und Schnürung', 'hoch und schlank', 'Panzerstiefel']) },
     { netz: 'Farbe', name: 'Farbe', varianten: SOJINAS(['Türkis, Silber, Aquamarin', 'Dunkelblau, Smaragd', 'Petrol, Gold, Saphir', 'Blau, Stahl, Amethyst', 'Türkisgrün, Bronze, Bernstein', 'Eisblau, Diamant', 'Petrol, dunkler Stahl']) },

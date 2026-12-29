@@ -518,10 +518,13 @@ def unterteil(F, b):
     if b == "A":
         R = Rock(.27, .365, 11, .050); R.bau(F, saumslot=AKZENT, saumab=.885); R.linie(F, .885, .0048, METALL)
         S = Rock(.285, .366, 11, .050, saum=BOGEN(34, .046), ab=.001); streifen(F, S, .93)
-    if b == "B":           # Kriegerin: vorn geschlitzt, Schulterplatten, Gürtel, Armschienen
+    if b in "BH":           # Kriegerin: vorn geschlitzt, Schulterplatten, Gürtel, Armschienen
         R = Rock(lambda a: .30 + .10 * math.exp(-(a / .5) ** 2), .36, 11, .055)
         for von, bis in ((24, 336),): R.bau(F, von=von, bis=bis, saumslot=AKZENT, saumab=.90); R.linie(F, .90, .0044, METALL, von, bis)
         V = Rock(.40, .30, 7, .02, ab=-.004); V.bau(F, STOFF2, -21, 21, 15, saumslot=AKZENT, saumab=.92); V.knoten(F, .84, .016, METALL, -17, 17, 25, 4, .0035); V.linie(F, .92, .004, METALL, -21, 21, 15)
+        if b == "H":           # Die gewählte Mischung: Rock von B mit der Bogenspitze von A, auch am Einsatz vorn
+            streifen(F, Rock(lambda a: R.lang(a) + .004, .361, 11, .055, saum=BOGEN(34, .046), ab=.009), .925, 24, 336, 181)
+            streifen(F, Rock(.404, .301, 7, .02, saum=BOGEN(34, .040), ab=.003), .935, -21, 21, 33)
     if b == "C":           # Keltenkönigin: lang, weite Glockenärmel, Knotenborten
         R = Rock(.12, .395, 10, .055); R.bau(F, saumslot=STOFF2, saumab=.86, stufen=12); R.linie(F, .86, .0045, METALL); R.linie(F, .985, .0055, METALL); R.knoten(F, .923, .024, METALL)
     if b == "D":           # Rüstungskleid: Brustpanzer, Hüftplatten, vorn kürzer
@@ -531,13 +534,9 @@ def unterteil(F, b):
     if b == "E":           # Hochland: knielang, Karotuch über der Schulter, Fellkragen, Lederschienen
         R = Rock(.47, .32, 14, .075); R.bau(F, saumslot=AKZENT, saumab=.88, hell=lambda a, t: 1.0 if int((a + 7) * 7) % 2 else .86); R.linie(F, .88, .004, METALL); R.linie(F, .80, .0030, AKZENT)
         U = Rock(.42, .315, 14, .075, saum=BOGEN(30, .020), ab=-.006); streifen(F, U, .90)
-    if b in "FH":          # F: spitze Blütenblätter in Lagen. H: derselbe Schnitt mit dem Saum von A
-        for lang, weit, n, slot, h, ph in ((.20, .36, 9, STOFF2, .09, 0),):
-            if b == "H":
-                U = lambda a: .235 + .10 * math.exp(-(a / .9) ** 2); R2 = Rock(U, .365, 11, .050); R2.bau(F, STOFF, saumslot=AKZENT, saumab=.885); R2.linie(F, .885, .0048, METALL)
-                streifen(F, Rock(lambda a: U(a) + .004, .366, 11, .050, saum=BOGEN(34, .046), ab=.009), .925); continue
-            zack = lambda a, n=n, h=h, ph=ph: -h * (1 - abs(((a + ph) * n / math.pi) % 2 - 1)) ; L = lambda a, lang=lang: lang + .10 * math.exp(-(a / .9) ** 2)
-            R2 = Rock(lambda a, zack=zack, L=L: L(a) + zack(a), weit, n, .045, ab=.0 if lang < .3 else .004); R2.bau(F, slot, n=113, stufen=9); R2.linie(F, .992, .0036, METALL, n=113, hoch=.0055, ab=-.002)
+    if b == "F":           # Spitze Blütenblätter
+        n, h = 9, .09; zack = lambda a: -h * (1 - abs((a * n / math.pi) % 2 - 1)); L = lambda a: .20 + .10 * math.exp(-(a / .9) ** 2)
+        R = Rock(lambda a: L(a) + zack(a), .36, n, .045); R.bau(F, STOFF2, n=113, stufen=9); R.linie(F, .992, .0036, METALL, n=113, hoch=.0055, ab=-.002)
     if b == "G":           # volle Rüstung mit kurzem Waffenrock
         R = Rock(.66, .235, 8, .02); V = Rock(.36, .30, 9, .03, ab=.004)
         for m in (0, 180): V.bau(F, STOFF, m - 27, m + 27, 19, saumslot=AKZENT, saumab=.92); V.linie(F, .92, .004, METALL, m - 27, m + 27, 19); V.knoten(F, .82, .018, METALL, m - 21, m + 21, 31, 4, .0036)
@@ -564,9 +563,9 @@ def beinplatten(F):
     k = {"oberschenkel.L": .5, "unterschenkel.L": .5}; F.kugel((.101, -.050, .535), (.050, .034, .050), ton(METALL, 1.1), 14, 8, GLANZ, k); F.juwel((.101, -.086, .535), X, Z, .012, .017, .007, k)
 
 
-def streifen(F, S, ab):
+def streifen(F, S, ab, von=-180, bis=180, n=205):
     """Nur die Bogenspitze am Saum."""
-    n = 205; W = [math.radians(-180 + 360 * i / (n - 1)) for i in range(n)]; R, C, G = [], [], []
+    W = [math.radians(von + (bis - von) * i / (n - 1)) for i in range(n)]; R, C, G = [], [], []
     for t in (ab, .97, 1.0): aus, inn = [S.punkt(a, t, .001) for a in W], [S.punkt(a, t, -.003) for a in W]; R.append(aus + inn[::-1]); w = [rockgewicht(q, a, t) for q, a in zip(aus, W)]; G += w + w[::-1]; C += [ton(SPITZE, .80 + .28 * abs(math.sin(17 * a)))for a in W] + [ton(SPITZE, .7)] * n
     F.ringe(R, C, MATT, G)
 
