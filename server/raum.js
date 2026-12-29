@@ -1,4 +1,4 @@
-// Vermittlung für das Online-Spiel, läuft als Cloudflare Worker. Bis zu acht Spieler mit demselben Link landen in derselben
+// Vermittlung für das Online-Spiel, läuft als Cloudflare Worker. Bis zu sechs Spieler mit demselben Link landen in derselben
 // Lobby. Der Raum führt nur die Lobby, das Spiel rechnen die Geräte. Zählt ein Kampf, meldet er das Ergebnis an `liste.js`.
 import { pruefeText } from './filter.js';
 import { DurableObject } from 'cloudflare:workers';
@@ -6,7 +6,7 @@ export { Liste } from './liste.js';
 
 const HERKUNFT = [/^https:\/\/bobklippe\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const GROESSTE = 16_384;
-const PLAETZE = 8;
+const PLAETZE = 6;
 /** So lange darf jemandem die Leitung fehlen, bevor er draußen ist. Mitten im Kampf hat er dann verloren. */
 const FRIST = 15_000;
 const FIGUREN = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'];
@@ -148,8 +148,9 @@ export class Raum extends DurableObject {
       const sitz = Array.from({ length: PLAETZE }, (_, i) => i).filter((i) => !this.mitglied(i)).sort((x, y) => Number(!!l.kampf?.sitze.includes(x)) - Number(!!l.kampf?.sitze.includes(y)))[0];
       if (sitz === undefined) return w.close(4000, 'voll');
       if (!l.leute.length) { Object.assign(l, leer(), { nr: l.nr, runde: l.runde, geladen: l.geladen }); if (n.schnell) l.schritt = 'kampf'; }
-      const eins = l.leute.filter((x) => x.team === 0).length;
-      m = { sitz, nr: ++l.nr, ich: a.ich, bereit: false, kaempft: false, team: eins * 2 > l.leute.length ? 1 : 0, figur: 'tilda' };
+      // Ins kleinste Team. Das dritte zählt nur mit, wenn schon jemand darin ist
+      const wie = (t) => l.leute.filter((x) => x.team === t).length, team = [0, 1, 2].filter((t) => t < 2 || wie(t)).sort((x, y) => wie(x) - wie(y))[0];
+      m = { sitz, nr: ++l.nr, ich: a.ich, bereit: false, kaempft: false, team, figur: 'tilda' };
       l.leute.push(m);
       if (l.chef < 0) l.chef = sitz;
     }
@@ -175,7 +176,7 @@ export class Raum extends DurableObject {
   async setze(m, n) {
     if (FIGUREN.includes(n.figur)) m.figur = n.figur;
     if (Number.isInteger(n.kleid) && n.kleid >= 0 && n.kleid < 8) m.kleid = n.kleid;
-    if (n.team === 0 || n.team === 1) m.team = n.team;
+    if ([0, 1, 2].includes(n.team)) m.team = n.team;
     if (typeof n.bereit === 'boolean') m.bereit = n.bereit;
     await this.neuerStand();
   }
@@ -192,7 +193,7 @@ export class Raum extends DurableObject {
     if (['lobby', 'kampf'].includes(n.schritt)) l.schritt = n.schritt;
     if (['alle', 'teams'].includes(n.modus)) l.modus = n.modus;
     if (Number.isInteger(n.leben) && n.leben >= 1 && n.leben <= 5) l.leben = n.leben;
-    if (['dachgarten', 'leuchtturm', 'traummond', 'traeger'].includes(n.karte)) l.karte = n.karte;
+    if (['dachgarten', 'leuchtturm', 'traummond', 'traeger', 'burgruine'].includes(n.karte)) l.karte = n.karte;
     if (n.wind === 0 || n.wind === 1) l.wind = n.wind;
     await this.neuerStand();
   }

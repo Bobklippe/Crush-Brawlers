@@ -17,12 +17,14 @@ export interface Plattform {
   profil?: readonly (readonly [x: number, hoch: number])[];
   /** Gehört zu den bewegten oberen Etagen, siehe `etage.ts`. */
   hoch?: boolean;
+  /** Burgruine: Geistermauer, nur nachts da. */
+  geist?: boolean;
   /** Teil der Drehscheibe am Leuchtturm. */
   scheibe?: boolean;
 }
 
-/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm, Adnaya den Traummond, Beepbob das Trägerschiff. */
-export type ArenaName = 'dachgarten' | 'leuchtturm' | 'traummond' | 'traeger';
+/** Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno den Leuchtturm, Adnaya den Traummond, Beepbob das Trägerschiff, Sojina die Burgruine. */
+export type ArenaName = 'dachgarten' | 'leuchtturm' | 'traummond' | 'traeger' | 'burgruine';
 
 export interface Arena {
   name: ArenaName;
@@ -32,6 +34,8 @@ export interface Arena {
   mond?: boolean;
   /** Mit Aufzügen, Raumschiffen, Sonnenaufgang und Schräglage statt Sturm, siehe `traeger.ts`. */
   schiff?: boolean;
+  /** Mit Tag und Nacht, Geistermauern und Spuk statt Sturm, siehe `burg.ts`. */
+  burg?: boolean;
   /** Ohne die bewegten oberen Etagen, für Tests. */
   flach?: boolean;
   /** Höhe, in der man nach einem Rauswurf wieder erscheint. */
@@ -110,10 +114,32 @@ export const TRAEGER: Arena = {
   grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 17000 },
 };
 
-/** Arenen aus mehreren Flächen mit Abgründen dazwischen. */
-export const zerteilt = (a: Arena): boolean => !!(a.dreht || a.mond || a.schiff);
+/** Sojinas Heimat: zwei Hälften eines Burghofs, dazwischen die große Schlucht. Rechts unten der Rosengarten, darüber Turmrest und Torbogen. Die Geistermauern der Nacht hängt `stelleBurg` an. */
+export const BURGRUINE: Arena = {
+  name: 'burgruine',
+  burg: true,
+  erscheint: 7400,
+  plattformen: [
+    { links: -7600, rechts: -1700, oben: 0, durchlaessig: false },
+    { links: 1700, rechts: 7600, oben: 0, durchlaessig: false },
+    { links: 8500, rechts: 11700, oben: -1300, durchlaessig: true },
+    { links: -7000, rechts: -4300, oben: 2900, durchlaessig: true },
+    { links: 4300, rechts: 7000, oben: 2900, durchlaessig: true },
+  ],
+  start: { x: -3600, y: 0 },
+  abstandStart: 3600,
+  grenze: { links: -18500, rechts: 18500, unten: -9500, oben: 17000 },
+};
+/** Burgruine: Hier beginnen und erscheinen mehr als zwei, nie über der Schlucht. */
+const HOFPLAETZE = [-4900, 4900, -2600, 2600, -6800, 6800, -3700, 3700] as const;
+export function hofplatz(wer: number, anzahl: number): number {
+  return HOFPLAETZE.slice(0, anzahl).sort((a, b) => a - b)[wer] ?? -3600;
+}
 
-export const ARENEN: Record<ArenaName, Arena> = { dachgarten: DACHGARTEN, leuchtturm: LEUCHTTURM, traummond: TRAUMMOND, traeger: TRAEGER };
+/** Arenen aus mehreren Flächen mit Abgründen dazwischen. */
+export const zerteilt = (a: Arena): boolean => !!(a.dreht || a.mond || a.schiff || a.burg);
+
+export const ARENEN: Record<ArenaName, Arena> = { dachgarten: DACHGARTEN, leuchtturm: LEUCHTTURM, traummond: TRAUMMOND, traeger: TRAEGER, burgruine: BURGRUINE };
 export const ARENA_WAHL = Object.keys(ARENEN) as ArenaName[];
 
 /** Höhe der Fläche an dieser Stelle. */

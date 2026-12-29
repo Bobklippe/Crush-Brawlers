@@ -16,7 +16,7 @@ import { beschrifte, text, type TextSchluessel } from './texte';
 import { bildnis, kopfbild } from './bildnisse';
 
 const KRONE = '<svg viewBox="0 0 24 24"><path d="M3 18h18l1.5-11-5.5 4L12 4l-5 7-5.5-4z"/></svg>';
-const PLAETZE = 8;
+const PLAETZE = 6;
 
 function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', s?: TextSchluessel): HTMLElementTagNameMap[K] {
   const e = document.createElement(art);
@@ -39,7 +39,7 @@ function knopf(klasse: string, s: TextSchluessel, merk: string, tu: () => void):
 }
 export const nameVon = (name: string | null, sitz: number): string => name ?? `${text('gast')} ${sitz + 1}`;
 
-export const ARENATEXT: Record<ArenaName, TextSchluessel> = { dachgarten: 'karteDachgarten', leuchtturm: 'karteLeuchtturm', traummond: 'karteTraummond', traeger: 'karteTraeger' };
+export const ARENATEXT: Record<ArenaName, TextSchluessel> = { dachgarten: 'karteDachgarten', leuchtturm: 'karteLeuchtturm', traummond: 'karteTraummond', traeger: 'karteTraeger', burgruine: 'karteBurgruine' };
 
 /** Lobby mit zwei Seiten: „Leute“ zum Einladen und „Kampf“ für Regeln, Figuren und Start. */
 export class Lobby {
@@ -284,7 +284,7 @@ export class Lobby {
     gruppe('regelModus', ...(['alle', 'teams'] as const).map((m) => wahl(knopf('', m === 'alle' ? 'modusAlle' : 'modusTeams', `modus ${m}`, () => r.sage({ art: '#regeln', modus: m })), s.modus === m)));
     gruppe('regelLeben', ...[1, 2, 3, 4, 5].map((n) => { const k = wort('button', '', String(n)); k.type = 'button'; k.dataset.merk = `leben ${n}`; k.addEventListener('click', () => r.sage({ art: '#regeln', leben: n })); return wahl(k, s.leben === n); }));
     gruppe('regelKarte', ...ARENA_WAHL.map((a) => wahl(knopf('', ARENATEXT[a], `karte ${a}`, () => r.sage({ art: '#regeln', karte: a })), s.karte === a)));
-    gruppe('windKurz', ...[1, 0].map((n) => wahl(knopf('', s.karte === 'traummond' ? (n ? 'mitSchwebe' : 'ohneSchwebe') : s.karte === 'traeger' ? (n ? 'mitGefahr' : 'ohneGefahr') : s.karte === 'leuchtturm' ? (n ? 'mitFlut' : 'ohneFlut') : n ? 'mitWind' : 'ohneWind', `wind ${n}`, () => r.sage({ art: '#regeln', wind: n })), s.wind === n)));
+    gruppe('windKurz', ...[1, 0].map((n) => wahl(knopf('', s.karte === 'traummond' ? (n ? 'mitSchwebe' : 'ohneSchwebe') : s.karte === 'traeger' || s.karte === 'burgruine' ? (n ? 'mitGefahr' : 'ohneGefahr') : s.karte === 'leuchtturm' ? (n ? 'mitFlut' : 'ohneFlut') : n ? 'mitWind' : 'ohneWind', `wind ${n}`, () => r.sage({ art: '#regeln', wind: n })), s.wind === n)));
 
     const meine = el('div', 'meine');
     for (const f of WAHL) {
@@ -310,8 +310,8 @@ export class Lobby {
     meine.append(design);
     if (s.modus === 'teams') {
       const t = el('div', 'teamwahl');
-      for (const n of [0, 1] as const) {
-        const k = knopf(`team${n}`, n ? 'teamBlau' : 'teamRot', `team ${n}`, () => r.sage({ art: '#setze', team: n, bereit: false }));
+      for (const n of [0, 1, 2] as const) {
+        const k = knopf(`team${n}`, (['teamRot', 'teamBlau', 'teamGelb'] as const)[n], `team ${n}`, () => r.sage({ art: '#setze', team: n, bereit: false }));
         k.setAttribute('aria-pressed', String(ich.team === n));
         t.append(k);
       }

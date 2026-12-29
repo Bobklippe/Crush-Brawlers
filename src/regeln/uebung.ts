@@ -30,8 +30,8 @@ export function neueUebung(alt?: Uebung): Uebung {
 
 /** Was die Übungsfigur in diesem Schritt drückt. */
 export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Gedaechtnis, w?: FigurWerte): Eingabe {
-  // Auf dem Mond ist die rechte innere Fläche ihr Zuhause, denn in der Mitte klafft ein Krater
-  const k = z.kaempfer[1], du = z.kaempfer[0], heim = arena.mond ? 1 : 0, haupt = arena.plattformen[heim];
+  // Auf dem Mond ist die rechte innere Fläche ihr Zuhause, denn in der Mitte klafft ein Krater, in der Burgruine der rechte Hof
+  const k = z.kaempfer[1], du = z.kaempfer[0], heim = arena.mond || arena.burg ? 1 : 0, haupt = arena.plattformen[heim];
   if (!k || !du || !haupt) return KEINE_EINGABE;
   const mitte = (haupt.links + haupt.rechts) / 2, zurMitte = (x: number) => (x > mitte ? -1 : 1);
   if (u.verhalten === 'kaempft') return denke(z, 1, arena, laune, g, w);
@@ -49,7 +49,7 @@ export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Geda
       if (!unter?.scheibe) return denke(z, 1, arena, laune, g, w);
       const m = (unter.links + unter.rechts) / 2;
       if (Math.abs(k.x - m) > 1200) return { x: k.x > m ? -62 : 62, y: 0, tasten: 0 };
-    } else if (unter && k.boden !== heim && u.ruhe > 60 && !(unter.durchlaessig && (arena.mond ? k.boden === 5 : Math.abs(k.x) < 4300))) {
+    } else if (unter && k.boden !== heim && u.ruhe > 60 && !(unter.durchlaessig && (arena.mond ? k.boden === 5 : arena.burg ? k.boden !== 2 && Math.abs(k.x) > 1900 && Math.abs(k.x) < 7400 : Math.abs(k.x) < 4300))) {
       // Vom Aufzug oder der Nachbarklippe hinüber zur Mitte, von der Scheibe erst hinunter, wenn Fels darunter ist
       return { x: zurMitte(k.x) * 100, y: 0, tasten: !unter.scheibe && (k.x > mitte ? k.x < unter.links + 500 : k.x > unter.rechts - 500) ? Taste.Springen : 0 };
     }
@@ -61,7 +61,7 @@ export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Geda
     return { x: zurMitte(k.x) * 100, y: 0, tasten: k.vy <= 0 && k.y < -400 && k.doppelsprungFrei > 0 && !(k.letzteTasten & Taste.Springen) ? Taste.Springen : 0 };
   }
   if (k.boden >= 0 && k.boden !== heim && u.ruhe > 60 && !z.flutLage) return { x: 0, y: k.zeit % 40 < 20 ? -100 : 0, tasten: 0 };
-  if (k.boden === heim && u.ruhe > 90 && Math.abs(k.x - mitte) > (arena.mond ? 1400 : 5000)) return { x: zurMitte(k.x) * 62, y: 0, tasten: 0 };
+  if (k.boden === heim && u.ruhe > 90 && Math.abs(k.x - mitte) > (arena.mond || arena.burg ? 1400 : 5000)) return { x: zurMitte(k.x) * 62, y: 0, tasten: 0 };
   if (u.verhalten === 'schildet') return { x: 0, y: 0, tasten: Taste.Schild };
   if (u.verhalten === 'springt') return { x: 0, y: 0, tasten: k.boden >= 0 && z.schritt % 50 < 8 ? Taste.Springen : 0 };
   return KEINE_EINGABE;

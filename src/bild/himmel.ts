@@ -1,4 +1,5 @@
 import { BackSide, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, RedFormat, RepeatWrapping, ShaderMaterial, SphereGeometry, TextureLoader, Vector3, type Texture } from 'three';
+import { BURGHIMMEL, burgzeit } from './burghimmel';
 import { ERDHIMMEL } from './erdhimmel';
 import { gemeinsam, RUHIG } from './licht';
 import type { ArenaName } from '../regeln/arena';
@@ -81,6 +82,7 @@ export class Himmel {
   private nacht: ShaderMaterial | null = null;
   private all: ShaderMaterial | null = null;
   private erde: ShaderMaterial | null = null;
+  private burg: ShaderMaterial | null = null;
   /** Nachts blitzt es nur, solange sich eine Flut ankündigt. */
   unruhig = true;
   private readonly u;
@@ -94,6 +96,7 @@ export class Himmel {
       uZeit: gemeinsam.uZeit, uWeg: gemeinsam.uWeg, uPinsel: gemeinsam.uPinsel, uSonneHimmel: gemeinsam.uSonneHimmel, uDunstWarm: gemeinsam.uDunstWarm, uDunstKalt: gemeinsam.uDunstKalt,
       /** Trägerschiff: Erdkarte, Schräglage, Ort und Stärke der Sonne. */
       uErde: { value: null as Texture | null }, uRoll: { value: 0 }, uSonne2: { value: new Vector3() },
+      ...burgzeit,
       uWolken: { value: wolken }, uBlitz: { value: 0 }, uBlitzArt: { value: 0 }, uBlitzOrt: { value: new Vector3(0.4, 0.15, -1).normalize() },
     };
     this.tag = this.material(FRAGMENT);
@@ -119,7 +122,7 @@ export class Himmel {
       t.minFilter = LinearFilter;
       this.u.uErde.value = t;
     }
-    this.netz.material = ort === 'traeger' ? (this.erde ??= this.material(ERDHIMMEL)) : ort === 'traummond' ? (this.all ??= this.material(MONDHIMMEL)) : ort === 'leuchtturm' ? (this.nacht ??= this.material(NACHTHIMMEL)) : this.tag;
+    this.netz.material = ort === 'burgruine' ? (this.burg ??= this.material(BURGHIMMEL)) : ort === 'traeger' ? (this.erde ??= this.material(ERDHIMMEL)) : ort === 'traummond' ? (this.all ??= this.material(MONDHIMMEL)) : ort === 'leuchtturm' ? (this.nacht ??= this.material(NACHTHIMMEL)) : this.tag;
     this.unruhig = ort === 'dachgarten';
   }
 

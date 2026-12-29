@@ -4,7 +4,7 @@ import { starteBrowser } from './browser.mjs';
 
 // `packe`: Blender lässt die Punktfarben unkomprimiert, hier werden sie nachgepackt. Nach jedem Lauf von blender/traeger.py aufrufen.
 if (process.argv[2] === 'packe') {
-  const { MeshoptEncoder: E } = await import('meshoptimizer'), pfad = 'public/modelle/traeger.glb', alt = readFileSync(pfad), n = alt.readUInt32LE(12);
+  const { MeshoptEncoder: E } = await import('meshoptimizer'), pfad = `public/modelle/${process.argv[3] ?? 'traeger'}.glb`, alt = readFileSync(pfad), n = alt.readUInt32LE(12);
   const g = JSON.parse(alt.toString('utf8', 20, 20 + n)), bin = alt.subarray(28 + n), farben = new Set(g.meshes.flatMap((m) => m.primitives.map((p) => g.accessors[p.attributes.COLOR_0].bufferView)));
   await E.ready;
   const stuecke = [];

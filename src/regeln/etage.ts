@@ -57,6 +57,11 @@ export function orte(name: ArenaName, schritt: number): Ort[] {
     };
     return [teil(0), teil(1), teil(2), { x: pendel(s, -2600, 2600, 420, 60), y: 10400, z: 0, halb: 1150 }];
   }
+  if (name === 'burgruine') return [
+    { x: -2600, y: pendel(s, 7000, 8300, 250, 50), z: 0, halb: 1050 },
+    { x: 2600, y: pendel(s + 300, 7000, 8300, 250, 50), z: 0, halb: 1050 },
+    { x: pendel(s, -1500, 1500, 400, 60), y: 10200, halb: 1450, ...besuch(s + 200, 170, 740, 140, -22000) },
+  ];
   return [
     { x: -pendel(s, 1500, 5600, 340, 60), y: 7500, z: 0, halb: 1000 },
     { x: 4300, y: pendel(s, 5400, 8300, 260, 60), z: 0, halb: 1000 },

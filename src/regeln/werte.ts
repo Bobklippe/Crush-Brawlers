@@ -26,6 +26,9 @@ export interface FigurWerte {
   eiferMond?: readonly [leicht: number, mittel: number, schwer: number];
   /** Dasselbe auf dem Trägerschiff. */
   eiferSchiff?: readonly [leicht: number, mittel: number, schwer: number];
+  eiferBurg?: readonly [leicht: number, mittel: number, schwer: number];
+  /** So viel Prozent des Schadens steckt sie ein, je nach Zahl der Parteien: alle gegen alle zu dritt, viert, fünft, sechst und drei Teams. Bei nur zwei Parteien immer 100. */
+  steckt?: readonly [drei: number, vier: number, fuenf: number, sechs: number, dreiTeams: number];
   /** Fliegt mit gehaltener Sprungtaste: so viele Schritte reicht die Energie, so schnell lädt sie am Boden nach. Tempo im Schweben, nach oben und nach unten, und wie schnell er es erreicht. */
   flug?: { voll: number; laedt: number; schwebt: number; hoch: number; runter: number; schub: number };
   /** Wie gern der Computer mit dieser Figur aus der Ferne schießt, normal ist 2. */
@@ -65,6 +68,8 @@ export const FIGUREN = {
     eiferTurm: [125, 125, 125],
     eiferMond: [108, 110, 113],
     eiferSchiff: [98, 104, 98],
+    eiferBurg: [113, 118, 114],
+    steckt: [97, 98, 96, 97, 97],
     rauswurfAb: 120,
     lauftempo: 120,
     absprungDauer: 3,
@@ -92,6 +97,8 @@ export const FIGUREN = {
     eiferTurm: [82, 77, 80],
     eiferMond: [100, 91, 97],
     eiferSchiff: [97, 92, 95],
+    eiferBurg: [99, 107, 106],
+    steckt: [94, 92, 91, 89, 95],
     rauswurfAb: 120,
     lauftempo: 80,
     absprungDauer: 5,
@@ -120,6 +127,8 @@ export const FIGUREN = {
     eiferTurm: [100, 81, 88],
     eiferMond: [98, 85, 90],
     eiferSchiff: [92, 76, 76],
+    eiferBurg: [92, 75, 76],
+    steckt: [113, 117, 116, 114, 110],
     rauswurfAb: 120,
     lauftempo: 109,
     absprungDauer: 3,
@@ -149,6 +158,8 @@ export const FIGUREN = {
     eiferTurm: [106, 112, 120],
     eiferMond: [102, 109, 118],
     eiferSchiff: [98, 112, 126],
+    eiferBurg: [95, 104, 118],
+    steckt: [95, 92, 90, 91, 91],
     schiesst: 5,
     flug: { voll: 150, laedt: 3, schwebt: 12, hoch: 95, runter: -110, schub: 24 },
     rauswurfAb: 120,
@@ -179,6 +190,8 @@ export const FIGUREN = {
     eiferTurm: [62, 55, 64],
     eiferMond: [78, 60, 69],
     eiferSchiff: [65, 56, 66],
+    eiferBurg: [52, 39, 47],
+    steckt: [99, 102, 101, 98, 103],
     rauswurfAb: 120,
     lauftempo: 100,
     absprungDauer: 4,

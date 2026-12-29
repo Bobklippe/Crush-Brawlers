@@ -1,15 +1,17 @@
-// Misst die Siege einer Figur (FIG=sojina) gegen alle anderen. Aufruf: nach tests/zz_paar.test.ts kopieren, dann ARENA=dach,turm,mond,schiff N=150 npx vitest run tests/zz_paar.test.ts
+// Misst die Siege einer Figur (FIG=sojina) gegen alle anderen. Aufruf: nach tests/zz_paar.test.ts kopieren, dann ARENA=dach,turm,mond,schiff,burg N=150 npx vitest run tests/zz_paar.test.ts
 // D=1 zeigt die Treffer je Angriff, X='{"eiferDach":[90,90,90]}' probiert Werte aus. Ergebnis: .werkzeuge/paar_*.txt, die Kopie danach löschen
 import { it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { DACHGARTEN, LEUCHTTURM, TRAUMMOND, TRAEGER } from '../src/regeln/arena';
+import { BURGRUINE, DACHGARTEN, LEUCHTTURM, TRAUMMOND, TRAEGER } from '../src/regeln/arena';
 import { denke } from '../src/regeln/computer';
 import { beobachte, neuesGedaechtnis } from '../src/regeln/lernen';
 import { neuesSpiel, Phase, rechneSchritt } from '../src/regeln/spiel';
 import { FIGUREN } from '../src/regeln/werte';
-const N = Number(process.env.N ?? 40), A = { dach: DACHGARTEN, turm: LEUCHTTURM, mond: TRAUMMOND, schiff: TRAEGER }, nur = (process.env.ARENA ?? 'dach').split(',') as (keyof typeof A)[];
+const N = Number(process.env.N ?? 40), A = { dach: DACHGARTEN, turm: LEUCHTTURM, mond: TRAUMMOND, schiff: TRAEGER, burg: BURGRUINE }, nur = (process.env.ARENA ?? 'dach').split(',') as (keyof typeof A)[];
 const FIG = (process.env.FIG ?? 'sojina') as keyof typeof FIGUREN, GEGNER = (['tilda', 'onno', 'adnaya', 'kai', 'sojina'] as const).filter((f) => f !== FIG);
 const X = JSON.parse(process.env.X ?? '{}'); Object.assign(FIGUREN[FIG], X);
+// ALLE='{"tilda":{"eiferBurg":[90,90,90]}}' ändert mehrere Figuren zugleich
+for (const [f, w] of Object.entries(JSON.parse(process.env.ALLE ?? '{}'))) Object.assign(FIGUREN[f as keyof typeof FIGUREN], w);
 it('paar', () => {
   const aus: string[] = [];
   for (const ort of nur) for (const s of ['leicht', 'mittel', 'schwer'] as const) {

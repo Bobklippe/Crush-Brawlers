@@ -5,6 +5,7 @@
  * liegen drei gleich große Lücken von 30 Grad. So ist immer eine Plattform erreichbar, und man kann von einer zur nächsten springen.
  * Begehbar ist genau das Stück, das gerade durch die Kampfebene läuft. Es kommt rechts herein und verschwindet links.
  */
+import { stelleBurg } from './burg';
 import type { Arena, Plattform } from './arena';
 import { etage } from './etage';
 import type { Zustand } from './spiel';
@@ -89,6 +90,7 @@ export function stelle(arena: Arena, z: Zustand): Arena {
 function unten(arena: Arena, z: Zustand): Arena {
   if (arena.mond) return stelleMond(arena, z);
   if (arena.schiff) return stelleSchiff(arena, z);
+  if (arena.burg) return stelleBurg(arena, z);
   if (!arena.dreht) return arena;
   return { ...arena, plattformen: [...arena.plattformen.slice(0, 3), aufzug(z.schritt, -1), aufzug(z.schritt, 1), ...DREI.map((n) => viertel(z.dreh, n))] };
 }

@@ -6,6 +6,7 @@ import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import { zerteilt, type Arena, type Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { FLUT, rettung, SCHEIBE, stelle } from './leuchtturm';
+import { giftstand, HAENDE, istNacht, Spuk, SPUKZEIT, spukzeit, TAG, Teil as Burgteil, ZYKLUS } from './burg';
 import { ABLAUF, flugrichtung, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
 import { schwerelos } from './traummond';
 import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
@@ -171,6 +172,7 @@ const festDrunter = (arena: Arena, x: number): boolean => arena.plattformen.some
 function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number, flink: boolean, laune: number): Eingabe | null {
   if (k.lage === Lage.Angriff || k.lage === Lage.Hochziehen || k.lage === Lage.LuftAusweichen) return null;
   if (arena.schiff && unterwegs(z)) { const e = deckgefahr(z, wer, arena, k, ziel, frisch, laune, flink); if (e) return e; }
+  if (arena.burg) { const e = nachtgefahr(z, wer, arena, k, ziel, frisch, laune, flink); if (e) return e; }
   // Obere Etage: Ist unten fester Boden, kämpft er dort ganz normal. Sonst erst dorthin, wo welcher ist
   const auf = arena.plattformen[k.boden];
   if (auf?.hoch) {
@@ -233,7 +235,9 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
   if (unter && !unter.durchlaessig) {
     // Der andere steht auf einer anderen Klippe: hinüber
     const da = arena.plattformen[ziel.boden];
-    if (da && da !== unter && !da.durchlaessig && z.flutLage === 0 && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen || k.lage === Lage.Absprung)) return lauf(ziel.x, unter);
+    // In der Burg auch dann, wenn er drüben auf dem Turmrest oder Torbogen steht
+    const oben = arena.burg && (ziel.boden === Burgteil.Turmrest || ziel.boden === Burgteil.Torbogen) && ziel.x * k.x < 0;
+    if (da && da !== unter && (!da.durchlaessig || oben) && z.flutLage === 0 && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen || k.lage === Lage.Absprung)) return lauf(ziel.x, unter);
     return null;
   }
   // Aufzug oder Bauklotz. Steht der andere auch darauf, wird dort gekämpft
@@ -241,11 +245,41 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
   if (unter && arena.mond && (ziel.boden === k.boden || k.boden < 6)) return null;
   // Auf den Dächern über dem festen Deck kämpft er ganz normal
   if (unter && arena.schiff && (ziel.boden === k.boden || k.boden < 6)) return null;
+  // Vom Turmrest oder Torbogen hinunter, wenn der andere drüben oder unten steht. Bei Giftnebel bleibt er oben
+  if (unter && (k.boden === Burgteil.Turmrest || k.boden === Burgteil.Torbogen) && arena.burg && giftstand(z) === null && k.lage !== Lage.Schild && k.lage !== Lage.Senken && ziel.boden >= 0 && (ziel.x * k.x < 0 || ziel.y < k.y - 1200)) return { x: 0, y: k.seitUnten === 0 ? -100 : 0, tasten: 0 };
+  if (unter && arena.burg && (ziel.boden === k.boden || k.boden === Burgteil.Turmrest || k.boden === Burgteil.Torbogen || k.boden === Burgteil.Bruecke)) return null;
   if (unter) return { x: nach(ziel.x), y: 0, tasten: ziel.y > k.y + 1500 || arena.mond ? Taste.Springen : 0 };
   // Über dem Abgrund: weiter in Flugrichtung, solange es noch reicht
   if (k.x < haupt.links || k.x > haupt.rechts) {
     const drueben = Math.abs(ziel.x - k.x) > 500 && k.vx * (ziel.x - k.x) > 0 && k.y > haupt.oben - 300 && Math.abs(k.x) < (arena.mond ? 8000 : 7000);
     if (drueben) return { x: nach(ziel.x), y: 0, tasten: k.vy < 0 && k.doppelsprungFrei > 0 ? frisch(Taste.Springen) : k.vy > 0 ? Taste.Springen : 0 };
+  }
+  return null;
+}
+
+/** Burgruine: von den Geistermauern herunter, bevor es Tag wird, weg von dunklen Blumen, bei Giftnebel nach oben. */
+function nachtgefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kaempfer, frisch: (t: number) => number, laune: number, flink: boolean): Eingabe | null {
+  if (!istNacht(z) || k.lage === Lage.Schild || k.lage === Lage.Getroffen || k.lage === Lage.Erscheinen) return null;
+  const p = arena.plattformen[k.boden], merkt = flink || wurf(laune + z.naechte * 7 + (z.schritt >> 8), wer + 370, 100) < 50;
+  if (!merkt) return null;
+  if (z.uhr > ZYKLUS - TAG.kraeht + 25 && p?.geist) {
+    const hin = k.x < 0 ? -3000 : 3000, rand = hin > k.x ? k.x > p.rechts - 500 : k.x < p.links + 500;
+    return { x: hin > k.x ? 100 : -100, y: 0, tasten: rand && k.boden !== Burgteil.Bruecke ? Taste.Springen : 0 };
+  }
+  if (z.handAuf >= 0 && k.boden === z.handAuf && p) {
+    const r = spukzeit(z, Spuk.Haende) % HAENDE.takt, weg = k.x - z.handX;
+    if (r > 22 && r < HAENDE.warnung + HAENDE.greift && Math.abs(weg) < HAENDE.halb + 350) {
+      const s = k.x > p.rechts - 900 ? -1 : k.x < p.links + 900 ? 1 : weg >= 0 ? 1 : -1;
+      return { x: s * 100, y: 0, tasten: r > HAENDE.warnung - 12 ? frisch(Taste.Springen) : 0 };
+    }
+  }
+  const gift = giftstand(z);
+  if (gift !== null && gift > -1200 && spukzeit(z, Spuk.Gift) < SPUKZEIT.dauer - 110 && k.y < 1700) {
+    // Auf den nächsten Turmrest oder Torbogen hinauf. Dort wird weitergekämpft
+    const q = arena.plattformen[k.x < 0 ? Burgteil.Turmrest : Burgteil.Torbogen]!, x = Math.max(q.links + 500, Math.min(k.x, q.rechts - 500)), r = Math.abs(x - k.x) < 150 ? 0 : x > k.x ? 100 : -100;
+    if (Math.abs(ziel.x - k.x) < 1200 && Math.abs(ziel.y - k.y) < 800 && k.giftig === 0) return null;
+    if (p) return { x: r, y: 0, tasten: Math.abs(x - k.x) < 900 ? Taste.Springen : 0 };
+    if (k.lage === Lage.Luft) return { x: r, y: 0, tasten: k.vy < 50 && k.doppelsprungFrei > 0 ? frisch(Taste.Springen) : k.vy > 0 ? Taste.Springen : 0 };
   }
   return null;
 }
@@ -374,7 +408,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   const kann = KOENNEN[g?.stufe ?? 'mittel'];
   const stufe = { leicht: 0, mittel: 1, schwer: 2 }[g?.stufe ?? 'mittel'] as 0 | 1 | 2;
   /** Schwere Figuren treffen härter, dafür schlägt der Computer mit ihnen seltener zu als mit leichten. */
-  const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm?.[stufe] : arena.mond ? w.eiferMond?.[stufe] : arena.schiff ? w.eiferSchiff?.[stufe] : w.eiferDach?.[stufe]) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
+  const eifer = (n: number) => (n * ((arena.dreht ? w.eiferTurm?.[stufe] : arena.mond ? w.eiferMond?.[stufe] : arena.schiff ? w.eiferSchiff?.[stufe] : arena.burg ? w.eiferBurg?.[stufe] : w.eiferDach?.[stufe]) ?? w.eifer ?? 10000 / w.gewicht) / 100) | 0;
   /** Entscheidung, die eine halbe Sekunde lang gilt, und eine schnelle. */
   const ruhig = wurf((z.schritt >> 5) + laune, wer, 100);
   const flink = wurf(((z.schritt / kann.takt) | 0) + laune, wer + 40, 100);

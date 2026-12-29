@@ -1,5 +1,5 @@
 import { EtagenBild } from './etage';
-import { Color, type Group, type Object3D, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
+import { Color, type Group, type Object3D, MathUtils, Mesh, NoToneMapping, LinearSRGBColorSpace, PerspectiveCamera, Scene, ShaderMaterial, SkinnedMesh, Vector3, WebGLRenderer, type BufferGeometry } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -21,6 +21,8 @@ import { GUETE, merkeStufe, schaetze, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
 import { LeuchtturmBild } from './leuchtturm';
+import { BurgBild } from './burgruine';
+import { spiegelgeist } from '../regeln/spiel';
 import { TraegerBild } from './traeger';
 import { TraummondBild } from './traummond';
 import { ARENEN, type ArenaName } from '../regeln/arena';
@@ -56,6 +58,8 @@ export class Welt {
   private turmteile: Map<string, BufferGeometry> | null = null;
   private mondteile: Map<string, BufferGeometry> | null = null;
   private schiffteile: Map<string, BufferGeometry> | null = null;
+  private burgteile: Map<string, BufferGeometry> | null = null;
+  private wesen: Map<string, BufferGeometry> | null = null;
   private mondLader: (() => Promise<void>) | null = null;
   private dach: Object3D[] = [];
   private ort: ArenaName = 'dachgarten';
@@ -168,6 +172,7 @@ export class Welt {
     this.turmLader = () => this.ladeArena(lader, 'leuchtturm', g.dreiecke);
     this.mondLader = () => this.ladeArena(lader, 'traummond', g.dreiecke);
     this.schiffLader = () => this.ladeArena(lader, 'traeger', g.dreiecke);
+    this.burgLader = async () => { await this.ladeArena(lader, 'burgruine', g.dreiecke); await this.ladeArena(lader, 'burgwesen', g.dreiecke); };
     if (einstellungen.arena === 'leuchtturm') void this.nachgeladen.then(() => this.holeTurm());
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
@@ -229,6 +234,7 @@ export class Welt {
   }
 
   private schiff: TraegerBild | null = null;
+  private burg: BurgBild | null = null;
   private etagen!: EtagenBild;
   private bereitet: ArenaName | null = null;
   /** Baut die gewählte Arena schon im Menü in kleinen Stücken, damit der Kampf ohne Hänger beginnt. */
@@ -237,6 +243,7 @@ export class Welt {
     this.bereitet = ort;
     if (ort === 'leuchtturm') { if (this.turmteile) this.probiere(ort); else this.holeTurm(); }
     if (ort === 'traeger') { if (this.schiffteile) this.probiere(ort); else this.holeSchiff(); }
+    if (ort === 'burgruine') { if (this.burgteile) this.probiere(ort); else this.holeBurg(); }
     if (ort === 'dachgarten') setTimeout(() => this.probiere(ort), 300);
     if (ort === 'traummond') { if (this.mondteile) this.probiere(ort); else this.holeMond(); }
   }
@@ -265,6 +272,15 @@ export class Welt {
       if (this.schiffteile) this.schiff.moebliere(this.schiffteile);
     }
     if (this.schiff) this.schiff.gruppe.visible = ort === 'traeger';
+    if (ort === 'burgruine') this.holeBurg();
+    if (ort === 'burgruine' && !this.burg) {
+      this.burg = new BurgBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
+      this.szene.add(this.burg.gruppe);
+      if (this.burgteile) this.burg.moebliere(this.burgteile);
+      if (this.wesen) this.burg.belebe(this.wesen);
+    }
+    if (this.burg) this.burg.gruppe.visible = ort === 'burgruine';
+    if (ort !== 'burgruine') for (const s of this.spiegel) if (s) s.bild.gruppe.visible = false;
     if (ort === 'traummond') this.holeMond();
     if (ort === 'traummond' && !this.mond) {
       this.mond = new TraummondBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
@@ -334,6 +350,40 @@ export class Welt {
     void lade?.();
   }
 
+  private burgLader: (() => Promise<void>) | null = null;
+  holeBurg(): void {
+    const lade = this.burgLader;
+    this.burgLader = null;
+    void lade?.();
+  }
+
+  /** Durchscheinende Doppelgänger der Kämpfer in der Burgnacht. Sie entstehen am Tag nacheinander, damit nichts stockt. */
+  private readonly spiegel: ({ bild: FigurBild; stoff: ShaderMaterial; zu: FigurBild; da: number } | undefined)[] = [];
+  private zeigeSpiegel(dt: number, alt: Zustand, neu: Zustand, a: number): void {
+    let gebaut = false;
+    const hoechstens = this.stufe === 'niedrig' ? 2 : 4;
+    this.figuren.slice(0, Math.min(this.aktiv, hoechstens)).forEach((f, i) => {
+      let s = this.spiegel[i];
+      if (s?.zu !== f) {
+        if (gebaut || !this.gestartet || neu.uhr < 500 + i * 40) return;
+        gebaut = true;
+        if (s) { this.szene.remove(s.bild.gruppe); s.bild.raeumeAuf(); s.stoff.dispose(); }
+        const v = this.vorlagen[f.name]!, bild = new FigurBild(f.name, clone(v.scene), v.animations, 1, new Teilchensystem(1), f.farbe), stoff = BurgBild.spiegelstoff();
+        (stoff.uniforms.uSpieler!.value as Color).copy(f.farbe).multiplyScalar(0.4);
+        bild.gruppe.traverse((o) => { if (o instanceof SkinnedMesh) { o.material = stoff; o.renderOrder = 76; o.layers.set(EBENE_WEICH); } else if (o instanceof Mesh) o.layers.disableAll(); });
+        this.szene.add(bild.gruppe);
+        this.spiegel[i] = s = { bild, stoff, zu: f, da: 0 };
+      }
+      const g = spiegelgeist(neu, i), v = spiegelgeist(alt, i);
+      s.da = MathUtils.damp(s.da, g ? 1 : 0, g ? 3 : 8, dt);
+      // Steht er genau auf seinem Kämpfer, verblasst er, sonst sähe man die Figur nicht mehr
+      const k = neu.kaempfer[i]!, weg = g ? Math.hypot(g.x - k.x, g.y - k.y) / 1000 : 9;
+      s.stoff.uniforms.uDa!.value = s.da * MathUtils.clamp((weg - 0.35) / 1.1, 0.06, 1);
+      if (g) s.bild.schritt(dt, this.zeit, v ?? g, g, a);
+      s.bild.gruppe.visible = !!g && s.da > 0.02;
+    });
+  }
+
   private async ladeEtagen(lader: GLTFLoader, dreiecke: number): Promise<void> {
     for (let versuch = 0; versuch < 4; versuch++) {
       try {
@@ -349,7 +399,7 @@ export class Welt {
   }
 
   /** Lädt die Modelle einer Arena. Wer schneller ist, kämpft so lange auf einfachen Felsen. */
-  private async ladeArena(lader: GLTFLoader, ort: 'leuchtturm' | 'traummond' | 'traeger', dreiecke: number): Promise<void> {
+  private async ladeArena(lader: GLTFLoader, ort: 'leuchtturm' | 'traummond' | 'traeger' | 'burgruine' | 'burgwesen', dreiecke: number): Promise<void> {
     for (let versuch = 0; versuch < 4; versuch++) {
       try {
         const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/${ort}.glb`);
@@ -357,6 +407,8 @@ export class Welt {
         const teile = new Map<string, BufferGeometry>();
         g.scene.traverse((o) => { if (o instanceof Mesh) teile.set(o.name, o.geometry as BufferGeometry); });
         if (ort === 'leuchtturm') { this.turmteile = teile; this.turm?.moebliere(teile); }
+        else if (ort === 'burgruine') { this.burgteile = teile; this.burg?.moebliere(teile); }
+        else if (ort === 'burgwesen') { this.wesen = teile; this.burg?.belebe(teile); }
         else if (ort === 'traeger') { this.schiffteile = teile; this.schiff?.moebliere(teile); }
         else { this.mondteile = teile; this.mond?.moebliere(teile); }
         this.schattenAlt = true;
@@ -368,6 +420,7 @@ export class Welt {
 
   private scheuche(x: number, y: number): void {
     if (this.ort === 'leuchtturm') this.turm!.aufscheuchen(x, y);
+    else if (this.ort === 'burgruine') this.burg!.aufscheuchen();
     else if (this.ort === 'dachgarten') this.arena.aufscheuchen(x, y);
   }
 
@@ -439,6 +492,10 @@ export class Welt {
   ereignisse(liste: readonly Ereignis[], z: Zustand): void {
     this.spezial.merke(z, this.figuren);
     for (const e of liste) {
+      if (this.ort === 'burgruine') this.burg!.ereignis(e, z);
+      if (e.art === 'bluete') { this.leuchte(e.x / 1000, e.y / 1000 + 0.8, BLITZLICHT, 2.2, 0.5); this.druckwelle(e.x / 1000, e.y / 1000 + 0.8, 0.015); continue; }
+      if (e.art === 'tageszeit') continue;
+      if (e.art === 'spuk') { if (e.was === 'tausch') { this.druckwelle(0, 2, 0.04); if (!einstellungen.ruhig) this.ruck = Math.max(this.ruck, 0.2); } continue; }
       if (e.art === 'wind') {
         // Vögel spüren es zuerst
         if (e.was === 1) for (const x of [-6, 0, 6]) this.scheuche(x, 3);
@@ -579,6 +636,7 @@ export class Welt {
       this.himmel.unruhig = neu.flutLage > 0;
     }
     if (this.ort === 'traummond') this.mond!.schritt(t, neu, a);
+    if (this.ort === 'burgruine') { this.burg!.schritt(t, neu, a); this.zeigeSpiegel(t, alt, neu, a); }
     if (this.ort === 'traeger') {
       const s = this.schiff!;
       s.schritt(t, neu, a);

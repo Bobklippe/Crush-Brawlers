@@ -13,6 +13,8 @@ export const Schlag = {
   Brocken: 25, Absturz: 26,
   /** Trägerschiff: vom landenden oder startenden Jäger erfasst. */
   Jaeger: 27,
+  /** Burgruine: vom Spiegelgeist eines anderen getroffen. */
+  Spiegel: 28,
 } as const;
 
 export interface Angriff {

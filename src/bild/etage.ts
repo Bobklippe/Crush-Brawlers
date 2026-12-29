@@ -12,11 +12,11 @@ import { gemaelde } from './material';
 
 /** Welche Modelle zu welchem Ort gehören, in derselben Reihenfolge wie in den Regeln. */
 const MODELLE: Record<ArenaName, readonly string[]> = {
-  dachgarten: ['gondel', 'gondel', 'ballon'], leuchtturm: ['boot', 'boot', 'steg'], traummond: ['wolke', 'stern', 'flieger', 'sichel'], traeger: ['drohne', 'drohne', 'dock'],
+  dachgarten: ['gondel', 'gondel', 'ballon'], leuchtturm: ['boot', 'boot', 'steg'], traummond: ['wolke', 'stern', 'flieger', 'sichel'], traeger: ['drohne', 'drohne', 'dock'], burgruine: ['stein', 'stein', 'turmstueck'],
 };
 /** So stark neigt sich ein Teil unter dem Gewicht und so tief sinkt es ein. */
 const WEICH: Record<string, readonly [number, number]> = {
-  gondel: [0.035, 0.05], ballon: [0.03, 0.09], boot: [0.04, 0.05], steg: [0, 0.02], wolke: [0.05, 0.08], stern: [0.05, 0.08], flieger: [0.05, 0.08], sichel: [0.05, 0.07], drohne: [0.03, 0.09], dock: [0.012, 0.05],
+  gondel: [0.035, 0.05], ballon: [0.03, 0.09], boot: [0.04, 0.05], steg: [0, 0.02], wolke: [0.05, 0.08], stern: [0.05, 0.08], flieger: [0.05, 0.08], sichel: [0.05, 0.07], drohne: [0.03, 0.09], dock: [0.012, 0.05], stein: [0.03, 0.07], turmstueck: [0.015, 0.06],
 };
 const KRAN = 14.2, TRAGSEIL = 9.42, DUESEN = [[-1.62, 0.35], [1.62, 0.35], [-1.62, -0.75], [1.62, -0.75]] as const;
 const SCHUB = new Color(0.25, 1.3, 1.5), GLUT = new Color(2.4, 1.0, 0.25);

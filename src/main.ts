@@ -23,6 +23,7 @@ import { Spielraum, type Start } from './netz/spielraum';
 import { Lobby, nameVon, Post } from './lobby';
 import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
+import { daemmert, graut, istNacht, Spuk, spukzeit } from './regeln/burg';
 import { neigung, Teil, teilVon } from './regeln/traeger';
 import { SCHWEBEN } from './regeln/traummond';
 import { ARENEN, DACHGARTEN, type Arena, type ArenaName, zerteilt } from './regeln/arena';
@@ -146,10 +147,11 @@ function geschieht(liste: readonly Ereignis[], z: Zustand): void {
 /** Musik passend zum Ort: ruhig auf dem Titel und beim Üben, treibend im Kampf, Stille für den Siegerruf. */
 function toene(dt: number, steht: boolean): void {
   const kampf = laeuft && modus !== 'ueben';
-  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : arena.dreht ? 'turm' : arena.mond ? 'mond' : arena.schiff ? 'traeger' : 'kampf');
+  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : arena.dreht || arena.burg ? 'turm' : arena.mond ? 'mond' : arena.schiff ? 'traeger' : 'kampf');
   ton.schwebe(kampf && !!arena.mond && jetzt.schwebeLage === 2);
   ton.daempfe(kampf && (steht || zeitlupe > 0));
   if (laeuft && !steht && arena.dreht) geschehen.meer(dt);
+  if (laeuft && !steht && arena.burg) geschehen.burg(dt, istNacht(jetzt));
   if (laeuft && !steht && arena.mond) geschehen.mond(dt);
   if (laeuft && !steht) geschehen.begleite(jetzt, (i) => werte[i]!.rauswurfAb, wieFigur, kampf, dt * SPIELTEMPO / 100);
 }
@@ -371,6 +373,16 @@ function zeigeStand(): void {
     else if (t === Teil.SonneWarnt || t === Teil.Sonne) oberflaeche.wind(t === Teil.Sonne ? 2 : 1, -r, t === Teil.Sonne ? 'sonneBrennt' : 'sonneWarnt');
     else if (t === Teil.RollWarnt || t === Teil.Rollt) oberflaeche.wind(t === Teil.Rollt ? 2 : 1, neigung(jetzt) || r, t === Teil.Rollt ? 'rollt' : 'rollWarnt');
     else oberflaeche.wind(0, 1);
+  } else if (arena.burg) {
+    // Eine Zeile zur Zeit, das Dringendste zuerst
+    const da = (s: number, bis: number) => { const t = spukzeit(jetzt, s); return t >= 0 && t < bis; };
+    if (graut(jetzt)) oberflaeche.wind(2, -1, 'morgenNaht');
+    else if (daemmert(jetzt)) oberflaeche.wind(1, 1, 'nachtNaht');
+    else if (da(Spuk.Glocke, 480)) oberflaeche.wind(1, -1, 'glockeSchlaegt');
+    else if (da(Spuk.Gift, 200)) oberflaeche.wind(1, 1, 'giftNaht');
+    else if (da(Spuk.Besessen, 170)) oberflaeche.wind(1, 1, 'geistNaht');
+    else if (da(Spuk.Haende, 170)) oberflaeche.wind(1, 1, 'haendeNahen');
+    else oberflaeche.wind(0, 1);
   } else oberflaeche.wind(jetzt.windLage, jetzt.windRichtung);
   const orte = jetzt.kaempfer.map((_, i) => (jetzt.phase === Phase.Vorbei ? null : welt!.ueberKopf(i)));
   orte.forEach((o, i) => oberflaeche.schadensbalken(i, o, jetzt.kaempfer[i]!.prozent, werte[i]!.rauswurfAb));
@@ -400,7 +412,7 @@ function zeigeStand(): void {
     const dauer = [['dauer'], `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`] as const;
     if (modus === 'online') {
       const teams = raum?.kampf?.modus === 'teams', meins = s >= 0 && verbuendet(jetzt, s, ich);
-      const satz = s < 0 ? 'unentschieden' : teams ? (jetzt.teams[s] ? 'siegBlau' : 'siegRot') : meins ? 'siegDu' : 'gewinnt';
+      const satz = s < 0 ? 'unentschieden' : teams ? (['siegRot', 'siegBlau', 'siegGelb'] as const)[jetzt.teams[s] ?? 0] ?? 'siegRot' : meins ? 'siegDu' : 'gewinnt';
       oberflaeche.geschafft(satz, SPIELERFARBEN[Math.max(0, teams ? jetzt.teams[s] ?? 0 : s)]!, [dauer, ...namen.map((n, i) => [`${text('ausgeteilt')} ${n}`, `${ausgeteilt[i] ?? 0}%`] as const)], modus, satz === 'gewinnt' ? namen[s] : '');
       zeigeLobby();
     } else {

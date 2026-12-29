@@ -4,7 +4,7 @@ import { SERVER } from './adresse';
 
 export type Spielart = 'alle' | 'teams';
 /** Jemand in der Lobby. `sitz` ist sein Platz am Server, `nr` zählt alle, die je hereinkamen. */
-export interface Mitglied { sitz: number; nr: number; name: string | null; clan: Kuerzel | null; punkte: number; figur: Wahl; kleid: number; bereit: boolean; team: 0 | 1; da: boolean; kaempft: boolean; fassung: string }
+export interface Mitglied { sitz: number; nr: number; name: string | null; clan: Kuerzel | null; punkte: number; figur: Wahl; kleid: number; bereit: boolean; team: 0 | 1 | 2; da: boolean; kaempft: boolean; fassung: string }
 /** Stand der Lobby. Den führt allein der Server, damit alle dasselbe sehen. */
 export interface LobbyStand {
   art: 'lobby'; ich: number; chef: number; krone: number; schritt: 'lobby' | 'kampf'; modus: Spielart; leben: number; karte: string; wind: number;
@@ -23,7 +23,7 @@ export type VomServer =
   | { art: 'chat'; zeilen: ChatZeile[] } | { art: 'chatZuSchnell' };
 export type AnServer =
   | { art: '#hallo'; zeichen: string; fassung: string; figur: Wahl; kleid: number; kampf: number; schnell: boolean }
-  | { art: '#setze'; figur?: Wahl; kleid?: number; team?: 0 | 1; bereit?: boolean }
+  | { art: '#setze'; figur?: Wahl; kleid?: number; team?: 0 | 1 | 2; bereit?: boolean }
   | { art: '#regeln'; schritt?: 'lobby' | 'kampf'; modus?: Spielart; leben?: number; karte?: string; wind?: number }
   | { art: '#krone' | '#raus'; sitz: number }
   | { art: '#kroneAntwort'; ja: boolean }

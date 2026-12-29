@@ -289,7 +289,42 @@ def dock():
     F.schlauch([(-1.05, 1.2, .60), (1.05, 1.2, .60)], .018, STAHL2, 6, GLANZ); F.kugel((0, .25, -.66), (.35, .35, .16), DUNKEL, 14, 8, GLANZ); return F
 
 
-TEILE = (("gondel", gondel), ("ballon", ballon), ("huelle", huelle), ("boot", boot), ("kran", kran), ("steg", steg), ("wolke", wolke), ("stern", stern), ("flieger", flieger), ("sichel", sichel), ("drohne", drohne), ("dock", dock))
+# ---------------------------------------------------------------- Burgruine
+BRUCH = [farbe(h) for h in ("#a39a86", "#958c7b", "#b0a58d", "#878274")]
+def bruchstein(F, m, g, dreh=None): F.kasten(m, g, ton(R.choice(BRUCH), .14), .035, dreh=dreh, wackel=.025, rnd=R)
+
+
+def brocken(F, h, vorn, hinten, tief):
+    """Schwebendes Stück Burg: oben Platten mit Moos, unten abgebrochener Fels."""
+    x = -h
+    while x < h - .05:
+        b = min(R.uniform(.45, .75), h - x)
+        y = vorn
+        while y < hinten - .05: t = min(R.uniform(.5, .8), hinten - y); F.kasten((x + b / 2, y + t / 2, -.11), (b - .02, t - .02, .22), ton(misch(R.choice(BRUCH), GRUEN2, R.choice((0, 0, .45)))), .03, rnd=R); y += t
+        x += b
+    ringe = [[(math.cos(6.2832 * j / 14) * h * .97 * k * R.uniform(.88, 1.08), (vorn + hinten) / 2 + math.sin(6.2832 * j / 14) * (hinten - vorn) * .48 * k * R.uniform(.88, 1.08), -.18 - z) for j in range(14)] for k, z in ((1, 0), (.86, tief * .3), (.55, tief * .6), (.30, tief * .85), (.05, tief))]
+    F.ringe(ringe, [ton(misch(BRUCH[3], DUNKEL, .25 + .4 * R.random()), .2) for _ in range(70)])
+    for i in range(int(h * 26)): F.kasten((R.uniform(-h, h), vorn - .02, -.05 - R.random() ** 2 * .8), (R.uniform(.08, .16), .02, R.uniform(.08, .16)), ton(misch(GRUEN, GRUEN2, R.random() * .6), .2), 0, dreh=Matrix.Rotation(R.uniform(0, 1.5), 3, "Y"))
+
+
+def stein():
+    F = Form(); brocken(F, 1.05, -.85, 1.1, .8)
+    for s in (-.8, .8):
+        for i in range(3 if s < 0 else 2): bruchstein(F, (s, .9, .2 + i * .36), (.38, .4, .35))
+    return F
+
+
+def turmstueck():
+    F = Form(); brocken(F, 1.45, -.95, 1.6, 1.25)
+    for z in range(5):
+        for j in range(11):
+            w = math.pi * (j + .5 * (z % 2)) / 10.5
+            if z > 1 + 3 * abs(math.cos(w)) or (z in (1, 2) and abs(w - 1.571) < .3): continue
+            bruchstein(F, (math.cos(w) * 1.25, .55 + math.sin(w) * .95, .2 + z * .4), (.3, .40, .39), Matrix.Rotation(w, 3, "Z"))
+    return F
+
+
+TEILE = (("gondel", gondel), ("ballon", ballon), ("huelle", huelle), ("boot", boot), ("kran", kran), ("steg", steg), ("wolke", wolke), ("stern", stern), ("flieger", flieger), ("sichel", sichel), ("drohne", drohne), ("dock", dock), ("stein", stein), ("turmstueck", turmstueck))
 if __name__ == "__main__":
     leeren(); bilder = "bilder" in sys.argv
     for i, (n, f) in enumerate(TEILE):

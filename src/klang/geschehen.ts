@@ -104,6 +104,24 @@ export class Geschehen {
         else if (e.was === Teil.Rollt) { ton.spiele('rumpf', { hoehe: 0.8 }); ton.ducke(0.7, 0.8); }
         continue;
       }
+      if (e.art === 'tageszeit') {
+        if (e.was === 1) ton.spiele('nachtruf'); else if (e.was === 2) { ton.spiele('mauergeist'); ton.ducke(0.5, 1.4); } else if (e.was === 3) ton.spiele('hahn', { ort: 0.3 }); else { ton.spiele('zerfall'); ton.ducke(0.6, 0.8); }
+        continue;
+      }
+      if (e.art === 'spuk') {
+        const o = e.x / 19000;
+        if (e.was === 'handDroht') ton.spiele('handdroht', { ort: o });
+        else if (e.was === 'handGreift') ton.spiele('handgriff', { ort: o, hoehe: streue() });
+        else if (e.was === 'geistSucht') ton.spiele('nachtruf', { hoehe: 1.3, laut: 0.7 });
+        else if (e.was === 'geistDrin' || e.was === 'geistWeiter') ton.spiele('besessen', { ort: o, hoehe: streue() });
+        else if (e.was === 'geistFort') ton.spiele('bluete', { ort: o, hoehe: 0.8, laut: 0.5 });
+        else if (e.was === 'gift') ton.spiele('giftnebel');
+        else if (e.was === 'glocke') ton.spiele('turmglocke', { ort: -0.5, laut: 0.6 + e.zahl * 0.035 });
+        else if (e.was === 'tausch') { ton.spiele('tausch'); ton.ducke(0.4, 0.8); }
+        continue;
+      }
+      if (e.art === 'bluete') { ton.spiele('bluete', { ort: e.x / 19000, hoehe: streue() }); continue; }
+      if (e.art === 'dornen') { ton.spiele('dornen', { hoehe: streue() }); continue; }
       if (e.art === 'versengt') { ton.spiele('versengt', { hoehe: streue(1, 0.08) }); continue; }
       if (e.art === 'platsch') { ton.spiele('platsch', { ort: e.x / 19000, hoehe: streue() }); continue; }
       if (e.art === 'blitz') {
@@ -202,6 +220,9 @@ export class Geschehen {
   meer(dt: number): void { this.umgebung(dt, [['brandung', 3.2, 3], ['moewe', 7, 9], ['bojenglocke', 9, 7], ['schiffshorn', 26, 22], ['walgesang', 30, 25]]); }
   /** Auf dem Traummond: Spieluhr, Eisenbahn, Funk und Quietscheente. */
   mond(dt: number): void { this.umgebung(dt, [['spieluhr', 6, 7], ['holzbahn', 19, 14], ['funk', 15, 16], ['quietsch', 24, 20]]); }
+
+  /** In der Burgruine: am Tag Vögel und Raben, nachts Eule, Wind in den Mauern und Grillen. */
+  burg(dt: number, nacht: boolean): void { this.umgebung(dt, nacht ? [['eule', 9, 8], ['mauerwind', 13, 9], ['eule', 21, 16]] : [['waldvogel', 5, 5], ['rabe', 14, 12], ['waldvogel', 9, 8]]); }
 
   private umgebung(dt: number, dran: readonly (readonly [Klang | 'brandung' | 'moewe' | 'spieluhr', number, number])[]): void {
     dran.forEach(([n, mindestens, dazu], i) => {

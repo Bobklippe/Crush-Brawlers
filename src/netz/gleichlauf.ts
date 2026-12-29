@@ -28,7 +28,7 @@ const gleich = (a: Eingabe, b: Eingabe) => a.x === b.x && a.y === b.y && a.taste
 const schluessel = (e: Ereignis) => `${e.art} ${e.wer} ${'angriff' in e ? e.angriff : ''}`;
 
 /**
- * Hält zwei bis acht Geräte im Gleichlauf. Jedes rechnet das ganze Spiel selbst, ausgetauscht werden nur Eingaben. Fehlt
+ * Hält zwei bis sechs Geräte im Gleichlauf. Jedes rechnet das ganze Spiel selbst, ausgetauscht werden nur Eingaben. Fehlt
  * die eines anderen noch, gilt seine letzte weiter. War das falsch, geht es zum betroffenen Schritt zurück und rechnet neu.
  */
 interface Fremder {

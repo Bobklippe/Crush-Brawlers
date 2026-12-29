@@ -311,6 +311,28 @@ klang("geisterruf", _weich(hall(zusammen(*_ruf), .45, 1.8), 2200), .72)
 _huf = [(zusammen((bauch(.16, 190, 62, 24), 0, 1), (abkling(norm(band(rauschen(.10), 250, 1500, flanke=2)), 45), 0, .5)), s * .30 + v, l * (.55 + .45 * np.sin(np.pi * (s + .5) / 9))) for s in range(9) for v, l in ((0, .8), (.075, .6), (.145, 1))]
 klang("geisterritt", _weich(hall(zusammen(*_huf, *[(lang(musik.HORN, n, 1.6, .05, .5), .15, .30) for n in (50, 57, 62)]), .35, 1.4), 2200), .8)
 
+# Burgruine: Glocke, Hahn, Eule, Geister. Weich und nicht schrill, nichts läuft dauernd
+def _hauch(d, f0, f1, an=.3, flanke=2): return norm(band(rauschen(d), f0, f1, flanke=flanke))[:int(d * R)] * huelle(int(d * R), an * d, .5 * d)
+def _ton(d, bahn, ob=(1, .35, .12), zittern=0., rate=6.):
+    n = int(d * R); u = np.linspace(0, 1, n); f = np.interp(u, [p[0] for p in bahn], [p[1] for p in bahn]) * (1 + zittern * np.sin(2 * np.pi * rate * u * d)); w = 2 * np.pi * np.cumsum(f) / R
+    return norm(sum(l * np.sin((i + 1) * w) for i, l in enumerate(ob)))
+klang("turmglocke", _weich(hall(zusammen((metall(2.6, 131, GLOCKE[:6], 1.5), 0, 1), (metall(2.2, 65.5, GLOCKE[:3], 1.7), 0, .6), (bauch(.25, 180, 80, 16), 0, .4)), .4, 1.9), 2400), .72)
+klang("hahn", _weich(hall(zusammen(*[(_ton(d_, b_, (1, .7, .45, .25), .02, 22) * huelle(int(d_ * R), .03, .09), t_, l_) for t_, d_, b_, l_ in ((0, .16, [(0, 420), (1, 560)], .7), (.20, .16, [(0, 480), (1, 610)], .8), (.40, .24, [(0, 560), (1, 720)], .9), (.66, .85, [(0, 640), (.25, 790), (.7, 700), (1, 430)], 1))]), .4, 1.6), 2300), .55)
+klang("eule", _weich(hall(zusammen(*[(_ton(d_, [(0, 330), (.3, 372), (1, 318)], (1, .12)) * huelle(int(d_ * R), .06, .16), t_, l_) for t_, d_, l_ in ((0, .40, .8), (.75, .16, .5), (.98, .16, .5), (1.20, .75, 1))]), .5, 2.0), 1500), .42)
+klang("rabe", _weich(hall(zusammen(*[(norm(np.tanh(2.2 * _ton(.26, [(0, 350), (.4, 420), (1, 300)], (1, .8, .7, .5), .09, 44))) * huelle(int(.26 * R), .03, .1), t_, l_) for t_, l_ in ((0, 1), (.36, .8))]), .4, 1.5), 1900), .32)
+klang("waldvogel", _weich(hall(zusammen(*[(_ton(.13, [(0, f_), (.5, f_ * 1.16), (1, f_ * .94)], (1, .06)) * huelle(int(.13 * R), .03, .06), t_, l_) for t_, f_, l_ in ((0, 1180, .8), (.17, 1420, 1), (.34, 1180, .7), (.62, 1590, .8), (.78, 1320, .9))]), .45, 1.6), 2600), .22)
+klang("mauerwind", _weich(hall(zusammen((_hauch(2.4, 170, 420, .45), 0, .8), (_ton(2.4, [(0, 150), (.5, 188), (1, 140)], (1, .1), .01, 3) * huelle(int(2.4 * R), 1., 1.2), 0, .45)), .4, 1.8), 900), .30)
+klang("nachtruf", _weich(hall(zusammen((_ton(1.7, [(0, 196), (.35, 262), (1, 175)], (1, .3, .1), .012, 5) * huelle(int(1.7 * R), .4, .9), 0, .9), (_hauch(1.8, 180, 700), 0, .5), *[(lang(musik.HORN, n_, 1.5, .2, .6), 0, .25) for n_ in (45, 52)]), .5, 2.1), 1500), .55)
+klang("mauergeist", _weich(hall(zusammen(*[(metall(1.8, f_, GLOCKE[:3], 2.6), i_ * .12, .5) for i_, f_ in enumerate((147, 175, 220, 262, 294))], (_hauch(1.9, 150, 900, .5), 0, .5), (bauch(1.0, 95, 40, 4), 0, .8)), .45, 2.0), 2200), .62)
+klang("zerfall", _weich(hall(zusammen(*[(abkling(norm(band(rauschen(.18), 180, 1300, flanke=2)), 26), .03 + i_ * .07 + .02 * (i_ % 3), .8 - i_ * .06) for i_ in range(11)], *[(metall(.9, f_, GLOCKE[:3], 5), .1 * i_, .3) for i_, f_ in enumerate((294, 262, 220, 175))]), .35, 1.4), 2300), .6)
+klang("handdroht", _weich(hall(zusammen((_ton(1.3, [(0, 58), (1, 82)], (1, .6, .3), .04, 9) * huelle(int(1.3 * R), .5, .4), 0, 1), (_hauch(1.3, 90, 500, .6), 0, .6)), .3, 1.2), 900), .55)
+klang("handgriff", _weich(hall(saettige(zusammen((bauch(.45, 170, 48, 9), 0, 1.1), (abkling(norm(band(rauschen(.35), 160, 1500, flanke=2)), 13), 0, .9), (_ton(.5, [(0, 130), (1, 86)], (1, .8, .5), .06, 26) * huelle(int(.5 * R), .02, .3), 0, .5)), 1.4), .2, .8), 1900), .7)
+klang("besessen", _weich(hall(zusammen((_ton(.8, [(0, 330), (.3, 420), (1, 150)], (1, .4, .2), .05, 13) * huelle(int(.8 * R), .05, .4), 0, .9), (_hauch(.8, 200, 1100, .2), 0, .6)), .4, 1.4), 1700), .55)
+klang("giftnebel", _weich(hall(zusammen((_hauch(2.0, 110, 600, .4), 0, .9), *[(bauch(.22, 150 + 30 * (i_ % 3), 260 + 40 * (i_ % 2), 14), .3 + i_ * .21, .5) for i_ in range(7)]), .3, 1.2), 1200), .5)
+klang("tausch", _weich(hall(saettige(zusammen((metall(2.0, 98, GLOCKE[:5], 2.2), 0, 1), (bauch(.9, 130, 34, 4.5), 0, 1.1), (_ton(.7, [(0, 160), (1, 520)], (1, .3), 0) * huelle(int(.7 * R), .3, .3), 0, .35)), 1.4), .35, 1.7), 2200), .8)
+klang("bluete", _weich(hall(zusammen(*[(metall(1.0, f_, GLOCKE[:3], 5), i_ * .045, .7) for i_, f_ in enumerate((392, 494, 587, 784))], (abkling(norm(band(rauschen(.3), 250, 2000, flanke=2)), 16), 0, .5)), .4, 1.5), 2800), .55)
+klang("dornen", _weich(zusammen((abkling(norm(band(rauschen(.22), 300, 2400, flanke=2)), 22), 0, .9), (bauch(.25, 220, 80, 15), 0, .9)), 2600), .55)
+
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):

@@ -3,10 +3,11 @@
  * kein Zugriff auf Bild, Uhr oder Browser. Gleiche Eingaben ergeben immer das gleiche Ergebnis.
  */
 import type { Arena } from './arena';
-import { hoeheBei, mondplatz, zerteilt } from './arena';
+import { hoeheBei, hofplatz, mondplatz, zerteilt } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { bewegeGeschosse, lawine, ritte, strahle, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
+import { BESESSEN, BLUMEN, BLUMENORTE, dreheUhr, dunkel, GIFT, giftstand, GLOCKE, HAENDE, imMondschein, istNacht, MONDSCHEIN, nachtzeit, ROSEN, SPIEGEL, Spuk, SPUKZEIT, spukzeit, TAG, Teil as Burgteil } from './burg';
 import { ABLAUF, imSchatten, flugrichtung, JAEGER, JAEGER_STOSS, jaeger, neigung, ROLLEN, schalte, SONNE, sonnenstand, Teil, teilVon } from './traeger';
 import { ABSTURZ_STOSS, BROCKEN, BROCKEN_STOSS, schwebezeit, SCHWEBEN, schwerelos, treibe, ueberGrund } from './traummond';
 import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, KONTER, MOND, SCHILD, STRAHL, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
@@ -157,6 +158,8 @@ export interface Kaempfer {
   trost: number;
   /** Traummond: Höhe, aus der die Schwerkraft gerade herunterreißt, sonst 0. */
   gerissen: number;
+  /** Hundertstel Schaden, die beim Umrechnen nach Modus übrig bleiben und beim nächsten Treffer zählen. */
+  restSchaden: number;
   /** Trägerschiff: so lange steht er schon ungeschützt in der Sonne. */
   hitze: number;
   /** Beepbob: verbrauchte Flugenergie in Schritten, und 1, solange die Düsen gerade brennen. */
@@ -169,6 +172,11 @@ export interface Kaempfer {
   /** Über 0, solange die Konterhaltung einen Schlag abfängt. */
   wartet: number;
   strahlt: number;
+  /** Burgruine: so lange halten ihn Geisterhände noch fest, und wie lange er schon im Giftnebel steht. */
+  fessel: number;
+  giftig: number;
+  /** Wen sein Spiegelgeist mit dem laufenden Schlag schon getroffen hat, als Bits. */
+  spiegelTraf: number;
 }
 
 /** Fliegt während der Schwerelosigkeit durchs Bild, siehe `traummond.ts`. */
@@ -240,6 +248,20 @@ export interface Zustand {
   ablaufRichtung: number;
   jaegerSeite: number;
   jaegerTraf: number;
+  /** Burgruine: Tageszeit in Schritten, wie viele Nächte es schon gab und was in dieser spukt (`Spuk`, die zweite Gefahr vier Bits höher). */
+  uhr: number;
+  naechte: number;
+  spuk: number;
+  /** Geisterhände: Stelle und Fläche. */
+  handX: number;
+  handAuf: number;
+  /** Wen der Geist besetzt, sonst -1, und Schritte, bis er hineinfährt. */
+  besetzt: number;
+  besetztIn: number;
+  /** Je Leuchtblume, wie lange sie noch dunkel ist. */
+  blumen: number[];
+  /** Je Kämpfer, wie er zuletzt stand, für den Spiegelgeist. Einträge werden nie verändert. */
+  spuren: (readonly Readonly<Kaempfer>[])[];
   kaempfer: Kaempfer[];
   geschosse: Geschoss[];
   /** Je Kämpfer die Nummer seines Teams. Jeder für sich heißt: lauter verschiedene. Ändert sich im Kampf nie. */
@@ -304,6 +326,16 @@ export type Ereignis =
   | { art: 'schwebe'; wer: number; was: number }
   /** Trägerschiff: `was` ist der neue Abschnitt aus `Teil`. */
   | { art: 'traeger'; wer: number; was: number; seite: number; richtung: number }
+  /** Burgruine: `was` 1 Dämmerung, 2 Nacht, 3 der Hahn kräht, 0 Tag. */
+  | { art: 'tageszeit'; wer: number; was: number }
+  /** Hände drohen, greifen, lassen los. Geist sucht jemanden, fährt hinein, springt über, ist fort. Gift steigt. Glocke schlägt (`zahl`), alle tauschen. */
+  | { art: 'spuk'; wer: number; was: 'handDroht' | 'handGreift' | 'handLos' | 'geistSucht' | 'geistDrin' | 'geistWeiter' | 'geistFort' | 'gift' | 'glocke' | 'tausch'; x: number; y: number; zahl: number }
+  /** Leuchtblume geplatzt. */
+  | { art: 'bluete'; wer: number; welche: number; x: number; y: number }
+  /** In die Dornenrosen gefallen. */
+  | { art: 'dornen'; wer: number; x: number; y: number }
+  /** Etwas nimmt langsam Prozente: 1 Hände, 2 Geist, 3 Gift. */
+  | { art: 'gezehrt'; wer: number; wovon: number }
   /** Die Sonne brennt: ein Prozent Schaden. */
   | { art: 'versengt'; wer: number }
   /** Im Meer versunken. Gleich danach folgt `hinaus`. */
@@ -374,6 +406,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     versteckt: 0,
     trost: 0,
     gerissen: 0,
+    restSchaden: 0,
     hitze: 0,
     flugWeg: 0,
     fliegt: 0,
@@ -382,6 +415,9 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     strahlWinkel: 0,
     wartet: 0,
     strahlt: 0,
+    fessel: 0,
+    giftig: 0,
+    spiegelTraf: 0,
     serie: 0,
     gebannt: 0,
   };
@@ -416,6 +452,15 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
     ablaufRichtung: 1,
     jaegerSeite: 1,
     jaegerTraf: 0,
+    uhr: arena.burg ? TAG.beginn : 0,
+    naechte: 0,
+    spuk: 0,
+    handX: 0,
+    handAuf: -1,
+    besetzt: -1,
+    besetztIn: 0,
+    blumen: arena.burg ? BLUMENORTE.map(() => 0) : [],
+    spuren: [],
     kaempfer: Array.from({ length: anzahl }, (_, i) => {
       const k = neuerKaempfer(arena);
       if (anzahl > 1) {
@@ -425,7 +470,7 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
       if (anzahl > 2) {
         // Gleichmäßig über die Hauptfläche verteilt, alle schauen zur Mitte
         const weit = Math.min(7600, (arena.plattformen[0]?.rechts ?? 7600) - 500);
-        k.x = arena.mond ? mondplatz(i, anzahl) : (-weit + (2 * weit * i) / (anzahl - 1)) | 0;
+        k.x = arena.mond ? mondplatz(i, anzahl) : arena.burg ? hofplatz(i, anzahl) : (-weit + (2 * weit * i) / (anzahl - 1)) | 0;
         k.blick = k.x > 0 ? -1 : 1;
       }
       if (regeln.leben) k.leben = regeln.leben;
@@ -435,7 +480,7 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
 }
 
 export function kopiere(z: Zustand): Zustand {
-  return { ...z, kaempfer: z.kaempfer.map((k) => ({ ...k })), geschosse: z.geschosse.map((g) => ({ ...g })), brocken: z.brocken.map((b) => ({ ...b })) };
+  return { ...z, kaempfer: z.kaempfer.map((k) => ({ ...k })), geschosse: z.geschosse.map((g) => ({ ...g })), brocken: z.brocken.map((b) => ({ ...b })), blumen: [...z.blumen], spuren: [...z.spuren] };
 }
 
 /** Plätze am Ende, 1 ist der beste. Wer länger durchhält, steht weiter vorn, ein Team teilt sich seinen Platz. */
@@ -458,6 +503,8 @@ export function pruefsumme(z: Zustand): number {
   nimm(z.windAn); nimm(z.windLage); nimm(z.windRest); nimm(z.windRichtung); nimm(z.blitzRest); nimm(z.blitzX);
   nimm(z.dreh); nimm(z.flutLage); nimm(z.flutRest); nimm(z.flutRichtung); nimm(z.schwebeLage); nimm(z.schwebeRest);
   nimm(z.ablauf); nimm(z.ablaufRest); nimm(z.ablaufRichtung); nimm(z.jaegerSeite); nimm(z.jaegerTraf);
+  nimm(z.uhr); nimm(z.naechte); nimm(z.spuk); nimm(z.handX); nimm(z.handAuf); nimm(z.besetzt); nimm(z.besetztIn);
+  for (const b of z.blumen) nimm(b);
   for (const t of z.teams) nimm(t);
   for (const k of z.kaempfer) {
     nimm(k.x); nimm(k.y); nimm(k.vx); nimm(k.vy); nimm(k.blick); nimm(k.lage); nimm(k.zeit);
@@ -468,7 +515,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
-    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.hitze); nimm(k.flugWeg); nimm(k.fliegt); nimm(k.strahlEnergie); nimm(k.strahlRest); nimm(k.strahlWinkel); nimm(k.wartet); nimm(k.strahlt);
+    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.restSchaden); nimm(k.hitze); nimm(k.fessel); nimm(k.giftig); nimm(k.spiegelTraf); nimm(k.flugWeg); nimm(k.fliegt); nimm(k.strahlEnergie); nimm(k.strahlRest); nimm(k.strahlWinkel); nimm(k.wartet); nimm(k.strahlt);
   }
   for (const g of z.geschosse) {
     nimm(g.art); nimm(g.wer); nimm(g.x); nimm(g.y); nimm(g.vx); nimm(g.vy); nimm(g.zeit); nimm(g.staerke); nimm(g.liegt); nimm(g.gross); nimm(g.getroffen);
@@ -633,6 +680,163 @@ function brennt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
   });
 }
 
+/** Prozente, die niemanden sofort hinauswerfen können. */
+function zehre(k: Kaempfer, wer: number, w: FigurWerte, wovon: number, ereignisse: Ereignis[], n = 1): void {
+  k.prozent = Math.min(k.prozent + n, 999);
+  if (k.prozent >= w.rauswurfAb && k.amEnde === 0) k.amEnde = 1;
+  if (wovon) ereignisse.push({ art: 'gezehrt', wer, wovon });
+}
+const greifbar = (k: Kaempfer): boolean => k.leben > 0 && k.amEnde !== 2 && k.lage !== Lage.Erscheinen && k.lage !== Lage.Besiegt && k.versteckt === 0;
+
+/** Burgruine: Dornenrosen am Tag, in der Nacht Leuchtblumen, Spiegelgeister und was sonst gerade spukt. */
+function burgnacht(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+  const n = nachtzeit(z), alle = z.kaempfer, wert = (i: number) => (werte[i] ?? werte[0])!;
+  z.blumen = z.blumen.map((b) => (b > 0 ? b - 1 : 0));
+  if (!istNacht(z)) {
+    if (z.besetzt >= 0) { ereignisse.push({ art: 'spuk', wer: z.besetzt, was: 'geistFort', x: 0, y: 0, zahl: 0 }); z.besetzt = -1; }
+    if (z.spuren.length) z.spuren = [];
+    z.handAuf = -1;
+    // Am Tag sind die Rosen offen: Sie stechen und werfen hoch, ein Leben kosten sie nie
+    alle.forEach((k, wer) => {
+      k.giftig = 0;
+      if (k.boden !== Burgteil.Rosen || !greifbar(k) || k.partner >= 0) return;
+      if (k.schutz <= 0) zehre(k, wer, wert(wer), 0, ereignisse, ROSEN.schaden);
+      if (reitet(k)) platze(k, wer, ereignisse);
+      k.boden = k.angriff = -1;
+      k.laedt = k.ladung = k.betaeubt = k.taumelt = k.hilflos = k.schnellfall = 0;
+      k.vy = ROSEN.hoch;
+      k.vx = -ROSEN.seite;
+      k.doppelsprungFrei = wert(wer).luftspruenge;
+      k.seiteFrei = k.luftAusweichenFrei = 1;
+      wechsle(k, Lage.Luft);
+      ereignisse.push({ art: 'dornen', wer, x: k.x, y: k.y });
+    });
+    return;
+  }
+  spiegle(z, werte, arena, ereignisse);
+
+  // Geisterhände: Erst wird es dort dunkel, dann greifen sie zu
+  const h = spukzeit(z, Spuk.Haende), hr = h % HAENDE.takt;
+  if (h >= 0) {
+    if (hr === 0 && h + HAENDE.takt <= SPUKZEIT.dauer) {
+      const da = alle.filter((k) => greifbar(k) && k.boden >= 0 && !arena.plattformen[k.boden]?.geist && !arena.plattformen[k.boden]?.hoch), q = z.zufall >>> 5, ziel = da[q % Math.max(1, da.length)];
+      z.handAuf = ziel ? ziel.boden : (q >>> 3) & 1;
+      const p = arena.plattformen[z.handAuf]!;
+      z.handX = begrenze(ziel ? ziel.x : p.links + ((q >>> 4) % (p.rechts - p.links)), p.links + 500, p.rechts - 500);
+      ereignisse.push({ art: 'spuk', wer: -1, was: 'handDroht', x: z.handX, y: p.oben, zahl: 0 });
+    } else if (z.handAuf >= 0 && hr >= HAENDE.warnung && hr < HAENDE.warnung + HAENDE.greift) {
+      if (hr === HAENDE.warnung) ereignisse.push({ art: 'spuk', wer: -1, was: 'handGreift', x: z.handX, y: arena.plattformen[z.handAuf]!.oben, zahl: 0 });
+      alle.forEach((k, wer) => {
+        if (k.boden !== z.handAuf || Math.abs(k.x - z.handX) > HAENDE.halb || !greifbar(k) || unverwundbar(k) || k.partner >= 0 || k.fessel > 0 || reitet(k) || k.lage === Lage.Getroffen) return;
+        k.fessel = HAENDE.haelt;
+        k.vx = 0;
+        k.angriff = -1;
+        k.laedt = k.ladung = 0;
+        wechsle(k, Lage.Gehalten);
+        ereignisse.push({ art: 'spuk', wer, was: 'handGreift', x: k.x, y: k.y, zahl: 1 });
+      });
+    }
+  } else z.handAuf = -1;
+  alle.forEach((k, wer) => { if (k.fessel > 0 && k.starre === 0 && z.schritt % HAENDE.zehrt === 0) zehre(k, wer, wert(wer), 1, ereignisse); });
+
+  // Besessenheit: Der Geist sucht den, der am wenigsten abbekommen hat, und wandert mit jedem Treffer weiter
+  const b = spukzeit(z, Spuk.Besessen);
+  if (b === 0) {
+    let wen = -1;
+    alle.forEach((k, i) => { if (greifbar(k) && (wen < 0 || k.prozent < alle[wen]!.prozent)) wen = i; });
+    z.besetzt = wen;
+    z.besetztIn = BESESSEN.warnung;
+    if (wen >= 0) ereignisse.push({ art: 'spuk', wer: wen, was: 'geistSucht', x: alle[wen]!.x, y: alle[wen]!.y, zahl: 0 });
+  }
+  const o = alle[z.besetzt];
+  if (o && (b < 0 || o.leben <= 0 || o.amEnde === 2 || o.lage === Lage.Erscheinen)) {
+    ereignisse.push({ art: 'spuk', wer: z.besetzt, was: 'geistFort', x: o.x, y: o.y, zahl: 0 });
+    z.besetzt = -1;
+  } else if (o && z.besetztIn > 0) {
+    if (--z.besetztIn === 0) ereignisse.push({ art: 'spuk', wer: z.besetzt, was: 'geistDrin', x: o.x, y: o.y, zahl: 0 });
+  } else if (o && b % BESESSEN.zehrt === 0) zehre(o, z.besetzt, wert(z.besetzt), 2, ereignisse);
+
+  // Giftnebel steigt aus den Schluchten, oben ist man sicher
+  const stand = giftstand(z);
+  if (spukzeit(z, Spuk.Gift) === 0) ereignisse.push({ art: 'spuk', wer: -1, was: 'gift', x: 0, y: 0, zahl: 0 });
+  alle.forEach((k, wer) => {
+    if (stand === null || !greifbar(k) || k.y + 500 > stand) { k.giftig = Math.max(0, k.giftig - 2); return; }
+    k.giftig = Math.min(k.giftig + 1, GIFT.schonfrist);
+    if (k.giftig >= GIFT.schonfrist && k.schutz <= 0 && z.schritt % GIFT.zehrt === 0) zehre(k, wer, wert(wer), 3, ereignisse);
+  });
+
+  // Mitternachtsglocke: Beim zwölften Schlag tauschen alle die Plätze
+  const g = spukzeit(z, Spuk.Glocke);
+  if (g >= 0 && g % GLOCKE.takt === 0 && g < GLOCKE.takt * GLOCKE.schlaege) {
+    const zahl = g / GLOCKE.takt + 1;
+    ereignisse.push({ art: 'spuk', wer: -1, was: 'glocke', x: 0, y: 0, zahl });
+    if (zahl === GLOCKE.schlaege) tausche(z, ereignisse);
+  }
+
+  // Leuchtblumen platzen unter jedem Schlag. Ihr Staub befreit alle ringsum
+  if (n < TAG.nacht - TAG.kraeht) alle.forEach((k, wer) => {
+    if (k.lage !== Lage.Angriff || k.laedt > 0 || k.versteckt > 0) return;
+    const a = spezialVon(k, wert(wer)) ?? wert(wer).angriffe[k.angriff];
+    if (!a || a.schaden === 0 || k.zeit <= a.anlauf || k.zeit > a.anlauf + a.aktiv) return;
+    const von = k.x + (k.blick > 0 ? a.kasten[0] : -a.kasten[1]), bis = k.x + (k.blick > 0 ? a.kasten[1] : -a.kasten[0]);
+    BLUMENORTE.forEach(([x, y], i) => {
+      if (z.blumen[i]! > 0 || dunkel(z, i) || x + BLUMEN.halb < von || x - BLUMEN.halb > bis || y + BLUMEN.hoch < k.y + a.kasten[2] || y > k.y + a.kasten[3]) return;
+      z.blumen[i] = BLUMEN.dunkel;
+      ereignisse.push({ art: 'bluete', wer, welche: i, x, y: y + BLUMEN.hoch });
+      alle.forEach((q, j) => {
+        if (Math.abs(q.x - x) > BLUMEN.weit || Math.abs(q.y - y) > BLUMEN.weit) return;
+        if (q.fessel > 0) q.fessel = 1;
+        if (z.besetzt === j) { z.besetzt = -1; ereignisse.push({ art: 'spuk', wer: j, was: 'geistFort', x: q.x, y: q.y, zahl: 1 }); }
+      });
+    });
+  });
+}
+
+/** Jeder steht plötzlich da, wo eben noch der Nächste war. */
+function tausche(z: Zustand, ereignisse: Ereignis[]): void {
+  const wer = z.kaempfer.map((_, i) => i).filter((i) => greifbar(z.kaempfer[i]!)), orte = wer.map((i) => [z.kaempfer[i]!.x, z.kaempfer[i]!.y] as const);
+  if (wer.length < 2) return;
+  wer.forEach((i, n) => {
+    const k = z.kaempfer[i]!, [x, y] = orte[(n + 1) % orte.length]!;
+    loese(k, z.kaempfer);
+    if (reitet(k)) platze(k, i, ereignisse);
+    Object.assign(k, { x, y: y + 20, vx: 0, vy: 0, boden: -1, kante: -1, angriff: -1, laedt: 0, ladung: 0, betaeubt: 0, taumelt: 0, fessel: 0, hilflos: 0, schnellfall: 0, seiteFrei: 1, luftAusweichenFrei: 1, schutz: Math.max(k.schutz, GLOCKE.schutz) });
+    k.doppelsprungFrei = Math.max(1, k.doppelsprungFrei);
+    wechsle(k, Lage.Luft);
+    ereignisse.push({ art: 'spuk', wer: i, was: 'tausch', x, y, zahl: 0 });
+  });
+}
+
+/** So steht der Spiegelgeist dieses Kämpfers gerade, sonst null. */
+export function spiegelgeist(z: Zustand, wer: number): Readonly<Kaempfer> | null {
+  const s = z.spuren[wer], k = z.kaempfer[wer];
+  if (!s || s.length < SPIEGEL.verzug || !k || k.leben <= 0) return null;
+  const g = s[0]!;
+  return g.leben > 0 && g.lage !== Lage.Erscheinen && g.lage !== Lage.Besiegt && g.amEnde !== 2 ? g : null;
+}
+
+/** Der Spiegelgeist kämpft für den, den er spiegelt: Seine Schläge treffen nur dessen Gegner. */
+function spiegle(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
+  z.spuren = z.kaempfer.map((k, i) => { const alt = z.spuren[i] ?? []; return [...(alt.length >= SPIEGEL.verzug ? alt.slice(1) : alt), { ...k }]; });
+  z.kaempfer.forEach((k, von) => {
+    const g = spiegelgeist(z, von), w = (werte[von] ?? werte[0])!;
+    if (!g || g.lage !== Lage.Angriff || g.zeit <= 1) k.spiegelTraf = 0;
+    if (!g || g.lage !== Lage.Angriff || g.laedt > 0 || g.angriff === Schlag.Super || g.versteckt > 0) return;
+    const a = spezialVon(g, w) ?? w.angriffe[g.angriff];
+    if (!a || a.schaden === 0 || g.zeit <= a.anlauf || g.zeit > a.anlauf + a.aktiv) return;
+    const links = g.x + (g.blick > 0 ? a.kasten[0] : -a.kasten[1]), rechts = g.x + (g.blick > 0 ? a.kasten[1] : -a.kasten[0]);
+    z.kaempfer.forEach((o, auf) => {
+      const wo = (werte[auf] ?? werte[0])!;
+      if (verbuendet(z, auf, von) || k.spiegelTraf & (1 << auf) || unverwundbar(o)) return;
+      if (o.x + wo.halbeBreite < links || o.x - wo.halbeBreite > rechts || fussVon(o) + hoeheVon(o, wo) < g.y + a.kasten[2] || fussVon(o) > g.y + a.kasten[3]) return;
+      k.spiegelTraf |= 1 << auf;
+      const halb = (wert: number) => (wert * SPIEGEL.kraft / 100) | 0;
+      const t: Hieb = { fern: true, von, auf, a: { stoss: a.stoss, basis: halb(a.basis), wachs: halb(a.wachs) }, schaden: Math.max(1, halb(a.schaden)), richtung: g.blick, angriff: Schlag.Spiegel, x: (g.x + o.x) >> 1, y: o.y + 900 };
+      if (!blocke(o, k, t, ereignisse)) schleudere(z, t, wo, arena, ereignisse);
+    });
+  });
+}
+
 /** Füllt die Superleiste. */
 function lade(z: Zustand, wer: number, punkte: number, ereignisse: Ereignis[]): void {
   ladeAuf(z.kaempfer[wer]!, wer, punkte, ereignisse);
@@ -690,6 +894,9 @@ export function rechneSchritt(
   } else if (bau.schiff) {
     const was = schalte(z, z.phase === Phase.Kampf);
     if (was >= 0) ereignisse.push({ art: 'traeger', wer: -1, was, seite: z.jaegerSeite, richtung: z.ablaufRichtung });
+  } else if (bau.burg) {
+    const was = dreheUhr(z, z.phase === Phase.Kampf);
+    if (was >= 0) ereignisse.push({ art: 'tageszeit', wer: -1, was });
   } else wetter(z, ereignisse);
   const arena = stelle(bau, z);
   fahreMit(z, arena);
@@ -719,6 +926,7 @@ export function rechneSchritt(
       gewitter(z, werte, arena, ereignisse);
       if (z.brocken.length) rammt(z, werte, arena, ereignisse);
       if (bau.schiff) { ueberrollt(z, werte, arena, ereignisse); brennt(z, werte, arena, ereignisse); }
+      if (bau.burg) burgnacht(z, werte, arena, ereignisse);
       for (const k of z.kaempfer) if (k.leben <= 0 && !k.ausSeit) k.ausSeit = z.schritt;
       const uebrig = z.kaempfer.filter((k) => k.leben > 0);
       if (new Set(uebrig.map((k) => z.teams[z.kaempfer.indexOf(k)])).size < 2) {
@@ -731,7 +939,7 @@ export function rechneSchritt(
       const s = z.kaempfer[z.sieger];
       // Wer im Moment des Sieges selbst abstürzt, kommt sofort zurück
       if (s && s.boden < 0 && s.kante < 0 && s.lage !== Lage.Erscheinen && (s.y < -700 || nass(z, arena, s, 200))) {
-        Object.assign(s, neuerKaempfer(arena), { leben: s.leben, prozent: s.prozent, x: 0, y: arena.erscheint, boden: -1, lage: Lage.Erscheinen });
+        Object.assign(s, neuerKaempfer(arena), { leben: s.leben, prozent: s.prozent, x: arena.burg ? -3600 : 0, y: arena.erscheint, boden: -1, lage: Lage.Erscheinen });
         ereignisse.push({ art: 'erscheinen', wer: z.sieger });
       }
       if (s && s.boden >= 0 && s.vx === 0 && s.lage === Lage.Stehen) wechsle(s, Lage.Sieg);
@@ -840,6 +1048,13 @@ export interface Hieb {
   von: number; auf: number; a: Pick<Angriff, 'stoss' | 'basis' | 'wachs' | 'kombo'>; schaden: number; richtung: number; angriff: number; x: number; y: number;
 }
 
+/** Wie viel Prozent des Schadens diese Figur in diesem Modus einsteckt. */
+export function einsteckt(z: Zustand, w: FigurWerte): number {
+  let parteien = 0;
+  z.teams.forEach((t, i) => { if (z.teams.indexOf(t) === i) parteien++; });
+  return parteien < 3 || !w.steckt ? 100 : w.steckt[parteien === z.teams.length ? Math.min(parteien, 6) - 3 : 4] ?? 100;
+}
+
 /** Der Getroffene nimmt Schaden und fliegt. Gilt für Schläge und Würfe. */
 export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ereignisse: Ereignis[]): void {
   const alle = z.kaempfer, o = alle[t.auf]!, k = alle[t.von]!;
@@ -858,6 +1073,17 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
     return;
   }
   loese(o, alle);
+  const teil = einsteckt(z, w);
+  if (teil !== 100 && t.von !== t.auf) {
+    const voll = t.schaden * teil + o.restSchaden;
+    o.restSchaden = voll % 100;
+    t = { ...t, schaden: (voll / 100) | 0 };
+  }
+  if (arena.burg) {
+    if (z.besetzt === t.von && t.von !== t.auf && z.besetztIn === 0) { z.besetzt = t.auf; ereignisse.push({ art: 'spuk', wer: t.auf, was: 'geistWeiter', x: o.x, y: o.y, zahl: t.von }); }
+    if (t.von !== t.auf && istNacht(z) && imMondschein(z, k.x)) t = { ...t, schaden: (t.schaden * MONDSCHEIN.staerker / 100) | 0 };
+    o.fessel = 0;
+  }
   o.serie = o.lage === Lage.Getroffen && o.betaeubt > 0 ? o.serie + 1 : 1;
   const raus = o.amEnde > 0 || o.prozent >= w.rauswurfAb;
   const p = o.lage === Lage.Angriff ? spezialVon(o, w)?.panzer : undefined;
@@ -889,7 +1115,8 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
   o.gebannt = hilft ? 1 : 0;
   const wie = hilft ? t.a.kombo! : o.prozent;
   const voll = t.a.basis + ((wie * t.a.wachs) / 100 | 0) + ((t.a.basis * KAMPF.ladeBonus * ladung) / (200 * KAMPF.ladenHoechstens) | 0);
-  const wucht = raus ? KAMPF.rauswurfTempo : Math.min((voll * 200 / (100 + (hilft ? KAMPF.komboGewicht : w.gewicht))) | 0, KAMPF.wuchtHoechstens);
+  const mond = arena.burg && !hilft && istNacht(z) && imMondschein(z, o.x) ? MONDSCHEIN.weiter : 100;
+  const wucht = raus ? KAMPF.rauswurfTempo : Math.min((voll * 2 * mond / (100 + (hilft ? KAMPF.komboGewicht : w.gewicht))) | 0, KAMPF.wuchtHoechstens);
   const starre = raus ? KAMPF.starreHoechstens : Math.min(KAMPF.starreGrund + (t.schaden >> 1), KAMPF.starreHoechstens);
   if (!t.fern) k.starre = Math.max(k.starre, starre);
   o.starre = starre;
@@ -1465,6 +1692,18 @@ function bewege(
   const zappelt = (neu & ~Taste.Touch ? 1 : 0) + (richtungJetzt && richtungJetzt !== k.letzteRichtung ? 1 : 0);
   k.letzteRichtung = richtungJetzt;
 
+  if (k.fessel > 0) {
+    // Geisterhände: rütteln, bis sie loslassen
+    k.fessel = Math.max(0, k.fessel - 1 - zappelt * HAENDE.ruettelt);
+    k.vx = k.vy = 0;
+    if (k.fessel === 0) {
+      ereignisse.push({ art: 'spuk', wer, was: 'handLos', x: k.x, y: k.y, zahl: 0 });
+      k.schutz = Math.max(k.schutz, 24);
+      k.angriffVorgemerkt = k.spezialVorgemerkt = k.sprungVorgemerkt = k.schildVorgemerkt = 0;
+      wechsle(k, k.boden >= 0 ? Lage.Stehen : Lage.Luft);
+    }
+    return;
+  }
   if (k.lage === Lage.Gehalten) {
     const wer2 = alle[k.partner];
     if (!wer2) wechsle(k, k.boden >= 0 ? Lage.Stehen : Lage.Luft);
@@ -1708,7 +1947,7 @@ function bewege(
     const leben = mehrere ? k.leben - 1 : k.leben;
     Object.assign(k, neuerKaempfer(arena), {
       leben,
-      x: arena.mond ? alle.length > 2 ? mondplatz(wer, alle.length) : mehrere && wer % 2 ? 2600 : -2600 : alle.length > 2 ? arena.schiff ? (-3000 + (6000 * wer) / (alle.length - 1)) | 0 : arena.dreht ? (-3600 + (7200 * wer) / (alle.length - 1)) | 0 : (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
+      x: arena.burg ? alle.length > 2 ? hofplatz(wer, alle.length) : mehrere && wer % 2 ? 3600 : -3600 : arena.mond ? alle.length > 2 ? mondplatz(wer, alle.length) : mehrere && wer % 2 ? 2600 : -2600 : alle.length > 2 ? arena.schiff ? (-3000 + (6000 * wer) / (alle.length - 1)) | 0 : arena.dreht ? (-3600 + (7200 * wer) / (alle.length - 1)) | 0 : (-5400 + (10800 * wer) / (alle.length - 1)) | 0 : mehrere ? (wer % 2 ? 1500 : -1500) : 0,
       blick: mehrere && wer % 2 ? -1 : 1,
       y: arena.erscheint,
       boden: -1,
@@ -2068,7 +2307,7 @@ function verschiebe(
     if (p && wind && k.x >= p.links && k.x <= p.rechts) k.x = arena.schiff && k.lage !== Lage.Schild ? k.x + wind : begrenze(k.x + wind, p.links, p.rechts);
     if (p && k.x >= p.links && k.x <= p.rechts) { if (p.profil) k.y = hoeheBei(p, k.x); return; }
     // Steht der Aufzug auf Deckhöhe, läuft man einfach darüber
-    if (p && arena.schiff) {
+    if (p && (arena.schiff || arena.burg)) {
       const i = arena.plattformen.findIndex((q) => q !== p && !q.weg && Math.abs(q.oben - k.y) <= 60 && k.x >= q.links && k.x <= q.rechts);
       if (i >= 0) { k.boden = i; k.y = arena.plattformen[i]!.oben; return; }
     }

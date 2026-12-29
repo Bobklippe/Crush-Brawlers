@@ -128,8 +128,8 @@ describe('Online im Gleichlauf', () => {
     return { g, sicher };
   }
 
-  it('hält acht Geräte gleich', () => {
-    const { g, sicher } = viele({ n: 8, schritte: 1500, saat: 3 });
+  it('hält sechs Geräte gleich', () => {
+    const { g, sicher } = viele({ n: 6, schritte: 1500, saat: 3 });
     expect(g.map((x) => x.auseinander)).toEqual(g.map(() => false));
     expect(Math.min(...g.map((x) => x.schritt))).toBeGreaterThanOrEqual(1500);
     expect(zaehle(sicher[0]!, 'treffer')).toBeGreaterThan(20);

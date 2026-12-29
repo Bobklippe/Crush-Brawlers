@@ -5,6 +5,23 @@ Reihenfolge, steht in `BAUPLAN.md` (nur lokal vorhanden). Immer nur den beauftra
 Kommentare und Commits sind deutsch. Texte im Spiel gibt es immer auf Deutsch und Englisch, die Sprache wählt man
 nur in den Einstellungen, Englisch ist voreingestellt.
 
+## Zuerst recherchieren – gilt für alles
+
+Vor jeder neuen Sache und jeder Verbesserung zuerst von selbst gründlich im Internet nachsehen, ohne dass es jemand sagen muss. Das gilt für Arenen, Figuren, Angriffe, Steuerung, Menüs,
+Gestaltung, Stimmung, Klang, Balance, Online und Technik. Das Rad nicht neu erfinden, sondern von dem lernen, was es schon gibt.
+
+1. **Schlagworte sammeln:** Aus dem, was die drei erzählen, alle Schlagworte, Ziele und gewünschten Stimmungen herausschreiben.
+2. **Nachsehen:** Zu jedem Schlagwort suchen: Wie machen es Profis und große Studios? Wie erreicht man genau diese Wirkung oder diesen Zweck? Dazu echte Bilder, Berichte von Entwicklern, bewährte Lösungen und typische Fehler.
+3. **Weiterspinnen:** Erst danach eigene Ideen ergänzen, die gut dazu passen.
+4. **Festhalten und anwenden:** Die wichtigsten Erkenntnisse kurz in die Notizen schreiben, danach bauen und das Ergebnis daran messen.
+
+Gelernt werden Methoden und Prinzipien. Figuren, Namen, Musik und Bilder anderer Spiele werden nicht übernommen. Umfang an die Aufgabe anpassen: Bei einem kleinen Fehler reicht ein kurzer Blick.
+
+## Übersichtstabellen immer pflegen
+
+In den Notizen stehen zwei Tabellen: Komplexität der Arenen (Punkte, Reihenfolge für die spätere Kampagne) und Übersicht der Figuren (Nahkampf bis Fernkampf, Rolle, Stärke, Schwäche).
+Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und mit den anderen verglichen. Beim Überarbeiten behält jede Arena ihr Komplexitätsniveau.
+
 ## Look – das Wichtigste
 
 - Das Spiel soll umwerfend aussehen: stilisierte 3D-Welt wie ein lebendiges Gemälde, klare übertriebene
@@ -72,13 +89,13 @@ nur in den Einstellungen, Englisch ist voreingestellt.
   (`src/bild/farbspur.ts`) und einem ruhigeren Hintergrund (`uKampf`, `RUHIG` in `licht.ts`). Kein Umriss um die Figuren. Neue Arenen und eigene Hintergrund-Shader damit prüfen.
 - Adnayas Schallwellen und ihren Mondritt zeichnet `src/bild/schall.ts`. Prüfen mit `node werkzeuge/adnaya.mjs`. Ihre Stimme ist echt: `klang/zuordnung.py` baut die Seite zum Zuordnen,
   `klang/stimme.py` die Datei fürs Spiel, `RUFE` in `geschehen.ts` den Anlass. Lautstärken aus der Zuordnung gelten unverändert. Prüfen mit `node werkzeuge/stimme.mjs`.
-- Balance einer neuen Figur gegen alle anderen auf allen drei Stufen messen, Ziel 40 bis 60 % Siege. Ab der dritten Figur lädt das Modell erst nach dem Titelbild (`ladeNach` in `welt.ts`).
+- Balance einer neuen Figur gegen alle anderen auf allen drei Stufen messen, Ziel 40 bis 60 % Siege. Dazu immer alle Modi: alle gegen alle mit 2 bis 6, 2 gegen 2, 3 gegen 3, 2 gegen 2 gegen 2 (`werkzeuge/modi.vorlage.ts`). Mehr als 6 spielen nie zugleich. Ab der dritten Figur lädt das Modell erst nach dem Titelbild (`ladeNach` in `welt.ts`).
 - Mienen, Blick zum Gegner, Ausholen und Nachschwingen legt `src/bild/ausdruck.ts` über jede Bewegung. Jede neue Figur braucht dafür die
   Knochen `braue`, `lid`, `mund` und einen Eintrag `mund` in `src/bild/figur.ts`. Prüfen mit `node werkzeuge/bewegung.mjs`.
 
 ## Arenen
 
-- Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno (ihr Opa) den Leuchtturm, Adnaya den Traummond, Beepbob das Trägerschiff. Jede Arena hat eine eigene Gefahr, die sich ankündigt.
+- Jede Figur hat eine Heimat-Arena: Tilda den Dachgarten, Onno (ihr Opa) den Leuchtturm, Adnaya den Traummond, Beepbob das Trägerschiff, Sojina die Burgruine. Jede Arena hat eine eigene Gefahr, die sich ankündigt.
 - Neue Arena: erst eine grobe, spielbare Fassung zeigen und absegnen lassen, dann ausarbeiten. Fertig sieht sie mindestens so gut aus wie der Dachgarten
   (Hintergrund, Himmel, Wetter, Tiere) und hat eigene Musik.
 - Bewegte Flächen, Drehscheibe und Flut rechnet `src/regeln/leuchtturm.ts` (`stelle` liefert die Arena für diesen Schritt), das Bild macht
@@ -91,9 +108,13 @@ nur in den Einstellungen, Englisch ist voreingestellt.
   Hügel stehen als `profil` an der Plattform, Höhe immer mit `hoeheBei` aus `arena.ts` abfragen. `uGrau` schaltet die violetten Schatten ab und rechnet kleine Krater.
 - Beepbobs Trägerschiff (Flugdeck im Erdorbit, ausgearbeitet, nur Raumschiffe, keine Flugzeuge und keine Propeller): Ablauf der Gefahren (`ABLAUF`: Schiff landet und startet, Sonne brennt außerhalb der Schatten, Deck kippt) und Aufzüge rechnet `src/regeln/traeger.ts`,
   das Bild `src/bild/traeger.ts` (Modelle aus `blender/traeger.py`, danach `node werkzeuge/traeger.mjs packe`; Schatten nach derselben Formel wie `imSchatten`), den Himmel `erdhimmel.ts` mit echter Erdkarte aus `blender/erde.py`. Jäger fegen beim Landen und Starten quer übers Deck. Eigene Klänge sind tief und kurz (kein Rauschen, nichts Hohes), die Musik macht `klang/musik_traeger.py`. Prüfen mit `node werkzeuge/traeger.mjs`.
+- Sojinas Burgruine (Märchenwald, Tag und Nacht, grobe Fassung zum Testen): Tageslauf, Geistermauern (`Teil`: stehen nur nachts, zerfallen am Morgen), Mondschein, Spiegelgeist und wechselnder Spuk (Geisterhände, Besessenheit, Giftnebel, Glocke; `Spuk`) rechnet `src/regeln/burg.ts`,
+  das Bild `src/bild/burgruine.ts`, Himmel und Tageslicht `burghimmel.ts`, die Modelle `blender/burgruine.py` und `burgwesen.py` (Märchenwesen im Hintergrund), danach `node werkzeuge/traeger.mjs packe burgruine` bzw. `burgwesen`. Musik vorläufig vom Leuchtturm. Prüfen mit `node werkzeuge/burgruine.mjs`.
 - Über der höchsten festen Fläche hat jede Arena bewegte obere Etagen: Orte und Fahrpläne in `src/regeln/etage.ts` (`orte`, `stelle` hängt sie an), Bild `src/bild/etage.ts`, Modelle `blender/etagen.py`. Sie kommen auch aus der Tiefe, tragen nur vorn (`z` gleich 0) und blinken, bevor sie verschwinden.
   Neue Arena: gleich dort eintragen. Prüfen mit `node werkzeuge/etagen.mjs`. Kombo-Tests laufen mit `flach: true` ohne sie.
 - Arenen werden schon im Menü geladen und vorbereitet (`bereite` und `probiere` in `welt.ts`, `probe` in `nachbearbeitung.ts`), sonst stockt der Kampfstart. Neue Arena dort eintragen.
+- **Feste Regel vor jeder neuen Arena:** Zu jedem Hauptelement und jedem Schlagwort der Beschreibung (Bauten, Natur, Wesen, Epoche, Stimmung) von selbst gründlich im Internet recherchieren, bevor gebaut wird: echte Fotos, Gemälde,
+  Berichte über Leveldesign und Licht. Dabei klären, wie man die gewünschte Stimmung erzeugt (Spannung, Fröhlichkeit, Grusel). Das gilt für den Vordergrund genauso wie für die Bilder im Hintergrund, die auch belebt sein sollen. Erkenntnisse kurz in die Notizen schreiben.
 - Vor jeder neuen Arena oder Figur zuerst echte Fotos und Vorbilder im Internet ansehen und die eigenen Bilder daran messen. Boden und Himmel müssen sich klar unterscheiden, nie alles in einer Farbe.
 
 ## Touch
@@ -107,7 +128,7 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 
 ## Online
 
-- `src/netz/gleichlauf.ts` rechnet zwei bis acht Geräte im Gleichlauf: nur Eingaben gehen hin und her, Falschgeratenes wird neu
+- `src/netz/gleichlauf.ts` rechnet zwei bis sechs Geräte im Gleichlauf: nur Eingaben gehen hin und her, Falschgeratenes wird neu
   gerechnet. Jeder neue Wert im Spielzustand gehört in `kopiere` und `pruefsumme`, sonst laufen die Geräte auseinander.
 - `server/` läuft bei Cloudflare: `raum.js` ist die Lobby und bestimmt alles darin (Anführer, Regeln, Start), `liste.js` führt Konten,
   Rangliste, Freunde und Einladungen, `push.js` schickt Meldungen. Öffentlich ist nur der Spielername. E-Mail und Passwort
