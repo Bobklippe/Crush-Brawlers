@@ -503,12 +503,14 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
     if (z.geschosse.some((q) => q.wer !== wer && q.liegt === k.boden && (q.x - k.x) * seite > 0 && Math.abs(q.x - k.x) < 1500) && ruhig < kann.schild + 45) return { x: seite * 100, y: 0, tasten: Taste.Springen };
   }
 
+  // Mit Düsen abheben, wenn der andere weiter weg ist, und von oben schießen
+  if (w.flug && k.boden >= 0 && k.flugWeg < 20 && k.hilflos === 0 && !unangreifbar && weit > 2600 && weit < 8000 && z.windLage === 0 && !z.flutLage && Math.abs(k.x) < haupt.rechts - 700 && wurf((z.schritt >> 6) + laune, wer + 350, 100) < 38) return { x: seite * 60, y: 0, tasten: frisch(Taste.Springen) };
   // Mit Düsen: aus der Luft schießen und Höhe halten, solange der andere weiter weg oder über ihm ist
   if (w.flug && k.boden < 0 && k.lage === Lage.Luft && k.hilflos === 0 && k.vy <= w.flug.hoch && k.flugWeg < w.flug.voll && z.windLage === 0) {
     const auf = wurf((z.schritt >> 6) + laune, wer + 340, 100);
-    if (!unangreifbar && Math.abs(dy) < 1100 && weit > 2000 && weit < 7500 && k.blick === seite && !z.geschosse.some((q) => q.wer === wer && q.art === w.spezial[0]!.wirft) && auf < 60) return { x: 0, y: 0, tasten: Taste.Springen | frisch(Taste.Spezial) };
+    if (!unangreifbar && Math.abs(dy) < 1100 && weit > 2000 && weit < 7500 && k.blick === seite && !z.geschosse.some((q) => q.wer === wer && q.art === w.spezial[0]!.wirft) && auf < 70) return { x: 0, y: 0, tasten: Taste.Springen | frisch(Taste.Spezial) };
     if (k.doppelsprungFrei === 0 && dy > 700 && weit < 4000 && auf < 80) return { x: weit > 400 ? seite * 100 : 0, y: 100, tasten: Taste.Springen };
-    if (weit > 2200 && Math.abs(dy) < 1500 && auf < 25) return { x: seite * 60, y: 0, tasten: Taste.Springen };
+    if (weit > 2000 && Math.abs(dy) < 2600 && auf < 65) return { x: seite * 60, y: 0, tasten: Taste.Springen };
   }
 
   /** Weht es zu dieser Seite hinaus, hält er mehr Abstand vom Rand. */

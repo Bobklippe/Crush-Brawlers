@@ -102,8 +102,11 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
         ereignisse.push({ art: 'gespiegelt', wer: auf, x: g.x, y: g.y });
         return;
       }
-      if (a.takt) g.getroffen |= 1 << auf;
-      else weg = 3;
+      if (!a.takt) weg = 3;
+      else {
+        g.getroffen |= 1 << auf;
+        if (a.zuendet) g.zeit = Math.max(g.zeit, a.dauer - a.zuendet);
+      }
       const hieb: Hieb = { von: g.wer, auf, a: g.staerke < 100 ? { ...a, wachs: (a.wachs * g.staerke / 100) | 0 } : a, schaden, richtung: a.liegt ? (o.x >= g.x ? 1 : -1) : g.vx < 0 ? -1 : 1, angriff: a.schlag, x: a.liegt ? (g.x + o.x) >> 1 : g.x, y: a.liegt ? g.y + 500 : g.y, fern: true };
       const k = z.kaempfer[g.wer];
       if (k && !blocke(o, k, hieb, ereignisse)) schleudere(z, hieb, w, arena, ereignisse);

@@ -162,6 +162,8 @@ export interface GeschossArt extends Pick<Angriff, 'schaden' | 'stoss' | 'basis'
   waechst?: number;
   /** Fliegt durch Gegner hindurch und trifft alle so viele Schritte wieder. */
   takt?: number;
+  /** Hat es jemanden erfasst, geht es nach so vielen Schritten hoch. */
+  zuendet?: number;
   /** Läuft am Boden entlang und vergeht am Rand. */
   amBoden?: boolean;
   /** Explodiert am Ende seines Weges, mit so großer halber Reichweite. */
@@ -175,9 +177,9 @@ export const GESCHOSSE: readonly GeschossArt[] = [
   { schlag: Schlag.Super, schaden: 4, stoss: [30, 95], basis: 105, wachs: 20, vx: 22, vy: -225, schwerkraft: 1, dauer: 240, halb: 260, start: [900, 9500], hoechstens: 99 },
   { schlag: Schlag.Super, schaden: 16, stoss: [62, 78], basis: 235, wachs: 235, vx: 8, vy: -210, schwerkraft: 1, dauer: 240, halb: 720, start: [900, 9500], hoechstens: 99, fest: true },
   { schlag: Schlag.SpezialStand, schaden: 5, stoss: [86, 51], basis: 95, wachs: 60, vx: 175, vy: 0, schwerkraft: 0, dauer: 32, halb: 270, start: [450, 640], hoechstens: 2, waechst: 2 },
-  { schlag: Schlag.SpezialStand, schaden: 5, stoss: [90, 43], basis: 85, wachs: 58, vx: 215, vy: 0, schwerkraft: 0, dauer: 38, halb: 230, start: [1200, 1400], hoechstens: 2 },
+  { schlag: Schlag.SpezialStand, schaden: 5, stoss: [90, 43], basis: 85, wachs: 58, vx: 215, vy: -14, schwerkraft: 0, dauer: 38, halb: 230, start: [1200, 1400], hoechstens: 2 },
   { schlag: Schlag.Super, schaden: 3, stoss: [97, 20], basis: 60, wachs: 0, vx: 92, vy: 0, schwerkraft: 0, dauer: 104, halb: 780, start: [1500, 1400], hoechstens: 1, fest: true, takt: 10,
-    knall: { schaden: 13, stoss: [70, 71], basis: 240, wachs: 220, halb: 2100 } },
+    zuendet: 26, knall: { schaden: 15, stoss: [70, 71], basis: 245, wachs: 255, halb: 2300 } },
   { schlag: Schlag.SpezialSturz, schaden: 5, stoss: [45, 89], basis: 150, wachs: 75, vx: 170, vy: 0, schwerkraft: 0, dauer: 20, halb: 330, start: [500, 330], hoechstens: 2, amBoden: true },
 ];
 
@@ -237,18 +239,18 @@ export const ADNAYA_SPEZIAL: readonly Spezial[] = [
 
 /** Beepbop: hält mit der Plasmakanone auf Abstand. Kommt ihm jemand nah, hilft das Laserschwert, mit beiden Händen geführt. */
 export const KAI_ANGRIFFE: readonly Angriff[] = [
-  { anlauf: 5, aktiv: 3, ende: 11, schaden: 4, kasten: [0, 1200, 850, 1850], stoss: [92, 38], basis: 75, wachs: 50, schub: 30, kombo: 25 },
-  { anlauf: 5, aktiv: 3, ende: 14, schaden: 5, kasten: [0, 1300, 700, 1900], stoss: [80, 60], basis: 140, wachs: 110, schub: 40 },
-  { anlauf: 8, aktiv: 4, ende: 17, schaden: 8, kasten: [0, 1800, 500, 1900], stoss: [84, 54], basis: 140, wachs: 150, schub: 35 },
+  { anlauf: 5, aktiv: 3, ende: 11, schaden: 4, kasten: [0, 1200, 550, 1850], stoss: [92, 38], basis: 75, wachs: 50, schub: 30, kombo: 25 },
+  { anlauf: 5, aktiv: 3, ende: 14, schaden: 5, kasten: [0, 1300, 500, 1900], stoss: [80, 60], basis: 140, wachs: 110, schub: 40 },
+  { anlauf: 8, aktiv: 4, ende: 17, schaden: 8, kasten: [0, 1800, 350, 1900], stoss: [84, 54], basis: 140, wachs: 150, schub: 35 },
   { anlauf: 7, aktiv: 5, ende: 17, schaden: 7, kasten: [-600, 1100, 1200, 2950], stoss: [12, 99], basis: 195, wachs: 135, kombo: 90 },
   { anlauf: 6, aktiv: 5, ende: 15, schaden: 6, kasten: [0, 1500, 0, 550], stoss: [42, 91], basis: 170, wachs: 90, kombo: 130 },
   { anlauf: 8, aktiv: 9, ende: 17, schaden: 9, kasten: [-100, 1300, 0, 1000], stoss: [62, 78], basis: 175, wachs: 130 },
-  { anlauf: 6, aktiv: 9, ende: 11, schaden: 7, kasten: [-1250, 1250, 500, 1700], stoss: [80, 60], basis: 135, wachs: 135, beidseitig: true, landung: 7 },
-  { anlauf: 9, aktiv: 5, ende: 15, schaden: 10, kasten: [0, 1700, 250, 1950], stoss: [82, 57], basis: 145, wachs: 180, landung: 11 },
-  { anlauf: 8, aktiv: 4, ende: 15, schaden: 10, kasten: [-1500, 0, 400, 1500], stoss: [-85, 53], basis: 150, wachs: 190, landung: 11 },
+  { anlauf: 6, aktiv: 9, ende: 11, schaden: 7, kasten: [-1250, 1250, 250, 1700], stoss: [80, 60], basis: 135, wachs: 135, beidseitig: true, landung: 7 },
+  { anlauf: 9, aktiv: 5, ende: 15, schaden: 10, kasten: [0, 1700, 0, 1950], stoss: [82, 57], basis: 145, wachs: 180, landung: 11 },
+  { anlauf: 8, aktiv: 4, ende: 15, schaden: 10, kasten: [-1500, 0, 100, 1500], stoss: [-85, 53], basis: 150, wachs: 190, landung: 11 },
   { anlauf: 7, aktiv: 6, ende: 14, schaden: 8, kasten: [-650, 900, 1500, 3000], stoss: [12, 99], basis: 160, wachs: 155, landung: 9 },
   { anlauf: 12, aktiv: 6, ende: 24, schaden: 5, kasten: [-450, 550, -600, 1000], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 480, aufprall: { schaden: 9, kasten: [-1300, 1300, -100, 1100], stoss: [35, 94], basis: 185, wachs: 150 } } },
-  { anlauf: 16, aktiv: 4, ende: 27, schaden: 15, kasten: [-100, 2250, 300, 2150], stoss: [77, 64], basis: 192, wachs: 335, wucht: true, schub: 65 },
+  { anlauf: 16, aktiv: 4, ende: 27, schaden: 15, kasten: [-100, 2250, 100, 2150], stoss: [77, 64], basis: 192, wachs: 335, wucht: true, schub: 65 },
   { anlauf: 16, aktiv: 6, ende: 28, schaden: 14, kasten: [-650, 850, 1300, 3600], stoss: [8, 100], basis: 200, wachs: 370, wucht: true },
   { anlauf: 14, aktiv: 5, ende: 27, schaden: 13, kasten: [-1950, 1950, 0, 900], stoss: [80, 60], basis: 192, wachs: 300, wucht: true, beidseitig: true },
 ];
