@@ -89,7 +89,7 @@ Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und
   (`src/bild/farbspur.ts`) und einem ruhigeren Hintergrund (`uKampf`, `RUHIG` in `licht.ts`). Kein Umriss um die Figuren. Neue Arenen und eigene Hintergrund-Shader damit prüfen.
 - Adnayas Schallwellen und ihren Mondritt zeichnet `src/bild/schall.ts`. Prüfen mit `node werkzeuge/adnaya.mjs`. Ihre Stimme ist echt: `klang/zuordnung.py` baut die Seite zum Zuordnen,
   `klang/stimme.py` die Datei fürs Spiel, `RUFE` in `geschehen.ts` den Anlass. Lautstärken aus der Zuordnung gelten unverändert. Prüfen mit `node werkzeuge/stimme.mjs`.
-- Balance einer neuen Figur gegen alle anderen auf allen drei Stufen messen, Ziel 40 bis 60 % Siege. Dazu immer alle Modi: alle gegen alle mit 2 bis 6, 2 gegen 2, 3 gegen 3, 2 gegen 2 gegen 2 (`werkzeuge/modi.vorlage.ts`). Mehr als 6 spielen nie zugleich. Ab der dritten Figur lädt das Modell erst nach dem Titelbild (`ladeNach` in `welt.ts`).
+- Balance: Beim Einbau neuer Figuren und Arenen nur grob prüfen (kurze Duelle und ein kurzer Gruppenlauf, grobe Ausreißer und hängende Computer beheben). Die genaue Messung erst auf Ansage, gern über Nacht: jede Figur gegen alle anderen auf allen Stufen, Ziel 40 bis 60 % Siege, dazu alle Modi: alle gegen alle mit 2 bis 6, 2 gegen 2, 3 gegen 3, 2 gegen 2 gegen 2 (`werkzeuge/modi.vorlage.ts`). Mehr als 6 spielen nie zugleich. Ab der dritten Figur lädt das Modell erst nach dem Titelbild (`ladeNach` in `welt.ts`).
 - Mienen, Blick zum Gegner, Ausholen und Nachschwingen legt `src/bild/ausdruck.ts` über jede Bewegung. Jede neue Figur braucht dafür die
   Knochen `braue`, `lid`, `mund` und einen Eintrag `mund` in `src/bild/figur.ts`. Prüfen mit `node werkzeuge/bewegung.mjs`.
 
