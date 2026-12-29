@@ -85,7 +85,7 @@ textarea::placeholder { color: #b9a9d6; }
 .figuren a { padding: 5px 14px; border-radius: 999px; background: rgb(29 18 51 / 0.72); color: #fff; font: 600 16px 'Barlow Condensed', sans-serif; text-decoration: none; }
 .figuren a[aria-current] { background: #ffc861; color: #1d1233; }
 @media (orientation: portrait) {
-  h1 { font-size: min(5vw, 30px); white-space: nowrap; }
+  h1 { font-size: min(5vw, 30px); white-space: nowrap; } header:has(.figuren a:nth-child(5)) h1 { display: none; }
   .figuren { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 10px; gap: 4px; } .figuren a { padding: 5px 10px; }
   .werkzeug { gap: 6px; }
   .werkzeug button { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
@@ -127,6 +127,7 @@ textarea::placeholder { color: #b9a9d6; }
   .ganz .karte .reihen { grid-auto-flow: row; gap: 3px; } .ganz .karte .reihe { gap: 2px; } .ganz .karte .reihe span { width: 54px; }
   .ganz .karte .reihe button { min-width: 0; width: 28px; min-height: 33px; padding: 0; } .ganz .karte .haupt { min-height: 38px; }
   .ganz[data-art=mischen] .rechts { display: none; }
+  .ganz[data-art=mischen] nav { gap: 4px; margin-right: auto; } .ganz[data-art=mischen] nav button { min-width: 0; padding-inline: 11px; }
 }
 
 /* Beim Hineinzoomen laufen die Bilder unter Kopf- und Fußzeile durch */

@@ -39,7 +39,7 @@ schau.insertAdjacentHTML('beforeend', `
     <p class="hinweis">Kopieren und im Chat bei Claude einfügen.</p>
     <div class="knoepfe"><button data-tu="kopieren" class="haupt">Antwort kopieren</button><button data-tu="zu">Weiter ansehen</button></div>
   </dialog>
-  <p class="laden">${ganz ? 'Die Anzüge werden angelegt …' : 'Die Köpfe werden aufgestellt …'}</p>`);
+  <p class="laden">${ganz ? ganz.ding ? 'Die Entwürfe werden angelegt …' : 'Die Anzüge werden angelegt …' : 'Die Köpfe werden aufgestellt …'}</p>`);
 
 const $ = <T extends HTMLElement>(s: string) => schau.querySelector<T>(s)!;
 const felder = $('.felder'), karte = $('.karte'), dialog = $<HTMLDialogElement>('dialog'), wunsch = $<HTMLTextAreaElement>('#wunsch');
@@ -128,10 +128,10 @@ function male(): void {
     karte.innerHTML = `<div class="reihen">${S.teile.map((t) => `<div class="reihe" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
       `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('')}</div><button class="haupt" data-tu="fertig">Mischung nehmen</button>`;
   } else {
-    karte.innerHTML = '<p>Tippe auf ' + (ganz ? 'einen Anzug' : 'einen Kopf') + ', um ihn groß zu sehen. Ziehen dreht, zwei Finger oder Mausrad zoomen.</p>';
+    karte.innerHTML = '<p>Tippe auf ' + (ganz ? ganz.ding ?? 'einen Anzug' : 'einen Kopf') + ', um ihn groß zu sehen. Ziehen dreht, zwei Finger oder Mausrad zoomen.</p>';
   }
   schau.querySelectorAll<HTMLElement>('nav button').forEach((k) => k.setAttribute('aria-current', String(k.dataset.seite === seite)));
-  $('[data-tu=nah]').textContent = nah ? 'Ganze Figur' : ganz ? 'Helm nah' : 'Nur Kopf';
+  $('[data-tu=nah]').textContent = nah ? 'Ganze Figur' : ganz ? ganz.nah ?? 'Helm nah' : 'Nur Kopf';
   if (!ganz) $('[data-tu=bewegung]').textContent = naechster().name;
   schau.querySelectorAll<HTMLElement>('[data-zug]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.zug === bewegung)));
   $('[data-tu=licht]').textContent = tag ? 'Abendlicht' : 'Tageslicht';

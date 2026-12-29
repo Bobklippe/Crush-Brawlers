@@ -157,7 +157,7 @@ def gesicht(F, v):
     for i in range(v["sprossen"]):
         x, z = .040 + .040 * rnd.random(), 1.523 + .024 * rnd.random()
         g = .0020 + .0014 * rnd.random()
-        F.kugel(vorn(x, z, v, -.0002), (g, .0007, g), misch(HAUT2, farbe("#a04a28"), .65), 6, 3, gewichte=K)
+        F.kugel(vorn(x, z, v, -.0002), (g, .0007, g), misch(HAUT2, farbe("#a04a28"), v.get("sprossenton", .65)), 6, 3, gewichte=K)
     F.spiegeln(v0, len(F.p))
     # ---- Mund ----
     n = 9 if GROB else 13

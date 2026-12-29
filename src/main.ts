@@ -365,7 +365,7 @@ function zeigeStand(): void {
     oberflaeche.wind(endet ? 1 : s, endet ? -1 : 1, endet ? 'schwebe3' : s === 2 ? 'schwebe2' : 'schwebe1');
   } else if (arena.schiff) {
     const t = teilVon(jetzt), s = jetzt.jaegerSeite, r = jetzt.ablaufRichtung;
-    if (t === Teil.Anflug || t === Teil.Landet) oberflaeche.wind(1, -s, 'schiffLandet');
+    if (t === Teil.Anflug || t === Teil.Landet) oberflaeche.wind(1, s, 'schiffLandet');
     else if (t === Teil.Zuendet || t === Teil.Startet) oberflaeche.wind(1, -s, 'schiffStartet');
     else if (t === Teil.SonneWarnt || t === Teil.Sonne) oberflaeche.wind(t === Teil.Sonne ? 2 : 1, -r, t === Teil.Sonne ? 'sonneBrennt' : 'sonneWarnt');
     else if (t === Teil.RollWarnt || t === Teil.Rollt) oberflaeche.wind(t === Teil.Rollt ? 2 : 1, neigung(jetzt) || r, t === Teil.Rollt ? 'rollt' : 'rollWarnt');

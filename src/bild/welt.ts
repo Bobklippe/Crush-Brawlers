@@ -723,7 +723,7 @@ export class Welt {
     if (this.ort === 'leuchtturm') k.position.y = Math.max(k.position.y, this.turm!.pegel + 2.6);
     k.lookAt(MathUtils.lerp(tx, this.blick.x, e) + rx * 0.6, MathUtils.lerp(ty + 0.12, this.blick.y, e) + ry * 0.6, 0);
     // Das Trägerschiff rollt: Das Deck kippt, und die Erde kippt dahinter noch weiter
-    if (this.ort === 'traeger') k.rotateZ(this.schiff!.schraeg * (einstellungen.ruhig ? 0.05 : 0.15));
+    if (this.ort === 'traeger') k.rotateZ(this.schiff!.schraeg * (einstellungen.ruhig ? 0.09 : 0.27));
     k.updateProjectionMatrix();
   }
 

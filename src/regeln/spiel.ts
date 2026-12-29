@@ -7,7 +7,7 @@ import { hoeheBei, mondplatz, zerteilt } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { bewegeGeschosse, lawine, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
-import { ABLAUF, imSchatten, JAEGER, JAEGER_STOSS, jaeger, neigung, ROLLEN, schalte, SONNE, sonnenstand, Teil, teilVon } from './traeger';
+import { ABLAUF, imSchatten, flugrichtung, JAEGER, JAEGER_STOSS, jaeger, neigung, ROLLEN, schalte, SONNE, sonnenstand, Teil, teilVon } from './traeger';
 import { ABSTURZ_STOSS, BROCKEN, BROCKEN_STOSS, schwebezeit, SCHWEBEN, schwerelos, treibe, ueberGrund } from './traummond';
 import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
 
@@ -591,7 +591,7 @@ function ueberrollt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, erei
     if (!w || z.jaegerTraf & (1 << auf) || o.leben <= 0 || o.amEnde === 2 || unverwundbar(o)) return;
     if (Math.abs(o.x - j.x) > JAEGER.halb + w.halbeBreite || o.y > j.y + JAEGER.hoch - 100 || o.y + hoeheVon(o, w) < j.y + 150) return;
     z.jaegerTraf |= 1 << auf;
-    const h: Hieb = { fern: true, von: auf, auf, a: JAEGER_STOSS, schaden: t === Teil.Startet ? JAEGER.schadenStart : JAEGER.schadenLandung, richtung: -z.jaegerSeite, angriff: Schlag.Jaeger, x: o.x, y: o.y + 900 };
+    const h: Hieb = { fern: true, von: auf, auf, a: JAEGER_STOSS, schaden: t === Teil.Startet ? JAEGER.schadenStart : JAEGER.schadenLandung, richtung: flugrichtung(z), angriff: Schlag.Jaeger, x: o.x, y: o.y + 900 };
     if (!blocke(o, o, h, ereignisse)) schleudere(z, h, w, arena, ereignisse);
   });
 }

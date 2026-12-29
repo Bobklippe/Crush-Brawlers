@@ -6,7 +6,7 @@ export interface Variante { buchstabe: string; name: string; text: string }
 export interface Teil { netz: string; name: string; varianten: Record<string, string> }
 /** Eine Bewegung mit Blickwinkel, Bildmitte, sichtbarer Höhe und Breite in Metern. */
 export interface Zug { id: string; name: string; blick: number; mitte: number; hoch: number; breit: number }
-export interface Sammlung { figur: 'tilda' | 'onno' | 'adnaya' | 'kai'; name: string; /** Ganze Figur statt nur Kopf: eigene Bewegungen und ein frei wählbarer Anstrich (Teil „Farbe“, Farbplätze wie in blender/papakai_teile.py). */ figurweise?: { zuege: Zug[]; farben: Record<string, string[]> }; /** Vorschlag im Feld für eigene Wünsche. */ beispiel: string; /** Körpermitte und sichtbare Höhe bei ganzer Figur, in Metern. */ mitte?: number; ganz?: number; /** So viel höher sitzt der Kopf, so viel größer ist er als bei Tilda. */ kopf: number; gross: number; /** Bild, mit dem die Dia-Show beginnt. */ start?: string; /** Im Spiel eingebaute Mischung, steht beim Mischen schon bereit. */ gewaehlt?: Record<string, string>; titel: string; frage: string; modell: string; varianten: Variante[]; teile: Teil[] }
+export interface Sammlung { figur: 'tilda' | 'onno' | 'adnaya' | 'kai' | 'sojina'; name: string; /** Ganze Figur statt nur Kopf: eigene Bewegungen und ein frei wählbarer Anstrich (Teil „Farbe“, Farbplätze wie in blender/papakai_teile.py). */ figurweise?: { /** Wie ein Entwurf heißt und wie der Knopf für die Nahansicht. */ ding?: string; nah?: string; zuege: Zug[]; farben: Record<string, string[]> }; /** Vorschlag im Feld für eigene Wünsche. */ beispiel: string; /** Körpermitte und sichtbare Höhe bei ganzer Figur, in Metern. */ mitte?: number; ganz?: number; /** So viel höher sitzt der Kopf, so viel größer ist er als bei Tilda. */ kopf: number; gross: number; /** Bild, mit dem die Dia-Show beginnt. */ start?: string; /** Im Spiel eingebaute Mischung, steht beim Mischen schon bereit. */ gewaehlt?: Record<string, string>; titel: string; frage: string; modell: string; varianten: Variante[]; teile: Teil[] }
 
 /** Buchstabe im Modell für den allerersten Entwurf. */
 export const JETZT = '0';
@@ -121,4 +121,44 @@ export const PAPA_KAI: Sammlung = {
   ],
 };
 
-export const SAMMLUNGEN: readonly Sammlung[] = [PAPA_KAI, ADNAYAS_KOPF, ONNOS_KOPF, TILDAS_KOPF];
+const SOJINAS = (x: string[]): Record<string, string> => Object.fromEntries(x.map((q, i) => ['ABCDEFG'[i]!, q]));
+export const SOJINA: Sammlung = {
+  figur: 'sojina', name: 'Sojina', beispiel: 'Kleid von B, aber mit Puffärmeln, Krone kleiner', kopf: 0.2, gross: 0.98,
+  titel: 'Sojina',
+  frage: 'Welcher Entwurf passt zu Sojina?',
+  modell: 'modelle/entwuerfe-sojina.glb',
+  figurweise: {
+    ding: 'einen Entwurf', nah: 'Gesicht nah',
+    zuege: [zug('stehen', 'Stehen', 0, 1.02, 2.2, 1.35), zug('rennen', 'Rennen', 0.75, 1.0, 2.25, 1.9), zug('schwert', 'Schwert', 0.55, 1.08, 2.6, 2.5), zug('wirbel', 'Wirbel', 0.1, 1.05, 2.4, 2.6), zug('sprung', 'Sprung', 0.3, 1.35, 3.0, 2.0)],
+    // Reihenfolge: Stoff, dunkler Stoff, Akzent, Spitze, Metall, dunkles Metall, Juwel, Funke, Leder, dunkles Leder, Klinge, Futter
+    farben: {
+      A: ['#073841', '#05262f', '#0b5666', '#a5b8b8', '#9ca3ab', '#57616c', '#19c9c0', '#eafffb', '#183138', '#0c1a20', '#939ea8', '#061920'],
+      B: ['#08283c', '#061b2b', '#0f465b', '#879ca5', '#8b939c', '#414b56', '#1fae62', '#e6ffee', '#291e1a', '#150f0e', '#8b95a0', '#06131c'],
+      C: ['#063038', '#041f26', '#0d555a', '#b6b09b', '#a8873e', '#6e5020', '#2a62e0', '#e8f0ff', '#332316', '#19100a', '#999fa6', '#04151a'],
+      D: ['#072c3a', '#051d2a', '#135c6c', '#a0acb1', '#939ca6', '#3c4854', '#8a4be0', '#f3e8ff', '#1a232b', '#0e1219', '#97a2ad', '#06131c'],
+      E: ['#093b3b', '#06272a', '#15665e', '#ada490', '#936e3b', '#583c1e', '#f0a01e', '#fff4d8', '#4a2f1a', '#27170a', '#8e959a', '#061a1c'],
+      F: ['#0b3b4f', '#062234', '#3a828e', '#b4c3c6', '#abb4bc', '#657584', '#6fdcff', '#ffffff', '#132838', '#09151e', '#a6b4c0', '#061521'],
+      G: ['#07303a', '#051f27', '#0e5260', '#94a3a8', '#727d88', '#2f3843', '#1ad0b4', '#e8fffa', '#141d23', '#0a1014', '#89949f', '#041319'],
+    },
+  },
+  varianten: [
+    { buchstabe: 'A', name: 'Deine Skizze', text: 'So nah wie möglich an der Zeichnung: Puffärmel, Strahlenmieder, Bogensaum, sieben Kronenspitzen' },
+    { buchstabe: 'B', name: 'Kriegerin', text: 'Geschlitzter Rock, silberne Schultern und Armschienen, langes schlankes Schwert, strenger Blick' },
+    { buchstabe: 'C', name: 'Keltenkönigin', text: 'Bodenlang mit Knotenborten, weite Ärmel, gedrehter Halsreif, Blattklinge' },
+    { buchstabe: 'D', name: 'Rüstungskleid', text: 'Brustpanzer und Hüftplatten über dem Kleid, hohe Krone, Königsschwert mit Ranken' },
+    { buchstabe: 'E', name: 'Hochland', text: 'Knielanger Rock, kariertes Tuch, Fellkragen, Silberzweige im Haar, gewellte Klinge' },
+    { buchstabe: 'F', name: 'Frost', text: 'Rock aus spitzen Blättern, schulterfreie Ärmel, Eiskrone und Kristallklinge' },
+    { buchstabe: 'G', name: 'Rüstung', text: 'Ohne Kleid: volle Plattenrüstung mit kurzem Waffenrock' },
+  ],
+  teile: [
+    { netz: 'Gesicht', name: 'Gesicht', varianten: SOJINAS(['kühl', 'streng', 'freundlicher', 'markant', 'selbstsicher', 'Eisaugen', 'entschlossen']) },
+    { netz: 'Krone', name: 'Schmuck', varianten: SOJINAS(['sieben Karospitzen', 'Kriegerreif', 'Knotenkrone', 'hohe Königskrone', 'Silberzweige', 'Eiskristalle', 'Flügelreif']) },
+    { netz: 'Haare', name: 'Haare', varianten: SOJINAS(['wie gezeichnet', 'vorn zurückgenommen', 'Zöpfe am Gesicht', 'Seitenscheitel', 'Flechtkranz', 'extra lang', 'Kriegszöpfe']) },
+    { netz: 'Kleid', name: 'Kleidung', varianten: SOJINAS(['Skizze', 'geschlitzt mit Schulterplatten', 'bodenlang', 'Rüstungskleid', 'knielang mit Tuch', 'Blütenblätter', 'volle Rüstung']) },
+    { netz: 'Schwert', name: 'Schwert', varianten: SOJINAS(['Skizze', 'lang und schlank', 'Blattklinge', 'Königsschwert', 'gewellt', 'Kristall', 'Runenschwert']) },
+    { netz: 'Stiefel', name: 'Stiefel', varianten: SOJINAS(['Skizze', 'mit Beinplatte', 'Knotenband', 'Metall', 'Fell und Schnürung', 'hoch und schlank', 'Panzerstiefel']) },
+    { netz: 'Farbe', name: 'Farbe', varianten: SOJINAS(['Türkis, Silber, Aquamarin', 'Dunkelblau, Smaragd', 'Petrol, Gold, Saphir', 'Blau, Stahl, Amethyst', 'Türkisgrün, Bronze, Bernstein', 'Eisblau, Diamant', 'Petrol, dunkler Stahl']) },
+  ],
+};
+
+export const SAMMLUNGEN: readonly Sammlung[] = [SOJINA, PAPA_KAI, ADNAYAS_KOPF, ONNOS_KOPF, TILDAS_KOPF];

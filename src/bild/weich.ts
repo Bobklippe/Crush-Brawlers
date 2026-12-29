@@ -49,6 +49,12 @@ const locken = (s: string): WeichesTeil =>
 const hemdsaum = (s: string): WeichesTeil =>
   ({ kette: [`mantel_${s}1`, `mantel_${s}2`], schwer: 10, luft: 2.9, reibung: 5, feder: [120, 34], knick: 56, flattern: 0.4, dick: 0.01 });
 
+/** Sojina: langes glattes Haar, schwerer Rock. */
+const lang = (s: string, steif: number): WeichesTeil =>
+  ({ kette: [1, 2, 3].map((i) => `haar_${s}${i}`), schwer: 13, luft: 1.7, reibung: 6, feder: [steif, steif * 0.3, steif * 0.12], knick: 55, flattern: 0.18, dick: 0.015 });
+const rock = (s: string): WeichesTeil =>
+  ({ kette: [1, 2, 3].map((i) => `rock_${s}${i}`), schwer: 15, luft: 2.0, reibung: 5, feder: [120, 40, 16], knick: 44, flattern: 0.28, dick: 0.03 });
+
 export const WEICH = {
   tilda: {
     teile: [
@@ -86,6 +92,24 @@ export const WEICH = {
       { knochen: 'huefte', ort: [0, 0.32, 0.005], r: 0.10 },
       { knochen: 'oberschenkelL', ort: [0.055, 0.25, 0], r: 0.075 },
       { knochen: 'oberschenkelR', ort: [-0.055, 0.25, 0], r: 0.075 },
+    ],
+  },
+  sojina: {
+    teile: [
+      ...['vl', 'vr', 'sl', 'sr', 'hl', 'hr'].map(rock), lang('vl', 90), lang('vr', 90), lang('hl', 70), lang('hr', 70), lang('m', 70),
+      { kette: ['flecht1', 'flecht2', 'flecht3', 'flecht4'], schwer: 18, luft: 1.2, reibung: 5, feder: [70, 22, 9, 5], knick: 60, flattern: 0.08, dick: 0.03 },
+      { kette: ['ohr1', 'ohr2'], schwer: 20, luft: 0.8, reibung: 3, feder: [10, 6], knick: 60, flattern: 0, dick: 0 },
+    ],
+    koerper: [
+      { knochen: 'brust', ort: [0, 1.36, -0.01], r: 0.150 },
+      { knochen: 'bauch', ort: [0, 1.18, -0.01], r: 0.115 },
+      { knochen: 'huefte', ort: [0, 0.98, -0.01], r: 0.150 },
+      { knochen: 'oberschenkelL', ort: [0.095, 0.78, 0.01], r: 0.135 },
+      { knochen: 'oberschenkelR', ort: [-0.095, 0.78, 0.01], r: 0.135 },
+      { knochen: 'unterschenkelL', ort: [0.1, 0.52, 0.02], r: 0.125 },
+      { knochen: 'unterschenkelR', ort: [-0.1, 0.52, 0.02], r: 0.125 },
+      { knochen: 'unterschenkelL', ort: [0.104, 0.32, 0], r: 0.10 },
+      { knochen: 'unterschenkelR', ort: [-0.104, 0.32, 0], r: 0.10 },
     ],
   },
 } satisfies Record<string, WeicheFigur>;

@@ -12,9 +12,9 @@ const setze = (orte, n = 20, ein = {}) => s.evaluate(([o, n, ein]) => { const p 
 const teil = (ablauf, ablaufRest, jaegerSeite = 1, ablaufRichtung = 1) => s.evaluate((q) => Object.assign(window.pruefung.zustand(), { windAn: 1 }, q), { ablauf, ablaufRest, jaegerSeite, ablaufRichtung, jaegerTraf: 0 });
 await teil(0, 480); await setze([[-1500, 50], [1500, 50]], 40); await s.waitForTimeout(900); await bild('1ruhig');
 await setze([[-9500, 50], [4900, 4600]], 40); await bild('2weit');
-await teil(2, 60); await setze([[-1500, 50], [6900, 50]], 30); await bild('3landet');
+await teil(2, 88); await setze([[-1500, 50], [1500, 50]], 30); await bild('3landet');
 await teil(7, 40); await setze([[-1500, 50], [2500, 2750]], 30); await bild('4startet');
 await teil(5, 780, 1); await setze([[-1500, 50], [2500, 50]], 60); await bild('5sonne');
 await teil(5, 520, 1); await setze([[-1000, 50], [8800, 50]], 60); await bild('6sonne');
-await teil(11, 880, 1); await setze([[-3000, 50], [-1500, 2750]], 60, { x: -60, y: 0 }); await bild('7schraeg');
+await teil(17, 900, 1); await setze([[-3000, 50], [-1500, 2750]], 70, { x: -60, y: 0 }); await bild('7schraeg');
 await br.close();

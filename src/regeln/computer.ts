@@ -6,7 +6,7 @@ import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import { zerteilt, type Arena, type Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { FLUT, rettung, SCHEIBE, stelle } from './leuchtturm';
-import { ABLAUF, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
+import { ABLAUF, flugrichtung, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
 import { schwerelos } from './traummond';
 import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
 import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, SUPER, type FigurWerte } from './werte';
@@ -234,14 +234,13 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
 const unterwegs = (z: Zustand): boolean => teilVon(z) !== Teil.Ruhe && teilVon(z) !== Teil.Parkt;
 /** Trägerschiff: dem Jäger ausweichen, bei Sonne in den Schatten, bei Schräglage dagegenhalten. */
 function deckgefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kaempfer, frisch: (t: number) => number, laune: number, flink: boolean): Eingabe | null {
-  const t = teilVon(z), s = z.jaegerSeite, p = arena.plattformen[k.boden];
+  const t = teilVon(z), p = arena.plattformen[k.boden];
   if (k.lage === Lage.Schild || k.lage === Lage.Getroffen || k.lage === Lage.Erscheinen) return null;
   // Manchmal passt er nicht auf, je nach Stufe
   const merkt = flink || wurf(laune + z.ablauf * 7 + (z.schritt >> 8), wer + 310, 100) < 45;
-  if ((t === Teil.Anflug || t === Teil.Landet) && merkt && p && k.y < 1500 && k.x * s > 6300) return { x: -s * 100, y: 0, tasten: k.x * s < 6800 ? frisch(Taste.Springen) : 0 };
-  if (t === Teil.Startet && merkt) {
-    const j = jaeger(z)!, nah = (j.x - k.x) * s;
-    if (nah > 1500 && nah < 4600 && k.y < 1700 && j.y < 1500) return { x: 0, y: 0, tasten: k.boden >= 0 ? frisch(Taste.Springen) : k.vy < 40 && k.doppelsprungFrei > 0 ? frisch(Taste.Springen) : k.vy > 0 ? Taste.Springen : 0 };
+  if ((t === Teil.Startet || t === Teil.Landet) && merkt) {
+    const j = jaeger(z)!, nah = (k.x - j.x) * flugrichtung(z);
+    if (nah > 1500 && nah < (t === Teil.Landet ? 7600 : 5200) && k.y < 2100 && j.y < 2500) return { x: 0, y: 0, tasten: k.boden >= 0 ? frisch(Taste.Springen) : k.vy < 40 && k.doppelsprungFrei > 0 ? frisch(Taste.Springen) : k.vy > 0 ? Taste.Springen : 0 };
   }
   if ((t === Teil.SonneWarnt && z.ablaufRest < 110) || t === Teil.Sonne) {
     if (!p || !merkt) return null;
@@ -262,7 +261,7 @@ function deckgefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Ka
   }
   if (t === Teil.Rollt && p) {
     const n = neigung(z), b = n > 0 ? 1 : -1, rand = n > 0 ? p.rechts - k.x : k.x - p.links;
-    if (Math.abs(n) > 250 && rand < (flink ? 2600 : 1200) && !(Math.abs(ziel.x - k.x) < 1200 && rand > 1400)) return { x: -b * 100, y: 0, tasten: 0 };
+    if (Math.abs(n) > 250 && rand < (flink ? 3600 : 2200) && !(Math.abs(ziel.x - k.x) < 1000 && rand > 2200)) return { x: -b * 100, y: 0, tasten: 0 };
   }
   return null;
 }

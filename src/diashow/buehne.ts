@@ -103,7 +103,7 @@ export class Buehne {
     innen.traverse((o) => { if ((o as Bone).isBone) knochen.set(o.name, o as Bone); });
     const art = this.s.figur, ganz = this.s.figurweise;
     const weiches = art === 'kai' ? null : new Weiches(knochen, WEICH[art]);
-    const kt = art === 'kai' ? undefined : AUSSEHEN[art].kette, k = (n: string) => knochen.get(n)!;
+    const kt = art === 'kai' || art === 'sojina' ? undefined : AUSSEHEN[art].kette, k = (n: string) => knochen.get(n)!;
     const kette = kt ? new Kette(kt.glieder.map(k), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), gruppe) : null;
     const mixer = new AnimationMixer(innen);
     const akt = new Map(this.clips.map((c) => [c.name, mixer.clipAction(c)]));

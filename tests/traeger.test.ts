@@ -18,7 +18,7 @@ const setze = (z: Zustand, i: number, x: number, y = 0, boden = 0) => Object.ass
 describe('Trägerschiff', () => {
   it('alle drei Gefahren kommen der Reihe nach und kündigen sich an', () => {
     const z = neu(), was: number[] = [];
-    for (let i = 0; i < 4900; i++) { for (const k of z.kaempfer) k.leben = 99; for (const e of rechneSchritt(z, [], TRAEGER, W)) if (e.art === 'traeger') was.push(e.was); }
+    for (let i = 0; i < 5000; i++) { for (const k of z.kaempfer) k.leben = 99; for (const e of rechneSchritt(z, [], TRAEGER, W)) if (e.art === 'traeger') was.push(e.was); }
     expect(was.slice(0, ABLAUF.length)).toEqual([...ABLAUF.slice(1).map((q) => q[0]), Teil.Ruhe]);
   });
   it('nichts davon kommt, wenn Gefahren aus sind', () => {
@@ -33,14 +33,14 @@ describe('Trägerschiff', () => {
     expect(lauf(y, 125, { x: 0, y: 0, tasten: Taste.Schild }).some((e) => e.art === 'treffer' && e.wer === 0)).toBe(false);
   });
   it('der Jäger landet, trägt einen auf dem Rücken und lässt ihn beim Start fallen', () => {
-    const z = neu(); setze(z, 0, 0); bei(z, Teil.Landet); lauf(z, 111);
+    const z = neu(); setze(z, 0, 0); bei(z, Teil.Landet); lauf(z, 111); expect(z.kaempfer[0]!.x).toBeGreaterThan(1000);
     expect(jaeger(z)).toEqual({ x: 9000, y: 0 });
-    setze(z, 0, 9000, 1700, -1); lauf(z, 20); expect([z.kaempfer[0]!.boden, z.kaempfer[0]!.y]).toEqual([8, 1500]);
+    setze(z, 0, 9000, 2050, -1); lauf(z, 20); expect([z.kaempfer[0]!.boden, z.kaempfer[0]!.y]).toEqual([8, 1850]);
     bei(z, Teil.Startet); lauf(z, 3); expect(z.kaempfer[0]!.boden).not.toBe(8);
   });
   it('die Sonne brennt im Freien, im Schatten nicht, und wirft niemanden hinaus', () => {
     const z = neu(); bei(z, Teil.Sonne); lauf(z, 400); expect(sonnenstand(z)).toBe(0);
-    const a = stelle(TRAEGER, z); expect(imSchatten(a, z, 0, 700, 0)).toBe(true); expect(imSchatten(a, z, 7000, 700, 0)).toBe(false); expect(imSchatten(a, z, 9000, 700, 0)).toBe(true);
+    const a = stelle(TRAEGER, z); expect(imSchatten(a, z, 0, 700, 0)).toBe(true); expect(imSchatten(a, z, 6500, 700, 0)).toBe(false); expect(imSchatten(a, z, 9000, 700, 0)).toBe(true);
     setze(z, 0, 0); setze(z, 1, -9000, 0, 1); for (const k of z.kaempfer) k.prozent = 0;
     lauf(z, 90); expect(z.kaempfer[0]!.prozent).toBe(0); expect(z.kaempfer[1]!.prozent).toBeGreaterThan(1);
     z.kaempfer[1]!.prozent = 300; bei(z, Teil.Sonne); lauf(z, 100); expect(z.kaempfer[1]!.leben).toBe(3); expect(z.kaempfer[1]!.amEnde).toBe(1);

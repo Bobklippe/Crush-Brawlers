@@ -268,6 +268,19 @@ klang("holzbahn", hall(zusammen((_pfiff(0.24), 0, 0.8), (_pfiff(0.55), 0.34, 1),
 klang("funk", hall(zusammen((np.sin(2 * np.pi * 2525 * zeit(0.22)) * huelle(int(0.22 * R), 0.004, 0.02), 0, 0.5), (norm(band(rauschen(0.8), 700, 2600)) * huelle(int(0.8 * R), 0.02, 0.1), 0.24, 0.28), (np.sin(2 * np.pi * 2475 * zeit(0.22)) * huelle(int(0.22 * R), 0.004, 0.02), 1.06, 0.5)), 0.2, 0.7), 0.2)
 klang("quietsch", hall(zusammen(*[(norm(np.tanh(2.5 * np.sin(2 * np.pi * np.cumsum(np.interp(np.linspace(0, 1, int(0.2 * R)), [0, 0.3, 1], [v, v * 1.5, v * 1.1])) / R))) * huelle(int(0.2 * R), 0.01, 0.06), 0.25 * i, 0.8) for i, v in enumerate((820, 980))]), 0.35, 1.1), 0.2)
 
+# Trägerschiff: nur tiefe und mittlere Töne, nichts über etwa 2200 Hz und kein Dauerrauschen
+_weich = lambda x, hoch=2200: norm(band(x, 60, hoch, flanke=2))
+klang("deckhupe", _weich(hall(zusammen(*[(norm(sum(norm(obertoene(m, 0.26, 5, 1.3)[:int(0.26 * R)]) for m in (50, 57))) * huelle(int(0.26 * R), 0.02, 0.09), 0.42 * j, 0.8) for j in range(3)]), 0.25, 0.8), 1600), 0.42)
+_n = int(2.0 * R)
+_schub = norm(band(rauschen(2.0), 90, 700, flanke=2))[:_n] * np.interp(np.linspace(0, 1, _n), [0, 0.35, 0.5, 1], [0, 0.8, 1, 0])
+klang("triebwerk", _weich(zusammen((_schub, 0, 0.6), (norm(gleiten(2.0, 150, 62, 1.4, "voll"))[:_n] * np.interp(np.linspace(0, 1, _n), [0, 0.35, 0.5, 1], [0, 0.8, 1, 0]), 0, 0.7)), 1300), 0.5)
+klang("sonnengong", _weich(hall(zusammen(*[(metall(2.2, f, GLOCKE[:3], 1.8), 0.34 * i, 0.7) for i, f in enumerate((196, 247, 294))]), 0.4, 1.8), 1500), 0.42)
+klang("sonnenglut", _weich(hall(sum(norm(obertoene(m, 2.4, 4, 1.6, vib=0.003)[:int(2.4 * R)]) for m in (43, 50, 55, 59)) * huelle(int(2.4 * R), 0.5, 1.3), 0.4, 1.6), 1200), 0.36)
+klang("versengt", _weich(zusammen((abkling(norm(band(rauschen(0.16), 250, 1100, flanke=2)), 26), 0, 0.7), (bauch(0.16, 240, 130, 24), 0, 0.6)), 1200), 0.16)
+_n = int(1.9 * R)
+_aechz = norm(np.tanh(2 * np.sin(2 * np.pi * np.cumsum(np.interp(np.linspace(0, 1, _n), [0, 0.3, 0.6, 1], [92, 138, 104, 74]) * (1 + 0.05 * np.sin(np.linspace(0, 160, _n)))) / R))) * huelle(_n, 0.25, 0.7)
+klang("rumpf", _weich(hall(zusammen((_aechz, 0, 0.7), (metall(1.6, 118, GLOCKE[:4], 2.4), 0.10, 0.8), (metall(1.4, 87, GLOCKE[:4], 2.4), 0.75, 0.7)), 0.35, 1.5), 1500), 0.55)
+
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):

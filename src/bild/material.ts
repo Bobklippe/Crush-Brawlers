@@ -16,7 +16,8 @@ void main() {
   vFarbe = color.rgb;
   #ifdef FARBPLAETZE
     // Entwürfe in der Dia-Show: Die Punkte tragen nur die Nummer ihres Farbplatzes und eine Helligkeit
-    vFarbe = uPlaetze[int(color.r * 16.0)] * color.g * 2.0;
+    // (Blau genau 0). Haut und Haare tragen echte Farben.
+    if (color.b < 0.004) vFarbe = uPlaetze[int(color.r * 16.0)] * color.g * 2.0;
   #endif
   vWerte = vec2(uv.x, 1.0 - uv.y);
   vRuhe = position;

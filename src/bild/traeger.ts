@@ -9,7 +9,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TRAEGER } from '../regeln/arena';
 import type { Zustand } from '../regeln/spiel';
-import { JAEGER, jaeger, LIFT, neigung, parkt, sonnenstand, stelleSchiff, Teil, teilVon } from '../regeln/traeger';
+import { ABLAUF, JAEGER, jaeger, LIFT, neigung, parkt, sonnenstand, stelleSchiff, Teil, teilVon } from '../regeln/traeger';
 import { Form, type Teilchensystem } from './effekte';
 import { EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
@@ -157,6 +157,7 @@ export class TraegerBild {
     }
 
     this.jaeger.add(this.baueJaeger(guete, true));
+    this.jaeger.scale.setScalar(1.25);
     this.jaeger.visible = false;
     G.add(this.jaeger);
 
@@ -233,20 +234,24 @@ export class TraegerBild {
     f.visible = !!j;
     if (j && v) {
       const x = (j.x + (v.x - j.x) * (1 - a)) / 1000, y = (j.y + (v.y - j.y) * (1 - a)) / 1000, faehrt = Math.abs(j.x - v.x);
-      f.position.set(x, y + (parkt(z) ? 0 : 0.12), -1.55);
-      f.rotation.set(0, s > 0 ? 0 : Math.PI, t === Teil.Landet ? -0.22 * Math.min(1, faehrt / 90) : t === Teil.Startet && j.y > 0 ? -0.32 : 0);
+      // Im Flug kommt er nach vorn zu den Kämpfern. Nach der Landung dreht er sich auf der Stelle um
+      const ruht = parkt(z), landete = t === Teil.Parkt && ABLAUF[z.ablauf - 1]?.[0] === Teil.Landet, um = t === Teil.Landet ? 0 : landete ? Math.min(1, (ABLAUF[z.ablauf]![1] - z.ablaufRest + a) / 100) : 1;
+      const vorn = ruht ? 0 : Math.min(1, faehrt / 90);
+      f.position.set(x, y + (ruht ? 0 : 0.12), -1.55 + 0.55 * vorn);
+      f.rotation.set(0, (s > 0 ? 0 : Math.PI) + Math.PI * (1 - um * um * (3 - 2 * um)), t === Teil.Landet ? (y > 0.3 ? 0.16 : -0.10 * vorn) : t === Teil.Startet && j.y > 0 ? -0.32 : 0);
       const schub = t === Teil.Startet ? 3.2 : t === Teil.Zuendet ? 0.35 + 1.1 * (1 - z.ablaufRest / 120) : t === Teil.Landet ? 0.9 : 0;
       for (const m of this.flammen) { m.visible = schub > 0; m.scale.set(Math.max(0.01, schub * (0.9 + 0.1 * Math.random())), 1, 1); }
       if (schub > 0 && (this.rauch -= dt) < 0) {
         this.rauch = 0.03;
-        this.teilchen.neu({ x: x + s * (1.9 + schub * 0.4), y: y + 0.6, z: -1.55 + (Math.random() - 0.5) * 1.6, vx: s * (4 + schub * 3), vy: 0.6 + Math.random(), form: Form.Weich, zug: 2.4, g0: 0.35, g1: 1.3, dauer: 0.8, vd: 1 }, t === Teil.Startet && Math.random() < 0.5 ? DUESE : QUALM, 0.45);
+        const h = t === Teil.Landet ? -s : s;
+        this.teilchen.neu({ x: x + h * (2.4 + schub * 0.4), y: y + 0.7, z: -1.3 + (Math.random() - 0.5) * 1.8, vx: h * (4 + schub * 3), vy: 0.6 + Math.random(), form: Form.Weich, zug: 2.4, g0: 0.35, g1: 1.3, dauer: 0.8, vd: 1 }, t === Teil.Startet && Math.random() < 0.5 ? DUESE : QUALM, 0.45);
       }
     }
-    // Bahn: beim Landen schräg von oben, beim Starten übers ganze Deck
+    // Bahn: beim Landen und beim Starten übers ganze Deck
     const an = t === Teil.Anflug ? 1 : t === Teil.Landet ? z.ablaufRest / 110 : t === Teil.Zuendet ? 1 : t === Teil.Startet ? Math.max(0, z.ablaufRest / 65 - 1) : 0, b = this.bahn, u = (b.material as ShaderMaterial).uniforms;
     b.visible = an > 0;
-    if (t === Teil.Anflug || t === Teil.Landet) { b.position.set(s * 20, 8.8, -1.1); b.rotation.z = Math.atan2(-8, -11 * s); b.scale.set(13.6, 1.5, 1); u.uLang!.value = 13.6; }
-    else { b.position.set(s * 7.2, 0.78, -1.1); b.rotation.z = s > 0 ? Math.PI : 0; b.scale.set(20, 1.5, 1); u.uLang!.value = 20; }
+    if (t === Teil.Anflug || t === Teil.Landet) { b.position.set(-s * 11, 0.9, -1.1); b.rotation.z = s > 0 ? 0 : Math.PI; b.scale.set(19, 1.8, 1); u.uLang!.value = 19; }
+    else { b.position.set(s * 7.2, 0.9, -1.1); b.rotation.z = s > 0 ? Math.PI : 0; b.scale.set(20, 1.8, 1); u.uLang!.value = 20; }
     u.uAn!.value = an * (0.75 + 0.25 * Math.sin(z.schritt * 0.35));
 
     // Sonne: geht mit der Warnung am Rand auf, zieht hinüber, die Schatten wandern mit
@@ -259,7 +264,7 @@ export class TraegerBild {
     p.slice(3, 8).forEach((q, i) => l.uDach.value[i]!.set(q.links / 1000, q.rechts / 1000, q.oben / 1000, q.oben > 100 ? 1 : 0));
     // Das geparkte Schiff wirft mit Rücken und Bauch Schatten
     const da = parkt(z), m = s * JAEGER.platz / 1000, halb = JAEGER.halb / 1000;
-    [1.5, 0.9, 0.45].forEach((y, i) => l.uDach.value[5 + i]!.set(m - halb, m + halb, y, da ? 1 : 0));
+    [1.85, 1.1, 0.55].forEach((y, i) => l.uDach.value[5 + i]!.set(m - halb, m + halb, y, da ? 1 : 0));
     z.kaempfer.forEach((k) => {
       if (k.hitze > 12 && Math.random() < dt * k.hitze * 0.6) {
         const brennt = k.hitze > 29;

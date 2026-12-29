@@ -105,6 +105,12 @@ export const MARKEN = {
   holzbahn: [177.6622, 3.8600],
   funk: [181.5822, 1.9800],
   quietsch: [183.6222, 1.5500],
-  sieg: [185.2322, 4.6000],
+  deckhupe: [185.2322, 1.9000],
+  triebwerk: [187.1922, 2.0000],
+  sonnengong: [189.2522, 4.6800],
+  sonnenglut: [193.9922, 4.0000],
+  versengt: [198.0522, 0.1600],
+  rumpf: [198.2722, 3.6500],
+  sieg: [201.9822, 4.6000],
 } as const;
 export type Klang = keyof typeof MARKEN;

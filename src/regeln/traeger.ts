@@ -1,6 +1,6 @@
 /**
  * Beepbops Heimat „Trägerschiff“: offenes Flugdeck im Erdorbit. Drei Gefahren laufen in einem festen Ablauf:
- * Ein Raumschiff landet, parkt und startet quer übers Deck. Die Sonne geht auf und brennt, nur im Schatten ist man sicher.
+ * Ein Raumschiff fegt zur Landung quer übers Deck, parkt und startet in Gegenrichtung. Die Sonne geht auf und brennt, nur im Schatten ist man sicher.
  * Und das ganze Schiff rollt, dann rutscht alles zur Seite. Alles folgt allein aus dem Spielzustand, nur ganze Zahlen.
  */
 import type { Arena, Plattform } from './arena';
@@ -9,15 +9,15 @@ import type { Zustand } from './spiel';
 export const Teil = { Ruhe: 0, Anflug: 1, Landet: 2, Parkt: 3, SonneWarnt: 4, Sonne: 5, Zuendet: 6, Startet: 7, RollWarnt: 8, Rollt: 9 } as const;
 /** Was nacheinander kommt und wie viele Schritte es dauert (48 sind eine Sekunde). Danach geht es von vorn los. */
 export const ABLAUF: readonly (readonly [teil: number, dauer: number])[] = [
-  [Teil.Ruhe, 480], [Teil.Anflug, 110], [Teil.Landet, 110], [Teil.Parkt, 150], [Teil.SonneWarnt, 200], [Teil.Sonne, 800], [Teil.Parkt, 70], [Teil.Zuendet, 120], [Teil.Startet, 130],
-  [Teil.Ruhe, 420], [Teil.RollWarnt, 190], [Teil.Rollt, 960],
-  [Teil.Ruhe, 380], [Teil.Anflug, 110], [Teil.Landet, 110], [Teil.Parkt, 280], [Teil.Zuendet, 120], [Teil.Startet, 130],
+  [Teil.Ruhe, 260], [Teil.Anflug, 120], [Teil.Landet, 110], [Teil.Parkt, 150], [Teil.SonneWarnt, 200], [Teil.Sonne, 800], [Teil.Parkt, 70], [Teil.Zuendet, 120], [Teil.Startet, 130],
+  [Teil.Ruhe, 220], [Teil.Anflug, 120], [Teil.Landet, 110], [Teil.Parkt, 110], [Teil.Zuendet, 120], [Teil.Startet, 130],
+  [Teil.Ruhe, 160], [Teil.RollWarnt, 190], [Teil.Rollt, 960],
 ];
 
 export const JAEGER = {
   /** Wo er parkt (rechts, sonst gespiegelt), halbe Länge, Höhe des Rückens. */
-  platz: 9000, halb: 1700, hoch: 1500,
-  schadenLandung: 10, schadenStart: 14,
+  platz: 9000, halb: 2100, hoch: 1850,
+  schadenLandung: 12, schadenStart: 14,
 } as const;
 export const JAEGER_STOSS = { stoss: [78, 62], basis: 180, wachs: 105 } as const;
 export const SONNE = {
@@ -26,8 +26,8 @@ export const SONNE = {
   /** So lange hält man es in der Sonne aus, danach alle `takt` Schritte ein Prozent. */
   schonfrist: 30, takt: 24, hoechstens: 45,
 } as const;
-/** Schub je Schritt bei voller Schräglage und Gewicht 100. Der Schild hält einen mit Magnetstiefeln am Deck. */
-export const ROLLEN = { boden: 66, schild: 10, luft: 74 } as const;
+/** Schub je Schritt bei voller Schräglage. Onno rennt 104 je Schritt, er kommt also gerade noch dagegen an. Der Schild hält einen mit Magnetstiefeln am Deck. */
+export const ROLLEN = { boden: 94, schild: 14, luft: 74 } as const;
 export const LIFT = { x: 4900, halb: 1300, oben: 2700, fahrt: 170, pause: 120 } as const;
 const FERN = 900000;
 
@@ -40,17 +40,20 @@ export const parkt = (z: Zustand): boolean => { const t = teilVon(z); return t >
 export function jaeger(z: Zustand): { x: number; y: number } | null {
   const t = teilVon(z), n = seit(z), s = z.jaegerSeite;
   if (parkt(z)) return { x: s * JAEGER.platz, y: 0 };
-  if (t === Teil.Landet) { const r = 110 - n, q = ((r * r * 1000) / 12100) | 0; return { x: s * (JAEGER.platz + q * 11), y: q * 8 }; }
+  if (t === Teil.Landet) { /* von der Gegenseite, über dem mittleren Deck schon ganz unten */ const r = 110 - n, q = ((r * r * 1000) / 12100) | 0; return { x: s * (JAEGER.platz - q * 25), y: Math.max(0, q - 560) * 14 }; }
   if (t !== Teil.Startet) return null;
   const x = JAEGER.platz - ((n * n * 175) / 100 | 0);
   return { x: s * x, y: x < -5000 ? ((-5000 - x) * 45 / 100) | 0 : 0 };
 }
 
-/** Schräglage in Tausendsteln, mit Vorzeichen: erst zur einen, dann zur anderen Seite. */
+/** Wohin der Jäger gerade fliegt: bei der Landung zu seinem Platz, beim Start zurück. */
+export const flugrichtung = (z: Zustand): number => (teilVon(z) === Teil.Anflug || teilVon(z) === Teil.Landet ? z.jaegerSeite : -z.jaegerSeite);
+
+/** Schräglage in Tausendsteln, mit Vorzeichen: dreimal, immer abwechselnd zur einen und zur anderen Seite. */
 export function neigung(z: Zustand): number {
   if (teilVon(z) !== Teil.Rollt) return 0;
-  const halb = 480, n = seit(z), h = n % halb, rampe = 90;
-  return z.ablaufRichtung * (n < halb ? 1 : -1) * ((Math.min(rampe, h, halb - h) * 1000 / rampe) | 0);
+  const halb = 320, n = seit(z), h = n % halb, rampe = 70;
+  return z.ablaufRichtung * (((n / halb) | 0) % 2 ? -1 : 1) * ((Math.min(rampe, h, halb - h) * 1000 / rampe) | 0);
 }
 
 /** Wie weit die Sonne schräg steht: Versatz zur Sonne hin je 1000 Höhe. Null heißt, sie scheint nicht. */

@@ -44,6 +44,8 @@ nur in den Einstellungen, Englisch ist voreingestellt.
   Bart: richtige Nase, feine Strähnen, keine Knetwürste, ausgearbeitet wie die jetzige Tilda) in die Dia-Show stellen und wählen oder mischen lassen.
 - Beepbop (Arbeitsname war „Papa Kai“, im Code heißt er noch `kai`; in Arbeit): zehn ganze Entwürfe und die gewählte Mischung K in der Dia-Show, gebaut von `blender/papakai.py` (Bewegungen), `papakai_teile.py` (Baukasten, Anzüge) und `papakai_ausruestung.py` (Helme, Flügel, Kanonen, Schwerter). Look: dunkles Metall, nur wenige Stellen leuchten türkis,
   Flügel klein und nur im Flug zu sehen. Die Punkte tragen Farbplätze statt Farben (`FARBPLAETZE` in `material.ts`), die Farben stehen in `src/diashow/sammlung.ts`. Prüfen mit `node werkzeuge/diashow.mjs <adresse> kai`.
+- Sojina (keltische Kriegerprinzessin, fünfte Figur; bisher nur Entwürfe): sieben Entwürfe A bis G in der Dia-Show, A nach der Skizze, G in voller Rüstung statt Kleid. Gebaut von `blender/sojina_teile.py` (Teile, Farbplätze, Haarketten) und `blender/sojina.py`
+  (Bewegungen). Haut und Haare tragen echte Farben, alles andere Farbplätze (Blau genau 0). Prüfen mit `node werkzeuge/diashow.mjs <adresse> sojina`.
 - Export als GLB nach `public/modelle/`, höchstens etwa 15.000 Dreiecke pro Figur.
 - Jedes Modell von vorn, von der Seite und schräg rendern (`pruefbilder/`, nicht im Repository), ehrlich
   beurteilen, mindestens dreimal nachbessern und danach im laufenden Spiel prüfen.
@@ -87,7 +89,7 @@ nur in den Einstellungen, Englisch ist voreingestellt.
   Vier Flächen, dazwischen drei Krater ohne Boden (`SCHLUND` in `spielzeug.ts` muss zu den Lücken in `arena.ts` passen). Mehr als zwei starten bei `mondplatz`.
   Hügel stehen als `profil` an der Plattform, Höhe immer mit `hoeheBei` aus `arena.ts` abfragen. `uGrau` schaltet die violetten Schatten ab und rechnet kleine Krater.
 - Beepbops Trägerschiff (Flugdeck im Erdorbit, bisher grobe Fassung zum Testen): Ablauf der Gefahren (`ABLAUF`: Schiff landet und startet, Sonne brennt außerhalb der Schatten, Deck kippt) und Aufzüge rechnet `src/regeln/traeger.ts`,
-  das Bild `src/bild/traeger.ts` (Formen noch im Code, Schatten nach derselben Formel wie `imSchatten`), den Himmel `erdhimmel.ts` mit echter Erdkarte aus `blender/erde.py`. Musik und Klänge sind noch geliehen. Prüfen mit `node werkzeuge/traeger.mjs`.
+  das Bild `src/bild/traeger.ts` (Formen noch im Code, Schatten nach derselben Formel wie `imSchatten`), den Himmel `erdhimmel.ts` mit echter Erdkarte aus `blender/erde.py`. Jäger fegen beim Landen und Starten quer übers Deck. Eigene Klänge sind tief und kurz (kein Rauschen, nichts Hohes), die Musik ist noch geliehen. Prüfen mit `node werkzeuge/traeger.mjs`.
 - Arenen werden schon im Menü geladen und vorbereitet (`bereite` und `probiere` in `welt.ts`, `probe` in `nachbearbeitung.ts`), sonst stockt der Kampfstart. Neue Arena dort eintragen.
 - Vor jeder neuen Arena oder Figur zuerst echte Fotos und Vorbilder im Internet ansehen und die eigenen Bilder daran messen. Boden und Himmel müssen sich klar unterscheiden, nie alles in einer Farbe.
 
