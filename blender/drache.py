@@ -21,6 +21,10 @@ def glatt(a, b, x):
     t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 
 
+def ton(c, s=.08):
+    k = 1 + R.uniform(-s, s); return tuple(min(1, x * k) for x in c)
+
+
 class Tier(Form):
     """Form, die sich zu jedem Punkt auch die Lage der Schuppen merkt."""
     def __init__(self):
@@ -28,17 +32,6 @@ class Tier(Form):
 
     def teil(self, *a, **k):
         r = super().teil(*a, **k); self.s += [(0, 0)] * (len(self.p) - len(self.s)); return r
-
-
-def catmull(P, je):
-    """Glatte Zwischenwerte durch alle Stützstellen."""
-    aus = []
-    for i in range(len(P) - 1):
-        a, b, c, d = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, len(P) - 1)]
-        for k in range(je):
-            t = k / je
-            aus.append(tuple(.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t ** 3) for p, q, r, s in zip(a, b, c, d)))
-    return aus + [tuple(P[-1])]
 
 
 def kette(gelenke, x):
@@ -88,7 +81,15 @@ def mische(a, b, t):
 def stachel(F, fuss, spitze, dick, gew, c=HORN, c2=HORNSPITZE, seg=5, krumm=None):
     a, b = Vector(fuss), Vector(spitze); m = (a + b) / 2 + Vector(krumm or (0, 0, 0))
     d = dick if isinstance(dick, tuple) else (dick, dick)
-    F.schlauch([a, m, b], [d, (d[0] * .62, d[1] * .62), (.004, .004)], [c, misch(c, c2, .35), c2], seg, GLANZ, gew)
+    F.wurst([a, m, b], [d, (d[0] * .68, d[1] * .68), (.004, .004)], [c, misch(c, c2, .35), c2], seg + 2, 2 if d[0] < .04 else 3, GLANZ, gew)
+
+
+def beidseits(F, bau):
+    """Baut die linke Seite und spiegelt sie an der Körpermitte."""
+    n = len(F.p); bau(F); m = len(F.p); F.spiegeln(n, m)
+    # `spiegeln` kippt an der X-Achse, hier liegt die Körpermitte aber auf der Y-Ebene
+    for i in range(m - n): q = F.p[n + i]; F.p[m + i] = Vector((q.x, -q.y, q.z))
+    F.s += F.s[n:m]
 
 
 def spiegelname(w): return {k.replace(".L", ".R"): g for k, g in w.items()}
@@ -117,7 +118,7 @@ def kopf(F):
     K, U = {"kopf": 1}, {"kiefer": 1}
     # Schädel als Ringe (x, halbe Breite, Oberkante, Unterkante): breite Jochbögen, eingezogene Schnauze, hochgezogene Nase
     def haut(St, w, ton, eck, seg=14):
-        St = catmull(St, 3); ringe, farb, schup = [], [], []
+        St = catmull(St, 5); ringe, farb, schup = [], [], []
         for x, b, o, u in St:
             m, h = (o + u) / 2, (o - u) / 2; ring = []
             for j in range(seg):
@@ -125,10 +126,16 @@ def kopf(F):
                 ring.append((x, math.copysign(abs(sa) ** e, sa) * b * (1 - .22 * max(0, ca)), m + math.copysign(abs(ca) ** e, ca) * h)); farb.append(ton(x, ca)); schup.append((x * 1.9, j / seg * 3.0))
             ringe.append(ring)
         n0 = len(F.p); F.ringe(ringe, farb, MATT, w); F.s[n0:] = schup
-    haut([(3.85, .22, 1.33, .88), (4.10, .33, 1.42, .86), (4.40, .37, 1.44, .92), (4.68, .30, 1.36, .95), (4.98, .215, 1.24, .95), (5.28, .185, 1.19, .94), (5.52, .175, 1.21, .95), (5.68, .12, 1.14, .98), (5.73, .03, 1.07, 1.02)], K,
-         lambda x, ca: misch(misch(FLANKE, ROT, glatt(-.5, .1, ca)), RUECKEN, glatt(.2, .9, ca)), 2.35, 16)
+    ab = len(F.p); haut([(3.60, .245, 1.27, .78), (3.85, .27, 1.33, .84), (4.10, .33, 1.42, .86), (4.40, .37, 1.44, .92), (4.68, .30, 1.36, .95), (4.98, .215, 1.24, .95), (5.28, .185, 1.19, .94), (5.52, .175, 1.21, .95), (5.68, .12, 1.14, .98), (5.73, .03, 1.07, 1.02)], K,
+         lambda x, ca: misch(misch(FLANKE, ROT, glatt(-.5, .1, ca)), RUECKEN, glatt(.2, .9, ca)), 2.35, 24)
+    for s in (-1, 1):
+        F.wurst([(4.16, s * .25, 1.38), (4.42, s * .315, 1.41), (4.66, s * .285, 1.345), (4.88, s * .20, 1.265), (5.10, s * .12, 1.23)], [(.06, .06), (.095, .07), (.075, .055), (.05, .04), .03], [RUECKEN, HORN, HORN, RUECKEN, RUECKEN], 12, 4, MATT, K)
+        F.kugel((4.22, s * .27, 1.06), (.25, .115, .17), FLANKE, 14, 9, MATT, K); F.kugel((4.60, s * .25, 1.13), (.20, .07, .05), ROT, 12, 8, MATT, K)
+        F.kugel((5.58, s * .10, 1.165), (.085, .062, .068), RUECKEN, 12, 8, MATT, K)
+        F.wurst([(4.18, s * .19, 1.33), (4.08, s * .235, 1.45), (3.95, s * .29, 1.57)], [.17, .15, .11], [RUECKEN, RUECKEN, HORN], 12, 3, MATT, K)
+    F.guss(ab, .023, 4, 3600)
     # Unterkiefer, leicht geöffnet
-    haut([(3.95, .20, .98, .74), (4.25, .27, .93, .70), (4.60, .23, .84, .62), (5.00, .165, .74, .54), (5.35, .135, .67, .49), (5.52, .06, .63, .52)], U, lambda x, ca: misch(BAUCH, ROT, glatt(-.7, .3, ca)), 2.2, 12)
+    haut([(3.95, .20, .98, .74), (4.25, .27, .93, .70), (4.60, .23, .84, .62), (5.00, .165, .74, .54), (5.35, .135, .67, .49), (5.52, .06, .63, .52)], U, lambda x, ca: misch(BAUCH, ROT, glatt(-.7, .3, ca)), 2.2, 18)
     # Rachen glüht
     F.schlauch([(4.05, 0, .92), (4.55, 0, .885), (5.15, 0, .80)], [(.17, .05), (.20, .05), (.10, .03)], [GLUT, GLUT, misch(GLUT, HAUT2, .6)], 8, LICHT, U, quer=(0, 1, 0))
     F.schlauch([(4.6, 0, .80), (5.0, 0, .82), (5.32, 0, .80)], [(.08, .03), (.07, .025), (.015, .01)], farbe("#a33024"), 6, GLANZ, U, quer=(0, 1, 0))
@@ -136,31 +143,39 @@ def kopf(F):
         # Zähne: oben größer, vorn zwei Fänge
         for i in range(8):
             x = 4.42 + i * .155; l = (.10, .14, .11, .15, .12, .17, .22, .16)[i]; b = .33 - .19 * glatt(4.4, 5.5, x)
-            stachel(F, (x, s * b * .80, 1.03), (x - .035, s * b * .84, .965 - l), (.046, .034), K, farbe('#c98a6a'), ZAHN, 5, krumm=(.015, 0, 0))
+            stachel(F, (x, s * b * .80, 1.03), (x - .035, s * b * .84, .965 - l), (.036, .028), K, farbe('#c98a6a'), ZAHN, 5, krumm=(.015, 0, 0))
         for i in range(6):
             x = 4.50 + i * .165; zz = .86 - (x - 4.4) * .19; b = .235 - .10 * glatt(4.5, 5.4, x)
-            stachel(F, (x, s * b * .76, zz - .09), (x - .03, s * b * .86, zz + (.10, .12, .10, .13, .11, .18)[i]), (.042, .032), U, farbe('#c98a6a'), ZAHN, 5, krumm=(.012, 0, 0))
+            stachel(F, (x, s * b * .76, zz - .09), (x - .03, s * b * .86, zz + (.10, .12, .10, .13, .11, .18)[i]), (.032, .026), U, farbe('#c98a6a'), ZAHN, 5, krumm=(.012, 0, 0))
         # Augen unter schweren Brauen
-        F.kugel((4.56, s * .275, 1.245), (.11, .062, .075), AUGE, 9, 6, LICHT, K); F.kugel((4.585, s * .318, 1.245), (.02, .022, .066), farbe("#1a0608"), 6, 5, GLANZ, K)
-        F.schlauch([(4.22, s * .27, 1.40), (4.45, s * .325, 1.405), (4.66, s * .295, 1.335), (4.84, s * .215, 1.265)], [(.05, .05), (.075, .055), (.06, .045), .012], [RUECKEN, HORN, HORN, RUECKEN], 7, MATT, K)
+        F.kugel((4.56, s * .275, 1.245), (.11, .062, .075), AUGE, 16, 10, LICHT, K); F.kugel((4.585, s * .318, 1.245), (.02, .022, .066), farbe("#1a0608"), 10, 7, GLANZ, K)
+        F.wurst([(4.44, s * .30, 1.185), (4.57, s * .345, 1.165), (4.70, s * .27, 1.20)], [.012, .026, .012], RUECKEN, 8, 3, MATT, K)
         # Große Hörner schwingen nach hinten und an der Spitze wieder hoch
-        H = catmull([(4.16, s * .20, 1.38, .115), (3.92, s * .30, 1.60, .105), (3.52, s * .44, 1.80, .088), (3.05, s * .56, 1.90, .064), (2.62, s * .60, 2.02, .036), (2.32, s * .56, 2.24, .004)], 3)
-        F.schlauch([h[:3] for h in H], [h[3] * (1 + .10 * (i % 2)) for i, h in enumerate(H)], [misch(HORN, HORNSPITZE, glatt(.35, 1, i / len(H))) for i in range(len(H))], 8, GLANZ, K)
+        H = catmull([(4.16, s * .20, 1.38, .115), (3.92, s * .30, 1.60, .105), (3.52, s * .44, 1.80, .088), (3.05, s * .56, 1.90, .064), (2.62, s * .60, 2.02, .036), (2.32, s * .56, 2.24, .004)], 6)
+        F.schlauch([h[:3] for h in H], [h[3] * (1 + .07 * (i % 2)) for i, h in enumerate(H)], [misch(HORN, HORNSPITZE, glatt(.35, 1, i / len(H))) for i in range(len(H))], 12, GLANZ, K)
         stachel(F, (4.05, s * .30, 1.22), (3.42, s * .62, 1.30), .07, K, krumm=(0, s * .05, .02)); stachel(F, (4.08, s * .32, 1.04), (3.56, s * .60, .92), .055, K, krumm=(0, s * .04, -.03)); stachel(F, (4.12, s * .23, .80), (3.70, s * .42, .58), .048, U)
         # Hautkragen zwischen den Backenstacheln
         q = Vector((0, .008, 0)); L = [Vector((4.02, s * .30, 1.24)), Vector((3.48, s * .60, 1.29)), Vector((3.72, s * .52, 1.10)), Vector((3.60, s * .58, .93)), Vector((4.05, s * .31, 1.02))]
         F.teil([p - q for p in L] + [p + q for p in L], [(0, 1, 2), (0, 2, 4), (2, 3, 4), (5, 6, 7), (5, 7, 9), (7, 8, 9)], [HAUT2, HAUT, HAUT, HAUT, HAUT2] * 2, FLUGHAUT, K)
-        F.kugel((5.60, s * .10, 1.165), (.055, .04, .045), RUECKEN, 7, 5, MATT, K); F.kugel((5.635, s * .118, 1.165), (.022, .018, .022), GLUT, 5, 4, LICHT, K)
+        F.kugel((5.645, s * .118, 1.165), (.022, .018, .022), GLUT, 5, 4, LICHT, K)
     for i in range(4): x = 4.98 + i * .15; stachel(F, (x, 0, 1.225 - i * .008), (x - .08, 0, 1.36 - i * .025), .032, K)
     for i in range(3): x = 5.42 - i * .3; stachel(F, (x, 0, .50 + i * .055), (x - .16, 0, .32 + i * .06), .035, U)
+
+
+def fleisch(F):
+    """Arme, Schenkel und Vorderbeine der linken Seite. Sie werden mit dem Rumpf zu einer Haut gegossen."""
+    A, U, H = {"arm.L": 1}, {"unterarm.L": 1}, {"hand.L": 1}
+    rohr(F, [(.55, .20, .20), SCHULTER, SCHULTER.lerp(ELLBOGEN, .45) + Vector((-.05, 0, -.02)), ELLBOGEN], [(.34, .40), (.29, .31), (.20, .22), (.135, .14)], [ROT, RUECKEN, RUECKEN, KNOCHEN], 10, [{"brust": 1}, {"brust": .45, "arm.L": .55}, A, {"arm.L": .5, "unterarm.L": .5}], je=3)
+    rohr(F, [ELLBOGEN, ELLBOGEN.lerp(HANDGELENK, .3) + Vector((.05, 0, .02)), HANDGELENK], [.145, (.165, .17), .115], [KNOCHEN, RUECKEN, KNOCHEN], 9, [{"arm.L": .5, "unterarm.L": .5}, U, {"unterarm.L": .5, "hand.L": .5}], je=3)
+    F.kugel(HANDGELENK, .155, KNOCHEN, 12, 8, MATT, H)
+    F.kugel((.80, .42, .34), (.42, .30, .34), ROT, 14, 9, MATT, {"brust": .75, "arm.L": .25})
+    beinfleisch(F)
 
 
 def fluegel(F):
     """Linker Flügel (+Y). Der rechte entsteht durch Spiegeln."""
     A, U, H = {"arm.L": 1}, {"unterarm.L": 1}, {"hand.L": 1}
-    rohr(F, [(.55, .20, .20), SCHULTER, SCHULTER.lerp(ELLBOGEN, .45) + Vector((-.05, 0, -.02)), ELLBOGEN], [(.34, .40), (.29, .31), (.20, .22), (.135, .14)], [ROT, RUECKEN, RUECKEN, KNOCHEN], 10, [{"brust": 1}, {"brust": .45, "arm.L": .55}, A, {"arm.L": .5, "unterarm.L": .5}], je=3)
-    rohr(F, [ELLBOGEN, ELLBOGEN.lerp(HANDGELENK, .3) + Vector((.05, 0, .02)), HANDGELENK], [.14, (.155, .16), .10], [KNOCHEN, RUECKEN, KNOCHEN], 9, [{"arm.L": .5, "unterarm.L": .5}, U, {"unterarm.L": .5, "hand.L": .5}], je=3)
-    F.kugel(HANDGELENK, .135, KNOCHEN, 9, 6, MATT, H); stachel(F, HANDGELENK + Vector((.05, 0, .05)), HANDGELENK + Vector((.55, -.12, .30)), .075, H, krumm=(.02, 0, .10)); stachel(F, HANDGELENK, HANDGELENK + Vector((.42, .30, .02)), .055, H, krumm=(.03, 0, .06))
+    stachel(F, HANDGELENK + Vector((.05, 0, .05)), HANDGELENK + Vector((.55, -.12, .30)), .075, H, krumm=(.02, 0, .10)); stachel(F, HANDGELENK, HANDGELENK + Vector((.42, .30, .02)), .055, H, krumm=(.03, 0, .06))
     stachel(F, ELLBOGEN, ELLBOGEN + Vector((-.42, .05, .16)), .07, U)
     def g(i, t):
         a, b = {f"finger{i + 1}a.L": 1}, {f"finger{i + 1}b.L": 1}
@@ -178,31 +193,34 @@ def fluegel(F):
     for i in range(3):
         def P(a, t, i=i):
             q = t * (1 - .20 * math.sin(math.pi * a) ** .8); p = strahl(i, q).lerp(strahl(i + 1, q), a); p.z -= .30 * math.sin(math.pi * a) * t ** 1.3; return p
-        tuch(P, lambda a, t, i=i: mische(g(i, t), g(i + 1, t), a), hautton, 6, 10)
+        tuch(P, lambda a, t, i=i: mische(g(i, t), g(i + 1, t), a), hautton, 9, 14)
     oben = lambda u: HANDGELENK.lerp(ELLBOGEN, u / .5) if u < .5 else ELLBOGEN.lerp(SCHULTER, (u - .5) / .5)
     def armw(u): return mische(H, U, glatt(0, .12, u)) if u < .3 else mische(U, A, glatt(.4, .6, u)) if u < .8 else mische(A, {"brust": 1}, glatt(.85, 1, u) * .6)
     def P(u, v):
         spitze = strahl(3, 1); p = oben(u).lerp(spitze.lerp(HUEFTE, u), v * (1 - .24 * math.sin(math.pi * min(1, u * 1.05)) ** .9)); s = (1 - u) ** 4; p = p.lerp(strahl(3, v), s); p.z -= .34 * math.sin(math.pi * u) * math.sin(math.pi * min(1, v * .75)); return p
-    tuch(P, lambda u, v: mische(mische(armw(u), mische({"finger4b.L": 1}, {"becken": 1}, glatt(.1, 1, u)), glatt(0, 1, v)), g(3, v), (1 - u) ** 3), lambda u, v: hautton(.2 + u * .6, v), 9, 10)
+    tuch(P, lambda u, v: mische(mische(armw(u), mische({"finger4b.L": 1}, {"becken": 1}, glatt(.1, 1, u)), glatt(0, 1, v)), g(3, v), (1 - u) ** 3), lambda u, v: hautton(.2 + u * .6, v), 14, 14)
     # Vorderer Hautsaum zwischen Schulter und Handgelenk
     tuch(lambda u, v: oben(u).lerp(HANDGELENK.lerp(Vector((1.35, .55, .40)), u), v * .92) , lambda u, v: mische(armw(u), mische(H, {"brust": 1}, u), v * .8), hautton, 8, 3)
 
 
-def bein(F):
+def beinfleisch(F):
     B, S, Z = {"bein.L": 1}, {"schenkel.L": 1}, {"fuss.L": 1}
-    rohr(F, [(-1.15, .28, .02), (-1.45, .52, -.22), (-1.95, .62, -.52), (-2.35, .60, -.62)], [(.34, .40), (.33, .36), (.20, .22), .13], [ROT, FLANKE, ROT, RUECKEN], 10, [{"becken": 1}, {"becken": .3, "bein.L": .7}, B, {"bein.L": .5, "schenkel.L": .5}], je=3)
-    rohr(F, [(-2.35, .60, -.62), (-2.85, .58, -.50), (-3.35, .56, -.46)], [.135, .12, .085], [RUECKEN, ROT, RUECKEN], 8, [{"bein.L": .5, "schenkel.L": .5}, S, {"schenkel.L": .5, "fuss.L": .5}], je=2)
-    F.kugel((-3.42, .56, -.47), (.13, .11, .09), RUECKEN, 8, 5, MATT, Z)
+    rohr(F, [(-1.10, .26, .04), (-1.45, .52, -.20), (-1.95, .62, -.50), (-2.35, .60, -.62)], [(.36, .42), (.37, .42), (.24, .27), .15], [ROT, FLANKE, ROT, RUECKEN], 14, [{"becken": 1}, {"becken": .3, "bein.L": .7}, B, {"bein.L": .5, "schenkel.L": .5}], je=4)
+    rohr(F, [(-2.35, .60, -.62), (-2.60, .59, -.55), (-3.0, .57, -.49), (-3.42, .56, -.47)], [.15, (.155, .165), .10, (.13, .10)], [RUECKEN, ROT, ROT, RUECKEN], 12, [{"bein.L": .5, "schenkel.L": .5}, S, S, Z], je=3)
+    rohr(F, [(1.05, .34, -.30), (.88, .50, -.52), (.72, .62, -.74), (.98, .60, -1.0)], [.20, .15, .105, .085], [ROT, ROT, RUECKEN, RUECKEN], 10, [{"brust": 1}, {"klaue.L": .8, "brust": .2}, {"klaue.L": 1}, {"klaue.L": 1}], je=3)
+
+
+def bein(F):
+    Z = {"fuss.L": 1}
     for q, w in ((-.10, -.16), (0, -.02), (.10, .13)):
-        F.schlauch([(-3.44, .56 + q, -.47), (-3.72, .56 + q + w * .6, -.50), (-3.92, .56 + q + w, -.58)], [.06, .055, .04], RUECKEN, 6, MATT, Z); stachel(F, (-3.90, .56 + q + w, -.57), (-4.16, .56 + q + w * 1.3, -.78), .042, Z, krumm=(-.03, 0, .06))
-    stachel(F, (-3.36, .56, -.52), (-3.12, .56, -.78), .04, Z)
-    # Kleine Vorderkrallen an der Brust
-    rohr(F, [(.95, .42, -.38), (.72, .62, -.72), (.98, .60, -.98)], [.15, .095, .06], [ROT, RUECKEN, RUECKEN], 8, {"klaue.L": 1}, je=2)
-    for w in (-.09, 0, .09): stachel(F, (.98, .60 + w * .5, -.98), (1.26, .58 + w * 1.6, -1.14), .035, {"klaue.L": 1}, krumm=(.02, 0, -.0))
+        F.wurst([(-3.40, .56 + q * .8, -.46), (-3.58, .56 + q + w * .3, -.42), (-3.76, .56 + q + w * .7, -.47), (-3.93, .56 + q + w, -.60)], [.07, .066, .058, .046], RUECKEN, 9, 3, MATT, Z); stachel(F, (-3.90, .56 + q + w, -.57), (-4.18, .56 + q + w * 1.3, -.84), .046, Z, krumm=(-.05, 0, .07))
+    stachel(F, (-3.36, .56, -.50), (-3.10, .56, -.80), .045, Z, krumm=(.04, 0, .05))
+    K = {"klaue.L": 1}
+    for w in (-.09, 0, .09): F.wurst([(.97, .60 + w * .4, -.98), (1.08, .60 + w * .9, -.98), (1.17, .59 + w * 1.3, -1.06)], [.045, .04, .03], RUECKEN, 8, 2, MATT, K); stachel(F, (1.15, .59 + w * 1.25, -1.04), (1.28, .58 + w * 1.6, -1.26), .032, K, krumm=(.04, 0, .02))
 
 
 def drache():
-    F = Tier(); leib(F, LEIB, KNOTEN, leibton, 18, 4, 2.15); kopf(F)
+    F = Tier(); leib(F, LEIB, KNOTEN, leibton, 28, 6, 2.15); beidseits(F, fleisch); F.guss(0, .046, 5, 9000); kopf(F)
     # Bauchplatten: jede überlappt die nächste
     for i in range(34):
         x = 3.55 - i * .235; S = [s for s in LEIB]; k = next(j for j in range(len(S) - 1) if S[j][0] <= x <= S[j + 1][0]); t = (x - S[k][0]) / (S[k + 1][0] - S[k][0]); z, b, h = (S[k][q] + (S[k + 1][q] - S[k][q]) * t for q in (1, 2, 3))
@@ -212,13 +230,10 @@ def drache():
     while x > -8.6:
         S = LEIB; k = next(j for j in range(len(S) - 1) if S[j][0] <= x <= S[j + 1][0]); t = (x - S[k][0]) / (S[k + 1][0] - S[k][0]); z, h = (S[k][q] + (S[k + 1][q] - S[k][q]) * t for q in (1, 3))
         g = .26 + .34 * math.exp(-((x - 1.1) / 1.9) ** 2) + .10 * (i % 2); g *= 1 - .55 * glatt(-3, -8.6, x)
-        neig = .35 if x < 1.2 else .55; F.schlauch([(x + g * .22, 0, z + h * .92), (x - g * .18, 0, z + h + g * .55), (x - g * (.4 + neig), 0, z + h + g)], [(.045 + g * .05, g * .42), (.03 + g * .03, g * .25), (.004, .004)], [RUECKEN, HORN, HORNSPITZE], 6, GLANZ, kette(KNOTEN, x), quer=(0, 1, 0)); x -= .20 + g * .52; i += 1
+        neig = .35 if x < 1.2 else .55; F.wurst([(x + g * .22, 0, z + h * .92), (x - g * .18, 0, z + h + g * .55), (x - g * (.4 + neig), 0, z + h + g)], [(.045 + g * .05, g * .42), (.03 + g * .03, g * .25), (.004, .004)], [RUECKEN, HORN, HORNSPITZE], 8, 3, GLANZ, kette(KNOTEN, x), quer=(0, 1, 0)); x -= .20 + g * .52; i += 1
     # Schwanzspitze wie ein Speerblatt
-    W = {"schwanz7": 1}; F.schlauch([(-9.55, 0, -.07), (-9.9, 0, -.05), (-10.35, 0, -.03), (-11.0, 0, .0)], [(.05, .05), (.40, .035), (.24, .03), (.004, .004)], [RUECKEN, HAUT2, HAUT, HORNSPITZE], 6, GLANZ, W, quer=(0, 1, 0))
-    n = len(F.p); fluegel(F); bein(F); m = len(F.p); F.spiegeln(n, m)
-    # `spiegeln` kippt an der X-Achse, hier liegt die Körpermitte aber auf der Y-Ebene
-    for i in range(m - n): q = F.p[n + i]; F.p[m + i] = Vector((q.x, -q.y, q.z))
-    F.s += F.s[n:m]
+    W = {"schwanz7": 1}; F.wurst([(-9.55, 0, -.07), (-9.9, 0, -.05), (-10.35, 0, -.03), (-11.0, 0, .0)], [(.05, .05), (.40, .035), (.24, .03), (.004, .004)], [RUECKEN, HAUT2, HAUT, HORNSPITZE], 8, 4, GLANZ, W, quer=(0, 1, 0))
+    beidseits(F, lambda f: (fluegel(f), bein(f)))
     K = {"becken": ((-1.3, 0, 0), (0, 0, .05), None), "brust": ((0, 0, .05), (1.45, 0, .2), "becken")}
     hoch = lambda x: next(a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(LEIB, LEIB[1:]) if a[0] <= x <= b[0])
     vor = "brust"
@@ -242,19 +257,21 @@ AS, AE, AH = Vector((.55, .30, .25)), Vector((.15, 1.35, .48)), Vector((.72, 2.4
 def adler():
     F = Tier(); G = [(-1.6, "schwanz"), (-.9, "becken"), (.0, "brust"), (.85, "hals"), (1.25, "kopf")]
     leib(F, [(-1.7, .0, .10, .06), (-1.2, 0, .25, .20), (-.6, -.02, .40, .40), (.05, -.02, .47, .50), (.6, .08, .37, .42), (.95, .20, .26, .28), (1.25, .28, .235, .25), (1.5, .30, .17, .18), (1.62, .29, .08, .09)], G,
-         lambda x, ca: misch(misch(FEDER2, FEDER, glatt(-.4, .5, ca)), WEISS, glatt(.55, .95, x)), 12, 3)
+         lambda x, ca: misch(misch(FEDER2, FEDER, glatt(-.4, .5, ca)), WEISS, glatt(.55, .95, x)), 20, 5); A, U, H = {"arm.L": 1}, {"unterarm.L": 1}, {"hand.L": 1}
+    beidseits(F, lambda f: rohr(f, [(.25, .10, .10), AS, AE, AH, (.50, 3.1, .50)], [(.24, .26), (.20, .20), (.13, .11), (.10, .08), .04], [FEDER2, FEDER, FEDER, FEDER, FEDER], 8, [{"brust": 1}, {"brust": .5, "arm.L": .5}, {"arm.L": .5, "unterarm.L": .5}, {"unterarm.L": .5, "hand.L": .5}, H], je=3))
+    F.guss(0, .03, 3, 2600)
     K = {"kopf": 1}
-    F.schlauch([(1.48, 0, .30), (1.72, 0, .32), (1.90, 0, .24), (1.95, 0, .08)], [(.10, .10), (.075, .095), (.045, .06), .006], [farbe("#f2b93a")] * 3 + [farbe("#5a3a12")], 8, GLANZ, K)
-    for s in (-1, 1): F.kugel((1.42, s * .165, .345), (.042, .026, .038), farbe("#ffcf3a"), 7, 5, GLANZ, K); F.schlauch([(1.28, s * .15, .42), (1.44, s * .185, .405), (1.58, s * .12, .37)], [.02, .034, .008], FEDER2, 5, MATT, K)
+    F.wurst([(1.46, 0, .30), (1.66, 0, .325), (1.83, 0, .275), (1.90, 0, .15), (1.885, 0, .07)], [(.105, .12), (.08, .105), (.052, .07), (.026, .032), .004], [farbe("#f2b93a")] * 3 + [farbe("#c98a2a"), farbe("#5a3a12")], 14, 4, GLANZ, K)
+    for s in (-1, 1): F.kugel((1.42, s * .165, .345), (.050, .032, .046), farbe("#ffcf3a"), 12, 8, GLANZ, K); F.kugel((1.445, s * .192, .345), (.020, .010, .022), farbe("#160d08"), 9, 6, GLANZ, K); F.wurst([(1.28, s * .15, .42), (1.44, s * .185, .405), (1.58, s * .12, .37)], [.02, .036, .008], FEDER2, 9, 3, MATT, K)
     # Aufgestellter Federkranz am Nacken
     for i in range(16):
-        a = -2.3 + 4.6 * i / 15; r = Vector((0, math.sin(a), math.cos(a))); stachel(F, Vector((.95, 0, .20)) + r * .24, Vector((.42, 0, .14)) + r * .52, (.075, .025), {"hals": 1}, WEISS, FEDER3, 4)
+        a = -2.6 + 5.2 * (i + .5) / 16; r = Vector((0, math.sin(a), math.cos(a)))
+        for x, l, k_, c in ((.98, .50, .27, WEISS), (.80, .46, .34, misch(WEISS, FEDER3, .35)), (.60, .42, .40, FEDER3)): o = Vector((x, 0, .20 - .12 * (.98 - x))); F.wurst([o + r * k_ * .84, o + r * k_ * 1.08 - Vector((l * .5, 0, 0)), o + r * k_ * 1.02 - Vector((l, 0, 0))], [(.05, .012), (.085, .016), (.008, .004)], ton(c), 6, 2, MATT, {"hals": 1}, quer=tuple(Vector((1, 0, 0)).cross(r)))
     def kiel(a, b, breit, c, gew, wolb=.05):
         a, b = Vector(a), Vector(b); l = b - a; q = Vector((-l.y, l.x, 0)).normalized() * breit; o = Vector((0, 0, wolb)); P = []
-        for t, w in ((0, .35), (.35, .95), (.75, 1), (.93, .6), (1, .06)): m = a + l * t + o * math.sin(math.pi * t); P += [m - q * w, m + o * .35, m + q * w]
-        F.teil(P, [f for i in range(4) for f in ((i * 3, i * 3 + 1, i * 3 + 4, i * 3 + 3), (i * 3 + 1, i * 3 + 2, i * 3 + 5, i * 3 + 4))], [misch(c, FEDER, .15 + .5 * i / 4) for i in range(5) for _ in range(3)], FLUGHAUT, gew)
+        for t, w in ((0, .35), (.35, .95), (.70, 1), (.86, .84), (.95, .54), (1, .10)): m = a + l * t + o * math.sin(math.pi * t); P += [m - q * w, m + o * .35, m + q * w]
+        F.teil(P, [f for i in range(5) for f in ((i * 3, i * 3 + 1, i * 3 + 4, i * 3 + 3), (i * 3 + 1, i * 3 + 2, i * 3 + 5, i * 3 + 4))], [misch(c, FEDER, .15 +   .5 * i / 5) for i in range(6) for _ in range(3)], FLUGHAUT, gew)
     n = len(F.p); A, U, H = {"arm.L": 1}, {"unterarm.L": 1}, {"hand.L": 1}
-    rohr(F, [(.35, .12, .15), AS, AE, AH, (.50, 3.1, .50)], [(.24, .26), (.20, .20), (.13, .11), (.10, .08), .04], [FEDER2, FEDER, FEDER, FEDER, FEDER], 8, [{"brust": 1}, {"brust": .5, "arm.L": .5}, {"arm.L": .5, "unterarm.L": .5}, {"unterarm.L": .5, "hand.L": .5}, H], je=3)
     # Handschwingen gespreizt wie Finger, Armschwingen dicht, darüber zwei Lagen Decken
     for i in range(9):
         t = i / 8; w = math.radians(12 + 78 * t); a = Vector((.72 - t * .22, 2.50 + (1 - t) * .55, .51)); kiel(a, a + Vector((-math.sin(w) * 1.0 + .10, math.cos(w), 0)) * (2.15 - .75 * t), .13, misch(FEDER, FEDER2, t * .6), {f"schwinge{1 + i // 3}.L": 1})
@@ -262,8 +279,8 @@ def adler():
         t = i / 11; p = AH.lerp(AE, t / .55) if t < .55 else AE.lerp(AS, (t - .55) / .45); kiel(p, p + Vector((-1.45 + .25 * t, .16 * (1 - t), -.05)), .15, misch(FEDER2, FEDER, i % 2 * .4), mische(U, A, glatt(.45, .65, t)))
     for lage, (l, c, z) in enumerate(((.85, FEDER2, .05), (.48, FEDER3, .09))):
         for i in range(13): t = i / 12; p = Vector((.60, 2.95, .51)).lerp(AH, t / .2) if t < .2 else AH.lerp(AE, (t - .2) / .45) if t < .65 else AE.lerp(AS, (t - .65) / .35); kiel(p + Vector((.05, 0, z)), p + Vector((-l, .12 * (1 - t), z - .03)), .13, c, H if t < .2 else mische(U, A, glatt(.55, .75, t)))
-    F.schlauch([(-.45, .20, -.30), (-.62, .24, -.62), (-.50, .24, -.86)], [.17, .11, .055], [FEDER2, FEDER2, farbe("#e0a030")], 8, MATT, {"bein.L": 1})
-    for w in (-.10, 0, .10): F.schlauch([(-.50, .24, -.86), (-.26, .24 + w, -.94), (-.14, .24 + w * 1.5, -1.12)], [.045, .036, .005], [farbe("#e0a030"), farbe("#e0a030"), HORN], 5, GLANZ, {"bein.L": 1})
+    F.wurst([(-.45, .20, -.30), (-.62, .24, -.62), (-.50, .24, -.86)], [.19, .12, .055], [FEDER2, FEDER2, farbe("#e0a030")], 12, 4, MATT, {"bein.L": 1})
+    for w in (-.10, 0, .10): F.wurst([(-.50, .24, -.86), (-.26, .24 + w, -.94), (-.14, .24 + w * 1.5, -1.12)], [.045, .036, .005], [farbe("#e0a030"), farbe("#e0a030"), HORN], 7, 3, GLANZ, {"bein.L": 1})
     m = len(F.p); F.spiegeln(n, m)
     for i in range(m - n): q = F.p[n + i]; F.p[m + i] = Vector((q.x, -q.y, q.z))
     F.s += F.s[n:m]

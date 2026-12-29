@@ -93,8 +93,10 @@ export function wurf(a: number, b: number, n: number): number {
   return ((h ^ (h >>> 15)) >>> 0) % n;
 }
 
-function mascheVon(angriff: number, beideUnten: boolean): number {
-  if (angriff === Schlag.SpezialStand || angriff === Schlag.SpezialTief) return Masche.Fern;
+/** `wirbelt`: Er schlägt gerade selbst mit dem Spezial nach unten zu. Sonst war es etwas Geworfenes, etwa Onnos Laterne. */
+function mascheVon(angriff: number, beideUnten: boolean, wirbelt: boolean): number {
+  if (angriff === Schlag.SpezialStand || (angriff === Schlag.SpezialTief && !wirbelt)) return Masche.Fern;
+  if (angriff === Schlag.SpezialTief) return Masche.AmBoden;
   if (angriff === Schlag.SpezialSturz) return Masche.AusDerLuft;
   if (beideUnten) return Masche.AmBoden;
   if (angriff === Schlag.Hoch || angriff === Schlag.LuftHoch || angriff === Schlag.WuchtHoch || angriff === Schlag.SpezialHoch) return Masche.VonUnten;
@@ -142,7 +144,7 @@ export function beobachte(g: Gedaechtnis, z: Zustand, ereignisse: readonly Ereig
       if (g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, 20);
       continue;
     }
-    const m = abgeprallt ? Masche.Schild : e.art === 'gepackt' ? Masche.Griff : e.art === 'treffer' ? mascheVon(e.angriff, g.stand > 0 && er.boden >= 0) : -1;
+    const m = abgeprallt ? Masche.Schild : e.art === 'gepackt' ? Masche.Griff : e.art === 'treffer' ? mascheVon(e.angriff, g.stand > 0 && er.boden >= 0, er.lage === Lage.Angriff && er.angriff === Schlag.SpezialTief) : -1;
     if (m < 0) continue;
     if (g.masche >= 0) rege(g.erfolg[g.masche]!, g.antwort, -30);
     ende();

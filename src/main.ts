@@ -120,8 +120,8 @@ function liesEingaben(): Eingabe[] {
   if (!laeuft || oberflaeche.offen) return [KEINE_EINGABE, KEINE_EINGABE];
   // Ein einzelner Controller gehört zu zweit dem zweiten Spieler
   if (modus === 'zwei') return pads.length > 1 ? [zusammen(links, finger, pads[0]), zusammen(rechts, pads[1])] : [zusammen(links, finger), zusammen(rechts, pads[0])];
-  if (jetzt.kaempfer.length > 2) return jetzt.kaempfer.map((_, i) => (i ? denke(jetzt, i, arena, laune + i, helfer[i]!, werte[i]) : zusammen(links, rechts, finger, ...pads)));
-  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, arena, laune, gedaechtnis, werte[1]) : uebe(uebung, jetzt, arena, laune, gedaechtnis, werte[1])];
+  if (jetzt.kaempfer.length > 2) return jetzt.kaempfer.map((_, i) => (i ? denke(jetzt, i, arena, laune + i, helfer[i]!, werte[i], werte) : zusammen(links, rechts, finger, ...pads)));
+  return [zusammen(links, rechts, finger, ...pads), modus === 'computer' ? denke(jetzt, 1, arena, laune, gedaechtnis, werte[1], werte) : uebe(uebung, jetzt, arena, laune, gedaechtnis, werte[1], werte)];
 }
 
 /** Rechnet probeweise voraus: Beendet dieser Treffer die Runde? Dann gibt es Zeitlupe und Nahaufnahme. */
@@ -578,7 +578,7 @@ async function los(): Promise<void> {
       pruefung: {
         welt: w, starte, touch,
         zustand: () => jetzt,
-        denke: (wer: number) => denke(jetzt, wer, arena, laune, gedaechtnis, werte[wer]),
+        denke: (wer: number) => denke(jetzt, wer, arena, laune, gedaechtnis, werte[wer], werte),
         stand: zeigeStand,
         lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true, e2: Partial<Eingabe> = {}) {
           for (let i = 0; i < schritte; i++) {

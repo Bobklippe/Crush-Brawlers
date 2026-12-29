@@ -1,0 +1,17 @@
+{
+  "//": "Eigenschaften für die Voranalyse, alle Zahlen 0 bis 100. Daraus sucht `node werkzeuge/balance.mjs` möglichst verschiedene Prüfgegner und Prüfarenen aus. Neue Figur oder Arena hier eintragen, sonst bricht die Voranalyse ab. `dateien`: Regeldateien, die nur diese Arena betreffen.",
+  "figuren": {
+    "tilda": { "name": "Tilda", "heimat": "dachgarten", "fern": 30, "wucht": 25, "tempo": 90, "luft": 45, "abwehr": 45 },
+    "onno": { "name": "Onno", "heimat": "leuchtturm", "fern": 40, "wucht": 95, "tempo": 15, "luft": 15, "abwehr": 65 },
+    "adnaya": { "name": "Adnaya", "heimat": "traummond", "fern": 55, "wucht": 20, "tempo": 65, "luft": 95, "abwehr": 40 },
+    "kai": { "name": "Beepbob", "heimat": "traeger", "fern": 75, "wucht": 70, "tempo": 40, "luft": 85, "abwehr": 25 },
+    "sojina": { "name": "Sojina", "heimat": "burgruine", "fern": 10, "wucht": 60, "tempo": 55, "luft": 35, "abwehr": 95 }
+  },
+  "arenen": {
+    "dachgarten": { "name": "Dachgarten", "abgrund": 15, "bewegt": 15, "schaden": 25, "schub": 60, "hoehe": 40, "dateien": [] },
+    "leuchtturm": { "name": "Leuchtturm", "abgrund": 55, "bewegt": 90, "schaden": 45, "schub": 40, "hoehe": 55, "dateien": ["leuchtturm.ts"] },
+    "traummond": { "name": "Traummond", "abgrund": 85, "bewegt": 45, "schaden": 45, "schub": 50, "hoehe": 75, "dateien": ["traummond.ts"] },
+    "traeger": { "name": "Trägerschiff", "abgrund": 40, "bewegt": 50, "schaden": 75, "schub": 90, "hoehe": 50, "dateien": ["traeger.ts"] },
+    "burgruine": { "name": "Burgruine", "abgrund": 60, "bewegt": 60, "schaden": 80, "schub": 25, "hoehe": 80, "dateien": ["burg.ts", "greifer.ts"] }
+  }
+}

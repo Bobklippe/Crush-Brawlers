@@ -390,6 +390,14 @@ export const KAMPF = {
   komboHoechstens: 3,
   /** Und so viele Einzelbilder mehr bleiben dabei zum Nachsetzen. */
   komboZeit: 5,
+  /** Endlosschleifen: So viele Punkte darf eine Schlagfolge sammeln, danach ist der Getroffene je Punkt um so viel Prozent kürzer wehrlos.
+   * Ein Schlag zählt einen Punkt, direkt wiederholt `ketteGleich`. */
+  /** Vergessen ist die Folge erst, wenn man eine menschliche Reaktionszeit lang wieder frei war. */
+  kettePause: 12,
+  ketteFrei: 4,
+  ketteGleich: 2,
+  ketteJe: 12,
+  ketteMindestens: 25,
   /** Zwei Figuren schieben sich auseinander, wenn sie sich so nah kommen. */
   abstand: 820,
 };

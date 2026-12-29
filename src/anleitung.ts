@@ -165,8 +165,8 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'komboHopser', druck: [['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [30, 75], onno: [75, 105], adnaya: [15, 45], kai: [60, 105], sojina: [45, 105] }, probe: ['Hoch', 'LuftNeutral'] },
       { name: 'komboMondflug', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [15, 105], onno: [30, 45], adnaya: [0, 105], kai: [75, 105], sojina: [45, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
       { name: 'komboNeinDoch', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], gegen: { tilda: [60, 105], onno: null, adnaya: [0, 90], kai: [75, 105], sojina: [45, 105] }, probe: ['Tief', 'Hoch'] },
-      { name: 'komboQuengeln', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [15, 105], onno: [90, 105], adnaya: [45, 75], kai: [45, 105], sojina: [45, 105] }, probe: ['WurfTief', 'Hoch', 'LuftNeutral'] },
-      { name: 'komboKannNichtSchlafen', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [75, 105], onno: null, adnaya: [45, 90], kai: [90, 105], sojina: [60, 75] }, probe: ['Tief', 'Hoch', 'LuftHoch'] },
+      { name: 'komboQuengeln', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [30, 105], onno: [90, 105], adnaya: [45, 75], kai: [60, 105], sojina: [45, 105] }, probe: ['WurfTief', 'Hoch', 'LuftNeutral'] },
+      { name: 'komboKannNichtSchlafen', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [75, 105], onno: null, adnaya: [45, 90], kai: [90, 105], sojina: [75, 75] }, probe: ['Tief', 'Hoch', 'LuftHoch'] },
     ],
   },
   kai: {

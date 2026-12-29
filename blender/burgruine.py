@@ -336,22 +336,70 @@ def eiche():
     ast((0, 0, 0), (.12, 0, 1), 3.6, .42, 4); return F
 
 
+KUPPE = (11, 74, 5.5)   # Hier steht das ferne Schloss, wie in src/bild/burgruine.ts
+
+
+def kamm(x, y, basis, hoch, ph):
+    """Höhe eines Höhenzugs. Der hinterste trägt eine breite Felskuppe für das Schloss."""
+    u = x / (y + 20)
+    k = basis + hoch * (.55 + .45 * abs(u) ** .8 + .22 * math.sin(u * 4.1 + ph) + .10 * math.sin(u * 11 + ph * 3))
+    return k + (10 * math.exp(-((x - KUPPE[0]) / 17.5) ** 4) if y > 70 else 0)
+
+
+def gelaende(x, y):
+    """Boden unter dem Schloss, gemessen von dessen Nullpunkt aus."""
+    k = kamm(x + KUPPE[0], KUPPE[1], -12, 14, 4.1) - KUPPE[2]
+    return k - (max(0, -y) / 3.2) ** 1.5 * 1.5 - max(0, y) * .4
+
+
+def tiefster(x0, x1, y0, y1):
+    return min(gelaende(x0 + (x1 - x0) * a / 4, y0 + (y1 - y0) * b / 2) for a in range(5) for b in range(3)) - 1.2
+
+
 def turm(F, G, x, y, z, r, h, dach, seg=10):
-    F.schlauch([(x, y, z), (x, y, z + h), (x, y, z + h), (x, y, z + h + .5)], [r, r, r * 1.22, r * 1.22], [ton(STEIN[2], .06)] * 4, seg)
-    F.schlauch([(x, y, z + h + .5), (x, y, z + h + .5 + dach * .35), (x, y, z + h + .5 + dach)], [r * 1.35, r * .72, .03], [SCHIEFER2, SCHIEFER, SCHIEFER], seg)
-    for i in range(max(1, int(h / 2.6))): G.kasten((x + R.uniform(-.3, .3) * r, y - r * .98, z + h - 1 - i * 2.4), (.34, .1, .75), WARM, 0, LICHT)
+    """`z` und `h` geben nur die Höhe der Zinne an. Unten reicht der Turm bis in den Fels und wird dort breiter."""
+    b = tiefster(x - r, x + r, y - r, y + r); o = z + h; fuss = min(b + 4.2, o - 3)
+    F.schlauch([(x, y, b), (x, y, b + (fuss - b) * .45), (x, y, fuss), (x, y, fuss), (x, y, fuss + .3), (x, y, fuss + .3), (x, y, o), (x, y, o), (x, y, o + .5)], [r * 1.55, r * 1.30, r * 1.10, r * 1.18, r * 1.18, r, r, r * 1.22, r * 1.22], [ton(STEIN[3], .06)] * 3 + [ton(STEIN[0], .04)] * 2 + [ton(STEIN[2], .06)] * 4, seg)
+    F.schlauch([(x, y, o + .5), (x, y, o + .5 + dach * .35), (x, y, o + .5 + dach)], [r * 1.35, r * .72, .03], [SCHIEFER2, SCHIEFER, SCHIEFER], seg)
+    for i in range(max(1, int(h / 2.6))):
+        w = o - 1 - i * 2.4
+        if w > fuss + .8: G.kasten((x + R.uniform(-.3, .3) * r, y - r * .98, w), (.34, .1, .75), WARM, 0, LICHT)
+
+
+def sockel(F, x0, x1, y0, y1, oben, breiter=.9):
+    """Schräger Mauerfuß: steht im Fels und läuft nach oben schmaler zu."""
+    b = tiefster(x0, x1, y0, y1); ring = lambda d, z: [(x0 - d, y0 - d, z), (x1 + d, y0 - d, z), (x1 + d, y1 + d, z), (x0 - d, y1 + d, z)]
+    F.ringe([ring(breiter, b), ring(.12, oben), ring(.28, oben), ring(.28, oben + .3), ring(0, oben + .3), ring(0, oben + .6)], [ton(STEIN[3], .05), ton(STEIN[3], .05), STEIN[0], STEIN[0], STEIN[2], STEIN[2]])
 
 
 def schloss(licht):
-    """Das ferne Schloss auf dem Berg. Fenster sind ein eigenes Teil, sie leuchten nur nachts."""
+    """Das ferne Schloss auf dem Berg. Jeder Teil reicht bis in den Fels, die Ringmauer folgt in Stufen dem Hang. Fenster sind ein eigenes Teil, sie leuchten nur nachts."""
     F, G = Form(), Form()
     for x, y, b, t, h in ((0, 0, 11, 6, 9), (-7, 1, 6, 5, 6.5), (7.5, 1, 7, 5, 7.5), (2, -3, 7, 3, 5)):
-        F.kasten((x, y, h / 2 - 2), (b, t, h + 4), ton(STEIN[2], .05), .1)
+        u = tiefster(x - b / 2, x + b / 2, y - t / 2, y + t / 2)
+        F.kasten((x, y, (h + u) / 2), (b, t, h - u), ton(STEIN[2], .05), .1); sockel(F, x - b / 2, x + b / 2, y - t / 2, y + t / 2, .2)
         F.ringe([[(x - b / 2 - .3, y - t / 2 - .3, h), (x + b / 2 + .3, y - t / 2 - .3, h), (x + b / 2 + .3, y + t / 2 + .3, h), (x - b / 2 - .3, y + t / 2 + .3, h)], [(x - b / 2 + 1, y - .05, h + t * .75), (x + b / 2 - 1, y - .05, h + t * .75), (x + b / 2 - 1, y + .05, h + t * .75), (x - b / 2 + 1, y + .05, h + t * .75)]], [SCHIEFER2, SCHIEFER])
         for i in range(int(b / 1.3)):
             for k in range(int(h / 2.6)): G.kasten((x - b / 2 + .9 + i * 1.3, y - t / 2 - .05, 1.4 + k * 2.4), (.38, .1, .9), WARM, 0, LICHT)
     for a in ((-10.5, 0, -4, 1.5, 12, 5), (-4, -2, -2, 1.3, 14, 6), (1, 2, 0, 1.8, 19, 8), (5, -2.5, -2, 1.2, 12, 5), (11.5, 0, -4, 1.6, 14.5, 6), (-7.5, -2.4, -4, .9, 9, 4), (8.5, -2.6, -3, .9, 10, 4)): turm(F, G, *a)
-    wand(F, -15, 15, -6, -5, -.6, .8, h=1.2, b=2.2, fein=False); zinnen(F, -15, 15, -6, -.6, 1.1, 1, .7)
+    # Ringmauer: Jedes Stück steht auf seinem eigenen Stück Hang, zu den Seiten geht es in Stufen hinab. An den Enden runde Ecktürme
+    n = 9; x0, x1 = -16.2, 16.2; breit = (x1 - x0) / n; mauer = lambda x: -5.6 + 2.6 * (abs(x) / 16.2) ** 2.2
+    for i in range(n):
+        a, b = x0 + i * breit, x0 + (i + 1) * breit; m = (a + b) / 2; y = mauer(m); u = tiefster(a, b, y - .5, y + .5); o = -.4 - 2.3 * max(0, abs(m) / 16.2 - .28) ** 1.3
+        F.kasten((m, y, (o + u) / 2), (breit + .12, 1.0, o - u), ton(STEIN[i % 3], .05), .06); F.kasten((m, y - .5, u + (o - u) * .28), (breit + .12, .7, (o - u) * .56), ton(STEIN[3], .05), .12); zinnen(F, a, b, y - .2, o, .62, .7, .5)
+    for s in (-1, 1): turm(F, G, s * 16.4, mauer(16.4), -8, 1.35, 7.6, 3.6)
+    # Felsrippen treten rund um den Mauerfuß aus dem Hang, dazwischen Moos und Gebüsch
+    p, farb, m, k = [], [], 7, 44
+    for a in range(m + 1):
+        for b in range(k + 1):
+            x = -21.5 + 43 * b / k; v = a / m; y = mauer(min(16.4, abs(x))) + .6 - v * 6.2 - 1.4 * max(0, abs(x) / 21.5 - .75)
+            rippe = max(0, math.sin(x * 1.05 + 1.3 * math.sin(v * 4)) * .6 + math.sin(x * 2.3 + v * 3) * .4) ; rand_ = min(1, (21.5 - abs(x)) / 4.5)
+            hoch = (1.5 * (1 - v) ** 1.2 * (.35 + rippe) + R.uniform(-.22, .22)) * rand_ - 1.1 * v ** 3 - .5 * (1 - rand_)
+            p.append((x + R.uniform(-.25, .25), y, gelaende(x, y) + hoch)); farb.append(ton(misch(misch(FELS2, FELS, min(1, rippe * 1.4)), farbe("#2c4a48"), min(1, v * .75 + (.35 if rippe < .15 else 0))), .10))
+    F.teil(p, [(a * (k + 1) + b, (a + 1) * (k + 1) + b, (a + 1) * (k + 1) + b + 1, a * (k + 1) + b + 1) for a in range(m) for b in range(k)], farb)
+    for i in range(34):
+        x = R.uniform(-20, 20); y = mauer(min(16.4, abs(x))) - R.uniform(1.2, 5.5); z = gelaende(x, y); g = R.uniform(.7, 1.25); c = ton(misch(TANNE, TANNE2, R.random() * .7), .1)
+        for e in range(3): F.schlauch([(x, y, z + .1 + e * .75 * g), (x, y, z + (1.35 + e * .75) * g)], [(.85 - e * .22) * g, .02], [misch(c, TANNE, .5), c], 6)
     return G if licht else F
 
 
@@ -359,14 +407,12 @@ def huegel():
     """Drei bewaldete Höhenzüge hintereinander, in der Mitte offen für den Blick zum Schloss."""
     F = Form()
     for y, basis, hoch, c, ph in ((24, -14, 6, "#2c4a2e", .4), (46, -13, 9, "#2a4838", 2.0), (74, -12, 14, "#2c4a48", 4.1)):
-        n = 60; ringe, farb = [], []
+        n = 110 if y > 70 else 60; ringe, farb = [], []
         for t in range(5):
             r = []
             for i in range(n + 1):
-                x = (i / n - .5) * (y * 2.6 + 60); u = x / (y + 20)
-                kamm = basis + hoch * (.55 + .45 * abs(u) ** .8 + .22 * math.sin(u * 4.1 + ph) + .10 * math.sin(u * 11 + ph * 3))
-                if y > 70: kamm += 9 * math.exp(-((x - 11) / 12) ** 2)
-                r.append((x, y - (4 - t) * 3.2, kamm - (4 - t) ** 1.5 * 1.5)); farb.append(ton(farbe(c), .2))
+                x = (i / n - .5) * (y * 2.6 + 60); hoehe = kamm(x, y, basis, hoch, ph)
+                r.append((x, y - (4 - t) * 3.2, hoehe - (4 - t) ** 1.5 * 1.5)); farb.append(ton(farbe(c), .2))
             ringe.append(r)
         p = [q for r in ringe for q in r]; k = n + 1
         F.p += [Vector(q) for q in p]; o = len(F.c); F.c += farb; F.m += [MATT] * len(p); F.w += [{}] * len(p)
@@ -534,11 +580,17 @@ TEILE = (("hof_l", lambda: hof(-1), .8), ("hof_r", lambda: hof(1), .8), ("turmre
 if __name__ == "__main__":
     leeren(); bilder = "bilder" in sys.argv
     for n, f, s in TEILE:
+        if "schloss" in sys.argv and n not in ("schloss", "fenster", "huegel"): continue
         if n == "fenster": R.seed(99)
         if n == "schloss": R.seed(99)
         o = f().netz(n, kante=35, schatten=s, strahlen=10 if bilder else 20)
         if bilder:
             o.location = {"giebel": (-2.6, 17, 0), "uhrturm": (-12.5, 12, 0), "schloss": (17, 74, 5), "fenster": (17, 74, 5), "tanne": (12.5, 7, -2), "tanne_fern": (15, 9, -2), "mauerstueck": (-3, 0, 5.3), "hand": (-3, 0, 0), "eiche": (-14.5, 5, -2), "blume": (3.3, 0, 0)}.get(n, (0, 0, 0))
             if n == "rosen_zu": o.hide_render = True
+    if "schloss" in sys.argv:   # nur das ferne Schloss auf seinem Berg
+        studio(1500, 800, 24)
+        for o in bpy.data.objects:
+            if o.type == "MESH": o.hide_render = o.name not in ("schloss", "fenster", "huegel"); o.location = KUPPE if o.name in ("schloss", "fenster") else (0, 0, 0)
+        kamera((4, -20, 6), (11, 74, 7), 75); bild("schloss_nah"); sys.exit()
     if not bilder: ausgeben("burgruine")
     else: studio(1600, 900, 24); kamera((0, -26, 5.5), (0, 0, 2.6), 36); bild("burg_vorn"); kamera((-9, -13, 5), (-4, 1, 1.5), 34); bild("burg_nah")

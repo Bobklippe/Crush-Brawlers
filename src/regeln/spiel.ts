@@ -137,6 +137,11 @@ export interface Kaempfer {
   kantenGriffe: number;
   /** Treffer am Stück, ohne sich wehren zu können. */
   serie: number;
+  /** Wie sehr sich diese Schlagfolge schon abgenutzt hat, siehe `KAMPF.ketteFrei`, und welcher Schlag zuletzt traf. */
+  kette: number;
+  kettenSchlag: number;
+  /** So lange muss man noch frei sein, bis die Schlagfolge vergessen ist. */
+  kettenZeit: number;
   /** 1: Dieser Flug lässt sich nicht verbiegen, siehe `kombosImmer`. */
   gebannt: number;
   spezialVorgemerkt: number;
@@ -436,6 +441,9 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     giftig: 0,
     spiegelTraf: 0,
     serie: 0,
+    kette: 0,
+    kettenSchlag: -1,
+    kettenZeit: 0,
     gebannt: 0,
   };
 }
@@ -534,7 +542,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.prozent); nimm(k.leben); nimm(k.ausSeit); nimm(k.angriff); nimm(k.angriffVorgemerkt); nimm(k.gehalten); nimm(k.laedt); nimm(k.ladung);
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
-    nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
+    nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.kette); nimm(k.kettenSchlag); nimm(k.kettenZeit); nimm(k.gebannt);
     nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.restSchaden); nimm(k.hitze); nimm(k.fessel); nimm(k.giftig); nimm(k.spiegelTraf); nimm(k.flugWeg); nimm(k.fliegt); nimm(k.strahlEnergie); nimm(k.strahlRest); nimm(k.strahlWinkel); nimm(k.wartet); nimm(k.strahlt);
   }
   for (const g of z.geschosse) {
@@ -1189,6 +1197,8 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
     o.fessel = 0;
   }
   o.serie = o.lage === Lage.Getroffen && o.betaeubt > 0 ? o.serie + 1 : 1;
+  // Geschosse und Mehrfachtreffer nutzen nichts ab, sonst fiele man mitten aus einem Strahl oder Wirbel heraus
+  if (!t.fern) { o.kette += o.kettenSchlag === t.angriff ? KAMPF.ketteGleich : 1; o.kettenSchlag = t.angriff; }
   const raus = o.amEnde > 0 || o.prozent >= w.rauswurfAb;
   const p = o.lage === Lage.Angriff ? spezialVon(o, w)?.panzer : undefined;
   if (p && !raus && o.zeit >= p[0] && o.zeit <= p[1] && t.schaden <= p[2]) {
@@ -1253,6 +1263,8 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
   o.vy = vy;
   o.taumelt = wucht >= KAMPF.taumeltAb ? 1 : 0;
   o.betaeubt = Math.min(KAMPF.betaeubtGrund + ((wucht / KAMPF.betaeubtTeiler) | 0), KAMPF.betaeubtHoechstens) + (hilft ? KAMPF.komboZeit : 0);
+  // Je länger die Schlagfolge, desto schneller kann man sich wieder wehren. Abwechslung hält länger als immer derselbe Schlag
+  if (o.kette > KAMPF.ketteFrei && !raus) o.betaeubt = Math.max(1, (o.betaeubt * Math.max(KAMPF.ketteMindestens, 100 - (o.kette - KAMPF.ketteFrei) * KAMPF.ketteJe) / 100) | 0);
   o.amEnde = raus ? 2 : o.prozent >= w.rauswurfAb ? 1 : 0;
   if (raus) freieBahn(o, arena);
   wechsle(o, Lage.Getroffen);
@@ -1778,6 +1790,8 @@ function bewege(
     k.starre--;
     return;
   }
+  if (k.lage === Lage.Getroffen && k.betaeubt > 0) k.kettenZeit = KAMPF.kettePause;
+  else if (k.kettenZeit > 0 && --k.kettenZeit === 0) { k.kette = 0; k.kettenSchlag = -1; }
   const flog = k.fliegt, strahlte = k.strahlt;
   k.fliegt = k.strahlt = 0;
   if (k.strahlRest > 0 && (--k.strahlRest === 0 || k.strahlEnergie <= 0)) {

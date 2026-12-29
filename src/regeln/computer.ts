@@ -75,7 +75,7 @@ export function ankunft(z: Zustand, wer: number): number {
 }
 
 /** Hinter dem Schild: halten, solange es gefährlich ist, und die Lücke danach nutzen. */
-function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: number, konter: boolean, frisch: (t: number) => number, naht: boolean): Eingabe {
+function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: number, konter: boolean, frisch: (t: number) => number, naht: boolean, wirbel: number): Eingabe {
   const dx = ziel.x - k.x, weit = Math.abs(dx), zu = dx >= 0 ? 1 : -1;
   const halten = { x: 0, y: 0, tasten: Taste.Schild as number };
   if (k.lage === Lage.Senken) return KEINE_EINGABE;
@@ -83,7 +83,7 @@ function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: numb
   if (ziel.lage === Lage.Greifen && weit < 1700) return { x: 0, y: -100, tasten: Taste.Schild };
   // Sein Schlag ist vorbei und er steht noch lange genug offen
   const spez = ziel.angriff >= Schlag.SpezialStand;
-  const offen = ziel.lage === Lage.Angriff && ziel.laedt === 0 && ziel.zeit > (spez ? 23 : 9) && ziel.zeit < (spez ? 42 : ziel.angriff >= Schlag.WuchtSeite ? 30 : 19);
+  const offen = wirbel ? ziel.zeit > wirbel && ziel.zeit < wirbel + 12 : ziel.lage === Lage.Angriff && ziel.laedt === 0 && ziel.zeit > (spez ? 23 : 9) && ziel.zeit < (spez ? 42 : ziel.angriff >= Schlag.WuchtSeite ? 30 : 19);
   if (konter && ziel.boden === k.boden && weit < 1550 && (ziel.lage === Lage.Schild || offen)) return { x: zu * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
   // Schild fast leer: wegrollen, am liebsten zur Mitte
   if (k.schild < 1300) return { x: (k.x > haupt.rechts - 3500 ? -1 : k.x < haupt.links + 3500 ? 1 : -zu) * 100, y: 0, tasten: Taste.Schild };
@@ -91,8 +91,14 @@ function hinterSchild(k: Kaempfer, ziel: Kaempfer, haupt: Plattform, ruhig: numb
   return gefahr ? halten : KEINE_EINGABE;
 }
 
+/** Wirbelt der andere gerade am Boden um sich (Spezial nach unten, der selbst trifft)? Dann das letzte Einzelbild, das noch trifft, sonst 0. Onnos Laterne zählt nicht. */
+function wirbelBis(ziel: Kaempfer, w: FigurWerte | undefined): number {
+  const s = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.SpezialTief ? w?.spezial[3] : undefined;
+  return s && s.schaden > 0 ? s.anlauf + s.aktiv : 0;
+}
+
 /** Gezielte Antwort auf eine erkannte Masche. Ohne Ergebnis spielt er wie gewohnt weiter. */
-function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number, naht: number, w: FigurWerte): Eingabe | null {
+function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number, naht: number, w: FigurWerte, wirbel: number): Eingabe | null {
   const dx = ziel.x - k.x, dy = ziel.y - k.y, weit = Math.abs(dx), zu = dx >= 0 ? 1 : -1;
   const schlag = (x: number, y: number): Eingabe => ({ x, y, tasten: frisch(Taste.Angriff) });
   const lauf = (x: number): Eingabe => ({ x: (k.x > haupt.rechts - 900 && x > 0) || (k.x < haupt.links + 900 && x < 0) ? 0 : x, y: 0, tasten: 0 });
@@ -127,6 +133,8 @@ function antworte(g: Gedaechtnis, k: Kaempfer, ziel: Kaempfer, haupt: Plattform,
       return { x: zu * 40, y: 0, tasten: 0 };
     }
     if (ziel.lage === Lage.Angriff && ziel.angriff === Schlag.SpezialSeite && ziel.zeit < 26) return weit < 3400 ? (g.antwort === Antwort.Ueberspringen && ziel.zeit > 7 ? { x: zu * 100, y: 0, tasten: Taste.Springen } : { x: 0, y: 0, tasten: Taste.Schild }) : null;
+    // Er wirbelt noch: nicht hineinlaufen, sondern abwarten
+    if (wirbel && ziel.zeit <= wirbel) return weit < 2400 ? { x: 0, y: 0, tasten: Taste.Schild } : KEINE_EINGABE;
     // Sein Schlag ging ins Leere: jetzt ist er offen
     if (ziel.lage === Lage.Angriff && ziel.zeit > 10 && weit < 1900) return schlag(zu * 100, 0);
     if (g.antwort === Antwort.Blocken) return bald < 1900 ? { x: 0, y: 0, tasten: Taste.Schild } : null;
@@ -418,10 +426,10 @@ function strahlweg(k: Kaempfer, haupt: Plattform, ziel: Kaempfer, seite: number,
   return { x: an || k.lage === Lage.Angriff ? seite * 45 : seite * 100, y: k.lage !== Lage.Angriff ? 0 : steil > k.strahlWinkel + 5 ? 100 : steil < k.strahlWinkel - 5 ? -100 : 0, tasten: an ? Taste.Spezial : 0 };
 }
 
-/** `laune` ist der Startwert der Runde, damit sich nicht jede gleich spielt. */
-export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
+/** `laune` ist der Startwert der Runde, damit sich nicht jede gleich spielt. `alle` sind die Werte aller Kämpfer: Damit erkennt er, was der andere gerade tut. */
+export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda, alle?: readonly FigurWerte[]): Eingabe {
   const k = z.kaempfer[wer];
-  let e = (k && z.phase === 1 ? flugweg(z, wer, bau, k, w, laune, KOENNEN[g?.stufe ?? 'mittel'].rueckkehr) : null) ?? ueberlege(z, wer, bau, laune, g, w);
+  let e = (k && z.phase === 1 ? flugweg(z, wer, bau, k, w, laune, KOENNEN[g?.stufe ?? 'mittel'].rueckkehr) : null) ?? ueberlege(z, wer, bau, laune, g, w, alle);
   // Wer beim Landen noch die Sprungtaste hält, muss erst loslassen, sonst springt er nie wieder ab
   if (zerteilt(bau) && k && e.tasten === Taste.Springen && k.letzteTasten & Taste.Springen && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen)) e = { ...e, tasten: 0 };
   // Kurz bevor die Schwerkraft zurückkommt, hebt er nicht mehr ab
@@ -429,7 +437,7 @@ export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaec
   // Bei Flut nicht aus Versehen durch die Scheibe hinunter ins Wasser
   return bau.dreht && z.flutLage && k && k.boden >= 0 && e.y < 0 && !(e.tasten & Taste.Schild) && k.lage !== Lage.Schild && !(e.tasten & ~k.letzteTasten & (Taste.Angriff | Taste.Spezial)) ? { ...e, y: Math.max(e.y, -40) } : e;
 }
-function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
+function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda, alle?: readonly FigurWerte[]): Eingabe {
   const k = z.kaempfer[wer];
   if (!k || z.phase !== 1) return KEINE_EINGABE;
   let ziel = null;
@@ -534,13 +542,14 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   const superDroht = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.Super && !reitet(ziel) && dx * ziel.blick < 0 && dy > -2600 && dy < 1500;
   if ((ueberMir || superDroht) && k.boden >= 0 && k.schild > 600 && wurf((z.schritt >> 6) + laune, wer + 210, 100) < kann.schild + 30) return { x: 0, y: 0, tasten: Taste.Schild };
 
+  const wirbel = wirbelBis(ziel, alle?.[z.kaempfer.indexOf(ziel)]);
   // Rollen und Wegducken beginnen im Schild, deshalb kommt die Antwort hier zuerst dran
   const blockt = k.lage === Lage.Schild || k.lage === Lage.Senken;
   const ausSchild = g && ((g.masche === Masche.AmBoden && g.antwort === Antwort.Rollen) || (g.masche === Masche.Griff && g.antwort === Antwort.Wegducken) || (g.masche === Masche.Schild && g.antwort === Antwort.Packen));
-  if (blockt && !(ausSchild && k.schild > SCHILD.voll / 5 && k.betaeubt === 0)) return hinterSchild(k, ziel, haupt, ruhig, ruhig < kann.konter, frisch, naht < 16);
+  if (blockt && !(ausSchild && k.schild > SCHILD.voll / 5 && k.betaeubt === 0)) return hinterSchild(k, ziel, haupt, ruhig, ruhig < kann.konter, frisch, naht < 16, wirbel);
 
   if (g && g.masche >= 0) {
-    const a = antworte(g, k, ziel, haupt, frisch, naht, w);
+    const a = antworte(g, k, ziel, haupt, frisch, naht, w, wirbel);
     if (a) return a;
   }
 
@@ -553,7 +562,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   if (k.super >= SUPER.voll && k.boden >= 0 && !unangreifbar && ziel.amEnde < 2 && ziel.lage !== Lage.Schild && ziel.lage !== Lage.Haengen && weit > 900 && weit < 7500 && dy > -1200 && dy < 1900
     && wurf((z.schritt / 14 | 0) + laune, wer + 170, 100) < kann.super) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Spezial) };
   const stuermt = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.SpezialSeite;
-  const wirft = ziel.lage === Lage.Angriff && (ziel.angriff === Schlag.SpezialStand ? ziel.zeit > 18 || weit < 1100 : ziel.angriff === Schlag.SpezialTief);
+  const wirft = ziel.lage === Lage.Angriff && (ziel.angriff === Schlag.SpezialStand ? ziel.zeit > 18 || weit < 1100 : ziel.angriff === Schlag.SpezialTief && !wirbel);
   // Er stampft von oben herab: Schild hoch
   const stampft = ziel.lage === Lage.Angriff && ziel.boden < 0 && (ziel.angriff === Schlag.LuftTief || ziel.angriff === Schlag.SpezialSturz);
   if (stampft && k.boden >= 0 && k.schild > 600 && weit < 2300 && dy > 200 && dy < 7000 && wurf((z.schritt >> 6) + laune, wer + 260, 100) < kann.schild + 25) return { x: 0, y: 0, tasten: Taste.Schild };
@@ -567,7 +576,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   // Zum Heilen erst einmal in die Luft
   if (heilt && k.boden >= 0 && k.trost === 0 && k.prozent > 30 && weit > 4000 && !z.flutLage && lust < kann.spezial * 6) return { x: 0, y: 0, tasten: frisch(Taste.Springen) };
   /** Er kann sich gerade nicht wehren. */
-  const offen = ziel.lage === Lage.Benommen || ziel.lage === Lage.Landen || (ziel.lage === Lage.Angriff && ziel.laedt === 0 && (stuermt ? ziel.zeit > 26 : ziel.zeit > 12 || wirft));
+  const offen = ziel.lage === Lage.Benommen || ziel.lage === Lage.Landen || (ziel.lage === Lage.Angriff && ziel.laedt === 0 && (stuermt ? ziel.zeit > 26 : wirbel ? ziel.zeit > wirbel : ziel.zeit > 12 || wirft));
   const reich = w.angriffe[Schlag.Seite]!.kasten[1] - 50;
   const nah = weit < reich && dy > -900 && dy < 1500;
   const kontert = !!w.spezial[0]?.kontert, konterlust = wurf((z.schritt / 14 | 0) + laune, wer + 360, 100);
@@ -582,9 +591,11 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   if (k.boden >= 0 && !unangreifbar) {
     if (ziel.lage === Lage.Greifen && weit < 1700 && flink < kann.ausweichen) return { x: 0, y: k.lage === Lage.Schild ? -100 : 0, tasten: k.lage === Lage.Schild ? Taste.Schild : frisch(Taste.Springen) };
     // Er holt gerade aus: manchmal rechtzeitig den Schild heben
-    const holtAus = ziel.lage === Lage.Angriff && (ziel.laedt > 0 ? ziel.ladung > 4 : ziel.zeit < 6);
+    const holtAus = ziel.lage === Lage.Angriff && (ziel.laedt > 0 ? ziel.ladung > 4 : ziel.zeit < (wirbel || 6));
     if (stuermt && ziel.zeit < 26 && weit < 3300 && dx * ziel.blick < 0 && flink < kann.schild + 25) return { x: 0, y: 0, tasten: Taste.Schild };
     if (holtAus && !wirft && weit < 2300 && Math.abs(dy) < 2200 && flink < kann.schild) return { x: 0, y: 0, tasten: Taste.Schild };
+    // Nicht in den Wirbel hineinlaufen: Abstand halten, bis er vorbei ist
+    if (wirbel && ziel.zeit <= wirbel && weit < 2700 && flink < kann.schild + 45) return { x: Math.abs(k.x - seite * 900 - mitte) < (haupt.rechts - haupt.links) / 2 - 600 ? -seite * 100 : 0, y: 0, tasten: 0 };
     // Den Schild hebelt man mit einem Griff aus
     if (ziel.boden === k.boden && weit < 1250 && ziel.griffSperre === 0 && flink < (ziel.lage === Lage.Schild ? kann.griffSchild : kann.griff)) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) };
   }

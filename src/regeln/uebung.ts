@@ -29,15 +29,15 @@ export function neueUebung(alt?: Uebung): Uebung {
 }
 
 /** Was die Übungsfigur in diesem Schritt drückt. */
-export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Gedaechtnis, w?: FigurWerte): Eingabe {
+export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Gedaechtnis, w?: FigurWerte, alle?: readonly FigurWerte[]): Eingabe {
   // Auf dem Mond ist die rechte innere Fläche ihr Zuhause, denn in der Mitte klafft ein Krater, in der Burgruine der rechte Hof
   const k = z.kaempfer[1], du = z.kaempfer[0], heim = arena.mond || arena.burg ? 1 : 0, haupt = arena.plattformen[heim];
   if (!k || !du || !haupt) return KEINE_EINGABE;
   const mitte = (haupt.links + haupt.rechts) / 2, zurMitte = (x: number) => (x > mitte ? -1 : 1);
-  if (u.verhalten === 'kaempft') return denke(z, 1, arena, laune, g, w);
+  if (u.verhalten === 'kaempft') return denke(z, 1, arena, laune, g, w, alle);
   if (schwerelos(z) && k.lage !== Lage.Getroffen && k.lage !== Lage.Haengen) {
     // Schwebt ruhig vor sich hin und landet rechtzeitig, bevor die Schwerkraft zurückkommt
-    if (z.schwebeRest < 300) return k.boden >= 0 ? KEINE_EINGABE : { ...denke(z, 1, arena, laune, g, w), tasten: 0 };
+    if (z.schwebeRest < 300) return k.boden >= 0 ? KEINE_EINGABE : { ...denke(z, 1, arena, laune, g, w, alle), tasten: 0 };
     if (Math.abs(k.x - mitte) > (arena.mond ? 1200 : 4000) && k.boden < 0) return { x: zurMitte(k.x) * 60, y: k.y < 1500 ? 60 : 0, tasten: 0 };
     return KEINE_EINGABE;
   }
@@ -46,7 +46,7 @@ export function uebe(u: Uebung, z: Zustand, arena: Arena, laune: number, g: Geda
     // Bei Flut rettet sie sich auf die Scheibe und bleibt dort, bis das Wasser weg ist
     if (z.flutLage) {
       if (unter?.hoch && !unter.weg) return KEINE_EINGABE;
-      if (!unter?.scheibe) return denke(z, 1, arena, laune, g, w);
+      if (!unter?.scheibe) return denke(z, 1, arena, laune, g, w, alle);
       const m = (unter.links + unter.rechts) / 2;
       if (Math.abs(k.x - m) > 1200) return { x: k.x > m ? -62 : 62, y: 0, tasten: 0 };
     } else if (unter && k.boden !== heim && u.ruhe > 60 && !(unter.durchlaessig && (arena.mond ? k.boden === 5 : arena.burg ? k.boden !== 2 && Math.abs(k.x) > 1900 && Math.abs(k.x) < 7400 : Math.abs(k.x) < 4300))) {

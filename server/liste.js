@@ -42,6 +42,7 @@ export class Liste extends DurableObject {
       CREATE INDEX IF NOT EXISTS aboWer ON abo (wer);
     `);
     this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS kampf (nr INTEGER PRIMARY KEY AUTOINCREMENT, woche INTEGER NOT NULL, karte TEXT NOT NULL, dauer INTEGER NOT NULL, abbruch INTEGER NOT NULL, wer TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS umbau (n INTEGER PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS clan (id TEXT PRIMARY KEY, name TEXT NOT NULL, form TEXT UNIQUE NOT NULL, kuerzel TEXT NOT NULL, kform TEXT UNIQUE NOT NULL, farbe INTEGER NOT NULL, schrift INTEGER NOT NULL, chef TEXT NOT NULL, stand INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS mitglied (wer TEXT PRIMARY KEY, clan TEXT NOT NULL, seit INTEGER NOT NULL);
@@ -354,6 +355,14 @@ export class Liste extends DurableObject {
     });
     return leute.map((s) => { const i = da.findIndex((x) => x.id === s.id); return i < 0 ? null : [da[i].punkte, neu[i]]; });
   }
+
+  /** Vom Raum: fürs Balancing. Ohne Namen, Konto und Uhrzeit, nur Figuren, Arena, Plätze und wie gut die Spieler laut Punktzahl sind. */
+  merkeKampf(k) {
+    if (!k.figur.every((f) => FIGUREN.includes(f))) return;
+    this.sql.exec('INSERT INTO kampf (woche, karte, dauer, abbruch, wer) VALUES (?, ?, ?, ?, ?)', Math.floor(Date.now() / TAG / 7), String(k.karte).slice(0, 20), k.dauer, Number(k.abbruch), JSON.stringify({ figur: k.figur, gruppe: k.gruppe, platz: k.platz, punkte: k.punkte, leben: k.leben }));
+    this.sql.exec('DELETE FROM kampf WHERE nr <= (SELECT MAX(nr) FROM kampf) - 5000');
+  }
+  kaempfe() { return this.sql.exec('SELECT karte, dauer, abbruch, wer FROM kampf ORDER BY nr').toArray(); }
 
   // ---- Freundesliste: Jedes angemeldete Gerät hält eine Leitung offen. Darüber sieht man, wer da ist.
 

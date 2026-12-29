@@ -96,24 +96,24 @@ pruefe('Ohne Anmeldung des anderen zählt es nicht', lobby(k.x)?.wertet === fals
   await ruf('weg', { mail: C.mail, geheim: C.geheim }, c.zeichen);
 }
 
-// Lobby mit acht Leuten
+// Lobby mit sechs Leuten
 {
   const raum = neuerRaum(), l = [];
-  for (let i = 0; i < 8; i++) l.push(await hallo(raum, `p${i}`, i ? '' : a.zeichen, i % 2 ? 'onno' : 'tilda'));
-  pruefe('Acht passen hinein, der erste ist Anführer', lobby(l[0]).leute.length === 8 && lobby(l[7]).chef === 0 && lobby(l[7]).ich === 7);
-  const neunter = await hallo(raum, 'p8', ''); pruefe('Der Neunte nicht', neunter.zu === 4000, neunter.zu);
+  for (let i = 0; i < 6; i++) l.push(await hallo(raum, `p${i}`, i ? '' : a.zeichen, i % 2 ? 'onno' : 'tilda'));
+  pruefe('Sechs passen hinein, der erste ist Anführer', lobby(l[0]).leute.length === 6 && lobby(l[5]).chef === 0 && lobby(l[5]).ich === 5);
+  const siebter = await hallo(raum, 'p8', ''); pruefe('Der Siebte nicht', siebter.zu === 4000, siebter.zu);
   l[1].sage({ art: '#regeln', leben: 5 }); await warte(80); pruefe('Nur der Anführer stellt ein', lobby(l[0]).leben === 3);
   l[0].sage({ art: '#regeln', leben: 2, modus: 'teams', schritt: 'kampf' }); await warte(80); pruefe('Regeln kommen bei allen an', lobby(l[5]).leben === 2 && lobby(l[5]).modus === 'teams' && lobby(l[5]).schritt === 'kampf');
   l[0].sage({ art: '#start' }); await warte(80); pruefe('Start erst, wenn alle bereit sind', !letzte(l[0], 'start'));
   l[0].sage({ art: '#krone', sitz: 3 }); await warte(80); pruefe('Krone ist nur angeboten', lobby(l[3]).krone === 3 && lobby(l[3]).chef === 0);
   l[3].sage({ art: '#kroneAntwort', ja: false }); await warte(80); pruefe('Ablehnen lässt alles beim Alten', lobby(l[0]).chef === 0 && lobby(l[0]).krone === -1 && letzte(l[0], 'hinweis')?.was === 'kroneNein');
   l[0].sage({ art: '#krone', sitz: 3 }); await warte(80); l[3].sage({ art: '#kroneAntwort', ja: true }); await warte(80); pruefe('Annehmen macht zum Anführer', lobby(l[0]).chef === 3);
-  l[3].sage({ art: '#raus', sitz: 7 }); await warte(150); pruefe('Anführer kann entfernen', l[7].zu === 4003 && lobby(l[0]).leute.length === 7);
-  for (const i of [0, 1, 2, 4, 5, 6]) l[i].sage({ art: '#setze', bereit: true }); await warte(150);
+  l[3].sage({ art: '#raus', sitz: 5 }); await warte(150); pruefe('Anführer kann entfernen', l[5].zu === 4003 && lobby(l[0]).leute.length === 5);
+  for (const i of [0, 1, 2, 4]) l[i].sage({ art: '#setze', bereit: true }); await warte(150);
   l[3].sage({ art: '#start' }); await warte(150);
-  const s = letzte(l[6], 'start'); pruefe('Teams stehen beisammen', s && s.teams.join() === [...s.teams].sort().join() && new Set(s.teams).size === 2 && s.leben === 2, s);
+  const s = letzte(l[4], 'start'); pruefe('Teams stehen beisammen', s && s.teams.join() === [...s.teams].sort().join() && new Set(s.teams).size === 2 && s.leben === 2, s);
   l[3].sage({ art: '#tschuess' }); await warte(150);
-  pruefe('Geht der Anführer, übernimmt der Dienstälteste', lobby(l[1]).chef === 0 && lobby(l[1]).leute.length === 6 && letzte(l[1], 'hinweis')?.was === 'neuerChef');
+  pruefe('Geht der Anführer, übernimmt der Dienstälteste', lobby(l[1]).chef === 0 && lobby(l[1]).leute.length === 4 && letzte(l[1], 'hinweis')?.was === 'neuerChef');
   const raus = { art: '#ausstieg', kampf: s.startwert, wer: s.sitze.indexOf(3), ab: 40, letzte: [[0, 0, 0]] };
   l[0].sage(raus); l[1].sage({ ...raus, ab: 44 }); await warte(150);
   pruefe('Nur ein Ausscheiden gilt', l[2].post.filter((n) => n.art === 'ausstieg').length === 1 && letzte(l[2], 'ausstieg').ab === 40);

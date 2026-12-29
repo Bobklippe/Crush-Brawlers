@@ -1,0 +1,40 @@
+# Figuren
+
+- Alles Weiche bewegt sich physikalisch mit: Haare, Zöpfe, Tücher, Mäntel, Bänder. Es hängt im Stehen, weht beim
+  Laufen, schaukelt beim Drehen und steht beim Fallen nach oben. Dafür in Blender Knochenketten anlegen, in
+  `src/bild/weich.ts` unter `WEICH` beschreiben und mit `node werkzeuge/weich.mjs` prüfen. Gilt für jede neue Figur.
+  „Physikalisch korrekt“ heißt immer alles: hängen, wehen, Fliehkraft beim Drehen, von Explosionen weggeblasen werden.
+  Schweres an einer Kette (Onnos Laterne) rechnet `src/bild/kette.ts`.
+- Neue Figur: erst die Grundform bauen und spielbar machen. Danach ohne Nachfrage vier Köpfe A bis D (Gesicht, Haare,
+  Bart: richtige Nase, feine Strähnen, keine Knetwürste, ausgearbeitet wie die jetzige Tilda) in die Dia-Show stellen und wählen oder mischen lassen.
+- Beepbob (Arbeitsname war „Papa Kai“, im Code heißt er noch `kai`) ist spielbar: Modell und Bewegungen baut `blender/beepbob.py` aus den gewählten Teilen (`papakai_teile.py`, `papakai_ausruestung.py`; `papakai.py` nur für die Dia-Show).
+  Flügel, Düsen, Mündung und Klinge macht `src/bild/exo.ts`, Schüsse und Dauerstrahl `plasma.ts`. Der Dauerstrahl (`STRAHL` in `werte.ts`) feuert nur, solange Spezial gehalten wird, sein Rückstoß schiebt auch über Kanten. Look: dunkles Metall (`METALL` in `material.ts`), nur wenige Stellen leuchten türkis, Flügel nur im Flug. Schüsse kommen genau aus dem Lauf.
+  Fliegen: nach dem Luftsprung Springen halten (`flug` in `werte.ts`, `flugWeg` und `fliegt` im Zustand), die Energie steht als türkise Linie über dem Schadensbalken. Prüfen mit `node werkzeuge/beepbob.mjs <adresse> [arena]`.
+- Sojina (keltische Kriegerprinzessin, fünfte Figur) ist spielbar. Das Spielmodell baut `blender/sojina_spiel.py` aus der gewählten Mischung H (`sojina_teile.py`; `SPAR` und `VORN` machen die Haare fürs Spiel leichter und das Gesicht frei), `blender/sojina.py` ist nur für die Dia-Show.
+  Konterhaltung (`kontert` in `angriffe.ts`, `wartet` im Zustand, Abwehr in `schleudere`), Geisterritter als Super (`ritte` in `geschosse.ts`, `RITTER` in `werte.ts`), ihr Bild samt Splittern macht `src/bild/ritter.ts`, Ritter und König stehen in `blender/dinge.py`. Prüfen mit `node werkzeuge/sojina.mjs <adresse> [arena] [Namen]`.
+
+## Anleitung im Spiel
+
+- Jede Figur bekommt in `src/anleitung.ts` alle Angriffe und Kombos, auf Deutsch und Englisch.
+- Nur Kombos aufnehmen, die wirklich treffen: mit `werkzeuge/kombos.vorlage.ts` suchen, Bereiche je Gegner angeben, `tests/anleitung.test.ts` prüft sie.
+
+## Kampf und Bild
+
+- Jede Figur hat einen Superangriff, der zu ihrem Stil passt: fünfter Eintrag in ihren Spezialangriffen, Bewegung `super` in Blender, eigener Klang. Auslösen mit Schild und Spezial.
+- Jede Figur hat zwei Stampfer (in der Luft runter und Angriff oder Spezial): Feld `sturz` in `angriffe.ts`, Ablauf `fuehreSturz` in `spiel.ts`, Bewegungen `ltief` und `sturz`, Bild in `src/bild/stampfer.ts`, Tests in `tests/stampfer.test.ts`.
+- Umdrehen geht mitten im Schlag (`drehe` in `spiel.ts`, Grenzen in `UMDREHEN`): Ausholen dreht mit, Ausklingen bricht ab. Vorgemerkte Schläge merken sich die Richtung vom Druck.
+- Im Kampf erkennt man jede Figur an weichem Licht von hinten in ihrer Spielerfarbe (`uSpieler` in `material.ts`, `REINFARBEN`), einer gemalten Farbspur bei Tempo
+  (`src/bild/farbspur.ts`) und einem ruhigeren Hintergrund (`uKampf`, `RUHIG` in `licht.ts`). Kein Umriss um die Figuren. Neue Arenen und eigene Hintergrund-Shader damit prüfen.
+- Adnayas Schallwellen und ihren Mondritt zeichnet `src/bild/schall.ts`. Prüfen mit `node werkzeuge/adnaya.mjs`. Ihre Stimme ist echt: `klang/zuordnung.py` baut die Seite zum Zuordnen,
+  `klang/stimme.py` die Datei fürs Spiel, `RUFE` in `geschehen.ts` den Anlass. Lautstärken aus der Zuordnung gelten unverändert. Prüfen mit `node werkzeuge/stimme.mjs`.
+- Mienen, Blick zum Gegner, Ausholen und Nachschwingen legt `src/bild/ausdruck.ts` über jede Bewegung. Jede neue Figur braucht dafür die
+  Knochen `braue`, `lid`, `mund` und einen Eintrag `mund` in `src/bild/figur.ts`. Prüfen mit `node werkzeuge/bewegung.mjs`.
+
+## Hauptbildschirm, Sammlung und Aufnahmen
+
+- Der Hauptbildschirm zeigt die eigene Figur, drehbar mit dem Finger. Beim Umziehen bleibt sie genau so stehen. Sammlung in `src/sammlung.ts`, acht Designs je Figur
+  in `src/farben.ts` und `src/bild/kleidung.ts`. Online reist das Design als `kleid` mit. Neue Figur: Bilder mit `node werkzeuge/bildnis.mjs` machen, prüfen mit `node werkzeuge/sammlung.mjs`.
+- Jedes Konto hat ein Spielerbild (Figur und Design, `setzeBild` in `server/liste.js`). Wo es um den Spieler geht (Rangliste „Alle“, Freunde, Clan), steht `kopfbild` aus `src/bildnisse.ts`, in Lobby und Kampf die gespielte Figur.
+- Dreht sich eine Figur ganz um sich selbst, gehört derselbe Winkel in `kreis` der Haltung, sonst verknoten sich die Beine. Prüfen mit `node werkzeuge/sieg.mjs <adresse> <figur>`.
+- Aufnahmen (Videos, Ton) liegen in `aufnahmen/`, nur lokal und nie im Repository. `klang/schnipsel.py` schneidet die Stimmen heraus und baut eine Seite
+  zum Aussortieren und Zuordnen. Diese Seite enthält die Aufnahmen und wird nur direkt verschickt, nie online gestellt.

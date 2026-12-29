@@ -5,6 +5,8 @@
  * tanzende Elfen, der kopflose Reiter, eine Hexe vor dem Mond, Fledermäuse, Eule, Glühwürmchen und ein Troll, der am Tag nur ein Felsen ist.
  */
 import {
+  DynamicDrawUsage,
+  BufferAttribute,
   AddEquation, AdditiveBlending, BoxGeometry, type BufferGeometry, Color, CustomBlending, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor,
   PlaneGeometry, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
@@ -60,6 +62,38 @@ const setze = (n: InstancedMesh, i: number, x: number, y: number, z: number, rx:
 };
 
 /** Eine Schar fliegender Tiere: Körper und zwei schlagende Flügel, zusammen drei Zeichenaufrufe. */
+/**
+ * Das Einhorn steht und lebt: Hals und Kopf senken sich zum Grasen, der Schweif schlägt, der Leib atmet.
+ * Das Modell hat kein Skelett, jeder Punkt dreht sich weich um den Halsansatz, das Genick und die Schweifwurzel.
+ */
+function lebendig(m: Mesh): (t: number) => void {
+  const g = m.geometry = m.geometry.clone(), feld = (name: string): Float32Array => { const a = g.getAttribute(name), f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) f.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3); return f; };
+  const p0 = feld('position'), n0 = feld('normal'), zahl = p0.length / 3, p = new BufferAttribute(new Float32Array(p0), 3), n = new BufferAttribute(new Float32Array(n0), 3);
+  p.setUsage(DynamicDrawUsage); n.setUsage(DynamicDrawUsage); g.setAttribute('position', p); g.setAttribute('normal', n);
+  const weich = (a: number, b: number, x: number): number => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+  const hals = new Float32Array(zahl), kopf = new Float32Array(zahl), schweif = new Float32Array(zahl), leib = new Float32Array(zahl);
+  for (let i = 0; i < zahl; i++) {
+    const x = p0[i * 3]!, y = p0[i * 3 + 1]!, lang = (x - 0.45) * 0.62 + (y - 1.3) * 0.78;
+    hals[i] = y > 1.05 ? weich(-0.02, 0.62, lang) : 0; kopf[i] = weich(0.92, 1.08, x) * weich(1.2, 1.38, y);
+    schweif[i] = weich(-0.93, -1.0, x) * weich(0.15, 0.35, y) * weich(1.45, 0.4, y); leib[i] = weich(0.75, 0.3, Math.abs(x)) * weich(0.75, 0.95, y) * weich(1.45, 1.2, y);
+  }
+  return (t) => {
+    // Alle 14 Sekunden grast es eine Weile, dazwischen schaut es umher
+    const u = t % 14, tief = weich(5, 7, u) * weich(12.4, 10.6, u), a = -1.5 * tief + Math.sin(t * 0.9) * 0.025, b = 0.12 * tief + Math.sin(t * 0.53) * 0.07 + (tief > 0.9 ? Math.sin(t * 5) * 0.035 : 0), schlag = Math.sin(t * 1.7) * 0.10 + Math.max(0, Math.sin(t * 0.61)) ** 8 * Math.sin(t * 6) * 0.3, atem = Math.sin(t * 1.5) * 0.012;
+    const P = p.array as Float32Array, N = n.array as Float32Array;
+    for (let i = 0; i < zahl; i++) {
+      let x = p0[i * 3]!, y = p0[i * 3 + 1]!, z = p0[i * 3 + 2]!, nx = n0[i * 3]!, ny = n0[i * 3 + 1]!;
+      const h = hals[i]!, k = kopf[i]!, s = schweif[i]!;
+      if (k > 0) { const w = b * k, c = Math.cos(w), q = Math.sin(w), dx = x - 0.97, dy = y - 1.97; x = 0.97 + dx * c - dy * q; y = 1.97 + dx * q + dy * c; const m0 = nx * c - ny * q; ny = nx * q + ny * c; nx = m0; }
+      if (h > 0) { const w = a * h, c = Math.cos(w), q = Math.sin(w), dx = x - 0.45, dy = y - 1.3; x = 0.45 + dx * c - dy * q; y = 1.3 + dx * q + dy * c; const m0 = nx * c - ny * q; ny = nx * q + ny * c; nx = m0; }
+      if (s > 0) { z += schlag * s; x -= Math.abs(schlag) * 0.35 * s; }
+      z *= 1 + atem * leib[i]!;
+      P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[i * 3] = nx; N[i * 3 + 1] = ny;
+    }
+    p.needsUpdate = true; n.needsUpdate = true;
+  };
+}
+
 class Schar {
   private readonly koerper: InstancedMesh | null;
   private readonly links: InstancedMesh;
@@ -91,12 +125,12 @@ class Schar {
   }
 }
 
-/** Höhe der Hügelkämme, dieselbe Formel wie `huegel` in blender/burgruine.py. */
+/** Höhe der Hügelkämme, dieselbe Formel wie `kamm` in blender/burgruine.py. */
 const KAEMME = [[24, -14, 6, 0.4], [46, -13, 9, 2.0], [74, -12, 14, 4.1]] as const;
 function kamm(i: number, x: number, t = 4): number {
   const [y, basis, hoch, ph] = KAEMME[i]!, u = x / (y + 20);
   let k = basis + hoch * (0.55 + 0.45 * Math.abs(u) ** 0.8 + 0.22 * Math.sin(u * 4.1 + ph) + 0.10 * Math.sin(u * 11 + ph * 3));
-  if (y > 70) k += 9 * Math.exp(-(((x - 17) / 13) ** 2));
+  if (y > 70) k += 10 * Math.exp(-(((x - 11) / 17.5) ** 4));
   return k - (4 - t) ** 1.5 * 1.5;
 }
 const zufall = (n: number): number => { const s = Math.sin(n * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
@@ -123,6 +157,7 @@ export class BurgBild {
   private rosen: [Mesh, Mesh] | null = null;
   private fenster: ShaderMaterial | null = null;
   private readonly tiere = new Map<string, Mesh>();
+  private einhorn: ((t: number) => void) | null = null;
   private zeit = 0;
   private schreck = 0;
   private kraehtNoch = 0;
@@ -225,7 +260,9 @@ export class BurgBild {
     nahe.forEach(([x, y, z, g], i) => setze(nah, i, x, y, z, 0, zufall(i) * 6, 0, g));
     const zahl = wenig ? 130 : hoch ? 340 : 230, viele = new InstancedMesh(teile.get('tanne_fern')!, fern, zahl);
     for (let i = 0; i < zahl; i++) {
-      const r = i % 3, y = KAEMME[r]![0], t = 1.4 + zufall(i + 9) * 2.6, x = (zufall(i * 3.1) - 0.5) * (y * 2.0 + 40);
+      const r = i % 3, y = KAEMME[r]![0], x = (zufall(i * 3.1) - 0.5) * (y * 2.0 + 40);
+      // Vor dem Schloss stehen sie unterhalb der Mauer
+      const t = 1.4 + zufall(i + 9) * (r === 2 && Math.abs(x - 11) < 19 ? 0.5 : 2.6);
       setze(viele, i, x, kamm(r, x, t) - 0.3, -(y - (4 - t) * 3.2), 0, zufall(i * 1.7) * 6, 0, (0.55 + zufall(i * 5.3) * 0.55) * (1 + r * 0.12));
     }
     for (const m of [nah, viele]) { m.layers.set(EBENE_WEICH); m.frustumCulled = false; this.gruppe.add(m); }
@@ -258,7 +295,8 @@ export class BurgBild {
     const tier = (n: string, x: number, y: number, z: number, g: number, ry = 0): Mesh => {
       const m = new Mesh(t(n), stoff); m.position.set(x, y, z); m.scale.setScalar(g); m.rotation.y = ry; m.layers.set(EBENE_WEICH); this.gruppe.add(m); this.tiere.set(n, m); return m;
     };
-    tier('einhorn', LINKS.x + 1.2, LINKS.y, LINKS.z + 1.6, 1.15, 0.25); tier('troll', RECHTS.x - 0.6, RECHTS.y - 0.1, RECHTS.z + 1.2, 1.25, -0.45); tier('trollaugen', RECHTS.x - 0.6, RECHTS.y - 0.1, RECHTS.z + 1.2, 1.25, -0.45);
+    tier('einhorn', LINKS.x + 0.2, LINKS.y, LINKS.z + 1.6, 1.15, 0.25); tier('troll', RECHTS.x - 0.6, RECHTS.y - 0.1, RECHTS.z + 1.2, 1.25, -0.45); tier('trollaugen', RECHTS.x - 0.6, RECHTS.y - 0.1, RECHTS.z + 1.2, 1.25, -0.45);
+    this.einhorn = lebendig(this.tiere.get('einhorn')!);
     tier('pilzring', LINKS.x + 0.4, LINKS.y, LINKS.z + 2.6, 1.2); tier('gruener_mann', -12.5, 4.7, -9.95, 1.35); tier('wichtel', -2.75, 0, -2.3, 1.0, -0.9); tier('hahn', 3.95, 3.78, -2.75, 1.15); tier('eule', 7.35, 5.85, -2.75, 1.0, -0.9); 
     const spuk = (n: string, g: number, stark: number) => { const s = geisterstoff(0, stark), m = new Mesh(t(n), s); m.scale.setScalar(g); m.layers.set(EBENE_WEICH); m.renderOrder = 63; m.visible = false; this.gruppe.add(m); this.spuk.push({ m, s, was: n }); };
     spuk('weisse_frau', 1.75, 0.8); spuk('reiter', 2.6, 0.95);
@@ -393,7 +431,7 @@ export class BurgBild {
     for (const q of this.scharen) q.s.schritt(t, q.wann(n));
     if (!this.tiere.size) return;
     const tier = (name: string) => this.tiere.get(name)!, tag = n < 0.5;
-    const e = tier('einhorn'); e.visible = tag; e.position.x = LINKS.x + 1.2 + Math.sin(t * 0.11) * 0.9; e.rotation.z = Math.sin(t * 0.7) * 0.02; e.rotation.y = Math.cos(t * 0.11) > 0 ? 0.25 : Math.PI - 0.25;
+    const e = tier('einhorn'); e.visible = tag; if (tag) this.einhorn?.(t);
     const w = tier('wichtel'); w.position.y = Math.abs(Math.sin(t * 3)) * 0.05; w.rotation.y = -0.9 + Math.sin(t * 0.5) * 0.7;
     const troll = tier('troll'), auf = n > 0.8; troll.scale.setScalar(1.25 + (auf ? Math.sin(t * 1.4) * 0.018 : 0)); tier('trollaugen').visible = auf && Math.sin(t * 0.9) + Math.sin(t * 0.37) > -1.35; tier('trollaugen').scale.copy(troll.scale);
     const h = tier('hahn'); h.rotation.z = this.kraehtNoch > 0 ? 0.35 + Math.sin(t * 24) * 0.06 : Math.sin(t * 1.1) * 0.05;

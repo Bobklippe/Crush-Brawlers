@@ -28,6 +28,17 @@ def misch(a, b, t):
     return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 
+def catmull(P, je):
+    """Glatte Zwischenwerte durch alle Stützstellen."""
+    aus = []
+    for i in range(len(P) - 1):
+        a, b, c, d = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, len(P) - 1)]
+        for k in range(je):
+            t = k / je
+            aus.append(tuple(.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t ** 3) for p, q, r, s in zip(a, b, c, d)))
+    return aus + [tuple(P[-1])]
+
+
 def leeren():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -113,6 +124,84 @@ class Form:
                     farb.append(misch(c, (0, 0, 0), rippen if j % 2 else 0))
             ringe.append(ring)
         return self.ringe(ringe, farb if rippen is not None else farben, material, gewichte)
+
+    def wurst(self, bahn, radien, farben, seg=10, je=4, material=MATT, gewichte=None, quer=None, eck=2.0):
+        """Wie `schlauch`, aber rund geführt: Bahn, Dicke und Farbe laufen weich durch alle Stützstellen."""
+        n = len(bahn)
+        r = [radien[i] if isinstance(radien, list) else radien for i in range(n)]
+        Q = catmull([(*b, *(q if isinstance(q, tuple) else (q, q))) for b, q in zip(bahn, r)], je)
+        if not isinstance(farben, tuple):
+            farben = [misch(farben[min(i // je, n - 1)], farben[min(i // je + 1, n - 1)], i % je / je) for i in range(len(Q))]
+        return self.schlauch([q[:3] for q in Q], [(max(q[3], .002), max(q[4], .002)) for q in Q], farben, seg, material, gewichte, quer, eck)
+
+    def tuch(self, P, farbe_, m, n, dick=.008, material=MATT, gewichte=None):
+        """Gewölbte Stoffbahn aus P(u, v), von beiden Seiten sichtbar."""
+        G = [[Vector(P(a / m, b / n)) for b in range(n + 1)] for a in range(m + 1)]
+        k = n + 1
+        for s in (1, -1):
+            pk, fa = [], []
+            for a in range(m + 1):
+                for b in range(k):
+                    u = G[min(a + 1, m)][b] - G[max(a - 1, 0)][b]
+                    v = G[a][min(b + 1, n)] - G[a][max(b - 1, 0)]
+                    pk.append(G[a][b] + u.cross(v).normalized() * dick * s / 2)
+                    fa.append(farbe_(a / m, b / n) if callable(farbe_) else farbe_)
+            fl = [(a * k + b, (a + 1) * k + b, (a + 1) * k + b + 1, a * k + b + 1) for a in range(m) for b in range(n)]
+            o = len(self.p)
+            self.p += pk
+            self.f += [tuple(i + o for i in (f if s > 0 else reversed(f))) for f in fl]
+            self.c += fa
+            self.m += [material] * len(pk)
+            self.w += [gewichte(a / m, b / n) if gewichte else {} for a in range(m + 1) for b in range(k)]
+
+    def guss(self, ab=0, feld=.03, runden=6, dreiecke=3000):
+        """Verschmilzt alle Teile ab Punkt `ab` zu einer einzigen glatten Haut, wie aus Ton geformt.
+
+        Farben, Gewichte und Schuppenlage (`s`) kommen von der nächsten Stelle der alten Oberfläche."""
+        p, c, w = self.p[ab:], self.c[ab:], self.w[ab:]
+        s = self.s[ab:] if hasattr(self, "s") else None
+        fl = [tuple(i - ab for i in f) for f in self.f if f[0] >= ab]
+        mat = self.m[ab]
+        del self.p[ab:], self.c[ab:], self.w[ab:], self.m[ab:]
+        if s is not None:
+            del self.s[ab:]
+        self.f = [f for f in self.f if f[0] < ab]
+        me = bpy.data.meshes.new("guss")
+        me.from_pydata(p, [], fl)
+        ob = bpy.data.objects.new("guss", me)
+        bpy.context.scene.collection.objects.link(ob)
+        q = ob.modifiers.new("a", "REMESH"); q.mode = "VOXEL"; q.voxel_size = feld; q.adaptivity = 0
+        q = ob.modifiers.new("b", "SMOOTH"); q.factor = .5; q.iterations = runden
+        q = ob.modifiers.new("c", "TRIANGULATE")
+        dg = bpy.context.evaluated_depsgraph_get()
+        voll = len(ob.evaluated_get(dg).data.polygons)
+        q = ob.modifiers.new("d", "DECIMATE"); q.ratio = min(1, dreiecke / max(1, voll))
+        dg = bpy.context.evaluated_depsgraph_get()
+        neu = ob.evaluated_get(dg).data
+        np_ = [v.co.copy() for v in neu.vertices]
+        nf = [tuple(f.vertices) for f in neu.polygons]
+        baum = BVHTree.FromPolygons(p, fl)
+        nc, nw, ns = [], [], []
+        for v in np_:
+            ort, _, f, _ = baum.find_nearest(v)
+            g = [(i, 1 / ((p[i] - ort).length + feld * .15) ** 2) for i in fl[f]]
+            su = sum(x for _, x in g)
+            nc.append(tuple(sum(c[i][k] * x for i, x in g) / su for k in range(3)))
+            z = {}
+            for i, x in g:
+                for k, y in w[i].items():
+                    z[k] = z.get(k, 0) + y * x / su
+            nw.append(z)
+            if s is not None:
+                ns.append(tuple(sum(s[i][k] * x for i, x in g) / su for k in range(2)))
+        bpy.data.objects.remove(ob)
+        self.p += np_
+        self.f += [tuple(i + ab for i in f) for f in nf]
+        self.c += nc
+        self.w += nw
+        self.m += [mat] * len(np_)
+        if s is not None:
+            self.s += ns
 
     def kugel(self, mitte, r, farben, seg=14, ringe=9, material=MATT, gewichte=None, verform=None):
         M = Vector(mitte)

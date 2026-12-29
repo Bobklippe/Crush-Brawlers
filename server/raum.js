@@ -16,7 +16,7 @@ export default {
     const url = new URL(anfrage.url), herkunft = anfrage.headers.get('Origin') ?? '';
     const erlaubt = HERKUNFT.some((h) => h.test(herkunft));
     const raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1], weg = /^\/konto\/([a-z]{2,6})$/.exec(url.pathname)?.[1];
-    if (url.pathname === '/post') return lies(anfrage, umgebung, url);
+    if (url.pathname === '/post' || url.pathname === '/kaempfe') return lies(anfrage, umgebung, url);
     if (raum) {
       if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
       if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
@@ -42,12 +42,13 @@ export default {
   },
 };
 
-/** Der Briefkasten aus dem Charaktereditor. Lesen geht nur mit dem geheimen Schlüssel POST_GEHEIM. */
+/** Der Briefkasten aus dem Charaktereditor und die Ergebnisse fürs Balancing. Lesen geht nur mit dem geheimen Schlüssel POST_GEHEIM. */
 async function lies(anfrage, umgebung, url) {
   const summe = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
   const soll = umgebung.POST_GEHEIM ?? '', a = await summe(soll), b = await summe((anfrage.headers.get('Authorization') ?? '').replace('Bearer ', ''));
   if (soll.length < 32 || !crypto.subtle.timingSafeEqual(a, b)) return new Response('Nicht erlaubt', { status: 403 });
-  return Response.json(await umgebung.LISTE.get(umgebung.LISTE.idFromName('alle')).briefe(Number(url.searchParams.get('nach')) || 0), { headers: { 'Cache-Control': 'no-store' } });
+  const liste = umgebung.LISTE.get(umgebung.LISTE.idFromName('alle'));
+  return Response.json(await (url.pathname === '/kaempfe' ? liste.kaempfe() : liste.briefe(Number(url.searchParams.get('nach')) || 0)), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', chat: [], modus: 'alle', leben: 3, karte: 'dachgarten', wind: 1, kampf: null, nr: 0, runde: 0 });
@@ -269,7 +270,7 @@ export class Raum extends DurableObject {
       art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), kleider: auf.map((x) => x.kleid ?? 0), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
       teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, kombosImmer: n.kombosImmer && !duell ? 1 : 0, wertet,
     };
-    l.kampf = { id, sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x, i) => (auf.findIndex((y) => y.wer === x.wer) === i ? x.wer : null)), figur: start.figuren, gruppe: start.teams, sagt: auf.map(() => null) } : null };
+    l.kampf = { id, seit: Date.now(), sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x, i) => (auf.findIndex((y) => y.wer === x.wer) === i ? x.wer : null)), figur: start.figuren, gruppe: start.teams, sagt: auf.map(() => null) } : null };
     for (const x of l.leute) { x.bereit = false; x.kaempft = true; }
     this.anAlle(start);
     await this.neuerStand();
@@ -329,6 +330,8 @@ export class Raum extends DurableObject {
     const wer = w.wer.map((x, i) => i).filter((i) => w.wer[i]);
     const r = await this.liste.gewertet(wer.map((i) => ({ id: w.wer[i], figur: w.figur[i], platz: platz(i), gruppe: w.gruppe[i] })));
     if (!r) return;
+    // Fürs Balancing zählen nur Kämpfe, in denen alle ein Konto haben: Nur dann weiß man, wie gut sie sind
+    if (r.every(Boolean) && wer.length === w.wer.length) await this.liste.merkeKampf({ karte: this.l.karte, dauer: Math.round((Date.now() - (k.seit ?? Date.now())) / 1000), abbruch, leben: this.l.leben, figur: w.figur, gruppe: w.gruppe, platz: w.wer.map((_, i) => platz(i)), punkte: r.map((x) => x[0]) }).catch(() => undefined);   // die Wertung geht vor
     const punkte = w.wer.map(() => null);
     wer.forEach((i, n) => { punkte[i] = r[n]; });
     for (const m of this.l.leute) { const p = m.wer ? w.wer.indexOf(m.wer) : -1; if (punkte[p] && m.werte?.[w.figur[p]]) m.werte[w.figur[p]].punkte = punkte[p][1]; }
