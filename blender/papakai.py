@@ -1,4 +1,4 @@
-"""Beepbop: die zehn Entwürfe an einem Skelett, dazu sechs Bewegungen für die Dia-Show.
+"""Beepbop: die zehn Entwürfe und die gewählte Mischung K an einem Skelett, dazu sechs Bewegungen für die Dia-Show.
 
 Aufruf mit dem Python von Blender: python blender/papakai.py export
 Arme und Beine werden aus Zielpunkten für Hände und Füße gerechnet, das Schwert aus einer Richtung.
@@ -13,12 +13,12 @@ RUHE = {n: Vector(a) for n, (a, _, _) in GELENKE.items()}
 EINS = Matrix.Identity(3)
 
 
-def bogen(F):
+def bogen(F, R=1.62):
     """Leuchtspur des Schwerthiebs: eine Sichel um den Körper."""
     n = 16; r = []
     for i in range(n + 1):
         t = i / n; a = math.radians(-82 + 150 * t); d = Vector((math.sin(a), -math.cos(a), 0)); b = .46 * math.sin(math.pi * min(1, t * .98 + .01)) ** .7 * (.25 + .75 * t); o = Vector((0, 0, 1.4))
-        r.append([o + d * (1.62 - b), o + d * (1.62 - b * .4) + Z * .008, o + d * 1.62, o + d * (1.62 - b * .4) - Z * .008])
+        r.append([o + d * (R - b), o + d * (R - b * .4) + Z * .008, o + d * R, o + d * (R - b * .4) - Z * .008])
     F.ringe(r, ton(ENERGIE), LICHT, {"bogen": 1})
 
 
@@ -182,7 +182,7 @@ def export(nur=None):
     for b in nur or T.BUCHSTABEN:
         for t in ("Anzug", *T.TEILE):
             F = T.baue(t, b)
-            if t == "Schwert": bogen(F)
+            if t == "Schwert": bogen(F, 2.55 if b == "K" else 1.62)
             netze.append(F.netz(f"{t}_{b}", kante=34, schatten=.22, strahlen=32))
     tilda.GELENKE = GELENKE; ar = tilda.skelett(netze[0]); ar.name = "PapaKai"
     for ob in netze[1:]: ob.parent = ar; ob.modifiers.new("Skelett", "ARMATURE").object = ar

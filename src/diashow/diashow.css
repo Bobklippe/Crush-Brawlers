@@ -133,3 +133,9 @@ textarea::placeholder { color: #b9a9d6; }
 #schau { touch-action: none; overflow: hidden; } dialog { touch-action: pan-y; }
 [data-art=alle] header { background: var(--nacht); width: 100%; max-width: none; }
 @media (orientation: portrait) { header { background: var(--nacht); } }
+
+/* Elf Entwürfe nebeneinander, hochkant auf schmalen Handys */
+@media (max-width: 480px) {
+  nav:has(button:nth-child(12)) { gap: 1px; } nav:has(button:nth-child(12)) button { min-width: 23px; }
+  .karte:has([data-teil=Farbe]) .reihe:has(button:nth-of-type(11)) { gap: 1px; } .karte:has([data-teil=Farbe]) .reihe:has(button:nth-of-type(11)) button { width: 26px; } .karte:has([data-teil=Farbe]) .reihe:has(button:nth-of-type(11)) span { width: 50px; font-size: 14px; }
+}

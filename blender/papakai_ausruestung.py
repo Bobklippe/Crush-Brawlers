@@ -379,6 +379,17 @@ def sw_c(F):        # Hackbeil: Stahlrücken mit glühender Schneide
     klinge(F, [(0, -.075), (0, .012), (1.11, .012), (1.11, -.03), (1.00, -.10)], [(.02, -.045), (.02, -.005), (1.08, -.005), (1.0, -.06)])
 
 
+def sw_k(F):        # Eure Mischung: Hackbeil, doppelt so lang, am breitesten bei zwei Dritteln, zur Spitze wieder etwas schmaler
+    knauf(F, STAHL, GOLD); gr(F, .105, [(0, .034), (.012, .066), (.060, .066), (.072, .034)], ZWEIT, 8)
+    for q in (-1, 1): zier(F, [(0, .02), (.05, .02), (.075, .15), (.035, .13)], .10, STAHL, .022, h=q)
+    zier(F, [(0, .012), (0, .115), (.70, .148), (1.46, .190), (1.50, .186), (2.13, .118), (2.20, .055), (2.20, .012)], .17, STAHL, .022, b="klinge")
+    # Rückenverstärkung mit Aussparungen und eine dünne Lichtader
+    for i in range(6):
+        a = .12 + .315 * i; h = (.112 + .052 * min(1, a / 1.46)) * (1 if a < 1.45 else .80); zier(F, [(0, .038), (.025, h), (.235, h + .004), (.260, .038)], .17 + a, ZWEIT, .029, b="klinge")
+    zier(F, [(.10, .022), (.10, .030), (2.06, .030), (2.06, .022)], .17, ENERGIE, .031, b="klinge")
+    klinge(F, [(0, -.072), (0, .012), (2.20, .012), (2.20, -.020), (2.08, -.078), (1.48, -.132), (.70, -.100)], [(.02, -.042), (.02, -.004), (2.16, -.004), (2.05, -.046), (1.47, -.088), (.70, -.062)])
+
+
 def sw_d(F):        # Florett: nadelschlank, dazu ein Lichtring
     knauf(F, ZWEIT, HAUPT); gr(F, .115, [(0, .075), (.008, .088), (.024, .088), (.032, .075), (.016, .066), (0, .075)], ZWEIT, 20); gr(F, .12, [(0, .068), (.012, .064), (.013, .02)], SCHEIN, 18)
     klinge(F, [(0, -.028), (0, .028), (.9, .022), (1.34, 0), (.9, -.022)], dick=.016)
@@ -420,7 +431,9 @@ def sw_j(F):        # Ringklinge: schwebt vor dem Griff, umgeben von Ringen
     for t in (.36, .62, .88): F.rohr(GRIFF + VOR * (.17 + t), VOR, [(0, .062), (.004, .074), (.018, .074), (.022, .062), (.011, .058), (0, .062)], HAUPT, "klinge", 18)
 
 
-MECHANIK = dict(zip("ABCDEFGHIJ", "1323213212"))
+# K ist die gewählte Mischung: Helm B, Anzug A, Flügel D, Kanone D, eigenes Schwert
+MISCHUNG = {"Helm": "b", "Anzug": "A", "Fluegel": "d", "Kanone": "d", "Schwert": "k"}
+MECHANIK = dict(zip("ABCDEFGHIJK", "13232132123"))
 def rucksack(F, m):
     """Gehäuse am Rücken, in dem die Flügel stecken."""
     o = WURZEL_F + Vector((-.01, .085, -.02))
@@ -429,14 +442,16 @@ def rucksack(F, m):
     else: F.rohr((.15, .27, 1.42), (.10, .04, 1), [(0, .03), (.02, .050), (.42, .050), (.44, .030)], HAUPT2, "brust", 10)
 
 
-BUCHSTABEN = "ABCDEFGHIJ"
+BUCHSTABEN = "ABCDEFGHIJK"
 _g = globals()
-TEILE = {t: {b: _g[v + b.lower()] for b in BUCHSTABEN} for t, v in (("Helm", "helm_"), ("Fluegel", "fl_"), ("Kanone", "ka_"), ("Schwert", "sw_"))}
+TEILE = {t: {b: _g[v + (MISCHUNG[t] if b == "K" else b.lower())] for b in BUCHSTABEN} for t, v in (("Helm", "helm_"), ("Fluegel", "fl_"), ("Kanone", "ka_"), ("Schwert", "sw_"))}
 
 
 def baue(teil, b):
     F = Bau()
-    if teil == "Anzug": anzug(F, **ANZUEGE[b]); zusatz(F, b)
+    if teil == "Anzug":
+        if b == "K": b = MISCHUNG[teil]
+        anzug(F, **ANZUEGE[b]); zusatz(F, b)
     else:
         TEILE[teil][b](F)
         if teil == "Fluegel":
