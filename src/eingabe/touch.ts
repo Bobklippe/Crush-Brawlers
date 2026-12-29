@@ -93,6 +93,9 @@ export class TouchGamepad {
   /** Beepbobs Dauerstrahl ist bereit: Die Spezialtaste pulsiert türkis, solange sich Halten lohnt. */
   setzeStrahl(bereit: boolean): void { this.el.classList.toggle('strahlbereit', bereit); }
 
+  /** In den Drachenkrallen: Die Angriffstaste blinkt schnell, damit man weiß, was zu tun ist. */
+  setzeKralle(an: boolean): void { this.el.classList.toggle('kralle', an); }
+
   private ordne(): void {
     const e = einstellungen;
     this.r = 34 * e.knopfGroesse;   // sichtbarer Durchmesser 68, nie unter 61 Pixel

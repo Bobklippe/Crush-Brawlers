@@ -7,6 +7,7 @@ import { zerteilt, type Arena, type Plattform } from './arena';
 import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { FLUT, rettung, SCHEIBE, stelle } from './leuchtturm';
 import { giftstand, HAENDE, istNacht, Spuk, spukdauer, spukzeit, TAG, Teil as Burgteil, zyklus } from './burg';
+import { GREIFER } from './greifer';
 import { ABLAUF, dauerVon, flugrichtung, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
 import { schwerelos } from './traummond';
 import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
@@ -169,17 +170,37 @@ function insel(arena: Arena, k: Kaempfer, z: Zustand): number {
 
 const festDrunter = (arena: Arena, x: number): boolean => arena.plattformen.some((q) => !q.durchlaessig && x > q.links + 400 && x < q.rechts - 400);
 
+/** Kann er sich hier von einer Insel fallen lassen? Bei Flut nur, wenn gerade ein Stück der Drehscheibe darunter ist. */
+const sicherDrunter = (z: Zustand, arena: Arena, x: number): boolean =>
+  giftstand(z) === null && (z.flutLage === 0 ? festDrunter(arena, x) : arena.plattformen.some((q) => q.scheibe && !q.weg && x > q.links + 1000 && x < q.rechts - 1000));
+
 /** Leuchtturm: Weg über die Abgründe und bei Flut rechtzeitig hinauf auf die Scheibe. Ohne Ergebnis kämpft er ganz normal. */
 function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kaempfer, haupt: Plattform, frisch: (t: number) => number, flink: boolean, laune: number): Eingabe | null {
   if (k.lage === Lage.Angriff || k.lage === Lage.Hochziehen || k.lage === Lage.LuftAusweichen) return null;
   if (arena.schiff && unterwegs(z)) { const e = deckgefahr(z, wer, arena, k, ziel, frisch, laune, flink); if (e) return e; }
+  if (arena.burg && z.drache > 0 && z.drache <= GREIFER.warnung + GREIFER.greift) { const e = drachengefahr(z, wer, arena, k, laune, flink, frisch); if (e) return e; }
   if (arena.burg) { const e = nachtgefahr(z, wer, arena, k, ziel, frisch, laune, flink); if (e) return e; }
   // Obere Etage: Ist unten fester Boden, kämpft er dort ganz normal. Sonst erst dorthin, wo welcher ist
   const auf = arena.plattformen[k.boden];
   if (auf?.hoch) {
+    // Steht der andere auf einer anderen Insel, hinunter, sonst warten beide ewig aufeinander
+    if (ziel.boden !== k.boden && ziel.y < k.y + 1500 && Math.abs(ziel.x - k.x) > 1800 && sicherDrunter(z, arena, k.x) && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen))
+      return { x: 0, y: k.seitUnten === 0 ? -100 : 0, tasten: 0 };
     if (ziel.boden === k.boden || ziel.y > k.y + 1500 || festDrunter(arena, k.x)) return null;
     const p = arena.plattformen.filter((q) => !q.durchlaessig).sort((a, b) => Math.abs(a.links + a.rechts - 2 * k.x) - Math.abs(b.links + b.rechts - 2 * k.x))[0]!;
     return { x: (p.links + p.rechts) / 2 > k.x ? 100 : -100, y: 0, tasten: 0 };
+  }
+  // An der Kante einer Insel, der andere ist woanders und unten ist fester Boden: loslassen und fallen, nicht immer wieder hinaufklettern
+  const an = k.boden < 0 && ziel.y < k.y + 1500 && sicherDrunter(z, arena, k.x) ? arena.plattformen.find((q) => q.hoch && !q.weg && k.x > q.links - 1100 && k.x < q.rechts + 1100 && k.y > q.oben - 3000 && k.y < q.oben + 3500) : undefined;
+  if (an && arena.plattformen[ziel.boden] !== an && Math.abs(ziel.x - k.x) > 1800) {
+    if (k.lage === Lage.Haengen) return { x: 0, y: k.seitUnten === 0 ? -100 : 0, tasten: 0 };
+    if (k.lage === Lage.Luft) { const raus = k.x > (an.links + an.rechts) / 2 ? 1 : -1; return { x: sicherDrunter(z, arena, k.x + raus * 900) ? raus * 100 : 0, y: k.vy < 0 && k.seitUnten === 0 ? -100 : 0, tasten: 0 }; }
+  }
+  // Einer steht auf der Zugbrücke, der andere gleich daneben auf dem Hof: hingehen und zuschlagen, die Naht ist keine Kante
+  if (arena.burg && auf && ziel.boden >= 0 && ziel.boden !== k.boden && (k.boden === Burgteil.Bruecke || ziel.boden === Burgteil.Bruecke) && k.boden !== Burgteil.Turmrest && k.boden !== Burgteil.Torbogen && Math.abs(ziel.y - k.y) < 500 && Math.abs(ziel.x - k.x) < 4500
+    && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen)) {
+    const s = ziel.x > k.x ? 100 : -100;
+    return { x: s, y: 0, tasten: Math.abs(ziel.x - k.x) < 1500 ? frisch(Taste.Angriff) : 0 };
   }
   const unter = auf, scheibe = rettung(arena), nach = (x: number) => (Math.abs(x - k.x) < 150 ? 0 : x > k.x ? 100 : -100);
   /** Erst im Doppelsprung hinauf, dann mit dem Spezial nach oben. */
@@ -283,6 +304,16 @@ function nachtgefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: K
     if (k.lage === Lage.Luft) return { x: r, y: 0, tasten: k.vy < 50 && k.doppelsprungFrei > 0 ? frisch(Taste.Springen) : k.vy > 0 ? Taste.Springen : 0 };
   }
   return null;
+}
+
+/** Dem Schatten des Drachen davonlaufen, sobald er stehen bleibt. Wer nicht flink ist, übersieht ihn öfter. */
+function drachengefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, laune: number, flink: boolean, frisch: (t: number) => number): Eingabe | null {
+  const p = arena.plattformen[k.boden], rest = GREIFER.warnung - z.drache, weg = k.x - z.dracheX;
+  if (!p || rest > GREIFER.steht + 6 || Math.abs(weg) > GREIFER.halb + 350 || Math.abs(k.y - z.dracheY) > 1600) return null;
+  if (wurf(laune + z.naechte * 5 + (z.dracheX & 255), wer + 390, 100) >= (flink ? 62 : 34)) return null;
+  const s = k.x > p.rechts - 1100 ? -1 : k.x < p.links + 1100 ? 1 : weg >= 0 ? 1 : -1;
+  // Im letzten Moment ausweichen, sonst rennen
+  return rest < 3 && rest > -4 ? { x: s * 100, y: 0, tasten: frisch(Taste.Schild) } : { x: s * 100, y: 0, tasten: 0 };
 }
 
 const boeVon = (z: Zustand): boolean => z.windLage === 2;

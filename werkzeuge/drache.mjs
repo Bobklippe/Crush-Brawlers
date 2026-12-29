@@ -37,16 +37,26 @@ if (nur === 'stoss') {
       }
       aus.push(`${schlimm ? 'FEHLER' : 'ok    '} ${was}: ${laeufe} von 6 Flügen berühren etwas, ${schlimm} Punkte ${[...wo].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([o, n]) => `${o} (${n})`).join(' ')}`);
     }
+    // Der Griff nach einem Kämpfer, von jeder Fläche aus, auch gegen die schwebenden Inseln
+    const lauf = (n) => { for (let i = 0; i < n; i++) p.lauf(1, {}, true); };
+    for (const [x, y, b] of [[-6800, 0, 0], [-3300, 0, 0], [3300, 0, 1], [6800, 0, 1], [-5600, 2900, 3], [5600, 2900, 4], [10000, -1300, 2]]) {
+      const z = p.zustand(), wo = new Map(); let durch = 0, wann = '';
+      Object.assign(z.kaempfer[0], { x, y, boden: b, vx: 0, vy: 0 }); Object.assign(z.kaempfer[1], { x: -x, y: 0, boden: x > 0 ? 0 : 1 }); Object.assign(z, { uhr: 500, drache: 0, beute: -1, beuteZeit: 0, dracheWen: 1, drachePause: 1 }); for (const k of z.kaempfer) Object.assign(k, { lage: 0, leben: 3, prozent: 0, starre: 0, schutz: 0 }); let greift = false;
+      for (let t = 0; t < 380; t++) { lauf(1); const q = p.zustand(); if (q.beute === 0) greift = true; if (t === 379 && !greift) wann = JSON.stringify([q.drache, q.drachePause, q.phase, q.uhr, q.windAn, q.kaempfer.map((k) => [k.x, k.y, k.boden, k.lage])]); if (q.drache < 74 || t % 3) continue;
+        const inseln = []; w.etagen.gruppe.updateMatrixWorld(true); w.etagen.gruppe.traverse((o) => { if (o.isMesh && o.visible && o.geometry.boundingBox !== undefined) { o.geometry.computeBoundingBox(); const B = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); let s = o, da = true; while (s) { da &&= s.visible; s = s.parent; } if (da && B.max.x - B.min.x > 1 && B.max.x - B.min.x < 8) inseln.push(B.expandByScalar(-0.25)); } });
+        for (const m of netze(D.drache)) { m.skeleton.update(); const P = m.geometry.getAttribute('position'); for (let i = 0; i < P.count; i += 7) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); if (voll.has(schluessel(v.x, v.y, v.z)) || inseln.some((B) => B.containsPoint(v))) { durch++; if (!wann) wann = `ab ${q.drache}`; const o = `${Math.round(v.x)}/${Math.round(v.y)}/${Math.round(v.z)}`; wo.set(o, (wo.get(o) ?? 0) + 1); } } } }
+      aus.push(`${durch || !greift ? 'FEHLER' : 'ok    '} Griff bei ${x}/${y}: ${greift ? '' : 'nicht gepackt, '}${durch} Punkte ${wann} ${[...wo].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([o, n]) => `${o} (${n})`).join(' ')}`);
+    }
     return [`${voll.size} Zellen Mauer`, ...aus];
   });
   console.log(r.join('\n')); await br.close(); process.exit();
 }
 for (const was of nur.split(',')) {
-  const dauer = await s.evaluate(([w, u]) => { const p = window.pruefung, z = p.zustand(); Object.assign(z, { windAn: 1, uhr: u, spuk: 0 }); p.welt.zeigeDrachen(w); return p.welt.drachen.dauer; }, [was, +uhr]);
+  const dauer = await s.evaluate(([w, u]) => { const p = window.pruefung, z = p.zustand(); Object.assign(z, { windAn: 1, uhr: u, spuk: 0, drache: 0, beute: -1, drachePause: 90000 }); p.welt.zeigeDrachen(w); return p.welt.drachen.dauer; }, [was, +uhr]);
   let t = 0;
   for (const [i, u] of (was === 'kampf' ? [0.12, 0.2, 0.27, 0.33, 0.45, 0.55, 0.68, 0.8] : [0.2, 0.4, 0.52, 0.6, 0.68, 0.75, 0.82, 0.9]).entries()) {
     const n = Math.round((u * dauer - t) * 48); t += n / 48;
-    await s.evaluate(([n, u]) => { const p = window.pruefung, z = p.zustand(); z.uhr = u; z.kaempfer.forEach((k, i) => Object.assign(k, { x: i ? 3600 : -3600, leben: 3, prozent: 0 })); p.lauf(n, {}, true); }, [n, +uhr]);
+    await s.evaluate(([n, u]) => { const p = window.pruefung, z = p.zustand(); z.uhr = u; Object.assign(z, { drache: 0, beute: -1, drachePause: 90000 }); z.kaempfer.forEach((k, i) => Object.assign(k, { x: i ? 3600 : -3600, leben: 3, prozent: 0 })); p.lauf(n, {}, true); }, [n, +uhr]);
     await s.waitForTimeout(120);
     await s.screenshot({ path: `pruefbilder/drache_${was}_${i}.png` });
   }

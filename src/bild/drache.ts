@@ -3,10 +3,13 @@
  * Alle Bewegungen entstehen hier: Flügelschlag mit nachziehender Hand, Gleiten, Kurvenlage, Hals, der den Blick hält, nachschwingender Schwanz.
  * Die Szenen kommen gemischt aus einem Beutel, Bahn, Höhe, Tempo und Feuer sind jedes Mal anders. Meist fliegt er frontal über die Kamera hinweg.
  */
-import { Bone, CatmullRomCurve3, Color, DoubleSide, Group, MathUtils, Matrix4, Quaternion, ShaderMaterial, SkinnedMesh, Vector3, type Object3D, type PerspectiveCamera } from 'three';
+import { Bone, CatmullRomCurve3, Color, DoubleSide, Group, Mesh, PlaneGeometry, MathUtils, Matrix4, Quaternion, ShaderMaterial, SkinnedMesh, Vector3, type Object3D, type PerspectiveCamera } from 'three';
 import { einstellungen } from '../einstellungen';
 import { Form, type Teilchensystem } from './effekte';
-import { gemeinsam } from './licht';
+import { EBENE_WEICH, gemeinsam } from './licht';
+import { abend, istNacht } from '../regeln/burg';
+import { angriffsdauer, GREIFER, krallenort, stehtFest } from '../regeln/greifer';
+import type { Zustand } from '../regeln/spiel';
 
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 const { damp, clamp, smoothstep } = MathUtils;
@@ -65,13 +68,15 @@ class Flieger {
   abschlag: (() => void) | null = null;
   /** 1: Flügel weit offen gebremst, Krallen vor. */
   greift = 0;
+  /** 1: Beine hängen gerade nach unten, die Flügel stehen steil, damit sie neben den Mauern Platz haben. */
+  packt = 0;
   maul = 0.08;
   /** Wie schnell er sich gerade bewegt, damit das Feuer mitfliegt. */
   readonly fahrt = new Vector3();
   private readonly war = new Vector3();
   private frisch = true;
 
-  constructor(wurzel: Object3D, private readonly art: 'drache' | 'adler', private readonly gross: number) {
+  constructor(wurzel: Object3D, private readonly art: 'drache' | 'adler', private gross: number) {
     wurzel.updateMatrixWorld(true);
     const w = new Quaternion(), heim = new Quaternion();
     wurzel.getWorldQuaternion(heim).invert();
@@ -80,7 +85,8 @@ class Flieger {
         o.material = this.stoff; o.frustumCulled = false; o.castShadow = false;
         const u = o.geometry.getAttribute('uv1'); if (u) o.geometry.setAttribute('aSchuppe', u);
       }
-      if (o instanceof Bone) { o.parent!.getWorldQuaternion(w).premultiply(heim); this.knochen.set(o.name, { b: o, ruhe: o.quaternion.clone(), eltern: w.clone(), zurueck: w.clone().invert() }); }
+      // Drache und Adler teilen sich eine Datei: Doppelte Knochennamen bekommen beim Laden ein _1 angehängt
+      if (o instanceof Bone) { o.parent!.getWorldQuaternion(w).premultiply(heim); this.knochen.set(o.name.replace(/_\d+$/, ''), { b: o, ruhe: o.quaternion.clone(), eltern: w.clone(), zurueck: w.clone().invert() }); }
     });
     this.stoff.uniforms.uFeder!.value = art === 'adler' ? 1 : 0;
     this.gruppe.add(wurzel);
@@ -88,6 +94,8 @@ class Flieger {
     // Bis kurz vor dem ersten Auftritt unsichtbar tief unten mitgezeichnet, damit dann nichts stockt
     this.gruppe.position.y = -90;
   }
+
+  groesse(g: number): void { this.gross = g; this.gruppe.scale.setScalar(g); }
 
   private static readonly q = new Quaternion();
   private static readonly d = new Quaternion();
@@ -106,6 +114,9 @@ class Flieger {
 
   /** Beginnt eine Szene ohne Nachschwingen aus der letzten. */
   beginne(): void { this.frisch = true; this.fahrt.set(0, 0, 0); this.roll = this.wende = this.blickHoch = this.blickSeite = 0; for (const s of this.schweif) s.s = s.h = 0; this.gruppe.visible = true; }
+
+  /** Nach dem Verschieben von außen: Der nächste Schritt misst von hier. */
+  merke(): void { this.war.copy(this.gruppe.position); }
 
   private static readonly m = new Matrix4();
   private static readonly a = new Vector3();
@@ -126,18 +137,18 @@ class Flieger {
     if (this.phase < vorher && this.schlag > 0.3) this.abschlag?.();
     // Abschlag kräftig und etwas kürzer als der Aufschlag
     const p = this.phase < 0.44 ? (this.phase / 0.44) * Math.PI : Math.PI + ((this.phase - 0.44) / 0.56) * Math.PI, S = this.schlag, auf = Math.max(0, -Math.sin(p)), ab = Math.max(0, Math.sin(p));
-    const arm = 0.20 + S * (0.10 + 0.62 * Math.cos(p)), unter = S * 0.30 * Math.cos(p - 0.55) - 0.10, hand = -0.14 + S * 0.46 * Math.cos(p - 1.15), falte = clamp(S * 0.62 * auf + 0.05 + Math.abs(this.roll) * 0.06, 0, 1) * (1 - this.greift * 0.8);
+    const arm = 0.20 + S * (0.10 + 0.62 * Math.cos(p)), unter = S * 0.30 * Math.cos(p - 0.55) - 0.10, hand = -0.14 + S * 0.46 * Math.cos(p - 1.15), falte = clamp(S * 0.62 * auf + 0.05 + Math.abs(this.roll) * 0.06, 0, 1) * (1 - this.greift * 0.8) * (1 - this.packt) + this.packt * (0.62 + 0.10 * S * Math.cos(p));
     const kipp = S * (0.30 * auf - 0.17 * ab) + this.greift * 0.45;
     for (const [n, v] of [['L', 1], ['R', -1]] as const) {
       // In der Kurve ist der innere Flügel etwas angezogen
       const f = clamp(falte + Math.max(0, -v * this.roll) * 0.14, 0, 1);
-      this.dreh(`arm${n}`, v * (arm + this.greift * 0.35), v * f * 0.42, kipp);
-      this.dreh(`unterarm${n}`, v * unter, v * -f * 0.95, 0);
-      this.dreh(`hand${n}`, v * hand, v * f * 1.20, 0);
+      this.dreh(`arm${n}`, v * (arm * (1 - this.packt * 0.72) + this.greift * 0.35 * (1 - this.packt) + this.packt * 1.05), v * f * 0.42, kipp);
+      this.dreh(`unterarm${n}`, v * unter * (1 - this.packt * 0.6), v * -f * 0.95, 0);
+      this.dreh(`hand${n}`, v * hand * (1 - this.packt * 0.6), v * f * 1.20, 0);
       for (let i = 1; i <= 4; i++) { const w = [0.55, 0.36, 0.18, 0][i - 1]!; this.dreh(`finger${i}a${n}`, v * S * 0.10 * Math.cos(p - 1.6), v * f * w, 0); this.dreh(`finger${i}b${n}`, v * (S * 0.26 * Math.cos(p - 2.0) + 0.07 * Math.sin(zeit * 9 + i * 1.7) * S), v * f * w * 0.5, 0); }
       for (let i = 1; i <= 3; i++) this.dreh(`schwinge${i}${n}`, v * (S * 0.34 * Math.cos(p - 1.9) + 0.10), v * f * (0.5 - i * 0.12), S * 0.3 * auf);
-      this.dreh(`bein${n}`, 0, 0, (drache ? -0.08 : 0.9) * (1 - this.greift) + 0.05 * Math.sin(zeit * 1.7 + v) + this.greift * (drache ? 1.5 : -0.9));
-      this.dreh(`schenkel${n}`, 0, 0, -0.1 - this.greift * 0.7); this.dreh(`klaue${n}`, 0, 0, 0.16 * Math.sin(zeit * 1.3 + v) + this.greift * 0.7);
+      this.dreh(`bein${n}`, 0, 0, (drache ? -0.08 : 0.9) * (1 - this.greift) + 0.05 * Math.sin(zeit * 1.7 + v) + this.greift * (drache ? 1.5 : -0.9) * (1 - this.packt) + this.packt * 1.15);
+      this.dreh(`schenkel${n}`, 0, 0, -0.1 - this.greift * 0.7 * (1 - this.packt) + this.packt * 0.55); this.dreh(`fuss${n}`, 0, 0, this.packt * 0.25); this.dreh(`klaue${n}`, 0, 0, 0.16 * Math.sin(zeit * 1.3 + v) + this.greift * 0.7);
     }
     // Der Rumpf hebt sich beim Abschlag und nickt leicht dagegen
     const hebt = -Math.sin(p - 0.35) * S * 0.42 * this.gross, nick = 0.055 * S * Math.sin(p - 0.9);
@@ -167,6 +178,8 @@ class Flieger {
   }
 }
 
+/** So weit vor den Mauern fliegt er beim Greifen, dorthin holt er auch sein Opfer. Dahinter wären Türme und schwebende Inseln im Weg. */
+export const KRALLENTIEFE = 3.3;
 export type Szene = 'frontal' | 'zurueck' | 'links' | 'rechts' | 'kreis' | 'tief' | 'kampf';
 export type Drachenlaut = 'drache' | 'schwinge' | 'feuerstoss' | 'adlerschrei';
 const FEUER = new Color(3.0, 1.15, 0.28), GLUT = new Color(5.5, 2.0, 0.4), FEDER = new Color(0.55, 0.40, 0.25);
@@ -199,7 +212,9 @@ export class Drachenschau {
   constructor(drache: Object3D, adler: Object3D, private readonly teilchen: Teilchensystem) {
     this.drache = new Flieger(drache, 'drache', 0.82);
     this.adler = new Flieger(adler, 'adler', 1.5);
-    this.gruppe.add(this.drache.gruppe, this.adler.gruppe);
+    this.schatten.rotation.x = -Math.PI / 2; this.schatten.renderOrder = 61; this.zeichen.renderOrder = 62; this.schatten.visible = this.zeichen.visible = false;
+    for (const m of [this.schatten, this.zeichen]) m.layers.set(EBENE_WEICH);
+    this.gruppe.add(this.drache.gruppe, this.adler.gruppe, this.schatten, this.zeichen);
     this.drache.abschlag = () => { if (this.nah < 60) this.laut?.('schwinge', clamp(1.1 - this.nah / 60, 0.12, 1)); };
   }
   private nah = 99;
@@ -236,14 +251,14 @@ export class Drachenschau {
       p = [v(-s * 62, h() + 3, -42), v(-s * 28, h(), -34), v(r(-2, 2), h(), -32.5), v(s * 28, h(), -34), v(s * 64, h() + 5, -44)];
       this.dauer = r(9, 11.5); if (Math.random() < 0.7) { const a = r(0.36, 0.5); this.feuer.push([a, a + 0.13]); }
     } else if (was === 'kreis') {
-      const m = v(r(2, 9), r(9.5, 11), -45), R = r(10, 13), n = 9;
+      const m = v(r(2, 8), r(10.6, 12), -45), R = r(10, 13), n = 9;
       p = [v(-s * 72, 20, -48)]; for (let i = 0; i <= n; i++) { const a = (i / n) * 5.6 + 2.6; p.push(v(m.x + s * Math.cos(a) * R, m.y + Math.sin(a * 1.7) * 2.5, m.z + Math.sin(a) * R * 0.7)); } p.push(v(s * 74, 24, -52));
       this.dauer = r(17, 21); const a = r(0.3, 0.45); this.feuer.push([a, a + 0.08], [a + 0.24, a + 0.31]);
     } else if (was === 'tief') {
       // Taucht hinter der Burg ins Tal und schießt rechts neben dem Giebel wieder hoch
       p = [v(-56, 20, -50), v(-26, 13, -42), v(-6, 4.5, -36), v(6, 2.2, -33), v(11, 3.6, -31), v(11.6, 7, -29.5), v(12, 13, -28.5), v(12 + s * 4, 26, -26), v(12 + s * 12, 40, -26)];
       this.dauer = r(8, 9.5); this.feuer.push([0.62, 0.76]);
-    } else { this.dauer = 21; this.adler.beginne(); this.platz.set(r(4, 9), 10.5, -45); }
+    } else { this.dauer = 21; this.adler.beginne(); this.platz.set(r(4, 9), 12, -45); }
     this.bahn = p.length ? new CatmullRomCurve3(p, false, 'centripetal') : null;
     this.bahn?.getLengths(120);
     this.drache.beginne();
@@ -252,8 +267,73 @@ export class Drachenschau {
   private static readonly o = new Vector3();
   private static readonly r = new Vector3();
   private static readonly k = new Vector3();
-  schritt(dt: number, kamera: PerspectiveCamera, kampf: boolean): void {
+  /** Sein Schatten auf dem Boden, solange er sich jemanden aussucht. */
+  readonly schatten = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uZu: { value: 0 }, uFest: { value: 0 }, uZeit: gemeinsam.uZeit },
+    vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    // Umriss von oben: Leib, Schwanz und zwei schlagende Schwingen, dazu ein glühender Rand, sobald er feststeht
+    fragmentShader: `varying vec2 u; uniform float uZu,uFest,uZeit;
+      void main(){ float s=.92+.08*sin(uZeit*7.), w=abs(u.x)/s, y=u.y; float fl=smoothstep(.10,.0,abs(y-.16+w*w*.35)-.30*(1.-w)*(.8+.2*cos(w*19.)))*step(w,1.);
+        float leib=smoothstep(.05,.0,abs(u.x)-.13*smoothstep(-.95,.1,y)*smoothstep(.95,.5,y)); float form=max(fl,leib)*smoothstep(1.,.85,length(u*vec2(.9,1.)));
+        float d=length(u), ring=exp(-pow((d-.86+.05*sin(uZeit*11.)*uFest)*16.,2.));
+        float a=form*(.30+.42*uZu)*uZu+ring*(.25+.65*uFest)*uZu; vec3 c=mix(vec3(.02,.015,.04),mix(vec3(1.3,.75,.25),vec3(2.6,.55,.12),uFest),ring/(ring+form+.001)); gl_FragColor=vec4(c,a); }`,
+  }));
+
+  /** Drei glühende Krallenspuren über der Stelle, damit man die Warnung auch im Getümmel sieht. */
+  readonly zeichen = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false, uniforms: { uZu: this.schatten.material.uniforms.uZu!, uFest: this.schatten.material.uniforms.uFest!, uZeit: gemeinsam.uZeit },
+    vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 u; uniform float uZu,uFest,uZeit;
+      void main(){ float a=0.; for(int i=-1;i<2;i++){ float f=float(i), x=u.x-f*.42+u.y*.22-.10*u.y*u.y, l=1.-abs(f)*.16, b=.17*sqrt(max(0.,1.-pow(abs(u.y)/l,1.6)))*(.55+.45*smoothstep(-1.,.6,u.y)); a=max(a,smoothstep(b,b*.45,abs(x))*step(abs(u.y),l)); }
+        float puls=mix(.80,.70+.30*sin(uZeit*26.),uFest), hof=exp(-dot(u,u)*2.6)*.35; vec3 c=mix(vec3(1.6,1.0,.35),vec3(3.0,.7,.14),uFest); gl_FragColor=vec4(c*(a+hof*.6),max(a*.95,hof)*uZu*puls); }`,
+  }));
+
+  private klauen = false;
+  private stiess = 0;
+  private readonly heim = new Vector3();
+  /** Der Griff nach einem Kämpfer. Alles folgt den Regeln: Schatten, Sturz, Krallen am Opfer, Abflug. Gibt zurück, ob er gerade läuft. */
+  greife(dt: number, z: Zustand, a: number, kamera: PerspectiveCamera): boolean {
+    const D = this.drache, S = this.schatten, u = S.material.uniforms, t = z.drache - 1 + a;
+    S.visible = z.drache > 0 && t < GREIFER.warnung + 4;
+    this.zeichen.visible = S.visible;
+    if (S.visible) {
+      const zu = smoothstep(t, 0, GREIFER.warnung * 0.8); u.uZu!.value = zu; u.uFest!.value = damp(u.uFest!.value, stehtFest(z) ? 1 : 0, 12, dt);
+      const x = z.dracheX / 1000; S.position.set(damp(S.position.x, x, t < 2 ? 999 : 14, dt), z.dracheY / 1000 + 0.16, 0.35); this.zeichen.position.set(S.position.x, S.position.y + 3.05 + (stehtFest(z) ? 0 : 0.12 * Math.sin(this.zeit * 5)), 0.4); this.zeichen.scale.setScalar(stehtFest(z) ? 1.15 : 0.95); S.scale.set(5.6 - 2.6 * zu, 3.6 - 1.2 * zu, 1);
+    }
+    if (z.drache === 0 || t < GREIFER.warnung - 40) {
+      if (this.klauen) { this.klauen = false; D.gruppe.visible = false; D.packt = D.greift = 0; D.groesse(0.82); this.pause = Math.max(this.pause, 4); }
+      // Während der Schatten kreist, ist er noch weit oben und unsichtbar
+      if (z.drache > 0 && this.szene) { this.szene = null; D.gruppe.visible = this.adler.gruppe.visible = false; }
+      return z.drache > 0;
+    }
+    if (!this.klauen) { this.klauen = true; this.szene = null; this.adler.gruppe.visible = false; D.groesse(0.5); D.beginne(); D.packt = 1; this.stiess = 0; D.stoff.uniforms.uGlut!.value = 0; }
+    const { o, r } = Drachenschau, seite = z.dracheSeite, T = t - GREIFER.warnung, war = this.heim.copy(D.gruppe.position), X = z.dracheX / 1000, Y = z.dracheY / 1000 + 1.5;
+    // Wohin die Krallen gehören
+    if (T < 0) { const s = 1 + T / 40, e = s * s * (3 - 2 * s); o.set(X - seite * 15 * (1 - e), Y + 17 * (1 - s) ** 1.6, KRALLENTIEFE + 4 * (1 - e)); }
+    else {
+      const weg = Math.max(0, T - this.los);
+      if (z.beute >= 0) { this.los = T; o.set(z.kaempfer[z.beute]!.x / 1000, z.kaempfer[z.beute]!.y / 1000 + 1.5, KRALLENTIEFE); }
+      else { const b = krallenort(z, this.los), w = weg / 48; o.set(b.x / 1000 + seite * w * w * 7, b.y / 1000 + 1.5 + w * 4 + w * w * 9, KRALLENTIEFE + w * 3); }
+    }
+    if (T < 0) this.los = 0;
+    if (!this.stiess && T > -26) { this.stiess = 1; this.laut?.('schwinge', 1); }
+    r.set(seite * 0.95, T < -6 ? -0.42 : 0.30, 0.02).normalize(); this.kursG.lerp(r, T < -39 ? 1 : 1 - Math.exp(-dt * 7)).normalize();
+    D.greift = damp(D.greift, 0.5, 6, dt); D.maul = damp(D.maul, 0.34, 6, dt);
+    // Erst die Haltung, dann so verschieben, dass die Füße genau am Opfer sitzen
+    D.schritt(dt, this.zeit, war, this.kursG, T > 20 ? null : r.copy(o), 0.9);
+    D.gruppe.updateMatrixWorld(true); D.ort('fussL', r); const m = D.ort('fussR', Drachenschau.k).add(r).multiplyScalar(0.5);
+    D.gruppe.position.add(o.sub(m)); D.merke();
+    this.nah = D.gruppe.position.distanceTo(kamera.position);
+    return true;
+  }
+  private los = 0;
+  private readonly kursG = new Vector3(1, 0, 0);
+
+  schritt(dt: number, kamera: PerspectiveCamera, kampf: boolean, z?: Zustand, a = 1): void {
     this.zeit += dt;
+    if (z && this.greife(dt, z, a, kamera)) return;
+    // Am Tag nur zur Schau fliegen, wenn bis zum nächsten Angriff genug Zeit bleibt
+    if (z && z.windAn && kampf && !this.szene && !istNacht(z) && z.uhr + angriffsdauer(z) < abend(z) && z.drachePause < 600) return;
     if (!this.szene && this.pause < 4) this.drache.gruppe.visible = this.adler.gruppe.visible = false;
     if (!this.szene) { if (kampf && (this.pause -= dt) <= 0) this.starte(this.naechste(), kamera); return; }
     this.t += dt;

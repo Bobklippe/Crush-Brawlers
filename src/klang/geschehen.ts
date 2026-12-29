@@ -108,6 +108,14 @@ export class Geschehen {
         if (e.was === 1) ton.spiele('nachtruf'); else if (e.was === 2) { ton.spiele('mauergeist'); ton.ducke(0.5, 1.4); } else if (e.was === 3) ton.spiele('hahn', { ort: 0.3 }); else { ton.spiele('zerfall'); ton.ducke(0.6, 0.8); }
         continue;
       }
+      if (e.art === 'drache') {
+        const o = e.x / 19000;
+        if (e.was === 'naht') { ton.spiele('drache', { ort: o }); ton.ducke(0.6, 0.9); }
+        else if (e.was === 'packt') { ton.spiele('handgriff', { ort: o, hoehe: 0.8 }); ton.spiele('drache', { ort: o, hoehe: 1.5, laut: 0.6 }); }
+        else if (e.was === 'befreit') { ton.spiele('panzer', { ort: o, hoehe: 1.2 }); ton.spiele('drache', { ort: o, hoehe: 1.8, laut: 0.45 }); }
+        else ton.spiele('schwinge', { ort: o });
+        continue;
+      }
       if (e.art === 'spuk') {
         const o = e.x / 19000;
         if (e.was === 'handDroht') ton.spiele('handdroht', { ort: o });

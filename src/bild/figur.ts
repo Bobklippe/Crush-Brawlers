@@ -141,6 +141,8 @@ export class FigurBild {
   private gier = 1.12;
   /** Auf dem Titelbild bestimmt der Finger, wohin sie schaut. */
   fest: number | null = null;
+  /** So weit rückt sie vor die Kampfebene, solange der Drache sie trägt. */
+  vor = 0;
   private staucht = 1;
   private stauchV = 0;
   private salto = 9;
@@ -435,7 +437,7 @@ export class FigurBild {
     }
     // Beim Einschlag zittert das Opfer, beim Aufladen die Kämpferin
     const zitter = neu.starre > 0 && neu.lage === Lage.Getroffen ? 0.055 : neu.laedt > 0 ? 0.006 + neu.ladung * 0.0004 : 0;
-    this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, 0);
+    this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, this.vor);
     this.salto += dt;
     this.lande += dt;
     this.stoss += dt;
@@ -448,7 +450,7 @@ export class FigurBild {
     else this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? (this.exo && neu.lage === Lage.Angriff && (neu.angriff === Schlag.SpezialStand || neu.angriff === Schlag.Super) ? Math.PI / 2 : 1.34) : neu.lage === Lage.Sieg ? 0.5 : 1.12) * (amRand ? 1 : this.aussehen.weg ?? 1) - this.gier) * (1 - Math.exp(-dt * 20));
     this.dreh.rotation.y = this.gier;
     // Über dem Kopf der Werferin liegt man quer
-    const quert = neu.lage === Lage.Gehalten && neu.boden < 0;
+    const quert = neu.lage === Lage.Gehalten && neu.boden < 0 && neu.partner >= 0;
     this.dreh.rotation.z = quert ? MathUtils.damp(this.dreh.rotation.z, neu.blick * 1.25, 13, dt) : MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) + this.schwebt * (Math.sin(zeit * 0.9 + x) * 0.13 - MathUtils.clamp(vx * 0.05, -0.4, 0.4)) : 0, this.schwebt > 0.3 ? 4 : 9, dt);
 
     // Federndes Stauchen und Strecken

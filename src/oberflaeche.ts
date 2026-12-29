@@ -229,7 +229,7 @@ export class Oberflaeche {
   }
 
   /** Pfeile oben im Bild: Es kommt eine Böe, und dorthin weht sie. */
-  wind(lage: number, richtung: number, was: 'boe' | 'flut' | 'schwebe1' | 'schwebe2' | 'schwebe3' | 'schiffLandet' | 'schiffStartet' | 'sonneWarnt' | 'sonneBrennt' | 'rollWarnt' | 'rollt' | 'nachtNaht' | 'morgenNaht' | 'haendeNahen' | 'geistNaht' | 'giftNaht' | 'glockeSchlaegt' = 'boe'): void {
+  wind(lage: number, richtung: number, was: 'boe' | 'flut' | 'schwebe1' | 'schwebe2' | 'schwebe3' | 'schiffLandet' | 'schiffStartet' | 'sonneWarnt' | 'sonneBrennt' | 'rollWarnt' | 'rollt' | 'dracheNaht' | 'dracheHat' | 'dracheTraegt' | 'nachtNaht' | 'morgenNaht' | 'haendeNahen' | 'geistNaht' | 'giftNaht' | 'glockeSchlaegt' = 'boe'): void {
     if (lage) beschrifte(this.boe.lastElementChild as HTMLElement, was);
     const s = lage ? `boe an ${lage === 1 ? 'warnt' : 'weht'} ${was.startsWith('schwebe') ? (richtung > 0 ? 'auf rechts' : 'ab rechts') : richtung > 0 ? 'rechts' : 'links'}` : this.boe.className.replace(' an', '');
     if (s !== this.boe.className) this.boe.className = s;
@@ -465,6 +465,19 @@ export class Oberflaeche {
         t.super = s.super;
       }
     });
+  }
+
+  private readonly befreiung = el('div', 'befreiung');
+  /** Balken über dem, der in den Drachenkrallen hängt: So nah ist er am Freikommen. `ich`: Es ist die eigene Figur, dann mahnt er zum Drücken. */
+  befreie(ort: { x: number; y: number } | null, teil: number, ich: boolean): void {
+    const b = this.befreiung;
+    if (!b.isConnected) { b.append(el('i', '')); this.wurzel.append(b); }
+    b.classList.toggle('an', !!ort);
+    if (!ort) return;
+    b.classList.toggle('ich', ich);
+    b.style.left = `${(ort.x * 100).toFixed(2)}%`;
+    b.style.top = `${(Math.max(0.21, ort.y) * 100).toFixed(2)}%`;
+    b.style.setProperty('--teil', Math.min(1, teil).toFixed(3));
   }
 
   /** Namensschild über dem Kopf. Ort in Anteilen des Bildschirms. */

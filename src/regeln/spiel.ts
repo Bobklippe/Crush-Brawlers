@@ -8,6 +8,7 @@ import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { bewegeGeschosse, lawine, ritte, strahle, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
 import { BESESSEN, BLUMEN, BLUMENORTE, dreheUhr, dunkel, GIFT, giftstand, GLOCKE, HAENDE, imMondschein, istNacht, MONDSCHEIN, nachtlaenge, nachtzeit, ROSEN, SPIEGEL, Spuk, spukdauer, spukzeit, TAG, Teil as Burgteil } from './burg';
+import { angriffsdauer, GREIFER, krallenort, pauseVon, stehtFest, tagReicht, traegtVon } from './greifer';
 import { lang, ruhe } from './gefahr';
 import { ABLAUF, imSchatten, flugrichtung, JAEGER, JAEGER_STOSS, jaeger, neigung, ROLLEN, schalte, SONNE, sonnenstand, Teil, teilVon } from './traeger';
 import { ABSTURZ_STOSS, BROCKEN, BROCKEN_STOSS, schwebezeit, SCHWEBEN, schwerelos, treibe, ueberGrund } from './traummond';
@@ -261,6 +262,18 @@ export interface Zustand {
   /** Wen der Geist besetzt, sonst -1, und Schritte, bis er hineinfährt. */
   besetzt: number;
   besetztIn: number;
+  /** Feuerdrache am Tag (`greifer.ts`): Schritte seit Beginn des Angriffs, 0 heißt keiner, Ruhe bis zum nächsten, sein Ziel und wen er zuletzt wollte. */
+  drache: number;
+  drachePause: number;
+  dracheWen: number;
+  dracheX: number;
+  dracheY: number;
+  /** Wohin er fliegt: 1 nach rechts, -1 nach links. */
+  dracheSeite: number;
+  /** Wen er in den Krallen hat, sonst -1, seit wann, und wie voll der Balken zum Befreien ist. */
+  beute: number;
+  beuteZeit: number;
+  befreit: number;
   /** Je Leuchtblume, wie lange sie noch dunkel ist. */
   blumen: number[];
   /** Je Kämpfer, wie er zuletzt stand, für den Spiegelgeist. Einträge werden nie verändert. */
@@ -332,6 +345,7 @@ export type Ereignis =
   /** Burgruine: `was` 1 Dämmerung, 2 Nacht, 3 der Hahn kräht, 0 Tag. */
   | { art: 'tageszeit'; wer: number; was: number }
   /** Hände drohen, greifen, lassen los. Geist sucht jemanden, fährt hinein, springt über, ist fort. Gift steigt. Glocke schlägt (`zahl`), alle tauschen. */
+  | { art: 'drache'; wer: number; was: 'naht' | 'stoesst' | 'packt' | 'daneben' | 'befreit' | 'laesstFallen'; x: number; y: number }
   | { art: 'spuk'; wer: number; was: 'handDroht' | 'handGreift' | 'handLos' | 'geistSucht' | 'geistDrin' | 'geistWeiter' | 'geistFort' | 'gift' | 'glocke' | 'tausch'; x: number; y: number; zahl: number }
   /** Leuchtblume geplatzt. */
   | { art: 'bluete'; wer: number; welche: number; x: number; y: number }
@@ -463,6 +477,7 @@ export function neuesSpiel(arena: Arena, startwert: number, anzahl = 1, regeln: 
     handAuf: -1,
     besetzt: -1,
     besetztIn: 0,
+    drache: 0, drachePause: GREIFER.erster, dracheWen: -1, dracheX: 0, dracheY: 0, dracheSeite: 1, beute: -1, beuteZeit: 0, befreit: 0,
     blumen: arena.burg ? BLUMENORTE.map(() => 0) : [],
     spuren: [],
     kaempfer: Array.from({ length: anzahl }, (_, i) => {
@@ -508,6 +523,7 @@ export function pruefsumme(z: Zustand): number {
   nimm(z.dreh); nimm(z.flutLage); nimm(z.flutRest); nimm(z.flutRichtung); nimm(z.schwebeLage); nimm(z.schwebeRest);
   nimm(z.ablauf); nimm(z.ablaufRest); nimm(z.ablaufRichtung); nimm(z.jaegerSeite); nimm(z.jaegerTraf);
   nimm(z.uhr); nimm(z.naechte); nimm(z.spuk); nimm(z.handX); nimm(z.handAuf); nimm(z.besetzt); nimm(z.besetztIn);
+  nimm(z.drache); nimm(z.drachePause); nimm(z.dracheWen); nimm(z.dracheX); nimm(z.dracheY); nimm(z.dracheSeite); nimm(z.beute); nimm(z.beuteZeit); nimm(z.befreit);
   for (const b of z.blumen) nimm(b);
   for (const t of z.teams) nimm(t);
   for (const k of z.kaempfer) {
@@ -692,6 +708,79 @@ function zehre(k: Kaempfer, wer: number, w: FigurWerte, wovon: number, ereigniss
 }
 const greifbar = (k: Kaempfer): boolean => k.leben > 0 && k.amEnde !== 2 && k.lage !== Lage.Erscheinen && k.lage !== Lage.Besiegt && k.versteckt === 0;
 
+/** Feuerdrache am Tag: auswählen, verfolgen, zustoßen, hochtragen, fallen lassen. */
+function drachenflug(z: Zustand, werte: readonly FigurWerte[], ereignisse: Ereignis[]): void {
+  const alle = z.kaempfer, melde = (was: 'naht' | 'stoesst' | 'packt' | 'daneben' | 'laesstFallen', wer: number, x: number, y: number) => ereignisse.push({ art: 'drache', wer, was, x, y });
+  if (z.drache === 0) {
+    if (!z.windAn || (z.drachePause > 0 && --z.drachePause > 0) || !tagReicht(z)) return;
+    // Jeder kann drankommen, aber nicht zweimal hintereinander derselbe
+    const da = alle.map((_, i) => i).filter((i) => greifbar(alle[i]!) && alle[i]!.boden >= 0), andere = da.filter((i) => i !== z.dracheWen), topf = andere.length ? andere : da;
+    if (!topf.length) return;
+    const wen = topf[(z.zufall >>> 7) % topf.length]!, k = alle[wen]!;
+    z.drache = 1;
+    z.dracheWen = wen;
+    z.dracheX = k.x;
+    z.dracheY = k.y;
+    z.dracheSeite = k.x > 0 ? -1 : 1;
+    z.beute = -1;
+    melde('naht', wen, k.x, k.y);
+    return;
+  }
+  z.drache++;
+  const k = alle[z.dracheWen], t = z.drache - GREIFER.warnung, b = alle[z.beute];
+  if (t <= 0) {
+    if (k && greifbar(k) && !stehtFest(z)) {
+      z.dracheX = begrenze(naehere(z.dracheX, k.x, GREIFER.tempo), -11000, 11000);
+      if (k.boden >= 0) z.dracheY = k.y;
+      z.dracheSeite = z.dracheX > 0 ? -1 : 1;
+    }
+    if (t === 0) melde('stoesst', z.dracheWen, z.dracheX, z.dracheY);
+    return;
+  }
+  if (b) {
+    if (b.leben <= 0 || b.lage !== Lage.Gehalten) z.beute = -1;
+    else if (++z.beuteZeit >= traegtVon(z)) { lasseFallen(z, werte[z.beute] ?? werte[0]!); melde('laesstFallen', alle.indexOf(b), b.x, b.y); }
+    else if (z.beuteZeit % GREIFER.zehrt === 0) zehre(b, z.beute, (werte[z.beute] ?? werte[0])!, 0, ereignisse);
+  } else if (t <= GREIFER.greift && z.beuteZeit === 0) {
+    let wen = -1;
+    alle.forEach((q, i) => {
+      if (!greifbar(q) || unverwundbar(q) || q.fessel > 0 || q.amEnde === 2 || Math.abs(q.x - z.dracheX) > GREIFER.halb || q.y < z.dracheY - GREIFER.unten || q.y > z.dracheY + GREIFER.oben) return;
+      if (wen < 0 || Math.abs(q.x - z.dracheX) < Math.abs(alle[wen]!.x - z.dracheX)) wen = i;
+    });
+    const q = alle[wen];
+    if (q) {
+      if (reitet(q)) platze(q, wen, ereignisse);
+      loese(q, alle);
+      z.dracheX = q.x;
+      z.dracheY = q.y;
+      z.beute = z.dracheWen = wen;
+      z.beuteZeit = 1;
+      z.befreit = 0;
+      q.boden = q.angriff = q.kante = -1;
+      q.vx = q.vy = q.laedt = q.ladung = q.betaeubt = q.taumelt = q.hilflos = q.schnellfall = q.starre = q.zielGross = q.zielRest = 0;
+      wechsle(q, Lage.Gehalten);
+      melde('packt', wen, q.x, q.y);
+    } else if (t === GREIFER.greift) melde('daneben', -1, z.dracheX, z.dracheY);
+  }
+  if (z.drache >= angriffsdauer(z) && z.beute < 0) {
+    z.drache = z.beuteZeit = 0;
+    z.drachePause = pauseVon(z);
+  }
+}
+
+/** Aus den Krallen: mit frischen Sprüngen und einem Augenblick Schutz. */
+function lasseFallen(z: Zustand, w: FigurWerte): void {
+  const k = z.kaempfer[z.beute]!;
+  z.beute = -1;
+  k.vy = 60;
+  k.vx = z.dracheSeite * 40;
+  k.doppelsprungFrei = w.luftspruenge;
+  k.seiteFrei = k.luftAusweichenFrei = 1;
+  k.schutz = Math.max(k.schutz, GREIFER.schutz);
+  k.angriffVorgemerkt = k.spezialVorgemerkt = k.sprungVorgemerkt = k.schildVorgemerkt = 0;
+  wechsle(k, Lage.Luft);
+}
+
 /** Burgruine: Dornenrosen am Tag, in der Nacht Leuchtblumen, Spiegelgeister und was sonst gerade spukt. */
 function burgnacht(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
   const n = nachtzeit(z), alle = z.kaempfer, wert = (i: number) => (werte[i] ?? werte[0])!;
@@ -700,6 +789,7 @@ function burgnacht(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereig
     if (z.besetzt >= 0) { ereignisse.push({ art: 'spuk', wer: z.besetzt, was: 'geistFort', x: 0, y: 0, zahl: 0 }); z.besetzt = -1; }
     if (z.spuren.length) z.spuren = [];
     z.handAuf = -1;
+    drachenflug(z, werte, ereignisse);
     // Am Tag sind die Rosen offen: Sie stechen und werfen hoch, ein Leben kosten sie nie
     alle.forEach((k, wer) => {
       k.giftig = 0;
@@ -1074,6 +1164,16 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
     o.starre = KONTER.starre;
     k.starre = Math.max(k.starre, KONTER.starre + 5);
     ladeAuf(o, t.auf, SUPER.perfekt, ereignisse);
+    return;
+  }
+  if (z.beute === t.auf && t.von !== t.auf) {
+    // In den Drachenkrallen: Man kann ihn verprügeln, aber nicht herausschlagen
+    const n = Math.max(1, (t.schaden * GREIFER.treffer / 100) | 0);
+    o.prozent = Math.min(o.prozent + n, 999);
+    if (o.prozent >= w.rauswurfAb && o.amEnde === 0) o.amEnde = 1;
+    if (!t.fern) k.starre = Math.max(k.starre, 5);
+    ladeBeide(z, t.von, t.auf, n, t.angriff, ereignisse);
+    ereignisse.push({ art: 'panzer', wer: t.auf, von: t.von, x: t.x, y: t.y, schaden: n });
     return;
   }
   loese(o, alle);
@@ -1696,6 +1796,21 @@ function bewege(
   const zappelt = (neu & ~Taste.Touch ? 1 : 0) + (richtungJetzt && richtungJetzt !== k.letzteRichtung ? 1 : 0);
   k.letzteRichtung = richtungJetzt;
 
+  if (z.beute === wer && k.lage === Lage.Gehalten) {
+    // In den Krallen des Drachen: Schlagen füllt den Balken, die Richtung ist egal
+    if (neu & (Taste.Angriff | Taste.Spezial)) z.befreit += GREIFER.druck;
+    else if (tasten & Taste.Angriff) z.befreit += z.schritt % GREIFER.haelt === 0 ? 1 : 0;
+    else if (z.schritt % GREIFER.sinkt === 0 && z.befreit > 0) z.befreit--;
+    const o = krallenort(z, z.beuteZeit);
+    k.x = o.x;
+    k.y = o.y;
+    k.vx = k.vy = 0;
+    if (z.befreit >= GREIFER.voll) {
+      ereignisse.push({ art: 'drache', wer, was: 'befreit', x: k.x, y: k.y });
+      lasseFallen(z, w);
+    }
+    return;
+  }
   if (k.fessel > 0) {
     // Geisterhände: rütteln, bis sie loslassen
     k.fessel = Math.max(0, k.fessel - 1 - zappelt * HAENDE.ruettelt);

@@ -22,7 +22,7 @@ import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
 import { LeuchtturmBild } from './leuchtturm';
 import { BurgBild } from './burgruine';
-import { Drachenschau, type Drachenlaut, type Szene as Drachenszene } from './drache';
+import { KRALLENTIEFE, Drachenschau, type Drachenlaut, type Szene as Drachenszene } from './drache';
 import { spiegelgeist } from '../regeln/spiel';
 import { TraegerBild } from './traeger';
 import { TraummondBild } from './traummond';
@@ -675,7 +675,7 @@ export class Welt {
       this.himmel.unruhig = neu.flutLage > 0;
     }
     if (this.ort === 'traummond') this.mond!.schritt(t, neu, a);
-    if (this.ort === 'burgruine') { this.burg!.schritt(t, neu, a); this.drachen?.schritt(t, this.kamera, this.gestartet); this.zeigeSpiegel(t, alt, neu, a); }
+    if (this.ort === 'burgruine') { this.burg!.schritt(t, neu, a); this.drachen?.schritt(t, this.kamera, this.gestartet, neu, a); this.zeigeSpiegel(t, alt, neu, a); }
     if (this.ort === 'traeger') {
       const s = this.schiff!;
       s.schritt(t, neu, a);
@@ -692,6 +692,7 @@ export class Welt {
     this.figuren.forEach((f, i) => {
       f.fest = this.gestartet || i ? null : this.heldDreh;
       f.schwebt = this.schwebt;
+      f.vor = MathUtils.damp(f.vor, neu.beute === i ? KRALLENTIEFE : 0, neu.beute === i ? 17 : 7, t);
       // Jeder sieht den nächsten Gegner an
       let nah = 1e9;
       f.schau = null;
@@ -757,6 +758,8 @@ export class Welt {
     this.figuren.forEach((f, i) => {
       if (sieger ? f !== sieger : i >= this.aktiv || !f.da) return;
       let { x, y } = this.imBild(f);
+      // Über dem Gepackten braucht der Drache Platz im Bild
+      if (i === neu.beute) y += 2.6;
       // Wer weiter weg ist, als die Kamera zurückfahren darf, steht außerhalb. Ein Schild am Bildrand zeigt, wo.
       if (ich) { x = MathUtils.clamp(x, ich.x - fernX, ich.x + fernX); y = MathUtils.clamp(y, ich.y - fernY, ich.y + fernY); }
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);

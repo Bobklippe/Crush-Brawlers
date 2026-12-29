@@ -23,6 +23,7 @@ import { Spielraum, type Start } from './netz/spielraum';
 import { Lobby, nameVon, Post } from './lobby';
 import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
+import { GREIFER } from './regeln/greifer';
 import { daemmert, graut, istNacht, Spuk, spukzeit } from './regeln/burg';
 import { neigung, Teil, teilVon } from './regeln/traeger';
 import { SCHWEBEN } from './regeln/traummond';
@@ -375,9 +376,12 @@ function zeigeStand(): void {
     else oberflaeche.wind(0, 1);
   } else if (arena.burg) {
     // Eine Zeile zur Zeit, das Dringendste zuerst
+    const selbst = modus === 'online' ? jetzt.beute === ich : modus === 'zwei' || jetzt.beute === 0;
     const da = (s: number, bis: number) => { const t = spukzeit(jetzt, s); return t >= 0 && t < bis; };
     if (graut(jetzt)) oberflaeche.wind(2, -1, 'morgenNaht');
     else if (daemmert(jetzt)) oberflaeche.wind(1, 1, 'nachtNaht');
+    else if (jetzt.beute >= 0) oberflaeche.wind(2, jetzt.dracheSeite, selbst ? 'dracheTraegt' : 'dracheHat');
+    else if (jetzt.drache > 0 && jetzt.drache <= GREIFER.warnung) oberflaeche.wind(1, jetzt.dracheSeite, 'dracheNaht');
     else if (da(Spuk.Glocke, 480)) oberflaeche.wind(1, -1, 'glockeSchlaegt');
     else if (da(Spuk.Gift, 200)) oberflaeche.wind(1, 1, 'giftNaht');
     else if (da(Spuk.Besessen, 170)) oberflaeche.wind(1, 1, 'geistNaht');
@@ -386,6 +390,8 @@ function zeigeStand(): void {
   } else oberflaeche.wind(jetzt.windLage, jetzt.windRichtung);
   const orte = jetzt.kaempfer.map((_, i) => (jetzt.phase === Phase.Vorbei ? null : welt!.ueberKopf(i)));
   orte.forEach((o, i) => oberflaeche.schadensbalken(i, o, jetzt.kaempfer[i]!.prozent, werte[i]!.rauswurfAb));
+  touch.setzeKralle(jetzt.beute >= 0 && jetzt.beute === (modus === 'online' ? ich : 0));
+  oberflaeche.befreie(jetzt.beute >= 0 ? orte[jetzt.beute] ?? null : null, jetzt.befreit / GREIFER.voll, modus === 'online' ? jetzt.beute === ich : modus === 'zwei' || jetzt.beute === 0);
   // Stehen welche dicht zusammen, rücken die Namensschilder auseinander
   orte.forEach((a, i) => orte.slice(i + 1).forEach((b) => {
     const eng = a && b ? 0.09 - Math.abs(a.x - b.x) : 0;
