@@ -118,7 +118,8 @@ def gesicht(F, v):
     ir = farbe(v["iris"])
     stufen = [(1, DUNKEL), (12.5, DUNKEL), (12.7, misch(ir, WEISS, .38)), (21, ir), (29, misch(ir, DUNKEL, .55)), (29.2, misch(ir, DUNKEL, .88)), (32.5, misch(ir, DUNKEL, .88)),
               (32.7, WEISS), (56, WEISS), (100, farbe("#d9b9ae"))]
-    F.ringe([kreis(w) for w, _ in stufen], [c for _, c in stufen], GLANZ, K)
+    ig = v.get("irisgross", 1.0)      # kleinere Iris für schmale Augen
+    F.ringe([kreis(w * ig if w < 33 else w) for w, _ in stufen], [c for _, c in stufen], GLANZ, K)
     for dx, dz, g in ((-.0115, .0125, .0066), (.010, -.011, .0034)):
         F.kugel(M + (blick * (r + .0004) + aussen * dx + hoch * dz).normalized() * (r - .0006), (g, .0016, g), (1.6, 1.6, 1.6), 8, 5, LICHT, K)
     def lid(w0, w1, rad, farb, gew, dick=.006, spanne=86, n=11, stufe=5):
@@ -137,10 +138,11 @@ def gesicht(F, v):
     lid(v["oben"] + 3, 100, r + .0020, [misch(HAUT, HAUT2, q) for q in (.5, .4, .3, .25, .2)], K)
     lid(v["oben"] + 2, 100, r + .0040, [misch(HAUT, HAUT2, q) for q in (.62, .46, .34, .25, .2)], L)
     lid(-v["unten"], -100, r + .0026, [misch(HAUT, HAUT2, q) for q in (.45, .3, .2, .15, .1)], K)
-    lid(v["oben"] - 2.5, v["oben"] + 5, r + .0056, DUNKEL, L, .004, 84, 13, 2)
+    lid(v["oben"] - 2.5, v["oben"] + v.get("strich", 5), r + .0056, DUNKEL, L, .004, 84, 13, 2)
+    if v.get("unterstrich"): lid(-v["unten"] - 1.2, -v["unten"] + 1.2, r + .0034, misch(HAUT, HAUT2, .8), K, .003, 76, 13, 2)
     # Wimpern am äußeren Winkel
-    for hw, l in () if v.get("kahl") else ((v["oben"] * .55, .017), (v["oben"] * .95, .012)):
-        b, h = math.radians(66), math.radians(hw)
+    for hw, l in () if v.get("kahl") else v["wimpern"] if v.get("wimpern") else ((v["oben"] * .55, .017), (v["oben"] * .95, .012)):
+        b, h = math.radians(v.get("wimperort", 66)), math.radians(hw)
         a = M + (blick * math.cos(b) * math.cos(h) + quer * math.sin(b) + auf * math.cos(b) * math.sin(h) * 1.1) * (r + .004)
         F.schlauch([a, a + (quer * .7 + auf * .35 - blick * .1) * l * .55, a + (quer * .8 + auf * .75 - blick * .35) * l], [(.0036, .0022), (.0026, .0018), (.0005, .0005)], DUNKEL, 6, gewichte=L)
     # ---- Braue ----

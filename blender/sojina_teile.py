@@ -159,6 +159,12 @@ GESICHTER = {
     "F": {**G0, "oben": 24, "unten": 21, "schraeg": 11, "schmal": .375, "nb": .84, "ober": .0082, "unter": .0106, "iris": "#7fd6b4", "lippe": "#b9566b", "braue": ((.020, 1.628), (.066, 1.651), (.105, 1.634)), "brd": .0048, "sprossen": 5},      # hellgrüne Eisaugen
 }
 GESICHTER["G"] = {**G0, "oben": 23, "unten": 20, "schraeg": 8, "schmal": .320, "kinn": .007, "braue": ((.019, 1.622), (.062, 1.641), (.105, 1.634)), "brd": .0062, "laecheln": .0010, "iris": "#3aa06e", "sprossen": 9}      # entschlossen
+# Edler und ruhiger: schmale Mandelaugen, längeres Oval, feine Nase, kleiner Mund, schlanke Brauen
+for _g in GESICHTER.values():
+    if _g is G0: continue
+    _g.update(oben=_g["oben"] - 8, unten=_g["unten"] - 7, schraeg=_g["schraeg"] + 1, schmal=_g["schmal"] + .035, kinn=_g["kinn"] + .0045, nb=_g["nb"] * .88, mund=_g["mund"] * .92, brd=_g["brd"] * .82, auge=_g["auge"] + .0030, ax=.0560)
+GESICHTER["A"] = {**G0, "oben": 17, "unten": 15, "schraeg": 8, "ax": .0560, "schmal": .370, "kinn": .0110, "nb": .77, "mund": .0244, "brd": .0044, "auge": .0475, "laecheln": .0014, "braue": ((.020, 1.621), (.062, 1.639), (.106, 1.631))}
+for _g in GESICHTER.values(): _g.update(irisgross=.84, strich=7.5, unterstrich=True, wimperort=74, wimpern=((_g["oben"] + 1, .013), (_g["oben"] + 5, .010)), nase=_g["nase"] + .0015)
 BRAUEN = (farbe("#5a4122"), farbe("#8a6a3c"))
 
 
@@ -186,22 +192,22 @@ def haare(F, b):
         a = math.radians(w); start = Vector((sx * 5.0 * max(0, 1 - w / 120), -.60 + .92 * min(1, w / 150), .80)).normalized(); ziel = Vector((q * math.sin(a), -math.cos(a) * (1 if w > 80 else .92), -.10 if w > 80 else .02)).normalized()
         p = []
         for i in range(6):
-            d = KO.slerp(start, ziel, i / 5).normalized(); s = KO.schaedel(d); ab = .006 + .020 * math.sin(math.pi * min(.62, .12 + i / 5 * .7)) + lage * (1 + i * .15) + .015 * glatt(.45, .95, i / 5) + .012 * math.exp(-((i / 5 - .30) / .16) ** 2) * (w > 80); p.append(KT(KO.KOPF + s + s.normalized() * ab))
+            d = KO.slerp(start, ziel, i / 5).normalized(); s = KO.schaedel(d); ab = .006 + .020 * math.sin(math.pi * min(.62, .12 + i / 5 * .7)) + lage * (1 + i * .08) + .007 * glatt(.45, .95, i / 5) + .006 * math.exp(-((i / 5 - .30) / .16) ** 2) * (w > 80); p.append(KT(KO.KOPF + s + s.normalized() * ab))
         if w < 80:      # vor der Schulter
-            k = "haar_v" + ("l" if q > 0 else "r"); f = (w - 46) / 34; x = q * (.112 + .068 * f)
-            p += [Vector((q * (.178 + .014 * f + lage), -.100 + .050 * f - lage, 1.62)), Vector((x + q * (.052 + lage), -.116 + .034 * f - lage, 1.50)), Vector((x + q * .024, -.150 + .034 * f - lage, 1.39)), Vector((x + q * .006, -.176 + .034 * f - lage, 1.30)), Vector((x - q * .004, -.158 + .030 * f - lage, ende + .06)), Vector((x + r.uniform(-.012, .012), -.150 + .03 * f + r.uniform(-.008, .008), ende))]
+            k = "haar_v" + ("l" if q > 0 else "r"); f = (w - 46) / 34; x = q * (.106 + .061 * f)
+            p += [Vector((q * (.163 + .013 * f + lage), -.106 + .048 * f - lage, 1.62)), Vector((x + q * (.037 + lage), -.112 + .032 * f - lage, 1.50)), Vector((x + q * .016, -.146 + .034 * f - lage, 1.39)), Vector((x + q * .003, -.172 + .034 * f - lage, 1.30)), Vector((x - q * .004, -.158 + .030 * f - lage, ende + .06)), Vector((x + r.uniform(-.012, .012), -.150 + .03 * f + r.uniform(-.008, .008), ende))]
         else:           # hinter dem Ohr auf den Rücken
-            f = (w - 95) / 85; k = "haar_m" if f > .72 else "haar_h" + ("l" if q > 0 else "r"); x = q * .205 * math.cos(math.radians(90 * max(f, 0))) ** .8 if f < 1 else 0
-            y = .108 + .108 * glatt(0, .8, f)
+            f = (w - 95) / 85; k = "haar_m" if f > .72 else "haar_h" + ("l" if q > 0 else "r"); x = q * .189 * math.cos(math.radians(90 * max(f, 0))) ** .8 if f < 1 else 0
+            y = .106 + .096 * glatt(0, .8, f)
             p += [Vector((x * 1.02, y - .004 + lage, 1.60)), Vector((x * .98, y + .006 + lage, 1.48)), Vector((x * .95, y + .012 + lage, 1.36)), Vector((x * .94, y + .010 + lage, 1.25)), Vector((x * .92, y + .006 + lage, ende + .07)), Vector((x * .92 + r.uniform(-.014, .014), y + r.uniform(-.004, .014), ende))]
         n = 18; bahn = glaetten(p, n); streu = r.uniform(-.13, .15)
         if v.get("welle"): bahn = [c + X * v["welle"] * math.sin(i * .95 + w * .11) * glatt(5, 11, i) for i, c in enumerate(bahn)]
         tief = lambda c: glatt(1.66, 1.54, c.z)
         prof = [min(1, .55 + i * .15) * (1 if i < n - 3 else (.86, .56, .06)[i - n + 3]) for i in range(n)]
-        F.schlauch(bahn, [(breit * k2, .0082 * k2 ** .5) for k2 in prof], [haarfarbe(i / (n - 1), streu) for i in range(n)], 6, MATT, [an_kette(c, k, tief(c)) for c in bahn], quer=tuple(querrichtung(q, w)), eck=1.5)
+        F.schlauch(bahn, [(breit * k2, .0071 * k2 ** .5) for k2 in prof], [haarfarbe(i / (n - 1), streu) for i in range(n)], 6, MATT, [an_kette(c, k, tief(c)) for c in bahn], quer=tuple(querrichtung(q, w)), eck=1.5)
     def querrichtung(q, w): a = math.radians(w); return Vector((math.cos(a) * q, math.sin(a), .02))
     for q in (1, -1):
-        for lage, n in ((0, 19), (.010, 16), (.020, 12)):
+        for lage, n in ((0, 19), (.008, 16), (.014, 9)):
             for i in range(n):
                 w = 96 + 84 * (i + (.5 if lage else 0)) / (n - 1); straehne(q, min(w, 180), 0, 1.065 - lang + r.uniform(-.045, .045), .0170 * r.uniform(.80, 1.20), lage)
         m = v.get("vorn", 8) * 2
