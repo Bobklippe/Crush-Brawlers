@@ -42,8 +42,9 @@ nur in den Einstellungen, Englisch ist voreingestellt.
   Schweres an einer Kette (Onnos Laterne) rechnet `src/bild/kette.ts`.
 - Neue Figur: erst die Grundform bauen und spielbar machen. Danach ohne Nachfrage vier Köpfe A bis D (Gesicht, Haare,
   Bart: richtige Nase, feine Strähnen, keine Knetwürste, ausgearbeitet wie die jetzige Tilda) in die Dia-Show stellen und wählen oder mischen lassen.
-- Beepbob (Arbeitsname war „Papa Kai“, im Code heißt er noch `kai`; in Arbeit): zehn ganze Entwürfe und die gewählte Mischung K in der Dia-Show, gebaut von `blender/papakai.py` (Bewegungen), `papakai_teile.py` (Baukasten, Anzüge) und `papakai_ausruestung.py` (Helme, Flügel, Kanonen, Schwerter). Look: dunkles Metall, nur wenige Stellen leuchten türkis,
-  Flügel klein und nur im Flug zu sehen. Die Punkte tragen Farbplätze statt Farben (`FARBPLAETZE` in `material.ts`), die Farben stehen in `src/diashow/sammlung.ts`. Prüfen mit `node werkzeuge/diashow.mjs <adresse> kai`.
+- Beepbob (Arbeitsname war „Papa Kai“, im Code heißt er noch `kai`) ist spielbar: Modell und Bewegungen baut `blender/beepbob.py` aus den gewählten Teilen (`papakai_teile.py`, `papakai_ausruestung.py`; `papakai.py` nur für die Dia-Show).
+  Flügel, Düsen, Mündung und Klinge macht `src/bild/exo.ts`, Schüsse und Dauerstrahl `plasma.ts`. Der Dauerstrahl (`STRAHL` in `werte.ts`) feuert nur, solange Spezial gehalten wird, sein Rückstoß schiebt auch über Kanten. Look: dunkles Metall (`METALL` in `material.ts`), nur wenige Stellen leuchten türkis, Flügel nur im Flug. Schüsse kommen genau aus dem Lauf.
+  Fliegen: nach dem Luftsprung Springen halten (`flug` in `werte.ts`, `flugWeg` und `fliegt` im Zustand), die Energie steht als türkise Linie über dem Schadensbalken. Prüfen mit `node werkzeuge/beepbob.mjs <adresse> [arena]`.
 - Sojina (keltische Kriegerprinzessin, fünfte Figur; bisher nur Entwürfe): sieben Entwürfe A bis G in der Dia-Show und die gewählte Mischung H (Oberteil und Unterteil getrennt, `oberteil` und `unterteil`). Gebaut von `blender/sojina_teile.py` (Teile, Farbplätze, Haarketten) und `blender/sojina.py`
   (Bewegungen). Haut und Haare tragen echte Farben, alles andere Farbplätze (Blau genau 0). Prüfen mit `node werkzeuge/diashow.mjs <adresse> sojina`.
 - Export als GLB nach `public/modelle/`, höchstens etwa 15.000 Dreiecke pro Figur.

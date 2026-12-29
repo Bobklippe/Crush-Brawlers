@@ -163,7 +163,8 @@ export class Welt {
     this.dach = [s.gruppe, qualm, this.arena.gruppe, blaetter];
     this.vorlagen = { tilda, onno };
     void this.ladeEtagen(lader, g.dreiecke);
-    this.nachgeladen = this.ladeNach(lader, 'adnaya', g.dreiecke);
+    // Die Lieblingsfigur zuerst, die anderen danach
+    this.nachgeladen = (einstellungen.figuren[0] === 'kai' ? ['kai', 'adnaya'] as const : ['adnaya', 'kai'] as const).reduce((p, n) => p.then(() => this.ladeNach(lader, n, g.dreiecke)), Promise.resolve());
     this.turmLader = () => this.ladeArena(lader, 'leuchtturm', g.dreiecke);
     this.mondLader = () => this.ladeArena(lader, 'traummond', g.dreiecke);
     this.schiffLader = () => this.ladeArena(lader, 'traeger', g.dreiecke);
@@ -569,7 +570,8 @@ export class Welt {
     this.himmel.schritt(t, einstellungen.ruhig);
     if (this.ort === 'dachgarten') this.arena.schritt(t, this.zeit, neu.windLage, neu.windRichtung);
     druck.schritt(t);
-    flaechen.jetzt = stelle(ARENEN[this.ort], neu).plattformen;
+    const gestellt = stelle(ARENEN[this.ort], neu);
+    flaechen.jetzt = gestellt.plattformen;
     this.etagen.schritt(t, neu, a, this.ort, this.zeit);
     if (this.ort === 'leuchtturm') {
       this.turm!.schritt(t, neu, a, einstellungen.ruhig, this.kamera);
@@ -605,7 +607,7 @@ export class Welt {
     neu.kaempfer.forEach((kn, i) => {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });
-    this.spezial.schritt(t, this.zeit, neu, a, this.figuren);
+    this.spezial.schritt(t, this.zeit, neu, a, this.figuren, gestellt);
     // Solange das Dach herunterkommt, wird es düster und die Erde bebt
     if (neu.geschosse.some((g) => g.art === Wurfding.Hagel || g.art === Wurfding.Schornstein)) {
       this.dunkel = Math.max(this.dunkel, einstellungen.ruhig ? 0.12 : 0.36);

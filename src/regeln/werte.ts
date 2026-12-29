@@ -9,7 +9,7 @@ export const SCHRITTE_PRO_SEKUNDE = 60;
  */
 export const SPIELTEMPO = 80;
 
-import { ADNAYA_ANGRIFFE, ADNAYA_SPEZIAL, ADNAYA_WUERFE, ONNO_ANGRIFFE, ONNO_SPEZIAL, ONNO_WUERFE, TILDA_ANGRIFFE, TILDA_SPEZIAL, TILDA_WUERFE, type Angriff, type Spezial, type Wurf } from './angriffe';
+import { ADNAYA_ANGRIFFE, ADNAYA_SPEZIAL, ADNAYA_WUERFE, KAI_ANGRIFFE, KAI_SPEZIAL, KAI_WUERFE, ONNO_ANGRIFFE, ONNO_SPEZIAL, ONNO_WUERFE, TILDA_ANGRIFFE, TILDA_SPEZIAL, TILDA_WUERFE, type Angriff, type Spezial, type Wurf } from './angriffe';
 
 export interface FigurWerte {
   angriffe: readonly Angriff[];
@@ -26,6 +26,10 @@ export interface FigurWerte {
   eiferMond?: readonly [leicht: number, mittel: number, schwer: number];
   /** Dasselbe auf dem Trägerschiff. */
   eiferSchiff?: readonly [leicht: number, mittel: number, schwer: number];
+  /** Fliegt mit gehaltener Sprungtaste: so viele Schritte reicht die Energie, so schnell lädt sie am Boden nach. Tempo im Schweben, nach oben und nach unten, und wie schnell er es erreicht. */
+  flug?: { voll: number; laedt: number; schwebt: number; hoch: number; runter: number; schub: number };
+  /** Wie gern der Computer mit dieser Figur aus der Ferne schießt, normal ist 2. */
+  schiesst?: number;
   /** Bei so viel Prozent ist der Balken voll. Der nächste Treffer danach wirft sie sicher hinaus, egal welcher. */
   rauswurfAb: number;
   /** 100 ist normal. */
@@ -133,6 +137,37 @@ export const FIGUREN = {
     halbeBreite: 270,
     hoehe: 1000,
     kante: { tiefe: 780, abstand: 230, oben: 150, unten: 1750 },
+  },
+  /** Beepbob. Der Arbeitsname `kai` steckt noch in Dateinamen und gespeicherten Konten. */
+  kai: {
+    angriffe: KAI_ANGRIFFE,
+    wuerfe: KAI_WUERFE,
+    spezial: KAI_SPEZIAL,
+    gewicht: 116,
+    eifer: 100,
+    eiferDach: [76, 88, 92],
+    eiferTurm: [122, 138, 150],
+    eiferMond: [106, 118, 124],
+    eiferSchiff: [106, 122, 155],
+    schiesst: 5,
+    flug: { voll: 150, laedt: 3, schwebt: 12, hoch: 95, runter: -110, schub: 24 },
+    rauswurfAb: 120,
+    lauftempo: 90,
+    absprungDauer: 4,
+    sprungKraft: 342,
+    kleinerSprungKraft: 230,
+    doppelsprungKraft: 305,
+    luftspruenge: 1,
+    schwerkraft: 16,
+    fallTempo: 232,
+    schnellfallTempo: 352,
+    luftTempo: 138,
+    luftBeschleunigung: 10,
+    luftWende: 95,
+    luftBremse: 2,
+    halbeBreite: 370,
+    hoehe: 2000,
+    kante: GROSS_AN_KANTE,
   },
 } satisfies Record<string, FigurWerte>;
 
@@ -258,6 +293,16 @@ export const MOND = {
 
 /** Superleiste. Sie füllt sich mit jedem Prozent, das man austeilt oder einsteckt, und bleibt nach einem Rauswurf erhalten. */
 export const SUPER = { voll: 1000, teiltAus: 10, stecktEin: 6, /** Sofort dazu für einen perfekten Block. */ perfekt: 120 } as const;
+
+/**
+ * Beepbobs Dauerstrahl. `dauer`: so lange ist er nach dem Auslösen bereit, `energie`: so viele Schritte davon kann er feuern.
+ * Er trifft alle `takt` Schritte. Der Winkel steht in Hundertsteln Steigung. Der Rückstoß drückt am Boden und in der Luft nach hinten.
+ */
+export const STRAHL = {
+  energie: 150, dauer: 480, takt: 6, schaden: 2, stoss: [92, 38], basis: 62, wachs: 22,
+  start: [1200, 1400], halb: 400, weite: 11000, winkel: 60, schwenk: 3, bereit: 4,
+  rueck: 78, rueckLuft: 88, schub: 26, sinkt: -58,
+} as const;
 
 export const KAMPF = {
   leben: 3,

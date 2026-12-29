@@ -7,7 +7,7 @@ import type { Ruf } from './stimmen';
 import { ton, type Art } from './ton';
 
 /** Wie viele Fassungen es von einem Klang gibt. */
-const FASSUNGEN = { brandung: 3, moewe: 2, spieluhr: 3, schwung: 4, wucht: 3, kette: 3, leicht: 5, mittel: 4, schwer: 3, schritt: 5, block: 3 } as const;
+const FASSUNGEN = { brandung: 3, moewe: 2, spieluhr: 3, schwung: 4, wucht: 3, kette: 3, leicht: 5, mittel: 4, schwer: 3, schritt: 5, block: 3, saebel: 3 } as const;
 const zuletzt: Partial<Record<keyof typeof FASSUNGEN, number>> = {};
 /** Eine zufällige Fassung, aber nie dieselbe zweimal hintereinander. */
 const einer = (name: keyof typeof FASSUNGEN): Klang => {
@@ -19,7 +19,7 @@ const einer = (name: keyof typeof FASSUNGEN): Klang => {
 const streue = (mitte = 1, um = 0.06) => mitte * (1 + (Math.random() * 2 - 1) * um);
 
 /** Tonhöhe je Figur: Onno ist schwer, Adnaya winzig. Das hört man an jeder Bewegung. Dazu die Schrittlänge. */
-const KOERPER: Record<Wahl, { hoehe: number; laut: number; schritt: number }> = { tilda: { hoehe: 1, laut: 0.9, schritt: 1300 }, onno: { hoehe: 0.8, laut: 1.15, schritt: 1500 }, adnaya: { hoehe: 1.32, laut: 0.65, schritt: 800 } };
+const KOERPER: Record<Wahl, { hoehe: number; laut: number; schritt: number }> = { tilda: { hoehe: 1, laut: 0.9, schritt: 1300 }, onno: { hoehe: 0.8, laut: 1.15, schritt: 1500 }, adnaya: { hoehe: 1.32, laut: 0.65, schritt: 800 }, kai: { hoehe: 0.86, laut: 1.1, schritt: 1700 } };
 
 /** Was Adnaya bei welchem Schlag ruft. Der Schrei kommt erst, wenn er losfliegt, der Mondritt mit dem Mond. */
 const RUFE: Partial<Record<number, Ruf>> = {
@@ -47,6 +47,7 @@ export class Geschehen {
   private readonly laden: ((() => void) | null)[] = [];
   /** So lange steht sie schon still, dann brabbelt sie vor sich hin. */
   private readonly ruhe: number[] = [];
+  private readonly brummt: number[] = [];
   private readonly mund: ({ stopp: () => void; rang: number; bis: number } | undefined)[] = [];
   /** Wer wen zuletzt getroffen hat und wann. */
   private readonly schuld: ({ von: number; wann: number } | undefined)[] = [];
@@ -153,12 +154,18 @@ export class Geschehen {
         case 'gepackt': spiele('griff'); break;
         case 'losgerissen': spiele('griff', { hoehe: streue(1.3) }); break;
         case 'wurf': spiele('wurf', { hoehe: streue(schwer) }); rufe('wurf', RANG.schlag); break;
+        case 'flug': spiele('schub', { hoehe: streue(1.05), laut: 0.6 }); break;
+        case 'strahl':
+          if (e.was === 'an') { spiele('sonnenschuss', { hoehe: streue(1.05), laut: 0.75 }); ton.ducke(0.5, 0.5); }
+          else spiele('griff', { hoehe: e.was === 'bereit' ? 0.7 : 0.55, laut: 0.8 });
+          break;
         case 'geworfen':
+          if (e.was === Wurfding.Plasma) spiele('plasma', { hoehe: streue(1.12 - k.ladung * 0.009), laut: 0.7 + k.ladung * 0.012 });
           if (e.was === Wurfding.Schall) { spiele('schrei', { hoehe: streue(1.12 - k.ladung * 0.005), laut: 0.7 + k.ladung * 0.012 }); rufe('sstand', RANG.schlag); if (k.ladung > 24) ton.ducke(0.5, 0.4); }
           if (e.was < 3) spiele((['ziegel', 'licht', 'falle'] as const)[e.was] ?? 'ziegel'); break;
         case 'aufprall': {
           const spezial = e.angriff === Schlag.SpezialSturz;
-          if (wer === 'onno') { spiele(spezial ? 'blitz' : 'anker'); ton.ducke(0.35, 0.6); } else if (wer === 'tilda') spiele(spezial ? 'luke' : 'nagel'); else spiele('plumps', { hoehe: streue(spezial ? 0.8 : 1), laut: spezial ? 0.6 : 1 });
+          if (wer === 'kai') { spiele(spezial ? 'triebstampfer' : 'klingensturz'); ton.ducke(0.45, 0.5); } else if (wer === 'onno') { spiele(spezial ? 'blitz' : 'anker'); ton.ducke(0.35, 0.6); } else if (wer === 'tilda') spiele(spezial ? 'luke' : 'nagel'); else spiele('plumps', { hoehe: streue(spezial ? 0.8 : 1), laut: spezial ? 0.6 : 1 });
           break;
         }
         case 'auftauchen': spiele('luke', { hoehe: streue(1.15) }); spiele(einer('wucht')); break;
@@ -167,6 +174,7 @@ export class Geschehen {
         case 'mond': spiele('mondsturz', { hoehe: 1.1 - e.gross * 0.0009 }); ton.ducke(0.25, 0.9); break;
         case 'geschossEnde': {
           if (e.was === Wurfding.Schall) { if (e.wie !== 1) spiele(einer('leicht'), { hoehe: streue(1.3), laut: 0.6 }); break; }
+          if (e.was >= Wurfding.Plasma) { if (e.was === Wurfding.Plasma && e.wie !== 1) spiele('plasmatreffer'); break; }
           const hagel = e.was === Wurfding.Hagel;
           if (hagel && e.wie === 1) break;
           spiele(e.wie === 1 ? 'zisch' : hagel || e.was === Wurfding.Ziegel ? 'ziegelbruch' : e.was === Wurfding.Laterne ? 'explosion' : e.was === Wurfding.Schornstein ? 'schornstein' : 'zisch', hagel ? { laut: 0.55, hoehe: streue(1, 0.15) } : {});
@@ -211,6 +219,16 @@ export class Geschehen {
       if (w) spiele('schrei', { hoehe: streue(1.15, 0.09), laut: 0.8 }); else spiele(einer('schwung'), { hoehe: streue(1.3), laut: 0.7 });
       return;
     }
+    if (wer === 'kai') {
+      if (a === Schlag.SpezialStand) return;      // kommt mit `geworfen`
+      if (a === Schlag.Super) { spiele('sonneladen', { hoehe: 1 }); ton.ducke(0.5, 1); return; }
+      if (a === Schlag.SpezialHoch || a === Schlag.SpezialSeite) return spiele('schub', { hoehe: streue(a === Schlag.SpezialHoch ? 0.85 : 1.1) });
+      if (a === Schlag.SpezialTief) { spiele(einer('saebel'), { hoehe: streue(0.9) }); spiele(einer('saebel'), { hoehe: streue(0.95), nach: 0.22 }); return; }
+      if (a === Schlag.LuftHoch || a === Schlag.WuchtHoch) return spiele('plasma', { hoehe: streue(a === Schlag.WuchtHoch ? 0.75 : 1), laut: a === Schlag.WuchtHoch ? 1.1 : 0.8 });
+      if (a === Schlag.Leicht || a === Schlag.Nachschlag || a === Schlag.Tief || a === Schlag.Lauf || a === Schlag.LuftHinten) return spiele(einer('schwung'), { hoehe: streue(0.85), laut: 0.9 });
+      spiele(einer('saebel'), { hoehe: streue(a === Schlag.WuchtSeite || a === Schlag.WuchtTief ? 0.82 : 1.05) });
+      return;
+    }
     const onno = wer === 'onno';
     if (a === Schlag.Super) { spiele(onno ? 'leuchtfeuer' : 'lawine', { hoehe: 1 }); ton.ducke(0.4, 1.2); return; }
     if (a === Schlag.SpezialSeite) return spiele(onno ? 'sturm' : 'schlittern');
@@ -234,6 +252,9 @@ export class Geschehen {
         this.weg[i] = 0;
         ton.spiele(einer('schritt'), { ort: k.x / 19000, laut: k.lage === Lage.Rennen ? 0.9 : 0.45, hoehe: streue(figur(i) === 'onno' ? 0.72 : KOERPER[figur(i)].hoehe, 0.1) });
       }
+      // Der Dauerstrahl brummt in Stücken, die ineinander übergehen. Loslassen lässt ihn sofort ausklingen
+      this.brummt[i] = k.strahlt ? (this.brummt[i] ?? 0) - dt : 0;
+      if (k.strahlt && this.brummt[i]! <= 0) { this.brummt[i] = 0.3; ton.spiele('strahl', { ort: k.x / 19000, hoehe: 1 + k.strahlWinkel * 0.001 }); }
       this.ruhe[i] = k.lage === Lage.Stehen ? (this.ruhe[i] ?? 0) + dt : 0;
       if (this.ruhe[i]! > 3.2 && figur(i) === 'adnaya') { this.ruhe[i] = -2 - Math.random() * 4; this.rufe(i, 'stehen', RANG.brabbeln, k.x); }
       if (this.laden[i] && !(k.lage === Lage.Angriff && k.laedt > 0)) { this.laden[i]!(); this.laden[i] = null; }

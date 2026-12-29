@@ -9,7 +9,7 @@ import { FLUT, rettung, SCHEIBE, stelle } from './leuchtturm';
 import { ABLAUF, flugrichtung, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
 import { schwerelos } from './traummond';
 import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
-import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, SUPER, type FigurWerte } from './werte';
+import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, STRAHL, SUPER, type FigurWerte } from './werte';
 
 /** Wie gut der Gegner spielt. Alle Anteile in Prozent. */
 interface Koennen {
@@ -250,6 +250,7 @@ function wegweiser(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kae
   return null;
 }
 
+const boeVon = (z: Zustand): boolean => z.windLage === 2;
 const unterwegs = (z: Zustand): boolean => teilVon(z) !== Teil.Ruhe && teilVon(z) !== Teil.Parkt;
 /** Trägerschiff: dem Jäger ausweichen, bei Sonne in den Schatten, bei Schräglage dagegenhalten. */
 function deckgefahr(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Kaempfer, frisch: (t: number) => number, laune: number, flink: boolean): Eingabe | null {
@@ -326,10 +327,35 @@ function schwebeweg(z: Zustand, wer: number, arena: Arena, k: Kaempfer, ziel: Ka
   return { x: weit > reich - 500 ? zu * Math.min(100, kann.lauf) : offen ? 0 : -zu * 60, y: Math.abs(dy + hoch) < 400 ? 0 : dy + hoch > 0 ? 90 : -90, tasten: 0 };
 }
 
+/** Düsenflug: über dem Abgrund heim zur nächsten Fläche, sonst zum Gegner hinauf. Ohne Ergebnis denkt er wie immer. */
+function flugweg(z: Zustand, wer: number, bau: Arena, k: Kaempfer, w: FigurWerte, laune: number, sicher: number): Eingabe | null {
+  if (!w.flug || k.boden >= 0 || k.lage !== Lage.Luft || k.hilflos > 0 || k.flugWeg >= w.flug.voll - 2 || k.vy > w.flug.hoch || schwerelos(z)) return null;
+  const arena = stelle(bau, z), r = z.flutLage ? rettung(arena) : null, da = arena.plattformen.filter((p) => !p.weg && (!r || p.scheibe));
+  if (da.some((p) => k.x > p.links + 200 && k.x < p.rechts - 200 && p.oben <= k.y + 100)) return null;
+  // Erst die Sprünge verbrauchen, die Energie ist für den Rest
+  if (k.doppelsprungFrei > 0 && k.y > -1500) return null;
+  if (wurf((z.schritt >> 7) + laune, wer + 330, 100) >= sicher) return null;
+  let ziel: Plattform | null = null, nah = 1e9;
+  for (const p of da) {
+    const weg = Math.max(p.links - k.x, k.x - p.rechts, 0) + Math.max(0, p.oben - k.y) * 2;
+    if (weg < nah) { nah = weg; ziel = p; }
+  }
+  if (!ziel) return null;
+  const hin = Math.min(Math.max(k.x, ziel.links + 500), ziel.rechts - 500);
+  return { x: hin > k.x ? 100 : -100, y: k.y < ziel.oben + 250 ? 100 : 0, tasten: Taste.Springen };
+}
+
+function strahlweg(k: Kaempfer, haupt: Plattform, ziel: Kaempfer, seite: number, weit: number, dy: number, arena: Arena, sicher: boolean): Eingabe {
+  const hinten = arena.plattformen.some((p) => !p.weg && k.x - k.blick * 900 > p.links && k.x - k.blick * 900 < p.rechts && p.oben <= k.y + 100 && p.oben > k.y - 1500);
+  const steil = (dy * 100 / Math.max(600, weit - STRAHL.start[0])) | 0, schaut = k.blick === seite || k.lage !== Lage.Angriff;
+  const an = hinten && schaut && !sicher && ziel.lage !== Lage.Schild && weit > 500 && weit < 9500 && Math.abs(steil) < 85 && Math.abs(k.x) < Math.abs(haupt.rechts) + 6000;
+  return { x: an || k.lage === Lage.Angriff ? seite * 45 : seite * 100, y: k.lage !== Lage.Angriff ? 0 : steil > k.strahlWinkel + 5 ? 100 : steil < k.strahlWinkel - 5 ? -100 : 0, tasten: an ? Taste.Spezial : 0 };
+}
+
 /** `laune` ist der Startwert der Runde, damit sich nicht jede gleich spielt. */
 export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda): Eingabe {
-  let e = ueberlege(z, wer, bau, laune, g, w);
   const k = z.kaempfer[wer];
+  let e = (k && z.phase === 1 ? flugweg(z, wer, bau, k, w, laune, KOENNEN[g?.stufe ?? 'mittel'].rueckkehr) : null) ?? ueberlege(z, wer, bau, laune, g, w);
   // Wer beim Landen noch die Sprungtaste hält, muss erst loslassen, sonst springt er nie wieder ab
   if (zerteilt(bau) && k && e.tasten === Taste.Springen && k.letzteTasten & Taste.Springen && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen)) e = { ...e, tasten: 0 };
   // Kurz bevor die Schwerkraft zurückkommt, hebt er nicht mehr ab
@@ -408,8 +434,12 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
       const y = k.zielGross < kann.mond - 4 ? 100 : k.zielGross > kann.mond + 4 ? -100 : 0;
       return { x: amRand ? -seite * 100 : fehlt > 0 ? 100 : -100, y, tasten: lohnt ? frisch(Taste.Angriff) : dy > r * 2 && weit < 2600 && k.boden >= 0 ? frisch(Taste.Springen) : 0 };
     }
+    // Dauerstrahl: draufhalten und nachführen, aber loslassen, bevor ihn der Rückstoß über die Kante schiebt
+    if (k.angriff === Schlag.Super && w.spezial[4]?.strahl) return strahlweg(k, haupt, ziel, seite, weit, dy, arena, unverwundbar(ziel));
     // Schrei: je weiter weg der andere ist, desto tiefer der Atemzug
     if (k.angriff === Schlag.SpezialStand && w.spezial[0]?.halten) return { x: 0, y: 0, tasten: weit > 2600 && k.ladung < ruhig * 45 / 100 ? Taste.Spezial : 0 };
+    // Im Schweben weiterschießen und zuschlagen
+    if (k.fliegt > 0 && !boeVon(z)) return { x: seite * 40, y: dy > 500 ? 100 : dy < -500 ? -100 : 0, tasten: Taste.Springen };
     // Aufladen: je nach Laune früher oder später loslassen
     // Beim gezielten Kontern bleibt keine Zeit zum Aufladen
     // und bei vollem Balken des anderen genügt jeder schnelle Treffer
@@ -450,6 +480,10 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
 
   const unangreifbar = ziel.schutz > 20 || ziel.versteckt > 0 || ziel.lage === Lage.Erscheinen || ziel.lage === Lage.Liegen;
   // Superangriff, wenn der andere davor steht und sich nicht schon schützt
+  if (k.strahlRest > 0 && k.lage !== Lage.Schild && k.hilflos === 0) {
+    const e = strahlweg(k, haupt, ziel, seite, weit, dy, arena, unverwundbar(ziel));
+    if (e.tasten) return e;
+  }
   if (k.super >= SUPER.voll && k.boden >= 0 && !unangreifbar && ziel.amEnde < 2 && ziel.lage !== Lage.Schild && ziel.lage !== Lage.Haengen && weit > 900 && weit < 7500 && dy > -1200 && dy < 1900
     && wurf((z.schritt / 14 | 0) + laune, wer + 170, 100) < kann.super) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Spezial) };
   const stuermt = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.SpezialSeite;
@@ -493,12 +527,22 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   if (k.boden >= 0 && !unangreifbar && Math.abs(dy) < 1000 && k.blick === seite) {
     const eigene = (art: number) => z.geschosse.some((q) => q.wer === wer && q.art === art);
     const lust = wurf((z.schritt / 14 | 0) + laune, wer + 160, 100), fern = w.spezial[0]?.wirft, falle = w.spezial[3]?.wirft;
-    if (weit > 2700 && weit < 7500 && fern !== undefined && !eigene(fern) && lust < kann.spezial * 2) return { x: 0, y: 0, tasten: frisch(Taste.Spezial) };
+    if (weit > 2700 && weit < 7500 && fern !== undefined && !eigene(fern) && lust < kann.spezial * (w.schiesst ?? 2)) return { x: 0, y: 0, tasten: frisch(Taste.Spezial) };
     // Nicht über die Kante hinausstürmen
     if (weit > 1500 && weit < 3300 && Math.abs(k.x + seite * 3600) < haupt.rechts + 600 && lust >= 50 && lust < 50 + kann.spezial * (ziel.lage === Lage.Schild ? 0 : 1)) return { x: seite * 100, y: 0, tasten: frisch(Taste.Spezial) };
     if (falle !== undefined && weit > 2300 && weit < 6000 && !eigene(falle) && lust >= 90 && lust < 90 + kann.spezial) return { x: 0, y: -100, tasten: frisch(Taste.Spezial) };
     // Eine fremde Falle auf dem Weg: drüber
     if (z.geschosse.some((q) => q.wer !== wer && q.liegt === k.boden && (q.x - k.x) * seite > 0 && Math.abs(q.x - k.x) < 1500) && ruhig < kann.schild + 45) return { x: seite * 100, y: 0, tasten: Taste.Springen };
+  }
+
+  // Mit Düsen abheben, wenn der andere weiter weg ist, und von oben schießen
+  if (w.flug && k.boden >= 0 && k.flugWeg < 20 && k.hilflos === 0 && !unangreifbar && weit > 2600 && weit < 8000 && z.windLage === 0 && !z.flutLage && Math.abs(k.x) < haupt.rechts - 700 && wurf((z.schritt >> 6) + laune, wer + 350, 100) < 38) return { x: seite * 60, y: 0, tasten: frisch(Taste.Springen) };
+  // Mit Düsen: aus der Luft schießen und Höhe halten, solange der andere weiter weg oder über ihm ist
+  if (w.flug && k.boden < 0 && k.lage === Lage.Luft && k.hilflos === 0 && k.vy <= w.flug.hoch && k.flugWeg < w.flug.voll && z.windLage === 0) {
+    const auf = wurf((z.schritt >> 6) + laune, wer + 340, 100);
+    if (!unangreifbar && Math.abs(dy) < 1100 && weit > 2000 && weit < 7500 && k.blick === seite && !z.geschosse.some((q) => q.wer === wer && q.art === w.spezial[0]!.wirft) && auf < 70) return { x: 0, y: 0, tasten: Taste.Springen | frisch(Taste.Spezial) };
+    if (k.doppelsprungFrei === 0 && dy > 700 && weit < 4000 && auf < 80) return { x: weit > 400 ? seite * 100 : 0, y: 100, tasten: Taste.Springen };
+    if (weit > 2000 && Math.abs(dy) < 2600 && auf < 65) return { x: seite * 60, y: 0, tasten: Taste.Springen };
   }
 
   /** Weht es zu dieser Seite hinaus, hält er mehr Abstand vom Rand. */

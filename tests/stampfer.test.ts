@@ -5,7 +5,7 @@ import { Lage, neuesSpiel, Phase, rechneSchritt, Taste, unverwundbar, type Einga
 import { FIGUREN, TAUCHEN, TROST } from '../src/regeln/werte';
 
 const RUHE: Eingabe = { x: 0, y: 0, tasten: 0 };
-const namen = ['tilda', 'onno', 'adnaya'] as const;
+const namen = ['tilda', 'onno', 'adnaya', 'kai'] as const;
 /** Figur in der Luft, der andere steht `weg` daneben am Boden. Drückt einmal runter und die Taste. */
 function stampfe(name: (typeof namen)[number], taste: number, weg = 0, vorher: (k: ReturnType<typeof neuesSpiel>['kaempfer'][number]) => void = () => {}, folge: (i: number) => Eingabe = () => RUHE, schritte = 160) {
   const W = [FIGUREN[name], FIGUREN.tilda], z = neuesSpiel(DACHGARTEN, 5, 2, { wind: false });

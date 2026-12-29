@@ -281,6 +281,26 @@ _n = int(1.9 * R)
 _aechz = norm(np.tanh(2 * np.sin(2 * np.pi * np.cumsum(np.interp(np.linspace(0, 1, _n), [0, 0.3, 0.6, 1], [92, 138, 104, 74]) * (1 + 0.05 * np.sin(np.linspace(0, 160, _n)))) / R))) * huelle(_n, 0.25, 0.7)
 klang("rumpf", _weich(hall(zusammen((_aechz, 0, 0.7), (metall(1.6, 118, GLOCKE[:4], 2.4), 0.10, 0.8), (metall(1.4, 87, GLOCKE[:4], 2.4), 0.75, 0.7)), 0.35, 1.5), 1500), 0.55)
 
+# Beepbob: Plasma, Laserklinge und Düsen. Alles tief und rund, kein Piepsen
+def _summen(d, von, bis, zittert=0.0, rate=38):
+    n = int(d * R); u = np.linspace(0, 1, n); f = np.interp(u, [0, .35, 1], [von, bis, von * .9]) * (1 + zittert * np.sin(2 * np.pi * rate * u * d))
+    w = 2 * np.pi * np.cumsum(f) / R
+    return norm(np.tanh(1.6 * (np.sin(w) + .55 * np.sin(2 * w + .4) + .3 * np.sin(3 * w) + .5 * np.sin(1.012 * w))))
+for i, (v, b) in enumerate(((92, 168), (84, 190), (100, 150))):
+    _n = int(.42 * R)
+    klang(f"saebel{i}", _weich(hall(zusammen((_summen(.42, v, b, .02) * huelle(_n, .05, .2), 0, .9), (norm(band(rauschen(.42), 300, 1500, flanke=2))[:_n] * np.interp(np.linspace(0, 1, _n), [0, .3, .5, 1], [0, .7, 1, 0]) ** 2, 0, .35)), .18, .6), 1900), .52)
+klang("plasma", _weich(hall(zusammen((norm(gleiten(.32, 620, 110, 6, "voll")), 0, .8), (bauch(.35, 170, 48, 11), 0, 1), (abkling(norm(band(rauschen(.25), 200, 1500, flanke=2)), 18), 0, .5)), .2, .7), 2100), .62)
+klang("plasmatreffer", _weich(zusammen((abkling(norm(band(rauschen(.3), 180, 1600, flanke=2)), 15), 0, .8), (bauch(.3, 210, 60, 14), 0, .9), (norm(gleiten(.18, 380, 140, 9, "voll")), .02, .4)), 2000), .5)
+_n = int(.95 * R)
+klang("schub", _weich(zusammen((norm(band(rauschen(.95), 70, 620, flanke=2))[:_n] * np.interp(np.linspace(0, 1, _n), [0, .06, .35, 1], [0, 1, .6, 0]), 0, .9), (_summen(.95, 70, 104, .03, 27) * np.interp(np.linspace(0, 1, _n), [0, .08, .4, 1], [0, 1, .5, 0]), 0, .6)), 1100), .5)
+_n = int(.86 * R)
+klang("sonneladen", _weich(hall(zusammen(*[(norm(gleiten(.86, f, f * 2.2, 2.4, "voll"))[:_n] * np.interp(np.linspace(0, 1, _n), [0, .8, 1], [.08, 1, .7]), 0, l) for f, l in ((55, 1), (82.5, .7), (138, .35))]), .25, .8), 1500), .6)
+klang("sonnenschuss", _weich(hall(saettige(zusammen((bauch(1.1, 150, 34, 4.2), 0, 1.2), (norm(gleiten(.6, 520, 70, 4, "voll")), 0, .8), (abkling(norm(band(rauschen(.9), 90, 1400, flanke=2)), 5), 0, .7)), 1.8), .3, 1.2), 1900), .85)
+_n = int(.6 * R)
+klang("strahl", _weich(zusammen((_summen(.6, 74, 78, .02, 23), 0, 1), (_summen(.6, 111, 117, .03, 31), 0, .5), (norm(band(rauschen(.6), 120, 700, flanke=2))[:_n], 0, .35)), 1100)[:_n] * np.sin(np.pi * np.linspace(0, 1, _n)) ** 2, .6)
+klang("triebstampfer", _weich(hall(saettige(zusammen((bauch(1.0, 140, 34, 4.5), 0, 1.2), (metall(1.0, 131, GLOCKE[:4], 4), 0, .5), (abkling(norm(band(rauschen(.8), 80, 1200, flanke=2)), 5), .02, .8)), 1.7), .2, .9), 1800), .85)
+klang("klingensturz", _weich(hall(zusammen((metall(.8, 196, GLOCKE[:4], 5), 0, .7), (bauch(.6, 160, 45, 7), 0, 1), (_summen(.5, 170, 96, .03) * huelle(int(.5 * R), .005, .35), .02, .5)), .2, .9), 2000), .7)
+
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):

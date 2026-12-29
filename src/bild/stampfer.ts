@@ -4,10 +4,12 @@ import { Schlag } from '../regeln/angriffe';
 import { Lage, stuerzt, type Ereignis, type Kaempfer, type Zustand } from '../regeln/spiel';
 import { TAUCHEN } from '../regeln/werte';
 import { Form, type Teilchensystem } from './effekte';
+import { TUERKIS } from './exo';
 import type { FigurBild } from './figur';
 import { EBENE_FIGUR } from './licht';
 import { gemaelde } from './material';
 
+const STAHLBRUCH = new Color(0.55, 0.62, 0.70);
 const TON = new Color(2.6, 0.75, 0.28), FUNKE = new Color(4.4, 2.6, 1.0), MEER = new Color(0.9, 2.6, 3.6), WEISS = new Color(4.6, 4.4, 4.8), MOND = new Color(3.6, 3.1, 1.7), ROSA = new Color(4.0, 1.5, 2.6), HEIL = new Color(1.0, 4.0, 1.7), STEIN = new Color(0.95, 0.74, 0.60);
 
 export interface Wucht { x: number; y: number; welle: number; ruck: number; licht?: Color; hell?: number; dauer?: number }
@@ -96,6 +98,16 @@ export class Stampferbild {
       if (!r) t.streifen(x, y + 0.2, 13, FUNKE, 0.5, 0.2);
       return { x, y: y + 0.4, welle: 0.05, ruck: 0.38, licht: FUNKE, hell: 1.1, dauer: 0.4 };
     }
+    if (name === 'kai') {
+      // Triebwerksstampfer: Plasma schlägt nach beiden Seiten weg. Klingensturz: Das Schwert steckt im Boden und sprüht
+      const c = TUERKIS;
+      this.brocken(x, y, STAHLBRUCH, spezial ? 22 : 14, spezial ? 9 : 7);
+      t.staub(x, y, spezial ? 26 : 14, spezial ? 2 : 1.3);
+      this.bodenwelle(x, y, spezial ? 2 : 1.3, c, 0.34);
+      if (spezial) { this.bodenwelle(x, y, 1.3, WEISS, 0.24, 0.6); t.feuer(x, y + 0.15, 0.34, c, 0.3, 4); }
+      for (let i = 0; i < 18; i++) { const w = Math.PI * (0.08 + 0.84 * Math.random()), v = 5 + Math.random() * 8; t.neu({ x, y: y + 0.1, z: 0.35, vx: Math.cos(w) * v, vy: Math.sin(w) * v, form: Form.Funke, streck: 8, zug: 3, schwer: 9, g0: 0.11, g1: 0.02, dauer: 0.35, glut: 1 }, i % 3 ? c : WEISS, 1); }
+      return { x, y: y + 0.3, welle: spezial ? 0.036 : 0.018, ruck: spezial ? 0.28 : 0.14, licht: c, hell: spezial ? 1.5 : 0.9, dauer: 0.35 };
+    }
     if (spezial) {
       this.feder.forEach((f) => { f.v = -9; });
       for (let i = 0; i < 16; i++) { const w = Math.PI * (i / 15); t.neu({ x: x + Math.cos(w) * 0.4, y: y + 0.2, z: 0.3, vx: Math.cos(w) * 4, vy: Math.sin(w) * 3 + 0.5, form: Form.Weich, zug: 3, g0: 0.22, g1: 0.05, dauer: 0.6, glut: 0.9 }, i % 3 ? MOND : ROSA, 0.9); }
@@ -154,7 +166,7 @@ export class Stampferbild {
 
   /** Streifen über der fallenden Figur, davor staut sich die Luft. */
   private schweif(x: number, y: number, f: FigurBild, spezial: boolean): void {
-    const t = this.teilchen, onno = f.name === 'onno', c = f.name === 'adnaya' ? (spezial ? MOND : ROSA) : onno && spezial ? WEISS : f.farbe, g = onno ? 1.35 : f.name === 'adnaya' ? 0.7 : 1;
+    const t = this.teilchen, onno = f.name === 'onno', c = f.name === 'kai' ? TUERKIS : f.name === 'adnaya' ? (spezial ? MOND : ROSA) : onno && spezial ? WEISS : f.farbe, g = onno ? 1.35 : f.name === 'adnaya' ? 0.7 : 1;
     for (let i = 0; i < (einstellungen.ruhig ? 2 : 4); i++) t.neu({ x: x + (Math.random() - 0.5) * 0.9 * g, y: y + (0.9 + Math.random() * 1.4) * g, z: -0.9 + Math.random() * 0.4, vx: 0.001, vy: 5, form: Form.Funke, streck: 20 * g, g0: 0.13 * g, g1: 0.02, dauer: 0.22, glut: 0.9 }, i % 4 ? c : WEISS, 0.7);
     t.neu({ x, y: y - 0.02, z: -0.4, form: Form.Ring, dreh: 0, streck: 3.4, g0: 0.24 * g, g1: 0.34 * g, dauer: 0.07, glut: 0.9 }, c, 0.45);
   }

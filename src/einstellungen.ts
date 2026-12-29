@@ -3,8 +3,8 @@ import { KLEIDER } from './farben';
 import { LERNEN, type Staerke } from './regeln/lernen';
 
 export const STAERKEN = Object.keys(LERNEN) as Staerke[];
-export type Wahl = 'tilda' | 'onno' | 'adnaya';
-export const WAHL: readonly Wahl[] = ['tilda', 'onno', 'adnaya'];
+export type Wahl = 'tilda' | 'onno' | 'adnaya' | 'kai';
+export const WAHL: readonly Wahl[] = ['tilda', 'onno', 'adnaya', 'kai'];
 export type Stufe = 'niedrig' | 'mittel' | 'hoch';
 
 export interface Einstellungen {
@@ -38,7 +38,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0 }, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0 }, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {

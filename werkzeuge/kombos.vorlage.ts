@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { spieleKombo, STARTER, FOLGEN } from './kombos';
-const FIGUR = ['tilda', 'onno', 'adnaya'] as const;
+const FIGUR = ['tilda', 'onno', 'adnaya', 'kai'] as const;
 it('kombos', () => {
   for (const figur of FIGUR) for (const gegen of FIGUR) {
   let aus = 'Je Zeile: Prozent des Gegners vor dem ersten Treffer, Zahl = Anteil der 9 Fälle (3 Lenkungen, 3 Reaktionszeiten)\n';

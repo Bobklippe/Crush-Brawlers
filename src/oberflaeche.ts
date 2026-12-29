@@ -1,7 +1,7 @@
 import { ARENA_WAHL } from './regeln/arena';
 import { ARENATEXT } from './lobby';
 import { aendere, einstellungen, STAERKEN, WAHL, type Wahl } from './einstellungen';
-import { SUPER } from './regeln/werte';
+import { FIGUREN, STRAHL, SUPER } from './regeln/werte';
 import { SERVER } from './netz/adresse';
 import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
 import { ClanFenster } from './clan';
@@ -31,9 +31,9 @@ function et<K extends keyof HTMLElementTagNameMap>(art: K, klasse: string, ...s:
 export type Modus = 'computer' | 'zwei' | 'ueben' | 'online';
 
 /** Werte für die Anzeige unten im Bild. */
-export interface Stand { prozent: number; leben: number; super: number }
+export interface Stand { prozent: number; leben: number; super: number; /** Verflogener Treibstoff, nur bei Figuren, die fliegen. */ flugWeg?: number; /** Dauerstrahl: Rest an Energie, solange er bereit ist. */ strahlEnergie?: number }
 
-interface Tafel { el: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: HTMLElement; marke: HTMLElement; balken: HTMLElement; kraft: HTMLElement; prozent: number; stand: number; super: number }
+interface Tafel { el: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: HTMLElement; marke: HTMLElement; balken: HTMLElement; kraft: HTMLElement; prozent: number; stand: number; super: number; flug: HTMLElement; flugWeg: number; strahl: number }
 
 const HERZ = '<svg viewBox="0 0 32 32"><path d="M4 18L16 6l12 12h-4v8H8v-8z"/></svg>';
 
@@ -143,9 +143,10 @@ export class Oberflaeche {
       t.style.setProperty('--f', farbe);
       const marke = el('div', `marke t${i + 1}`);
       marke.style.setProperty('--f', farbe);
-      const balken = el('div', 'schadensbalken');
+      const balken = el('div', 'schadensbalken'), flug = el('i', 'treibstoff');
+      balken.append(flug);
       this.kampf.append(balken, marke);
-      return { el: t, zahl, leben, name, marke, balken, kraft, prozent: -1, stand: -1, super: -1 };
+      return { el: t, zahl, leben, name, marke, balken, kraft, prozent: -1, stand: -1, super: -1, flug, flugWeg: 0, strahl: 0 };
     });
     this.ruf.setAttribute('aria-live', 'polite');
     const drehen = el('div', 'drehen');
@@ -446,6 +447,16 @@ export class Oberflaeche {
         [...t.leben.children].forEach((h, n) => h.classList.toggle('weg', n >= s.leben));
         t.el.classList.toggle('aus', s.leben <= 0);
         t.stand = s.leben;
+      }
+      if ((s.flugWeg ?? 0) !== t.flugWeg || (s.strahlEnergie ?? 0) !== t.strahl) {
+        t.flugWeg = s.flugWeg ?? 0;
+        t.strahl = s.strahlEnergie ?? 0;
+        // Solange der Dauerstrahl bereit ist, zeigt die Linie dessen Energie
+        const rest = t.strahl ? t.strahl / STRAHL.energie : 1 - t.flugWeg / FIGUREN.kai.flug!.voll;
+        t.flug.classList.toggle('strahl', t.strahl > 0);
+        t.flug.style.setProperty('--rest', rest.toFixed(3));
+        t.flug.classList.toggle('an', rest < 1 || t.strahl > 0);
+        t.flug.classList.toggle('knapp', rest < 0.25);
       }
       if (s.super !== t.super) {
         const voll = s.super >= SUPER.voll, teil = `${((s.super * 100) / SUPER.voll).toFixed(1)}%`;

@@ -112,6 +112,8 @@ export const WEICH = {
       { knochen: 'unterschenkelR', ort: [-0.104, 0.32, 0], r: 0.10 },
     ],
   },
+  /** Alles aus Metall, nichts hängt. Die Kugel gibt nur den Anker. */
+  kai: { teile: [], koerper: [{ knochen: 'huefte', ort: [0, 1.16, 0], r: 0.2 }] },
 } satisfies Record<string, WeicheFigur>;
 
 interface Glied { knochen: Bone; ruhe: Quaternion; laenge: number; p: Vector3; v: Vector3; q: Quaternion }
