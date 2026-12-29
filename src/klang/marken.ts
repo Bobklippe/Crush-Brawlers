@@ -122,6 +122,13 @@ export const MARKEN = {
   strahl: [211.7822, 0.6000],
   triebstampfer: [212.4422, 1.9000],
   klingensturz: [214.4022, 1.7000],
-  sieg: [216.1622, 4.6000],
+  stahl0: [216.1622, 0.9000],
+  stahl1: [217.1221, 0.9000],
+  stahl2: [218.0821, 0.9000],
+  konter: [219.0421, 1.8000],
+  kronenschlag: [220.9021, 1.5000],
+  geisterruf: [222.4621, 3.5000],
+  geisterritt: [226.0221, 4.1050],
+  sieg: [230.1870, 4.6000],
 } as const;
 export type Klang = keyof typeof MARKEN;

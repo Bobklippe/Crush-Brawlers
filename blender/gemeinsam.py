@@ -241,7 +241,7 @@ def verschattung(punkte, me, flaechen, weite, strahlen, boden=None, ruhig=0.0):
                     t = tb
             if t is not None:
                 summe += c * (1 - t / weite) ** 0.6
-        aus[i] = 1 - summe / ges
+        aus[i] = 1 - summe / ges if ges else 1
     return beruhigt([v.co for v in me.vertices], [v.normal.copy() for v in me.vertices], aus, ruhig) if ruhig else aus
 
 

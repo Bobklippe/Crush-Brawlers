@@ -9,7 +9,7 @@ export const SCHRITTE_PRO_SEKUNDE = 60;
  */
 export const SPIELTEMPO = 80;
 
-import { ADNAYA_ANGRIFFE, ADNAYA_SPEZIAL, ADNAYA_WUERFE, KAI_ANGRIFFE, KAI_SPEZIAL, KAI_WUERFE, ONNO_ANGRIFFE, ONNO_SPEZIAL, ONNO_WUERFE, TILDA_ANGRIFFE, TILDA_SPEZIAL, TILDA_WUERFE, type Angriff, type Spezial, type Wurf } from './angriffe';
+import { ADNAYA_ANGRIFFE, ADNAYA_SPEZIAL, ADNAYA_WUERFE, KAI_ANGRIFFE, KAI_SPEZIAL, KAI_WUERFE, ONNO_ANGRIFFE, ONNO_SPEZIAL, ONNO_WUERFE, SOJINA_ANGRIFFE, SOJINA_SPEZIAL, SOJINA_WUERFE, TILDA_ANGRIFFE, TILDA_SPEZIAL, TILDA_WUERFE, type Angriff, type Spezial, type Wurf } from './angriffe';
 
 export interface FigurWerte {
   angriffe: readonly Angriff[];
@@ -169,7 +169,39 @@ export const FIGUREN = {
     hoehe: 2000,
     kante: GROSS_AN_KANTE,
   },
+  sojina: {
+    angriffe: SOJINA_ANGRIFFE,
+    wuerfe: SOJINA_WUERFE,
+    spezial: SOJINA_SPEZIAL,
+    gewicht: 95,
+    eifer: 100,
+    eiferDach: [75, 58, 76],
+    eiferTurm: [62, 55, 64],
+    eiferMond: [78, 60, 69],
+    eiferSchiff: [65, 56, 66],
+    rauswurfAb: 120,
+    lauftempo: 100,
+    absprungDauer: 4,
+    sprungKraft: 350,
+    kleinerSprungKraft: 235,
+    doppelsprungKraft: 318,
+    luftspruenge: 1,
+    schwerkraft: 16,
+    fallTempo: 222,
+    schnellfallTempo: 350,
+    luftTempo: 140,
+    luftBeschleunigung: 12,
+    luftWende: 100,
+    luftBremse: 2,
+    halbeBreite: 330,
+    hoehe: 1880,
+    kante: { tiefe: 2130, abstand: 360, oben: 1000, unten: 2800 },
+  },
 } satisfies Record<string, FigurWerte>;
+
+/** Sojinas Geisterritter: Einzelbilder zwischen zwei Rittern, Höhen über ihr und Starre beim Kontern. */
+export const RITTER = { abstand: 9, hoehe: [0, 1500, 300, 2700] } as const;
+export const KONTER = { starre: 12, ladung: 4 } as const;
 
 export const BODEN = {
   /** Renntempo bei Lauftempo 100. */

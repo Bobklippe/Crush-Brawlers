@@ -8,6 +8,7 @@ import type { FigurBild } from './figur';
 import { EBENE_FIGUR, EBENE_WEICH } from './licht';
 import { gemaelde } from './material';
 import { Plasmabild } from './plasma';
+import { Ritterbild } from './ritter';
 import { Schallbild } from './schall';
 import { Stampferbild } from './stampfer';
 
@@ -27,6 +28,7 @@ export class Spezialbild {
   private readonly schall: Schallbild;
   private readonly stampfer: Stampferbild;
   private readonly plasma: Plasmabild;
+  private readonly ritter: Ritterbild;
   private readonly p = new Vector3();
   private readonly q = new Vector3();
   private readonly d = new Quaternion();
@@ -37,6 +39,8 @@ export class Spezialbild {
     this.plasma = new Plasmabild(teilchen);
     this.gruppe.add(this.schall.gruppe, this.stampfer.gruppe, this.plasma.gruppe);
     const stoff = gemaelde('figur', guete);
+    this.ritter = new Ritterbild(dinge, stoff, teilchen);
+    this.gruppe.add(this.ritter.gruppe);
     const netz = (n: string) => {
       const g = dinge.get(n);
       if (!g) throw new Error(`Gegenstand fehlt: ${n}`);
@@ -76,6 +80,7 @@ export class Spezialbild {
     if (e.art === 'heilung') return this.stampfer.heile(k.x / 1000, k.y / 1000);
     if (e.art === 'aufprall' || e.art === 'auftauchen') return this.stampfer.ereignis(e, this.wer.get(k)?.name ?? '', farbe);
     if (e.art === 'mond' || e.art === 'mondritt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was === Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe);
+    if (e.art === 'konter' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Ritter) || (e.art === 'hub' && this.wer.get(k)?.name === 'sojina')) return this.ritter.ereignis(e, k);
     if (e.art === 'strahl' || e.art === 'flug' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Plasma) || (e.art === 'hub' && this.wer.get(k)?.name === 'kai')) return this.plasma.ereignis(e, k, this.wer.get(k));
     const t = this.teilchen, r = einstellungen.ruhig, x = k.x / 1000, y = k.y / 1000;
     const ring = (rx: number, ry: number, g: number, dauer: number, f: Color, a = 0.85, streck = 1) =>
@@ -192,6 +197,7 @@ export class Spezialbild {
     this.schall.schritt(dt, z, a, figuren);
     this.stampfer.schritt(dt, zeit, z, a, figuren);
     this.plasma.schritt(dt, zeit, z, a, figuren, arena);
+    this.ritter.schritt(dt, zeit, z, a, figuren);
     for (const g of z.geschosse) {
       const art = GESCHOSSE[g.art], reihe = this.vorrat[g.art];
       if (!art || !reihe) continue;

@@ -122,6 +122,10 @@ export interface Spezial extends Angriff {
   panzer?: readonly [number, number, number];
   /** Macht sich so flach, dass hohe Schläge und Geschosse darüber hinweggehen. */
   flach?: readonly [number, number];
+  /** Konterhaltung: Ein Schlag in dieser Zeit prallt ab, und die Zeit springt auf das dritte Bild, wo der Gegenschlag beginnt. Ohne Treffer endet sie am vierten. */
+  kontert?: readonly [number, number, number, number];
+  /** Ruft nach dem Anlauf so viele Geisterritter. */
+  ritter?: number;
   /** Wirft Geschosse zurück. */
   spiegelt?: readonly [number, number];
   /** Bewegt sich in dieser Zeit mit festem Tempo nach vorn. */
@@ -162,10 +166,12 @@ export interface GeschossArt extends Pick<Angriff, 'schaden' | 'stoss' | 'basis'
   scharfAb?: number;
   /** Wächst je Schritt um so viel Prozent. */
   waechst?: number;
+  /** Fliegt durch alle hindurch und trifft jeden einmal. */
+  durch?: boolean;
   /** Läuft am Boden entlang und vergeht am Rand. */
   amBoden?: boolean;
 }
-export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2, Hagel: 3, Schornstein: 4, Schall: 5, Plasma: 6, Welle: 7 } as const;
+export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2, Hagel: 3, Schornstein: 4, Schall: 5, Plasma: 6, Welle: 7, Ritter: 8, Koenig: 9, Splitter: 10 } as const;
 export const GESCHOSSE: readonly GeschossArt[] = [
   { schlag: Schlag.SpezialStand, schaden: 5, stoss: [84, 54], basis: 90, wachs: 55, vx: 215, vy: 75, schwerkraft: 7, dauer: 90, halb: 200, start: [700, 1150], hoechstens: 2 },
   { schlag: Schlag.SpezialStand, schaden: 7, stoss: [88, 47], basis: 120, wachs: 80, vx: 185, vy: 0, schwerkraft: 0, dauer: 32, halb: 330, start: [900, 1150], hoechstens: 1 },
@@ -175,6 +181,9 @@ export const GESCHOSSE: readonly GeschossArt[] = [
   { schlag: Schlag.SpezialStand, schaden: 5, stoss: [86, 51], basis: 95, wachs: 60, vx: 175, vy: 0, schwerkraft: 0, dauer: 32, halb: 270, start: [450, 640], hoechstens: 2, waechst: 2 },
   { schlag: Schlag.SpezialStand, schaden: 5, stoss: [90, 43], basis: 85, wachs: 58, vx: 215, vy: -14, schwerkraft: 0, dauer: 38, halb: 230, start: [1200, 1400], hoechstens: 2 },
   { schlag: Schlag.SpezialSturz, schaden: 5, stoss: [45, 89], basis: 150, wachs: 75, vx: 170, vy: 0, schwerkraft: 0, dauer: 20, halb: 330, start: [500, 330], hoechstens: 2, amBoden: true },
+  { schlag: Schlag.Super, schaden: 4, stoss: [88, 47], basis: 95, wachs: 20, vx: 235, vy: 0, schwerkraft: 0, dauer: 110, halb: 640, start: [-4200, 900], hoechstens: 99, fest: true, durch: true },
+  { schlag: Schlag.Super, schaden: 13, stoss: [78, 63], basis: 230, wachs: 215, vx: 235, vy: 0, schwerkraft: 0, dauer: 110, halb: 950, start: [-4200, 1000], hoechstens: 99, fest: true, durch: true },
+  { schlag: Schlag.SpezialSturz, schaden: 5, stoss: [50, 87], basis: 150, wachs: 75, vx: 135, vy: 125, schwerkraft: 9, dauer: 40, halb: 300, start: [450, 350], hoechstens: 2 },
 ];
 
 /** Im Stand, zur Seite, nach oben, nach unten, Super: in der Reihenfolge der Nummern ab SpezialStand. */
@@ -264,4 +273,40 @@ export const KAI_SPEZIAL: readonly Spezial[] = [
   { anlauf: 26, aktiv: 1, ende: 1, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 4, panzer: [0, 25, 99], strahl: true },
   { anlauf: 13, aktiv: 6, ende: 28, schaden: 4, kasten: [-500, 550, -450, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, wellen: Wurfding.Welle,
     sturz: { tempo: 440, aufprall: { schaden: 7, kasten: [-900, 900, -100, 1300], stoss: [25, 97], basis: 180, wachs: 135 } } },
+];
+
+/** Sojina: langes Schwert, klare Hiebe. Reicht weit, muss dafür Abstand halten. */
+export const SOJINA_ANGRIFFE: readonly Angriff[] = [
+  { anlauf: 6, aktiv: 3, ende: 10, schaden: 4, kasten: [0, 1250, 700, 1750], stoss: [90, 40], basis: 72, wachs: 55, schub: 28, kombo: 28 },
+  { anlauf: 5, aktiv: 3, ende: 14, schaden: 5, kasten: [0, 1600, 600, 1700], stoss: [80, 60], basis: 132, wachs: 110, schub: 40 },
+  { anlauf: 8, aktiv: 4, ende: 18, schaden: 7, kasten: [0, 1800, 450, 1600], stoss: [84, 54], basis: 135, wachs: 150, schub: 35 },
+  { anlauf: 6, aktiv: 5, ende: 15, schaden: 6, kasten: [-600, 1100, 1100, 2800], stoss: [14, 99], basis: 192, wachs: 130, kombo: 100 },
+  { anlauf: 6, aktiv: 4, ende: 14, schaden: 6, kasten: [0, 1700, 0, 500], stoss: [44, 90], basis: 168, wachs: 90, kombo: 140 },
+  { anlauf: 8, aktiv: 7, ende: 18, schaden: 7, kasten: [0, 1700, 500, 1500], stoss: [66, 75], basis: 172, wachs: 130 },
+  { anlauf: 6, aktiv: 10, ende: 10, schaden: 6, kasten: [-1200, 1200, 300, 1700], stoss: [80, 60], basis: 132, wachs: 135, beidseitig: true, landung: 7 },
+  { anlauf: 8, aktiv: 5, ende: 16, schaden: 8, kasten: [0, 1600, 200, 1800], stoss: [82, 57], basis: 142, wachs: 170, landung: 10 },
+  { anlauf: 8, aktiv: 4, ende: 15, schaden: 9, kasten: [-1700, 0, 500, 1500], stoss: [-85, 53], basis: 150, wachs: 190, landung: 11 },
+  { anlauf: 6, aktiv: 6, ende: 14, schaden: 7, kasten: [-800, 950, 1300, 2900], stoss: [12, 99], basis: 160, wachs: 155, landung: 9 },
+  { anlauf: 10, aktiv: 6, ende: 22, schaden: 5, kasten: [-350, 400, -750, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 460, aufprall: { schaden: 8, kasten: [-1000, 1000, -100, 900], stoss: [32, 95], basis: 180, wachs: 135 } } },
+  { anlauf: 16, aktiv: 4, ende: 27, schaden: 14, kasten: [-100, 2200, 200, 2200], stoss: [77, 64], basis: 191, wachs: 340, wucht: true, schub: 60 },
+  { anlauf: 14, aktiv: 6, ende: 26, schaden: 13, kasten: [-900, 1100, 1000, 3300], stoss: [8, 100], basis: 200, wachs: 375, wucht: true },
+  { anlauf: 13, aktiv: 5, ende: 26, schaden: 12, kasten: [-1900, 1900, 0, 700], stoss: [80, 60], basis: 191, wachs: 305, wucht: true, beidseitig: true },
+];
+export const SOJINA_WUERFE: readonly Wurf[] = [
+  { anlauf: 14, ende: 16, schaden: 8, stoss: [86, 50], basis: 250, wachs: 105, bahn: [250, 350, 950, 450] },
+  { anlauf: 17, ende: 17, schaden: 9, stoss: [-84, 54], basis: 250, wachs: 125, bahn: [100, 1500, -950, 500] },
+  { anlauf: 15, ende: 17, schaden: 6, stoss: [6, 100], basis: 262, wachs: 100, bahn: [500, 0, 250, 1300], kombo: 50 },
+  { anlauf: 18, ende: 14, schaden: 6, stoss: [38, 92], basis: 218, wachs: 55, bahn: [500, 1600, 800, 0], kombo: 65 },
+];
+/** Konterhaltung, Sturmstich, Aufwärtshieb, Schwertwirbel, Geisterritter, Kronenschlag. */
+export const SOJINA_SPEZIAL: readonly Spezial[] = [
+  { anlauf: 50, aktiv: 5, ende: 20, schaden: 10, kasten: [-500, 2000, 200, 1900], stoss: [80, 60], basis: 190, wachs: 150, landung: 8, kontert: [4, 25, 44, 43] },
+  { anlauf: 12, aktiv: 9, ende: 27, schaden: 9, kasten: [0, 1850, 750, 1450], stoss: [82, 57], basis: 175, wachs: 135, landung: 16, sturm: [11, 20, 260] },
+  { anlauf: 8, aktiv: 15, ende: 14, schaden: 5, kasten: [-1000, 1000, 300, 2500], stoss: [25, 97], basis: 178, wachs: 100, beidseitig: true, landung: 17, hub: [9, 388, 120],
+    folge: { alle: 5, schaden: 2, stoss: [12, 99], basis: 150, wachs: 0 } },
+  { anlauf: 9, aktiv: 20, ende: 21, schaden: 5, kasten: [-1550, 1550, 400, 1700], stoss: [74, 67], basis: 180, wachs: 118, beidseitig: true, landung: 12,
+    folge: { alle: 7, schaden: 2, stoss: [12, 60], basis: 60, wachs: 0 } },
+  { anlauf: 28, aktiv: 1, ende: 24, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, panzer: [0, 30, 99], steht: 30, ritter: 9 },
+  { anlauf: 12, aktiv: 6, ende: 26, schaden: 4, kasten: [-450, 450, -350, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, wellen: Wurfding.Splitter,
+    sturz: { tempo: 430, aufprall: { schaden: 7, kasten: [-850, 850, -100, 1200], stoss: [25, 97], basis: 180, wachs: 135 } } },
 ];

@@ -56,6 +56,12 @@ const BEEPBOBS_SCHLAEGE: readonly Schlagbild[] = [
   ['lhinten', 'fuss'], ['lhoch', null], ['ltief', 'hammer'], ['wseite', 'hammer'], ['whoch', null], ['wtief', 'hammer'],
 ];
 
+/** Alles mit dem Schwert, auch der schnelle Schnitt. */
+const SOJINAS_SCHLAEGE: readonly Schlagbild[] = [
+  ['leicht', 'hammer'], ['nach', 'hammer'], ['seite', 'hammer'], ['hoch', 'hammer'], ['tief', 'hammer'], ['lauf', null], ['lneutral', 'hammer'], ['lvorn', 'hammer'],
+  ['lhinten', 'hammer'], ['lhoch', 'hammer'], ['ltief', 'hammer'], ['wseite', 'hammer'], ['whoch', 'hammer'], ['wtief', 'hammer'],
+];
+
 /** Was eine Figur im Bild ausmacht. Jede neue Figur bekommt hier einen Eintrag und einen in `WEICH`. */
 interface Aussehen {
   schlaege: readonly Schlagbild[];
@@ -105,6 +111,11 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
     waffe: { hammer: ['klinge', 1.28, 'klinge', 0.30], faust: ['muendung', 0.05, 'unterarmR', 0.10], fuss: ['fussR', 0.24, 'unterschenkelR', 0.06] },
     // Der Helm hat keinen Mund, die Augen zeigen die Stimmung
     rennt: 4.4, geht: 2.1, breite: 1.12, kopf: 1.46, mitte: 1.12, gross: 1.22, mund: { y: 1.98, z: 0.12, neigt: 0, breit: 0, hoch: 0 }, exo: true,
+  },
+  sojina: {
+    schlaege: SOJINAS_SCHLAEGE, spezial: [['sstand', 'hammer'], ['sseite', null], ['shoch', 'hammer'], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 7,
+    waffe: { hammer: ['griff', 1.0, 'griff', 0.30], faust: ['handL', 0.16, 'unterarmL', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
+    rennt: 3.9, geht: 1.85, breite: 0.92, kopf: 1.22, mitte: 1.02, gross: 1.08, mund: { y: 1.503, z: 0.155, neigt: 0.4, breit: 0.030, hoch: 0.034 }, weg: 0.76,
   },
 };
 const LAMPE = new Color(3.4, 1.9, 0.7);

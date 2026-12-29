@@ -5,7 +5,7 @@ const adresse = process.argv[2] ?? 'http://localhost:5173/';
 // Erst am Ende schreiben: Neue Dateien laden die Seite im Entwicklungsserver neu
 const fertig = [];
 const br = await starteBrowser(true);
-await Promise.all((process.argv[3]?.split(',') ?? ['tilda', 'onno', 'adnaya', 'kai']).map(async (figur) => {
+await Promise.all((process.argv[3]?.split(',') ?? ['tilda', 'onno', 'adnaya', 'kai', 'sojina']).map(async (figur) => {
   const s = await (await br.newContext({ viewport: { width: 512, height: 512 } })).newPage();
   await s.addInitScript((f) => localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ figuren: [f, f], fassung: 2 })), figur);
   await s.goto(`${adresse}?pruefen`); await s.waitForFunction('window.pruefung', null, { timeout: 40000 }); await s.evaluate(() => window.pruefung.welt.nachgeladen);
@@ -18,7 +18,7 @@ await Promise.all((process.argv[3]?.split(',') ?? ['tilda', 'onno', 'adnaya', 'k
       w.szene.children.forEach((c) => { if (!w.figuren.some((q) => q.gruppe === c) && !c.isLight) c.visible = false; });
       w.zeichner.setClearColor(0x4a3478, 1);
       p.lauf(40);
-      const m = f.mitte, r = n ? -1 : 1, exo = f.name === 'kai', h = klein ? .27 : exo ? .80 : gross ? .62 : .52, d = klein ? .66 : exo ? .84 : gross ? 1.22 : .95;
+      const m = f.mitte, r = n ? -1 : 1, exo = f.name === 'kai' || f.name === 'sojina', h = klein ? .27 : f.name === 'sojina' ? .58 : exo ? .80 : gross ? .62 : .52, d = klein ? .66 : f.name === 'sojina' ? .64 : exo ? .84 : gross ? 1.22 : .95;
       w.fest = { auge: m.clone().add({ x: (exo ? 1.7 : 1.0) * r * d, y: h + .12, z: 1.75 * d }), ziel: m.clone().add({ x: klein ? .06 * r : 0, y: h, z: 0 }) };
       w.figuren[1 - n].gruppe.visible = false; w.zeichne(0, p.zustand(), p.zustand(), 1, false, 0);
     }, [i, figur === 'onno']);

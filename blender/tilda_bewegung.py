@@ -44,6 +44,7 @@ def weich(a, b, t):
     return a + (b - a) * t
 
 
+BEIDE = .15      # so weit hinter der rechten greift die linke Hand an den Stiel
 RUHE = {
     "lage": (0, 0, 0), "dreh": (0, 0, 0),           # Hüfte: Versatz, (beugen, neigen, drehen)
     "bauch": (0, 0, 0), "brust": (0, 0, 0), "hals": (0, 0, 0), "kopf": (0, 0, 0),
@@ -114,7 +115,7 @@ def setze(ar, p):
             hr = "hand.R"
             stiel = (welt[hr] @ Vector((0, -1, 0))).normalized()
             o, u, k = "oberarm.L", "unterarm.L", "hand.L"
-            griff = ort[hr] + welt[hr] @ Vector((-.02, 0, -.075)) - stiel * .15
+            griff = ort[hr] + welt[hr] @ Vector((-.02, 0, -.075)) - stiel * BEIDE
             S = ort[o]; l1, l2 = (kopf[u] - kopf[o]).length, (kopf[k] - kopf[u]).length
             frei = {n: welt[n].copy() for n in (o, u, k)}
             ziel = griff - (griff - S).normalized() * .07

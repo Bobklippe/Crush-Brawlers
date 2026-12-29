@@ -184,10 +184,15 @@ def anhaengen(F, G):
 def haarfarbe(t, streu): return KO.haarton(min(max(.16 + .70 * t, 0), 1), streu)
 
 
+# Im Spiel sieht man sie von der Seite: Dort beginnt das vordere Haar weiter hinten, damit das Gesicht frei bleibt
+VORN = [48]
+# Fürs Spiel: weniger, dafür breitere Strähnen mit weniger Ecken. Das bleibt glatter als nachträgliches Ausdünnen
+SPAR = [False]
 def haare(F, b):
     """Langes glattes Haar. Von einem Scheitel laufen flache Bänder über den Kopf, hinter dem Ohr oder davor herab und enden ausgefranst."""
     v = {"A": {}, "B": dict(vorn=0, zurueck=True), "C": dict(schlaefe=True), "D": dict(scheitel=-.045, einseitig=True), "E": dict(kranz=True, vorn=5), "F": dict(lang=.14, vorn=9, welle=.012), "G": dict(vorn=0, zurueck=True, schlaefe=True)}[b]
     r = random.Random(ord(b)); G = Kleidform(); H = KO.Frisur(G, ord(b)); H.haube((0, .25, 1.0), KO.rand_glatt(1.724), 80, 8, .016, .0026)
+    if SPAR[0]: G.c = [haarfarbe(.34, 0)] * len(G.p)
     G.p = [KT(p) for p in G.p]; anhaengen(F, G)
     sx, lang = v.get("scheitel", 0), v.get("lang", 0)
     def straehne(q, w, aussen, ende, breit, lage, frans=True):
@@ -203,19 +208,19 @@ def haare(F, b):
             f = (w - 95) / 85; k = "haar_m" if f > .72 else "haar_h" + ("l" if q > 0 else "r"); x = q * .189 * math.cos(math.radians(90 * max(f, 0))) ** .8 if f < 1 else 0
             y = .106 + .096 * glatt(0, .8, f)
             p += [Vector((x * 1.02, y - .004 + lage, 1.60)), Vector((x * .98, y + .006 + lage, 1.48)), Vector((x * .95, y + .012 + lage, 1.36)), Vector((x * .94, y + .010 + lage, 1.25)), Vector((x * .92, y + .006 + lage, ende + .07)), Vector((x * .92 + r.uniform(-.014, .014), y + r.uniform(-.004, .014), ende))]
-        n = 18; bahn = glaetten(p, n); streu = r.uniform(-.13, .15)
-        if v.get("welle"): bahn = [c + X * v["welle"] * math.sin(i * .95 + w * .11) * glatt(5, 11, i) for i, c in enumerate(bahn)]
+        n = 11 if SPAR[0] else 18; bahn = glaetten(p, n); streu = r.uniform(-.13, .15)
+        if v.get("welle"): bahn = [c + X * v["welle"] * math.sin(i * 17 / (n - 1) * .95 + w * .11) * glatt(5, 11, i * 17 / (n - 1)) for i, c in enumerate(bahn)]
         tief = lambda c: glatt(1.66, 1.54, c.z)
-        prof = [min(1, .55 + i * .15) * (1 if i < n - 3 else (.86, .56, .06)[i - n + 3]) for i in range(n)]
-        F.schlauch(bahn, [(breit * k2, .0071 * k2 ** .5) for k2 in prof], [haarfarbe(i / (n - 1), streu) for i in range(n)], 6, MATT, [an_kette(c, k, tief(c)) for c in bahn], quer=tuple(querrichtung(q, w)), eck=1.5)
+        prof = [min(1, .55 + i * (.28 if SPAR[0] else .15)) * (1 if i < n - 3 else (.86, .56, .06)[i - n + 3]) for i in range(n)]
+        F.schlauch(bahn, [(breit * k2, .0071 * k2 ** .5) for k2 in prof], [haarfarbe(i / (n - 1), streu) for i in range(n)], 4 if SPAR[0] else 6, MATT, [an_kette(c, k, tief(c)) for c in bahn], quer=tuple(querrichtung(q, w)), eck=1.5)
     def querrichtung(q, w): a = math.radians(w); return Vector((math.cos(a) * q, math.sin(a), .02))
     for q in (1, -1):
-        for lage, n in ((0, 19), (.008, 16), (.014, 9)):
+        for lage, n in (((0, 14), (.009, 12), (.015, 7)) if SPAR[0] else ((0, 19), (.008, 16), (.014, 9))):
             for i in range(n):
-                w = 96 + 84 * (i + (.5 if lage else 0)) / (n - 1); straehne(q, min(w, 180), 0, 1.065 - lang + r.uniform(-.045, .045), .0170 * r.uniform(.80, 1.20), lage)
-        m = v.get("vorn", 8) * 2
+                w = 96 + 84 * (i + (.5 if lage else 0)) / (n - 1); straehne(q, min(w, 180), 0, 1.065 - lang + r.uniform(-.045, .045), .0170 * (1.35 if SPAR[0] else 1) * r.uniform(.80, 1.20), lage)
+        m = v.get("vorn", 8) * 2 * 28 // (28 + (VORN[0] - 48))
         if v.get("einseitig"): m = 20 if q > 0 else 9
-        for i in range(m): straehne(q, 48 + 28 * i / max(m - 1, 1), 0, (1.20 - lang * .5 if i % 4 else 1.33) + r.uniform(-.05, .05), .0135 * r.uniform(.85, 1.15), .008 * (i % 3))
+        for i in range(m): straehne(q, VORN[0] + (76 - VORN[0]) * i / max(m - 1, 1), 0, (1.20 - lang * .5 if i % 4 else 1.33) + r.uniform(-.05, .05), .0135 * r.uniform(.85, 1.15), .008 * (i % 3))
         if v.get("zurueck"):       # vorderes Haar straff nach hinten gedreht
             for i in range(12):
                 w = math.radians(3 + 6.4 * i); a = Vector((q * math.sin(w) * .72, -math.cos(w) * .70 - .06, .72 - .30 * i / 11)).normalized(); e = Vector((q * (.10 + .05 * i), .80, .62 - .07 * i)).normalized(); streu = r.uniform(-.10, .12); bahn = []

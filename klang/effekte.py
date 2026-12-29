@@ -301,6 +301,16 @@ klang("strahl", _weich(zusammen((_summen(.6, 74, 78, .02, 23), 0, 1), (_summen(.
 klang("triebstampfer", _weich(hall(saettige(zusammen((bauch(1.0, 140, 34, 4.5), 0, 1.2), (metall(1.0, 131, GLOCKE[:4], 4), 0, .5), (abkling(norm(band(rauschen(.8), 80, 1200, flanke=2)), 5), .02, .8)), 1.7), .2, .9), 1800), .85)
 klang("klingensturz", _weich(hall(zusammen((metall(.8, 196, GLOCKE[:4], 5), 0, .7), (bauch(.6, 160, 45, 7), 0, 1), (_summen(.5, 170, 96, .03) * huelle(int(.5 * R), .005, .35), .02, .5)), .2, .9), 2000), .7)
 
+# Sojina: Stahl, der durch die Luft singt, Hufe und ein fernes Horn. Oben gedämpft, damit nichts sticht
+for i in range(3):
+    klang(f"stahl{i}", _weich(hall(zusammen((a("wisch", "whoosh-fast", i + 1, zack=False, hoehe=.88 + .06 * i), 0, 1), (metall(.35, 520 + 60 * i, GLOCKE[:3], 12), .05, .16)), .15, .5), 3800), .5)
+klang("konter", _weich(hall(zusammen((a("sammlung", "^Metal-hit", 0, .5, .8), 0, .9), (metall(.9, 392, GLOCKE[:5], 5), 0, .5), (bauch(.3, 200, 70, 13), 0, .7), (a("wisch", "whoosh-fast-hard", 0, zack=False, hoehe=.8), .10, .7)), .25, .9), 3600), .78)
+klang("kronenschlag", _weich(hall(saettige(zusammen((bauch(.7, 150, 42, 6), 0, 1.1), (metall(.7, 330, GLOCKE[:4], 7), 0, .45), (a("sammlung", "^Metal-falling", 2, .5, 1.2), .05, .25)), 1.4), .2, .8), 3000), .78)
+_ruf = [(lang(musik.HORN, n, d_, .04, .3), b, l) for n, b, d_, l in ((50, 0, .42, .8), (57, .30, 1.1, 1), (62, .30, 1.1, .6), (45, .30, 1.1, .6))]
+klang("geisterruf", _weich(hall(zusammen(*_ruf), .45, 1.8), 2200), .72)
+_huf = [(zusammen((bauch(.16, 190, 62, 24), 0, 1), (abkling(norm(band(rauschen(.10), 250, 1500, flanke=2)), 45), 0, .5)), s * .30 + v, l * (.55 + .45 * np.sin(np.pi * (s + .5) / 9))) for s in range(9) for v, l in ((0, .8), (.075, .6), (.145, 1))]
+klang("geisterritt", _weich(hall(zusammen(*_huf, *[(lang(musik.HORN, n, 1.6, .05, .5), .15, .30) for n in (50, 57, 62)]), .35, 1.4), 2200), .8)
+
 # Siegerruf in E-Dur, mit der ganzen Band
 s, teile = 0.4, []
 for n, b, d in ((71, 0, 0.5), (76, 0.5, 0.25), (76, 0.75, 0.25), (80, 1, 1), (78, 2, 0.5), (80, 2.5, 0.5), (83, 3, 3.6)):

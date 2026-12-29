@@ -3,7 +3,7 @@ import { schwerelos } from './traummond';
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import { hoeheBei, type Arena } from './arena';
 import { blocke, fussVon, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Kaempfer, type Zustand, verbuendet } from './spiel';
-import { STRAHL, type FigurWerte } from './werte';
+import { RITTER, STRAHL, type FigurWerte } from './werte';
 
 const begrenze = (n: number, a: number, b: number): number => Math.max(a, Math.min(b, n));
 
@@ -32,6 +32,17 @@ export function lawine(z: Zustand, wer: number, anzahl: number, ereignisse: Erei
   ereignisse.push({ art: 'geworfen', wer, was: Wurfding.Hagel });
 }
 
+/** Sojinas Geisterritter: Sie reiten von hinten an ihr vorbei durchs ganze Bild, abwechselnd am Boden und durch die Luft. Der letzte ist der König. */
+export function ritte(z: Zustand, wer: number, anzahl: number, ereignisse: Ereignis[]): void {
+  const k = z.kaempfer[wer];
+  if (!k) return;
+  for (let i = 0; i < anzahl; i++) {
+    const art = i === anzahl - 1 ? Wurfding.Koenig : Wurfding.Ritter, a = GESCHOSSE[art]!;
+    z.geschosse.push({ art, wer, x: k.x + k.blick * a.start[0], y: k.y + a.start[1] + (i === anzahl - 1 ? 0 : RITTER.hoehe[i % RITTER.hoehe.length]!), vx: k.blick * a.vx, vy: 0, zeit: -i * RITTER.abstand, staerke: 100, liegt: -1, gross: 100, getroffen: 0 });
+  }
+  ereignisse.push({ art: 'geworfen', wer, was: Wurfding.Ritter });
+}
+
 const beruehrt = (g: Geschoss, halb: number, x0: number, x1: number, y0: number, y1: number) =>
   g.x + halb >= x0 && g.x - halb <= x1 && g.y + halb >= y0 && g.y - halb <= y1;
 
@@ -41,6 +52,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
     const a = GESCHOSSE[g.art];
     if (!a) continue;
     g.zeit++;
+    if (g.zeit <= 0) { bleiben.push(g); continue; }      // kommt erst noch
     if (a.waechst) g.gross += a.waechst;
     const halb = (a.halb * g.gross / 100) | 0;
     const altY = g.y;
@@ -77,7 +89,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
 
     if (!weg && kampf && g.zeit > (a.scharfAb ?? 0)) z.kaempfer.forEach((o, auf) => {
       const w = werte[auf] ?? werte[0];
-      if (weg || verbuendet(z, auf, g.wer) || !w || unverwundbar(o)) return;
+      if (weg || (a.durch && g.getroffen & (1 << auf)) || verbuendet(z, auf, g.wer) || !w || unverwundbar(o)) return;
       if (!beruehrt(g, halb, o.x - w.halbeBreite, o.x + w.halbeBreite, fussVon(o), fussVon(o) + hoeheVon(o, w))) return;
       const schaden = (a.schaden * g.staerke / 100) | 0;
       const s = o.lage === Lage.Angriff ? spezialVon(o, w) : undefined;
@@ -91,13 +103,13 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
         ereignisse.push({ art: 'gespiegelt', wer: auf, x: g.x, y: g.y });
         return;
       }
-      weg = 3;
+      if (a.durch) g.getroffen |= 1 << auf; else weg = 3;
       const hieb: Hieb = { von: g.wer, auf, a: g.staerke < 100 ? { ...a, wachs: (a.wachs * g.staerke / 100) | 0 } : a, schaden, richtung: a.liegt ? (o.x >= g.x ? 1 : -1) : g.vx < 0 ? -1 : 1, angriff: a.schlag, x: a.liegt ? (g.x + o.x) >> 1 : g.x, y: a.liegt ? g.y + 500 : g.y, fern: true };
       const k = z.kaempfer[g.wer];
       if (k && !blocke(o, k, hieb, ereignisse)) schleudere(z, hieb, w, arena, ereignisse);
     });
     const e = arena.grenze;
-    if (g.x < e.links || g.x > e.rechts || g.y < e.unten) weg = 1;
+    if (((g.x < e.links || g.x > e.rechts) && (!a.durch || g.x * g.vx > 0)) || g.y < e.unten) weg = 1;
     if (weg) ereignisse.push({ art: 'geschossEnde', wer: g.wer, was: g.art, x: g.x, y: g.y, wie: weg });
     else bleiben.push(g);
   }

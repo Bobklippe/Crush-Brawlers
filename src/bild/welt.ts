@@ -164,7 +164,7 @@ export class Welt {
     this.vorlagen = { tilda, onno };
     void this.ladeEtagen(lader, g.dreiecke);
     // Die Lieblingsfigur zuerst, die anderen danach
-    this.nachgeladen = (einstellungen.figuren[0] === 'kai' ? ['kai', 'adnaya'] as const : ['adnaya', 'kai'] as const).reduce((p, n) => p.then(() => this.ladeNach(lader, n, g.dreiecke)), Promise.resolve());
+    this.nachgeladen = [...(['adnaya', 'kai', 'sojina'] as const)].sort((a, b) => Number(b === einstellungen.figuren[0]) - Number(a === einstellungen.figuren[0])).reduce((p, n) => p.then(() => this.ladeNach(lader, n, g.dreiecke)), Promise.resolve());
     this.turmLader = () => this.ladeArena(lader, 'leuchtturm', g.dreiecke);
     this.mondLader = () => this.ladeArena(lader, 'traummond', g.dreiecke);
     this.schiffLader = () => this.ladeArena(lader, 'traeger', g.dreiecke);

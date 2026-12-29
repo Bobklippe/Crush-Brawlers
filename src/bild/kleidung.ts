@@ -38,6 +38,15 @@ export function faerbeUm(figur: Object3D, name: FigurName, art = 1, ton = 0): vo
         if (n > 3) neu[i * n + 3] = 1;
         continue;
       }
+      if (name === 'sojina') {
+        // Nur das Kleid wechselt die Farbe, Krone, Haar und Augen bleiben. Zweites Design: weinrot
+        if (!/^(kopf|lid|braue|mund|haar|flecht|ohr)/.test(knochen) && h.h > 0.42 && h.h < 0.54 && h.s > 0.35) c.setHSL(art > 1 ? ton : 0.965, art > 1 ? 0.58 : 0.66, h.l * (art > 1 ? 1.02 : 1.0), SRGBColorSpace);
+        // Blaugrün hat sie schon, dafür gibt es ein festliches Weiß
+        if (art > 1 && ton > 0.42 && ton < 0.52 && !/^(kopf|lid|braue|mund|haar|flecht|ohr)/.test(knochen) && h.h > 0.42 && h.h < 0.54 && h.s > 0.35) c.setHSL(0.12, 0.22, Math.min(0.9, 0.42 + h.l * 1.1), SRGBColorSpace);
+        neu[i * n] = c.r; neu[i * n + 1] = c.g; neu[i * n + 2] = c.b;
+        if (n > 3) neu[i * n + 3] = 1;
+        continue;
+      }
       if (name === 'onno') {
         // Drittes Design: Gelb trägt er schon von Haus aus, deshalb hier anthrazit mit sonnengelbem Pullover
         const dunkel = art === 2;

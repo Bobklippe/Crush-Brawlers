@@ -122,7 +122,7 @@ export class Plasmabild {
     let nb = 0;
     for (const g of z.geschosse) {
       const art = GESCHOSSE[g.art];
-      if (!art || g.art < Wurfding.Plasma) continue;
+      if (!art || (g.art !== Wurfding.Plasma && g.art !== Wurfding.Welle)) continue;
       const zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1, v = this.versatz[g.wer], nah = v ? Math.max(0, 1 - zz / 9) : 0;
       const x = (g.x - g.vx * (1 - a)) / 1000 + (v ? v.x * nah : 0), y = g.y / 1000 + (v ? v.y * nah : 0);
       if (g.art === Wurfding.Plasma) {

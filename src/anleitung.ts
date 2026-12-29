@@ -70,13 +70,13 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugLawine', druck: [['schild', 'spezial']], schlag: Schlag.Super, hilfe: 'hilfeLawine' },
     ],
     kombos: [
-      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 60], onno: [0, 105], adnaya: [0, 45], kai: [0, 90] }, probe: ['Leicht', 'Nachschlag'] },
-      { name: 'komboKette', zuKlein: true, druck: [['hoch', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch], gegen: { tilda: [0, 45], onno: [45, 105], adnaya: null, kai: [30, 105] }, probe: ['Hoch', 'Hoch'] },
-      { name: 'komboHimmel', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [15, 105], onno: [90, 105], adnaya: [0, 90], kai: [60, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
-      { name: 'komboWurfHaken', druck: [GRIFF, ['runter'], ['hoch', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch], gegen: { tilda: [30, 105], onno: [75, 105], adnaya: [0, 30], kai: [45, 105] }, probe: ['WurfTief', 'Hoch'] },
-      { name: 'komboFeger', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], gegen: { tilda: [60, 105], onno: null, adnaya: [30, 90], kai: [105, 105] }, probe: ['Tief', 'Hoch'] },
-      { name: 'komboDachstuhl', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [60, 90], onno: null, adnaya: [15, 30], kai: [90, 105] }, probe: ['WurfTief', 'Hoch', 'LuftHoch'] },
-      { name: 'komboSturm', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [75, 105], onno: null, adnaya: [45, 60], kai: null }, probe: ['Tief', 'Hoch', 'LuftHoch'] },
+      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 60], onno: [0, 105], adnaya: [0, 45], kai: [0, 90], sojina: [0, 75] }, probe: ['Leicht', 'Nachschlag'] },
+      { name: 'komboKette', zuKlein: true, druck: [['hoch', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch], gegen: { tilda: [0, 45], onno: [45, 105], adnaya: null, kai: [30, 105], sojina: [15, 75] }, probe: ['Hoch', 'Hoch'] },
+      { name: 'komboHimmel', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [15, 105], onno: [90, 105], adnaya: [0, 90], kai: [60, 105], sojina: [45, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
+      { name: 'komboWurfHaken', druck: [GRIFF, ['runter'], ['hoch', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch], gegen: { tilda: [30, 105], onno: [75, 105], adnaya: [0, 30], kai: [45, 105], sojina: [0, 15] }, probe: ['WurfTief', 'Hoch'] },
+      { name: 'komboFeger', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], gegen: { tilda: [60, 105], onno: null, adnaya: [30, 90], kai: [105, 105], sojina: [90, 105] }, probe: ['Tief', 'Hoch'] },
+      { name: 'komboDachstuhl', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [60, 90], onno: null, adnaya: [15, 30], kai: [90, 105], sojina: [90, 105] }, probe: ['WurfTief', 'Hoch', 'LuftHoch'] },
+      { name: 'komboSturm', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [75, 105], onno: null, adnaya: [45, 60], kai: null, sojina: [90, 105] }, probe: ['Tief', 'Hoch', 'LuftHoch'] },
     ],
   },
   onno: {
@@ -117,10 +117,10 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugLeuchtfeuer', druck: [['schild', 'spezial']], schlag: Schlag.Super, hilfe: 'hilfeLeuchtfeuer' },
     ],
     kombos: [
-      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 60], onno: [0, 105], adnaya: [0, 15], kai: [0, 105] }, probe: ['Leicht', 'Nachschlag'] },
-      { name: 'komboHimmel', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [0, 105], onno: [0, 105], adnaya: null, kai: [0, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
-      { name: 'komboWirbel', zuKlein: true, druck: [GRIFF, ['hoch'], ['springen'], ['angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftNeutral], gegen: { tilda: [0, 60], onno: [0, 105], adnaya: null, kai: [0, 105] }, probe: ['WurfHoch', 'LuftNeutral'] },
-      { name: 'komboAbraeumer', druck: [GRIFF, ['runter'], ['vor', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Seite], gegen: { tilda: [0, 45], onno: [0, 105], adnaya: null, kai: [0, 105] }, probe: ['WurfTief', 'Seite'] },
+      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 60], onno: [0, 105], adnaya: [0, 15], kai: [0, 105], sojina: [0, 75] }, probe: ['Leicht', 'Nachschlag'] },
+      { name: 'komboHimmel', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [0, 105], onno: [0, 105], adnaya: null, kai: [0, 105], sojina: [0, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
+      { name: 'komboWirbel', zuKlein: true, druck: [GRIFF, ['hoch'], ['springen'], ['angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftNeutral], gegen: { tilda: [0, 60], onno: [0, 105], adnaya: null, kai: [0, 105], sojina: [0, 105] }, probe: ['WurfHoch', 'LuftNeutral'] },
+      { name: 'komboAbraeumer', druck: [GRIFF, ['runter'], ['vor', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Seite], gegen: { tilda: [0, 45], onno: [0, 105], adnaya: null, kai: [0, 105], sojina: [0, 105] }, probe: ['WurfTief', 'Seite'] },
     ],
   },
   adnaya: {
@@ -161,12 +161,12 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugMondritt', druck: [['schild', 'spezial']], schlag: Schlag.Super, hilfe: 'hilfeMondritt' },
     ],
     kombos: [
-      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 75], onno: [0, 105], adnaya: [0, 60], kai: [0, 105] }, probe: ['Leicht', 'Nachschlag'] },
-      { name: 'komboHopser', druck: [['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [30, 75], onno: [75, 105], adnaya: [15, 45], kai: [60, 105] }, probe: ['Hoch', 'LuftNeutral'] },
-      { name: 'komboMondflug', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [15, 105], onno: [30, 45], adnaya: [0, 105], kai: [75, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
-      { name: 'komboNeinDoch', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], gegen: { tilda: [60, 105], onno: null, adnaya: [0, 90], kai: [75, 105] }, probe: ['Tief', 'Hoch'] },
-      { name: 'komboQuengeln', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [15, 105], onno: [90, 105], adnaya: [45, 75], kai: [45, 105] }, probe: ['WurfTief', 'Hoch', 'LuftNeutral'] },
-      { name: 'komboKannNichtSchlafen', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [75, 105], onno: null, adnaya: [45, 90], kai: [90, 105] }, probe: ['Tief', 'Hoch', 'LuftHoch'] },
+      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 75], onno: [0, 105], adnaya: [0, 60], kai: [0, 105], sojina: [0, 90] }, probe: ['Leicht', 'Nachschlag'] },
+      { name: 'komboHopser', druck: [['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [30, 75], onno: [75, 105], adnaya: [15, 45], kai: [60, 105], sojina: [45, 105] }, probe: ['Hoch', 'LuftNeutral'] },
+      { name: 'komboMondflug', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [15, 105], onno: [30, 45], adnaya: [0, 105], kai: [75, 105], sojina: [45, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
+      { name: 'komboNeinDoch', druck: [['runter', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch], gegen: { tilda: [60, 105], onno: null, adnaya: [0, 90], kai: [75, 105], sojina: [45, 105] }, probe: ['Tief', 'Hoch'] },
+      { name: 'komboQuengeln', druck: [GRIFF, ['runter'], ['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.WurfTief, Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [15, 105], onno: [90, 105], adnaya: [45, 75], kai: [45, 105], sojina: [45, 105] }, probe: ['WurfTief', 'Hoch', 'LuftNeutral'] },
+      { name: 'komboKannNichtSchlafen', druck: [['runter', 'angriff'], ['hoch', 'angriff'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.Tief, Schlag.Hoch, Schlag.LuftHoch], gegen: { tilda: [75, 105], onno: null, adnaya: [45, 90], kai: [90, 105], sojina: [60, 75] }, probe: ['Tief', 'Hoch', 'LuftHoch'] },
     ],
   },
   kai: {
@@ -207,19 +207,66 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugBbDauer', druck: [['schild', 'spezial']], schlag: Schlag.Super, hilfe: 'hilfeBbDauer' },
     ],
     kombos: [
-      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 75], onno: [0, 105], adnaya: [0, 45], kai: [0, 105] }, probe: ['Leicht', 'Nachschlag'] },
-      { name: 'komboBbStart', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [0, 105], onno: [90, 105], adnaya: [0, 90], kai: [60, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
-      { name: 'komboBbSchub', druck: [GRIFF, ['hoch'], ['springen'], ['vor', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftVorn], gegen: { tilda: [15, 105], onno: [105, 105], adnaya: [0, 60], kai: [75, 105] }, probe: ['WurfHoch', 'LuftVorn'] },
-      { name: 'komboBbNeustart', druck: [GRIFF, ['runter'], ['vor', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Seite], gegen: { tilda: [0, 105], onno: [75, 105], adnaya: [0, 30], kai: [30, 105] }, probe: ['WurfTief', 'Seite'] },
-      { name: 'komboBbUpdate', zuKlein: true, druck: [['hoch', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch], gegen: { tilda: [45, 60], onno: [75, 105], adnaya: null, kai: [75, 105] }, probe: ['Hoch', 'Hoch'] },
-      { name: 'komboBbAbsturz', zuKlein: true, druck: [['hoch', 'angriff'], ['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [60, 60], onno: null, adnaya: null, kai: [105, 105] }, probe: ['Hoch', 'Hoch', 'LuftNeutral'] },
+      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 75], onno: [0, 105], adnaya: [0, 45], kai: [0, 105], sojina: [0, 75] }, probe: ['Leicht', 'Nachschlag'] },
+      { name: 'komboBbStart', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [0, 105], onno: [90, 105], adnaya: [0, 90], kai: [60, 105], sojina: [30, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
+      { name: 'komboBbSchub', druck: [GRIFF, ['hoch'], ['springen'], ['vor', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftVorn], gegen: { tilda: [15, 105], onno: [105, 105], adnaya: [0, 60], kai: [75, 105], sojina: [45, 105] }, probe: ['WurfHoch', 'LuftVorn'] },
+      { name: 'komboBbNeustart', druck: [GRIFF, ['runter'], ['vor', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Seite], gegen: { tilda: [0, 105], onno: [75, 105], adnaya: [0, 30], kai: [30, 105], sojina: [0, 105] }, probe: ['WurfTief', 'Seite'] },
+      { name: 'komboBbUpdate', zuKlein: true, druck: [['hoch', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch], gegen: { tilda: [45, 60], onno: [75, 105], adnaya: null, kai: [75, 105], sojina: [60, 90] }, probe: ['Hoch', 'Hoch'] },
+      { name: 'komboBbAbsturz', zuKlein: true, druck: [['hoch', 'angriff'], ['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [60, 60], onno: null, adnaya: null, kai: [105, 105], sojina: [90, 90] }, probe: ['Hoch', 'Hoch', 'LuftNeutral'] },
+    ],
+  },
+  sojina: {
+    titel: 'sojinaTitel', kurz: 'sojina', stil: 'sojinaStil',
+    boden: [
+      { name: 'zugSoSchnitt', druck: [['angriff']], schlag: Schlag.Leicht },
+      { name: 'zugSoHieb', druck: [['vor', 'angriff']], schlag: Schlag.Seite },
+      { name: 'zugSoHoch', druck: [['hoch', 'angriff']], schlag: Schlag.Hoch },
+      { name: 'zugSoSense', druck: [['runter', 'angriff']], schlag: Schlag.Tief },
+      { name: 'zugSoAusfall', druck: [['vor'], ['angriff']], schlag: Schlag.Lauf },
+    ],
+    wucht: [
+      { name: 'zugSoRichter', druck: [['vor', 'angriff']], schlag: Schlag.WuchtSeite, halten: true },
+      { name: 'zugSoHimmel', druck: [['hoch', 'angriff']], schlag: Schlag.WuchtHoch, halten: true },
+      { name: 'zugSoKreis', druck: [['runter', 'angriff']], schlag: Schlag.WuchtTief, halten: true },
+    ],
+    luft: [
+      { name: 'zugSoLuftkreis', druck: [['angriff']], schlag: Schlag.LuftNeutral, luft: true },
+      { name: 'zugSoFallhieb', druck: [['vor', 'angriff']], schlag: Schlag.LuftVorn, luft: true },
+      { name: 'zugSoRueckstich', druck: [['zurueck', 'angriff']], schlag: Schlag.LuftHinten, luft: true },
+      { name: 'zugSoBogen', druck: [['hoch', 'angriff']], schlag: Schlag.LuftHoch, luft: true },
+    ],
+    stampfer: [
+      { name: 'zugSoVoran', druck: [['runter', 'angriff']], schlag: Schlag.LuftTief, luft: true, hilfe: 'hilfeSoVoran' },
+      { name: 'zugSoKrone', druck: [['runter', 'spezial']], schlag: Schlag.SpezialSturz, luft: true, hilfe: 'hilfeSoKrone' },
+    ],
+    griff: [
+      { name: 'zugWurfVorn', druck: [GRIFF, ['vor']], schlag: Schlag.WurfVorn },
+      { name: 'zugWurfZurueck', druck: [GRIFF, ['zurueck']], schlag: Schlag.WurfZurueck },
+      { name: 'zugWurfHoch', druck: [GRIFF, ['hoch']], schlag: Schlag.WurfHoch },
+      { name: 'zugWurfTief', druck: [GRIFF, ['runter']], schlag: Schlag.WurfTief },
+    ],
+    spezial: [
+      { name: 'zugSoKonter', druck: [['spezial']], schlag: Schlag.SpezialStand, hilfe: 'hilfeSoKonter' },
+      { name: 'zugSoStich', druck: [['vor', 'spezial']], schlag: Schlag.SpezialSeite, hilfe: 'hilfeSoStich' },
+      { name: 'zugSoAuf', druck: [['hoch', 'spezial']], schlag: Schlag.SpezialHoch, hilfe: 'hilfeSoAuf' },
+      { name: 'zugSoWirbel', druck: [['runter', 'spezial']], schlag: Schlag.SpezialTief, hilfe: 'hilfeSoWirbel' },
+      { name: 'zugSoRitter', druck: [['schild', 'spezial']], schlag: Schlag.Super, hilfe: 'hilfeSoRitter' },
+    ],
+    kombos: [
+      { name: 'komboDoppel', druck: [['angriff'], ['angriff']], schlaege: [Schlag.Leicht, Schlag.Nachschlag], gegen: { tilda: [0, 75], onno: [0, 105], adnaya: [0, 45], kai: [0, 105], sojina: [0, 75] }, probe: ['Leicht', 'Nachschlag'] },
+      { name: 'komboSoHimmel', druck: [GRIFF, ['hoch'], ['springen'], ['hoch', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftHoch], gegen: { tilda: [15, 105], onno: [90, 105], adnaya: [0, 105], kai: [75, 105], sojina: [45, 105] }, probe: ['WurfHoch', 'LuftHoch'] },
+      { name: 'komboSoWurf', druck: [GRIFF, ['hoch'], ['springen'], ['vor', 'angriff']], schlaege: [Schlag.WurfHoch, Schlag.LuftVorn], gegen: { tilda: [15, 105], onno: [105, 105], adnaya: [0, 75], kai: [90, 105], sojina: [45, 105] }, probe: ['WurfHoch', 'LuftVorn'] },
+      { name: 'komboSoFall', zuKlein: true, druck: [GRIFF, ['runter'], ['runter', 'angriff']], schlaege: [Schlag.WurfTief, Schlag.Tief], gegen: { tilda: [15, 90], onno: [15, 105], adnaya: null, kai: [0, 75], sojina: [60, 105] }, probe: ['WurfTief', 'Tief'] },
+      { name: 'komboSoKette', zuKlein: true, druck: [['hoch', 'angriff'], ['hoch', 'angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch], gegen: { tilda: [15, 60], onno: [60, 105], adnaya: null, kai: [45, 105], sojina: [30, 90] }, probe: ['Hoch', 'Hoch'] },
+      { name: 'komboSoSense', druck: [['runter', 'angriff'], ['runter', 'angriff']], schlaege: [Schlag.Tief, Schlag.Tief], gegen: { tilda: [45, 105], onno: null, adnaya: [15, 45], kai: null, sojina: [90, 105] }, probe: ['Tief', 'Tief'] },
+      { name: 'komboSoKrieg', zuKlein: true, druck: [['hoch', 'angriff'], ['hoch', 'angriff'], ['springen'], ['angriff']], schlaege: [Schlag.Hoch, Schlag.Hoch, Schlag.LuftNeutral], gegen: { tilda: [60, 60], onno: null, adnaya: null, kai: [105, 105], sojina: [90, 90] }, probe: ['Hoch', 'Hoch', 'LuftNeutral'] },
     ],
   },
 };
 
 /** Hinweise unter den Kombos, je Gegner. */
-const GEGEN: Record<FigurName, TextSchluessel> = { tilda: 'gegenTilda', onno: 'gegenOnno', adnaya: 'gegenAdnaya', kai: 'gegenKai' };
-const NIE: Record<FigurName, TextSchluessel> = { tilda: 'nieTilda', onno: 'nieOnno', adnaya: 'nieAdnaya', kai: 'nieKai' };
+const GEGEN: Record<FigurName, TextSchluessel> = { tilda: 'gegenTilda', onno: 'gegenOnno', adnaya: 'gegenAdnaya', kai: 'gegenKai', sojina: 'gegenSojina' };
+const NIE: Record<FigurName, TextSchluessel> = { tilda: 'nieTilda', onno: 'nieOnno', adnaya: 'nieAdnaya', kai: 'nieKai', sojina: 'nieSojina' };
 
 const PFEILE = { hoch: '↑', runter: '↓', vor: '→', zurueck: '←' };
 /** Aufschrift je Gerät. Namen aus der Texttabelle stehen mit @ davor. */

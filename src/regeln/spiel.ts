@@ -5,11 +5,11 @@
 import type { Arena } from './arena';
 import { hoeheBei, mondplatz, zerteilt } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
-import { bewegeGeschosse, lawine, strahle, wirf } from './geschosse';
+import { bewegeGeschosse, lawine, ritte, strahle, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
 import { ABLAUF, imSchatten, flugrichtung, JAEGER, JAEGER_STOSS, jaeger, neigung, ROLLEN, schalte, SONNE, sonnenstand, Teil, teilVon } from './traeger';
 import { ABSTURZ_STOSS, BROCKEN, BROCKEN_STOSS, schwebezeit, SCHWEBEN, schwerelos, treibe, ueberGrund } from './traummond';
-import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, MOND, SCHILD, STRAHL, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
+import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, KONTER, MOND, SCHILD, STRAHL, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
 
 export const Taste = {
   Springen: 1,
@@ -166,6 +166,8 @@ export interface Kaempfer {
   strahlEnergie: number;
   strahlRest: number;
   strahlWinkel: number;
+  /** Über 0, solange die Konterhaltung einen Schlag abfängt. */
+  wartet: number;
   strahlt: number;
 }
 
@@ -278,6 +280,8 @@ export type Ereignis =
   | { art: 'mondritt'; wer: number }
   | { art: 'mond'; wer: number; x: number; y: number; gross: number }
   | { art: 'gespiegelt'; wer: number; x: number; y: number }
+  /** Sojinas Konterhaltung hat einen Schlag oder ein Geschoss abgefangen. */
+  | { art: 'konter'; wer: number; von: number; x: number; y: number }
   | { art: 'hub'; wer: number }
   /** Düsen gezündet, die Flügel klappen aus. */
   | { art: 'flug'; wer: number }
@@ -376,6 +380,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     strahlEnergie: 0,
     strahlRest: 0,
     strahlWinkel: 0,
+    wartet: 0,
     strahlt: 0,
     serie: 0,
     gebannt: 0,
@@ -463,7 +468,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.gebannt);
-    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.hitze); nimm(k.flugWeg); nimm(k.fliegt); nimm(k.strahlEnergie); nimm(k.strahlRest); nimm(k.strahlWinkel); nimm(k.strahlt);
+    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.hitze); nimm(k.flugWeg); nimm(k.fliegt); nimm(k.strahlEnergie); nimm(k.strahlRest); nimm(k.strahlWinkel); nimm(k.wartet); nimm(k.strahlt);
   }
   for (const g of z.geschosse) {
     nimm(g.art); nimm(g.wer); nimm(g.x); nimm(g.y); nimm(g.vx); nimm(g.vy); nimm(g.zeit); nimm(g.staerke); nimm(g.liegt); nimm(g.gross); nimm(g.getroffen);
@@ -838,6 +843,20 @@ export interface Hieb {
 /** Der Getroffene nimmt Schaden und fliegt. Gilt für Schläge und Würfe. */
 export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ereignisse: Ereignis[]): void {
   const alle = z.kaempfer, o = alle[t.auf]!, k = alle[t.von]!;
+  const kt = o.lage === Lage.Angriff ? spezialVon(o, w)?.kontert : undefined;
+  if (kt && t.von !== t.auf && o.zeit >= kt[0] && o.zeit <= kt[1]) {
+    ereignisse.push({ art: 'konter', wer: t.auf, von: t.von, x: t.x, y: t.y });
+    // Aus der Ferne zerschlägt sie nur das Geschoss, sonst dreht sie sich zum Angreifer und schlägt zurück
+    if (Math.abs(k.x - o.x) > 2600) { o.starre = 3; return; }
+    o.blick = k.x < o.x ? -1 : 1;
+    o.zeit = kt[2];
+    o.getroffen = 0;
+    o.ladung = Math.min(t.schaden * KONTER.ladung, KAMPF.ladenHoechstens);
+    o.starre = KONTER.starre;
+    k.starre = Math.max(k.starre, KONTER.starre + 5);
+    ladeAuf(o, t.auf, SUPER.perfekt, ereignisse);
+    return;
+  }
   loese(o, alle);
   o.serie = o.lage === Lage.Getroffen && o.betaeubt > 0 ? o.serie + 1 : 1;
   const raus = o.amEnde > 0 || o.prozent >= w.rauswurfAb;
@@ -1252,6 +1271,9 @@ function fuehreSpezial(k: Kaempfer, wer: number, x: number, y: number, neu: numb
   if (s.wirft !== undefined && k.zeit === s.anlauf + 1) wirf(z, wer, s.wirft, ereignisse);
   if (s.wellen !== undefined && k.boden >= 0 && k.zeit === s.anlauf + s.aktiv + 1) { wirf(z, wer, s.wellen, ereignisse, k.blick); wirf(z, wer, s.wellen, ereignisse, -k.blick); }
   if (s.reitet) reite(k, wer, x, y, s.reitet, neu, w, schwerelos(z), ereignisse);
+  if (s.kontert && k.zeit < s.kontert[1]) k.wartet = 2;
+  if (s.kontert && k.zeit === s.kontert[3]) k.zeit = s.anlauf + s.aktiv + s.ende;
+  if (s.ritter && k.zeit === s.anlauf + 1) ritte(z, wer, s.ritter, ereignisse);
   if (s.lawine && k.zeit === s.anlauf + 1) lawine(z, wer, s.lawine, ereignisse);
   if (s.steht && k.zeit <= s.steht) k.vx = k.vy = 0;
   if (s.hub) {
@@ -1434,6 +1456,7 @@ function bewege(
   k.zeit = Math.min(k.zeit + 1, 1_000_000);
   if (k.superVorgemerkt > 0) k.superVorgemerkt--;
   if (k.schutz > 0) k.schutz--;
+  if (k.wartet > 0) k.wartet--;
   if (k.trost > 0) k.trost--;
   if (k.griffSperre > 0) k.griffSperre--;
   if (k.muedeZeit > 0 && --k.muedeZeit === 0) k.muede = 0;

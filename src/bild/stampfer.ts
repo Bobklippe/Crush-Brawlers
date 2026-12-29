@@ -5,6 +5,7 @@ import { Lage, stuerzt, type Ereignis, type Kaempfer, type Zustand } from '../re
 import { TAUCHEN } from '../regeln/werte';
 import { Form, type Teilchensystem } from './effekte';
 import { TUERKIS } from './exo';
+import { BERNSTEIN } from './ritter';
 import type { FigurBild } from './figur';
 import { EBENE_FIGUR } from './licht';
 import { gemaelde } from './material';
@@ -108,6 +109,16 @@ export class Stampferbild {
       for (let i = 0; i < 18; i++) { const w = Math.PI * (0.08 + 0.84 * Math.random()), v = 5 + Math.random() * 8; t.neu({ x, y: y + 0.1, z: 0.35, vx: Math.cos(w) * v, vy: Math.sin(w) * v, form: Form.Funke, streck: 8, zug: 3, schwer: 9, g0: 0.11, g1: 0.02, dauer: 0.35, glut: 1 }, i % 3 ? c : WEISS, 1); }
       return { x, y: y + 0.3, welle: spezial ? 0.036 : 0.018, ruck: spezial ? 0.28 : 0.14, licht: c, hell: spezial ? 1.5 : 0.9, dauer: 0.35 };
     }
+    if (name === 'sojina') {
+      // Schwert voran: Steinsplitter und Stahlfunken. Kronenschlag: Bernstein bricht aus dem Boden
+      const c = BERNSTEIN;
+      this.brocken(x, y, STAHLBRUCH, spezial ? 12 : 18, spezial ? 6 : 8);
+      t.staub(x, y, 18, 1.5);
+      this.bodenwelle(x, y, spezial ? 1.5 : 1.3, c, 0.32);
+      if (spezial) this.bodenwelle(x, y, 1.0, WEISS, 0.22, 0.6);
+      for (let i = 0; i < 20; i++) { const w = Math.PI * (0.08 + 0.84 * Math.random()), v = 5 + Math.random() * 7; t.neu({ x, y: y + 0.1, z: 0.35, vx: Math.cos(w) * v, vy: Math.sin(w) * v, form: Form.Funke, streck: 7, zug: 3, schwer: 14, g0: 0.12, g1: 0.02, dauer: 0.42, glut: 1 }, i % 3 ? c : WEISS, 1); }
+      return { x, y: y + 0.3, welle: 0.022, ruck: 0.18, licht: c, hell: 1, dauer: 0.35 };
+    }
     if (spezial) {
       this.feder.forEach((f) => { f.v = -9; });
       for (let i = 0; i < 16; i++) { const w = Math.PI * (i / 15); t.neu({ x: x + Math.cos(w) * 0.4, y: y + 0.2, z: 0.3, vx: Math.cos(w) * 4, vy: Math.sin(w) * 3 + 0.5, form: Form.Weich, zug: 3, g0: 0.22, g1: 0.05, dauer: 0.6, glut: 0.9 }, i % 3 ? MOND : ROSA, 0.9); }
@@ -166,7 +177,7 @@ export class Stampferbild {
 
   /** Streifen über der fallenden Figur, davor staut sich die Luft. */
   private schweif(x: number, y: number, f: FigurBild, spezial: boolean): void {
-    const t = this.teilchen, onno = f.name === 'onno', c = f.name === 'kai' ? TUERKIS : f.name === 'adnaya' ? (spezial ? MOND : ROSA) : onno && spezial ? WEISS : f.farbe, g = onno ? 1.35 : f.name === 'adnaya' ? 0.7 : 1;
+    const t = this.teilchen, onno = f.name === 'onno', c = f.name === 'kai' ? TUERKIS : f.name === 'sojina' ? BERNSTEIN : f.name === 'adnaya' ? (spezial ? MOND : ROSA) : onno && spezial ? WEISS : f.farbe, g = onno ? 1.35 : f.name === 'adnaya' ? 0.7 : 1;
     for (let i = 0; i < (einstellungen.ruhig ? 2 : 4); i++) t.neu({ x: x + (Math.random() - 0.5) * 0.9 * g, y: y + (0.9 + Math.random() * 1.4) * g, z: -0.9 + Math.random() * 0.4, vx: 0.001, vy: 5, form: Form.Funke, streck: 20 * g, g0: 0.13 * g, g1: 0.02, dauer: 0.22, glut: 0.9 }, i % 4 ? c : WEISS, 0.7);
     t.neu({ x, y: y - 0.02, z: -0.4, form: Form.Ring, dreh: 0, streck: 3.4, g0: 0.24 * g, g1: 0.34 * g, dauer: 0.07, glut: 0.9 }, c, 0.45);
   }

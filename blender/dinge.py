@@ -125,12 +125,62 @@ def sichel():
     return F
 
 
+def ritter(krone=False):
+    """Geisterritter auf seinem Pferd, reitet nach +x, Hufe bei z = 0. Die Farbe ist keine Farbe: rot Takt des Beins, grün wie weit es schwingt, blau was weht."""
+    F = Form(); K = (0, 0, 0)
+    weht = lambda n: [(0, 0, i / (n - 1)) for i in range(n)]
+    F.schlauch([(-.74, 0, 1.12), (-.62, 0, 1.16), (-.36, 0, 1.13), (0, 0, 1.08), (.34, 0, 1.12), (.58, 0, 1.16), (.70, 0, 1.18)], [.06, .23, .27, .25, .28, .21, .08], K, 14, MATT, X)
+    F.schlauch([(.46, 0, 1.18), (.66, 0, 1.40), (.82, 0, 1.62), (.92, 0, 1.72)], [(.15, .22), (.11, .17), (.085, .13), (.07, .09)], K, 10, MATT, X, quer=(0, 1, 0))
+    F.schlauch([(.80, 0, 1.76), (.94, 0, 1.73), (1.10, 0, 1.60), (1.24, 0, 1.47), (1.27, 0, 1.43)], [(.06, .07), (.085, .12), (.065, .085), (.052, .062), (.02, .03)], K, 10, MATT, X, quer=(0, 1, 0))
+    for q in (-1, 1): F.schlauch([(.86, q * .05, 1.80), (.85, q * .062, 1.92)], [.030, .003], K, 5, MATT, X)
+    F.schlauch([(1.02, 0, 1.76), (1.22, 0, 1.92)], [.024, .002], K, 6, MATT, X)      # Stirndorn der Rossstirn
+    for x, vorn in ((.44, 1), (-.52, 0)):
+        for q in (-1, 1):
+            ph = (.0 if vorn else .5) + (.12 if q > 0 else 0); knie = .06 if vorn else -.10
+            b = [(x, q * .13, 1.06), (x + knie * .5, q * .14, .82), (x + knie, q * .14, .56), (x + knie * .2, q * .14, .30), (x, q * .14, .12), (x + .05, q * .14, .0)]
+            F.schlauch(b, [.13, .095, .062, .045, .042, .062], [(ph, g, 0) for g in (0, .18, .42, .70, .92, 1)], 7, MATT, X)
+    F.schlauch([(-.70, 0, 1.20), (-.92, 0, 1.24), (-1.14, 0, 1.10), (-1.34, 0, .92), (-1.60, 0, .86)], [.05, .085, .10, .075, .004], weht(5), 7, MATT, X)      # Schweif
+    for i in range(7):       # Mähne
+        u = i / 6; a = Vector((.50 + .38 * u, 0, 1.36 + .42 * u)); F.schlauch([a, a + Vector((-.13, .02, .05)), a + Vector((-.32, .03, -.02))], [.05, .04, .003], [(0, 0, .1), (0, 0, .5), (0, 0, .9)], 5, MATT, X)
+    # Reiter
+    F.schlauch([(-.10, 0, 1.26), (-.08, 0, 1.46), (-.04, 0, 1.70), (-.02, 0, 1.84), (0, 0, 1.92)], [(.16, .15), (.14, .12), (.21, .15), (.17, .12), (.06, .06)], K, 12, MATT, X, quer=(0, 1, 0))
+    F.kugel((.02, 0, 2.04), (.135, .125, .160), K, 12, 9, MATT, X)
+    F.schlauch([(.06, 0, 2.02), (.17, 0, 2.00), (.21, 0, 1.96)], [(.11, .05), (.08, .035), (.01, .01)], K, 8, MATT, X, quer=(0, 1, 0))      # Visier
+    if krone:
+        for i in range(9): a = 2 * math.pi * i / 9; c, r = math.cos(a), math.sin(a); F.schlauch([(.02 + c * .13, r * .125, 2.12), (.02 + c * .16, r * .155, 2.36 if i % 2 == 0 else 2.27)], [.034, .003], K, 5, MATT, X)
+    else: F.schlauch([(-.02, 0, 2.19), (-.14, 0, 2.32), (-.34, 0, 2.28), (-.58, 0, 2.12)], [.035, .065, .060, .003], weht(4), 7, MATT, X)      # Helmbusch
+    for q in (-1, 1):
+        F.kugel((-.03, q * .235, 1.80), (.11, .10, .095), K, 9, 6, MATT, X)
+        F.schlauch([(-.06, q * .13, 1.28), (.16, q * .27, 1.16), (.14, q * .30, .88), (.10, q * .30, .66), (.24, q * .30, .62)], [.115, .095, .065, .055, .035], K, 8, MATT, X)
+    F.schlauch([(-.03, -.25, 1.78), (-.10, -.34, 1.54), (.16, -.33, 1.46)], [.07, .062, .05], K, 7, MATT, X); F.schlauch([(-.03, .25, 1.78), (.10, .30, 1.54), (.36, .16, 1.46)], [.07, .062, .05], K, 7, MATT, X)
+    F.schlauch([(-.52, -.35, 1.42), (.12, -.35, 1.46), (.20, -.35, 1.465), (.24, -.35, 1.468), (.26, -.35, 1.47), (2.10, -.30, 1.60)], [.034, .036, .085, .11, .034, .004], K, 9, MATT, X)      # Lanze
+    n, m = 9, 7; R = []
+    for i in range(n):
+        u = i / (n - 1); R.append([Vector((-.14 - 1.25 * u, (k / (m - 1) - .5) * (.40 + .42 * u), 1.84 - .62 * u - .16 * u * u + .05 * math.sin(k * 2.1 + u * 5) * u)) for k in range(m)])
+    F.ringe([r + [p + Vector((.012, 0, -.022)) for p in r[::-1]] for r in R], [(0, 0, i / (n - 1)) for i in range(n)], MATT, X)      # Umhang
+    return F
+
+
+def koenig(): return ritter(True)
+
+
+def splitter():
+    """Geschliffener Edelsteinsplitter, Länge 1 in x."""
+    F = Form(); ring = lambda x, r: [(x, math.cos(2 * math.pi * j / 6) * r, math.sin(2 * math.pi * j / 6) * r) for j in range(6)]
+    gold = [farbe(h) for h in ("#ffb52e", "#f08a12", "#ffe08a", "#d8700c", "#ffc858", "#ffeeb0")]
+    F.ringe([ring(-.5, .004), ring(-.12, .15), ring(.12, .13), ring(.5, .004)], [gold[(j + r * 2) % 6] for r in range(4) for j in range(6)], GLANZ, X); return F
+
+
 if __name__ == "__main__":
     leeren()
-    for i, (n, f) in enumerate((("ziegel", ziegel), ("lampe", lampe), ("blech", blech), ("haken", haken), ("schornstein", schornstein), ("mond", mond), ("sichel", sichel))):
+    for i, (n, f) in enumerate((("ziegel", ziegel), ("lampe", lampe), ("blech", blech), ("haken", haken), ("schornstein", schornstein), ("mond", mond), ("sichel", sichel), ("ritter", ritter), ("koenig", koenig), ("splitter", splitter))):
         ob = f().netz(n, kante=60, schatten=.3)
         ob.vertex_groups.clear()
         if "bilder" in sys.argv: ob.location = (i * .95 - 1.4 + 1.2 * (n == "sichel") + .7 * (n == "mond"), 0, 1 if n == "mond" else .06 if n != "blech" else .45)
     if "bilder" in sys.argv:
         studio(1200, 460, 16); kamera((.6, -7, 1.6), (1.6, 0, .6), 46); bild("dinge")
     if "export" in sys.argv: ausgeben("dinge")
+    if "ritter" in sys.argv:
+        for o in list(bpy.data.objects):
+            if o.name not in ("ritter", "koenig"): bpy.data.objects.remove(o)
+        bpy.data.objects["koenig"].location = (3.6, 0, 0); studio(1200, 460, 16); kamera((2, -9, 2.2), (2.0, 0, 1.1), 56); bild("ritter")
