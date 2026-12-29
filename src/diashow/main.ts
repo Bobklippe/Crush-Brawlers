@@ -22,7 +22,7 @@ schau.classList.toggle('ganz', !!ganz);
 schau.insertAdjacentHTML('beforeend', `
   <div class="felder"></div>
   <header><h1>${S.titel}</h1><p>${S.frage}</p>
-    <div class="figuren">${SAMMLUNGEN.map((s) => `<a href="?figur=${s.figur}"${s === S ? ' aria-current="page"' : ''}>${s.name}</a>`).join('')}</div></header>
+    <div class="figuren">${SAMMLUNGEN.map((s) => `<a href="?figur=${s.figur}"${s === S ? ' aria-current="page"' : ''}>${s.name}</a>`).join('')}<a href="./">Zum Spiel</a></div></header>
   <div class="werkzeug">
     <button data-tu="nah"></button>${ganz ? '' : '<button data-tu="bewegung"></button>'}<button data-tu="licht"></button>${ganz ? `<div class="zuege" role="group" aria-label="Bewegung">${ganz.zuege.map((z) => `<button data-zug="${z.id}">${z.name}</button>`).join('')}</div>` : '<button data-tu="wind">Windstoß</button>'}
   </div>
@@ -44,10 +44,10 @@ schau.insertAdjacentHTML('beforeend', `
     <nav aria-label="Bilder">${seiten.map((s) => `<button data-seite="${s}">${s === 'alle' ? 'Alle' : s === 'mischen' ? 'Mischen' : kurz(s)}</button>`).join('')}</nav>
   </footer>
   <dialog>
-    <h2>So an Claude abschicken?</h2>
+    <h2>So in die Wunschliste legen?</h2>
     <p class="brief"></p>
     <p class="hinweis" role="status"></p>
-    <div class="knoepfe"><button data-tu="senden" class="haupt">Ja, abschicken</button><button data-tu="kopieren">Text kopieren</button><button data-tu="zu">Zurück</button></div>
+    <div class="knoepfe"><button data-tu="senden" class="haupt">Ja, hineinlegen</button><button data-tu="kopieren">Text kopieren</button><button data-tu="zu">Zurück</button></div>
   </dialog>
   <p class="laden">${ganz ? ganz.ding ? 'Die Entwürfe werden angelegt …' : 'Die Anzüge werden angelegt …' : 'Die Köpfe werden aufgestellt …'}</p>`);
 
@@ -209,7 +209,7 @@ function abschicken(): void {
 }
 const ABSAGE: Partial<Record<string, string>> = {
   abgemeldet: 'Dafür musst du in diesem Browser <a href="./">im Spiel angemeldet</a> sein. Danach hierher zurückkommen, dein Text bleibt gespeichert.',
-  nurTeam: 'Abschicken können nur Mitglieder im Clan HenSoKai.', zuoft: 'Das waren sehr viele Nachrichten. Bitte in ein paar Minuten noch einmal.',
+  nurTeam: 'Die Wunschliste gibt es nur für den Clan HenSoKai.', zuoft: 'Das waren sehr viele Nachrichten. Bitte in ein paar Minuten noch einmal.',
   netz: 'Keine Verbindung. Dein Text ist noch da, versuch es gleich noch einmal.',
 };
 async function sende(): Promise<void> {
@@ -219,7 +219,7 @@ async function sende(): Promise<void> {
   try {
     if (!konto.angemeldet) throw new Ablehnung('abgemeldet');
     await konto.schicke(wunsch.value.trim());
-    hinweis.textContent = 'Angekommen! Claude liest es, sobald die Arbeit am PC läuft.';
+    hinweis.textContent = 'Liegt in der Wunschliste im Clan-Fenster. Der Clan-Chef entscheidet, was an Claude geht.';
     k.hidden = true;
     knopf('zu').textContent = 'Fertig';
   } catch (f) {

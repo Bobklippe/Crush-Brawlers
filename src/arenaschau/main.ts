@@ -43,7 +43,7 @@ const ANZEIGE: Record<Wahl, string> = { tilda: 'Tilda', onno: 'Onno', adnaya: 'A
 
 schau.innerHTML = `
   <header><h1>Arena-Editor</h1><div class="reihe orte" role="group" aria-label="Arena">${ARENA_WAHL.map((o) => `<button data-ort="${o}">${name(o)}</button>`).join('')}</div>
-    <button class="zumRand" data-tu="rand">Wünsche und Kämpfer</button></header>
+    <a class="heim" href="./">Zum Spiel</a><button class="zumRand" data-tu="rand">Wünsche und Kämpfer</button></header>
   <div class="buehne"><canvas id="bild"></canvas><canvas id="striche"></canvas>
     <div class="werkzeug"><button data-tu="kreisen">Einkreisen</button><button data-tu="uebersicht">Ganze Arena</button><button data-tu="flaechen">Flächen zeigen</button></div>
     <p class="tipp"></p><p class="jetzt" role="status"></p><p class="laden">Die Arena wird aufgebaut …</p></div>
@@ -56,7 +56,7 @@ schau.innerHTML = `
     <div><h2>Kämpfer</h2><div class="figuren neu">${WAHL.map((f) => `<button data-neu="${f}" style="background-image:${bildnis(f).replace(/"/g, '&quot;')}" title="${ANZEIGE[f]} hereinsetzen" aria-label="${ANZEIGE[f]} hereinsetzen"></button>`).join('')}</div>
       <div class="figuren da"></div><p class="leise ohne">Tippe eine Figur an, sie erscheint in der Arena. Bis zu acht, auch mehrmals dieselbe.</p></div>
     <div class="wuensche"></div>
-    <div class="unten"><p class="leise melde" role="status"></p><button data-tu="senden" class="haupt">Wünsche an Claude abschicken</button><button data-tu="kopieren">Als Text kopieren</button></div>
+    <div class="unten"><p class="leise melde" role="status"></p><button data-tu="senden" class="haupt">In die Wunschliste legen</button><button data-tu="kopieren">Als Text kopieren</button></div>
   </aside>`;
 
 const $ = <T extends HTMLElement>(s: string) => schau.querySelector<T>(s)!;
@@ -158,7 +158,7 @@ function maleWuensche(): void {
   else liste.replaceChildren(h, ...karten);
   const offen = wuensche.filter((w) => !w.gesendet && w.text.trim()).length;
   knopf('senden').disabled = !offen;
-  knopf('senden').textContent = offen > 1 ? `${offen} Wünsche an Claude abschicken` : 'Wunsch an Claude abschicken';
+  knopf('senden').textContent = offen > 1 ? `${offen} Wünsche in die Wunschliste` : 'In die Wunschliste legen';
 }
 
 /** Springt an eine Stelle der Zeit. */
@@ -321,7 +321,7 @@ const inWorten = (w: Wunsch) => `Arena-Wunsch ${w.nr}, ${name(w.ort)} bei ${uhr(
 /** Alles, was nötig ist, um das Bild wieder herzustellen. */
 const alsZeile = (w: Wunsch) => `#${JSON.stringify({ o: w.ort, z: w.zeit, f: w.figuren, k: w.kaempfe, a: w.auge, b: w.ziel, l: w.kreis })}`;
 const ABSAGE: Partial<Record<string, string>> = {
-  abgemeldet: 'Dafür musst du in diesem Browser im Spiel angemeldet sein. Deine Wünsche bleiben gespeichert.', nurTeam: 'Abschicken können nur Mitglieder im Clan HenSoKai.',
+  abgemeldet: 'Dafür musst du in diesem Browser im Spiel angemeldet sein. Deine Wünsche bleiben gespeichert.', nurTeam: 'Die Wunschliste gibt es nur für den Clan HenSoKai.',
   zuoft: 'Das waren sehr viele Nachrichten. Der Rest wartet hier, bitte in ein paar Minuten noch einmal.', netz: 'Keine Verbindung. Deine Wünsche sind noch da, versuch es gleich noch einmal.',
 };
 async function sende(): Promise<void> {
@@ -330,12 +330,12 @@ async function sende(): Promise<void> {
   try {
     if (!konto.angemeldet) throw new Ablehnung('abgemeldet');
     for (const w of wuensche.filter((x) => !x.gesendet && x.text.trim())) {
-      melde.textContent = `Wunsch ${w.nr} wird abgeschickt …`;
+      melde.textContent = `Wunsch ${w.nr} wird abgelegt …`;
       await konto.schicke(`${inWorten(w).slice(0, 1490 - alsZeile(w).length)}\n${alsZeile(w)}`);
       w.gesendet = true; n++;
       merke();
     }
-    melde.textContent = n === 1 ? 'Angekommen! Claude liest es, sobald die Arbeit am PC läuft.' : `Alle ${n} Wünsche sind angekommen! Claude liest sie, sobald die Arbeit am PC läuft.`;
+    melde.textContent = `${n === 1 ? 'Dein Wunsch liegt' : `Alle ${n} Wünsche liegen`} in der Wunschliste im Clan-Fenster. Der Clan-Chef entscheidet, was an Claude geht.`;
   } catch (f) { melde.textContent = ABSAGE[f instanceof Ablehnung ? f.grund : 'netz'] ?? 'Das hat nicht geklappt. Kopiere den Text und schick ihn im Chat.'; }
   maleWuensche();
 }
@@ -398,7 +398,7 @@ $('.wuensche').addEventListener('input', (e) => {
   merke();
   const offen = wuensche.filter((x) => !x.gesendet && x.text.trim()).length;
   knopf('senden').disabled = !offen;
-  knopf('senden').textContent = offen > 1 ? `${offen} Wünsche an Claude abschicken` : 'Wunsch an Claude abschicken';
+  knopf('senden').textContent = offen > 1 ? `${offen} Wünsche in die Wunschliste` : 'In die Wunschliste legen';
 });
 regler.addEventListener('input', () => { const s = Number(regler.value); beendeKampf(); laeuft = false; springe(s, false); maleKnoepfe(); });
 $<HTMLSelectElement>('.zu').addEventListener('change', (e) => {

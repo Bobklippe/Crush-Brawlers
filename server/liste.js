@@ -51,6 +51,7 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS clanchat (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS chatClan ON clanchat (clan, nr);
       CREATE TABLE IF NOT EXISTS post (nr INTEGER PRIMARY KEY AUTOINCREMENT, wer TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, bild TEXT NOT NULL, zeit INTEGER NOT NULL, fassung INTEGER NOT NULL DEFAULT 0, frei INTEGER NOT NULL DEFAULT 0, hand TEXT NOT NULL DEFAULT '');
     `);
     // Umbau 1: Namen dürfen Sonderzeichen haben und einmal im Monat geändert werden
     if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 1')) ctx.storage.transactionSync(() => {
@@ -120,20 +121,51 @@ export class Liste extends DurableObject {
     if (weg === 'bild') return this.setzeBild(ich, k);
     if (weg === 'clan') return this.clan(ich, k);
     if (weg === 'post') return this.wirfEin(ich, k);
+    if (weg === 'wunsch') return this.wunsch(ich, k);
     if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
     return fehler('unbekannt', 404);
   }
 
-  /** Gestaltungswünsche aus dem Charaktereditor. Einwerfen dürfen nur die Entwickler. */
+  /** Wünsche aus den Editoren kommen erst in die gemeinsame Liste des Teams. In den Briefkasten der Werkstatt (`post`) gelangt nur, was der Clan-Chef freigibt. */
   wirfEin(ich, k) {
     if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
     const text = typeof k.text === 'string' ? k.text.replace(/[^\P{C}\n]/gu, '').trim() : '';
     if (!text || text.length > 1500) return fehler('eingabe');
     if (!this.darf(`post ${ich.id}`, 20, 600_000)) return fehler('zuoft', 429);
-    this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', ich.id, ich.name, text, Date.now());
-    this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
+    const clan = this.eine('SELECT clan FROM mitglied WHERE wer = ?', ich.id).clan;
+    if (this.eine('SELECT COUNT(*) AS n FROM wunsch WHERE clan = ? AND frei = 0', clan).n >= 200) return fehler('zuoft', 429);
+    // Die letzte Zeile eines Arena-Wunsches beschreibt das Bild. Sie bleibt für sich, damit niemand sie beim Ändern beschädigt
+    const i = text.lastIndexOf('\n#{'), bild = i > 0 ? text.slice(i + 1) : '';
+    this.sql.exec('INSERT INTO wunsch (clan, wer, text, bild, zeit) VALUES (?, ?, ?, ?, ?)', clan, ich.id, bild ? text.slice(0, i) : text, bild, Date.now());
     return { status: 200, daten: {} };
   }
+  /** Die Wunschliste: Alle im Team sehen alles, jeder ändert seine eigenen Wünsche, der Chef alle. Freigeben kann nur der Chef. */
+  wunsch(ich, k) {
+    if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
+    const c = this.eine('SELECT c.id, c.chef FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', ich.id), chef = c.chef === ich.id;
+    if (k.tat !== undefined) {
+      if (!this.darf(`wunsch ${ich.id}`, 120, 600_000)) return fehler('zuoft', 429);
+      const w = Number.isInteger(k.nr) && this.eine('SELECT * FROM wunsch WHERE nr = ? AND clan = ?', k.nr, c.id);
+      // Wer etwas ändert oder freigibt, muss den neuesten Stand gesehen haben
+      if (!w || w.frei || w.fassung !== k.fassung) return fehler('veraltet', 409);
+      if (!chef && (w.wer !== ich.id || k.tat === 'frei')) return fehler('nurChef', 403);
+      if (k.tat === 'weg') this.sql.exec('DELETE FROM wunsch WHERE nr = ?', w.nr);
+      else if (k.tat === 'aendere' || k.tat === 'frei') {
+        const text = typeof k.text === 'string' ? k.text.replace(/[^\P{C}\n]/gu, '').trim() : '';
+        if (!text || text.length > 1500) return fehler('eingabe');
+        const jetzt = Date.now(), hand = text === w.text ? w.hand : ich.id;
+        this.sql.exec('UPDATE wunsch SET text = ?, hand = ?, fassung = fassung + 1, frei = ? WHERE nr = ?', text, hand, k.tat === 'frei' ? jetzt : 0, w.nr);
+        if (k.tat === 'frei') {
+          this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : text, jetzt);
+          this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
+          this.sql.exec('DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 ORDER BY frei DESC LIMIT 60)', c.id);
+        }
+      } else return fehler('eingabe');
+    }
+    const liste = this.sql.exec('SELECT * FROM wunsch WHERE clan = ? ORDER BY frei > 0, frei DESC, nr', c.id).toArray();
+    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '' })) } };
+  }
+  nameVon(wer) { return this.eine('SELECT name FROM spieler WHERE id = ?', wer)?.name ?? '?'; }
   briefe(nach) { return this.sql.exec('SELECT nr, name, text, zeit FROM post WHERE nr > ? ORDER BY nr LIMIT 50', nach).toArray(); }
 
   async neu(k, netz) {
@@ -225,6 +257,7 @@ export class Liste extends DurableObject {
       auch.push(...this.sql.exec('SELECT an FROM clanladung WHERE clan = ?', id).toArray().map((x) => x.an));
       this.sql.exec('DELETE FROM clanladung WHERE clan = ?', id);
       this.sql.exec('DELETE FROM clanchat WHERE clan = ?', id);
+      this.sql.exec('DELETE FROM wunsch WHERE clan = ?', id);
       this.sql.exec('DELETE FROM clan WHERE id = ?', id);
     }
     this.clanNeu(id, ...auch);
@@ -294,7 +327,7 @@ export class Liste extends DurableObject {
     this.verlasseClan(ich.id);
     this.sql.exec('DELETE FROM clanladung WHERE an = ?1 OR von = ?1', ich.id);
     this.sql.exec('DELETE FROM clanchat WHERE wer = ?', ich.id);
-    for (const t of ['sitzung', 'wert', 'suche', 'abo']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);
+    for (const t of ['sitzung', 'wert', 'suche', 'abo', 'wunsch', 'post']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);
     this.sql.exec('DELETE FROM duell WHERE paar LIKE ?', `%${ich.id}%`);
     const freunde = this.sql.exec('SELECT a, b FROM freund WHERE a = ?1 OR b = ?1', ich.id).toArray().map((f) => (f.a === ich.id ? f.b : f.a));
     this.sql.exec('DELETE FROM freund WHERE a = ?1 OR b = ?1', ich.id);

@@ -6,6 +6,10 @@ import { Ablehnung, konto, type ClanStand, type ClanTat } from './netz/konto';
 import { freunde } from './netz/freunde';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { text, type TextSchluessel } from './texte';
+import { Wunschliste } from './wunschliste';
+
+/** Nur dieser Clan entwickelt mit und darf aus den Editoren Post schicken, das prüft auch der Server. */
+const istTeam = (name: string): boolean => /^hensokai(games)?$/.test(name.toLowerCase().replace(/[^a-z]/g, ''));
 
 /** Der Clan-Bildschirm: Mitglieder, Chat, Einladungen, und für den Chef die Einstellungen. */
 export class ClanFenster {
@@ -13,6 +17,7 @@ export class ClanFenster {
   private readonly inhalt = el('div', 'konto');
   private readonly meldung = el('p', 'meldung');
   private readonly chat = new Chat((t) => freunde.sageClan(t));
+  private readonly wunschliste = new Wunschliste();
   private readonly name = el('input');
   private stand: ClanStand | null = null;
   private bearbeitet = false;
@@ -23,7 +28,7 @@ export class ClanFenster {
   constructor(private readonly h: { offen(an: boolean): void; anmelden(): void; geaendert(): void }) {
     const fuss = el('div', 'fuss');
     fuss.append(knopf('haupt', 'zurueck', () => this.fenster.close()));
-    this.fenster.append(el('h2', '', 'clan'), this.inhalt, fuss);
+    this.fenster.append(el('h2', '', 'clan'), this.inhalt, fuss, this.wunschliste.fenster);
     this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
     this.name.autocomplete = 'off';
     this.name.spellcheck = false;
@@ -182,6 +187,12 @@ export class ClanFenster {
     links.append(this.meldung, klein);
     rechts.append(this.chat.el);
     spalten.append(links, rechts);
+    if (istTeam(c.name)) {
+      // Im selben Fenster, sonst fehlt in der App die Anmeldung
+      const w = el('div', 'editoren');
+      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }));
+      titel.append(w);
+    }
     return [titel, spalten];
   }
 }

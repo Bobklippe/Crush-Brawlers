@@ -11,6 +11,10 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 - Neuer Teil im Editor: Netze in Blender benennen, Zeile unter `teile` in `sammlung.ts`, alte gespeicherte Mischungen in `main.ts` umrechnen (Beispiel: `Kleid` wurde zu `Oberteil` und `Unterteil`).
 - Eine Auswahl liegt bis zum Abschicken nur im Browser des Geräts. Abgeschickte Post holt `node .werkzeuge/post.mjs warte` ab. Sofort in den Steckbrief der Figur schreiben, nach dem Einbau auch in `gewaehlt`.
 
+**Beide Editoren im Spiel:** Im Clan-Fenster oben stehen für den Clan HenSoKai die Knöpfe „Arena-Editor“ und „Charaktereditor“ (`istTeam` in `src/clan.ts`, gleiche Regel wie `istFirma` im Server). Die Adressen selbst sind offen, nur das Abschicken prüft der Server.
+
+**Wunschliste:** Wünsche aus beiden Editoren landen in einer gemeinsamen Liste im Clan-Fenster (`src/wunschliste.ts`, `wunsch` in `server/liste.js`). Alle im Clan HenSoKai sehen alles, jeder ändert und löscht seine eigenen, der Clan-Chef alle. Nur der Chef gibt frei, erst dann kommt ein Wunsch in den Briefkasten, den `post.mjs` abholt. Der Server prüft das, auch dass der Chef den neuesten Text gesehen hat. Prüfen mit `node werkzeuge/wunschliste.mjs` (nur lokal).
+
 ## Arena-Editor (`arena.html?arena=dachgarten|leuchtturm|traummond|traeger|burgruine`)
 
 - Zeigt jede Arena in 3D mit Zeitbalken über einen ganzen Zyklus der Gefahren, vor und zurück. Bis zu acht Kämpfer hereinsetzen und kämpfen lassen, jederzeit anhalten. Einkreisen oder antippen ergibt je Stelle ein Textfeld, Abschicken geht wie beim Charaktereditor (Clan HenSoKai).
