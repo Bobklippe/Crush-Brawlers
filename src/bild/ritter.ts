@@ -29,7 +29,7 @@ const geisterstoff = () => new ShaderMaterial({
     }`,
   fragmentShader: `uniform float uZeit, uDa, uGold; varying vec3 vN, vB, vP; varying float vWeht;
     void main() {
-      float rand = pow(1.0 - abs(dot(normalize(vN), vB)), 1.6);
+      float rand = pow(max(0.0, 1.0 - abs(dot(normalize(vN), vB))), 1.6);
       float schwaden = 0.5 + 0.5 * sin(vP.x * 5.0 + uZeit * 9.0 + sin(vP.y * 6.0 - uZeit * 4.0) * 1.6);
       // Hufe, Schweif und Umhang lösen sich in Nebel auf
       float da = uDa * (1.0 - 0.75 * vWeht * vWeht) * smoothstep(-0.05, 0.45, vP.y);

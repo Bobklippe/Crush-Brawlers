@@ -187,7 +187,7 @@ export class BurgBild {
     if (this.fertig) return;
     this.fertig = true;
     this.gruppe.remove(this.notbau);
-    const hoch = this.stufe === 'hoch', wenig = this.stufe === 'niedrig', stoff = gemaelde('fest', this.guete), fern = gemaelde('fest', this.guete), wald = gemaelde('laub', this.guete);
+    const hoch = this.stufe === 'hoch' || this.stufe === 'sehrhoch', wenig = this.stufe === 'niedrig', stoff = gemaelde('fest', this.guete), fern = gemaelde('fest', this.guete), wald = gemaelde('laub', this.guete);
     const lege = (n: string, x = 0, y = 0, z = 0, g = 1, ry = 0, weich = true, s = weich ? fern : stoff): Mesh => {
       const geo = teile.get(n);
       if (!geo) throw new Error(`Teil fehlt: ${n}`);
@@ -211,16 +211,16 @@ export class BurgBild {
     // Wasserfall aus den Hügeln ins Tal, mit Gischt am Fuß
     const fall = new Mesh(new PlaneGeometry(1, 1, 1, 1), new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uZeit: gemeinsam.uZeit, uPinsel: gemeinsam.uPinsel, uSonnenfarbe: gemeinsam.uSonnenfarbe, uHimmelslicht: gemeinsam.uHimmelslicht, uDunstWarm: gemeinsam.uDunstWarm },
       vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec2 vU; uniform float uZeit; uniform sampler2D uPinsel; uniform vec3 uSonnenfarbe,uHimmelslicht,uDunstWarm; void main(){ float t=pow(1.-vU.y,.6), st=smoothstep(.62,.58,vU.y)+smoothstep(.36,.32,vU.y); float b=.055+.030*st+.02*(1.-vU.y), x=(vU.x-.5-.035*(st-1.)-.02*sin(vU.y*7.))/b; float a=texture2D(uPinsel,vec2(x*.33,vU.y*.5*(1.2-.4*vU.y)+uZeit*.20)).r, c=texture2D(uPinsel,vec2(x*.8+.4,vU.y*.9+uZeit*.33)).r;
+      fragmentShader: `varying vec2 vU; uniform float uZeit; uniform sampler2D uPinsel; uniform vec3 uSonnenfarbe,uHimmelslicht,uDunstWarm; void main(){ float t=pow(clamp(1.-vU.y,0.,1.),.6), st=smoothstep(.62,.58,vU.y)+smoothstep(.36,.32,vU.y); float b=.055+.030*st+.02*(1.-vU.y), x=(vU.x-.5-.035*(st-1.)-.02*sin(vU.y*7.))/b; float a=texture2D(uPinsel,vec2(x*.33,vU.y*.5*(1.2-.4*vU.y)+uZeit*.20)).r, c=texture2D(uPinsel,vec2(x*.8+.4,vU.y*.9+uZeit*.33)).r;
         float A=smoothstep(1.,.72,abs(x)+(a-.5)*.5)*smoothstep(1.,.93,vU.y+(a-.5)*.05)*(.62+.5*c); float g=(smoothstep(.30,.0,vU.y)*smoothstep(.5,.1,abs(vU.x-.5))+.7*smoothstep(.07,.0,abs(vU.y-.60))*smoothstep(.16,.02,abs(vU.x-.5))+.6*smoothstep(.07,.0,abs(vU.y-.34))*smoothstep(.2,.02,abs(vU.x-.5)))*(.45+.7*texture2D(uPinsel,vU*vec2(1.4,.8)+vec2(uZeit*.02,-uZeit*.05)).r); vec3 f=(uSonnenfarbe*.36+uHimmelslicht*1.25)*(.62+.75*a*c*1.6); f=mix(f,uDunstWarm*1.15,g*.6+t*.12); gl_FragColor=vec4(f,clamp(max(A,g),0.,1.)*smoothstep(.0,.12,vU.y)); }` }));
     fall.scale.set(15, 17, 1); fall.position.set(3.6, -0.9, -40.2); fall.layers.set(EBENE_WEICH); this.gruppe.add(fall);
     // Zwei Felsinseln neben der Burg mit alten Eichen
     for (const [o, s] of [[LINKS, 1], [RECHTS, -1]] as const) {
       const m = lege('rosenfels', 0, 0, 0, 1); m.scale.set(2.1 * s, 1.6, 2.2); m.position.set(o.x - 10.1 * 2.1 * s, o.y + 1.3 * 1.6, o.z + 1);
-      lege('eiche', o.x + 0.9 * s * -1, o.y - 0.1, o.z - 2.2, 1.45, s > 0 ? 0.3 : 2.7);
+      lege('eiche', o.x + 0.9 * s * -1, o.y - 0.1, o.z - 2.2, s > 0 ? 1.45 : 1.12, s > 0 ? 0.3 : 2.7);
     }
     // Tannen: nahe einzeln, der Wald auf den Hügeln als eine Menge
-    const nahe: [number, number, number, number][] = [[-22, -6, -10, 1.7], [-19.5, -6.5, -13, 2.2], [-25.5, -7, -14, 2.5], [21.5, -6, -11, 1.9], [24.5, -7, -14, 2.5], [14.6, -7.5, -15, 2.0], [28, -7, -13, 2.1], [-29, -7, -12, 2.2], [-9.4, -7.5, -19, 2.5], [10.4, -7.5, -18, 2.3], [-1.6, -12, -8, 1.45], [1.3, -12.5, -10.5, 1.6], [0.1, -11.8, -6.5, 1.15], [3.6, -10.5, -13, 1.5]];
+    const nahe: [number, number, number, number][] = [[-22, -6, -10, 1.7], [-19.5, -6.5, -13, 2.2], [-25.5, -7, -14, 2.5], [21.5, -6, -11, 1.9], [24.5, -7, -14, 2.5], [14.6, -7.5, -15, 2.0], [28, -7, -13, 2.1], [-29, -7, -12, 2.2], [-9.4, -7.5, -19, 2.5], [10.4, -9.5, -18, 2.3], [-1.6, -12, -8, 1.45], [1.3, -12.5, -10.5, 1.6], [0.1, -11.8, -6.5, 1.15], [3.6, -10.5, -13, 1.5]];
     const nah = new InstancedMesh(teile.get('tanne')!, wald, nahe.length);
     nahe.forEach(([x, y, z, g], i) => setze(nah, i, x, y, z, 0, zufall(i) * 6, 0, g));
     const zahl = wenig ? 130 : hoch ? 340 : 230, viele = new InstancedMesh(teile.get('tanne_fern')!, fern, zahl);
@@ -416,7 +416,7 @@ export class BurgBild {
     return new ShaderMaterial({
       ...premultipliziert, depthWrite: true, uniforms: { uZeit: gemeinsam.uZeit, uSpieler: { value: new Color() }, uDa: { value: 0 } },
       vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvarying vec3 vN,vB,vWelt; void main(){ vec3 objectNormal=normal;\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\nvec3 transformed=position;\n#include <skinning_vertex>\nvec4 w=modelMatrix*vec4(transformed,1.); vWelt=w.xyz; vN=normalize(mat3(modelMatrix)*objectNormal); vB=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }',
-      fragmentShader: 'varying vec3 vN,vB,vWelt; uniform float uZeit,uDa; uniform vec3 uSpieler; void main(){ float r=pow(1.-abs(dot(normalize(vN),vB)),1.7), z=.5+.5*sin(vWelt.y*9.-uZeit*4.+sin(vWelt.x*5.)); vec3 c=mix(vec3(.20,.42,.70),uSpieler,.45)*(.30+.25*z)+mix(vec3(.8,1.3,1.8),uSpieler*1.6,.5)*r; float a=(.20+.55*r)*uDa; gl_FragColor=vec4(c*uDa*.72,a); }',
+      fragmentShader: 'varying vec3 vN,vB,vWelt; uniform float uZeit,uDa; uniform vec3 uSpieler; void main(){ float r=pow(max(0.,1.-abs(dot(normalize(vN),vB))),1.7), z=.5+.5*sin(vWelt.y*9.-uZeit*4.+sin(vWelt.x*5.)); vec3 c=mix(vec3(.20,.42,.70),uSpieler,.45)*(.30+.25*z)+mix(vec3(.8,1.3,1.8),uSpieler*1.6,.5)*r; float a=(.20+.55*r)*uDa; gl_FragColor=vec4(c*uDa*.72,a); }',
     });
   }
 }

@@ -24,7 +24,7 @@ export class Schildblase {
         void main(){ vO=position; vec4 e=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vB=normalize(-e.xyz); gl_Position=projectionMatrix*e; }`,
       fragmentShader: /* glsl */ `varying vec3 vN; varying vec3 vB; varying vec3 vO; uniform vec3 uFarbe,uOrt; uniform float uAn,uKraft,uTreffer,uPerfekt,uZeit;
         void main(){
-          float rand=pow(1.-abs(dot(normalize(vN),normalize(vB))),2.1);
+          float rand=pow(max(0.,1.-abs(dot(normalize(vN),normalize(vB)))),2.1);
           // Schindeln: versetzte Reihen mit runder Unterkante
           float reihe=(1.-vO.y)*4.6; float zeile=floor(reihe); vec2 q=vec2(fract(atan(vO.x,vO.z)*2.865+mod(zeile,2.)*.5)-.5,fract(reihe));
           float kante=length(vec2(q.x*1.05,max(q.y-.45,0.)))-.52; float linie=smoothstep(.075,.0,abs(kante))*step(.3,q.y)+smoothstep(.05,.0,abs(abs(q.x)-.5))*step(q.y,.55)*.7;

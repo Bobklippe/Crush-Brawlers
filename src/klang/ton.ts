@@ -53,6 +53,7 @@ class Ton {
       if (document.hidden) void this.ctx.suspend().catch(() => undefined); else this.wecke();
     });
     beiAenderung(() => this.regle());
+    setInterval(() => this.halteNach(), 700);
   }
 
   /** Lädt erst die Geräusche, dann die Musik. Hält den Start des Spiels nicht auf. */
@@ -74,6 +75,7 @@ class Ton {
       this.effekte.connect(presse);
       this.musik = ctx.createGain();
       this.leiser = ctx.createGain();
+      ctx.addEventListener('statechange', () => this.beginne());
       this.dumpf = ctx.createBiquadFilter();
       this.dumpf.type = 'lowpass';
       this.dumpf.frequency.value = 20000;
@@ -92,13 +94,35 @@ class Ton {
     }
   }
 
+  private fehlt = 0;
+  /**
+   * Holt nach, was verpasst wurde. Manche Handys halten den Ton kurz an, etwa beim Wechsel ins Vollbild, und setzen ihn ohne Meldung fort.
+   * Fällt der Musikwechsel genau da hinein, liefe sonst den ganzen Kampf die Titelmusik weiter. Auch ein misslungenes Laden wird wiederholt.
+   */
+  private halteNach(): void {
+    if (!this.ctx || document.hidden || (this.laeuft?.was ?? null) === this.will) { this.fehlt = 0; return; }
+    this.beginne();
+    const was = this.will;
+    if (!this.vorneFertig || !was || was === 'titel' || this.da(was) || ++this.fehlt % 12) return;
+    this.sparsam = true;
+    this.holt = null;
+    void this.holeKampf(was);
+  }
+
+  /** Nach einem Fehlversuch: Aufnahmen mit halber Feinheit, sie brauchen halb so viel Speicher. */
+  private sparsam = false;
+  private da(was: Kampfstueck): boolean { return SCHICHTEN.every((s) => this.stuecke.has(datei(was, s.n))); }
+
   private holt: Stueck | null = null;
   /** Lädt die Schichten eines Kampfstücks. Die anderen werden vergessen, alle zusammen brauchen auf dem Handy zu viel Speicher. */
   private async holeKampf(was: Kampfstueck): Promise<void> {
     if (!this.ctx || this.holt === was) return;
     this.holt = was;
     try {
-      const neu = await Promise.all(SCHICHTEN.map(async (s) => [datei(was, s.n), await this.hole(datei(was, s.n))] as const));
+      const neu: [string, Aufnahme][] = [], hol = async (n: string) => { neu.push([n, await this.hole(n, this.sparsam)]); };
+      // Reicht der Speicher nicht für alles zugleich, eines nach dem anderen, und die alten zuerst weg
+      if (this.sparsam) { for (const alt of ['kampf', 'turm', 'mond', 'traeger', 'burg'] as const) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n)); for (const s of SCHICHTEN) await hol(datei(was, s.n)); }
+      else await Promise.all(SCHICHTEN.map((s) => hol(datei(was, s.n))));
       if (this.holt !== was) return;
       for (const alt of ['kampf', 'turm', 'mond', 'traeger', 'burg'] as const) if (alt !== was) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n));
       for (const [n, a] of neu) this.stuecke.set(n, a);
@@ -106,10 +130,10 @@ class Ton {
     } catch { if (this.holt === was) this.holt = null; }
   }
 
-  private async hole(name: string): Promise<Aufnahme> {
+  private async hole(name: string, klein = false): Promise<Aufnahme> {
     const a = await fetch(`${import.meta.env.BASE_URL}klang/${name}.mp3`);
     if (!a.ok) throw new Error(`${name}: ${a.status}`);
-    const puffer = await this.ctx!.decodeAudioData(await a.arrayBuffer());
+    const puffer = await (klein ? new OfflineAudioContext(2, 1, 24000) : this.ctx!).decodeAudioData(await a.arrayBuffer());
     // Je nach Browser rutscht MP3 etwas nach hinten. Der Knacks am Anfang verrät, um wie viel
     const d = puffer.getChannelData(0), bis = Math.floor(0.085 * puffer.sampleRate);
     let wo = 0;
@@ -194,10 +218,10 @@ class Ton {
 
   private beginne(): void {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running' || (this.laeuft?.was ?? null) === this.will) return;
+    if (!ctx || (this.laeuft?.was ?? null) === this.will) return;
     const was = this.will;
-    if (was && !(was === 'titel' ? this.stuecke.has('titel') : SCHICHTEN.every((s) => this.stuecke.has(datei(was, s.n))))) {
-      // Noch nicht geladen: Das alte Stück verklingt trotzdem
+    if (was && (ctx.state !== 'running' || !(was === 'titel' ? this.stuecke.has('titel') : this.da(was)))) {
+      // Noch nicht geladen oder der Ton steht gerade: Das alte Stück verklingt trotzdem
       this.verklinge();
       return;
     }

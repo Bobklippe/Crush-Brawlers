@@ -100,7 +100,7 @@ export class TraummondBild {
     // Felsbrocken, wie sie auf den Mondfotos überall herumliegen: am Rand der Flächen (mit Schatten) und verstreut im Gelände
     const nah = ([[-11.9, 1.6, 0.20], [-9.1, -4.6, 0.42], [-8.4, 1.62, 0.15], [-3.4, -4.7, 0.46], [-2.4, 1.6, 0.17], [2.5, -4.7, 0.40], [3.6, 1.65, 0.20], [9.3, -4.7, 0.48], [10.3, 1.6, 0.18], [-4.9, 1.7, 0.12], [5.1, 1.65, 0.12], [-10.1, 1.7, 0.10]] as const)
       .map(([x, z, r]) => new Vector3(x, boden(x) + r * 0.12, z).toArray().concat(r));
-    const fern: number[][] = [], n = { niedrig: 40, mittel: 90, hoch: 150 }[this.stufe];
+    const fern: number[][] = [], n = { niedrig: 40, mittel: 90, hoch: 150, sehrhoch: 200 }[this.stufe];
     for (let i = 0; i < n; i++) {
       const z = -7 - ((i * 0.618) % 1) ** 1.6 * 46, x = (((i * 0.7549) % 1) - 0.5) * (26 - z * 1.5), r = 0.14 + ((i * 0.5698) % 1) ** 3 * (0.6 - z * 0.03), y = gelaende(x, z);
       if (y > -6) fern.push([x, y + r * 0.1, z, r]);

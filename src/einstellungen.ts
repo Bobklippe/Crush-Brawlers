@@ -5,7 +5,7 @@ import { LERNEN, type Staerke } from './regeln/lernen';
 export const STAERKEN = Object.keys(LERNEN) as Staerke[];
 export type Wahl = 'tilda' | 'onno' | 'adnaya' | 'kai' | 'sojina';
 export const WAHL: readonly Wahl[] = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'];
-export type Stufe = 'niedrig' | 'mittel' | 'hoch';
+export type Stufe = 'niedrig' | 'mittel' | 'hoch' | 'sehrhoch';
 
 export interface Einstellungen {
   qualitaet: 'auto' | Stufe;
@@ -49,7 +49,7 @@ function lade(): Einstellungen {
     const e = { ...STANDARD };
     if (roh && typeof roh === 'object') {
       const r = roh as Record<string, unknown>;
-      if (['auto', 'niedrig', 'mittel', 'hoch'].includes(String(r.qualitaet))) e.qualitaet = r.qualitaet as Einstellungen['qualitaet'];
+      if (['auto', 'niedrig', 'mittel', 'hoch', 'sehrhoch'].includes(String(r.qualitaet))) e.qualitaet = r.qualitaet as Einstellungen['qualitaet'];
       if (typeof r.ruhig === 'boolean') e.ruhig = r.ruhig;
       if (typeof r.kombosImmer === 'boolean') e.kombosImmer = r.kombosImmer;
       if (typeof r.wind === 'boolean') e.wind = r.wind;

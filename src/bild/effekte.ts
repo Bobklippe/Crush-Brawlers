@@ -23,7 +23,11 @@ export class Teilchensystem {
   private readonly art: InstancedBufferAttribute;
   private readonly geo = new InstancedBufferGeometry();
 
-  constructor(private readonly max: number) {
+  /** So viele leben höchstens zugleich, je nach Grafikstufe. */
+  grenze: number;
+
+  constructor(max: number) {
+    this.grenze = max;
     const q = new PlaneGeometry(1, 1);
     this.geo.index = q.index;
     this.geo.setAttribute('position', q.getAttribute('position'));
@@ -60,7 +64,7 @@ export class Teilchensystem {
   }
 
   neu(t: Partial<Teilchen> & { x: number; y: number; form: number }, farbe: Color, a = 1): void {
-    if (this.liste.length >= this.max) this.liste.shift();
+    while (this.liste.length >= this.grenze) this.liste.shift();
     this.liste.push({
       z: 0, vx: 0, vy: 0, vz: 0, alter: 0, dauer: 0.6, g0: 0.2, g1: 0.4, dreh: Math.random() * 6.28, vd: 0,
       zug: 2, schwer: 0, streck: 1, glut: 0, r: farbe.r, g: farbe.g, b: farbe.b, a, ...t,
@@ -216,6 +220,11 @@ export function treibgut(anzahl: number): Mesh {
 }
 
 /** Sturmböe: Regen, gerissenes Laub und geschwungene Windlinien. Außerhalb der Böe unsichtbar und ohne Kosten. */
+/** Wie viele Tropfen und Blätter der Sturm zeigt. */
+export function regne(g: Group, regen: number): void {
+  [regen, 26 + (regen >> 3)].forEach((n, i) => { ((g.children[i] as Mesh).geometry as InstancedBufferGeometry).instanceCount = n; });
+}
+
 export function sturm(regen: number): Group {
   const g = new Group();
   const uniforms = { uZeit: gemeinsam.uZeit, uBoe: gemeinsam.uBoe };

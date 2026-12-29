@@ -400,18 +400,67 @@ def tanne_nah(hoch=6.0):
     return F
 
 
+def flechtwerk(F, straenge, breite, oben, unten, auf=-.012):
+    """Keltisches Flechtband: Jeder Strang läuft abwechselnd über und unter den anderen. Unten durch heißt: Dort ist er unterbrochen.
+    `straenge`: Listen von Punkten (x, z), geschlossen, wenn der letzte gleich dem ersten ist."""
+    teile = [(s, i, Vector(b[i]), Vector(b[i + 1])) for s, b in enumerate(straenge) for i in range(len(b) - 1)]; kreuz = {s: [] for s in range(len(straenge))}; nr = 0
+    for a in range(len(teile)):
+        for b in range(a + 1, len(teile)):
+            s, i, p, q = teile[a]; t, k, u, v = teile[b]
+            if s == t and (abs(i - k) < 2 or abs(i - k) == len(straenge[s]) - 2): continue
+            r, w = q - p, v - u; n = r.x * w.y - r.y * w.x
+            if abs(n) < 1e-9: continue
+            e = u - p; x, y = (e.x * w.y - e.y * w.x) / n, (e.x * r.y - e.y * r.x) / n
+            if 0 <= x < 1 and 0 <= y < 1: kreuz[s].append((i + x, nr)); kreuz[t].append((k + y, nr)); nr += 1
+    lage = {}
+    for s in kreuz:
+        folge = sorted(kreuz[s]); start = 0
+        for m, (_, c) in enumerate(folge):
+            if c in lage: start = (not lage[c][1] if lage[c][0] != s else start) ^ (m % 2); break
+        for m, (_, c) in enumerate(folge):
+            if c not in lage: lage[c] = (s, bool((start + m) % 2))
+    for s, b in enumerate(straenge):
+        P = [Vector(q) for q in b]; laenge = [0]
+        for i in range(len(P) - 1): laenge.append(laenge[-1] + (P[i + 1] - P[i]).length)
+        zu = (P[0] - P[-1]).length < 1e-6
+        wo = lambda t: laenge[int(t)] + (laenge[min(int(t) + 1, len(P) - 1)] - laenge[int(t)]) * (t - int(t))
+        luecken = [wo(t) for t, c in kreuz[s] if (lage[c][1] if lage[c][0] == s else not lage[c][1])]; schritte = max(8, int(laenge[-1] / .022)); punkte = []
+        for m in range(schritte + 1):
+            l = laenge[-1] * m / schritte; i = next((k for k in range(len(P) - 1) if laenge[k + 1] >= l - 1e-9), len(P) - 2); f = (l - laenge[i]) / max(1e-9, laenge[i + 1] - laenge[i]); punkte.append((l, P[i].lerp(P[i + 1], f)))
+        for w, c, y in ((breite * .5 + .012, unten, auf), (breite * .5, oben, auf * 2)):
+            for m in range(schritte):
+                (l, a), (_, e) = punkte[m], punkte[m + 1]; mitte = l + laenge[-1] / schritte / 2
+                if any(min(abs(mitte - g), laenge[-1] - abs(mitte - g) if zu else 9) < breite * .5 + .020 for g in luecken): continue
+                def quer(k):
+                    v = punkte[(k - 1) % schritte if zu else max(0, k - 1)][1]; h = punkte[(k + 1) % schritte if zu else min(schritte, k + 1)][1]; d = (h - v).normalized(); return Vector((-d.y, d.x)) * w
+                q0, q1 = quer(m), quer(m + 1); offen(F, [(a.x - q0.x, y, a.y - q0.y), (a.x + q0.x, y, a.y + q0.y), (e.x + q1.x, y, e.y + q1.y), (e.x - q1.x, y, e.y - q1.y)], [(0, 1, 2, 3)], [c] * 4)
+
+
 def banner():
-    """Zerschlissenes Banner mit Flechtknoten, hängt von z = 0 nach unten. Das Spiel lässt es wehen."""
-    F = Form(); nx, nz = 10, 16; rot, rot2 = farbe("#a51f33"), farbe("#6d1428"); p, c = [], []
+    """Zerschlissenes Hausbanner in altem Blau, hängt von z = 0 nach unten. Das Spiel lässt es wehen.
+    Wappen: Krone, darunter ein dreisträngiger Flechtring mit Dreifaltigkeitsknoten, darunter eine Triskele, an beiden Seiten eine Flechtborte."""
+    F = Form(); nx, nz = 12, 18; blau, blau2, borte = farbe("#33475f"), farbe("#1c2839"), farbe("#7d6c4a"); gold, dunkel = farbe("#b39a66"), farbe("#141b28"); p, c = [], []
     for k in range(nz + 1):
         for i in range(nx + 1):
             u, v = i / nx - .5, k / nz; fetzen = (.16 * abs(math.sin(i * 1.9)) + .10 * math.sin(i * 4.1)) if k == nz else 0
-            p.append((u * 1.1 * (1 - .06 * math.sin(v * 9)), 0, -v * 2.7 + fetzen - (.22 * (1 - abs(u) * 2) if k > nz - 3 else 0)))
-            c.append(ton(GOLD if abs(u) > .44 else misch(rot, rot2, min(1, v * .7 + .25 * abs(math.sin(i * 1.3)))), .08))
+            p.append((u * 1.3 * (1 - .05 * math.sin(v * 9)), 0, -v * 2.9 + fetzen - (.22 * (1 - abs(u) * 2) if k > nz - 3 else 0)))
+            c.append(ton(borte if abs(u) > .47 else misch(blau, blau2, min(1, v * .6 + .3 * abs(math.sin(i * 1.3)))), .08))
     n = nx + 1; offen(F, p, [(k * n + i, k * n + i + 1, (k + 1) * n + i + 1, (k + 1) * n + i) for k in range(nz) for i in range(nx)], c)
-    for m in range(3): w = m * 2.0944 + 1.5708; F.schlauch([(math.cos(w) * .13 + math.cos(6.2832 * j / 14) * .17, -.03, -1.05 + math.sin(w) * .13 + math.sin(6.2832 * j / 14) * .17) for j in range(15)], .020, GOLD, 4, GLANZ)
-    F.schlauch([(math.cos(6.2832 * j / 20) * .36, -.03, -1.05 + math.sin(6.2832 * j / 20) * .36) for j in range(21)], .022, GOLD, 4, GLANZ)
-    F.schlauch([(-.68, 0, .02), (.68, 0, .02)], .035, HOLZ, 6); return F
+    T = 2 * math.pi; m = -1.12
+    # Der Ring: ein einziger Strang, der dreimal herumläuft und sich dabei selbst verflicht
+    flechtwerk(F, [[(math.cos(3 * T * j / 240) * (.385 + .085 * math.cos(8 * T * j / 240)), m + math.sin(3 * T * j / 240) * (.385 + .085 * math.cos(8 * T * j / 240))) for j in range(240)] + [(.47, m)]], .034, gold, dunkel)
+    # Innen der Dreifaltigkeitsknoten, ebenfalls ein Strang ohne Ende
+    knoten = [((math.sin(T * j / 90) + 2 * math.sin(2 * T * j / 90)) * .082, m - .01 - (math.cos(T * j / 90) - 2 * math.cos(2 * T * j / 90)) * .082) for j in range(90)]; flechtwerk(F, [knoten + [knoten[0]]], .040, gold, dunkel)
+    # Borten: je zwei Stränge umeinander
+    for s in (-1, 1): flechtwerk(F, [[(s * .555 + q * .034 * math.sin(j * .42), -.16 - j * .0285) for j in range(80)] for q in (-1, 1)], .020, gold, dunkel)
+    # Triskele: drei Spiralen aus einer Mitte
+    for w in range(3):
+        a = w * T / 3 + math.pi / 2; mx, mz = math.cos(a) * .125, -1.93 + math.sin(a) * .125
+        flechtwerk(F, [[(mx + math.cos(a + math.pi - j * .30) * (.128 - .0036 * j), mz + math.sin(a + math.pi - j * .30) * (.128 - .0036 * j)) for j in range(32)]], .030, gold, dunkel)
+    # Krone mit fünf Zacken
+    z0 = -.50; zack = [(-.24, z0), (-.29, z0 + .20), (-.16, z0 + .11), (-.12, z0 + .25), (0, z0 + .13), (.12, z0 + .25), (.16, z0 + .11), (.29, z0 + .20), (.24, z0)]
+    offen(F, [(x, -.02, z) for x, z in zack] + [(0, -.02, z0)], [(9, i + 1, i) for i in range(8)], [gold] * 10); offen(F, [(-.25, -.02, z0 - .03), (.25, -.02, z0 - .03), (.25, -.02, z0 - .075), (-.25, -.02, z0 - .075)], [(0, 1, 2, 3)], [gold] * 4)
+    F.schlauch([(-.76, 0, .02), (.76, 0, .02)], .035, HOLZ, 6); return F
 
 
 # ---------------------------------------------------------------- Nur nachts

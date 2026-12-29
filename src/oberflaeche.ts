@@ -669,7 +669,7 @@ export class Oberflaeche {
     });
     zeile('sprache', sprache);
     const wahl = el('select');
-    for (const q of ['auto', 'niedrig', 'mittel', 'hoch'] as const) {
+    for (const q of ['auto', 'niedrig', 'mittel', 'hoch', 'sehrhoch'] as const) {
       const o = et('option', '', q);
       o.value = q;
       o.selected = einstellungen.qualitaet === q;

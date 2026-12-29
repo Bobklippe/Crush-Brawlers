@@ -37,9 +37,9 @@ function schuppenstoff(): ShaderMaterial {
         float ndl=dot(N,uSonne), licht=smoothstep(-.18,.70,ndl+strich*.25), hoch=N.y*.5+.5;
         vec3 c=b*(uSonnenfarbe*licht*mix(.55,1.,ao)+mix(uBodenlicht,uHimmelslicht,hoch)*1.35*mix(vec3(.45,.30,.48),vec3(1.),ao));
         // Gegenlicht scheint durch die dünne Haut
-        if(haut>.5){ float durch=smoothstep(.05,.9,-dot(N,uSonne))*.8+pow(max(0.,dot(-V,uSonneHimmel)),4.)*1.3; c*=.78; c+=b*vec3(1.2,.55,.30)*uSonnenfarbe*durch*(.18+.55*texture2D(uPinsel,vRuhe.xz*.22).r); c+=b*vec3(1.6,.6,.2)*uGlut*.35; }
+        if(haut>.5){ float durch=smoothstep(.05,.9,-dot(N,uSonne))*.8+pow(max(0.,dot(-V,uSonneHimmel)),4.)*1.3; c*=.78; c+=b*vec3(.95,.62,.42)*uSonnenfarbe*durch*(.14+.38*texture2D(uPinsel,vRuhe.xz*.22).r); c+=b*vec3(1.6,.6,.2)*uGlut*.35; }
         vec3 H=normalize(uSonne+V); c+=uSonnenfarbe*pow(max(dot(N,H),0.),mix(18.,46.,step(.4,mat)))*(.10+.30*glanz+.35*step(.4,mat)*step(mat,.7))*ao;
-        float r=pow(1.-max(dot(N,V),0.),2.6); c+=uRand*(b*.8+.05)*r*.8*smoothstep(-.5,.7,dot(N,normalize(vec3(-.6,.7,-.35))))*ao;
+        float r=pow(clamp(1.-dot(N,V),0.,1.),2.6); c+=uRand*(b*.8+.05)*r*.8*smoothstep(-.5,.7,dot(N,normalize(vec3(-.6,.7,-.35))))*ao;
         // Die Glut steigt vor dem Feuerstoß durch Brust und Hals
         if(uFeder<.5&&mat<.12){ float s=smoothstep(.6,1.6,vRuhe.x)*smoothstep(5.2,3.9,vRuhe.x), unten=smoothstep(.35,-.35,N.y+vRuhe.y*.0); c+=vec3(3.4,1.05,.16)*uGlut*s*unten*(.35+.65*texture2D(uPinsel,vSchuppe*.3-uZeit*.12).r); }
         if(mat>.75) c=vFarbe*(1.5+uGlut*4.5);
@@ -197,8 +197,8 @@ export class Drachenschau {
   private drueber = false;
 
   constructor(drache: Object3D, adler: Object3D, private readonly teilchen: Teilchensystem) {
-    this.drache = new Flieger(drache, 'drache', 1);
-    this.adler = new Flieger(adler, 'adler', 1.75);
+    this.drache = new Flieger(drache, 'drache', 0.82);
+    this.adler = new Flieger(adler, 'adler', 1.5);
     this.gruppe.add(this.drache.gruppe, this.adler.gruppe);
     this.drache.abschlag = () => { if (this.nah < 60) this.laut?.('schwinge', clamp(1.1 - this.nah / 60, 0.12, 1)); };
   }
@@ -216,34 +216,34 @@ export class Drachenschau {
 
   starte(was: Szene, kamera: PerspectiveCamera): void {
     kamera.updateMatrixWorld();
-    const C = kamera.position, r = zwischen, v = (x: number, y: number, z: number) => new Vector3(x, y, z), vorn = kamera.getWorldDirection(new Vector3());
-    /** Ein Punkt im Bild: x und y von -1 bis 1, dazu die Tiefe. So bleibt er im Himmel sichtbar, egal wie nah die Kamera gerade ist. */
-    const b = (x: number, y: number, tief: number) => { const p = v(x, y, 0.5).unproject(kamera).sub(C); return p.multiplyScalar(tief / p.dot(vorn)).add(C); };
+    const C = kamera.position, r = zwischen, v = (x: number, y: number, z: number) => new Vector3(x, y, z);
     this.szene = this.letzte = was; this.t = 0; this.gebruellt = 0; this.drueber = false; this.krach = 0; this.spiegel = muenze();
     this.feuer = []; this.drache.greift = this.adler.greift = 0; this.adler.gruppe.visible = false;
     const s = was === 'rechts' ? -1 : was === 'links' ? 1 : muenze();
     let p: Vector3[] = [];
+    // Alle Wege führen um die Mauern herum: rechts am Giebel vorbei (er steht bei x -9 bis 3, z -20 bis -14, bis y 14), hinter ihm entlang oder über alles hinweg.
+    // Das Schloss (x -4 bis 26, z -78 bis -67) umfliegt er seitlich. `node werkzeuge/drache.mjs … stoss` prüft jeden Punkt der Haut gegen alle Mauern
     if (was === 'frontal') {
-      const ab = s * r(0.05, 0.4), e = r(-0.12, 0.12);
-      p = [b(0.3 + ab * 0.8, r(0.55, 0.75), 100), b(0.32 + e, r(0.6, 0.7), 74), b(0.26 + e, 0.52, 52), b(0.12 + e, 0.40, 34), b(0.05 + e, 0.50, 26), b(e * 0.6, 0.95, 16), b(0, 1.7, 8.5), v(C.x, C.y + 6.5, C.z + 3), v(C.x, C.y + 11, C.z + 22)];
-      this.dauer = r(9, 11); if (Math.random() < 0.8) this.feuer.push([0.44, 0.58]);
+      const x = r(10.7, 11.3), y = r(6.4, 7.0), weit = s > 0 ? -58 : 66;
+      p = [v(weit, r(17, 22), -62), v(weit * 0.5, r(12, 14), -54), v(weit * 0.15 + x * 0.7, 9, -44), v(x, y + 0.4, -35), v(x, y, -28), v(x, y + 1.6, -21.5), v(x - 0.2, y + 4.2, -13), v(x - 1.5, y + 8, -2), v(3, 18, Math.max(12, C.z)), v(0, 25, C.z + 30)];
+      this.dauer = r(9.5, 11.5); if (Math.random() < 0.8) this.feuer.push([0.42, 0.56]);
     } else if (was === 'zurueck') {
-      const e = r(-0.15, 0.15);
-      p = [v(C.x, C.y + 8, C.z + 9), v(C.x, C.y + 6, C.z + 1), b(e, 1.35, 11), b(e, 0.62, 24), b(0.12 + e, 0.42, 38), b(0.26 + e, 0.5, 62), b(0.36 + e, r(0.6, 0.75), 95), b(s * r(0.1, 0.8), 0.62, 150)];
-      this.dauer = r(8, 10); if (Math.random() < 0.4) this.feuer.push([0.55, 0.68]);
+      const x = r(10.9, 11.6), weit = s > 0 ? -48 : 60;
+      p = [v(2, 22, C.z + 14), v(5, 17.5, C.z), v(x - 1, 14, 2), v(x, 11.2, -11), v(x, 8.2, -21), v(x - 0.2, r(6.4, 7.4), -31), v(x * 0.7 + weit * 0.15, 8.5, -44), v(weit * 0.5, 13, -54), v(weit * 1.1, 21, -70)];
+      this.dauer = r(8.5, 10.5); if (Math.random() < 0.4) this.feuer.push([0.55, 0.68]);
     } else if (was === 'links' || was === 'rechts') {
-      const t = r(25, 32), h = () => r(0.36, 0.62);
-      p = [b(-s * 1.55, h(), t + r(0, 8)), b(-s * 0.75, h(), t), b(s * r(-0.1, 0.1), r(0.40, 0.56), t - r(0, 2)), b(s * 0.75, h(), t + r(-2, 3)), b(s * 1.7, r(0.6, 0.95), t + r(0, 20))];
-      this.dauer = r(7, 9.5); if (Math.random() < 0.7) { const a = r(0.32, 0.5); this.feuer.push([a, a + 0.15]); }
+      const h = () => r(7, 9.6);
+      p = [v(-s * 62, h() + 3, -42), v(-s * 28, h(), -34), v(r(-2, 2), h(), -32.5), v(s * 28, h(), -34), v(s * 64, h() + 5, -44)];
+      this.dauer = r(9, 11.5); if (Math.random() < 0.7) { const a = r(0.36, 0.5); this.feuer.push([a, a + 0.13]); }
     } else if (was === 'kreis') {
-      const m = b(r(-0.1, 0.15), 0.5, 50), R = r(12, 16), n = 9;
-      p = [b(-s * 1.7, 0.7, 105)]; for (let i = 0; i <= n; i++) { const a = (i / n) * 5.6 + 2.6; p.push(v(m.x + s * Math.cos(a) * R, m.y + Math.sin(a * 1.7) * 3, m.z + Math.sin(a) * R * 0.8)); } p.push(b(s * 1.8, 0.9, 120));
+      const m = v(r(2, 9), r(9.5, 11), -45), R = r(10, 13), n = 9;
+      p = [v(-s * 72, 20, -48)]; for (let i = 0; i <= n; i++) { const a = (i / n) * 5.6 + 2.6; p.push(v(m.x + s * Math.cos(a) * R, m.y + Math.sin(a * 1.7) * 2.5, m.z + Math.sin(a) * R * 0.7)); } p.push(v(s * 74, 24, -52));
       this.dauer = r(17, 21); const a = r(0.3, 0.45); this.feuer.push([a, a + 0.08], [a + 0.24, a + 0.31]);
     } else if (was === 'tief') {
-      // Taucht hinter der Burg ab, jagt aus dem Tal wieder hoch
-      p = [b(-0.9, 0.95, 60), b(-0.45, 0.35, 46), b(-0.1, -0.75, 32), b(0.02, -0.55, 29), b(0.06, 0.05, 28), b(0.08, 0.5, 28), b(0.12, 0.95, 27), b(s * 0.5, 1.9, 28)];
-      this.dauer = r(8, 9.5); this.feuer.push([0.56, 0.72]);
-    } else { this.dauer = 21; this.adler.beginne(); this.platz.copy(b(0.16, 0.46, 45)); }
+      // Taucht hinter der Burg ins Tal und schießt rechts neben dem Giebel wieder hoch
+      p = [v(-56, 20, -50), v(-26, 13, -42), v(-6, 4.5, -36), v(6, 2.2, -33), v(11, 3.6, -31), v(11.6, 7, -29.5), v(12, 13, -28.5), v(12 + s * 4, 26, -26), v(12 + s * 12, 40, -26)];
+      this.dauer = r(8, 9.5); this.feuer.push([0.62, 0.76]);
+    } else { this.dauer = 21; this.adler.beginne(); this.platz.set(r(4, 9), 10.5, -45); }
     this.bahn = p.length ? new CatmullRomCurve3(p, false, 'centripetal') : null;
     this.bahn?.getLengths(120);
     this.drache.beginne();
@@ -266,7 +266,7 @@ export class Drachenschau {
       this.bahn.getPointAt(w, o); this.bahn.getTangentAt(w, r);
       const ziel = this.szene === 'frontal' ? (u < 0.8 ? k.copy(kamera.position) : null) : this.szene === 'tief' || (this.szene !== 'zurueck' && u > 0.3 && u < 0.7) ? k.set(0, 2, 0) : null;
       this.drache.schritt(dt, this.zeit, o, r, ziel, this.szene === 'tief' && u > 0.45 ? 0.5 : bremst * 0.6);
-      if (!this.drueber && (this.szene === 'frontal' ? o.z > kamera.position.z - 11 : this.szene === 'zurueck' && o.z < kamera.position.z)) { this.drueber = true; this.ueber?.(); }
+      if (!this.drueber && (this.szene === 'frontal' ? o.z > -4 : this.szene === 'zurueck' && o.z < kamera.position.z)) { this.drueber = true; this.ueber?.(); }
     } else this.kaempfe(dt, u);
     this.nah = this.drache.gruppe.position.distanceTo(kamera.position);
     this.atme(dt, u);

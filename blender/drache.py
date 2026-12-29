@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gemeinsam import *
 
 R = random.Random(11)
-RUECKEN, ROT, FLANKE, BAUCH = farbe("#3a1016"), farbe("#8e1f1a"), farbe("#c2401f"), farbe("#e0a050")
-HAUT, HAUT2, KNOCHEN = farbe("#c8481c"), farbe("#7a1a18"), farbe("#4a1418")
+RUECKEN, ROT, FLANKE, BAUCH = farbe("#2b2423"), farbe("#573229"), farbe("#754a35"), farbe("#ab9270")   # altes Kupfer und Rost, nicht knallrot
+HAUT, HAUT2, KNOCHEN = farbe("#7e4a36"), farbe("#4a2c28"), farbe("#33221f")
 HORN, HORNSPITZE, ZAHN = farbe("#2a1c20"), farbe("#c9a06a"), farbe("#f0e2c0")
 GLUT, AUGE = farbe("#ff8a24"), farbe("#ffd23c")
 FLUGHAUT = 0.25

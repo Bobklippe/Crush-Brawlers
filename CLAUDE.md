@@ -31,7 +31,7 @@ Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und
   Stellen verbessern. Mindestens dreimal, bevor etwas gezeigt wird.
 - Erkennbar geht vor: Man sieht immer, wo die Figuren stehen.
 - Flüssig auf dem Handy (60 Bilder/s). Wird es eng, sinkt zuerst die Bildqualität, nie das Spieltempo.
-  Drei Qualitätsstufen, auch die kleinste hat Stimmung. Kamerarucken und Blitze sind verringerbar.
+  Vier Qualitätsstufen mit Automatik (`src/bild/qualitaet.ts`): Sie senkt schnell und hebt langsam, eine höhere Stufe kommt nur zwischen zwei Kämpfen. Auch die kleinste hat Stimmung. Kamerarucken und Blitze sind verringerbar.
 - Erster Start höchstens 10 MB.
 
 ## Repository
@@ -77,7 +77,7 @@ Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und
 - Kampfmusik besteht aus fünf gleich langen Spuren, die `src/klang/ton.ts` je nach vollstem Balken einblendet. Beim Rauswurf spielt nur das
   Schlagzeug weiter, darüber die Belohnungsmelodie. Jede neue Arena bekommt ihr eigenes Stück nach demselben Aufbau.
 - `src/klang/geschehen.ts` ordnet jedem Ereignis der Regeln einen Klang zu. Neue Figur, neuer Angriff: Klang mitdenken. Leichte Treffer
-  kurz und hell, schwere dumpf und lang, auch auf Handylautsprechern hörbar. Prüfen mit `node werkzeuge/klang.mjs`.
+  kurz und hell, schwere dumpf und lang, auch auf Handylautsprechern hörbar. Prüfen mit `node werkzeuge/klang.mjs`. Verpasste Musikwechsel holt `halteNach` in `ton.ts` nach.
 - Große Effekte mit `node werkzeuge/knall.mjs` Bild für Bild ansehen. Feuer lodert hinter den Kämpfern, damit man sie immer erkennt.
 
 - Sturmböen: Regeln in `src/regeln/spiel.ts` (`WIND` in `werte.ts`), Bild mit `node werkzeuge/wind.mjs` prüfen. Der Boden wird dabei nass (`uNass`).
@@ -110,7 +110,7 @@ Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und
   das Bild `src/bild/traeger.ts` (Modelle aus `blender/traeger.py`, danach `node werkzeuge/traeger.mjs packe`; Schatten nach derselben Formel wie `imSchatten`), den Himmel `erdhimmel.ts` mit echter Erdkarte aus `blender/erde.py`. Jäger fegen beim Landen und Starten quer übers Deck. Eigene Klänge sind tief und kurz (kein Rauschen, nichts Hohes), die Musik macht `klang/musik_traeger.py`. Prüfen mit `node werkzeuge/traeger.mjs`.
 - Sojinas Burgruine (Märchenwald, Tag und Nacht, ausgearbeitet): Tageslauf, Geistermauern (`Teil`: stehen nur nachts, zerfallen am Morgen), Mondschein, Spiegelgeist und wechselnder Spuk (Geisterhände, Besessenheit, Giftnebel, Glocke; `Spuk`) rechnet `src/regeln/burg.ts`,
   das Bild `src/bild/burgruine.ts`, Himmel und Tageslicht `burghimmel.ts`, die Modelle `blender/burgruine.py` und `burgwesen.py` (Märchenwesen im Hintergrund), danach `node werkzeuge/traeger.mjs packe burgruine` bzw. `burgwesen`. Musik `klang/musik_burgruine.py`. Prüfen mit `node werkzeuge/burgruine.mjs`.
-  Feuerdrache und Riesenadler am Himmel sind reiner Schmuck: Modell `blender/drache.py`, Flug, Szenen und Feuer `src/bild/drache.ts` (Bahnen in Bildanteilen und Tiefe, gemischt aus einem Beutel). Prüfen mit `node werkzeuge/drache.mjs`.
+  Feuerdrache und Riesenadler am Himmel sind reiner Schmuck: Modell `blender/drache.py`, Flug, Szenen und Feuer `src/bild/drache.ts` (Bahnen in Bildanteilen und Tiefe, gemischt aus einem Beutel). Er fliegt nie durch Mauern: `node werkzeuge/drache.mjs <adresse> hoch stoss` prüft jeden Weg.
 - Länge und Abstand aller Gefahren hängen an der Schwierigkeit (`GEFAHR` in `src/regeln/gefahr.ts`, `haerte` im Zustand): schwerer heißt länger und öfter, aber auch auf „Sehr leicht“ bleiben sie ein tragender Teil. Üben, zu zweit und online gilt Mittel. Neue Gefahr: immer über `lang` und `ruhe`, `tests/gefahr.test.ts` prüft den Anteil.
 - Über der höchsten festen Fläche hat jede Arena bewegte obere Etagen: Orte und Fahrpläne in `src/regeln/etage.ts` (`orte`, `stelle` hängt sie an), Bild `src/bild/etage.ts`, Modelle `blender/etagen.py`. Sie kommen auch aus der Tiefe, tragen nur vorn (`z` gleich 0) und blinken, bevor sie verschwinden.
   Neue Arena: gleich dort eintragen. Prüfen mit `node werkzeuge/etagen.mjs`. Kombo-Tests laufen mit `flach: true` ohne sie.

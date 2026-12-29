@@ -1,5 +1,5 @@
 import {
-  Color, HalfFloatType, LinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4,
+  Color, HalfFloatType, LinearFilter, RGBAFormat, RGBFormat, UnsignedInt101111Type, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer,
 } from 'three';
 import { gemeinsam, SONNE_HIMMEL } from './licht';
@@ -44,7 +44,7 @@ export class Nachbearbeitung {
   readonly einschlagFarbe = new Color(1, 1, 1);
 
   constructor(private readonly r: WebGLRenderer) {
-    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float mitStrahl,zeit,dunkel,boe,nacht,uOrt,uGrau; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
+    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float scharf; uniform vec2 px; uniform float mitStrahl,zeit,dunkel,boe,nacht,uOrt,uGrau; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
       vec3 film(vec3 x){ x*=.80; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       void main(){
         vec2 zug=vec2(0.); float kante=0.;
@@ -52,6 +52,9 @@ export class Nachbearbeitung {
         vec3 c=texture2D(t,u+zug).rgb;
         // Am Rand der Welle zerfällt das Licht in Farben, wie in dickem Glas
         if(dot(zug,zug)>1e-7){ c.r=texture2D(t,u+zug*1.45).r; c.b=texture2D(t,u+zug*.55).b; c+=c*kante*14.; }
+        // Rechnet das Bild gröber, als der Bildschirm ist, werden Kanten nachgeschärft, nie über die Helligkeit der Nachbarn hinaus
+        if(scharf>0.){ vec3 a=texture2D(t,u+vec2(px.x,0.)).rgb,b=texture2D(t,u-vec2(px.x,0.)).rgb,d=texture2D(t,u+vec2(0.,px.y)).rgb,e=texture2D(t,u-vec2(0.,px.y)).rgb;
+          c=clamp(c+(c-(a+b+d+e)*.25)*scharf,min(c,min(min(a,b),min(d,e))),max(c,max(max(a,b),max(d,e)))); }
         c+=texture2D(g,u).rgb*.55;
         if(mitStrahl>.5) c+=texture2D(s,u).rgb*mix(vec3(1.,.72,.45)*.55,vec3(.62,.85,1.15)*.16,uOrt)*(1.-.45*uGrau);
         // Randabdunklung ins Violette
@@ -76,23 +79,27 @@ export class Nachbearbeitung {
         c+=(fract(sin(dot(gl_FragCoord.xy+fract(zeit)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;
         gl_FragColor=vec4(c,1.);
       }`,
-      { uOrt: gemeinsam.uOrt, uGrau: gemeinsam.uGrau, t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, nacht: { value: 0 }, boe: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, wellen: { value: this.wellen }, einschlag: { value: this.einschlag }, einschlagFarbe: { value: this.einschlagFarbe } });
+      { scharf: { value: 0 }, px: { value: new Vector2() }, uOrt: gemeinsam.uOrt, uGrau: gemeinsam.uGrau, t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, nacht: { value: 0 }, boe: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, wellen: { value: this.wellen }, einschlag: { value: this.einschlag }, einschlagFarbe: { value: this.einschlagFarbe } });
     this.buehne.add(this.flaeche);
     this.flaeche.frustumCulled = false;
   }
 
-  groesse(b: number, h: number, g: Guete): void {
+  /** `anteil`: Bildpunkte im Verhältnis zu dem, was der Bildschirm zeigen könnte. */
+  groesse(b: number, h: number, g: Guete, anteil = 1): void {
     this.weg();
-    const art = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false } as const;
+    const klein = g.sparfarben && this.r.extensions.has('EXT_color_buffer_float');
+    const art = { type: klein ? UnsignedInt101111Type : HalfFloatType, format: klein ? RGBFormat : RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false } as const;
+    this.schluss.uniforms.scharf!.value = anteil < 0.9 ? Math.min(0.9, (1 - anteil) * 1.6) : 0;
+    (this.schluss.uniforms.px!.value as Vector2).set(1 / b, 1 / h);
     (this.schluss.uniforms.aus!.value as Vector2).set(b / h, 1);
-    this.szene = new WebGLRenderTarget(b, h, { ...art, depthBuffer: true, samples: g.kantenglaettung });
+    this.szene = new WebGLRenderTarget(b, h, { ...art, depthBuffer: true, resolveDepthBuffer: false, samples: g.kantenglaettung });
     let x = Math.max(2, b >> 2), y = Math.max(2, h >> 2);
     for (let i = 0; i < g.glanzStufen; i++) {
       this.stufen.push(new WebGLRenderTarget(x, y, art));
       x = Math.max(2, x >> 1);
       y = Math.max(2, y >> 1);
     }
-    if (g.strahlen) this.strahl = new WebGLRenderTarget(Math.max(2, b >> 3), Math.max(2, h >> 3), art);
+    if (g.strahlen) this.strahl = new WebGLRenderTarget(Math.max(2, Math.floor(b / g.strahlen)), Math.max(2, Math.floor(h / g.strahlen)), art);
   }
 
   private male(m: ShaderMaterial, ziel: WebGLRenderTarget | null, dazu = false): void {

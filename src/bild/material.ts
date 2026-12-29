@@ -85,11 +85,19 @@ float schattenprobe(sampler2DShadow s, mat4 m, vec3 p, float px, float bias) {
   vec3 q = (m * vec4(p, 1.0)).xyz;
   if (q.x < 0.002 || q.x > 0.998 || q.y < 0.002 || q.y > 0.998 || q.z > 1.0) return 1.0;
   q.z -= bias;
-  #if SCHATTEN > 1
+  #if SCHATTEN > 2
+    // 4 x 4 Proben: breite, samtige Ränder
+    float s16 = 0.0;
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) s16 += texture(s, q + vec3((float(i) - 1.5) * px * 1.5, (float(j) - 1.5) * px * 1.5, 0.0));
+    return s16 * 0.0625;
+  #elif SCHATTEN > 1
     // 3 x 3 Proben mit Gewicht zur Mitte: weiche, ruhige Schattenränder
     vec3 x = vec3(px * 1.35, 0., 0.), y = vec3(0., px * 1.35, 0.);
     return 0.25 * texture(s, q) + 0.125 * (texture(s, q + x) + texture(s, q - x) + texture(s, q + y) + texture(s, q - y))
       + 0.0625 * (texture(s, q + x + y) + texture(s, q + x - y) + texture(s, q - x + y) + texture(s, q - x - y));
+  #elif SCHATTEN < 1
+    vec3 x = vec3(px * .6, px * .6, 0.);
+    return 0.5 * (texture(s, q + x) + texture(s, q - x));
   #else
     vec3 x = vec3(px * .85, px * .85, 0.), y = vec3(px * .85, -px * .85, 0.);
     return 0.25 * (texture(s, q + x) + texture(s, q - x) + texture(s, q + y) + texture(s, q - y));
@@ -250,7 +258,7 @@ void main() {
   #endif
 
   // Heller Rand gegen den Hintergrund
-  float rand = 1.0 - max(dot(N, V), 0.0);
+  float rand = clamp(1.0 - dot(N, V), 0.0, 1.0);   // nie unter null, sonst rechnen manche Handys schwarze Punkte
   float zurSonne = smoothstep(-0.5, 0.7, dot(N, normalize(vec3(-0.75, 0.55, -0.35))));
   #ifdef ART_FIGUR
     c = c * 1.12 + basis * mix(vec3(0.46, 0.38, 0.42), vec3(0.62, 0.50, 0.40), uOrt);

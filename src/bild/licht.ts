@@ -152,6 +152,12 @@ export class Schatten {
     this.zeichne(r, szene, this.kNah, this.nah, gemeinsam.uSchattenNahM.value, mitte);
   }
 
+  /** Legt beide Karten leer an. Sonst meckert der Grafiktreiber, wenn im Menü schon vor dem ersten Schatten gezeichnet wird. */
+  leere(r: WebGLRenderer): void {
+    for (const t of [this.fest, this.nah]) { r.setRenderTarget(t); r.clear(); }
+    r.setRenderTarget(null);
+  }
+
   weg(): void {
     for (const t of [this.fest, this.nah]) {
       t.depthTexture?.dispose();

@@ -33,7 +33,7 @@ export class Buehne {
   private readonly r: WebGLRenderer;
   private readonly szene = new Scene();
   private readonly nach: Nachbearbeitung;
-  private readonly guete = { ...GUETE[schaetze()], strahlen: false, glanzStufen: 3 };
+  private readonly guete = { ...GUETE[schaetze()], strahlen: 0, glanzStufen: 3 };
   private readonly vielfach = new ArrayCamera([]);
   private readonly alle: Figur[] = [];
   private himmel!: Himmel;

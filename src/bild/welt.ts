@@ -10,14 +10,14 @@ import { FIGUREN } from '../regeln/werte';
 import { FARBTON, LEUCHTFARBEN, REINFARBEN, verteileKleider } from '../farben';
 import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
-import { rauch, sturm, Teilchensystem, treibgut } from './effekte';
+import { rauch, regne, sturm, Teilchensystem, treibgut } from './effekte';
 import { Himmel, ladeWolken } from './himmel';
 import { druck } from './druck';
 import { EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten, stimmeEin } from './licht';
 import { Nachbearbeitung } from './nachbearbeitung';
 import { pinselstruktur } from './pinsel';
 import { machLeichter } from './leichter';
-import { GUETE, merkeStufe, schaetze, Waechter } from './qualitaet';
+import { GUETE, schaetze, sinke, steige, STUFEN, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
 import { LeuchtturmBild } from './leuchtturm';
@@ -30,8 +30,6 @@ import { ARENEN, type ArenaName } from '../regeln/arena';
 import { stelle } from '../regeln/leuchtturm';
 import { Spezialbild } from './spezial';
 import { BLITZLICHT, Gewalten } from './gewalten';
-
-const STUFEN: Stufe[] = ['niedrig', 'mittel', 'hoch'];
 
 /** Hält alles zusammen, was man sieht. Bekommt nur fertige Zustände aus den Regeln. */
 const PERFEKT = new Color(4.6, 3.4, 1.5);
@@ -118,11 +116,9 @@ export class Welt {
     this.stufe = einstellungen.qualitaet === 'auto' ? schaetze() : einstellungen.qualitaet;
     this.nach = new Nachbearbeitung(this.r);
     this.waechter = new Waechter(() => {
-      const i = STUFEN.indexOf(this.stufe);
-      if (einstellungen.qualitaet !== 'auto' || i <= 0) return false;
-      this.stufe = STUFEN[i - 1]!;
-      merkeStufe(this.stufe);
-      return true;
+      const tiefer = einstellungen.qualitaet === 'auto' ? sinke(this.stufe) : null;
+      if (tiefer) this.stufe = tiefer;
+      return tiefer !== null;
     }, () => this.passeAn());
     this.kamera.layers.enable(EBENE_WELT);
     this.kamera.layers.enable(EBENE_FIGUR);
@@ -158,8 +154,8 @@ export class Welt {
     this.szene.add(qualm);
     this.arena = baueArena(arena.scene, g.schatten);
     this.szene.add(this.arena.gruppe);
-    this.teilchen = new Teilchensystem(g.teilchen);
-    this.sturm = sturm({ niedrig: 200, mittel: 480, hoch: 900 }[this.stufe]);
+    this.teilchen = new Teilchensystem(Math.max(...STUFEN.map((q) => GUETE[q].teilchen)));
+    this.sturm = sturm(Math.max(...STUFEN.map((q) => GUETE[q].regen)));
     const blaetter = treibgut(g.treibgut);
     this.szene.add(this.teilchen.netz, blaetter, this.sturm);
     this.etagen = new EtagenBild(g.schatten, this.teilchen);
@@ -186,6 +182,7 @@ export class Welt {
     for (const m of [this.himmel.netz, this.teilchen.netz]) m.layers.set(EBENE_WEICH);
     this.szene.traverse((o) => { if (o.renderOrder >= 60) o.layers.set(EBENE_WEICH); });
     this.passeAn();
+    this.passeStoffe();
     fortschritt(1);
   }
 
@@ -214,17 +211,18 @@ export class Welt {
   /** Größe, Auflösung und Stufe übernehmen. */
   passeAn(): void {
     const g = GUETE[this.stufe], schattenArt = `${g.schattenFest} ${g.schattenNah}`;
-    const dpr = Math.min(window.devicePixelRatio || 1, g.aufloesung) * this.waechter.faktor;
+    const dpr = Math.min(Math.max(window.devicePixelRatio || 1, g.feiner), g.aufloesung) * this.waechter.faktor;
     const b = Math.max(2, Math.round(this.flaeche.clientWidth * dpr));
     const h = Math.max(2, Math.round(this.flaeche.clientHeight * dpr));
     this.r.setSize(b, h, false);
-    this.nach.groesse(b, h, g);
+    this.nach.groesse(b, h, g, dpr / (window.devicePixelRatio || 1));
     this.kamera.aspect = b / h;
     // Ändert sich nur die Auflösung, bleiben die Schatten. Neu rechnen würde mitten im Kampf stocken.
     if (schattenArt === this.schattenArt) return;
     this.schattenArt = schattenArt;
     this.schatten?.weg();
     this.schatten = new Schatten(g.schattenFest, g.schattenNah);
+    this.schatten.leere(this.r);
     this.schattenAlt = true;
   }
 
@@ -232,6 +230,27 @@ export class Welt {
     this.stufe = einstellungen.qualitaet === 'auto' ? schaetze() : einstellungen.qualitaet;
     this.waechter.zurueck();
     this.passeAn();
+    this.passeStoffe();
+  }
+
+  /** Lief es lange flüssig, kommt die nächste Stufe, aber nie mitten im Kampf. */
+  private steigeAuf(): void {
+    const hoeher = einstellungen.qualitaet === 'auto' && this.waechter.reif ? steige(this.stufe) : null;
+    if (!hoeher) return;
+    this.stufe = hoeher;
+    this.waechter.zurueck();
+    this.passeAn();
+  }
+
+  /** Was der Grafiktreiber neu übersetzen muss, wechselt nur im Menü. Im Kampf würde es stocken. */
+  private passeStoffe(): void {
+    const g = GUETE[this.stufe];
+    this.teilchen.grenze = g.teilchen;
+    regne(this.sturm, g.regen);
+    this.szene.traverse((o) => {
+      const m = (o as Mesh).material;
+      if (m instanceof ShaderMaterial && 'SCHATTEN' in m.defines && m.defines.SCHATTEN !== g.schatten) { m.defines.SCHATTEN = g.schatten; m.needsUpdate = true; }
+    });
   }
 
   private schiff: TraegerBild | null = null;
@@ -305,6 +324,7 @@ export class Welt {
 
   /** Neue Runde mit so vielen Figuren. */
   starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten', kleider?: readonly number[]): void {
+    this.steigeAuf();
     this.zeigeArena(ort);
     this.besetze(wahl, farben, kleider);
     this.boe = gemeinsam.uNass.value = 0;
@@ -466,6 +486,7 @@ export class Welt {
     this.starte(1, [f], [0], 'dachgarten', [einstellungen.kleid[f]]);
     this.gestartet = false;
     this.einflug = 0;
+    this.passeStoffe();
   }
 
   /** Kamera ganz nah an den entscheidenden Treffer. */

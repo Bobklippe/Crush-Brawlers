@@ -247,7 +247,7 @@ export class LeuchtturmBild {
       stellen.push([s * 5.7, 1.2, 0, 0.25, 1.28], [s * 5.7, -2.5, 0, 0.2, 1.36], [s * 8.4, 3.4, 0, 1, 0.86], [s * 11.2, 3.2, s * 0.4, 0.8, 0.92], [s * 13.4, 0.4, s, 0.3, 1.5], [s * 13.6, -2.4, s, 0, 1.4]);
     }
     for (const [x, z, , g] of RIFFE.slice(0, 3)) stellen.push([x, z + 1.5 * g, 0, 0.6, 1.15 * g]);
-    const je = { niedrig: 9, mittel: 15, hoch: 26 }[stufe], n = stellen.length * je;
+    const je = { niedrig: 9, mittel: 15, hoch: 26, sehrhoch: 34 }[stufe], n = stellen.length * je;
     const ort = new Float32Array(n * 4), bahn = new Float32Array(n * 4);
     stellen.forEach(([x, z, rx, rz, w], s) => {
       for (let i = 0; i < je; i++) { const j = (s * je + i) * 4; ort.set([x + (Math.random() - 0.5) * 1.8, z + (Math.random() - 0.5) * 0.5, w, (s * 0.618) % 1], j); bahn.set([rx, rz, Math.random(), Math.random()], j); }
@@ -267,7 +267,7 @@ export class LeuchtturmBild {
 
   /** Glühwürmchen im Strandgras und feiner Nebel über dem Wasser. */
   private baueKleinlicht(stufe: Stufe): void {
-    const n = { niedrig: 14, mittel: 26, hoch: 44 }[stufe];
+    const n = { niedrig: 14, mittel: 26, hoch: 44, sehrhoch: 60 }[stufe];
     this.gruppe.add(schwarm(n, { aD: [zufaellig(n * 4), 4] }, new ShaderMaterial({
       ...mischung, uniforms: this.meer,
       vertexShader: `attribute vec4 aD; varying vec2 vU; varying float vA; uniform float uZeit,uPegel;
