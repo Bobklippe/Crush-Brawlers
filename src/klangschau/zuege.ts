@@ -1,6 +1,5 @@
 import { ANLEITUNGEN } from '../anleitung';
 import type { Wahl } from '../einstellungen';
-import { Schlag } from '../regeln/angriffe';
 import { DACHGARTEN, type Arena } from '../regeln/arena';
 import { kopiere, Lage, neuesSpiel, Phase, rechneSchritt, Taste, type Eingabe, type Ereignis, type Kaempfer, type Zustand } from '../regeln/spiel';
 import { FIGUREN, SUPER } from '../regeln/werte';
@@ -73,8 +72,6 @@ export function fuehreVor(f: Wahl, id: string): Vorfuehrung {
   const staende = [kopiere(z)], ereignisse: Ereignis[][] = [[]], art = allgemein ? ALLGEMEIN[allgemein][1] : 'schlag';
   let beginn = -1, ruhig = 0;
   for (let s = -vorlauf; s < 420; s++) {
-    // Schwere Figuren kommen im Spiel noch nicht auf das nötige Tempo, zum Vorführen bekommen sie es geschenkt
-    if (s === 44 && zug?.schlag === Schlag.Lauf) k.vx = Math.max(k.vx, 140);
     const was = rechneSchritt(z, [s < 0 ? NICHTS : eingabe(s), s < 0 ? NICHTS : andere(s)], BAU, werte);
     staende.push(kopiere(z)); ereignisse.push(was);
     if (beginn < 0 && was.some((e) => e.wer === 0 && (id.startsWith('griff') ? e.art === 'wurf' : e.art === art && !(e.art === 'schlag' && e.angriff !== zug?.schlag)))) beginn = staende.length - 1;

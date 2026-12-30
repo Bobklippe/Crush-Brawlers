@@ -9,8 +9,8 @@ Rechnet nur auf dem eigenen PC mit MOSS-SoundEffect v2.0 (Apache 2.0). Aufruf mi
                                     fünf Fassungen nach einer Vorlage in einen Ordner, die Vorschlagsliste bleibt unberührt
   --packe                           nur die Dateien in public/klangvorschlaege neu packen
 
-Eine Vorlage ist eine Tondatei (WAV, FLAC, OGG, MP3) oder JSON mit einem Verlauf aus dem Klang-Editor: {"ms": 20, "werte": "zk0yj0…"}, siehe `verlauf`
-in src/klangschau/klang.ts. Es geht auch {"schritt": 0.02, "lautstaerke": [0..1], "helligkeit": [Hz], "tonhoehe": [Hz oder 0]}.
+Eine Vorlage ist eine Tondatei (WAV, FLAC, OGG, MP3) oder JSON mit einem Verlauf aus Zahlen:
+{"ms": 20, "werte": "zk0yj0…"}, je Zeitstück drei Zeichen (siehe `entziffere`), oder {"schritt": 0.02, "lautstaerke": [0..1], "helligkeit": [Hz], "tonhoehe": [Hz oder 0]}.
 Adnaya fehlt mit Absicht, sie hat echte Aufnahmen. Die Texte stehen in klang/vorschlaege.json."""
 import argparse
 import gc
@@ -35,7 +35,7 @@ HUB = 960                       # so viele Abtastwerte je Schritt des Modells, w
 # So viele Sekunden malt das Modell. Kürzer geht nicht gut: Bei 3 s entsteht ein Dauergeräusch ohne Anschlag, bei 5 s teils auch.
 # Bei 10 s kommen einzelne saubere Schläge mit Ausklang, meist mehrere hintereinander. Davon wird der passendste ausgeschnitten.
 FENSTER = 10.0
-SCHRITTE, FUEHRUNG, STAPEL = 25, 4.0, 4
+SCHRITTE, FUEHRUNG, STAPEL = 18, 4.0, 4   # 100 Schritte klangen im Vergleich mit dem Hörer nicht besser
 LAUT = -17.0                    # Lautheit der lautesten 100 ms in dB
 VORLAUF = 0.1                   # wie in baukasten.py: Knacks nach 0,02 s, Inhalt ab 0,1 s
 PAUSE = 0.1
@@ -191,7 +191,7 @@ def band(x, tief=0.0, hoch=24000.0):
 
 
 def entziffere(v):
-    """Verlauf aus dem Klang-Editor: je Zeitstück drei Zeichen 0 bis z für Lautstärke, Helligkeit und Tonhöhe."""
+    """Verlauf in Kurzform, je Zeitstück drei Zeichen 0 bis z. Lautstärke: z ist am lautesten, je Stufe 1,5 dB leiser. Helligkeit und Tonhöhe: 50 Hz mal 2 hoch (Stufe / 4), 0 heißt kein Ton."""
     z = np.array([int(c, 36) for c in v["werte"]], float).reshape(-1, 3)
     hz = lambda s: np.where(s > 0, 50 * 2 ** (s / 4), 0)  # noqa: E731
     return {"schritt": v["ms"] / 1000, "lautstaerke": np.where(z[:, 0] > 0, 10 ** ((z[:, 0] - 35) * 1.5 / 20), 0), "helligkeit": hz(z[:, 1]).tolist(), "tonhoehe": hz(z[:, 2]).tolist()}
@@ -295,8 +295,8 @@ def schneide(roh, dauer, ab):
     q = pegel(y)
     noch = np.flatnonzero(q > q.max() * 0.012)          # danach ist es praktisch still
     y = y[:min(len(y), (int(noch[-1]) + 3) * SCHNITT)]
-    if len(y) < 0.06 * R:
-        return None
+    if len(y) < max(0.06, 0.25 * dauer) * R:
+        return None                                     # nur ein Knacks
     # Klingt der Ton am Schnitt noch laut, wird länger ausgeblendet, sonst nur knapp
     rest = pegel(y)[-6:].mean() / q.max()
     aus = int(len(y) * (0.45 if rest > 0.2 else 0.3 if rest > 0.05 else 0.12))
@@ -316,7 +316,7 @@ def schneide(roh, dauer, ab):
 
 def alle_schnitte(roh, dauer):
     orte, grund = stellen(roh, dauer)
-    gut = [y for y in (schneide(roh, dauer, o) for o in orte) if y is not None]
+    gut = [y for y in (schneide(roh, dauer, o) for o in orte[:6]) if y is not None]
     return gut, grund or ("" if gut else "zu kurz")
 
 
@@ -346,14 +346,14 @@ class Hoerer:
         import torch.nn.functional as F
         from transformers import ClapModel, ClapProcessor
         if self.m is None:
-            self.m = ClapModel.from_pretrained(self.ort).eval()
+            self.m = ClapModel.from_pretrained(self.ort).eval().to("cuda")
             self.p = ClapProcessor.from_pretrained(self.ort)
         with torch.no_grad():
-            t = self.p(text=list(texte), return_tensors="pt", padding=True)
-            k = self.p(audios=[np.pad(x, (0, max(0, R - len(x)))) for x in klaenge], sampling_rate=R, return_tensors="pt")
+            t = self.p(text=list(texte), return_tensors="pt", padding=True).to("cuda")
+            k = self.p(audio=[np.pad(x, (0, max(0, R - len(x)))) for x in klaenge], sampling_rate=R, return_tensors="pt").to("cuda")
             a, b = self.m.get_audio_features(**k), self.m.get_text_features(**t)
         a, b = F.normalize(a, dim=-1), F.normalize(b, dim=-1)
-        return (a * b).sum(-1).numpy(), a.numpy()
+        return (a * b).sum(-1).cpu().numpy(), a.cpu().numpy()
 
 
 # ---------------------------------------------------------------- Ablauf

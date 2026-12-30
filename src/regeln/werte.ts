@@ -221,6 +221,10 @@ export const KONTER = { starre: 12, ladung: 4 } as const;
 export const BODEN = {
   /** Renntempo bei Lauftempo 100. */
   renntempo: 130,
+  /** Über diesem Tempo wird ein Schlag nach vorn zum Laufangriff. */
+  laufAb: 125,
+  /** Wer nie so schnell wird, muss so viele Einzelbilder rennen. Kürzer, und Onnos „Abräumer“ klappt nicht mehr. */
+  laufAnlauf: 10,
   gehtempo: 58,
   antritt: 105,
   beschleunigung: 14,

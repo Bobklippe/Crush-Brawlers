@@ -48,6 +48,10 @@ describe('Umdrehen im Schlag', () => {
       expect(schlaege[0]!.blick).toBe(-1);
       expect(schlaege[0]!.nummer).not.toBe(Schlag.Lauf);
     });
+    it(`${name}: hat aus vollem Lauf einen eigenen Schlag nach vorn`, () => {
+      const { schlaege } = spiele(name, (i) => (i < 40 ? { x: 100, y: 0, tasten: 0 } : i === 40 ? { x: 100, y: 0, tasten: A } : RUHE), 50);
+      expect(schlaege.map((s) => s.nummer)).toEqual([Schlag.Lauf]);
+    });
     it(`${name}: dreht den Wuchtschlag beim Aufladen`, () => {
       const { k } = spiele(name, (i) => ({ x: i < 25 ? 0 : -100, y: 0, tasten: A }), 28);
       expect(k.laedt).toBe(1);

@@ -1,5 +1,5 @@
 {
- "gemessen": "2026-12-29",
+ "gemessen": "2026-12-30",
  "figuren": {
   "tilda": {
    "steckt": "b8b0fa50e1",
@@ -179,11 +179,11 @@
   "burgruine": "fb4eac05a1"
  },
  "regeln": {
-  "spiel": "04e0edb521",
+  "spiel": "370f2d601d",
   "geschosse": "13360cf558",
   "gefahr": "d0bd26b9ea",
   "etage": "5e99b6a406",
-  "werte": "18dea1e9c3"
+  "werte": "a2e9c0ce24"
  },
  "computer": {
   "computer": "ae9949d318",

@@ -1473,14 +1473,20 @@ function drehe(k: Kaempfer, x: number, w: FigurWerte): void {
   wechsle(k, Lage.Stehen);
 }
 
+/** Rennt die Figur schnell genug für den Laufangriff? Schwere erreichen `laufAb` nie, bei ihnen zählt volles eigenes Tempo nach kurzem Anlauf. */
+function imLauf(k: Kaempfer, lauftempo: number): boolean {
+  if (k.lage !== Lage.Rennen) return false;
+  const tempo = k.vx * k.blick, voll = ((BODEN.renntempo * lauftempo) / 100) | 0;
+  return voll > BODEN.laufAb ? tempo > BODEN.laufAb : tempo >= voll && k.zeit >= BODEN.laufAnlauf;
+}
 /** Welcher Angriff passt zu Stick und Lage? */
-function waehleAngriff(k: Kaempfer, x: number, y: number): number {
+function waehleAngriff(k: Kaempfer, x: number, y: number, lauftempo: number): number {
   if (y >= EINGABE.runterAb && Math.abs(y) >= Math.abs(x)) return k.boden >= 0 ? Schlag.Hoch : Schlag.LuftHoch;
   if (y <= -EINGABE.runterAb && Math.abs(y) >= Math.abs(x)) return k.boden >= 0 ? Schlag.Tief : Schlag.LuftTief;
   const vor = x * k.blick;
   if (k.boden < 0) return vor >= 40 ? Schlag.LuftVorn : vor <= -40 ? Schlag.LuftHinten : Schlag.LuftNeutral;
   if (Math.abs(x) < 40) return Schlag.Leicht;
-  return k.lage === Lage.Rennen && k.vx * k.blick > 125 ? Schlag.Lauf : Schlag.Seite;
+  return imLauf(k, lauftempo) ? Schlag.Lauf : Schlag.Seite;
 }
 
 /** Welcher Spezialangriff passt zum Stick? -1, wenn er gerade nicht geht. */
@@ -1946,7 +1952,7 @@ function bewege(
       // Aus vollem Lauf nicht rückwärts weiterrutschen
       if (k.vx * k.blick < 0) k.vx = (k.vx / 3) | 0;
     }
-    schlage(k, wer, waehleAngriff(k, sx, sy), ereignisse);
+    schlage(k, wer, waehleAngriff(k, sx, sy, w.lauftempo), ereignisse);
   }
 
   if (bereit && k.lage === Lage.Luft && k.schildVorgemerkt > 0 && k.luftAusweichenFrei > 0 && k.hilflos === 0) {
