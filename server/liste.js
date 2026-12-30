@@ -60,6 +60,7 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS post (nr INTEGER PRIMARY KEY AUTOINCREMENT, wer TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschbild (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschton (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS arbeit (nr INTEGER PRIMARY KEY, punkte TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS fassung (ton INTEGER PRIMARY KEY, clan TEXT NOT NULL, figur TEXT NOT NULL, zug TEXT NOT NULL, name TEXT NOT NULL, post INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, bild TEXT NOT NULL, zeit INTEGER NOT NULL, fassung INTEGER NOT NULL DEFAULT 0, frei INTEGER NOT NULL DEFAULT 0, hand TEXT NOT NULL DEFAULT '');
     `);
@@ -331,11 +332,21 @@ export class Liste extends DurableObject {
           geladen: this.sql.exec('SELECT s.name FROM clanladung l JOIN spieler s ON s.id = l.an WHERE l.clan = ?', c.id).toArray().map((s) => s.name),
         } : null,
         ladungen: this.clanLadungen(ich.id),
+        arbeit: c && istFirma(c.name) ? this.arbeit() : null,
         chat: c ? this.sql.exec('SELECT t.nr, s.name, t.text, t.zeit FROM clanchat t JOIN spieler s ON s.id = t.wer WHERE t.clan = ? AND t.zeit > ? ORDER BY t.nr DESC LIMIT 100', c.id, Date.now() - 30 * TAG).toArray().reverse() : [],
       },
     };
   }
   clanLadungen(wer) { return this.sql.exec('SELECT c.id, c.name, c.kuerzel, c.farbe, c.schrift, s.name AS von FROM clanladung l JOIN clan c ON c.id = l.clan JOIN spieler s ON s.id = l.von WHERE l.an = ?', wer).toArray(); }
+
+  /** Was am Spiel gerade in Bearbeitung ist. Sieht nur das Team im Clan-Fenster, geschrieben wird es mit dem geheimen Schlüssel. */
+  arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); return a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }; }
+  setzeArbeit(punkte) {
+    const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 160;
+    if (!Array.isArray(punkte) || punkte.length > 8 || !punkte.every((p) => satz(p?.de) && satz(p?.en))) return fehler('eingabe');
+    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en }) => ({ de, en }))), Date.now());
+    return { status: 200, daten: this.arbeit() };
+  }
 
   /** Austreten. Geht der Chef, übernimmt, wer am längsten dabei ist. Ohne Mitglieder löst sich der Clan auf. */
   verlasseClan(wer) {

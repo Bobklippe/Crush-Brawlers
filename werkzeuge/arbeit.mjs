@@ -1,0 +1,53 @@
+// „In Bearbeitung“ im Clan-Fenster: zeigt dem Team, woran gerade gearbeitet wird. Wirkt sofort, ohne Veröffentlichung.
+// Lesen: node werkzeuge/arbeit.mjs   Leeren: node werkzeuge/arbeit.mjs leer
+// Setzen, je Punkt Deutsch|Englisch, höchstens 8: node werkzeuge/arbeit.mjs "Dachgarten: neuer Regen|Rooftop garden: new rain" "…|…"
+// Prüfen, nur lokal mit Bildern: SERVER=http://localhost:8788 node werkzeuge/arbeit.mjs pruefe
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+const geheim = readFileSync(existsSync('server/.dev.vars') ? 'server/.dev.vars' : '../../server/.dev.vars', 'utf8').match(/POST_GEHEIM=(\w+)/)[1];
+const [was, ...rest] = process.argv.slice(2), pruefung = was === 'pruefe';
+const S = process.env.SERVER ?? (pruefung ? 'http://localhost:8787' : 'https://raum.crush-brawlers.workers.dev');
+const ruf = async (d, schluessel = geheim) => { const r = await fetch(`${S}/arbeit`, { headers: { Authorization: `Bearer ${schluessel}` }, ...(d && { method: 'POST', body: JSON.stringify(d) }) }); return { status: r.status, daten: await r.json().catch(() => null) }; };
+if (!pruefung) {
+  const punkte = was === 'leer' ? [] : [was, ...rest].filter(Boolean).map((p) => { const [de, en] = p.split('|').map((t) => t.trim()); if (!de || !en) throw new Error(`Deutsch|Englisch fehlt: ${p}`); return { de, en }; });
+  const { status, daten } = await ruf(was ? punkte : null);
+  console.log(status, daten?.zeit ? new Date(daten.zeit).toLocaleString('de') : ''); for (const p of daten?.punkte ?? []) console.log('-', p.de, '|', p.en);
+  process.exit(status === 200 ? 0 : 1);
+}
+const { starteBrowser } = await import('./browser.mjs');
+if (!/localhost/.test(S)) throw new Error('Prüfen nur lokal');
+const H = process.env.SEITE ?? 'http://localhost:5173/', nr = String(Date.now() % 100000), konten = [];
+let fehler = 0;
+const pruefe = (n, ok, m = '') => { console.log(ok ? 'ok    ' : 'FEHLER', n, ok ? '' : JSON.stringify(m)); if (!ok) fehler++; };
+const tu = async (k, weg, d) => (await fetch(`${S}/konto/${weg}`, { method: 'POST', headers: { Origin: 'http://localhost:5173', Authorization: `Bearer ${k?.zeichen ?? ''}` }, body: JSON.stringify(d ?? {}) })).json().catch(() => ({}));
+const neu = async (name) => { const g = randomBytes(32).toString('hex'), r = await tu(null, 'neu', { name: `${name} ${nr}`, mail: randomBytes(32).toString('hex'), geheim: g }); if (!r.zeichen) throw new Error(JSON.stringify(r)); const k = { ...r, geheim: g }; konten.push(k); return k; };
+const vorher = (await ruf()).daten?.punkte ?? [];
+try {
+  const chef = await neu('Chef'), fremd = await neu('Fremd');
+  const c = await tu(chef, 'clan', { tat: 'neu', name: 'HenSoKai', kuerzel: 'HSK', farbe: 1, schrift: 0 });
+  if (!c.clan) throw new Error(`Clan HenSoKai gibt es lokal schon: ${JSON.stringify(c)}`);
+  await tu(fremd, 'clan', { tat: 'neu', name: `Andere ${nr}`, kuerzel: `A${nr.slice(-2)}`, farbe: 1, schrift: 0 });
+  const punkte = [{ de: 'Dachgarten, Leuchtturm, Traummond und Trägerschiff: neue Fassungen kommen, bitte noch keine Wünsche dazu', en: 'Rooftop, lighthouse, dream moon and carrier: new versions coming, please hold your wishes' }, { de: 'Kampf-Rückblick: eigene Kämpfe noch einmal ansehen', en: 'Fight replay: watch your own fights again' }];
+  pruefe('Falscher Schlüssel wird abgelehnt', (await ruf(punkte, 'x'.repeat(40))).status === 403);
+  pruefe('Kaputte Punkte werden abgelehnt', (await ruf([{ de: 'nur deutsch' }])).status === 400 && (await ruf({})).status === 400);
+  pruefe('Setzen klappt', (await ruf(punkte)).status === 200);
+  pruefe('Das Team bekommt es', (await tu(chef, 'clan')).arbeit?.punkte.length === 2);
+  pruefe('Andere Clans nicht', (await tu(fremd, 'clan')).arbeit === null);
+  const br = await starteBrowser(true);
+  for (const [art, o] of [['quer', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['klein', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['pc', { viewport: { width: 1280, height: 720 } }]]) {
+    const ctx = await br.newContext(o);
+    if (S !== 'http://localhost:8787') await ctx.route('http://localhost:8787/**', (r) => r.continue({ url: r.request().url().replace('http://localhost:8787', S) }));
+    const s = await ctx.newPage(); s.on('pageerror', (e) => pruefe(`${art}: kein Absturz`, false, e.message));
+    await s.addInitScript((z) => localStorage.setItem('crush-brawlers-konto', JSON.stringify({ zeichen: z, mail: 'pruefung@example.com' })), chef.zeichen);
+    await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 120000 });
+    await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .arbeit li', { timeout: 15000 });
+    pruefe(`${art}: beide Punkte sichtbar`, await s.locator('.arbeit li').count() === 2);
+    pruefe(`${art}: nichts ragt seitlich heraus`, await s.evaluate(() => { const f = document.querySelector('.clanfenster'); return f.scrollWidth <= f.clientWidth + 1; }));
+    await s.waitForTimeout(500); await s.screenshot({ path: `pruefbilder/arbeit_${art}.png` });
+    if (art === 'pc') { await ruf([]); await s.locator('.clanfenster > .fuss button').click(); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .spalten'); pruefe('Ohne Punkte kein leerer Kasten', await s.locator('.arbeit').count() === 0); }
+    await ctx.close();
+  }
+  await br.close();
+} catch (e) { pruefe('Durchlauf', false, e.message); }
+finally { await ruf(vorher); for (const k of konten) await tu(k, 'weg', { geheim: k.geheim }); }
+process.exit(fehler ? 1 : 0);

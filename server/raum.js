@@ -16,7 +16,7 @@ export default {
     const url = new URL(anfrage.url), herkunft = anfrage.headers.get('Origin') ?? '';
     const erlaubt = HERKUNFT.some((h) => h.test(herkunft));
     const raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1], weg = /^\/konto\/([a-z]{2,6})$/.exec(url.pathname)?.[1];
-    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton' || url.pathname === '/fassung') return lies(anfrage, umgebung, url);
+    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton' || url.pathname === '/fassung' || url.pathname === '/arbeit') return lies(anfrage, umgebung, url);
     if (raum) {
       if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
       if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
@@ -89,6 +89,12 @@ async function lies(anfrage, umgebung, url) {
     const q = url.searchParams, lang = Number(anfrage.headers.get('Content-Length') ?? NaN);
     if (anfrage.method !== 'POST' || !(lang > 100 && lang <= 1_300_000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
     const { status, daten } = await liste.legeFassung(Number(q.get('post')) || 0, q.get('f') ?? '', q.get('b') ?? '', q.get('n') ?? '', await anfrage.arrayBuffer());
+    return Response.json(daten, { status });
+  }
+  if (url.pathname === '/arbeit') {
+    if (anfrage.method !== 'POST') return Response.json(await liste.arbeit(), { headers: { 'Cache-Control': 'no-store' } });
+    if (!(Number(anfrage.headers.get('Content-Length') ?? NaN) <= 8000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
+    const { status, daten } = await liste.setzeArbeit(await anfrage.json().catch(() => null));
     return Response.json(daten, { status });
   }
   if (url.pathname === '/bild' || url.pathname === '/ton') { const b = await liste.freierAnhang(url.pathname.slice(1), Number(url.searchParams.get('nr')) || 0); return b ? new Response(b, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : new Response('Fehlt', { status: 404 }); }

@@ -1,5 +1,6 @@
 import { kopfbild } from './bildnisse';
 import { Chat } from './chat';
+import { einstellungen } from './einstellungen';
 import { ton } from './klang/ton';
 import { CLANFARBEN, CLANSCHRIFTEN, einsetzen, kuerzel, schreibeName, type Kuerzel } from './namen';
 import { Ablehnung, konto, type ClanStand, type ClanTat } from './netz/konto';
@@ -156,6 +157,17 @@ export class ClanFenster {
     return [knopf('ja', freunde.anfragen.includes(name) ? 'clanFreundJa' : 'clanFreundDazu', () => { delete this.meldung.dataset.text; this.meldung.textContent = ''; freunde.frage(name); })];
   }
 
+  /** „In Bearbeitung“: Damit niemand etwas wünscht, das gerade umgebaut wird. */
+  private arbeit(): HTMLElement[] {
+    const a = this.stand!.arbeit;
+    if (!a?.punkte.length) return [];
+    const kasten = el('div', 'arbeit'), liste = el('ul'), wann = el('small');
+    wann.textContent = einsetzen(text('arbeitStand'), new Date(a.zeit).toLocaleString(einstellungen.sprache, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
+    for (const p of a.punkte) { const z = el('li'); z.textContent = p[einstellungen.sprache]; liste.append(z); }
+    kasten.append(el('b', '', 'arbeitTitel'), wann, liste);
+    return [kasten];
+  }
+
   private uebersicht(): HTMLElement[] {
     const c = this.stand!.clan!, titel = schreibeName(el('h3'), c.name, c, true), spalten = el('div', 'spalten'), links = el('section', 'leute'), rechts = el('section');
     const frage = (s: TextSchluessel, name: string, t: ClanTat) => { if (confirm(einsetzen(text(s), name))) void this.tu(t); };
@@ -192,6 +204,7 @@ export class ClanFenster {
       const w = el('div', 'editoren');
       w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }));
       titel.append(w);
+      return [titel, ...this.arbeit(), spalten];
     }
     return [titel, spalten];
   }
