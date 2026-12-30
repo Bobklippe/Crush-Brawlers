@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Gleichlauf, NUR_SICHER } from '../src/netz/gleichlauf';
 import { DACHGARTEN } from '../src/regeln/arena';
 import { denke } from '../src/regeln/computer';
+import { Band } from '../src/arenaschau/band';
+import { Schreiber } from '../src/mitschnitt';
 import { neuesGedaechtnis } from '../src/regeln/lernen';
 import { neuesSpiel, Phase, pruefsumme, rechneSchritt, type Eingabe, type Ereignis } from '../src/regeln/spiel';
 import { FIGUREN } from '../src/regeln/werte';
@@ -78,6 +80,26 @@ describe('Online im Gleichlauf', () => {
     for (let i = 0; i < 400; i++) { g.berichtige(); g.vor({ x: 0, y: 0, tasten: 0 }); }
     expect(g.jetzt.kaempfer.map((k) => k.leben)).toEqual([3, 0]);
     expect(g.jetzt.phase).toBe(Phase.Vorbei);
+  });
+
+  it('schreibt trotz Berichtigungen den wirklichen Kampf mit', () => {
+    let s = 9;
+    const zufall = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x7fffffff; }, start = neuesSpiel(DACHGARTEN, 77, 2);
+    const g = [0, 1].map((p) => new Gleichlauf(p, 3, start, DACHGARTEN, WERTE)), hirne = [neuesGedaechtnis('mittel'), neuesGedaechtnis('schwer')], post: { an: number; wann: number; p: Uint8Array }[] = [];
+    const schreiber = g.map(() => new Schreiber({ id: 1, ort: 'dachgarten', figuren: ['tilda', 'onno'], namen: [], farben: [0, 1], kleider: [0, 0], start: 77, regeln: {} }));
+    g.forEach((x, i) => { x.fest = (n, e, z) => schreiber[i]!.schritt(n, e, z); });
+    for (let zeit = 0; zeit < 2600; zeit++) {
+      for (let i = post.length - 1; i >= 0; i--) if (post[i]!.wann <= zeit) { const u = post.splice(i, 1)[0]!; g[u.an]!.empfange(1 - u.an, u.p); }
+      // Nach einer Weile geht einer, das ändert schon gerechnete Schritte
+      if (zeit === 2000) g[0]!.scheide(g[0]!.schliesseAus(1)!);
+      g.forEach((x, i) => {
+        if (i && zeit >= 2000) return;
+        x.berichtige();
+        if (x.kannVor) x.vor(denke(x.jetzt, i, DACHGARTEN, 5 + i, hirne[i]!, WERTE[i]!));
+        if (zufall() > 0.1) post.push({ an: 1 - i, wann: zeit + 2 + Math.floor(zufall() * 5), p: x.paket(1 - i) });
+      });
+    }
+    for (const x of schreiber) { const k = x.kampf()!; expect(new Band('dachgarten', k.figuren, [], k).stimmt).toBe(true); expect(k.laenge).toBeGreaterThan(1500); }
   });
 
   it('zeigt Treffer trotz Berichtigungen nicht ständig doppelt', () => {

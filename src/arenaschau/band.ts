@@ -4,15 +4,17 @@
  */
 import { abend, daemmert, graut, istNacht, Spuk, spukzeit } from '../regeln/burg';
 import { ARENEN, type Arena, type ArenaName, type Plattform } from '../regeln/arena';
+import { Schlag } from '../regeln/angriffe';
 import { denke } from '../regeln/computer';
 import { GREIFER } from '../regeln/greifer';
 import { beobachte, neuesGedaechtnis, type Gedaechtnis } from '../regeln/lernen';
 import { stelle } from '../regeln/leuchtturm';
-import { type Eingabe, type Ereignis, KEINE_EINGABE, kopiere, neuesSpiel, Phase, rechneSchritt, type Zustand } from '../regeln/spiel';
+import { type Eingabe, type Ereignis, KEINE_EINGABE, kopiere, neuesSpiel, Phase, pruefsumme, rechneSchritt, type Zustand } from '../regeln/spiel';
 import { Teil, teilVon } from '../regeln/traeger';
 import { SCHWEBEN } from '../regeln/traummond';
 import { FIGUREN, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO } from '../regeln/werte';
 import type { Wahl } from '../einstellungen';
+import { type Kampf, tastenBei } from '../mitschnitt';
 
 /** So viele Schritte zeigt das Spiel in einer Sekunde. */
 export const JE_SEKUNDE = (SCHRITTE_PRO_SEKUNDE * SPIELTEMPO) / 100;
@@ -61,6 +63,9 @@ export interface Abschnitt { von: number; bis: number; name: string }
 /** Von wann bis wann die Kämpfer gekämpft haben. */
 export type Kampfzeit = [von: number, bis: number];
 
+/** Was im Rückblick auf dem Zeitbalken steht. */
+export interface Marke { schritt: number; art: 'hinaus' | 'super' | 'vorbei'; wer: number }
+
 export class Band {
   readonly arena: Arena;
   /** Wer in den Regeln mitmacht. Ohne gewählte Kämpfer stehen zwei unsichtbare da, sonst hätten die Gefahren kein Ziel. */
@@ -73,16 +78,30 @@ export class Band {
   private lese: Zustand;
   private koepfe: Gedaechtnis[] = [];
   kaempfe: Kampfzeit[] = [];
+  readonly marken: Marke[] = [];
+  /** Falsch: Seit diesem Kampf haben sich die Regeln geändert, er verläuft jetzt anders als damals. */
+  stimmt = true;
 
-  constructor(readonly ort: ArenaName, gewaehlt: readonly Wahl[], kaempfe: readonly Kampfzeit[] = []) {
+  /** `film`: ein aufgezeichneter Kampf. Dann gelten seine Tasten von Anfang bis Ende, und nichts lässt sich anhängen. */
+  constructor(readonly ort: ArenaName, gewaehlt: readonly Wahl[], kaempfe: readonly Kampfzeit[] = [], readonly film: Kampf | null = null) {
     this.arena = ARENEN[ort];
     this.figuren = gewaehlt.length ? gewaehlt : ['tilda', 'onno'];
     this.werte = this.figuren.map((f) => FIGUREN[f]);
-    this.ende = neuesSpiel(this.arena, 20261229, this.figuren.length, { wind: true });
-    this.ende.phase = Phase.Kampf;
+    this.ende = film ? neuesSpiel(this.arena, film.start, film.figuren.length, film.regeln) : neuesSpiel(this.arena, 20261229, this.figuren.length, { wind: true });
+    if (!film) this.ende.phase = Phase.Kampf;
     this.gemerkt.push(kopiere(this.ende));
     this.lagen.push(lage(this.arena, this.ende));
     this.lese = kopiere(this.ende);
+    if (film) {
+      while (this.laenge < film.laenge) {
+        this.stell(this.ende);
+        if (this.laenge === film.pruef[0]) this.stimmt = (pruefsumme(this.ende) | 0) === film.pruef[1];
+        const s = this.laenge, vorher = this.ende.kaempfer.map((k) => k.angriff), was = this.haenge(true);
+        this.ende.kaempfer.forEach((k, i) => { if (k.angriff === Schlag.Super && vorher[i] !== Schlag.Super) this.marken.push({ schritt: s, art: 'super', wer: i }); });
+        for (const x of was) if (x.art === 'hinaus' || x.art === 'vorbei') this.marken.push({ schritt: s, art: x.art, wer: x.wer });
+      }
+      return;
+    }
     for (const [von, bis] of kaempfe) {
       while (this.laenge < von) this.haenge(false);
       while (this.laenge < bis) this.haenge(true);
@@ -93,8 +112,15 @@ export class Band {
   /** Letzter Schritt, den es schon gibt. */
   get laenge(): number { return this.tasten.length; }
 
+  /** Im Rückblick gelten die Einstellungen von damals. */
+  private stell(z: Zustand): void { for (const [ab, kombos, wind] of this.film!.stellung) if (ab <= z.schritt) { z.kombosImmer = kombos; z.windAn = wind; } }
+
   /** Rechnet einen Schritt. Niemand scheidet aus, und wer nur dasteht, sammelt keinen Schaden. */
   private rechne(z: Zustand, e: readonly Eingabe[] | null): Ereignis[] {
+    if (this.film) {
+      this.stell(z);
+      return rechneSchritt(z, e ?? [], this.arena, this.werte);
+    }
     const was = rechneSchritt(z, e ?? this.figuren.map(() => KEINE_EINGABE), this.arena, this.werte);
     for (const k of z.kaempfer) { k.leben = 3; if (!e) k.prozent = 0; }
     return was;
@@ -104,14 +130,15 @@ export class Band {
   haenge(kampf: boolean): Ereignis[] {
     const s = this.laenge;
     let e: Eingabe[] | null = null;
-    if (kampf) {
+    if (this.film) e = tastenBei(this.film, s);
+    else if (kampf) {
       const letzter = this.kaempfe[this.kaempfe.length - 1];
       if (letzter?.[1] === s) letzter[1] = s + 1;
       else { this.kaempfe.push([s, s + 1]); this.koepfe = this.figuren.map(() => neuesGedaechtnis('mittel')); }
       e = this.figuren.map((_, i) => denke(this.ende, i, this.arena, 7 + i * 31, this.koepfe[i], this.werte[i], this.werte));
     }
     const was = this.rechne(this.ende, e);
-    if (kampf) this.koepfe.forEach((g, i) => beobachte(g, this.ende, was, i));
+    if (kampf && !this.film) this.koepfe.forEach((g, i) => beobachte(g, this.ende, was, i));
     this.tasten.push(e);
     this.lagen.push(lage(this.arena, this.ende));
     if (this.laenge % RASTER === 0) this.gemerkt.push(kopiere(this.ende));
@@ -119,11 +146,11 @@ export class Band {
   }
 
   /** Bis zum Ende des Zyklus stehen alle nur da. */
-  fuelle(): void { while (this.laenge < ZYKLUS[this.ort]) this.haenge(false); }
+  fuelle(): void { if (!this.film) while (this.laenge < ZYKLUS[this.ort]) this.haenge(false); }
 
   /** Vergisst alles nach dieser Stelle, damit es von dort neu weitergeht. */
   schneide(s: number): void {
-    if (s >= this.laenge) return;
+    if (s >= this.laenge || this.film) return;
     this.ende = kopiere(this.bei(s));
     this.tasten.length = s;
     this.lagen.length = s + 1;

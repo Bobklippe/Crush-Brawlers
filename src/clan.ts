@@ -9,6 +9,9 @@ import { text, type TextSchluessel } from './texte';
 import { Wunschliste } from './wunschliste';
 
 /** Nur dieser Clan entwickelt mit und darf aus den Editoren Post schicken, das prüft auch der Server. */
+const TEAM = 'crush-brawlers-team';
+/** Ob dieses Gerät zum Team gehört, gemerkt beim letzten Blick ins Clan-Fenster. Nur für Knöpfe, was jemand darf, prüft der Server. */
+export const merktTeam = (): boolean => { try { return localStorage.getItem(TEAM) === '1'; } catch { return false; } };
 const istTeam = (name: string): boolean => /^hensokai(games)?$/.test(name.toLowerCase().replace(/[^a-z]/g, ''));
 
 /** Der Clan-Bildschirm: Mitglieder, Chat, Einladungen, und für den Chef die Einstellungen. */
@@ -187,10 +190,11 @@ export class ClanFenster {
     links.append(this.meldung, klein);
     rechts.append(this.chat.el);
     spalten.append(links, rechts);
+    try { if (istTeam(c.name)) localStorage.setItem(TEAM, '1'); else localStorage.removeItem(TEAM); } catch { /* egal */ }
     if (istTeam(c.name)) {
       // Im selben Fenster, sonst fehlt in der App die Anmeldung
       const w = el('div', 'editoren');
-      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }));
+      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'rueckblick', () => { location.href = 'arena.html?rueckblick'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }));
       titel.append(w);
     }
     return [titel, spalten];

@@ -17,6 +17,8 @@ import { ton } from './klang/ton';
 import { einsetzen } from './namen';
 import { konto } from './netz/konto';
 import { SERVER } from './netz/adresse';
+import { merktTeam } from './clan';
+import { merkeKampf, Schreiber } from './mitschnitt';
 import { Gleichlauf } from './netz/gleichlauf';
 import { freunde } from './netz/freunde';
 import { Spielraum, type Start } from './netz/spielraum';
@@ -46,6 +48,8 @@ const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe()
   oeffne: () => betrete(neuerRaum()),
   verlasse: verlasseRaum,
   zurueck: zurLobby,
+  /** Den eben beendeten Kampf ansehen, solange der Rückblick ein Werkzeug des Teams ist. */
+  get rueckblick() { return merktTeam() && modus !== 'ueben' ? () => { schreibeWeg(); void gemerkt.finally(() => { location.href = 'arena.html?rueckblick'; }); } : null; },
   gefunden: (code) => betrete(code, true),
   konto: () => { freunde.richteEin(); raum?.meldeDich(); },
   // Neues Kürzel: Auch die Lobby soll es zeigen
@@ -97,6 +101,17 @@ let werte: FigurWerte[] = [FIGUREN[einstellungen.figuren[0]]];
 /** Online-Spiel: Warteraum, laufende Runde und eigener Platz. */
 let raum: Spielraum | null = null;
 let gleich: Gleichlauf | null = null;
+/** Schreibt den laufenden Kampf für den Rückblick mit. */
+let schreiber: Schreiber | null = null, gemerkt: Promise<void> = Promise.resolve();
+function schreibeWeg(): void {
+  const k = schreiber?.kampf();
+  schreiber = null;
+  if (k) gemerkt = merkeKampf(k).catch(() => undefined);
+}
+function schreibeMit(s: number, e: readonly Eingabe[], z: Zustand): void {
+  schreiber?.schritt(s, e, z);
+  if (schreiber?.fertig) schreibeWeg();
+}
 let ich = 0;
 let stockt = 0;
 let paketPause = 0;
@@ -185,7 +200,7 @@ function zeigeSicheres(liste: readonly Ereignis[]): void {
     // Vom Blitz getroffen: `von` ist man dann selbst, das zählt für niemanden
     if ((x.art === 'treffer' || x.art === 'griffstoss') && x.von !== x.wer) ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
     if (x.art === 'hinaus') geschieht([x], jetzt);
-    if (x.art === 'vorbei') raum?.meldeEnde(plaetze(jetzt));
+    if (x.art === 'vorbei') { raum?.meldeEnde(plaetze(jetzt)); schreiber?.entschieden(); }
     if (x.art === 'vorbei') { geschieht([x], jetzt); oberflaeche.rufe(text('vorbei'), true); }
   }
 }
@@ -329,6 +344,8 @@ function starteOnline(s: Start, platz: number): void {
   const farben = s.modus === 'teams' ? s.teams : s.figuren.map((_, i) => i);
   oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben, kleider: s.kleider ?? [] });
   welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? []);
+  schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...s.figuren], namen: [...namen], farben: [...farben], kleider: s.figuren.map((_, i) => s.kleider?.[i] ?? 0), start: s.startwert, regeln: { leben: s.leben, teams: [...s.teams], wind: !!s.wind } });
+  gleich.fest = schreibeMit;
   if (mitFinger) touch.zeige(true);
 }
 
@@ -337,6 +354,7 @@ function rechne(e: readonly Eingabe[]): void {
   // Beim Üben bleibt es windstill, sonst wären die Kombos Glückssache. Die Flut kommt auch dort, den Weg nach oben will man ja üben.
   jetzt.windAn = einstellungen.wind && (modus !== 'ueben' || zerteilt(arena)) && jetzt.kaempfer.length > 1 ? 1 : 0;
   davor = kopiere(jetzt);
+  schreibeMit(jetzt.schritt, e, davor);
   const ereignisse = rechneSchritt(jetzt, e, arena, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
   if (modus === 'computer' || (modus === 'ueben' && uebung.verhalten === 'kaempft')) beobachte(gedaechtnis, jetzt, ereignisse, 1);
@@ -344,7 +362,7 @@ function rechne(e: readonly Eingabe[]): void {
   for (const x of ereignisse) {
     ruettle(x);
     if (x.art === 'kampf') oberflaeche.rufe(text('los'));
-    if (x.art === 'vorbei') oberflaeche.rufe(text('vorbei'), true);
+    if (x.art === 'vorbei') { oberflaeche.rufe(text('vorbei'), true); schreiber?.entschieden(); }
     if (x.art !== 'treffer' && x.art !== 'griffstoss') continue;
     if (x.von !== x.wer) ausgeteilt[x.von] = (ausgeteilt[x.von] ?? 0) + x.schaden;
     if (x.art === 'treffer' && entscheidend(x)) {
@@ -487,6 +505,7 @@ function titelbild(z: Zustand): void {
 }
 
 function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[] = einstellungen.figuren, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean; karte?: string } = {}): void {
+  schreibeWeg();
   modus = m;
   // Auf dem Titelbild steht immer der Dachgarten
   arena = anzahl > 1 ? ARENEN[(regeln.karte ?? einstellungen.arena) as ArenaName] ?? DACHGARTEN : DACHGARTEN;
@@ -519,6 +538,7 @@ function starte(m: Modus = 'ueben'): void {
   oberflaeche.spielt(m);
   if (m === 'ueben') oberflaeche.uebungsleiste(uebung, () => { neueRunde('ueben', laune); oberflaeche.uebungsleiste(uebung); });
   welt.starte(2, einstellungen.figuren, undefined, arena.name, [einstellungen.kleid[einstellungen.figuren[0]]]);
+  if (m !== 'ueben') schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...einstellungen.figuren], namen: [], farben: [0, 1], kleider: [einstellungen.kleid[einstellungen.figuren[0]], 0], start: laune, regeln: m === 'computer' ? { haerte: STAERKEN.indexOf(einstellungen.gegner) } : {} });
   if (mitFinger) {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
     touch.zeige(true);

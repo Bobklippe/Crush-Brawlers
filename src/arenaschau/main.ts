@@ -13,6 +13,7 @@ import { Welt } from '../bild/welt';
 import { bildnis } from '../bildnisse';
 import { WAHL, type Wahl } from '../einstellungen';
 import { SPIELERFARBEN } from '../farben';
+import { entpacke, gemerkteKaempfe, type Kampf, packe } from '../mitschnitt';
 import { Ablehnung, konto } from '../netz/konto';
 import { ARENA_WAHL, type ArenaName } from '../regeln/arena';
 import { type Ereignis, kopiere, type Zustand } from '../regeln/spiel';
@@ -36,6 +37,9 @@ interface Wunsch {
   bild: string;
   text: string;
   gesendet?: boolean;
+  /** Aus dem Rückblick: der Kampf auf diesem Gerät und, wenn er schon abgeschickt ist, seine Nummer auf dem Server. */
+  film?: number;
+  filmNr?: number;
 }
 
 const HOECHSTENS = 8, SPEICHER = 'arenaschau', schau = document.querySelector<HTMLElement>('#schau')!;
@@ -47,7 +51,7 @@ schau.innerHTML = `
   <div class="buehne"><canvas id="bild"></canvas><canvas id="striche"></canvas>
     <p class="tipp"></p><p class="jetzt" role="status"></p><p class="laden">Die Arena wird aufgebaut …</p>
     <div class="kopf"><header><h1>Arena-Editor</h1></header>
-      <div class="werkzeug"><button data-tu="kreisen">Einkreisen</button><button data-tu="uebersicht">Ganze Arena</button><button data-tu="flaechen">Flächen zeigen</button></div></div></div>
+      <div class="werkzeug"><button data-tu="kreisen">Einkreisen</button><button data-tu="kamera">Spielkamera</button><button data-tu="uebersicht">Ganze Arena</button><button data-tu="flaechen">Flächen zeigen</button></div></div></div>
   <section class="zeit" aria-label="Zeit">
     <div class="balken"><div class="streifen"></div><input type="range" min="0" step="1" value="0" aria-label="Zeitpunkt" /></div>
     <div class="reihe">${MENUE('Arena', ARENA_WAHL.map((o) => [o, name(o)]))}<button data-tu="spielen" class="haupt"></button>
@@ -55,7 +59,7 @@ schau.innerHTML = `
   </section>
   <aside>${GRIFF}<div class="innen">
     <div><h2>Kämpfer</h2><div class="figuren neu">${WAHL.map((f) => `<button data-neu="${f}" style="background-image:${bildnis(f).replace(/"/g, '&quot;')}" title="${ANZEIGE[f]} hereinsetzen" aria-label="${ANZEIGE[f]} hereinsetzen"></button>`).join('')}</div>
-      <div class="figuren da"></div><p class="leise ohne">Tippe eine Figur an, sie erscheint in der Arena. Bis zu acht, auch mehrmals dieselbe.</p></div>
+      <div class="figuren da"></div><p class="leise ohne">Tippe eine Figur an, sie erscheint in der Arena. Bis zu acht, auch mehrmals dieselbe.</p><p class="leise wer"></p></div>
     <div class="wuensche"></div>
     <div class="unten"><p class="leise melde" role="status"></p><button data-tu="senden" class="haupt">In die Wunschliste legen</button><button data-tu="kopieren">Als Text kopieren</button></div>
   </div></aside>`;
@@ -111,6 +115,8 @@ let ort: ArenaName = 'dachgarten', figuren: Wahl[] = [], band = new Band(ort, fi
 let stelle = 0, davor: Zustand = kopiere(band.bei(0)), laeuft = false, langsam = false, kampf = false, kreist = false, zeigtFlaechen = false;
 /** Nach einem Sprung läuft die Zeit davor im Schnellgang noch einmal ab, damit Funken, Nebel und Haare stimmen. */
 let anlauf = 0;
+/** Rückblick: die gespeicherten Kämpfe, und ob die Kamera wie im Spiel mitgeht. */
+let filme: Kampf[] = [], mitSpiel = false;
 let gewaehlt = -1, rest = 0, zug: { x: number; y: number }[] | null = null;
 
 const welt = new Welt(bild);
@@ -123,9 +129,9 @@ griff.touches = { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE };
 /** Die ganze Arena im Bild, von vorn. */
 /** Zeigt gerade die ganze Arena, also hat niemand herangeholt: Dann passt sie sich der Größe des Bildes an. */
 let ganz = true;
-griff.addEventListener('start', () => { ganz = false; });
+griff.addEventListener('start', () => { ganz = false; if (mitSpiel) { mitSpiel = false; maleKnoepfe(); } });
 function uebersicht(): void {
-  ganz = true;
+  ganz = true; mitSpiel = false;
   const oben = 13.5, unten = -4.5, halb = 14.5, tan = Math.tan((auge.fov * Math.PI) / 360);
   griff.target.set(0, (oben + unten) / 2, 0);
   auge.position.set(0, (oben + unten) / 2, Math.min(74, Math.max((oben - unten) / 2, halb / auge.aspect) / tan));
@@ -133,12 +139,14 @@ function uebersicht(): void {
 }
 
 const uhr = (s: number) => { const n = s / JE_SEKUNDE; return `${Math.floor(n / 60)}:${(n % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`; };
-const FARBEN: [RegExp, string][] = [[/kündigt|naht|geht auf|fliegt an|Dämmerung|Abend|grauen|greift an/, '#8a5a12'], [/Sturm|Flut/, '#2566a3'], [/Drache|brennt|zünden|startet/, '#a1382a'], [/Nacht:/, '#6d3ba8'], [/Nacht/, '#3d3a86']];
+const FARBEN: [RegExp, string][] = [[/: Rauswurf|Entschieden/, '#a1382a'], [/: Super/, '#8a5a12'], [/kündigt|naht|geht auf|fliegt an|Dämmerung|Abend|grauen|greift an/, '#8a5a12'], [/Sturm|Flut/, '#2566a3'], [/Drache|brennt|zünden|startet/, '#a1382a'], [/Nacht:/, '#6d3ba8'], [/Nacht/, '#3d3a86']];
 
 function maleBalken(): void {
   regler.max = String(band.laenge);
   const anteil = (s: number) => `${(100 * s) / band.laenge}%`;
-  const liste = band.abschnitte(), hinein = (a: { von: number; bis: number }) => String(a.von + Math.min(30, (a.bis - a.von) >> 1));
+  // Im Rückblick zählen die großen Momente, und man will sehen, wie es dazu kam
+  const film = band.film, liste = film ? band.marken.map((m) => ({ von: m.schritt, bis: Math.min(band.laenge, m.schritt + 48), name: m.art === 'vorbei' ? 'Entschieden' : `${wer(film, m.wer)}: ${m.art === 'super' ? 'Super' : 'Rauswurf'}` })) : band.abschnitte();
+  const hinein = (a: { von: number; bis: number }) => String(film ? Math.max(0, a.von - 96) : a.von + Math.min(30, (a.bis - a.von) >> 1));
   $('.sprung').replaceChildren(new Option('Springe zu …', ''), ...liste.map((a) => new Option(`${uhr(a.von)}  ${a.name}`, hinein(a))));
   $('.streifen').replaceChildren(...liste.map((a) => {
     const k = document.createElement('button');
@@ -149,29 +157,49 @@ function maleBalken(): void {
     k.style.cssText = `left:${anteil(a.von)};width:${anteil(a.bis - a.von + 1)};--farbe:${FARBEN.find(([r]) => r.test(a.name))?.[1] ?? '#43306b'}`;
     k.tabIndex = -1;
     return k;
-  }), ...band.kaempfe.map(([von, bis]) => { const i = document.createElement('i'); i.title = 'Kampf'; i.style.cssText = `left:${anteil(von)};width:${anteil(bis - von)}`; return i; }));
+  }), ...(film ? [] : band.kaempfe).map(([von, bis]) => { const i = document.createElement('i'); i.title = 'Kampf'; i.style.cssText = `left:${anteil(von)};width:${anteil(bis - von)}`; return i; }));
 }
 function maleKnoepfe(): void {
   schau.classList.toggle('kreist', kreist);
+  schau.classList.toggle('film', !!band.film);
+  $('h1').textContent = band.film ? 'Kampf-Rückblick' : 'Arena-Editor';
   griff.enabled = !kreist;
   knopf('spielen').textContent = laeuft ? 'Anhalten' : 'Abspielen';
-  for (const [t, an] of [['langsam', langsam], ['kampf', kampf], ['kreisen', kreist], ['flaechen', zeigtFlaechen]] as const) knopf(t).setAttribute('aria-pressed', String(an));
+  for (const [t, an] of [['langsam', langsam], ['kampf', kampf], ['kreisen', kreist], ['kamera', mitSpiel], ['flaechen', zeigtFlaechen]] as const) knopf(t).setAttribute('aria-pressed', String(an));
   knopf('kampf').textContent = kampf ? 'Kampf beenden' : 'Kämpfen lassen';
   knopf('kampf').disabled = figuren.length < 2;
   knopf('kampf').title = figuren.length < 2 ? 'Setze zuerst mindestens zwei Kämpfer herein' : 'Ab diesem Zeitpunkt kämpfen alle gegeneinander';
-  $<HTMLSelectElement>('.ortwahl').value = ort;
+  $<HTMLSelectElement>('.ortwahl').value = gewaehltesMenue();
   for (const k of schau.querySelectorAll<HTMLButtonElement>('[data-neu]')) k.disabled = figuren.length >= HOECHSTENS;
   $('.tipp').textContent = kreist ? 'Zieh einen Kreis um etwas oder tippe es an. Jeder Kreis bekommt sein eigenes Textfeld.' : 'Ziehen verschiebt, Mausrad oder zwei Finger holen heran, rechte Maustaste oder zwei Finger drehen.';
+}
+/** Anzeigename im Kampf: der Spieler, wenn einer bekannt ist, sonst die Figur. */
+const wer = (k: Kampf, i: number): string => (i < 0 ? 'Niemand' : k.namen[i] || ANZEIGE[k.figuren[i]!]);
+const wann = (k: Kampf) => new Date(k.id).toLocaleString('de', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+const gewaehltesMenue = () => (band.film ? `film:${band.film.id}` : ort);
+/** Unter den Arenen stehen die eigenen Kämpfe, neueste zuerst. */
+function maleMenue(): void {
+  const m = $<HTMLSelectElement>('.ortwahl');
+  m.querySelector('optgroup')?.remove();
+  if (filme.length) {
+    const g = document.createElement('optgroup');
+    g.label = 'Kampf-Rückblick';
+    g.append(...filme.map((k) => new Option(`${wann(k)}: ${k.figuren.length > 2 ? `${k.figuren.length} Kämpfer` : k.figuren.map((f) => ANZEIGE[f]).join(' gegen ')}, ${name(k.ort)}`, `film:${k.id}`)));
+    m.insertBefore(g, m.querySelector('[value=spiel]'));
+  }
+  m.value = gewaehltesMenue();
 }
 function maleFiguren(): void {
   const da = $('.figuren.da');
   $('.ohne').hidden = figuren.length > 0;
+  $('.wer').textContent = band.film ? `${band.film.figuren.map((f, i) => `${ANZEIGE[f]}${band.film!.namen[i] ? ` (${band.film!.namen[i]})` : ''}`).join(', ')}. ${name(ort)}, ${wann(band.film)} Uhr.` : '';
   da.replaceChildren(...figuren.map((f, i) => {
     const k = document.createElement('button');
     k.dataset.raus = String(i);
-    k.title = k.ariaLabel = `${ANZEIGE[f]} herausnehmen`;
+    k.disabled = !!band.film;
+    k.title = k.ariaLabel = band.film ? ANZEIGE[f] : `${ANZEIGE[f]} herausnehmen`;
     k.style.backgroundImage = bildnis(f, figuren.slice(0, i).filter((x) => x === f).length);
-    k.style.setProperty('--farbe', SPIELERFARBEN[i]!);
+    k.style.setProperty('--farbe', SPIELERFARBEN[band.film?.farben[i] ?? i]!);
     return k;
   }));
 }
@@ -185,7 +213,7 @@ function maleWuensche(): void {
     d.innerHTML = '<div class="oben"><img alt="" title="Hinspringen" data-hin /><div><b></b><p class="leise"></p></div><button class="weg" data-weg aria-label="Wunsch löschen" title="Löschen">×</button></div><textarea rows="2" maxlength="700" placeholder="Zum Beispiel: Das hier größer machen und langsam von links nach rechts bewegen"></textarea>';
     d.querySelector('img')!.src = w.bild;
     d.querySelector('b')!.textContent = `${w.nr}${w.gesendet ? ' ✓ in der Wunschliste' : ''}`;
-    d.querySelector('p')!.textContent = `${name(w.ort)}, ${uhr(w.zeit)}. ${w.erkannt}`;
+    d.querySelector('p')!.textContent = `${w.film ? 'Kampf, ' : ''}${name(w.ort)}, ${uhr(w.zeit)}. ${w.erkannt}`;
     const feld = d.querySelector('textarea')!;
     feld.value = w.text;
     mitMikrofon(feld, () => schau.querySelector(`.wunsch[data-nr="${w.nr}"] textarea`));
@@ -206,14 +234,19 @@ function springe(s: number, genau = true): void {
   rest = 0;
   regler.value = String(stelle);
 }
-function baue(neuOrt: ArenaName, neueFiguren: Wahl[], zeit: number, kaempfe: readonly Kampfzeit[] = []): void {
+function baue(neuOrt: ArenaName, neueFiguren: Wahl[], zeit: number, kaempfe: readonly Kampfzeit[] = [], film: Kampf | null = null): void {
   ort = neuOrt; figuren = neueFiguren;
   laeuft = kampf = false;
-  band = new Band(ort, figuren, kaempfe);
-  welt.starte(band.figuren.length, band.figuren, band.figuren.map((_, i) => i), ort);
+  band = new Band(ort, figuren, kaempfe, film);
+  mitSpiel = !!film; kreist = false;
+  welt.starte(band.figuren.length, band.figuren, film?.farben ?? band.figuren.map((_, i) => i), ort, film?.kleider ?? []);
   welt.ohneFiguren = !figuren.length;
   springe(zeit);
   maleBalken(); maleFiguren(); maleKnoepfe();
+}
+function zeigeFilm(k: Kampf, zeit = 0): void {
+  baue(k.ort, [...k.figuren], zeit, [], k);
+  melde.textContent = band.stimmt ? '' : 'Seit diesem Kampf hat sich das Spiel geändert. Er verläuft hier deshalb anders, als ihr ihn gespielt habt.';
 }
 function beendeKampf(): void {
   if (!kampf) return;
@@ -280,7 +313,8 @@ function schliesseKreis(v: { x: number; y: number }[]): void {
   });
   const nr = Math.max(0, ...wuensche.map((w) => w.nr)) + 1;
   wuensche.push({
-    nr, ort, zeit: stelle, figuren: [...figuren], kaempfe: band.kaempfe.filter((k) => k[0] < stelle).map(([a, b]) => [a, Math.min(b, stelle)]),
+    nr, ort, zeit: stelle, figuren: [...figuren], kaempfe: band.film ? [] : band.kaempfe.filter((k) => k[0] < stelle).map(([a, b]) => [a, Math.min(b, stelle)]),
+    ...(band.film ? { film: band.film.id } : {}),
     auge: welt.kamera.position.toArray().map(runde), ziel: griff.target.toArray().map(runde), kreis, erkannt: erkenne(sparsam, gesehen), bild: ausschnitt(sparsam, mitte, Math.max(x1 - x0, (y1 - y0) * 1.6, 90)), text: '',
   });
   gewaehlt = nr;
@@ -328,7 +362,7 @@ function maleStriche(): void {
     if (m) schrift(n, m.x, m.y + 19, '#fff1da', 16);
   }
   for (const w of wuensche) {
-    if (w.ort !== ort) continue;
+    if (w.ort !== ort || w.film !== band.film?.id) continue;
     const p: ({ x: number; y: number } | null)[] = [];
     for (let i = 0; i < w.kreis.length; i += 3) p.push(aufsBild(w.kreis[i]!, w.kreis[i + 1]!, w.kreis[i + 2]!));
     stift.globalAlpha = w.nr === gewaehlt || Math.abs(w.zeit - stelle) < JE_SEKUNDE ? 1 : 0.35;
@@ -354,11 +388,19 @@ bild.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // --- Abschicken ---
 
-const inWorten = (w: Wunsch) => `Arena-Wunsch ${w.nr}, ${name(w.ort)} bei ${uhr(w.zeit)} (Schritt ${w.zeit}${band.ort === w.ort && band.name(w.zeit) ? `, ${band.name(w.zeit)}` : ''})\n„${w.text.trim()}“\n${w.erkannt}`;
+const inWorten = (w: Wunsch) => `${w.film ? 'Kampf' : 'Arena'}-Wunsch ${w.nr}, ${w.film ? `Kampf vom ${wann({ id: w.film } as Kampf)}, ` : ''}${name(w.ort)} bei ${uhr(w.zeit)} (Schritt ${w.zeit}${band.ort === w.ort && band.name(w.zeit) ? `, ${band.name(w.zeit)}` : ''})\n„${w.text.trim()}“\n${w.erkannt}`;
 /** Alles, was nötig ist, um das Bild wieder herzustellen. */
-const alsZeile = (w: Wunsch) => `#${JSON.stringify({ o: w.ort, z: w.zeit, f: w.figuren, k: w.kaempfe, a: w.auge, b: w.ziel, l: w.kreis })}`;
+const alsZeile = (w: Wunsch) => `#${JSON.stringify({ o: w.ort, z: w.zeit, f: w.figuren, k: w.kaempfe, a: w.auge, b: w.ziel, l: w.kreis, ...(w.filmNr ? { r: w.filmNr } : {}) })}`;
+/** Legt den Kampf zu einem Wunsch auf den Server, aber nur einmal und ohne die Namen der Spieler. */
+async function schickeFilm(w: Wunsch): Promise<void> {
+  if (!w.film || w.filmNr) return;
+  const k = filme.find((x) => x.id === w.film);
+  w.filmNr = wuensche.find((x) => x.film === w.film && x.filmNr)?.filmNr ?? (k && await konto.schickeAnhang('kampf', await packe({ ...k, namen: [] })));
+  if (!w.filmNr) throw new Ablehnung('konto');
+}
 const ABSAGE: Partial<Record<string, string>> = {
   abgemeldet: 'Dafür musst du in diesem Browser im Spiel angemeldet sein. Deine Wünsche bleiben gespeichert.', nurTeam: 'Die Wunschliste gibt es nur für den Clan HenSoKai.',
+  konto: 'Dieser Kampf ist auf dem Gerät nicht mehr gespeichert, deshalb lässt sich der Wunsch nicht abschicken.',
   zuoft: 'Das waren sehr viele Nachrichten. Der Rest wartet hier, bitte in ein paar Minuten noch einmal.', netz: 'Keine Verbindung. Deine Wünsche sind noch da, versuch es gleich noch einmal.',
 };
 async function sende(): Promise<void> {
@@ -368,6 +410,7 @@ async function sende(): Promise<void> {
     if (!konto.angemeldet) throw new Ablehnung('abgemeldet');
     for (const w of wuensche.filter((x) => !x.gesendet && x.text.trim())) {
       melde.textContent = `Wunsch ${w.nr} wird abgelegt …`;
+      await schickeFilm(w);
       await konto.schicke(`${inWorten(w).slice(0, 1490 - alsZeile(w).length)}\n${alsZeile(w)}`);
       w.gesendet = true; n++;
       merke();
@@ -381,9 +424,13 @@ async function kopiereText(): Promise<void> {
   try { await navigator.clipboard.writeText(t); melde.textContent = 'Kopiert. Du kannst es jetzt im Chat einfügen.'; } catch { melde.textContent = 'Dieser Browser lässt das Kopieren nicht zu.'; }
 }
 /** Zeigt genau das Bild, zu dem ein Wunsch gehört. */
-function zuWunsch(w: Pick<Wunsch, 'ort' | 'figuren' | 'kaempfe' | 'zeit' | 'auge' | 'ziel'>): void {
-  ganz = false;
-  if (w.ort !== ort || w.figuren.join() !== figuren.join() || JSON.stringify(w.kaempfe) !== JSON.stringify(band.kaempfe.filter((k) => k[0] < w.zeit).map(([a, b]) => [a, Math.min(b, w.zeit)]))) baue(w.ort, [...w.figuren], w.zeit, w.kaempfe);
+function zuWunsch(w: Pick<Wunsch, 'film' | 'ort' | 'figuren' | 'kaempfe' | 'zeit' | 'auge' | 'ziel'>): void {
+  const film = w.film ? filme.find((x) => x.id === w.film) : null;
+  if (w.film && !film) { melde.textContent = 'Dieser Kampf ist auf dem Gerät nicht mehr gespeichert.'; return; }
+  if (film && film !== band.film) zeigeFilm(film, w.zeit);
+  ganz = mitSpiel = false;
+  if (film) { laeuft = false; springe(w.zeit); maleKnoepfe(); }
+  else if (band.film || w.ort !== ort || w.figuren.join() !== figuren.join() || JSON.stringify(w.kaempfe) !== JSON.stringify(band.kaempfe.filter((k) => k[0] < w.zeit).map(([a, b]) => [a, Math.min(b, w.zeit)]))) baue(w.ort, [...w.figuren], w.zeit, w.kaempfe);
   else { beendeKampf(); laeuft = false; springe(w.zeit); maleKnoepfe(); }
   griff.target.fromArray(w.ziel); auge.position.fromArray(w.auge); griff.update();
 }
@@ -391,7 +438,8 @@ function zuWunsch(w: Pick<Wunsch, 'ort' | 'figuren' | 'kaempfe' | 'zeit' | 'auge
 // --- Bedienung ---
 
 const TUN: Record<string, () => void> = {
-  kreisen: () => { kreist = !kreist; if (kreist) { beendeKampf(); laeuft = false; } maleKnoepfe(); },
+  kreisen: () => { kreist = !kreist; if (kreist) { beendeKampf(); laeuft = mitSpiel = false; } maleKnoepfe(); },
+  kamera: () => { mitSpiel = !mitSpiel; if (mitSpiel) kreist = false; maleKnoepfe(); },
   uebersicht, flaechen: () => { zeigtFlaechen = !zeigtFlaechen; maleKnoepfe(); },
   spielen: () => {
     if (kampf && laeuft) beendeKampf();
@@ -438,7 +486,12 @@ $('.wuensche').addEventListener('input', (e) => {
   knopf('senden').textContent = offen > 1 ? `${offen} Wünsche in die Wunschliste` : 'In die Wunschliste legen';
 });
 regler.addEventListener('input', () => { const s = Number(regler.value); beendeKampf(); laeuft = false; springe(s, false); maleKnoepfe(); });
-amMenue($('.ortwahl'), () => ort, (o) => { baue(o as ArenaName, figuren, 0); uebersicht(); gewaehlt = -1; maleWuensche(); });
+amMenue($('.ortwahl'), gewaehltesMenue, (o) => {
+  const film = filme.find((k) => `film:${k.id}` === o);
+  if (film) { zeigeFilm(film); gewaehlt = -1; maleWuensche(); return; }
+  melde.textContent = '';
+  baue(o as ArenaName, band.film ? [] : figuren, 0); uebersicht(); gewaehlt = -1; maleWuensche();
+});
 $<HTMLSelectElement>('.sprung').addEventListener('change', (e) => {
   const w = e.target as HTMLSelectElement, s = Number(w.value);
   if (!w.value) return;
@@ -462,6 +515,12 @@ function schleife(t: number): void {
   letztes = t;
   const breit = bild.clientWidth / Math.max(1, bild.clientHeight);
   if (Math.abs(breit - auge.aspect) > 0.001) { auge.aspect = breit; auge.updateProjectionMatrix(); welt.passeAn(); if (ganz) uebersicht(); }
+  // Solange die Spielkamera mitgeht, läuft die freie mit. So übernimmt sie beim ersten Ziehen ohne Sprung
+  if (mitSpiel) {
+    const k = welt.kamera, blick = k.getWorldDirection(raum);
+    auge.position.copy(k.position); auge.fov = k.fov; auge.updateProjectionMatrix();
+    griff.target.copy(k.position).addScaledVector(blick, Math.max(5, -k.position.z / Math.min(-0.2, blick.z)));
+  }
   griff.update();
   const was: Ereignis[] = [];
   let a = 1, bildzeit = 0, tempo = 0, neu: Readonly<Zustand>;
@@ -489,7 +548,7 @@ function schleife(t: number): void {
     regler.value = String(stelle);
   } else neu = band.bei(stelle);
   if (was.length) welt.ereignisse(was, neu as Zustand);
-  welt.fest = { auge: auge.position, ziel: griff.target };
+  welt.fest = mitSpiel ? null : { auge: auge.position, ziel: griff.target };
   welt.zeichne(bildzeit, davor, neu as Zustand, a, laeuft && !langsam, tempo);
   maleStriche();
   $('.uhr').textContent = `${uhr(stelle)} / ${uhr(band.laenge)}`;
@@ -500,11 +559,17 @@ haltAktuell(() => !kampf && !diktiert() && !document.activeElement?.matches('tex
 addEventListener('resize', () => { stelleLeiste(); welt.passeAn(); });
 maleWuensche(); maleKnoepfe();
 
-interface Vorgabe { o: ArenaName; z: number; f: Wahl[]; k: Kampfzeit[]; a: number[]; b: number[]; l: number[] }
+interface Vorgabe { o: ArenaName; z: number; f: Wahl[]; k: Kampfzeit[]; a: number[]; b: number[]; l: number[]; /** Nummer des aufgezeichneten Kampfes auf dem Server. */ r?: number }
 function vorgabe(): Vorgabe | null {
   try { const v = JSON.parse(decodeURIComponent(location.hash.slice(1))) as Vorgabe; return ARENA_WAHL.includes(v.o) ? v : null; } catch { return null; }
 }
+/** Ein Kampf zu einem Wunsch. `werkzeuge/arenawunsch.mjs` gibt ihn direkt mit, sonst kommt er vom Server. */
+async function holeFilm(nr: number): Promise<Kampf> {
+  const da = (window as { kampfdatei?: string }).kampfdatei;
+  return entpacke(da ? new Blob([Uint8Array.from(atob(da), (c) => c.charCodeAt(0))]) : await konto.holeAnhang('kampf', nr));
+}
 async function los(): Promise<void> {
+  filme = await gemerkteKaempfe().catch(() => []);
   await welt.lade((t) => { $('.laden').textContent = `Die Arena wird aufgebaut … ${Math.round(t * 100)} %`; });
   await welt.nachgeladen;
   auge.aspect = bild.clientWidth / Math.max(1, bild.clientHeight);
@@ -516,18 +581,25 @@ async function los(): Promise<void> {
     nurAnsehen = true;
     wuensche = [{ nr: 1, ort: v.o, zeit: v.z, figuren: v.f, kaempfe: v.k, auge: v.a, ziel: v.b, kreis: v.l, erkannt: '', bild: '', text: '' }];
     gewaehlt = 1;
-    baue(v.o, v.f, v.z, v.k);
+    const film = v.r ? await holeFilm(v.r).catch(() => null) : null;
+    if (film) { filme = [film]; Object.assign(wuensche[0]!, { film: film.id, filmNr: v.r }); } else baue(v.o, v.f, v.z, v.k);
     zuWunsch(wuensche[0]!);
+    if (v.r && !film) melde.textContent = 'Der Kampf zu diesem Wunsch ließ sich nicht laden. Melde dich im Spiel an und versuch es noch einmal.';
     maleWuensche();
   } else {
     const o = new URLSearchParams(location.search).get('arena') as ArenaName;
-    baue(ARENA_WAHL.includes(o) ? o : 'dachgarten', [], 0);
-    uebersicht();
+    if (new URLSearchParams(location.search).has('rueckblick') && filme[0]) { zeigeFilm(filme[0]); laeuft = true; }
+    else {
+      baue(ARENA_WAHL.includes(o) ? o : 'dachgarten', [], 0);
+      uebersicht();
+      if (new URLSearchParams(location.search).has('rueckblick')) melde.textContent = 'Auf diesem Gerät ist noch kein Kampf gespeichert. Spiel einen, dann kannst du ihn hier ansehen.';
+    }
   }
+  maleMenue(); maleKnoepfe();
   schau.classList.add('bereit');
   requestAnimationFrame(schleife);
 }
 los().catch((f: unknown) => { console.error(f); $('.laden').textContent = 'Der Editor konnte nicht starten. Bitte lade die Seite neu.'; });
 
 // Für Prüfungen
-if (import.meta.env.DEV) Object.assign(window, { arenaschau: { welt, springe, baue, get stand() { return { stelle, anlauf, laeuft, kampf, laenge: band.laenge, wuensche, kaempfe: band.kaempfe }; } } });
+if (import.meta.env.DEV) Object.assign(window, { arenaschau: { welt, springe, baue, get stand() { return { film: band.film && { id: band.film.id, stimmt: band.stimmt, marken: band.marken }, mitSpiel, stelle, anlauf, laeuft, kampf, laenge: band.laenge, wuensche, kaempfe: band.kaempfe }; } } });

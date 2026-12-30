@@ -60,6 +60,8 @@ export class Gleichlauf {
   private readonly gezeigt = new Map<number, Set<string>>();
   private readonly summen = new Map<number, number>();
   private readonly gemeldetes = new Map<number, Set<string>>();
+  /** Bekommt jeden Schritt mit seinen endgültigen Eingaben und dem Zustand davor, für den Mitschnitt. Geht jemand, kommen einzelne Schritte noch einmal. */
+  fest: ((schritt: number, eingaben: readonly Eingabe[], davor: Zustand) => void) | null = null;
   private pruefeAb = 0;
   private gemeldet = 0;
   private falschAb = Infinity;
@@ -124,6 +126,8 @@ export class Gleichlauf {
     this.falschAb = Infinity;
     const fest = Math.min(this.schritt, this.bekannt);
     for (; this.gemeldet < fest; this.gemeldet++) {
+      const e = this.benutzt.get(this.gemeldet), z = this.staende.get(this.gemeldet);
+      if (e && z) this.fest?.(this.gemeldet, e, z);
       const da = this.gemeldetes.get(this.gemeldet) ?? new Set<string>();
       this.gemeldetes.set(this.gemeldet, da);
       for (const x of this.passiert.get(this.gemeldet) ?? []) {

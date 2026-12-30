@@ -88,7 +88,7 @@ export class Oberflaeche {
   offen = false;
 
   constructor(private readonly wurzel: HTMLElement, raum: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void,
-    private readonly online: { drehe(weg: number, dt: number): void; oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void; clanNeu(): void }) {
+    private readonly online: { drehe(weg: number, dt: number): void; oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void; clanNeu(): void; readonly rueckblick: (() => void) | null }) {
     this.raum = raum;
     const [a = '', b = ''] = text('titel').split(' ');
     const logo = el('h1');
@@ -548,6 +548,12 @@ export class Oberflaeche {
     for (const [a, b] of zeilen) liste.append(typeof a === 'string' ? el('dt', '', a) : et('dt', '', ...a), el('dd', '', b));
     const knoepfe = el('div', 'auswahl');
     knoepfe.append(nochmal, titel);
+    if (this.online.rueckblick) {
+      const film = et('button', '', 'rueckblick');
+      film.type = 'button';
+      film.addEventListener('click', this.online.rueckblick);
+      knoepfe.append(film);
+    }
     this.ende.style.setProperty('--f', farbe);
     this.ende.replaceChildren(name ? el('h2', lang > 16 ? 'sehrlang' : lang > 9 ? 'lang' : '', einsetzen(text(ueberschrift), name)) : et('h2', '', ueberschrift), liste, knoepfe);
     this.wurzel.classList.add('geschafft');

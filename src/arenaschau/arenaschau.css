@@ -82,3 +82,8 @@ textarea::placeholder { color: #b9a9d6; }
 
 /* Kleine Handys quer: Auswahl und Werkzeuge teilen sich die Breite, statt übereinander zu liegen */
 @media (max-width: 760px) and (orientation: landscape) { .kopf header { flex: 1 1 0; min-width: 0; } .kopf .werkzeug { flex: 0 1 48%; } .werkzeug button { min-height: 36px; padding: 4px 9px; font-size: 15px; } }
+
+/* Rückblick: Der Kampf steht fest, also keine Kämpfer hereinsetzen und nichts Neues kämpfen lassen */
+.film .figuren.neu, .film [data-tu=kampf], #schau:not(.film) [data-tu=kamera] { display: none; }
+.film .figuren.da button { opacity: 1; cursor: default; }
+.film .figuren.da button::after { display: none; }

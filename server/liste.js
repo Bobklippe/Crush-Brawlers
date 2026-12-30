@@ -25,6 +25,8 @@ const gleich = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.le
 const ANHANG = {
   bild: { tafel: 'wunschbild', groesst: 400_000, anfang: [0xff, 0xd8, 0xff], steht: (t, nr) => t.includes(`[Bild ${nr}]`) },
   ton: { tafel: 'wunschton', groesst: 1_300_000, anfang: [0x52, 0x49, 0x46, 0x46], steht: (t, nr) => new RegExp(`"t":${nr}[,}]`).test(t) },
+  // Gepackter Kampf aus dem Rückblick, siehe src/mitschnitt.ts
+  kampf: { tafel: 'wunschkampf', groesst: 300_000, anfang: [0x1f, 0x8b], steht: (t, nr) => new RegExp(`"r":${nr}[,}]`).test(t) },
 };
 const fehler = (grund, status = 400) => ({ status, daten: { fehler: grund } });
 
@@ -59,6 +61,7 @@ export class Liste extends DurableObject {
       CREATE INDEX IF NOT EXISTS chatClan ON clanchat (clan, nr);
       CREATE TABLE IF NOT EXISTS post (nr INTEGER PRIMARY KEY AUTOINCREMENT, wer TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschbild (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS wunschkampf (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschton (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS fassung (ton INTEGER PRIMARY KEY, clan TEXT NOT NULL, figur TEXT NOT NULL, zug TEXT NOT NULL, name TEXT NOT NULL, post INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, bild TEXT NOT NULL, zeit INTEGER NOT NULL, fassung INTEGER NOT NULL DEFAULT 0, frei INTEGER NOT NULL DEFAULT 0, hand TEXT NOT NULL DEFAULT '');
@@ -140,6 +143,7 @@ export class Liste extends DurableObject {
     if (weg === 'wunsch') return this.wunsch(ich, k);
     if (weg === 'wbild') return this.zeigAnhang('bild', ich, k);
     if (weg === 'wton') return this.zeigAnhang('ton', ich, k);
+    if (weg === 'wkampf') return this.zeigAnhang('kampf', ich, k);
     if (weg === 'klang') return this.fassungen(ich, k);
     if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
     return fehler('unbekannt', 404);
@@ -160,7 +164,7 @@ export class Liste extends DurableObject {
     return { status: 200, daten: {} };
   }
   clanNr(wer) { return this.eine('SELECT clan FROM mitglied WHERE wer = ?', wer)?.clan; }
-  /** Nimmt ein Bild oder einen Ton für einen Wunsch an, siehe `ANHANG`. Nur das Team sieht und hört es. */
+  /** Nimmt ein Bild, einen Ton oder einen Kampf für einen Wunsch an, siehe `ANHANG`. Nur das Team sieht und hört es. */
   async nimmAnhang(art, zeichen, puffer) {
     const ich = await this.wer(zeichen), b = new Uint8Array(puffer), { tafel, groesst, anfang } = ANHANG[art];
     if (!ich) return fehler('abgemeldet', 401);
