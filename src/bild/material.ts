@@ -293,6 +293,12 @@ void main() {
       float so = max(dot(R, uSonneHimmel), 0.0), fr = 0.08 + 0.62 * pow(1.0 - max(dot(Nn, V), 0.0), 4.0);
       vec3 himmel = (uOrt < 0.5 ? mix(vec3(0.30, 0.16, 0.42), vec3(0.95, 0.42, 0.26), pow(so, 5.0)) : mix(vec3(0.06, 0.12, 0.26), vec3(0.30, 0.48, 0.80), pow(so, 5.0)) + vec3(1.5, 0.8, 0.28) * ls) + uSonnenfarbe * (pow(so, 40.0) * 0.6 + pow(so, 200.0) * 2.5);
       if (uOrt < 0.5) himmel *= mix(1.0, 0.35, smoothstep(0.55, 0.0, R.y) * smoothstep(2.0, 0.0, abs(vWelt.x + R.x * 3.0 + 4.2)));
+      if (uOrt < 0.5 && uNass > 0.01) {
+        // Die Lichterketten ziehen auf den nassen Dielen lange warme Streifen, die Wellen zerreißen sie
+        float px = vWelt.x + R.x / max(-R.z, 0.2) * max(vWelt.z + 1.42, 0.0) + kraus.x * 0.9;
+        float birne = pow(0.5 + 0.5 * cos(px * 6.2832 / 0.86), 5.0) * smoothstep(6.9, 6.0, abs(px));
+        himmel += vec3(5.2, 2.2, 0.55) * birne * exp(-abs(vWelt.z + 0.6) * 0.42) * (0.35 + 1.3 * abs(kraus.y)) * uNass;
+      }
       c *= 1.0 - uNass * (0.36 + 0.26 * smoothstep(0.0, 0.5, nass));
       c += himmel * fr * mix(0.10 * (0.5 + strich) + 0.12 * uNass, 0.95, nass) * mix(0.45, 1.0, sch) * ao;
     }
