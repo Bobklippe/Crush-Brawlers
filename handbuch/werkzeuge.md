@@ -56,6 +56,7 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 | --- | --- |
 | `werkzeuge/balance.mjs` | Balance messen, siehe `werkzeuge/balance/REGELWERK.md` |
 | `werkzeuge/arbeit.mjs ["Deutsch\|Englisch" …] [leer]` | Kasten „In Bearbeitung“ im Clan-Fenster, nur für das Team. **Zu Beginn und am Ende jeder Arbeit an Arena, Figur oder Editor setzen**, wirkt sofort ohne Veröffentlichung. Ohne Angabe lesen, `pruefe` testet lokal mit Bildern |
+| `werkzeuge/anleitungen.mjs [arena,figur,skin,klang,liste]` | bebilderte Anleitungen für alle Editoren zum Verschicken, nach `.werkzeuge/anleitungen/`. Führt jeden Schritt wirklich aus. Nach jeder Änderung an einem Editor neu laufen lassen und ansehen |
 | `werkzeuge/balance/ursache.mjs <figur> [Kämpfe]` | woher kommt die Stärke einer Figur: ändert je eine Eigenschaft und misst neu. Vorher `balance.mjs plan`, das bündelt den Rechenkern |
 | `werkzeuge/tempo.mjs`, `kosten.mjs` | Bilder pro Sekunde, Aufwand der Bildteile |
 | `werkzeuge/rechenzeit.mjs` | Welche Funktionen den Prozessor je Bild am meisten kosten, geht auch bei belegter Grafikkarte |

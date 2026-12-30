@@ -2,7 +2,7 @@
  "gemessen": "2026-12-30",
  "figuren": {
   "tilda": {
-   "steckt": "b8b0fa50e1",
+   "steckt": "10e4c68332",
    "angriffe 0": "4b5645e902",
    "angriffe 1": "2186aa3750",
    "angriffe 2": "2f2dc6b8f6",
@@ -27,15 +27,15 @@
    "spezial 3": "7f8b525737",
    "spezial 4": "ab95ef405c",
    "spezial 5": "b708be8206",
-   "eiferDach": "de107a4e2f",
-   "eiferTurm": "cbe6ddc16c",
-   "eiferMond": "d7c5c50e87",
-   "eiferSchiff": "ef7f839d8a",
-   "eiferBurg": "f0943f044e",
+   "eiferDach": "bcb6710091",
+   "eiferTurm": "20fa72d025",
+   "eiferMond": "62adf83e4f",
+   "eiferSchiff": "5fef928e9f",
+   "eiferBurg": "71d61e0932",
    "koerper": "7eac85578f"
   },
   "onno": {
-   "steckt": "0f14d52fe7",
+   "steckt": "e3a783d683",
    "angriffe 0": "857452b264",
    "angriffe 1": "a5a7973b2f",
    "angriffe 2": "ac1d932b97",
@@ -61,15 +61,15 @@
    "spezial 4": "ed9db49ef1",
    "spezial 5": "cab3879386",
    "eifer": "d54ad009d1",
-   "eiferDach": "d425248079",
-   "eiferTurm": "dcd8abd941",
-   "eiferMond": "45a2845fc3",
-   "eiferSchiff": "cf7464e0c8",
-   "eiferBurg": "2759ad703e",
+   "eiferDach": "d54e6eb0a0",
+   "eiferTurm": "02c1f75097",
+   "eiferMond": "22980407c1",
+   "eiferSchiff": "f6b6436430",
+   "eiferBurg": "1963d0821c",
    "koerper": "e63c3a639f"
   },
   "adnaya": {
-   "steckt": "ef214eabb5",
+   "steckt": "509bc8f6eb",
    "angriffe 0": "2cb1f32ea2",
    "angriffe 1": "e4e10ea54f",
    "angriffe 2": "ade4f15c2a",
@@ -95,15 +95,15 @@
    "spezial 4": "b8c48142eb",
    "spezial 5": "f5167f376e",
    "eifer": "310b86e0b6",
-   "eiferDach": "65528f5c7e",
-   "eiferTurm": "c63515a46a",
-   "eiferMond": "524e2852f4",
-   "eiferSchiff": "66b9f56d69",
-   "eiferBurg": "1194c23bde",
-   "koerper": "32f3e8e75e"
+   "eiferDach": "f2a45c418d",
+   "eiferTurm": "05f8220cdd",
+   "eiferMond": "6df00ef62b",
+   "eiferSchiff": "f6b6436430",
+   "eiferBurg": "f4d3a44e53",
+   "koerper": "7588053a96"
   },
   "kai": {
-   "steckt": "f46099c454",
+   "steckt": "a68ae3ff96",
    "angriffe 0": "89adf9be26",
    "angriffe 1": "57cf696454",
    "angriffe 2": "ca1d48e167",
@@ -129,15 +129,15 @@
    "spezial 4": "7e0ff893fc",
    "spezial 5": "d10fba35c9",
    "eifer": "310b86e0b6",
-   "eiferDach": "e035da460f",
-   "eiferTurm": "c26fe324c9",
-   "eiferMond": "7269b86ff5",
-   "eiferSchiff": "b45313cf56",
-   "eiferBurg": "c5809d644e",
+   "eiferDach": "4c8de8cd82",
+   "eiferTurm": "fb79217c0f",
+   "eiferMond": "35af647356",
+   "eiferSchiff": "9a956b386b",
+   "eiferBurg": "0bf3ca55f0",
    "koerper": "199467f01c"
   },
   "sojina": {
-   "steckt": "c3a0e04264",
+   "steckt": "e3355963a8",
    "angriffe 0": "196a6d956a",
    "angriffe 1": "b687a9d4e8",
    "angriffe 2": "dbd506b42b",
@@ -163,11 +163,11 @@
    "spezial 4": "2481234f65",
    "spezial 5": "ea9d0d0638",
    "eifer": "310b86e0b6",
-   "eiferDach": "83e1a41819",
-   "eiferTurm": "e23bdbd699",
-   "eiferMond": "30a99c6b1e",
-   "eiferSchiff": "1fc52c754a",
-   "eiferBurg": "50284560ca",
+   "eiferDach": "80c32f3d30",
+   "eiferTurm": "809131bbe1",
+   "eiferMond": "fca785c96a",
+   "eiferSchiff": "dfcb8d8e33",
+   "eiferBurg": "578017ebf2",
    "koerper": "4b1e4865d3"
   }
  },
@@ -179,11 +179,11 @@
   "burgruine": "fb4eac05a1"
  },
  "regeln": {
-  "spiel": "370f2d601d",
+  "spiel": "ef399107b4",
   "geschosse": "13360cf558",
   "gefahr": "d0bd26b9ea",
   "etage": "5e99b6a406",
-  "werte": "a2e9c0ce24"
+  "werte": "c8dedd6085"
  },
  "computer": {
   "computer": "ae9949d318",

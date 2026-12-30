@@ -1,0 +1,176 @@
+// Macht bebilderte Anleitungen für alle Editoren im Clan-Fenster, als Bilder zum Verschicken: .werkzeuge/anleitungen/<name>_<seite>.png.
+// Jeder Schritt wird wirklich im Editor ausgeführt und fotografiert. Nach Änderungen an einem Editor einfach neu laufen lassen.
+// Aufruf: node werkzeuge/anleitungen.mjs [arena,figur,skin,klang,liste] (Seite 5173, Server 8787, nur lokal).
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync, readdirSync } from 'node:fs';
+import { starteBrowser } from './browser.mjs';
+const S = 'http://localhost:8787', H = 'http://localhost:5173', O = '.werkzeuge/anleitungen', nur = process.argv[2]?.split(',');
+mkdirSync(O, { recursive: true });
+const ruf = async (k, weg, d) => (await fetch(`${S}/konto/${weg}`, { method: 'POST', headers: { Origin: H, Authorization: `Bearer ${k?.zeichen ?? ''}` }, body: JSON.stringify(d ?? {}) })).json();
+const neu = async (name, figur) => { const geheim = randomBytes(32).toString('hex'), r = await ruf(null, 'neu', { name, mail: randomBytes(32).toString('hex'), geheim, bild: { figur, kleid: 1 } }); if (!r.zeichen) throw new Error(JSON.stringify(r)); return { ...r, geheim }; };
+const chef = await neu('Mondkatze', 'adnaya'), max = await neu('Blitzfuchs', 'onno');
+const br = await starteBrowser(true, false, ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${process.cwd().replace(/\\/g, '/')}/pruefbilder/diktat.wav`]);
+const seite = async (wer = max) => {
+  const s = await (await br.newContext({ viewport: { width: 780, height: 380 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, permissions: ['microphone'] })).newPage();
+  s.setDefaultTimeout(20000); s.on('pageerror', (e) => console.log('FEHLER', e.message)); s.on('dialog', (d) => void d.accept());
+  await s.addInitScript((z) => { localStorage.setItem('crush-brawlers-konto', JSON.stringify({ zeichen: z, mail: 'pruefung@example.com' })); localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ fassung: 2, qualitaet: 'hoch', sprache: 'de' })); }, wer.zeichen);
+  return s;
+};
+let schritte = [];
+/** Ein Schritt: rote Ringe mit A, B, C um `ringe` (Auswahl oder Rechteck), dann das Foto. Im Text verweist (A) auf den Ring. */
+async function schritt(s, titel, text, ringe = []) {
+  for (const w of ringe) if (typeof w === 'string') await s.locator(w).first().scrollIntoViewIfNeeded().catch(() => console.log('fehlt', titel, w));
+  await s.waitForTimeout(350);
+  await s.evaluate((liste) => {
+    document.querySelectorAll('.zeigring').forEach((e) => e.remove());
+    liste.forEach((w, i) => {
+      const e = typeof w === 'string' ? document.querySelector(w) : null, r = e ? e.getBoundingClientRect() : { left: w[0], top: w[1], width: w[2], height: w[3] };
+      const x0 = Math.max(3, r.left - 5), y0 = Math.max(3, r.top - 5), x1 = Math.min(innerWidth - 3, r.left + r.width + 5), y1 = Math.min(innerHeight - 3, r.top + r.height + 5);
+      const k = document.createElement('i'), b = document.createElement('i'); k.className = b.className = 'zeigring';
+      k.style.cssText = `position:fixed;z-index:99998;pointer-events:none;left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px;box-sizing:border-box;border:3.5px solid #ff3b2b;border-radius:14px;box-shadow:0 0 0 1.5px #fff,inset 0 0 0 1.5px #fff`;
+      b.textContent = 'ABCDEF'[i];
+      b.style.cssText = `position:fixed;z-index:99999;pointer-events:none;left:${Math.max(2, Math.min(innerWidth - 28, x0 - 11))}px;top:${Math.max(2, Math.min(innerHeight - 28, y0 - 11))}px;width:26px;height:26px;border-radius:50%;background:#ff3b2b;color:#fff;border:2px solid #fff;box-sizing:border-box;font:700 16px/22px sans-serif;text-align:center`;
+      ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(k, ...(liste.length > 1 ? [b] : []));
+    });
+  }, ringe);
+  schritte.push({ titel, text, bild: (await s.screenshot()).toString('base64') });
+  await s.evaluate(() => document.querySelectorAll('.zeigring').forEach((e) => e.remove()));
+}
+const clan = async (knopf, titel, text, wer) => { const s = await seite(wer); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.waitForTimeout(700); await schritt(s, titel, text, [`.editoren button:nth-child(${knopf})`]); return s; };
+const schrift = (n) => `data:font/woff2;base64,${readFileSync(n).toString('base64')}`;
+/** Drei Schritte je Seite, so bleibt die Schrift auch nach dem Verkleinern im Messenger lesbar. */
+async function seiten(datei, titel, unter, tipps) {
+  for (const f of readdirSync(O)) if (f.startsWith(`${datei}_`)) rmSync(`${O}/${f}`);
+  const p = await (await br.newContext({ viewport: { width: 1200, height: 800 } })).newPage(), n = Math.ceil(schritte.length / 3);
+  const text = (t) => t.replace(/\(([A-F])\)/g, '<i>$1</i>').replace(/„([^“]+)“/g, '<em>„$1“</em>');
+  for (let i = 0; i < n; i++) {
+    await p.setContent(`<style>@font-face{font-family:T;src:url(${schrift('node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2')})}@font-face{font-family:B;src:url(${schrift('node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2')})}
+    *{box-sizing:border-box;margin:0}body{width:1200px;padding:36px 34px;background:#1d1233;color:#fff3df;font:41px/1.2 B}header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:24px}h1{font:400 58px/1.05 T;color:#ffc861}header p{margin-top:10px}header>b{flex:none;padding:10px 22px;border-radius:40px;background:#43306b;font-size:36px}
+    section{background:#2d1f4e;border-radius:26px;padding:16px;margin-bottom:22px}img{width:100%;border-radius:16px;display:block}.t{display:flex;gap:20px;padding:18px 6px 6px}.t>b{flex:none;width:78px;height:78px;border-radius:50%;background:#ffc861;color:#2a1740;font:400 40px/78px T;text-align:center}h2{font:52px/1.05 B;color:#ffc861;margin-bottom:6px}
+    em{font-style:normal;color:#ffe2a6}i{display:inline-block;width:44px;height:44px;border-radius:50%;background:#ff3b2b;border:2px solid #fff;color:#fff;font:700 27px/40px sans-serif;text-align:center;vertical-align:4px}
+    footer{padding:22px 30px;border-radius:26px;background:#ffc861;color:#2a1740}footer h2{color:#2a1740}footer em{color:#7a2a10}ul{padding-left:36px}</style>
+    <header><div><h1>${titel}</h1><p>${unter}</p></div>${n > 1 ? `<b>${i + 1} von ${n}</b>` : ''}</header>${schritte.slice(i * 3, i * 3 + 3).map((x, j) => `<section><img src="data:image/png;base64,${x.bild}"><div class="t"><b>${i * 3 + j + 1}</b><div><h2>${x.titel}</h2>${text(x.text)}</div></div></section>`).join('')}
+    ${i === n - 1 ? `<footer><h2>Gut zu wissen</h2><ul>${tipps.map((x) => `<li>${text(x)}</li>`).join('')}</ul></footer>` : ''}`);
+    await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(250);
+    await p.screenshot({ path: `${O}/${datei}_${i + 1}.png`, fullPage: true });
+  }
+  await p.context().close(); console.log(datei, schritte.length, 'Schritte,', n, 'Seiten'); schritte = [];
+}
+const dran = (n) => !nur || nur.includes(n);
+const FREIGABE = 'Alle im Clan sehen den Wunsch. Umgesetzt wird er erst, wenn der Clan-Chef ihn freigibt.', GERAET = 'Angefangenes bleibt auf deinem Gerät gespeichert, bis du es abschickst.';
+try {
+  const c = await ruf(chef, 'clan', { tat: 'neu', name: 'HenSoKai', kuerzel: 'HSK', farbe: 1, schrift: 0 }); if (!c.clan) throw new Error(`Clan gibt es schon: ${JSON.stringify(c)}`);
+  await ruf(chef, 'clan', { tat: 'lade', name: 'Blitzfuchs' }); await ruf(max, 'clan', { tat: 'ja', id: (await ruf(max, 'clan')).ladungen[0].id });
+
+  if (dran('arena')) {
+    let s = await clan(2, 'Editor öffnen', 'Melde dich im Spiel an, tippe auf „Clan“ und dann oben auf „Arena-Editor“.'); await s.context().close();
+    s = await seite(); await s.goto(`${H}/arena.html`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(3500);
+    await schritt(s, 'Zurechtfinden', '(A) Hier wählst du die Arena, ganz unten in der Liste geht es zurück zum Spiel. (B) Der Zeitbalken. (C) Die Werkzeuge. (D) Am Griff ziehst du die Leiste größer oder tippst sie zu.', ['.ortwahl', '.balken', '.werkzeug', '.griff svg']);
+    const b = await s.locator('#bild').boundingBox();
+    await s.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.55); for (let i = 0; i < 14; i++) { await s.mouse.wheel(0, -300); await s.waitForTimeout(120); } await s.waitForTimeout(900);
+    await schritt(s, 'Alles genau ansehen', 'Mit einem Finger verschiebst du das Bild. Mit zwei Fingern holst du es heran und drehst es. „Ganze Arena“ zeigt wieder alles.', ['[data-tu=uebersicht]']);
+    await s.click('[data-tu=uebersicht]');
+    const zu = await s.locator('.sprung option').nth(2).getAttribute('value'); await s.selectOption('.sprung', zu); await s.waitForTimeout(3000);
+    await schritt(s, 'Gefahren ansehen', '(A) „Abspielen“ lässt die Zeit laufen, „Zeitlupe“ macht sie langsam. (B) „Springe zu“ bringt dich direkt zu einer Gefahr, hier zum Sturm. Oder zieh den Punkt auf (C).', ['[data-tu=spielen]', '.sprung', '.balken']);
+    await s.selectOption('.ortwahl', 'burgruine'); await s.waitForTimeout(3500); for (const f of ['tilda', 'kai', 'sojina']) { await s.click(`[data-neu=${f}]`); await s.waitForTimeout(700); }
+    await schritt(s, 'Kämpfer hereinsetzen', '(A) Tippe eine Figur an, schon steht sie in der Arena. Bis zu acht passen hinein. (B) Tippst du hier auf eine, geht sie wieder.', ['.figuren.neu', '.figuren.da']);
+    await s.click('[data-tu=kampf]'); await s.waitForTimeout(6500);
+    await schritt(s, 'Kämpfen lassen', 'Ab zwei Figuren kannst du sie gegeneinander kämpfen lassen. Mit „Kampf beenden“ hältst du an und kannst danach alles vor- und zurückspulen.', ['[data-tu=kampf]']);
+    await s.click('[data-tu=kampf]'); await s.selectOption('.ortwahl', 'dachgarten'); await s.waitForTimeout(3500); await s.click('[data-tu=kreisen]');
+    const p = await s.evaluate(() => { const r = document.querySelector('#bild').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), k = [p[0] + p[2] * 0.42, p[1] + p[3] * 0.6];
+    await s.mouse.move(k[0] + 38, k[1]); await s.mouse.down(); for (let i = 1; i <= 30; i++) await s.mouse.move(k[0] + 38 * Math.cos(i * 0.21), k[1] + 20 * Math.sin(i * 0.21)); await s.mouse.up(); await s.waitForSelector('.wunsch textarea'); await s.waitForTimeout(600);
+    await schritt(s, 'Einkreisen', '(A) Tippe auf „Einkreisen“ und zieh mit dem Finger einen Kreis um das, was dir auffällt. (B) Der Kreis bekommt eine Nummer. Du kannst beliebig viele ziehen.', ['[data-tu=kreisen]', [k[0] - 48, k[1] - 36, 96, 66]]);
+    await s.fill('.wunsch textarea', 'Diese Plattform größer machen und mit Blumen schmücken.'); await s.waitForTimeout(500);
+    await schritt(s, 'Wunsch dazu schreiben', '(A) Schreib auf, was sich ändern soll. (B) Oder sprich es ein. (C) Hier hängst du ein eigenes Bild an.', ['.wunsch textarea', '.wunsch .mikro', '.wunsch :is(.bildknopf, .foto, button[aria-label*="Bild"], button[title*="Bild"])']);
+    await s.click('[data-tu=senden]'); await s.waitForFunction(() => /in der Wunschliste/.test(document.querySelector('.melde').textContent)); await s.waitForTimeout(400);
+    await schritt(s, 'Abschicken', '(A) „In die Wunschliste legen“, fertig. (B) Die Meldung bestätigt, dass dein Wunsch angekommen ist.', ['[data-tu=senden]', '.melde']);
+    await s.context().close();
+    await seiten('1_arena-editor', 'Arena-Editor', 'Arenen ansehen, ausprobieren und Wünsche dazu abgeben', [FREIGABE, GERAET, 'Je genauer der Kreis, desto klarer ist, was du meinst.', '„Flächen zeigen“ macht sichtbar, worauf man stehen kann.']);
+  }
+
+  if (dran('figur')) {
+    let s = await clan(3, 'Editor öffnen', 'Melde dich im Spiel an, tippe auf „Clan“ und dann oben auf „Charaktereditor“.'); await s.context().close();
+    s = await seite(); await s.goto(`${H}/diashow.html?figur=sojina`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(2500);
+    await schritt(s, 'Zurechtfinden', '(A) Hier wählst du die Figur, ganz unten geht es zurück zum Spiel. (B) Jeder Buchstabe ist ein Entwurf. (C) Hier oben bewegst du die Figur.', ['.ortwahl', 'nav', '.werkzeug']);
+    await s.click('[data-seite=alle]'); await s.waitForTimeout(2500);
+    await schritt(s, 'Alle Entwürfe vergleichen', '„Alle“ zeigt die Entwürfe nebeneinander. Tippe auf einen Buchstaben, um einen davon groß zu sehen.', ['[data-seite=alle]']);
+    await s.click('[data-seite=B]'); await s.waitForTimeout(800); await s.click('[data-zug=rennen]').catch(() => s.locator('[data-zug]').nth(1).click()); await s.waitForTimeout(1500);
+    await schritt(s, 'In Bewegung ansehen', '(A) Lass die Figur rennen, springen oder zuschlagen. (B) „Gesicht nah“ holt den Kopf heran. Mit dem Finger drehst du die Figur.', ['.zuege', '[data-tu=nah]']);
+    await schritt(s, 'Einen Entwurf nehmen', 'Gefällt dir einer ganz, tippe auf den gelben Knopf. Er übernimmt alle Teile dieses Entwurfs.', ['[data-tu=nehmen]']);
+    await s.locator('[data-zug]').first().click(); await s.click('[data-seite=mischen]'); await s.waitForTimeout(1500);
+    const reihe = s.locator('.reihen button'); const zahl = await reihe.count(); if (zahl > 12) { await reihe.nth(3).click(); await s.waitForTimeout(400); }
+    await s.waitForTimeout(900); await s.locator('.modus').scrollIntoViewIfNeeded();
+    await schritt(s, 'Teile mischen', '(A) Tippe auf „Mischen“. (B) In jeder Zeile wählst du ein Teil, zum Beispiel Haare von F und Stiefel von B. Die Figur zeigt es sofort. Die Liste lässt sich nach unten schieben.', ['[data-seite=mischen]', '.reihen']);
+    await s.locator('[data-tu=uebernehmen]').scrollIntoViewIfNeeded(); await s.click('[data-tu=uebernehmen]'); await s.waitForTimeout(500);
+    const t = await s.inputValue('#wunsch'); await s.fill('#wunsch', `${t}\nBitte einen längeren Umhang.`); await s.waitForTimeout(400);
+    await schritt(s, 'Sonderwünsche dazu', '(A) „Übernehmen“ schreibt deine Mischung ins Textfeld. (B) Ergänze dort, was es noch nicht gibt. (C) Oder sprich es einfach ein.', ['[data-tu=uebernehmen]', '#wunsch', '.antwort .mikro']);
+    await s.click('[data-tu=abschicken]'); await s.waitForTimeout(600);
+    await schritt(s, 'Prüfen und abschicken', 'Tippe auf „Abschicken“. Du siehst noch einmal alles in Worten. Stimmt es, dann „Ja, hineinlegen“.', ['[data-tu=senden]']);
+    await s.click('[data-tu=senden]'); await s.waitForTimeout(1500);
+    await schritt(s, 'Fertig', '(A) Die Meldung bestätigt, dass deine Mischung in der Wunschliste liegt. (B) Mit „Fertig“ geht es zurück zum Mischen.', ['.hinweis', '[data-tu=zu]']);
+    await s.context().close();
+    await seiten('2_charaktereditor', 'Charaktereditor', 'Entwürfe vergleichen und deine Lieblingsteile mischen', [FREIGABE, GERAET, 'Unten in der Liste gibt es auch Licht, Teilchen und Schlageffekte.', 'Ganz neue Kleidung entwirfst du unter „Skin entwerfen“, dafür gibt es eine eigene Anleitung.']);
+  }
+
+  if (dran('skin')) {
+    let s = await clan(3, 'Charaktereditor öffnen', 'Der Skin-Editor steckt im Charaktereditor. Tippe im Spiel auf „Clan“ und dann oben auf „Charaktereditor“.'); await s.context().close();
+    s = await seite(); await s.goto(`${H}/diashow.html?figur=sojina`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(1500); await s.click('[data-seite=mischen]'); await s.waitForTimeout(900); await s.click('[data-modus=skin]'); await s.waitForTimeout(700);
+    await schritt(s, '„Skin entwerfen“ wählen', '(A) Such dir die Figur aus. (B) Tippe unten auf „Mischen“ und (C) dann rechts auf „Skin entwerfen“.', ['.ortwahl', '[data-seite=mischen]', 'button[data-modus=skin]']);
+    await s.fill('[data-feld=name]', 'Eiskönigin'); await s.fill('#skinthema', 'Herrscherin über einen gefrorenen See'); await s.waitForTimeout(300);
+    await schritt(s, 'Name und Thema', '(A) Gib deinem Skin einen Namen. (B) Beschreib die Idee in einem Satz. Daran richten sich später alle Teile.', ['[data-feld=name]', '#skinthema']);
+    await s.locator('details[data-id=waffe] summary').click(); await s.waitForTimeout(700); await s.locator('[data-idee=waffe]').nth(1).click(); await s.waitForTimeout(300);
+    await schritt(s, 'Vorschlag aussuchen', '(A) Tippe einen Abschnitt an, hier die Waffe. (B) Fünf Vorschläge stehen bereit. Einmal antippen genügt.', ['details[data-id=waffe] summary', 'details[data-id=waffe] .wahl']);
+    await s.locator('details[data-id=ober] summary').click(); await s.waitForTimeout(700); await s.fill('[data-feld=ober]', 'Mantel aus Schneefell mit silbernen Knöpfen'); await s.waitForTimeout(300);
+    await schritt(s, 'Oder eigene Ideen', '(A) Schreib ins Feld, wie das Teil aussehen soll. (B) Oder sprich es ein. (C) Häng ein Bild als Vorlage an, auch eine Zeichnung.', ['[data-feld=ober]', 'details[data-id=ober] .mikro', 'details[data-id=ober] :is(.bildknopf, .foto, button[aria-label*="Bild"], button[title*="Bild"])']);
+    await s.locator('details[data-id=treffer] summary').click(); await s.waitForTimeout(700); await s.locator('.skin [data-fx=treffer][data-wert=C]').click(); await s.waitForTimeout(900);
+    await schritt(s, 'Licht und Effekte', 'Licht, Teilchen und Schlageffekte siehst du sofort an der Figur. Probier ruhig alle durch.', ['details[data-id=treffer] .wahl']);
+    await s.locator('[data-skin=neu]').scrollIntoViewIfNeeded(); await s.locator('[data-skin=neu]').click(); await s.waitForFunction(() => /unter „Skins“/.test(document.querySelector('.skinmeldung').textContent)); await s.waitForTimeout(400);
+    await schritt(s, 'Abschicken', '(A) „In die Wunschliste legen“, fertig. (B) Die Meldung bestätigt es. Was du leer lässt, bleibt wie im Spiel.', ['[data-skin=neu]', '.skinmeldung']);
+    await s.context().close();
+    s = await seite(); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article, .wunschliste .hilfe'); await s.click('.wunschliste .reiterwahl button:nth-child(4)'); await s.waitForSelector('.wunschliste article'); await s.waitForTimeout(500);
+    await schritt(s, 'Später wiederfinden', 'Im Clan-Fenster stehen unter „Wunschliste“ und dann „Skins“ alle Entwürfe. „Im Skin-Editor öffnen“ holt einen zurück.', ['.wunschliste article .taten button']);
+    await s.locator('.wunschliste article .taten button').first().click(); await s.waitForSelector('.bereit [data-skin=aendern]', { timeout: 60000 }); await s.waitForTimeout(1500);
+    await schritt(s, 'Ändern oder abwandeln', '(A) Deinen eigenen Skin änderst du direkt mit „Änderung speichern“. (B) Oder du machst daraus einen neuen. Mit den Skins der anderen geht nur das.', ['[data-skin=aendern]', '[data-skin=neu]']);
+    await s.context().close();
+    await seiten('3_skin-editor', 'Skin-Editor', 'Eigene Kostüme und Effekte für jede Figur entwerfen', [FREIGABE, GERAET, 'Ein Skin ändert nur das Aussehen, nie die Stärke.', 'Neue Teile siehst du noch nicht an der Figur. Sie werden erst nach der Freigabe gebaut.']);
+  }
+
+  if (dran('klang')) {
+    let s = await clan(4, 'Editor öffnen', 'Melde dich im Spiel an, tippe auf „Clan“ und dann oben auf „Klang-Editor“.'); await s.context().close();
+    s = await seite(); await s.goto(`${H}/klang.html#tilda`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForSelector('[data-quelle="3"]'); await s.waitForTimeout(1500);
+    await schritt(s, 'Figur und Bewegung wählen', '(A) Hier wählst du die Figur. (B) Hier die Bewegung, mit den Pfeilen geht es weiter. (C) „Abspielen“ zeigt sie mit Klang. Schalte den Ton am Handy ein.', ['.ortwahl', '.wahl', '[data-tu=spielen]']);
+    await schritt(s, 'Zwei Klänge pro Bewegung', 'Jede Bewegung hat Platz für zwei Klänge. Im Kampf wählt der Zufall, so klingt es nie eintönig. Tippe an, welchen du gerade aussuchst.', ['.plaetze']);
+    await s.locator('[data-quelle="1"]').click(); await s.waitForTimeout(700);
+    await schritt(s, 'Vorschlag anhören', 'Antippen spielt den Klang ab und wählt ihn aus. „Wie bisher im Spiel“ lässt alles beim Alten.', ['.quellen']);
+    await s.locator('.regler').scrollIntoViewIfNeeded(); await s.waitForTimeout(300);
+    await schritt(s, 'Zurechtschneiden', '(A) Zieh die gelben Griffe, um Anfang und Ende zu kürzen. (B) Darunter stellst du Lautstärke, Tonhöhe und Einsatz ein. Einsatz heißt: etwas früher oder später.', ['.welle', '.regler']);
+    await s.click('[data-platz="1"]'); await s.locator('[data-tu=aufnehmen]').scrollIntoViewIfNeeded(); await s.click('[data-tu=aufnehmen]'); await s.waitForTimeout(1400);
+    await schritt(s, 'Selbst aufnehmen', '(A) Tippe auf „Selbst aufnehmen“, mach das Geräusch und tippe noch einmal. Mit dem Mund geht es auch. (B) Oder nimm eine Ton- oder Videodatei.', ['[data-tu=aufnehmen]', '[data-tu=datei]']);
+    await s.click('[data-tu=aufnehmen]'); await s.waitForSelector('.zweck:not([hidden])'); await s.waitForTimeout(500);
+    await schritt(s, 'Vorlage oder genau so?', '(A) „Genau so verwenden“ bringt deine Aufnahme selbst ins Spiel. (B) „Nur als Vorlage“: Daraus entstehen fünf fertige Klänge, die ähnlich verlaufen.', ['[data-zweck=so]', '[data-zweck=vorlage]']);
+    await s.locator('.text textarea').scrollIntoViewIfNeeded(); await s.locator('.text textarea').fill('Wie ein nasser Lappen auf Holz'); await s.waitForTimeout(300);
+    await schritt(s, 'Beschreiben', '(A) Schreib dazu, wonach es klingen soll. Das geht auch ganz ohne Aufnahme. (B) Oder sprich es ein.', ['.text textarea', '.text .mikro']);
+    await s.click('[data-tu=senden]'); await s.waitForFunction(() => /unter „Klänge“/.test(document.querySelector('.melde').textContent)); await s.waitForTimeout(500);
+    await schritt(s, 'Ausprobieren und abschicken', '(A) „Zweimal wie im Spiel“ spielt die Bewegung zweimal schnell hintereinander. (B) Passt es, dann „In die Wunschliste legen“.', ['[data-tu=zweimal]', '[data-tu=senden]']);
+    await s.context().close();
+    await seiten('4_klang-editor', 'Klang-Editor', 'Geräusche aussuchen, selbst aufnehmen oder beschreiben', [FREIGABE, GERAET, 'Fertige Klänge zu deiner Vorlage erscheinen später hier in der Liste. Das geht nicht sofort.', 'Eigene Aufnahmen hört vor der Freigabe nur das Team. „Genau so“ kommt danach für alle hörbar ins Spiel.', 'Adnaya behält ihre echten Aufnahmen, du verteilst sie nur neu.']);
+  }
+
+  if (dran('liste')) {
+    await ruf(max, 'post', { text: 'Bitte einen Modus, in dem drei gegen einen kämpfen.', art: 'allgemein' });
+    let s = await clan(1, 'Wunschliste öffnen', 'Melde dich im Spiel an, tippe auf „Clan“ und dann oben auf „Wunschliste“.');
+    await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article'); await s.waitForTimeout(500);
+    await schritt(s, 'Alles auf einen Blick', 'Hier landen die Wünsche aus allen Editoren, sortiert nach Reitern. Die rote Zahl zeigt, wie viele noch offen sind.', ['.wunschliste .reiterwahl']);
+    await s.fill('.wunschliste .neu textarea', 'Ein Konfettiregen, wenn man gewinnt.'); await s.waitForTimeout(300);
+    await schritt(s, 'Allgemeiner Wunsch', 'Für alles, was in keinen Editor passt: (A) hier hineinschreiben, dann (B) „Wunsch hinzufügen“.', ['.wunschliste .neu textarea', '.wunschliste .neu .haupt']);
+    await s.click('.wunschliste .neu .haupt'); await s.waitForTimeout(1500); await s.click('.wunschliste .neu .mikro'); await s.waitForSelector('.diktat .haupt:enabled'); await s.waitForTimeout(2600);
+    await schritt(s, 'Einfach sprechen', 'Tippe auf das Mikrofon und erzähl deinen Wunsch. Mit „Fertig“ steht er als Text im Feld. Das geht in allen Editoren.', ['.diktat .haupt']);
+    await s.click('.diktat button:not(.haupt)'); await s.waitForTimeout(500); await s.locator('.wunschliste article textarea').first().fill('Bitte einen Modus, in dem drei gegen einen kämpfen. Der eine ist dafür stärker!'); await s.waitForTimeout(400);
+    await schritt(s, 'Ändern oder löschen', '(A) Deine eigenen Wünsche kannst du jederzeit ändern. (B) Darunter speicherst oder löschst du sie.', ['.wunschliste article textarea', '.wunschliste article .taten']);
+    await s.context().close();
+    s = await seite(chef); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article .ja'); await s.waitForTimeout(500);
+    await schritt(s, 'Nur für den Clan-Chef: freigeben', 'Der Clan-Chef sieht bei jedem Wunsch „An Claude geben“. Erst damit wird er umgesetzt. Vorher kann er den Text noch berichtigen.', ['.wunschliste article .ja']);
+    await s.context().close();
+    await seiten('5_wunschliste', 'Wunschliste', 'Hier kommen alle Wünsche zusammen', ['Alle im Clan sehen alle Wünsche.', 'Freigegebene Wünsche stehen unten unter „An Claude gegeben“ und lassen sich nicht mehr ändern.', 'Zu Arena-Wünschen gibt es den Knopf „In der Arena ansehen“, er zeigt genau die eingekreiste Stelle.']);
+  }
+} finally { await br.close(); await ruf(chef, 'clan', { tat: 'verlassen' }).catch(() => {}); for (const k of [max, chef]) { const w = await ruf(k, 'weg', { geheim: k.geheim }); if (w.fehler) console.log('Testkonto nicht gelöscht', w.fehler); } }

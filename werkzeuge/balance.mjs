@@ -111,12 +111,12 @@ const sage = () => { console.log(Z.join('\n')); writeFileSync(datei(ORDNER + `be
 
 // ---------------------------------------------------------------- Autopilot
 const grenze = (x, y, z) => Math.round(Math.min(y, Math.max(x, z)));
-/** Gruppen gleicht `steckt` aus (gilt auch für Menschen), Duelle zwischen Computern `eifer`. Nur Belegtes ändert sich, nie viel auf einmal. */
+/** Gruppen gleicht `steckt` aus (gilt auch für Menschen, 2 gegen 2 und 3 gegen 3 stellt `teams.mjs` ein), Duelle zwischen Computern `eifer`. Nur Belegtes ändert sich, nie viel auf einmal. */
 function stelle(E, jetzt, schritt) {
   const s = modell(E), neu = structuredClone(jetzt), G = ['alle3', 'alle4', 'alle5', 'alle6', '2g2g2'], ist = (f, k) => neu[f]?.[k] ?? D.figuren[f][k];
   for (const f of F) {
     neu[f] ??= {};
-    neu[f].steckt = (ist(f, 'steckt') ?? [100, 100, 100, 100, 100]).map((x, i) => { const q = s(f, G[i]); return q.n > 60 && Math.abs(q.p - 50) > 2 ? grenze(80, 128, x * (1 + Math.max(-0.05, Math.min(0.05, q.x * 0.3 * schritt)))) : x; });
+    neu[f].steckt = (ist(f, 'steckt') ?? [100, 100, 100, 100, 100, 100, 100]).map((x, i) => { if (i > 4) return x; const q = s(f, G[i]); return q.n > 60 && Math.abs(q.p - 50) > 2 ? grenze(80, 128, x * (1 + Math.max(-0.05, Math.min(0.05, q.x * 0.3 * schritt)))) : x; });
   }
   for (const a of A) for (let i = 0; i < 3; i++) {
     const t = modell(E.filter((e) => e.m === 'duell' && e.a === a && e.st === STUFEN[i]));
@@ -141,7 +141,7 @@ else if (befehl === 'plan' || befehl === 'klein') {
 } else if (befehl === 'unfair') {
   starte(); await unfair(wert ? [wert] : F); sage();
 } else if (befehl === 'gross') {
-  const stunden = Number(wert) || 7, ende = Date.now() + stunden * 3600e3, l = { wer: F, gegen: F, wo: A, modi: M }, rest = () => (ende - Date.now()) / 3600e3, portion = Math.max(F.length * A.length * 120, 3000);
+  const stunden = Number(wert) || 7, ende = Date.now() + stunden * 3600e3, l = { wer: F, gegen: F, wo: A, modi: M }, rest = () => (ende - Date.now()) / 3600e3, portion = Math.max(F.length * A.length * 120, 3000, Math.floor(stunden * 3600e3 / uhr.ms / 14)); // 13 Portionen in der ganzen Zeit, eine Reserve
   starte(); setze({});
   bericht('FIGUREN SELBST (Computer überall gleich angriffslustig, „schwer“)', await spiele(ziehe(l, portion, true)), F);
   let X = {}, E = await spiele(ziehe(l, portion, false)); const start = E; let best = { X, f: fehler(E) }; bericht('IM SPIEL, vorher', E, F);

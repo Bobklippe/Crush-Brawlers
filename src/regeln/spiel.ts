@@ -1154,7 +1154,10 @@ export interface Hieb {
 export function einsteckt(z: Zustand, w: FigurWerte): number {
   let parteien = 0;
   z.teams.forEach((t, i) => { if (z.teams.indexOf(t) === i) parteien++; });
-  return parteien < 3 || !w.steckt ? 100 : w.steckt[parteien === z.teams.length ? Math.min(parteien, 6) - 3 : 4] ?? 100;
+  if (!w.steckt) return 100;
+  if (parteien > 2) return w.steckt[parteien === z.teams.length ? Math.min(parteien, 6) - 3 : 4]!;
+  const alle = z.teams.length, gleichViele = z.teams.filter((t) => t === z.teams[0]).length * 2 === alle;
+  return gleichViele && (alle === 4 || alle === 6) ? w.steckt[alle === 4 ? 5 : 6]! : 100;
 }
 
 /** Der Getroffene nimmt Schaden und fliegt. Gilt für Schläge und Würfe. */
