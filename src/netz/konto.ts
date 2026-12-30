@@ -87,6 +87,8 @@ class Konto {
   async diktat(wav: Blob, sprache: 'de' | 'en'): Promise<string> { return (await this.ruf<{ text: string }>(`diktat?s=${sprache}`, wav, 60_000)).text; }
   /** Legt ein Bild oder einen Ton für einen Wunsch ab und gibt die Nummer zurück. Geht nur für das Team. */
   async schickeAnhang(art: 'bild' | 'ton', b: Blob): Promise<number> { return (await this.ruf<{ nr: number }>(`w${art}`, b, 60_000)).nr; }
+  /** Klänge, die nach Wünschen des Teams für diese Figur entstanden sind. */
+  async fassungen(figur: string): Promise<{ nr: number; b: string; n: string; post: number }[]> { return (await this.ruf<{ fassungen: { nr: number; b: string; n: string; post: number }[] }>('klang', { figur })).fassungen; }
   async holeAnhang(art: 'bild' | 'ton', nr: number): Promise<Blob> {
     const { daten } = await this.ruf<{ daten: string }>(`w${art}`, { nr }, 30_000);
     return new Blob([Uint8Array.from(atob(daten), (c) => c.charCodeAt(0))], { type: art === 'bild' ? 'image/jpeg' : 'audio/wav' });

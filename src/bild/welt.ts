@@ -22,7 +22,7 @@ import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
 import { LeuchtturmBild } from './leuchtturm';
 import { BurgBild } from './burgruine';
-import { KRALLENTIEFE, Drachenschau, type Drachenlaut, type Szene as Drachenszene } from './drache';
+import { krallentiefe, Drachenschau, type Drachenlaut, type Szene as Drachenszene } from './drache';
 import { spiegelgeist } from '../regeln/spiel';
 import { TraegerBild } from './traeger';
 import { TraummondBild } from './traummond';
@@ -694,7 +694,7 @@ export class Welt {
     this.figuren.forEach((f, i) => {
       f.fest = this.gestartet || i ? null : this.heldDreh;
       f.schwebt = this.schwebt;
-      f.vor = MathUtils.damp(f.vor, neu.beute === i ? KRALLENTIEFE : 0, neu.beute === i ? 17 : 7, t);
+      f.vor = MathUtils.damp(f.vor, neu.beute === i ? krallentiefe(neu.kaempfer[i]!.x / 1000) : 0, neu.beute === i ? 17 : 7, t);
       // Jeder sieht den nächsten Gegner an
       let nah = 1e9;
       f.schau = null;

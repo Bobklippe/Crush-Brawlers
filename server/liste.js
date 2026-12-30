@@ -60,6 +60,7 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS post (nr INTEGER PRIMARY KEY AUTOINCREMENT, wer TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschbild (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschton (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS fassung (ton INTEGER PRIMARY KEY, clan TEXT NOT NULL, figur TEXT NOT NULL, zug TEXT NOT NULL, name TEXT NOT NULL, post INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, bild TEXT NOT NULL, zeit INTEGER NOT NULL, fassung INTEGER NOT NULL DEFAULT 0, frei INTEGER NOT NULL DEFAULT 0, hand TEXT NOT NULL DEFAULT '');
     `);
     // Umbau 1: Namen dürfen Sonderzeichen haben und einmal im Monat geändert werden
@@ -139,6 +140,7 @@ export class Liste extends DurableObject {
     if (weg === 'wunsch') return this.wunsch(ich, k);
     if (weg === 'wbild') return this.zeigAnhang('bild', ich, k);
     if (weg === 'wton') return this.zeigAnhang('ton', ich, k);
+    if (weg === 'klang') return this.fassungen(ich, k);
     if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
     return fehler('unbekannt', 404);
   }
@@ -166,14 +168,14 @@ export class Liste extends DurableObject {
     if (b.length > groesst || anfang.some((x, i) => b[i] !== x)) return fehler('eingabe');
     if (!this.darf(`${tafel} ${ich.id}`, 40, 600_000)) return fehler('zuoft', 429);
     this.raeumeAnhang(art);
-    if (this.eine(`SELECT COUNT(*) AS n FROM ${tafel}`).n >= 400) return fehler('zuoft', 429);
+    if (this.eine(`SELECT COUNT(*) AS n FROM ${tafel}`).n >= 800) return fehler('zuoft', 429);
     this.sql.exec(`INSERT INTO ${tafel} (clan, wer, daten, zeit) VALUES (?, ?, ?, ?)`, this.clanNr(ich.id), ich.id, puffer, Date.now());
     return { status: 200, daten: { nr: this.eine('SELECT last_insert_rowid() AS nr').nr } };
   }
   /** Was nach einer Woche in keinem Wunsch und keiner Post steht, verschwindet. So lange dürfen angefangene Wünsche auf den Geräten liegen. */
   raeumeAnhang(art) {
     const { tafel, steht } = ANHANG[art], texte = [...this.sql.exec("SELECT text || ' ' || bild AS t FROM wunsch").toArray(), ...this.sql.exec('SELECT text AS t FROM post').toArray()].map((w) => w.t).join(' ');
-    for (const { nr } of this.sql.exec(`SELECT nr FROM ${tafel} WHERE zeit < ?`, Date.now() - 7 * TAG).toArray()) if (!steht(texte, nr)) this.sql.exec(`DELETE FROM ${tafel} WHERE nr = ?`, nr);
+    for (const { nr } of this.sql.exec(`SELECT nr FROM ${tafel} WHERE zeit < ?`, Date.now() - 7 * TAG).toArray()) if (!steht(texte, nr) && !(art === 'ton' && this.eine('SELECT 1 AS da FROM fassung WHERE ton = ?', nr))) this.sql.exec(`DELETE FROM ${tafel} WHERE nr = ?`, nr);
   }
   zeigAnhang(art, ich, k) {
     if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
@@ -183,6 +185,23 @@ export class Liste extends DurableObject {
     let t = '';
     for (let i = 0; i < d.length; i += 24_576) t += btoa(String.fromCharCode(...d.subarray(i, i + 24_576)));
     return { status: 200, daten: { daten: t } };
+  }
+  /** Die Werkstatt legt einen fertigen Klang ab, den sie nach dem freigegebenen Wunsch `post` gemacht hat. Er bleibt beim Team wie die Aufnahme selbst. */
+  legeFassung(post, figur, zug, name, puffer) {
+    const p = this.eine('SELECT wer FROM post WHERE nr = ?', post), clan = p && this.clanNr(p.wer), b = new Uint8Array(puffer), { groesst, anfang } = ANHANG.ton;
+    if (!clan) return fehler('unbekannt', 404);
+    if (!FIGUREN.includes(figur) || !/^[a-z]{2,20}(-\d{1,3})?$/.test(zug) || !name || name.length > 30 || b.length < 100 || b.length > groesst || anfang.some((x, i) => b[i] !== x)) return fehler('eingabe');
+    this.sql.exec('INSERT INTO wunschton (clan, wer, daten, zeit) VALUES (?, ?, ?, ?)', clan, p.wer, puffer, Date.now());
+    const nr = this.eine('SELECT last_insert_rowid() AS nr').nr;
+    this.sql.exec('INSERT INTO fassung VALUES (?, ?, ?, ?, ?, ?)', nr, clan, figur, zug, name, post);
+    // Je Bewegung bleiben die letzten 15. Ältere verschwinden, sobald sie in keinem Wunsch mehr stehen
+    this.sql.exec('DELETE FROM fassung WHERE clan = ?1 AND figur = ?2 AND zug = ?3 AND ton NOT IN (SELECT ton FROM fassung WHERE clan = ?1 AND figur = ?2 AND zug = ?3 ORDER BY ton DESC LIMIT 15)', clan, figur, zug);
+    this.raeumeAnhang('ton');
+    return { status: 200, daten: { nr } };
+  }
+  fassungen(ich, k) {
+    if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
+    return { status: 200, daten: { fassungen: this.sql.exec('SELECT f.ton AS nr, f.zug AS b, f.name AS n, f.post FROM fassung f JOIN wunschton t ON t.nr = f.ton WHERE f.clan = ? AND f.figur = ? ORDER BY f.post DESC, f.ton', this.clanNr(ich.id), String(k.figur)).toArray() } };
   }
   /** Für die Werkstatt: nur, was in einem Wunsch steht, den der Clan-Chef freigegeben hat. */
   freierAnhang(art, nr) {

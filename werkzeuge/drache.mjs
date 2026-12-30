@@ -1,4 +1,4 @@
-// Bilder von Drache und Adler über der Burgruine. Aufruf: node werkzeuge/drache.mjs [adresse] [stufe] [Szenen, mit Komma, oder „stoss“] [Uhrzeit]
+// Bilder von Drache und Adler über der Burgruine. Aufruf: node werkzeuge/drache.mjs [adresse] [stufe] [Szenen, mit Komma, oder „stoss“ (alles) oder „griff“ (nur der Zugriff)] [Uhrzeit]
 import { starteBrowser } from './browser.mjs';
 
 const [adresse = 'http://localhost:5173/', stufe = 'hoch', nur = 'frontal,zurueck,links,kreis,tief,kampf', uhr = '1150'] = process.argv.slice(2);
@@ -9,8 +9,8 @@ await s.goto(`${adresse}?pruefen`); await s.waitForSelector('.titel.bereit', { t
 await s.evaluate(() => { const p = window.pruefung; p.starte('zwei'); p.lauf(230, {}, true); });
 await s.waitForTimeout(2500);
 // `stoss` statt der Szenen: Fliegt er irgendwo durch eine Mauer? Jeder Punkt der Haut gegen alle festen Teile, jede Szene sechsmal
-if (nur === 'stoss') {
-  const r = await s.evaluate(async () => {
+if (nur === 'stoss' || nur === 'griff') {
+  const r = await s.evaluate(async (nurGriff) => {
     const p = window.pruefung, w = p.welt, D = w.drachen, voll = new Set(), Z = 0.5, schluessel = (x, y, z) => (Math.floor(x / Z) + 500) * 1e6 + (Math.floor(y / Z) + 500) * 1e3 + Math.floor(z / Z) + 500;
     const g = w.burg.gruppe; g.updateMatrixWorld(true);
     g.traverse((o) => {
@@ -24,7 +24,7 @@ if (nur === 'stoss') {
       }
     });
     const aus = [], netze = (F) => { const l = []; F.gruppe.traverse((o) => { if (o.isSkinnedMesh) l.push(o); }); return l; }, K = w.kamera, v = K.position.clone();
-    for (const was of ['frontal', 'zurueck', 'links', 'rechts', 'kreis', 'tief', 'kampf']) {
+    for (const was of nurGriff ? [] : ['frontal', 'zurueck', 'links', 'rechts', 'kreis', 'tief', 'kampf']) {
       const wo = new Map(); let schlimm = 0, laeufe = 0;
       for (let mal = 0; mal < 6; mal++) {
         K.position.z = [13, 18, 24][mal % 3]; D.starte(was, K); let durch = 0;
@@ -39,16 +39,17 @@ if (nur === 'stoss') {
     }
     // Der Griff nach einem Kämpfer, von jeder Fläche aus, auch gegen die schwebenden Inseln
     const lauf = (n) => { for (let i = 0; i < n; i++) p.lauf(1, {}, true); };
-    for (const [x, y, b] of [[-6800, 0, 0], [-3300, 0, 0], [3300, 0, 1], [6800, 0, 1], [-5600, 2900, 3], [5600, 2900, 4], [10000, -1300, 2]]) {
-      const z = p.zustand(), wo = new Map(); let durch = 0, wann = '';
+    // In mehreren Flügelstellungen, sonst ist es Glückssache
+    for (const phase of [0, 0.23, 0.47, 0.71]) for (const [x, y, b] of [[-6800, 0, 0], [-3300, 0, 0], [3300, 0, 1], [6800, 0, 1], [-5600, 2900, 3], [5600, 2900, 4], [10000, -1300, 2]]) {
+      const z = p.zustand(), wo = new Map(); let durch = 0, wann = ''; D.zeit += phase;
       Object.assign(z.kaempfer[0], { x, y, boden: b, vx: 0, vy: 0 }); Object.assign(z.kaempfer[1], { x: -x, y: 0, boden: x > 0 ? 0 : 1 }); Object.assign(z, { uhr: 500, drache: 0, beute: -1, beuteZeit: 0, dracheWen: 1, drachePause: 1 }); for (const k of z.kaempfer) Object.assign(k, { lage: 0, leben: 3, prozent: 0, starre: 0, schutz: 0 }); let greift = false;
       for (let t = 0; t < 380; t++) { lauf(1); const q = p.zustand(); if (q.beute === 0) greift = true; if (t === 379 && !greift) wann = JSON.stringify([q.drache, q.drachePause, q.phase, q.uhr, q.windAn, q.kaempfer.map((k) => [k.x, k.y, k.boden, k.lage])]); if (q.drache < 74 || t % 3) continue;
         const inseln = []; w.etagen.gruppe.updateMatrixWorld(true); w.etagen.gruppe.traverse((o) => { if (o.isMesh && o.visible && o.geometry.boundingBox !== undefined) { o.geometry.computeBoundingBox(); const B = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); let s = o, da = true; while (s) { da &&= s.visible; s = s.parent; } if (da && B.max.x - B.min.x > 1 && B.max.x - B.min.x < 8) inseln.push(B.expandByScalar(-0.25)); } });
         for (const m of netze(D.drache)) { m.skeleton.update(); const P = m.geometry.getAttribute('position'); for (let i = 0; i < P.count; i += 7) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); if (voll.has(schluessel(v.x, v.y, v.z)) || inseln.some((B) => B.containsPoint(v))) { durch++; if (!wann) wann = `ab ${q.drache}`; const o = `${Math.round(v.x)}/${Math.round(v.y)}/${Math.round(v.z)}`; wo.set(o, (wo.get(o) ?? 0) + 1); } } } }
-      aus.push(`${durch || !greift ? 'FEHLER' : 'ok    '} Griff bei ${x}/${y}: ${greift ? '' : 'nicht gepackt, '}${durch} Punkte ${wann} ${[...wo].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([o, n]) => `${o} (${n})`).join(' ')}`);
+      aus.push(`${durch || !greift ? 'FEHLER' : 'ok    '} Griff bei ${x}/${y} (${phase}): ${greift ? '' : 'nicht gepackt, '}${durch} Punkte ${wann} ${[...wo].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([o, n]) => `${o} (${n})`).join(' ')}`);
     }
     return [`${voll.size} Zellen Mauer`, ...aus];
-  });
+  }, nur === 'griff');
   console.log(r.join('\n')); await br.close(); process.exit();
 }
 for (const was of nur.split(',')) {

@@ -16,7 +16,7 @@ export default {
     const url = new URL(anfrage.url), herkunft = anfrage.headers.get('Origin') ?? '';
     const erlaubt = HERKUNFT.some((h) => h.test(herkunft));
     const raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1], weg = /^\/konto\/([a-z]{2,6})$/.exec(url.pathname)?.[1];
-    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton') return lies(anfrage, umgebung, url);
+    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton' || url.pathname === '/fassung') return lies(anfrage, umgebung, url);
     if (raum) {
       if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
       if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
@@ -79,12 +79,18 @@ async function diktat(anfrage, umgebung, url) {
 const NAMEN_DE = 'Wünsche für das Spiel Crush Brawlers mit Tilda, Onno, Adnaya, Beepbob und Sojina. Arenen: Dachgarten, Leuchtturm, Traummond, Trägerschiff und Burgruine.';
 const NAMEN_EN = 'Wishes for the game Crush Brawlers with Tilda, Onno, Adnaya, Beepbob and Sojina.';
 
-/** Der Briefkasten aus dem Charaktereditor und die Ergebnisse fürs Balancing. Lesen geht nur mit dem geheimen Schlüssel POST_GEHEIM. */
+/** Der Briefkasten aus dem Charaktereditor und die Ergebnisse fürs Balancing. Lesen geht nur mit dem geheimen Schlüssel POST_GEHEIM, ebenso das Ablegen fertiger Klänge (`/fassung`). */
 async function lies(anfrage, umgebung, url) {
   const summe = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
   const soll = umgebung.POST_GEHEIM ?? '', a = await summe(soll), b = await summe((anfrage.headers.get('Authorization') ?? '').replace('Bearer ', ''));
   if (soll.length < 32 || !crypto.subtle.timingSafeEqual(a, b)) return new Response('Nicht erlaubt', { status: 403 });
   const liste = umgebung.LISTE.get(umgebung.LISTE.idFromName('alle'));
+  if (url.pathname === '/fassung') {
+    const q = url.searchParams, lang = Number(anfrage.headers.get('Content-Length') ?? NaN);
+    if (anfrage.method !== 'POST' || !(lang > 100 && lang <= 1_300_000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
+    const { status, daten } = await liste.legeFassung(Number(q.get('post')) || 0, q.get('f') ?? '', q.get('b') ?? '', q.get('n') ?? '', await anfrage.arrayBuffer());
+    return Response.json(daten, { status });
+  }
   if (url.pathname === '/bild' || url.pathname === '/ton') { const b = await liste.freierAnhang(url.pathname.slice(1), Number(url.searchParams.get('nr')) || 0); return b ? new Response(b, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : new Response('Fehlt', { status: 404 }); }
   return Response.json(await (url.pathname === '/kaempfe' ? liste.kaempfe() : liste.briefe(Number(url.searchParams.get('nach')) || 0)), { headers: { 'Cache-Control': 'no-store' } });
 }

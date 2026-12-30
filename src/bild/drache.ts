@@ -179,7 +179,9 @@ class Flieger {
 }
 
 /** So weit vor den Mauern fliegt er beim Greifen, dorthin holt er auch sein Opfer. Dahinter wären Türme und schwebende Inseln im Weg. */
-export const KRALLENTIEFE = 3.3;
+export const KRALLENTIEFE = 3.5;
+/** So weit vorn hängt der Gepackte bei `x`: über der Mitte weiter, sonst streift der hintere Flügel den Turm. */
+export const krallentiefe = (x: number): number => KRALLENTIEFE + 1.5 * (1 - smoothstep(Math.abs(x), 1.5, 6.5));
 export type Szene = 'frontal' | 'zurueck' | 'links' | 'rechts' | 'kreis' | 'tief' | 'kampf';
 export type Drachenlaut = 'drache' | 'schwinge' | 'feuerstoss' | 'adlerschrei';
 const FEUER = new Color(3.0, 1.15, 0.28), GLUT = new Color(5.5, 2.0, 0.4), FEDER = new Color(0.55, 0.40, 0.25);
@@ -309,11 +311,11 @@ export class Drachenschau {
     if (!this.klauen) { this.klauen = true; this.szene = null; this.adler.gruppe.visible = false; D.groesse(0.5); D.beginne(); D.packt = 1; this.stiess = 0; D.stoff.uniforms.uGlut!.value = 0; }
     const { o, r } = Drachenschau, seite = z.dracheSeite, T = t - GREIFER.warnung, war = this.heim.copy(D.gruppe.position), X = z.dracheX / 1000, Y = z.dracheY / 1000 + 1.5;
     // Wohin die Krallen gehören
-    if (T < 0) { const s = 1 + T / 40, e = s * s * (3 - 2 * s); o.set(X - seite * 15 * (1 - e), Y + 17 * (1 - s) ** 1.6, KRALLENTIEFE + 4 * (1 - e)); }
+    if (T < 0) { const s = 1 + T / 40, e = s * s * (3 - 2 * s); o.set(X - seite * 15 * (1 - e), Y + 17 * (1 - s) ** 1.6, krallentiefe(X) + 4 * (1 - e)); }
     else {
       const weg = Math.max(0, T - this.los);
-      if (z.beute >= 0) { this.los = T; o.set(z.kaempfer[z.beute]!.x / 1000, z.kaempfer[z.beute]!.y / 1000 + 1.5, KRALLENTIEFE); }
-      else { const b = krallenort(z, this.los), w = weg / 48; o.set(b.x / 1000 + seite * w * w * 7, b.y / 1000 + 1.5 + w * 4 + w * w * 9, KRALLENTIEFE + w * 3); }
+      if (z.beute >= 0) { this.los = T; o.set(z.kaempfer[z.beute]!.x / 1000, z.kaempfer[z.beute]!.y / 1000 + 1.5, krallentiefe(z.kaempfer[z.beute]!.x / 1000)); }
+      else { const b = krallenort(z, this.los), w = weg / 48; o.set(b.x / 1000 + seite * w * w * 7, b.y / 1000 + 1.5 + w * 4 + w * w * 9, krallentiefe(b.x / 1000) + w * 3); }
     }
     if (T < 0) this.los = 0;
     if (!this.stiess && T > -26) { this.stiess = 1; this.laut?.('schwinge', 1); }

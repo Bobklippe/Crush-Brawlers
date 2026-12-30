@@ -257,8 +257,8 @@ def lautheit(x):
     return 10 * np.log10(np.convolve(p, np.ones(k) / k, "valid").max() + 1e-14)
 
 
-def stellen(roh, dauer):
-    """Sucht alle brauchbaren Anschläge. Gibt (Stellen in Abtastwerten, Grund) zurück."""
+def stellen(roh, dauer, locker=False):
+    """Sucht alle brauchbaren Anschläge. Gibt (Stellen in Abtastwerten, Grund) zurück. `locker`: nimmt notfalls den lautesten Schwung, auch ohne Ruhe davor."""
     if not np.isfinite(roh).all():
         return [], "keine Zahlen"
     if np.mean(np.abs(roh) > 0.995) > 0.002:
@@ -268,6 +268,11 @@ def stellen(roh, dauer):
     if p.max() < 0.012:
         return [], "Stille"
     fern = int(dauer * 200)
+    if locker:
+        platz = p[:max(1, len(p) - fern)]
+        g = int(np.argmax(np.convolve(platz, np.ones(10) / 10, "same")))
+        a = max(0, g - int(min(0.15, dauer * 0.35) * 200))
+        return [(a + int(np.argmin(p[a:g + 1]))) * SCHNITT], ""             # leiseste Stelle kurz davor
     if dauer < 0.8 and np.percentile(p, 90) < 1.6 * np.percentile(p, 10):
         return [], "nur gleichförmiges Rauschen"
     da = p > p.max() * 0.08
@@ -314,8 +319,8 @@ def schneide(roh, dauer, ab):
     return y.astype(np.float32)
 
 
-def alle_schnitte(roh, dauer):
-    orte, grund = stellen(roh, dauer)
+def alle_schnitte(roh, dauer, locker=False):
+    orte, grund = stellen(roh, dauer, locker)
     gut = [y for y in (schneide(roh, dauer, o) for o in orte[:6]) if y is not None]
     return gut, grund or ("" if gut else "zu kurz")
 
@@ -370,7 +375,7 @@ def schreibe_wav(pfad, x):
     os.replace(zwischen, pfad)                 # erst ganz fertig, dann gültig: Ein Abbruch hinterlässt nichts Halbes
 
 
-def erzeuge(auftraege, modell, hoerer, fassungen=1, versuche=4, je=None):
+def erzeuge(auftraege, modell, hoerer, fassungen=1, versuche=9, je=None):
     """`auftraege`: Liste aus dict(pfad, text, dauer, lauf). Malt je Klang `fassungen` Fenster, schneidet alle Anschläge heraus und behält den passendsten."""
     offen = [dict(a, gut=[], nr=0, malte=0) for a in auftraege]
     modell.kodiere([f"{a['text']} duration: {fenster_fuer(a['dauer']):.1f}s" for a in offen])
@@ -386,7 +391,7 @@ def erzeuge(auftraege, modell, hoerer, fassungen=1, versuche=4, je=None):
                         stapel.append((a, start(a["pfad"].replace(ROH, ""), a["lauf"], a["nr"])))
         toene = modell.male([a["text"] for a, _ in stapel], [s for _, s in stapel], fenster=w)
         for (a, s), roh in zip(stapel, toene):
-            teile, grund = alle_schnitte(roh, a["dauer"])
+            teile, grund = alle_schnitte(roh, a["dauer"], locker=a["nr"] > 4)
             if teile:
                 a["malte"] += 1
                 a["gut"] += [(x, s) for x in teile]
@@ -402,7 +407,7 @@ def erzeuge(auftraege, modell, hoerer, fassungen=1, versuche=4, je=None):
                 wert = hoerer.passt([x for x, _ in a["gut"]], [a["nackt"]] * len(a["gut"]))[0]
             b = int(np.argmax(wert))
             schreibe_wav(a["pfad"], a["gut"][b][0])
-            json.dump({"text": a["text"], "start": a["gut"][b][1], "passt": round(float(wert[b]), 3), "versuche": a["nr"], "auswahl": len(a["gut"])}, open(a["pfad"][:-4] + ".json", "w", encoding="utf8"), ensure_ascii=False)
+            json.dump({"text": a["text"], "start": a["gut"][b][1], "passt": round(float(wert[b]), 3), "versuche": a["nr"], "auswahl": len(a["gut"]), "locker": a["nr"] > 4}, open(a["pfad"][:-4] + ".json", "w", encoding="utf8"), ensure_ascii=False)
             fertig += 1
         if je:
             je()
@@ -426,7 +431,12 @@ def packe(figur, liste):
             continue
         buch[b] = []
         for v, o in zip(e["vorschlaege"], orte):
-            x = F.resample(torch.from_numpy(sf.read(o, dtype="float32")[0]), R, 44100).numpy()
+            x = sf.read(o, dtype="float32")[0]
+            # Der Einsatz soll sofort zu hören sein: Leises davor kommt weg, bis auf 2 ms
+            q = pegel(x, 48)
+            x = x[max(0, int(np.argmax(q > q.max() * 0.1)) - 2) * 48:].copy()
+            x[:48] *= np.linspace(0, 1, 48)
+            x = F.resample(torch.from_numpy(x * 0.8), R, 44100).numpy()     # MP3 schwingt über, deshalb etwas Luft nach oben
             buch[b].append({"name": v["name"], "ab": round(ab, 4), "dauer": round(len(x) / 44100, 4)})
             x = np.concatenate([x, np.zeros(int(PAUSE * 44100), np.float32)])
             teile.append(x)

@@ -96,6 +96,28 @@ function ladeVorrat(f: Wahl): Promise<Vorrat | null> {
   })());
   return v;
 }
+/** Klänge, die Claude nach euren Aufnahmen und Texten gemacht hat. Sie liegen beim Team auf dem Server, `nr` ist die Nummer des Tons. */
+interface Fassung { nr: number; b: string; n: string; post: number }
+let fertige: Fassung[] = [];
+async function ladeFertige(f: Wahl): Promise<void> {
+  if (!konto.angemeldet) return;
+  try { const r = await konto.fassungen(f); if (figur === f) { fertige = r; maleKlang(); } } catch { /* nicht im Team oder kein Netz */ }
+}
+const hierFertig = (): Fassung[] => fertige.filter((x) => x.b === zug), istFertig = (p: Platz | null | undefined): boolean => !!p?.t && fertige.some((x) => x.nr === p.t!.nr);
+async function nimmFertige(nr: number): Promise<void> {
+  const v = fertige.find((x) => x.nr === nr)!, wohin = kennung(), n = platz;
+  if (jetzt()?.t?.nr === nr) { hoere(); return; }
+  melde.textContent = 'Der Klang wird geladen …';
+  try {
+    const roh = await konto.holeAnhang('ton', nr), b = await entschluessle(await roh.arrayBuffer());
+    if (wohin !== kennung() || n !== platz) return;
+    melde.textContent = '';
+    if (!belege({ q: 'eigen', name: v.n, von: 0, bis: b.duration, laut: 1, hoehe: 1, s: 0, t: { nr, von: 0, bis: b.duration } })) return;
+    eigene.set(eigenName(n), b);
+    maleKlang(); hoere();
+    if (!nurAnsehen) await hebeAuf(eigenName(n), roh).catch(() => undefined);
+  } catch { melde.textContent = 'Der Klang ist gerade nicht zu bekommen. Versuch es bitte noch einmal.'; }
+}
 const auswahl = (): Vorschlag[] => vorrat?.l[zug] ?? vorrat?.l['*'] ?? [];
 const eigenName = (n: Nr = platz) => `${kennung()}|${n}`;
 const puffer = (p: Platz | null | undefined, n: Nr = platz): AudioBuffer | null => (!p ? null : p.q === 'eigen' ? eigene.get(eigenName(n)) ?? null : vorrat?.b ?? null);
@@ -152,7 +174,8 @@ function zeige(f: Wahl, id?: string): void {
     const gruppen = new Map<string, HTMLOptGroupElement>();
     for (const b of liste) { let g = gruppen.get(b.gruppe); if (!g) { g = document.createElement('optgroup'); g.label = b.gruppe; gruppen.set(b.gruppe, g); } g.append(new Option(name(b), b.id)); }
     wahl.replaceChildren(...gruppen.values());
-    vorrat = null; laedt = true;
+    vorrat = null; laedt = true; fertige = [];
+    void ladeFertige(f);
     void ladeVorrat(f).then((v) => { if (figur === f) { vorrat = v; laedt = false; maleKlang(); } });
   }
   zug = liste.some((b) => b.id === id) ? id! : liste[0]!.id;
@@ -189,24 +212,24 @@ function zeile(q: string, t: string, an: boolean): HTMLElement {
   return k;
 }
 function maleKlang(): void {
-  const s = stand(), p = jetzt(), da = auswahl(), b = puffer(p), eigen = p?.q === 'eigen', quellen = $('.quellen'), rollt = quellen.scrollTop;
+  const s = stand(), p = jetzt(), da = auswahl(), b = puffer(p), gemacht = istFertig(p), eigen = p?.q === 'eigen' && !gemacht, quellen = $('.quellen'), rollt = quellen.scrollTop;
   for (const n of [0, 1] as const) {
     const k = $(`[data-platz="${n}"]`), q = s.k[n], u = document.createElement('small');
     u.textContent = q ? q.name + (q.vorlage ? ', Vorlage' : '') : 'wie bisher im Spiel';
     k.replaceChildren(`Klang ${n + 1}`, u);
     k.setAttribute('aria-pressed', String(n === platz));
   }
-  quellen.replaceChildren(zeile('', 'Wie bisher im Spiel', !p), ...(eigen ? [zeile('eigen', p.name, true)] : []), ...da.map((v, i) => zeile(String(i), vorrat?.l[zug] ? `${i + 1}. ${v.name}` : v.name, p?.q === i)));
+  quellen.replaceChildren(zeile('', 'Wie bisher im Spiel', !p), ...(eigen ? [zeile('eigen', p.name, true)] : []), ...hierFertig().map((v) => zeile(`f${v.nr}`, `${v.n} (für euch gemacht)`, p?.t?.nr === v.nr)), ...da.map((v, i) => zeile(String(i), vorrat?.l[zug] ? `${i + 1}. ${v.name}` : v.name, p?.q === i)));
   if (!da.length) quellen.append(hinweis(laedt ? 'Die Vorschläge werden geladen …' : 'Die fünf Vorschläge für diese Bewegung sind noch in Arbeit.'));
-  if (eigen && !b && eigene.has(eigenName())) quellen.append(hinweis('Diese Aufnahme ist hier nicht zu hören. Dafür musst du im Spiel angemeldet und im Clan sein.'));
+  if (p?.q === 'eigen' && !b && eigene.has(eigenName())) quellen.append(hinweis('Diese Aufnahme ist hier nicht zu hören. Dafür musst du im Spiel angemeldet und im Clan sein.'));
   quellen.scrollTop = rollt;
   $('.fein').hidden = !b;
   $('.zweck').hidden = $('.zweckhilfe').hidden = !eigen;
-  knopf('sichern').hidden = !eigen || !b;
+  knopf('sichern').hidden = p?.q !== 'eigen' || !b;
   if (p && b) {
     for (const r of alle('[data-regler]') as NodeListOf<HTMLInputElement>) { const [w, t] = WERTE[r.dataset.regler as keyof typeof WERTE](p); r.value = String(w); (r.nextElementSibling as HTMLOutputElement).value = t; }
     for (const k of alle('[data-zweck]')) k.setAttribute('aria-pressed', String((k.dataset.zweck === 'vorlage') === !!p.vorlage));
-    $('.zweckhilfe').textContent = p.vorlage ? 'Claude macht daraus einen fertigen Klang, der ähnlich verläuft. Beschreibe unten, wonach er klingen soll. Die Aufnahme geht erst beim Abschicken mit, hören kann sie nur euer Clan.' : 'So wie zugeschnitten kommt sie ins Spiel, sobald der Clan-Chef sie freigibt. Dann ist sie öffentlich zu hören. Bis dahin hört sie nur euer Clan.';
+    $('.zweckhilfe').textContent = p.vorlage ? 'Claude macht daraus fünf fertige Klänge, die ähnlich verlaufen. Sie erscheinen später hier in der Liste. Beschreibe unten, wonach es klingen soll. Die Aufnahme geht erst beim Abschicken mit, hören kann sie nur euer Clan.' : 'So wie zugeschnitten kommt sie ins Spiel, sobald der Clan-Chef sie freigibt. Dann ist sie öffentlich zu hören. Bis dahin hört sie nur euer Clan.';
     maleWelle();
   }
   $('.klangbeginn').style.left = `${(100 * Math.max(0, vor.beginn + ((p?.s ?? 0) * JE_SEKUNDE) / 1000)) / (vor.staende.length - 1)}%`;
@@ -293,7 +316,7 @@ async function nimmAuf(): Promise<void> {
 /** Legt etwas anderes auf den Platz. Eine eigene Aufnahme geht dabei verloren, deshalb vorher fragen. */
 function belege(neu: Platz | null): boolean {
   if (jetzt()?.q === 'eigen') {
-    if (!nurAnsehen && !confirm('Deine Aufnahme wird dabei gelöscht. Trotzdem?')) return false;
+    if (!nurAnsehen && !istFertig(jetzt()) && !confirm('Deine Aufnahme wird dabei gelöscht. Trotzdem?')) return false;
     if (!nurAnsehen) void wirfWeg(eigenName()).catch(() => undefined);
     eigene.delete(eigenName());
   }
@@ -369,6 +392,7 @@ schau.addEventListener('click', (e) => {
   else if (n) { platz = Number(n) as Nr; maleKlang(); hoere(); }
   else if (quelle === 'eigen') hoere();
   else if (quelle === '') { if (!jetzt() || belege(null)) { maleKlang(); starte(1); } }
+  else if (quelle?.startsWith('f')) void nimmFertige(Number(quelle.slice(1)));
   else if (quelle) {
     const i = Number(quelle), v = auswahl()[i]!;
     if (jetzt()?.q !== i && !belege({ q: i, name: v.name, von: v.ab, bis: v.ab + v.dauer, laut: 1, hoehe: 1, s: 0 })) return;
