@@ -38,3 +38,12 @@
 - Dreht sich eine Figur ganz um sich selbst, gehört derselbe Winkel in `kreis` der Haltung, sonst verknoten sich die Beine. Prüfen mit `node werkzeuge/sieg.mjs <adresse> <figur>`.
 - Aufnahmen (Videos, Ton) liegen in `aufnahmen/`, nur lokal und nie im Repository. `klang/schnipsel.py` schneidet die Stimmen heraus und baut eine Seite
   zum Aussortieren und Zuordnen. Diese Seite enthält die Aufnahmen und wird nur direkt verschickt, nie online gestellt.
+
+## Gang und Übergänge
+
+- Gemeinsame Bausteine in `blender/tilda_bewegung.py`: `beine` (Fußbahnen), `takt` (Kurve je Schritt), `ausklang` und Schlüssel `mit` (fertige Haltungen mischen), `geradeaus` (Füße zeigen trotz Hüftdrehung nach vorn).
+- Bei t = 0 setzt der linke Fuß vorn auf: `dreh` z negativ, `brust` z positiv. Die Hüfte steht über dem Standbein und ist dort hoch.
+- `weg` in `beine` muss zu `geht` und `rennt` in `src/bild/figur.ts` passen, sonst rutschen die Füße.
+- Eigene `setze` einer Figur braucht `@B.mischbar`, sonst wirkt `mit` nicht.
+- Übergänge im Spiel macht `src/bild/traegheit.ts`: Die neue Bewegung startet mit Lage und Schwung der alten.
+- Wesen je Figur: Tilda federt, Onno entschlossen, Adnaya tapst, Beepbob stapft schwer, Sojina edel.
