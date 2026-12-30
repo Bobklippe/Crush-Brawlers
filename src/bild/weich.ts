@@ -116,6 +116,18 @@ export const WEICH = {
   kai: { teile: [], koerper: [{ knochen: 'huefte', ort: [0, 1.16, 0], r: 0.2 }] },
 } satisfies Record<string, WeicheFigur>;
 
+/** Knochen, die nur Sojinas Skins haben (blender/sojina_skins.py): Mantel, Flügel des Helmvogels und was am Gürtel hängt. */
+const SOJINAS_SKINS: readonly WeichesTeil[] = [
+  ...['l', 'm', 'r'].map((s): WeichesTeil => ({ kette: [1, 2, 3].map((i) => `mantel_${s}${i}`), schwer: 10, luft: 2.2, reibung: 5, feder: [170, 70, 30], knick: 46, flattern: 0.3, dick: 0.05 })),
+  ...['l', 'r'].map((s): WeichesTeil => ({ kette: [`vogel_${s}1`, `vogel_${s}2`], schwer: 3, luft: 1.2, reibung: 3.5, feder: [170, 120], knick: 38, flattern: 0.1, dick: 0 })),
+  { kette: ['haenge1', 'haenge2'], schwer: 22, luft: 0.7, reibung: 4, feder: [30, 14], knick: 50, flattern: 0, dick: 0.06 },
+];
+/** Alles Weiche, das dieses Modell wirklich hat. Skins bringen eigene Ketten mit. */
+export function weichFuer(art: keyof typeof WEICH, da: (knochen: string) => boolean): WeicheFigur {
+  const w: WeicheFigur = WEICH[art];
+  return art === 'sojina' ? { ...w, teile: [...w.teile, ...SOJINAS_SKINS.filter((t) => t.kette.every(da))] } : w;
+}
+
 interface Glied { knochen: Bone; ruhe: Quaternion; laenge: number; p: Vector3; v: Vector3; q: Quaternion }
 interface Kette { teil: WeichesTeil; eltern: Object3D; glieder: Glied[]; ort: Vector3; ortAlt: Vector3; dreh: Quaternion; drehAlt: Quaternion; mitte: Vector3; wirbel: Vector3; mass: number; ph: number }
 interface Kugel { knochen: Bone; lokal: Vector3; r: number; ort: Vector3; alt: Vector3 }

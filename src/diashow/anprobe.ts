@@ -24,8 +24,11 @@ const GEBAUT: Readonly<Record<Sammlung['figur'], Partial<Record<AbschnittId, rea
     kopf: ['', 'Helm_H', '', '', ''], ober: ['', '', '', 'Oberteil_F', ''], waffe: ['Kanone_C', 'Schwert_B', '', 'Schwert_I', ''], ruecken: ['Fluegel_F', 'Fluegel_C', '', '', ''],
   },
   sojina: {
-    haare: ['Haare_E', 'Haare_G', '', '', ''], kopf: ['Krone_G', '', '', '', ''], unter: ['', 'Unterteil_B', '', '', ''],
-    schuhe: ['Stiefel_C', 'Stiefel_E', 'Stiefel_B', 'Stiefel_F', 'Stiefel_G'], waffe: ['Schwert_G', '', '', '', ''],
+    gesicht: ['Gesicht_I', 'Gesicht_J', 'Gesicht_K', 'Gesicht_L', 'Gesicht_M'],
+    haare: ['Haare_E', 'Haare_G', 'Haare_I', 'Haare_J', 'Haare_K'], kopf: ['Krone_G', 'Krone_I', 'Krone_J', 'Krone_K', 'Krone_L'],
+    ober: ['Oberteil_I', 'Oberteil_J', 'Oberteil_K', 'Oberteil_L', 'Oberteil_M'], unter: ['Unterteil_I', 'Unterteil_B', 'Unterteil_J', 'Unterteil_K', 'Unterteil_L'],
+    schuhe: ['Stiefel_C', 'Stiefel_E', 'Stiefel_B', 'Stiefel_F', 'Stiefel_G'], waffe: ['Schwert_G', 'Schwert_I', 'Schwert_J', 'Schwert_K', 'Schwert_L'],
+    ruecken: ['Ruecken_I', 'Ruecken_J', 'Ruecken_K', 'Ruecken_L', 'Ruecken_M'], extra: ['Extra_I', 'Extra_J', 'Extra_K', 'Extra_L', 'Extra_M'],
   },
 };
 

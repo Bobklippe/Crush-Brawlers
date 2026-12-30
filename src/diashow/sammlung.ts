@@ -147,12 +147,13 @@ export const PAPA_KAI: Sammlung = {
   ],
 };
 
-const SOJINAS = (x: string[]): Record<string, string> => Object.fromEntries(x.map((q, i) => ['ABCDEFGH'[i]!, q]));
+/** Entwürfe A bis H, danach ab I die Einzelteile für Skins aus blender/sojina_skins.py. */
+const SOJINAS = (x: string[], skins: string[] = []): Record<string, string> => Object.fromEntries([...x.map((q, i) => ['ABCDEFGH'[i]!, q]), ...skins.map((q, i) => ['IJKLM'[i]!, q])]);
 export const SOJINA: Sammlung = {
   figur: 'sojina', name: 'Sojina', beispiel: 'Rock etwas länger, Krone kleiner', kopf: 0.2, gross: 0.98,
   titel: 'Sojina', start: 'H',
-  mischung: { buchstabe: 'H', wahl: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Farbe: 'E' } },
-  gewaehlt: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Farbe: 'E' },
+  mischung: { buchstabe: 'H', wahl: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Ruecken: 'A', Extra: 'A', Farbe: 'E' } },
+  gewaehlt: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Ruecken: 'A', Extra: 'A', Farbe: 'E' },
   frage: 'Welcher Entwurf passt zu Sojina?',
   modell: 'modelle/entwuerfe-sojina.glb',
   figurweise: {
@@ -180,13 +181,15 @@ export const SOJINA: Sammlung = {
     { buchstabe: 'G', name: 'Rüstung', text: 'Ohne Kleid: volle Plattenrüstung mit kurzem Waffenrock' },
   ],
   teile: [
-    { netz: 'Gesicht', name: 'Gesicht', varianten: SOJINAS(['kühl', 'streng', 'freundlicher', 'markant', 'selbstsicher', 'Eisaugen', 'entschlossen']) },
-    { netz: 'Krone', name: 'Schmuck', varianten: SOJINAS(['sieben Karospitzen', 'Kriegerreif', 'Knotenkrone', 'hohe Königskrone', 'Silberzweige', 'Eiskristalle', 'Flügelreif']) },
-    { netz: 'Haare', name: 'Haare', varianten: SOJINAS(['wie gezeichnet', 'vorn zurückgenommen', 'Zöpfe am Gesicht', 'Seitenscheitel', 'Flechtkranz', 'extra lang', 'Kriegszöpfe']) },
-    { netz: 'Oberteil', name: 'Oberteil', varianten: SOJINAS(['Puffärmel und Strahlenmieder', 'Schulterplatten und Armschienen', 'weite Glockenärmel', 'Brustpanzer', 'Fellkragen und Tuch', 'schulterfrei mit Halsband', 'volle Rüstung', 'schulterfrei mit Armschienen']) },
-    { netz: 'Unterteil', name: 'Unterteil', varianten: SOJINAS(['weit mit Bogensaum', 'vorn geschlitzt', 'bodenlang mit Knotenborte', 'Hüftplatten, vorn kürzer', 'knielang', 'Blütenblätter', 'kurzer Waffenrock mit Beinplatten', 'B mit Saum von A']) },
-    { netz: 'Schwert', name: 'Schwert', varianten: SOJINAS(['Skizze', 'lang und schlank', 'Blattklinge', 'Königsschwert', 'gewellt', 'Kristall', 'Runenschwert']) },
+    { netz: 'Gesicht', name: 'Gesicht', varianten: SOJINAS(['kühl', 'streng', 'freundlicher', 'markant', 'selbstsicher', 'Eisaugen', 'entschlossen'], ['blaue Kriegsbemalung', 'goldene Linien', 'Narbe', 'Smaragdaugen', 'Punkte auf der Stirn']) },
+    { netz: 'Krone', name: 'Schmuck', varianten: SOJINAS(['sieben Karospitzen', 'Kriegerreif', 'Knotenkrone', 'hohe Königskrone', 'Silberzweige', 'Eiskristalle', 'Flügelreif'], ['Eisenhelm mit Bronzevogel', 'Eichenlaub in Gold', 'Hirschgeweih', 'Reif mit Mondstein']) },
+    { netz: 'Haare', name: 'Haare', varianten: SOJINAS(['wie gezeichnet', 'vorn zurückgenommen', 'Zöpfe am Gesicht', 'Seitenscheitel', 'Flechtkranz', 'extra lang', 'Kriegszöpfe'], ['viele dünne Zöpfchen', 'halb hochgesteckt', 'Seitenzopf']) },
+    { netz: 'Oberteil', name: 'Oberteil', varianten: SOJINAS(['Puffärmel und Strahlenmieder', 'Schulterplatten und Armschienen', 'weite Glockenärmel', 'Brustpanzer', 'Fellkragen und Tuch', 'schulterfrei mit Halsband', 'volle Rüstung', 'schulterfrei mit Armschienen'], ['Mieder mit Knotenstickerei', 'Kettenhemd', 'Wolfsfellkragen', 'Drachenpanzer', 'weite Ärmel mit Goldborte']) },
+    { netz: 'Unterteil', name: 'Unterteil', varianten: SOJINAS(['weit mit Bogensaum', 'vorn geschlitzt', 'bodenlang mit Knotenborte', 'Hüftplatten, vorn kürzer', 'knielang', 'Blütenblätter', 'kurzer Waffenrock mit Beinplatten', 'B mit Saum von A'], ['lang und kariert', 'Lederstreifen', 'drei Lagen mit Knotenborte', 'kurz über gepanzerten Beinen']) },
+    { netz: 'Schwert', name: 'Schwert', varianten: SOJINAS(['Skizze', 'lang und schlank', 'Blattklinge', 'Königsschwert', 'gewellt', 'Kristall', 'Runenschwert'], ['Drachenkopf am Knauf', 'Bronzeblatt', 'grüner Kristall', 'eingelegtes Knotenband']) },
     { netz: 'Stiefel', name: 'Stiefel', varianten: SOJINAS(['Skizze', 'mit Beinplatte', 'Knotenband', 'Metall', 'Fell und Schnürung', 'hoch und schlank', 'Panzerstiefel']) },
+    { netz: 'Ruecken', name: 'Rücken', kleid: true, varianten: { A: 'nichts, wie im Spiel', ...SOJINAS([], ['Mantel mit Brosche', 'ovaler Holzschild', 'Schwertscheide mit Gold', 'kurzer Fellumhang', 'kariertes Schultertuch']) } },
+    { netz: 'Extra', name: 'Accessoire', kleid: true, varianten: { A: 'nichts, wie im Spiel', ...SOJINAS([], ['goldener Halsreif', 'Gürtel mit Knotenschnalle', 'Schlangenreife', 'Trinkhorn', 'Beutel mit Runensteinen']) } },
     { netz: 'Farbe', name: 'Farbe', varianten: SOJINAS(['Türkis, Silber, Aquamarin', 'Dunkelblau, Smaragd', 'Petrol, Gold, Saphir', 'Blau, Stahl, Amethyst', 'Türkisgrün, Bronze, Bernstein', 'Eisblau, Diamant', 'Petrol, dunkler Stahl']) },
   ],
 };

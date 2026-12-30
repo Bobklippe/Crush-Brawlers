@@ -16,7 +16,7 @@ import { AUSSEHEN } from '../bild/figur';
 import { faerbeUm } from '../bild/kleidung';
 import { FARBTON } from '../farben';
 import { Kette } from '../bild/kette';
-import { WEICH, Weiches } from '../bild/weich';
+import { weichFuer, Weiches } from '../bild/weich';
 import { einstellungen } from '../einstellungen';
 import { ohneWirkung, randlicht, Wirkung, type Wirkungswahl } from './wirkung';
 import { PALETTEN, ZWEIFARBIG } from './farbideen';
@@ -112,7 +112,7 @@ export class Buehne {
     const knochen = new Map<string, Bone>();
     innen.traverse((o) => { if ((o as Bone).isBone) knochen.set(o.name, o as Bone); });
     const art = this.s.figur, ganz = this.s.figurweise;
-    const weiches = art === 'kai' ? null : new Weiches(knochen, WEICH[art]);
+    const weiches = art === 'kai' ? null : new Weiches(knochen, weichFuer(art, (n) => knochen.has(n)));
     const kt = art === 'kai' || art === 'sojina' ? undefined : AUSSEHEN[art].kette, k = (n: string) => knochen.get(n)!;
     const kette = kt ? new Kette(kt.glieder.map(k), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), gruppe) : null;
     const mixer = new AnimationMixer(innen);

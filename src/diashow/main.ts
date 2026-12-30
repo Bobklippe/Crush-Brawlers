@@ -147,10 +147,11 @@ function mischfeld(): Feld {
 }
 
 let vonHinten = false;
+/** Was auf dem Rücken sitzt, sieht man nur von hinten. */
+function drehUm(hinten: boolean): void { if (hinten !== vonHinten) { vonHinten = hinten; dreht = false; buehne.winkel = hinten ? Math.PI - 0.5 : 0.45; } }
 /** Fährt an die Stelle der Figur, um die es gerade geht. */
 function zeigAbschnitt(a: Abschnitt | null): void {
-  // Was auf dem Rücken sitzt, sieht man nur von hinten
-  if ((a?.id === 'ruecken') !== vonHinten) { vonHinten = !vonHinten; dreht = false; buehne.winkel = vonHinten ? Math.PI - 0.5 : 0.45; }
+  drehUm(a?.id === 'ruecken');
   const kopf = !ganz && !!a && (a.id === 'gesicht' || a.id === 'haare' || a.id === 'kopf');
   if (!ganz && nah !== kopf) { nah = kopf; buehne.nah = nah ? 1 : 0; male(); }
   if (!ganz && kopf) return;
@@ -227,7 +228,7 @@ function male(): void {
   if (v) {
     karte.innerHTML = `${v.buchstabe === JETZT ? '' : `<strong>${v.buchstabe}</strong>`}<div><h2>${v.name}</h2><p>${v.text}</p></div><button class="haupt" data-tu="nehmen">${v.buchstabe === JETZT ? 'Den alten nehmen' : `${v.buchstabe} nehmen`}</button>`;
   } else if (seite === 'mischen') {
-    reihen.innerHTML = S.teile.map((t) => `<div class="reihe" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
+    reihen.innerHTML = S.teile.map((t) => `<div class="reihe${Object.keys(t.varianten).length > 8 ? ' viele' : ''}" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
       `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('') +
       fehlend(S.teile.map((t) => t.netz)).map((a) => `<div class="reihe fehlt"><span>${a.name}</span><em>wie im Spiel</em><button data-wunsch="${a.id}">5 Vorschläge</button></div>`).join('') +
       ABSCHNITTE.filter((a) => a.id in WIRKUNG).map((a) => `<div class="reihe" role="group" aria-label="${a.name}"><span>${a.name}</span>${Object.entries(WIRKUNG[a.id]!).map(([b, n]) =>
@@ -362,6 +363,7 @@ schau.addEventListener('click', (e) => {
     mix = { ...mix, [k.dataset.teil]: k.dataset.wert! }; merke();
     // In der Nahansicht wäre ein neues Kleidungsstück gar nicht zu sehen
     if (!ganz && nah && k.dataset.teil !== 'Kopfschmuck' && S.teile.find((t) => t.netz === k.dataset.teil)?.kleid) { nah = false; buehne.nah = 0; }
+    drehUm(k.dataset.teil === 'Ruecken');
     male();
     schau.querySelector<HTMLElement>(`[data-teil="${k.dataset.teil}"][data-wert="${k.dataset.wert}"]`)?.focus();
   } else if (k.dataset.fx) {
