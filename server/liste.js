@@ -90,6 +90,12 @@ export class Liste extends DurableObject {
       this.sql.exec('UPDATE wunsch SET post = COALESCE((SELECT MAX(p.nr) FROM post p WHERE p.wer = wunsch.wer AND p.zeit = wunsch.frei), 0) WHERE frei > 0');
       this.sql.exec('INSERT INTO umbau VALUES (4)');
     });
+    // Umbau 5: `antwort` ist eine Liste von Meldungen, `fertig` der Zeitpunkt, zu dem der Wunsch als erledigt markiert wurde
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 5')) ctx.storage.transactionSync(() => {
+      this.sql.exec('ALTER TABLE wunsch ADD COLUMN fertig INTEGER NOT NULL DEFAULT 0');
+      this.sql.exec("UPDATE wunsch SET antwort = '[' || antwort || ']' WHERE antwort != ''");
+      this.sql.exec('INSERT INTO umbau VALUES (5)');
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
   }
 
@@ -223,6 +229,13 @@ export class Liste extends DurableObject {
     if (k.tat !== undefined) {
       if (!this.darf(`wunsch ${ich.id}`, 120, 600_000)) return fehler('zuoft', 429);
       const w = Number.isInteger(k.nr) && this.eine('SELECT * FROM wunsch WHERE nr = ? AND clan = ?', k.nr, c.id);
+      // Den Haken setzen und nehmen Verfasser und Chef, auch wenn der Wunsch schon bei Claude liegt
+      if (k.tat === 'fertig' || k.tat === 'offen') {
+        if (!w || !w.frei) return fehler('veraltet', 409);
+        if (!chef && w.wer !== ich.id) return fehler('nurChef', 403);
+        this.sql.exec('UPDATE wunsch SET fertig = ? WHERE nr = ?', k.tat === 'fertig' ? Date.now() : 0, w.nr);
+        return this.wunsch(ich, {});
+      }
       // Wer etwas ändert oder freigibt, muss den neuesten Stand gesehen haben
       if (!w || w.frei || w.fassung !== k.fassung) return fehler('veraltet', 409);
       if (!chef && (w.wer !== ich.id || k.tat === 'frei')) return fehler('nurChef', 403);
@@ -245,7 +258,7 @@ export class Liste extends DurableObject {
       } else return fehler('eingabe');
     }
     const liste = this.sql.exec('SELECT * FROM wunsch WHERE clan = ? ORDER BY frei > 0, frei DESC, nr', c.id).toArray();
-    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '', antwort: w.antwort ? JSON.parse(w.antwort) : null })) } };
+    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '', antworten: w.antwort ? JSON.parse(w.antwort) : [], fertig: w.fertig })) } };
   }
   /**
    * Darf jemand jetzt diktieren, und reicht das Kontingent? `sekunden` werden dabei gleich abgezogen, 0 heißt nur nachsehen.
@@ -347,12 +360,14 @@ export class Liste extends DurableObject {
   }
   clanLadungen(wer) { return this.sql.exec('SELECT c.id, c.name, c.kuerzel, c.farbe, c.schrift, s.name AS von FROM clanladung l JOIN clan c ON c.id = l.clan JOIN spieler s ON s.id = l.von WHERE l.an = ?', wer).toArray(); }
 
-  /** Claudes Antwort unter einem freigegebenen Wunsch, `post` ist die Nummer aus dem Briefkasten. Eine neue ersetzt die alte. */
+  /** Eine Meldung von Claude unter einem freigegebenen Wunsch, `post` ist die Nummer aus dem Briefkasten. `fertig` setzt oder nimmt den Haken, `neu` ersetzt alle früheren Meldungen. */
   beantworte(k) {
     const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 1200;
     if (!Number.isInteger(k?.post) || k.post < 1 || !satz(k.de) || !satz(k.en)) return fehler('eingabe');
-    if (!this.eine('SELECT 1 AS da FROM wunsch WHERE post = ? AND frei > 0', k.post)) return fehler('unbekannt', 404);
-    this.sql.exec('UPDATE wunsch SET antwort = ? WHERE post = ?', JSON.stringify({ de: k.de.trim(), en: k.en.trim(), zeit: Date.now() }), k.post);
+    const w = this.eine('SELECT nr, antwort, fertig FROM wunsch WHERE post = ? AND frei > 0', k.post), jetzt = Date.now();
+    if (!w) return fehler('unbekannt', 404);
+    const alle = [...(w.antwort && k.neu !== true ? JSON.parse(w.antwort) : []), { de: k.de.trim(), en: k.en.trim(), zeit: jetzt }].slice(-12);
+    this.sql.exec('UPDATE wunsch SET antwort = ?, fertig = ? WHERE nr = ?', JSON.stringify(alle), k.fertig === true ? w.fertig || jetzt : k.fertig === false ? 0 : w.fertig, w.nr);
     return { status: 200, daten: {} };
   }
   /** Was am Spiel gerade in Bearbeitung ist. Sieht nur das Team im Clan-Fenster, geschrieben wird es mit dem geheimen Schlüssel. */

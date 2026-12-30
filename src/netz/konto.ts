@@ -20,9 +20,9 @@ export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nu
 export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt' | 'nurTeam' | 'nurChef' | 'veraltet' | 'leer';
 /** Ein Wunsch in der gemeinsamen Liste des Teams. `frei` ist der Zeitpunkt der Freigabe oder 0, `hand` wer ihn für den anderen geändert hat. */
 export type WunschArt = 'allgemein' | 'arena' | 'figur' | 'skin' | 'klang';
-export interface TeamWunsch { nr: number; art: WunschArt; name: string; mein: boolean; text: string; bild: string; zeit: number; fassung: number; frei: number; hand: string; /** Claudes Antwort, sichtbar für das ganze Team. Ein älterer Server schickt sie nicht. */ antwort?: { de: string; en: string; zeit: number } | null }
+export interface TeamWunsch { nr: number; art: WunschArt; name: string; mein: boolean; text: string; bild: string; zeit: number; fassung: number; frei: number; hand: string; /** Claudes Meldungen, die neueste zuletzt, und wann der Wunsch erledigt war (0: noch nicht). Ein älterer Server schickt beides nicht. */ antworten?: { de: string; en: string; zeit: number }[]; fertig?: number }
 export interface WunschStand { chef: boolean; wuensche: TeamWunsch[] }
-export type WunschTat = { tat: 'aendere' | 'frei'; nr: number; fassung: number; text: string; zeile?: string } | { tat: 'weg'; nr: number; fassung: number };
+export type WunschTat = { tat: 'aendere' | 'frei'; nr: number; fassung: number; text: string; zeile?: string } | { tat: 'weg'; nr: number; fassung: number } | { tat: 'fertig' | 'offen'; nr: number };
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
 
 const SCHLUESSEL = 'crush-brawlers-konto';

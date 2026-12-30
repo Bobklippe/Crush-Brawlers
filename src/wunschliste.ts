@@ -101,11 +101,12 @@ export class Wunschliste {
     if (erledigt !== undefined) this.angefangen.delete(erledigt);
     this.maleKopf();
     if (!s) return this.inhalt.replaceChildren(el('p', 'hilfe', 'moment'));
-    const offen = s.wuensche.filter((w) => w.art === this.art && !w.frei), frei = s.wuensche.filter((w) => w.art === this.art && w.frei);
+    const offen = s.wuensche.filter((w) => w.art === this.art && !w.frei), frei = s.wuensche.filter((w) => w.art === this.art && w.frei && !w.fertig), fertig = s.wuensche.filter((w) => w.art === this.art && w.frei && w.fertig);
     this.inhalt.replaceChildren(
-      ...(offen.length + frei.length ? [] : [el('p', 'hilfe', 'wunschLeer')]),
+      ...(offen.length + frei.length + fertig.length ? [] : [el('p', 'hilfe', 'wunschLeer')]),
       ...(offen.length ? [el('h3', '', 'wunschOffen'), ...offen.map((w) => this.karte(w, s.chef))] : []),
       ...(frei.length ? [el('h3', '', 'wunschFrei'), ...frei.map((w) => this.karte(w, s.chef))] : []),
+      ...(fertig.length ? [el('h3', '', 'wunschFertige'), ...fertig.map((w) => this.karte(w, s.chef))] : []),
     );
   }
 
@@ -140,12 +141,14 @@ export class Wunschliste {
       p.textContent = w.text;
       k.append(p, bilderreihe(w.text));
     }
+    if (w.fertig) kopf.append(el('span', 'haken', 'wunschFertig'));
+    if (w.frei && w.fertig !== undefined && (chef || w.mein)) taten.append(knopf(w.fertig ? '' : 'ja', w.fertig ? 'wunschDochOffen' : 'wunschHaken', () => void this.tu({ tat: w.fertig ? 'offen' : 'fertig', nr: w.nr })));
     if (taten.childElementCount) k.append(taten);
-    if (w.antwort) {
+    for (const m of w.antworten ?? []) {
       const a = el('section', 'antwort'), oben = el('header'), p = el('p'), am = el('small');
-      am.textContent = zeit(w.antwort.zeit);
+      am.textContent = zeit(m.zeit);
       oben.append(el('b', '', 'wunschAntwort'), am);
-      p.textContent = w.antwort[einstellungen.sprache];
+      p.textContent = m[einstellungen.sprache];
       a.append(oben, p);
       k.append(a);
     }

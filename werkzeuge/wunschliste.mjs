@@ -43,10 +43,19 @@ try {
   const antworte = async (d, z = schluessel) => (await fetch(`${S}/antwort`, { method: 'POST', headers: { Authorization: `Bearer ${z}` }, body: JSON.stringify(d) })).status, satz = { post: p.at(-1).nr, de: 'Ist gebaut und online.', en: 'Built and online.' };
   pruefe('Antworten geht nur mit Schlüssel', (await antworte(satz, 'x'.repeat(40))) === 403);
   pruefe('Kaputte Antworten werden abgelehnt', (await antworte({ ...satz, en: '' })) === 400 && (await antworte({ ...satz, post: 999999 })) === 404);
-  pruefe('Antwort kommt an', (await antworte(satz)) === 200 && (await ruf(max, 'wunsch')).wuensche.filter((w) => w.antwort).map((w) => w.antwort.de).join() === satz.de);
+  pruefe('Antwort kommt an', (await antworte(satz)) === 200 && (await ruf(max, 'wunsch')).wuensche.filter((w) => w.antworten.length).map((w) => w.antworten[0].de).join() === satz.de);
   pruefe('Fremde sehen sie nicht', (await ruf(fremd, 'wunsch')).fehler === 'nurTeam');
   pruefe('Alle im Clan sehen die Antwort von selbst', (await Promise.all([pc.click('.wunschliste .reiterwahl button:nth-child(2)').then(() => pc), handy].map(async (x) => (await x).waitForSelector('.wunschliste .antwort', { timeout: 14000 })))).length === 2 && (await handy.textContent('.wunschliste .antwort p')) === satz.de);
-  await handy.locator('.wunschliste .antwort').scrollIntoViewIfNeeded(); await handy.waitForTimeout(300); for (const [x, n] of [[pc, 'pc'], [handy, 'handy']]) await x.screenshot({ path: `pruefbilder/wunsch_antwort_${n}.png` });
+  // Zwischenmeldungen und Haken
+  pruefe('Zweite Meldung steht darunter und setzt den Haken', (await antworte({ ...satz, de: 'Zweite Meldung', fertig: true })) === 200 && (await ruf(max, 'wunsch')).wuensche.some((w) => w.antworten.length === 2 && w.fertig > 0));
+  pruefe('Verfasser nimmt den Haken weg', (await ruf(max, 'wunsch', { tat: 'offen', nr: a.nr })).wuensche.every((w) => !w.fertig));
+  pruefe('Offene Wünsche bekommen keinen Haken', (await ruf(max, 'wunsch', { tat: 'fertig', nr: b.nr })).fehler === 'veraltet');
+  pruefe('Fremde setzen keinen Haken', (await ruf(fremd, 'wunsch', { tat: 'fertig', nr: a.nr })).fehler === 'nurTeam');
+  const c4 = await ruf(chef, 'wunsch'), d2 = c4.wuensche.find((w) => w.nr === d.nr); await ruf(chef, 'wunsch', mit(d2, 'frei')); pruefe('Mitglied setzt keinen Haken bei anderen', (await ruf(max, 'wunsch', { tat: 'fertig', nr: d.nr })).fehler === 'nurChef');
+  await handy.waitForFunction(() => document.querySelectorAll('.wunschliste .antwort').length === 2 && !document.querySelector('.wunschliste .haken'), null, { timeout: 20000 });
+  await handy.locator('.wunschliste article.frei .taten .ja').click(); pruefe('Haken per Knopf auf dem Handy', await handy.waitForSelector('.wunschliste .haken', { timeout: 8000 }).then(() => true, () => false));
+  pruefe('Der Chef sieht ihn', await pc.waitForSelector('.wunschliste .haken', { timeout: 14000 }).then(() => true, () => false));
+  await handy.locator('.wunschliste .antwort').last().scrollIntoViewIfNeeded(); await handy.waitForTimeout(300); for (const [x, n] of [[pc, 'pc'], [handy, 'handy']]) await x.screenshot({ path: `pruefbilder/wunsch_antwort_${n}.png` });
   pruefe('Mitglied sieht die Freigabe von selbst', await handy.waitForSelector('.wunschliste article.frei', { timeout: 12000 }).then(() => true, () => false));
   pruefe('Zweimal freigeben geht nicht', (await ruf(chef, 'wunsch', { ...mit(a, 'frei'), fassung: 1 })).fehler === 'veraltet');
   await handy.locator('.wunschliste article.frei .taten button').first().click(); pruefe('Ansehen öffnet die Arena', await handy.waitForSelector('.bereit .ortwahl', { timeout: 60000 }).then(() => true, () => false));
