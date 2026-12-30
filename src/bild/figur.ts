@@ -1,3 +1,4 @@
+import { Traegheit } from './traegheit';
 import {
   AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3,
   type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
@@ -117,13 +118,20 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
   sojina: {
     schlaege: SOJINAS_SCHLAEGE, spezial: [['sstand', 'hammer'], ['sseite', null], ['shoch', 'hammer'], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['griff', 1.0, 'griff', 0.30], faust: ['handL', 0.16, 'unterarmL', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
-    rennt: 3.9, geht: 1.85, breite: 0.92, kopf: 1.22, mitte: 1.02, gross: 1.08, mund: { y: 1.503, z: 0.155, neigt: 0.4, breit: 0.030, hoch: 0.034 }, weg: 0.76,
+    rennt: 3.9, geht: 1.6, breite: 0.92, kopf: 1.22, mitte: 1.02, gross: 1.08, mund: { y: 1.503, z: 0.155, neigt: 0.4, breit: 0.030, hoch: 0.034 }, weg: 0.76,
   },
 };
 const LAMPE = new Color(3.4, 1.9, 0.7);
 const WUERFE = ['wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief'] as const;
 const GOLD = new Color(4.2, 2.1, 0.7);
 const SCHWEIF = new Color(1.0, 0.72, 0.62);
+
+/** Was stufenlos ineinander übergeht, zählt als eine Bewegung. */
+function gruppeVon(w: Partial<Record<Name, number>>): string {
+  let stark: Name = 'stehen', g = -1;
+  for (const n of NAMEN) if ((w[n] ?? 0) > g) { g = w[n] ?? 0; stark = n; }
+  return stark === 'gehen' || stark === 'rennen' ? 'lauf' : stark === 'steigen' || stark === 'gipfel' || stark === 'fallen' ? 'luft' : stark;
+}
 
 export class FigurBild {
   readonly gruppe = new Group();
@@ -136,6 +144,9 @@ export class FigurBild {
   private readonly akt = {} as Record<Name, AnimationAction>;
   private readonly gewicht = {} as Record<Name, number>;
   private readonly weiches: Weiches;
+  private readonly traeg: Traegheit;
+  /** Läuft gerade, siehe `gruppeVon`. */
+  private laeuft = '';
   private readonly wind = new Vector3();
   private readonly material: ShaderMaterial;
   private readonly fleck: Mesh;
@@ -153,6 +164,8 @@ export class FigurBild {
   private landeStaerke = 0;
   private schrittWeg = 0;
   private letztX = 0;
+  /** Stelle im Schritt, 0 bis 1, bei 0 setzt der linke Fuß auf. */
+  private takt = 0;
   private spur = 0;
   private auraZeit = 0;
   /** Im Spiel, auch wenn sie gerade unter dem Dach steckt: Namensschild und Kamera bleiben dann bei ihr. */
@@ -245,6 +258,8 @@ export class FigurBild {
       a.setEffectiveWeight(this.gewicht[n]);
       this.akt[n] = a;
     }
+    const bewegt = new Set(NAMEN.flatMap((n) => this.akt[n].getClip().tracks.map((t) => t.name.split('.')[0]!)));
+    this.traeg = new Traegheit([...bewegt].map((n) => knochen.get(n)).filter((b): b is Bone => !!b));
     // Weicher Kontaktschatten zeigt beim Springen, wo man landet
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -329,6 +344,7 @@ export class FigurBild {
         break;
       case 'erscheinen':
         this.weiches.loslassen();
+        this.traeg.loslassen();
         this.kette?.loslassen();
         this.exo?.ruhe();
         t.neu({ x, y: 8.6, z: -0.1, form: Form.Saeule, dreh: 0, streck: 0.24, g0: 9, g1: 10, dauer: 0.95, glut: 1 }, this.farbe, 0.8);
@@ -596,9 +612,14 @@ export class FigurBild {
       w.stehen = rest * (1 - l);
       if (this.lande < 0.1) tempo = 45;
     }
+    // Eine andere Bewegung gilt sofort ganz, die Gelenke gleiten mit ihrem alten Schwung hinüber (traegheit.ts)
+    const jetztLaeuft = gruppeVon(w), neuerSchlag = !!s && (!gleich || neu.zeit - alt.zeit > 3);     // Der Konter springt mitten in seiner Bewegung zum Gegenschlag
+    const wechsel = jetztLaeuft !== this.laeuft || neuerSchlag;
+    this.laeuft = jetztLaeuft;
+    const zaeh = MathUtils.clamp(tempo, 15, 60), schwung = neu.lage === Lage.Getroffen || s ? 0.35 : 0.8;
     let summe = 0;
     for (const n of NAMEN) {
-      this.gewicht[n] += ((w[n] ?? 0) - this.gewicht[n]) * (1 - Math.exp(-dt * tempo));
+      this.gewicht[n] += ((w[n] ?? 0) - this.gewicht[n]) * (wechsel ? 1 : 1 - Math.exp(-dt * tempo));
       summe += this.gewicht[n];
     }
     const weg = Math.abs(x - this.letztX);
@@ -614,8 +635,11 @@ export class FigurBild {
     this.akt.hochziehen.time = Math.min(1, (neu.zeit + a) / KANTE.ziehDauer) * L('hochziehen') * 0.995;
     lauf('steigen', dt); lauf('gipfel', dt); lauf('fallen', dt * 1.4);
     if (weg < 1) {
-      lauf('rennen', herum * (weg / this.aussehen.rennt) * L('rennen'));
-      lauf('gehen', (weg / this.aussehen.geht) * L('gehen'));
+      // Beide Gangarten teilen sich den Takt, sonst mischen sich beim Schnellerwerden linker und rechter Schritt
+      const g = this.gewicht.rennen / Math.max(this.gewicht.rennen + this.gewicht.gehen, 1e-4);
+      this.takt = (this.takt + herum * weg / MathUtils.lerp(this.aussehen.geht, this.aussehen.rennt, g) + 1) % 1;
+      this.akt.rennen.time = this.takt * L('rennen');
+      this.akt.gehen.time = this.takt * L('gehen');
     }
     this.akt.absprung.time = Math.min(1, (neu.zeit + a) / this.werte.absprungDauer) * L('absprung') * 0.98;
     this.akt.salto.time = Math.min(this.salto / 0.44, 0.99) * L('salto');
@@ -646,7 +670,9 @@ export class FigurBild {
         const q = i / teile, zwischen = (k: 0 | 1 | 2 | 3) => vor[k] + (jetzt[k] - vor[k]) * q;
         this.gruppe.position.x = zwischen(0); this.gruppe.position.y = zwischen(1); this.dreh.rotation.y = zwischen(2); this.kipp.rotation.z = zwischen(3);
         akt.time = von + ((ziel - von) * i) / teile;
+        this.traeg.vorher();
         this.mixer.update(0);
+        this.traeg.nachher(dt / teile, wechsel && i === 1, zaeh, schwung);
         this.gruppe.updateMatrixWorld(true);
         pendle(altern / teile);
         this.pa.set(0, aussen[1], 0).applyMatrix4(aussen[0].matrixWorld);
@@ -659,7 +685,9 @@ export class FigurBild {
     } else {
       this.schwungZeit = -1;
       this.bogen.schritt(altern, null, null);
+      this.traeg.vorher();
       this.mixer.update(0);
+      this.traeg.nachher(dt, wechsel, zaeh, schwung);
       this.gruppe.updateMatrixWorld(true);
       pendle(altern);
     }

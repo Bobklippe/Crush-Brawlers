@@ -34,10 +34,18 @@ def kurve(tab, t):
     return v if isinstance(tab[0][1], tuple) else v.x
 
 
+def bogen_(a, b, u):
+    """Richtung von a nach b im Bogen drehen. Geradlinig gemischt würde die Klinge in der Mitte umspringen."""
+    a, b = Vector(a).normalized(), Vector(b).normalized(); w = a.angle(b); q = a.cross(b)
+    if w < 1e-3: return tuple(b)
+    if q.length < 1e-3: q = Vector((1, 0, 0))
+    return tuple(Matrix.Rotation(w * u, 3, q.normalized()) @ a)
+
+
 def weich(a, b, t):
     t = min(max(t, 0), 1); t = t * t * (3 - 2 * t)
     if isinstance(a, dict):
-        return {k: weich(a[k], b.get(k, a[k]), t) for k in a}
+        return {k: bogen_(a[k], b[k], t * t * (3 - 2 * t)) if k == "klinge" and a[k] and b.get(k) else weich(a[k], b.get(k, a[k]), t) for k in a}
     if a is None or b is None: return a if t < .5 else b
     if isinstance(a, tuple):
         return tuple(x + (y - x) * t for x, y in zip(a, b))
@@ -55,10 +63,35 @@ RUHE = {
     "hammer": 0.0, "gross": 1.0, "beide": 0.0,       # Hammer: 0 am Rücken, 1 in der rechten Hand; Größe; linke Hand mit am Stiel
     "horn": 0.0,                                     # Nebelhorn in der linken Hand (nur Onno)
     "kreis": 0.0,                                   # ganze Drehung um die Hochachse, die die Füße mitmachen (sonst verknoten sich die Beine)
+    "mit": None,                                     # siehe `mischbar`
+    "geradeaus": 0.0,                                 # 1: Füße und Knie zeigen geradeaus, auch wenn sich die Hüfte dreht (Gehen, Rennen)
     "schulter": 0.0, "greifL": None, "greifR": None,                 # Handziel (seitlich, nach vorn, Höhe) statt Armwinkel
 }
 
 
+def bezug(t):
+    """Zweite Richtung für die Verdrehung eines Arms. Gleitet, wenn der Arm nach vorn zeigt, statt umzuspringen."""
+    u = min(max((abs(t.y) - .55) / .40, 0), 1); u = u * u * (3 - 2 * u)
+    return Vector((0, -(1 - u), u))
+
+
+def mischbar(f):
+    """`mit` = (andere Haltung, Anteil 0 bis 1 dieser Haltung): mischt fertige Drehungen je Gelenk statt Winkelzahlen.
+    Nötig, wenn zwei Haltungen weit auseinanderliegen, sonst verdrehen sich Arme und Beine unterwegs."""
+    def g(ar, p):
+        m = p.get("mit")
+        if m and m[1] < 1:
+            g(ar, m[0]); alt = {b.name: (b.rotation_quaternion.copy(), b.location.copy(), b.scale.copy()) for b in ar.pose.bones}
+            f(ar, {**p, "mit": None}); u = max(m[1], 0)
+            for b in ar.pose.bones: q, o, k = alt[b.name]; b.rotation_quaternion = q.slerp(b.rotation_quaternion, u); b.location = o.lerp(b.location, u); b.scale = k.lerp(b.scale, u)
+        else: f(ar, {**p, "mit": None})
+    return g
+
+
+def sanft(t): t = min(max(t, 0), 1); return t * t * (3 - 2 * t)
+
+
+@mischbar
 def setze(ar, p):
     """Rechnet eine Haltung in Knochendrehungen um."""
     p = {**RUHE, **p}
@@ -100,7 +133,7 @@ def setze(ar, p):
                 q = (q - r * q.dot(r)).normalized(); return Matrix((r, q, r.cross(q))).transposed()
             for n, t in ((o, t1), (u, t2)):
                 r = (B[n].tail_local - B[n].head_local).normalized()
-                welt[n] = rahmen_(t, Vector((0, -1, 0)) if abs(t.y) < .9 else Vector((0, 0, 1))) @ rahmen_(r, Vector((0, -1, 0))).transposed()
+                welt[n] = rahmen_(t, bezug(t)) @ rahmen_(r, Vector((0, -1, 0))).transposed()
             r = (B[k].tail_local - B[k].head_local).normalized()
             finger = Vector((0, -.80, .25)).normalized().lerp(Vector((0, -.55, -.83)), p.get("lehn", 0)).normalized()
             welt[k] = rahmen_(finger, Vector((v * .2, -.3, -1))) @ rahmen_(r, Vector((-v, 0, 0))).transposed()
@@ -127,7 +160,7 @@ def setze(ar, p):
                 q = (q - r * q.dot(r)).normalized(); return Matrix((r, q, r.cross(q))).transposed()
             for n, t in ((o, t1), (u, t2)):
                 r = (B[n].tail_local - B[n].head_local).normalized()
-                welt[n] = rahmen2(t, Vector((0, -1, 0)) if abs(t.y) < .9 else Vector((0, 0, 1))) @ rahmen2(r, Vector((0, -1, 0))).transposed()
+                welt[n] = rahmen2(t, bezug(t)) @ rahmen2(r, Vector((0, -1, 0))).transposed()
             r = (B[k].tail_local - B[k].head_local).normalized()
             f_ = (t2 - stiel * t2.dot(stiel)).normalized()
             welt[k] = rahmen2(f_, stiel) @ rahmen2(r, Vector((0, -1, 0))).transposed()
@@ -137,7 +170,7 @@ def setze(ar, p):
         f = p["fuss" + s]
         o, u, k = "oberschenkel." + s, "unterschenkel." + s, "fuss." + s
         H = hp + welt["huefte"] @ (kopf[o] - kopf["huefte"])
-        gier = rz(d[2])
+        gier = rz(p["kreis"] + (d[2] - p["kreis"]) * (1 - p["geradeaus"]))
         if len(f) > 4 and f[4]:   # Ziel im Hüftraum (für Drehungen in der Luft)
             A = H + welt["huefte"] @ Vector((f[0] * v, -f[1], f[2] - (kopf[o].z - kopf[k].z)))
             dreh = welt["huefte"]
@@ -389,6 +422,7 @@ def folge(dauer, *tab):
                         x5, y5 = (x[4] if len(x) > 4 else 0), (y[4] if len(y) > 4 else 0)
                         h[k] = tuple(p + (q - p) * u for p, q in zip(x[:4], y[:4])) + (x5 if u < .5 else y5,)
                     elif x is None or y is None: h[k] = x if u < .5 else y
+                    elif k == "klinge": h[k] = bogen_(x, y, u)
                     elif isinstance(x, tuple): h[k] = tuple(p + (q - p) * u for p, q in zip(x, y))
                     else: h[k] = x + (y - x) * u
                 return h
@@ -551,10 +585,11 @@ def rolle(t):
         "fussL": (.02, .26, .58, 30, 1), "fussR": (.02, .20, .50, 36, 1), "armL": (76, 8, 0), "ellL": 92, "armR": (70, 8, 0), "ellR": 96, "braue": 16, "mund": .2,
     }
     h = weich({**RUHE, **HOCKE, "fussL": (.08, .12, .24, 0, 1), "fussR": (.08, -.12, .24, 10, 1)}, {**RUHE, **eng}, t / .16)
-    if t > .70: h = weich({**RUHE, **eng}, {**RUHE, **G(lage=(0, .03, -.34), dreh=(26, 0, -14), kopf=(-20, 0, 8), fussL=(.10, .24, 0, 0), fussR=(.10, -.22, 0, 24))}, (t - .70) / .16)
+    if t > .70: h = {**RUHE, **G(lage=(0, .03, -.34), dreh=(26, 0, -14), kopf=(-20, 0, 8), fussL=(.10, .24, 0, 0), fussR=(.10, -.22, 0, 24))}
     if t > .86: h = weich({**RUHE, **G(lage=(0, .03, -.34), dreh=(26, 0, -14), kopf=(-20, 0, 8), fussL=(.10, .24, 0, 0), fussR=(.10, -.22, 0, 24))}, {**RUHE, **G()}, (t - .86) / .14)
     d = h["dreh"]; w = 360 * z
     h["dreh"] = (w + (d[0] if t > .70 else 0), d[1], d[2]) if z < 1 else d
+    if t > .70: h["mit"] = ({**RUHE, **eng, "dreh": (w, 0, 0)}, sanft((t - .70) / .16))
     return h
 
 
