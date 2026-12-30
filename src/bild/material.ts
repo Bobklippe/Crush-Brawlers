@@ -341,9 +341,9 @@ void main() {
   }
   if (mat > 0.75) {
     #ifdef ART_STADT
-      // Fenster gehen nach und nach an
+      // Fenster gehen nach und nach an, im Sturm machen mehr Leute Licht
       float z = fract(vFenster + vDaten.x * 7.0 + vDaten.y * 3.0);
-      float an = smoothstep(0.0, 0.6, uZeit + 58.0 - z * 120.0);
+      float an = smoothstep(0.0, 0.6, uZeit + 58.0 + uNass * 34.0 - z * 120.0);
       c = mix(vec3(0.03, 0.05, 0.13) + uDunstWarm * 0.10, vFarbe * vec3(4.2, 2.3, 1.1) * (1.0 + 0.6 * z), an);
     #else
       float fl = 0.93 + 0.07 * sin(uZeit * 7.0 + vWelt.x * 9.0) * sin(uZeit * 3.1 + vWelt.x * 5.0);
@@ -355,7 +355,7 @@ void main() {
         #endif
       #else
         if (uGrau > 0.25) c = vFarbe * vec3(2.5, 2.2, 1.75) * (0.80 + 0.28 * max(dot(N, V), 0.0)) * (0.96 + 0.04 * fl);
-        else c = vFarbe * vec3(2.0, 1.05, 0.55) * fl * (0.8 + strich * 1.3) * mix(0.35, 1.0, ao) * (uOrt > 0.5 ? 1.15 : 0.45 + 0.75 * exp(-pow((vWelt.x + 4.2) * 0.62, 2.0) - pow(vWelt.y - 1.2, 2.0) * 0.5 + (vWelt.y < 0.0 ? 1.4 : 0.0)));
+        else c = vFarbe * vec3(2.0, 1.05, 0.55) * fl * (0.8 + strich * 1.3) * mix(0.35, 1.0, ao) * (uOrt > 0.5 ? 1.15 : 0.45 + 0.75 * exp(-pow((vWelt.x + 4.2) * 0.62, 2.0) - pow(vWelt.y - 1.2, 2.0) * 0.5 + (vWelt.y < 0.0 ? 1.4 : 0.0)) + (vWelt.y < -0.6 ? 0.25 + 1.8 * uNass : 0.0));
       #endif
     #endif
   }
