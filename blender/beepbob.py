@@ -9,6 +9,7 @@ import papakai_ausruestung as T
 import tilda
 from papakai_teile import *
 import tilda_bewegung as B
+import handgelenk
 from tilda_bewegung import RUHE, SIN, COS, folge, weich, rx, ry, rz
 
 ANSTRICH = [farbe(h) for h in ('#54575b', '#3a3d41', '#222529', '#17191c', '#8f8b84', '#3a3733', '#121316', '#8d9196', '#12d8c6', '#d6fff8', '#08090b', '#063f3c')]
@@ -83,7 +84,7 @@ def stehen(t):
     """Steht wie ein Turm: Gewicht auf dem rechten Bein, Kanone schwer am Arm, Klinge ruht vorn unten. Atmet langsam, der Panzer sackt nach."""
     a = lambda spaet=0: SIN(t, .07 * SIN(t, -spaet) - spaet); w = lambda spaet=0: SIN(t, .3 - spaet)
     return {"lage": (-.050 + .010 * w(), .02, -.050 + .007 * a()), "dreh": (3, 5 + .7 * w(), -20), "bauch": (2 + .8 * a(.02), -4 - .4 * w(.05), 4), "brust": (5 - 2.2 * a(.04), -5 - .4 * w(.1), 9), "hals": (-4, 1, 2), "kopf": (-5 + 1.0 * a(.14), 3, 5 + 4 * w(.2)),
-            "fussL": (.085, .21, 0, 0), "fussR": (.050, -.14, 0, 0), "armL": (12 + 1.6 * a(.10), 8 + 1.2 * a(.07), 0), "ellL": 26 + 2 * a(.15), "klinge": (.20, -.74, -.42 + .025 * a(.18)),
+            "fussL": (.085, .21, 0, 0), "fussR": (.050, -.14, 0, 0), "armL": (2 + 1.6 * a(.10), 7 + 1.2 * a(.07), 0), "ellL": 24 + 2 * a(.15), "klinge": (.13, -.80, -.50 + .025 * a(.18)),
             "armR": (-4 + 1.6 * a(.10), 9 + 1.2 * a(.07), 0), "ellR": 34 - 2.4 * a(.16), "braue": 9}
 
 
@@ -241,15 +242,16 @@ def alle(ar):
     bpy.context.scene.render.fps = B.BPS; ar.animation_data_create()
     dreht = [pb for pb in ar.pose.bones if not pb.name.startswith(SELBST)]
     for name, f, n, kreis in ALLE:
-        act = bpy.data.actions.new(name); act.use_fake_user = True; ar.animation_data.action = act; vorher = {}
+        act = bpy.data.actions.new(name); act.use_fake_user = True; ar.animation_data.action = act; vorher = {}; stande = []
         for i in range(n + 1):
-            setze(ar, f(i / n if not kreis else (i / n) % 1))
+            setze(ar, f(i / n if not kreis else (i / n) % 1)); stande.append(handgelenk.lies(ar))
             for pb in dreht:
                 q = pb.rotation_quaternion
                 if pb.name in vorher and vorher[pb.name].dot(q) < 0: pb.rotation_quaternion = q = -q
                 vorher[pb.name] = q.copy(); pb.keyframe_insert("rotation_quaternion", frame=i)
             for k in ("huefte", "oberarm.L", "oberarm.R", "griff"): ar.pose.bones[k].keyframe_insert("location", frame=i)
             for k in ("griff", "klinge"): ar.pose.bones[k].keyframe_insert("scale", frame=i)
+        handgelenk.richte(ar, name, stande, kreis, "griff", "L")
     ar.animation_data.action = bpy.data.actions["stehen"]
 
 

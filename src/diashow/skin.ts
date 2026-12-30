@@ -29,6 +29,13 @@ function kachel(figur: Sammlung['figur'], a: Abschnitt, g: readonly [string, str
   return `<button class="kachel" ${daten} title="${EN() ? '' : sicher(name)}" aria-label="${EN() ? `${a.en} ${nr}` : sicher(name)}">${bild}<span>${EN() ? '' : sicher(name)}</span></button>`;
 }
 
+/** Manche Handytastaturen setzen die Schreibmarke nach dem Buchstaben an den Anfang, dann schriebe man rückwärts. Sie kommt zurück an ihre Stelle. */
+function haltMarke(f: HTMLInputElement | HTMLTextAreaElement): void {
+  const wert = f.value, soll = f.selectionStart || wert.length;
+  const pruefe = () => { if (document.activeElement === f && f.value === wert && f.selectionStart === 0 && f.selectionEnd === 0 && soll > 0) f.setSelectionRange(soll, soll); };
+  pruefe(); requestAnimationFrame(pruefe); setTimeout(pruefe, 60);
+}
+
 /**
  * Eine Leiste für beides: aus vorhandenen Teilen eigene Skins bauen und speichern, so viele man will, und dem Clan neue Teile vorschlagen.
  * Nur Ausgefülltes wird anders, alles andere bleibt wie im Spiel.
@@ -260,6 +267,9 @@ export class SkinEditor {
     if (!id) return;
     if (id === 'name' || id === 'thema') this.skin[id] = f.value; else if (f.value.trim()) this.skin.teile[id] = f.value; else delete this.skin.teile[id];
     this.merke();
+    haltMarke(f);
+    // Der Name ändert nichts an der Figur. Umbauten bei jedem Buchstaben bringen Handytastaturen durcheinander
+    if (id === 'name') return;
     this.zaehle();
     this.h.groesse();
     this.h.probier();

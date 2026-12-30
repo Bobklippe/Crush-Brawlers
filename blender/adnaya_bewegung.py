@@ -270,5 +270,6 @@ B.taumeln, B.sieg = _je_name["taumeln"], _je_name["sieg"]
 # Prüfkamera näher heran
 _kamera = B.kamera
 B.kamera = lambda auge, ziel, brenn: _kamera(auge, (ziel[0], ziel[1] * .6, .42 + max(0, ziel[2] - 1.0) * .9), brenn * 1.75)
+B.HAELT_IN = None
 alle, pruefen_kampf = B.alle, B.pruefen_kampf
 def pruefen(ar): B.pruefen(ar, "adnaya")

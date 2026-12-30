@@ -304,8 +304,12 @@ ziehgriff(griff, schau, {
 // Die Bildschirmtastatur ändert nur die Höhe: Dann bleibt der Zoom, und die Auswahl rückt über die Tastatur
 let breite = innerWidth;
 addEventListener('resize', () => { verteile(innerWidth !== breite); breite = innerWidth; });
+let gehoben = 0;
 const ueberTastatur = () => {
   const v = visualViewport, zu = v && schreibt() ? Math.max(0, innerHeight - v.offsetTop - v.height) : 0;
+  // Nur wenn sich wirklich etwas ändert, sonst wandert das Feld beim Schreiben unter der Tastatur
+  if (Math.abs(zu - gehoben) < 2) return;
+  gehoben = zu;
   $('footer').style.transform = zu > 60 ? `translateY(${-zu}px)` : '';
   if (zu > 60) document.activeElement!.scrollIntoView({ block: 'nearest' });
 };

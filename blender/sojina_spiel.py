@@ -12,6 +12,7 @@ from sojina_teile import *
 import sojina_teile as TEILE_
 from papakai import wende
 import tilda_bewegung as B
+import handgelenk
 from tilda_bewegung import RUHE, SIN, COS, folge, weich, rx, ry, rz, G as _G, FLUG as _F, WUT
 
 WAHL = dict(Gesicht="G", Krone="A", Haare="F", Oberteil="H", Unterteil="H", Schwert="G", Stiefel="F")
@@ -262,15 +263,16 @@ def alle(ar):
     bpy.context.scene.render.fps = B.BPS; ar.animation_data_create()
     bewegt = [pb for pb in ar.pose.bones if not pb.name.startswith(WEICHES)]
     for name, f, n, kreis in ALLE:
-        act = bpy.data.actions.new(name); act.use_fake_user = True; ar.animation_data.action = act; vorher = {}
+        act = bpy.data.actions.new(name); act.use_fake_user = True; ar.animation_data.action = act; vorher = {}; stande = []
         for i in range(n + 1):
-            setze(ar, f(i / n if not kreis else (i / n) % 1))
+            setze(ar, f(i / n if not kreis else (i / n) % 1)); stande.append(handgelenk.lies(ar))
             for pb in bewegt:
                 q = pb.rotation_quaternion
                 if pb.name in vorher and vorher[pb.name].dot(q) < 0: pb.rotation_quaternion = q = -q
                 vorher[pb.name] = q.copy(); pb.keyframe_insert("rotation_quaternion", frame=i)
             for k in ("huefte", "oberarm.L", "oberarm.R", "griff"): ar.pose.bones[k].keyframe_insert("location", frame=i)
             ar.pose.bones["mund"].keyframe_insert("scale", frame=i)
+        handgelenk.richte(ar, name, stande, kreis, "griff", "R")
     ar.animation_data.action = bpy.data.actions["stehen"]
 
 

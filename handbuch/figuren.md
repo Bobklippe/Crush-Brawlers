@@ -47,3 +47,10 @@
 - Eigene `setze` einer Figur braucht `@B.mischbar`, sonst wirkt `mit` nicht.
 - Übergänge im Spiel macht `src/bild/traegheit.ts`: Die neue Bewegung startet mit Lage und Schwung der alten.
 - Wesen je Figur: Tilda federt, Onno entschlossen, Adnaya tapst, Beepbob stapft schwer, Sojina edel.
+
+## Handgelenke und Waffenhaltung
+
+- `blender/handgelenk.py` läuft beim Export von selbst über jede Bewegung jeder Figur. Neue Figuren hängen es genauso ein wie `sojina_spiel.py` (`handgelenk.richte` nach dem Setzen aller Einzelbilder).
+- Regel: Das Handgelenk ist fast gerade. Die Waffe liegt quer in der Faust oder schräg darin, Unterarm und Klinge bilden etwa 10 bis 115 Grad. Drehen kann nur der Unterarm. Passt es nicht, schwenkt zuerst der Ellbogen.
+- Schulter und Hand bleiben dabei am Ort, Trefferzeiten und Reichweite ändern sich nicht.
+- Danach messen: `node werkzeuge/handgelenk.mjs`. Einzelne Bilder knapp über der Grenze sind im Schwung in Ordnung, Grundhaltung und Gang nicht.

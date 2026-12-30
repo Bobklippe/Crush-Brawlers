@@ -73,6 +73,9 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 | `werkzeuge/tempo.mjs`, `kosten.mjs` | Bilder pro Sekunde, Aufwand der Bildteile |
 | `werkzeuge/rechenzeit.mjs` | Welche Funktionen den Prozessor je Bild am meisten kosten, geht auch bei belegter Grafikkarte |
 | `werkzeuge/<arena oder figur>.mjs`, `szenen.mjs`, `etagen.mjs` | Prüfbilder aus dem laufenden Spiel |
+| `werkzeuge/handgelenk.mjs [figur …] [alles]` | misst Handgelenke und Waffenhaltung aller Bewegungen an den fertigen Modellen. Nach jeder neuen oder geänderten Bewegung laufen lassen |
+| `.werkzeuge/hgprobe.py <figur> <bewegung>` | dasselbe je Einzelbild, ohne Modell zu bauen |
+| `.werkzeuge/tippen.mjs` | tippt im Skinnamen in der Technik von Safari, Firefox und Chrome (`PLAYWRIGHT_BROWSERS_PATH=.werkzeuge/browser`) |
 | `werkzeuge/online.mjs`, `lobby.mjs`, `rangliste.mjs`, `clan.mjs` | Online-Teile prüfen |
 | `werkzeuge/bedienung.mjs` | Bedienung mit Touch und Tasten prüfen, immer allein laufen lassen |
 | `klang/schnipsel.py`, `zuordnung.py` | Aufnahmen schneiden, aussortieren, Geräusche mit Lautstärke den Bewegungen zuordnen |

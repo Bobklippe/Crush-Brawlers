@@ -7,9 +7,11 @@ import math
 import os
 import bpy
 from mathutils import Vector, Matrix, Quaternion
+import handgelenk
 from gemeinsam import studio, kamera, bild, bogen, Form, farbe
 
 BPS = 30
+HAELT_IN = "hammer"      # Knochen der Waffe für handgelenk.py, Adnaya hat keine
 
 
 def rx(g): return Matrix.Rotation(math.radians(g), 3, "X")
@@ -728,9 +730,9 @@ def alle(ar, gelenke):
         act = bpy.data.actions.new(name)
         act.use_fake_user = True
         ar.animation_data.action = act
-        vorher = {}
+        vorher = {}; stande = []
         for i in range(n + 1):
-            setze(ar, f(i / n if not kreis else (i / n) % 1))
+            setze(ar, f(i / n if not kreis else (i / n) % 1)); stande.append(handgelenk.lies(ar))
             for pb in ar.pose.bones:
                 q = pb.rotation_quaternion
                 if pb.name in vorher and vorher[pb.name].dot(q) < 0:
@@ -742,6 +744,7 @@ def alle(ar, gelenke):
             ar.pose.bones["hammer"].keyframe_insert("scale", frame=i)
             for kn in ("mund", "horn"):
                 if kn in ar.pose.bones: ar.pose.bones[kn].keyframe_insert("scale", frame=i)
+        handgelenk.richte(ar, name, stande, kreis, HAELT_IN)
     ar.animation_data.action = bpy.data.actions["stehen"]
 
 
@@ -783,7 +786,9 @@ def pruefen_kampf(ar, nur=None):
         if nur and name not in nur: continue
         a = TRIFFT.get(name, d // 4)
         for i, z in enumerate((a * .55, a, a + 3, a + 9)):
-            setze(ar, f(min(z / d, 1)))
+            if name in bpy.data.actions:      # fertige Bewegung samt berichtigter Handgelenke
+                act = bpy.data.actions[name]; ar.animation_data.action = act; ar.animation_data.action_slot = act.slots[0]; bpy.context.scene.frame_set(int(round(min(z, d))))
+            else: setze(ar, f(min(z / d, 1)))
             hoch = .55 if name[0] == "l" and name not in ("leicht", "lauf", "liegen") or name in ("taumeln", "shoch") else 0
             ar.location = (0, 0, hoch)
             kamera((-6.2, -3.0, 1.5), (0, -.15, 1.0 + hoch * .9), 74); q = os.environ.get("BOGEN", "m") + f"_{name}_{i}"; bild(q); namen.append(q)

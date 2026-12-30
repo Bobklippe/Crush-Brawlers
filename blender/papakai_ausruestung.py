@@ -440,6 +440,19 @@ _g = globals()
 TEILE = {t: {b: _g[v + (MISCHUNG[t] if b == "K" else b.lower())] for b in BUCHSTABEN} for t, v in (("Helm", "helm_"), ("Fluegel", "fl_"), ("Kanone", "ka_"), ("Schwert", "sw_"))}
 
 
+FAUST, GRIFFDICK = 1.45, 1.7
+def kraeftig(F):
+    """Panzerfaust und Schwertgriff passend zur schweren Klinge. Gezeichnet waren beide viel zu dünn, das Schwert sah angeklebt aus."""
+    for i, w in enumerate(F.w):
+        p = Vector(F.p[i])
+        if set(w) == {"hand.L"} or set(w) == {"hand.R"}:
+            m = Vector((GRIFF.x if "hand.L" in w else -GRIFF.x, GRIFF.y + .012, 1.035)); F.p[i] = m + (p - m) * FAUST
+        elif set(w) == {"griff"}:
+            v = p - GRIFF; t = v.dot(VOR); r = v - VOR * t
+            if r.length < .032 and t < .16: F.p[i] = GRIFF + VOR * t * (1.12 if t < 0 else 1) + r * GRIFFDICK
+    return F
+
+
 def baue(teil, b):
     F = Bau()
     if teil == "Anzug":
@@ -454,4 +467,4 @@ def baue(teil, b):
                 k = next(iter(w))
                 if k[:2] in FAECHER: F.p[i] = WURZEL_F + (Vector(F.p[i]) - WURZEL_F) * .64; F.w[i] = {k[:2] + m + k[2:]: 1}
             rucksack(F, m); F.spiegle(0)
-    return F
+    return kraeftig(F)
