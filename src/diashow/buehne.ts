@@ -19,6 +19,7 @@ import { Kette } from '../bild/kette';
 import { WEICH, Weiches } from '../bild/weich';
 import { einstellungen } from '../einstellungen';
 import { ohneWirkung, randlicht, Wirkung, type Wirkungswahl } from './wirkung';
+import { PALETTEN, ZWEIFARBIG } from './farbideen';
 import type { Sammlung, Zug } from './sammlung';
 
 export type Wahl = Record<string, string>;
@@ -133,6 +134,9 @@ export class Buehne {
     return f;
   }
 
+  /** Zieht die eine große Figur um, Ausschnitt und Zoom bleiben. */
+  ziehAn(w: Wahl): void { const f = this.alle[0]; if (f && this.sichtbar === 1) this.zeige([w], [f.feld]); }
+
   /** Jede Wahl bekommt ein Feld. */
   zeige(wahlen: Wahl[], felder: Feld[]): void {
     // Dreht jemand das Handy schon beim Laden, ist noch keine Figur da
@@ -141,7 +145,8 @@ export class Buehne {
     wahlen.forEach((w, i) => {
       const f = this.figur(i);
       f.feld = felder[i]!; if (f.weiches) f.weiches.haube = !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && this.s.figur !== 'sojina';
-      this.s.figurweise?.farben[w.Farbe!]!.forEach((q, j) => f.plaetze[j]!.set(q));
+      const idee = /^idee(\d)$/.exec(w.Farbe ?? '');
+      (idee ? PALETTEN[this.s.figur]?.[Number(idee[1])] : this.s.figurweise?.farben[w.Farbe!])?.forEach((q, j) => f.plaetze[j]!.set(q));
       for (const n of f.netze) {
         const teil = this.teile.find((t) => n.name.startsWith(`${t}_`));
         n.visible = !teil || n.name === `${teil}_${w[teil]}`;
@@ -160,6 +165,8 @@ export class Buehne {
     if (n.geometry !== (u.grund ??= n.geometry)) n.geometry.dispose();
     n.geometry = u.grund;
     u.farbe = b;
+    const paar = b.startsWith('idee') ? ZWEIFARBIG[this.s.figur]?.[Number(b[4])] : undefined;
+    if (paar) { this.zweifarbig(n, paar); return; }
     const art = 'ABCDEFGH'.indexOf(b);
     if (art < 1) return;
     faerbeUm(n, this.s.figur, art, FARBTON[art]);
@@ -171,6 +178,23 @@ export class Buehne {
       c.setHSL(FARBTON[art]!, Math.min(0.85, h.s) * (n.name.startsWith('Unterteil') ? 0.5 : 1), h.l, SRGBColorSpace);   // unten ruhiger, sonst ist alles eine Farbe
       f.setXYZ(i, c.r, c.g, c.b);
     }
+  }
+
+  /** Farbvorschlag: oben die erste, unten die zweite Farbe. Licht und Schatten im Stoff bleiben erhalten. */
+  private zweifarbig(n: SkinnedMesh, [oben, unten]: readonly [string, string]): void {
+    const unterm = /^(Unterteil|Schuhe)_/.test(n.name);
+    if (!unterm && !/^(Kopfschmuck|Oberteil)_/.test(n.name)) return;
+    n.geometry = n.geometry.clone();
+    const f = n.geometry.getAttribute('color').clone(), c = new Color(), h = { h: 0, s: 0, l: 0 }, ziel = new Color(unterm ? unten : oben).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
+    // Haut, Leder, Metall und Weiß bleiben, dazu alles, was an der Haut sitzt
+    const stoff: [number, number][] = [];
+    for (let i = 0; i < f.count; i++) {
+      c.setRGB(f.getX(i), f.getY(i), f.getZ(i)).getHSL(h, SRGBColorSpace);
+      if (h.s >= 0.22 && h.l < 0.8 && !(h.h > 0.016 && h.h < (this.s.figur === 'onno' ? 0.078 : 0.1))) stoff.push([i, h.l]);
+    }
+    const mittel = stoff.reduce((a, [, l]) => a + l, 0) / Math.max(1, stoff.length);
+    for (const [i, l] of stoff) { c.setHSL(ziel.h, ziel.s, Math.min(0.93, (ziel.l * l) / mittel), SRGBColorSpace); f.setXYZ(i, c.r, c.g, c.b); }
+    n.geometry.setAttribute('color', f);
   }
 
   /** Licht und Teilchen der ersten Figur. `zeig` lässt einen Treffer aufblitzen. */

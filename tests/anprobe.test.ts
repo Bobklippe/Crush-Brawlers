@@ -1,0 +1,34 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { ABSCHNITTE, alsText, ausText, leererSkin } from '../src/diashow/abschnitte';
+import { anprobe, fertige, gebaut, zerlege } from '../src/diashow/anprobe';
+import { PALETTEN, ZWEIFARBIG } from '../src/diashow/farbideen';
+import { SAMMLUNGEN } from '../src/diashow/sammlung';
+import { VORSCHLAEGE, ideen } from '../src/diashow/vorschlaege';
+import { WIRKUNG } from '../src/diashow/wirkung';
+
+/** Namen aller Netze im Modell, aus dem Kopf der GLB-Datei. */
+const netze = (p: string): Set<string> => { const b = readFileSync(`public/${p}`), j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))) as { nodes: { name?: string }[] }; return new Set(j.nodes.map((n) => n.name ?? '')); };
+
+for (const s of SAMMLUNGEN) describe(`Anprobe ${s.name}`, () => {
+  const da = netze(s.modell);
+  it('zeigt jeden gebauten Vorschlag mit einem Teil, das es im Modell gibt', () => {
+    for (const a of ABSCHNITTE) {
+      if (a.id in WIRKUNG || !(a.id in VORSCHLAEGE[s.figur])) continue;
+      ideen(s.figur, a.id).forEach((text, i) => {
+        const g = gebaut(s.figur, a.id, i), wahl = anprobe(s, { ...leererSkin(), teile: { [a.id]: `${text}, etwas größer` } });
+        if (!g) { expect(wahl).toEqual(anprobe(s, leererSkin())); return; }
+        expect(wahl[g[0]]).toBe(g[1]);
+        if (g[0] !== 'Farbe') expect(da.has(`${g[0]}_${g[1]}`), `${g[0]}_${g[1]}`).toBe(true);
+      });
+    }
+  });
+  it('nimmt jedes Teil aus der Dia-Show, auch nach dem Weg durch die Wunschliste', () => {
+    for (const a of ABSCHNITTE) for (const f of fertige(s, a.id)) {
+      const skin = ausText(alsText(s.name, { ...leererSkin(), name: 'Test', teile: { [a.id]: `${f.text}, mit Schnee darauf` } })).skin;
+      expect(anprobe(s, skin)[f.teil.netz]).toBe(f.buchstabe);
+      expect(zerlege(s, a.id, skin.teile[a.id]!).rest).toBe('mit Schnee darauf');
+    }
+  });
+  it('hat fünf Farbvorschläge', () => { expect((PALETTEN[s.figur] ?? ZWEIFARBIG[s.figur])?.length).toBe(5); for (const p of PALETTEN[s.figur] ?? []) expect(p.length).toBe(12); });
+});

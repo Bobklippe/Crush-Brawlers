@@ -83,6 +83,13 @@ export class Liste extends DurableObject {
       this.sql.exec("UPDATE wunsch SET art = 'arena' WHERE bild != ''");
       this.sql.exec('INSERT INTO umbau VALUES (3)');
     });
+    // Umbau 4: Unter jedem freigegebenen Wunsch steht Claudes Antwort. `post` verbindet ihn mit dem Briefkasten, bei älteren verrät es der gemeinsame Zeitpunkt
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 4')) ctx.storage.transactionSync(() => {
+      this.sql.exec('ALTER TABLE wunsch ADD COLUMN post INTEGER NOT NULL DEFAULT 0');
+      this.sql.exec("ALTER TABLE wunsch ADD COLUMN antwort TEXT NOT NULL DEFAULT ''");
+      this.sql.exec('UPDATE wunsch SET post = COALESCE((SELECT MAX(p.nr) FROM post p WHERE p.wer = wunsch.wer AND p.zeit = wunsch.frei), 0) WHERE frei > 0');
+      this.sql.exec('INSERT INTO umbau VALUES (4)');
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
   }
 
@@ -231,13 +238,14 @@ export class Liste extends DurableObject {
         this.sql.exec('UPDATE wunsch SET bild = ?, text = ?, hand = ?, fassung = fassung + 1, frei = ? WHERE nr = ?', w.bild, text, hand, k.tat === 'frei' ? jetzt : 0, w.nr);
         if (k.tat === 'frei') {
           this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : text, jetzt);
+          this.sql.exec('UPDATE wunsch SET post = (SELECT MAX(nr) FROM post) WHERE nr = ?', w.nr);
           this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
           this.sql.exec('DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 ORDER BY frei DESC LIMIT 60)', c.id);
         }
       } else return fehler('eingabe');
     }
     const liste = this.sql.exec('SELECT * FROM wunsch WHERE clan = ? ORDER BY frei > 0, frei DESC, nr', c.id).toArray();
-    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '' })) } };
+    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '', antwort: w.antwort ? JSON.parse(w.antwort) : null })) } };
   }
   /**
    * Darf jemand jetzt diktieren, und reicht das Kontingent? `sekunden` werden dabei gleich abgezogen, 0 heißt nur nachsehen.
@@ -339,6 +347,14 @@ export class Liste extends DurableObject {
   }
   clanLadungen(wer) { return this.sql.exec('SELECT c.id, c.name, c.kuerzel, c.farbe, c.schrift, s.name AS von FROM clanladung l JOIN clan c ON c.id = l.clan JOIN spieler s ON s.id = l.von WHERE l.an = ?', wer).toArray(); }
 
+  /** Claudes Antwort unter einem freigegebenen Wunsch, `post` ist die Nummer aus dem Briefkasten. Eine neue ersetzt die alte. */
+  beantworte(k) {
+    const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 1200;
+    if (!Number.isInteger(k?.post) || k.post < 1 || !satz(k.de) || !satz(k.en)) return fehler('eingabe');
+    if (!this.eine('SELECT 1 AS da FROM wunsch WHERE post = ? AND frei > 0', k.post)) return fehler('unbekannt', 404);
+    this.sql.exec('UPDATE wunsch SET antwort = ? WHERE post = ?', JSON.stringify({ de: k.de.trim(), en: k.en.trim(), zeit: Date.now() }), k.post);
+    return { status: 200, daten: {} };
+  }
   /** Was am Spiel gerade in Bearbeitung ist. Sieht nur das Team im Clan-Fenster, geschrieben wird es mit dem geheimen Schlüssel. */
   arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); return a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }; }
   setzeArbeit(punkte) {

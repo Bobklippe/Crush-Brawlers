@@ -1,5 +1,6 @@
 import { bilderreihe } from './bilder';
 import { diktiert, mitMikrofon } from './diktat';
+import { einstellungen } from './einstellungen';
 import { einsetzen, schreibeName } from './namen';
 import { Ablehnung, konto, type TeamWunsch, type WunschArt, type WunschStand, type WunschTat } from './netz/konto';
 import { el, GRUND, knopf, zeigeMeldung } from './rangliste';
@@ -110,7 +111,8 @@ export class Wunschliste {
 
   private karte(w: TeamWunsch, chef: boolean): HTMLElement {
     const k = el('article', w.frei ? 'frei' : ''), kopf = el('header'), wann = el('small'), taten = el('div', 'taten'), darf = !w.frei && (chef || w.mein);
-    wann.textContent = new Date(w.zeit).toLocaleString(document.documentElement.lang || undefined, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + (w.hand ? `, ${einsetzen(text('wunschHand'), w.hand)}` : '');
+    const zeit = (z: number) => new Date(z).toLocaleString(document.documentElement.lang || undefined, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    wann.textContent = zeit(w.zeit) + (w.hand ? `, ${einsetzen(text('wunschHand'), w.hand)}` : '');
     kopf.append(schreibeName(el('span', 'name'), w.name), wann);
     k.append(kopf);
     if (w.bild) taten.append(knopf('', w.art === 'klang' ? 'wunschKlangAuf' : 'wunschAnsehen', () => { location.href = w.art === 'klang' ? `klang.html#${encodeURIComponent(JSON.stringify({ ...JSON.parse(w.bild.slice(1)) as object, text: w.text, ...(darf ? { nr: w.nr, fassung: w.fassung } : {}) }))}` : `arena.html#${encodeURIComponent(w.bild.slice(1))}`; }));
@@ -139,6 +141,14 @@ export class Wunschliste {
       k.append(p, bilderreihe(w.text));
     }
     if (taten.childElementCount) k.append(taten);
+    if (w.antwort) {
+      const a = el('section', 'antwort'), oben = el('header'), p = el('p'), am = el('small');
+      am.textContent = zeit(w.antwort.zeit);
+      oben.append(el('b', '', 'wunschAntwort'), am);
+      p.textContent = w.antwort[einstellungen.sprache];
+      a.append(oben, p);
+      k.append(a);
+    }
     return k;
   }
 }

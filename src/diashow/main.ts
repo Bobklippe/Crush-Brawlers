@@ -97,7 +97,8 @@ const buehne = new Buehne(bild);
 if (kleidung) buehne.nah = 0;
 /** Mischen oder Skin entwerfen, beides in derselben Leiste. */
 let modus: 'mischen' | 'skin' = vorlage || location.hash === '#entwerfen' ? 'skin' : 'mischen';
-const skin = new SkinEditor(S.name, S.figur, vorlage, {
+const skin = new SkinEditor(S, vorlage, {
+  probier: () => { if (seite === 'mischen' && modus === 'skin') buehne.ziehAn(skin.wahl); },
   groesse: () => stelleTafel(),
   zeig: (a) => zeigAbschnitt(a),
 });
@@ -145,8 +146,11 @@ function mischfeld(): Feld {
   return quer() ? { x: 0, y: 0, b, h, unten: ganz && !nah ? unten : unten * 0.8 } : { x: 0, y: oben, b, h: Math.max(80, h - oben - unten) };
 }
 
+let vonHinten = false;
 /** Fährt an die Stelle der Figur, um die es gerade geht. */
 function zeigAbschnitt(a: Abschnitt | null): void {
+  // Was auf dem Rücken sitzt, sieht man nur von hinten
+  if ((a?.id === 'ruecken') !== vonHinten) { vonHinten = !vonHinten; dreht = false; buehne.winkel = vonHinten ? Math.PI - 0.5 : 0.45; }
   const kopf = !ganz && !!a && (a.id === 'gesicht' || a.id === 'haare' || a.id === 'kopf');
   if (!ganz && nah !== kopf) { nah = kopf; buehne.nah = nah ? 1 : 0; male(); }
   if (!ganz && kopf) return;
@@ -155,7 +159,7 @@ function zeigAbschnitt(a: Abschnitt | null): void {
   if (!f || a?.hoehe === undefined) return;
   // Die gemeinte Stelle rückt in die Mitte des freien Platzes, auch quer über den Knöpfen unten
   const frei = f.h - (f.unten ?? 0), rand = f.y + f.h, y = f.y + frei * (0.08 + a.hoehe * 0.84);
-  lupe(2.1, f.x + f.b / 2, y, 0, Math.max(f.y + frei / 2 - y, (rand - y) * -1.1));
+  lupe(a.id === 'waffe' ? 1.15 : 2.1, f.x + f.b / 2, y, 0, Math.max(f.y + frei / 2 - y, (rand - y) * -1.1));
 }
 
 /** Bildfelder: bei „Alle“ nebeneinander, hochkant zwei Spalten. */
@@ -174,7 +178,7 @@ function verteile(neu = false): void {
     // Hochkant sitzen die Pfeile in der Mitte des Bildes, quer dort, wo das Stilblatt sie hinsetzt
     for (const k of schau.querySelectorAll<HTMLElement>('.pfeil')) k.style.top = quer() ? '' : `${Math.round(f.y + Math.max(4, f.h / 2 - 32))}px`;
     grund = [f];
-    buehne.zeige([seite === 'mischen' ? mix : gleich(seite)], [f]);
+    buehne.zeige([seite === 'mischen' ? (modus === 'skin' ? skin.wahl : mix) : gleich(seite)], [f]);
     if (sicht.k > 1) lupe(1, 0, 0);
     return;
   }

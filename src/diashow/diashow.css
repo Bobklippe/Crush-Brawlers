@@ -171,3 +171,5 @@ button:disabled { opacity: 0.55; cursor: default; } [hidden] { display: none !im
 .neben[data-art=mischen] .fuss { max-width: calc(100vw - var(--tafel, 0px) - 6px); justify-content: flex-start; padding-left: max(10px, env(safe-area-inset-left)); } .neben[data-art=mischen] .fuss nav { padding-left: 0; margin: 0; flex-wrap: wrap; }
 @media (max-width: 760px) { .neben[data-art=mischen] nav { gap: 2px; padding-left: 6px; } .neben[data-art=mischen] nav button { padding-inline: 5px; } }
 .skin .wahl { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 6px; } .skin .wahl button { min-height: 40px; padding: 4px 12px; font-size: 16px; background: var(--nacht); } .skin .wahl [aria-pressed=true] { background: var(--papier); color: var(--nacht); }
+.skin .ausschau { margin: 2px 12px 4px; font-size: 15px; color: var(--gold); } .skin .nochnicht { margin: 0 12px 6px; font-size: 15px; color: #d9cdf0; }
+.skin .wahl .nuridee { background: transparent; box-shadow: inset 0 0 0 2px #7a65a8; } .skin .wahl .nuridee[aria-pressed=true] { background: var(--papier); }
