@@ -55,6 +55,7 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 | Werkzeug | Zweck |
 | --- | --- |
 | `werkzeuge/balance.mjs` | Balance messen, siehe `werkzeuge/balance/REGELWERK.md` |
+| `werkzeuge/anleitungen.mjs [arena,figur,skin,klang,liste]` | bebilderte Anleitungen für alle Editoren zum Verschicken, nach `.werkzeuge/anleitungen/`. Führt jeden Schritt wirklich aus. Nach jeder Änderung an einem Editor neu laufen lassen und ansehen |
 | `werkzeuge/balance/ursache.mjs <figur> [Kämpfe]` | woher kommt die Stärke einer Figur: ändert je eine Eigenschaft und misst neu. Vorher `balance.mjs plan`, das bündelt den Rechenkern |
 | `werkzeuge/tempo.mjs`, `kosten.mjs` | Bilder pro Sekunde, Aufwand der Bildteile |
 | `werkzeuge/rechenzeit.mjs` | Welche Funktionen den Prozessor je Bild am meisten kosten, geht auch bei belegter Grafikkarte |
