@@ -130,7 +130,7 @@ export class Exo {
         t.neu({ x: this.p.x + Math.cos(w) * r, y: this.p.y + Math.sin(w) * r, z: 0.35, vx: -Math.cos(w) * r * 6, vy: -Math.sin(w) * r * 6, form: Form.Funke, streck: 7, zug: 0.3, g0: 0.07, g1: 0.03, dauer: 0.15, glut: 1 }, TUERKISHELL, 0.9);
       }
     }
-    // Bereit, aber losgelassen: Die Mündung glüht nach und dampft
+    // Unterbrochen, aber noch Energie übrig: Die Mündung glüht nach und dampft
     t.stil = null;
     if (k.strahlRest > 0 && !k.strahlt) {
       t.stil = this.stile.strahl;

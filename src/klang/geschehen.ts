@@ -296,7 +296,7 @@ export class Geschehen {
         this.weg[i] = 0;
         if (!ton.spieleZug(figur(i), 'schritt', { ort: k.x / 19000 })) ton.spiele(einer('schritt'), { ort: k.x / 19000, laut: k.lage === Lage.Rennen ? 0.9 : 0.45, hoehe: streue(figur(i) === 'onno' ? 0.72 : KOERPER[figur(i)].hoehe, 0.1) });
       }
-      // Der Dauerstrahl brummt in Stücken, die ineinander übergehen. Loslassen lässt ihn sofort ausklingen
+      // Der Dauerstrahl brummt in Stücken, die ineinander übergehen. Endet der Strahl, klingt er sofort aus
       this.brummt[i] = k.strahlt ? (this.brummt[i] ?? 0) - dt : 0;
       if (k.strahlt && this.brummt[i]! <= 0) { this.brummt[i] = 0.3; ton.spiele('strahl', { ort: k.x / 19000, hoehe: 1 + Math.sin(k.strahlWinkel * Math.PI / 180) * 0.06 }); }
       this.ruhe[i] = k.lage === Lage.Stehen ? (this.ruhe[i] ?? 0) + dt : 0;

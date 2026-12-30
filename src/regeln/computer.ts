@@ -425,7 +425,7 @@ function strahlweg(k: Kaempfer, haupt: Plattform, ziel: Kaempfer, weit: number, 
   const hoch = dy + 900 - STRAHL.start[1], laengs = Math.max(weit, Math.abs(hoch), 1);
   const an = boden && !sicher && ziel.lage !== Lage.Schild && laengs > 500 && laengs < 9500 && Math.abs(k.x) < Math.abs(haupt.rechts) + 6000;
   if (k.lage !== Lage.Angriff) return { x: Math.sign(dx) * (an ? 45 : 100), y: 0, tasten: an ? Taste.Spezial : 0 };
-  return { x: (dx * 100 / laengs) | 0, y: (hoch * 100 / laengs) | 0, tasten: an ? Taste.Spezial : 0 };
+  return { x: (dx * 100 / laengs) | 0, y: (hoch * 100 / laengs) | 0, tasten: 0 };
 }
 
 /** `laune` ist der Startwert der Runde, damit sich nicht jede gleich spielt. `alle` sind die Werte aller Kämpfer: Damit erkennt er, was der andere gerade tut. */
@@ -510,7 +510,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
       const y = k.zielGross < kann.mond - 4 ? 100 : k.zielGross > kann.mond + 4 ? -100 : 0;
       return { x: amRand ? -seite * 100 : fehlt > 0 ? 100 : -100, y, tasten: lohnt ? frisch(Taste.Angriff) : dy > r * 2 && weit < 2600 && k.boden >= 0 ? frisch(Taste.Springen) : 0 };
     }
-    // Dauerstrahl: draufhalten und nachführen, solange er festen Boden unter sich hat
+    // Dauerstrahl: nur noch zielen, er feuert von selbst
     if (k.angriff === Schlag.Super && w.spezial[4]?.strahl) return strahlweg(k, haupt, ziel, weit, dx, dy + ((wurf((z.schritt >> 4) + laune, wer + 260, 201) - 100) * weit * kann.daneben / 200000 | 0), arena, unverwundbar(ziel));
     // Schrei: je weiter weg der andere ist, desto tiefer der Atemzug
     if (k.angriff === Schlag.SpezialStand && w.spezial[0]?.halten) return { x: 0, y: 0, tasten: weit > 2600 && k.ladung < ruhig * 45 / 100 ? Taste.Spezial : 0 };

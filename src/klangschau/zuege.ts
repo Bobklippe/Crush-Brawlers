@@ -34,7 +34,7 @@ const druecke = (d: readonly string[]): Eingabe => ({
   tasten: d.reduce((s, x) => s | (TASTE[x] ?? 0), 0),
 });
 
-/** `nah`: Der andere steht in Reichweite und wird getroffen. `ganz`: Der Super wird ausgekostet, also Strahl halten und auf dem Mond losreiten. `lang`: höchstens so viele Schritte. */
+/** `nah`: Der andere steht in Reichweite und wird getroffen. `ganz`: Der Super wird ausgekostet, also auf dem Mond losreiten. `lang`: höchstens so viele Schritte. */
 export interface Regie { nah?: boolean; ganz?: boolean; lang?: number }
 /** Spielt eine Bewegung mit den echten Regeln vor. */
 export function fuehreVor(f: Wahl, id: string, { nah = false, ganz = false, lang = 420 }: Regie = {}): Vorfuehrung {
@@ -65,7 +65,7 @@ export function fuehreVor(f: Wahl, id: string, { nah = false, ganz = false, lang
       if (f === 'tilda') k.x = -3600;
       // Auf dem Mond rollt Adnaya hin und her, sonst fiele sie vom Dach
       let hin = 1;
-      const weiter = (): Eingabe => { if (f === 'kai') return druecke(['spezial']); if (f !== 'adnaya') return NICHTS; if (Math.abs(k.x) > 2600) hin = -Math.sign(k.x); return { ...NICHTS, x: 100 * hin }; };
+      const weiter = (): Eingabe => { if (f !== 'adnaya') return NICHTS; if (Math.abs(k.x) > 2600) hin = -Math.sign(k.x); return { ...NICHTS, x: 100 * hin }; };
       eingabe = (s) => (s < 2 ? druecke(d) : weiter());
     }
   } else switch (allgemein) {

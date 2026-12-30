@@ -146,7 +146,7 @@ export interface Spezial extends Angriff {
   gebaut?: number;
   /** Lässt nach dem Anlauf Ziegel und zuletzt einen Schornstein vom Himmel fallen. */
   lawine?: number;
-  /** Schaltet den Dauerstrahl frei: Nach dem Anlauf feuert er nur, solange die Spezialtaste gehalten wird. */
+  /** Schaltet den Dauerstrahl frei: Nach dem Anlauf feuert er von selbst, bis die Energie leer ist. */
   strahl?: true;
   /** Schickt beim Aufprall dieses Geschoss nach beiden Seiten über den Boden. */
   wellen?: number;

@@ -346,7 +346,7 @@ export const MOND = {
 export const SUPER = { voll: 1000, teiltAus: 10, stecktEin: 6, /** Sofort dazu für einen perfekten Block. */ perfekt: 120 } as const;
 
 /**
- * Beepbobs Dauerstrahl. `dauer`: so lange ist er nach dem Auslösen bereit, `energie`: so viele Schritte davon kann er feuern.
+ * Beepbobs Dauerstrahl. Er feuert von selbst, `energie` Schritte lang. `dauer`: So lange bleibt der Rest erhalten, wenn ihn ein Treffer unterbricht.
  * Er trifft alle `takt` Schritte. Er zielt rundherum dahin, wohin der Stick zeigt, und schwenkt höchstens `schwenk` Grad je Schritt. `start`: Abstand der Mündung von der Schulter und Höhe der Schulter. Er hat keinen Rückstoß: Beepbob bremst ab und steht, in der Luft sinkt er nur langsam.
  */
 export const STRAHL = {

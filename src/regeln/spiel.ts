@@ -1585,8 +1585,7 @@ function ritt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse
   });
 }
 
-/** Bewegung, Wurf und Hub während eines Spezialangriffs. */
-/** Dauerstrahl: feuert, solange die Spezialtaste unten ist. Loslassen beendet ihn sofort. Beepbob steht dabei fest, ohne Rückstoß. */
+/** Dauerstrahl: feuert von selbst, bis die Energie leer ist. Beepbob steht dabei fest, ohne Rückstoß. Springen hebt ihn ab, gehalten schwebt er feuernd. */
 function feuere(k: Kaempfer, wer: number, x: number, y: number, tasten: number, strahlte: number, flog: number, anlauf: number, w: FigurWerte, ereignisse: Ereignis[]): void {
   if (k.zeit < anlauf) {
     // Beim ersten Mal steht er still, bis die Kanone aufgeklappt ist
@@ -1598,7 +1597,7 @@ function feuere(k: Kaempfer, wer: number, x: number, y: number, tasten: number, 
     k.strahlEnergie = STRAHL.energie;
     ereignisse.push({ art: 'strahl', wer, was: 'bereit' });
   }
-  if (!(tasten & Taste.Spezial) || k.strahlEnergie <= 0 || k.strahlRest === 0) {
+  if (k.strahlEnergie <= 0 || k.strahlRest === 0) {
     k.angriff = -1;
     wechsle(k, k.boden >= 0 ? Lage.Stehen : Lage.Luft);
     return;
@@ -1615,6 +1614,12 @@ function feuere(k: Kaempfer, wer: number, x: number, y: number, tasten: number, 
   if (Math.abs(quer) > 100) k.blick = quer > 0 ? 1 : -1;
   k.schnellfall = 0;
   k.vx = naehere(k.vx, 0, STRAHL.schub);
+  if (k.boden >= 0 && k.sprungVorgemerkt > 0) {
+    k.sprungVorgemerkt = 0;
+    k.boden = -1;
+    k.vy = w.sprungKraft;
+    ereignisse.push({ art: 'sprung', wer });
+  }
   if (k.boden < 0) {
     k.vy = naehere(k.vy, STRAHL.sinkt, STRAHL.schub);
     // Mit gehaltener Sprungtaste hält er sich beim Feuern in der Luft, solange der Treibstoff reicht
@@ -1622,6 +1627,7 @@ function feuere(k: Kaempfer, wer: number, x: number, y: number, tasten: number, 
   }
 }
 
+/** Bewegung, Wurf und Hub während eines Spezialangriffs. */
 function fuehreSpezial(k: Kaempfer, wer: number, x: number, y: number, neu: number, w: FigurWerte, z: Zustand, ereignisse: Ereignis[]): void {
   const s = spezialVon(k, w);
   if (!s) return;
@@ -1928,9 +1934,9 @@ function bewege(
   }
   // Springen und Schlag im selben Augenblick gedrückt (auch mit einem Daumen): erst abspringen, der Schlag folgt in der Luft
   const erstSpringen = k.boden >= 0 && k.sprungVorgemerkt > 0 && !(tasten & Taste.Schild) && (k.sprungVorgemerkt === k.angriffVorgemerkt || k.sprungVorgemerkt === k.spezialVorgemerkt);
-  // Dauerstrahl bereit: Die gehaltene Spezialtaste feuert. Nur frisch mit hoch in der Luft bleibt sie der rettende Raketenstart, im Flug mit gehaltener Sprungtaste dagegen nicht
+  // Dauerstrahl unterbrochen (Treffer, Landung): Am Boden feuert er von selbst weiter. In der Luft nur mit gehaltener Spezialtaste, sonst käme er nicht mehr zurück. Nur frisch mit hoch in der Luft bleibt sie der rettende Raketenstart, im Flug mit gehaltener Sprungtaste dagegen nicht
   const raketenstart = k.boden < 0 && !(tasten & Taste.Springen) && k.spezialVorgemerkt > 0 && sy >= EINGABE.runterAb;
-  if (k.strahlRest > 0 && bereit && !erstSpringen && !raketenstart && k.lage !== Lage.Angriff && (tasten & Taste.Spezial) && !(tasten & Taste.Schild)) {
+  if (k.strahlRest > 0 && bereit && !erstSpringen && !raketenstart && k.lage !== Lage.Angriff && (k.boden >= 0 || (tasten & Taste.Spezial)) && !(tasten & Taste.Schild)) {
     if (Math.abs(sx) >= 40) k.blick = sx > 0 ? 1 : -1;
     k.angriff = Schlag.Super;
     k.angriffVorgemerkt = k.spezialVorgemerkt = k.sprungVorgemerkt = k.getroffen = k.laedt = k.ladung = k.schnellfall = 0;

@@ -48,15 +48,23 @@ describe('Beepbob', () => {
     expect(schaden(0)).toBe(5); expect(schaden(60)).toBeGreaterThan(schaden(0));
   });
   const lade = (x0: number, x1: number) => { const r = runde(x0, x1); r.k.super = SUPER.voll; r.lauf(1, { tasten: Taste.Schild | Taste.Spezial }); r.lauf(29); expect(r.k.strahlRest).toBeGreaterThan(0); return r; };
-  it('der Dauerstrahl feuert nur, solange die Spezialtaste gehalten wird', () => {
-    const r = lade(-2000, 2000); expect(r.k.strahlEnergie).toBe(STRAHL.energie); expect(r.o.prozent).toBe(0);
-    r.lauf(30, { tasten: Taste.Spezial }); const prozent = r.o.prozent, rest = r.k.strahlEnergie;
-    expect(prozent).toBeGreaterThan(4); expect(r.k.strahlt).toBe(1); expect(rest).toBeLessThan(STRAHL.energie - 20);
-    r.lauf(1); expect(r.k.strahlt).toBe(0); r.lauf(20); expect(r.k.strahlEnergie).toBe(rest); expect(Math.abs(r.k.vx)).toBeLessThan(5);
-    r.lauf(10, { tasten: Taste.Spezial }); expect(r.k.strahlEnergie).toBeLessThan(rest);
+  it('der Dauerstrahl feuert ohne Halten von selbst, bis die Energie leer ist', () => {
+    const r = lade(-2000, 2000); r.lauf(30); expect(r.o.prozent).toBeGreaterThan(4); expect(r.k.strahlt).toBe(1);
+    let n = 0; while (r.k.strahlt && n < 400) { r.lauf(1); n++; }
+    expect(n).toBeLessThan(STRAHL.energie); r.lauf(5); expect(r.k.strahlRest).toBe(0); expect(r.k.lage).toBe(Lage.Stehen);
+    expect(r.e.filter((x) => x.art === 'strahl').map((x) => x.art === 'strahl' && x.was)).toEqual(['bereit', 'an', 'ende']);
+  });
+  it('nach einem Treffer feuert er am Boden von selbst weiter, in der Luft nur mit gehaltenem Spezial', () => {
+    const r = lade(-2000, 9000); r.lauf(20); const rest = r.k.strahlEnergie;
+    Object.assign(r.k, { lage: Lage.Stehen, angriff: -1, zeit: 0, strahlt: 0 }); r.lauf(8); expect(r.k.strahlt).toBe(1); expect(r.k.strahlEnergie).toBeLessThan(rest);
+    Object.assign(r.k, { lage: Lage.Luft, angriff: -1, zeit: 0, strahlt: 0, boden: -1, y: 6000 }); r.lauf(8); expect(r.k.strahlt).toBe(0);
+    r.lauf(8, { tasten: Taste.Spezial }); expect(r.k.strahlt).toBe(1);
+  });
+  it('Springen hebt ihn beim Feuern ab, gehalten schwebt er', () => {
+    const r = lade(-2000, 9000); r.lauf(5); r.lauf(50, { tasten: flieg }); expect(r.k.strahlt).toBe(1); expect(r.k.fliegt).toBe(1); expect(r.k.y).toBeGreaterThan(1000);
   });
   it('ohne Rückstoß: dicht an der Kante bleibt er stehen, in der Luft sinkt er nur langsam', () => {
-    const r = lade(DACHGARTEN.plattformen[0]!.links + 300, 9000), x = r.k.x; r.lauf(STRAHL.energie - 2, { tasten: Taste.Spezial });
+    const r = lade(DACHGARTEN.plattformen[0]!.links + 300, 9000), x = r.k.x; r.lauf(STRAHL.energie - 10);
     expect(r.k.strahlt).toBe(1); expect(r.k.x).toBe(x); expect(r.k.boden).toBe(0);
     const l = lade(-2000, 9000); Object.assign(l.k, { y: 6000, boden: -1, lage: Lage.Luft }); l.lauf(1, { tasten: Taste.Spezial }); l.lauf(39, { tasten: Taste.Spezial, y: 100 });
     expect(l.k.strahlt).toBe(1); expect(l.k.vy).toBe(STRAHL.sinkt); expect(l.k.vx).toBe(0);
@@ -67,11 +75,11 @@ describe('Beepbob', () => {
     expect(z(0, -100)).toBe(270); expect(z(97, 26)).toBe(15); expect(r.k.blick).toBe(1); expect(z(0, 0)).toBe(15);
   });
   it('senkrecht nach oben trifft er, wer über ihm ist, und niemanden daneben', () => {
-    const trifft = (x: number, y: number) => { const r = lade(-2000, 9000); let n = 0; for (let i = 0; i < 40; i++) { Object.assign(r.o, { x, y, vx: 0, vy: 0, boden: -1, lage: Lage.Luft, schutz: 0, starre: 0, betaeubt: 0 }); r.lauf(1, { tasten: Taste.Spezial, y: 100 }); if (i > 12) n = r.o.prozent; } return n; };
+    const trifft = (x: number, y: number) => { const r = lade(-2000, 9000); let n = 0, vor = 0; for (let i = 0; i < 40; i++) { Object.assign(r.o, { x, y, vx: 0, vy: 0, boden: -1, lage: Lage.Luft, schutz: 0, starre: 0, betaeubt: 0 }); r.lauf(1, { tasten: Taste.Spezial, y: 100 }); if (i === 12) vor = r.o.prozent; n = r.o.prozent - vor; } return n; };
     expect(trifft(-2000, 6000)).toBeGreaterThan(2); expect(trifft(1500, 6000)).toBe(0);
   });
   it('im Flug mit gehaltener Sprungtaste feuert er im Schweben', () => {
-    const r = lade(-2000, 9000); r.lauf(50, { tasten: flieg }); const y = r.k.y; r.lauf(40, { tasten: flieg | Taste.Spezial, y: 100 });
+    const r = lade(-2000, 9000); Object.assign(r.k, { y: 3000, boden: -1 }); r.lauf(20, { tasten: flieg }); const y = r.k.y; r.lauf(40, { tasten: flieg | Taste.Spezial, y: 100 });
     expect(r.k.strahlt).toBe(1); expect(r.k.strahlWinkel).toBe(90); expect(r.k.y).toBeGreaterThan(y - 300);
   });
   it('der Stick schwenkt ihn, nach der Zeit ist er weg', () => {
