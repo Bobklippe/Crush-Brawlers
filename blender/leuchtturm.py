@@ -11,6 +11,7 @@ R = random.Random(23)
 A.R = R
 BASALT = [farbe(h) for h in ("#4b5168", "#565c74", "#424860", "#626a80", "#3b4158")]
 NASS, ALGE, SEEPOCKE = farbe("#1d2233"), farbe("#2f5a4a"), farbe("#c9c3b4")
+GELBGRUEN = farbe("#a9c45a")
 MOOS = [farbe(h) for h in ("#5d8f45", "#4d7f48", "#74a350", "#3f6f4a")]
 PLATTE = [farbe(h) for h in ("#a59b95", "#968c8a", "#b3a99e", "#8a8284")]
 ROT, ROT2, KALK, KALK2 = farbe("#c8382f"), farbe("#9d2a2b"), farbe("#f0e6d2"), farbe("#cdbfae")
@@ -51,6 +52,28 @@ def saeule(F, x, y, r, oben, unten, art, x0=-99, x1=99):
     F.ringe(ringe, farb, deckel=(True, False))
 
 
+# Eigener Zufall fürs Grün, damit sich am übrigen Modell nichts verschiebt
+G = random.Random(7)
+wirr = lambda s: G.uniform(-s, s)
+def gruen(s): k = 1 + wirr(s); return tuple(min(1, x * k) for x in G.choice(MOOS))
+
+
+def halme(F, x, y, z, breit, zahl, h):
+    """Grasbüschel, zur Kamera gewandt: jeder Halm zwei Knicke, unten dunkel, oben hell, alle leicht vom Seewind gebeugt."""
+    for _ in range(zahl):
+        a, q = x + wirr(breit), y + wirr(breit * .55); l = h * G.uniform(.55, 1.35); w = .07 + wirr(.13); d = G.uniform(.012, .022); g = gruen(.14)
+        n = len(F.p); F.p += [Vector(v) for v in ((a - d, q, z - .02), (a + d, q, z - .02), (a + w * .4 + d * .8, q + l * .22, z + l * .6), (a + w * .4 - d * .8, q + l * .22, z + l * .6), (a + w, q + l * .5, z + l))]
+        F.f += [(n, n + 1, n + 2, n + 3), (n + 3, n + 2, n + 4)]; g = misch(g, GELBGRUEN, .35); F.c += [g, g, misch(g, GELBGRUEN, .5), misch(g, GELBGRUEN, .5), misch(GELBGRUEN, (1, 1, 1), .25)]; F.m += [0] * 5; F.w += [{}] * 5
+
+
+def polster(F, x, y, z, b):
+    """Moospolster, das über die Kante quillt und in Zipfeln herunterhängt."""
+    g = gruen(.12)
+    F.kugel((x, y, z - .035), (b, .15, .085), [misch(misch(g, GELBGRUEN, .16), (0, 0, 0), .09 * i) for i in range(6)], 9, 5)
+    for _ in range(G.randint(2, 4)):
+        a = x + wirr(b * .8); l = G.uniform(.12, .42); F.schlauch([(a, y - .07, z - .05), (a + wirr(.03), y - .10, z - .05 - l * .5), (a + wirr(.05), y - .07, z - .05 - l)], [.055, .042, .006], [g, misch(g, (0, 0, 0), .2), misch(g, (0, 0, 0), .4)], 5)
+
+
 def klippe(F, x0, x1, oben, vorn, hinten, belag, weit=2.4, r=.56):
     """Säulenfeld: Die Bühne liegt genau auf `oben`, ringsum fallen die Säulen zum Meer ab. y: vorn < hinten."""
     dx, dy = r * S3, r * 1.5
@@ -59,8 +82,11 @@ def klippe(F, x0, x1, oben, vorn, hinten, belag, weit=2.4, r=.56):
             x, y = i * dx + (j % 2) * dx / 2, j * dy
             if x0 - .30 * r <= x <= x1 + .30 * r and vorn <= y <= hinten:
                 # Mitten im Feld sieht man nur die Köpfe der Säulen
-                rand = y - dy < vorn or x - dx < x0 or x + dx > x1
-                saeule(F, x, y, r, oben - (R.uniform(0, .025) if y < 1.2 else R.uniform(-.02, .12)), -7 if rand and y < 4.5 else oben - .5, belag(x, y), x0, x1)
+                art = belag(x, y); rand = y - dy < vorn or x - dx < x0 or x + dx > x1
+                saeule(F, x, y, r, oben - (R.uniform(0, .025) if y < 1.2 else R.uniform(-.02, .12)), -7 if rand and y < 4.5 else oben - .5, art, x0, x1)
+                if art == "moos" or G.random() < .25:
+                    halme(F, x, y, oben, r * .7, 13 if y > 1.0 else 3, .19 if y > 1.0 else .10)
+                if y - dy < vorn and (art == "moos" or G.random() < .4): polster(F, min(max(x + wirr(.1), x0 + .4), x1 - .4), y - r * .80, oben, G.uniform(.34, .52))
                 continue
             d = math.hypot(max(x0 - x, x - x1, 0), max(vorn - y, y - hinten, 0) * .8)
             if y > min(hinten, 3.6) or d > weit * (.75 + .35 * math.sin(i * 1.7 + j * 2.3)): continue
