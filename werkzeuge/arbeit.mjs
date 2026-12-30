@@ -44,7 +44,7 @@ try {
     pruefe(`${art}: beide Punkte sichtbar`, await s.locator('.arbeit li').count() === 2);
     pruefe(`${art}: nichts ragt seitlich heraus`, await s.evaluate(() => { const f = document.querySelector('.clanfenster'); return f.scrollWidth <= f.clientWidth + 1; }));
     await s.waitForTimeout(500); await s.screenshot({ path: `pruefbilder/arbeit_${art}.png` });
-    if (art === 'pc') { await ruf([]); await s.locator('.clanfenster > .fuss button').click(); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .spalten'); pruefe('Ohne Punkte kein leerer Kasten', await s.locator('.arbeit').count() === 0); }
+    if (art === 'pc') { await ruf([]); await s.locator('.clanfenster > .fuss button').click(); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .spalten'); await s.waitForSelector('.arbeit p'); pruefe('Ohne Punkte steht da, dass nichts in Arbeit ist', await s.locator('.arbeit li').count() === 0); await s.waitForTimeout(500); await s.screenshot({ path: 'pruefbilder/arbeit_leer.png' }); }
     await ctx.close();
   }
   await br.close();

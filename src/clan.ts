@@ -160,11 +160,12 @@ export class ClanFenster {
   /** „In Bearbeitung“: Damit niemand etwas wünscht, das gerade umgebaut wird. */
   private arbeit(): HTMLElement[] {
     const a = this.stand!.arbeit;
-    if (!a?.punkte.length) return [];
+    // Fehlt nur bei einem älteren Server
+    if (!a) return [];
     const kasten = el('div', 'arbeit'), liste = el('ul'), wann = el('small');
-    wann.textContent = einsetzen(text('arbeitStand'), new Date(a.zeit).toLocaleString(einstellungen.sprache, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
+    if (a.zeit) wann.textContent = einsetzen(text('arbeitStand'), new Date(a.zeit).toLocaleString(einstellungen.sprache, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
     for (const p of a.punkte) { const z = el('li'); z.textContent = p[einstellungen.sprache]; liste.append(z); }
-    kasten.append(el('b', '', 'arbeitTitel'), wann, liste);
+    kasten.append(el('b', '', 'arbeitTitel'), wann, a.punkte.length ? liste : el('p', '', 'arbeitNichts'));
     return [kasten];
   }
 
