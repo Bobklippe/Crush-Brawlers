@@ -7,6 +7,7 @@ Rechnet nur auf dem eigenen PC mit MOSS-SoundEffect v2.0 (Apache 2.0). Aufruf mi
   tilda boden-0 --neu               andere Fassungen (neue Startwerte)
   tilda boden-0 --vorlage mund.wav --naehe 60 --text "wooden hammer hit" --aus ergebnis
                                     fünf Fassungen nach einer Vorlage in einen Ordner, die Vorschlagsliste bleibt unberührt
+  --pruefe                          misst die gepackten Dateien: Einsatz, Lautheit, Dauer, Passung zum Text, Ähnlichkeit der fünf
   --packe                           nur die Dateien in public/klangvorschlaege neu packen
 
 Eine Vorlage ist eine Tondatei (WAV, FLAC, OGG, MP3) oder JSON mit einem Verlauf aus Zahlen:
@@ -457,6 +458,30 @@ def packe(figur, liste):
     return len(buch)
 
 
+def pruefe(figur, liste, hoerer):
+    import soundfile as sf
+    import torch
+    import torchaudio.functional as F
+    b = json.load(open(os.path.join(AUS, figur + ".json"), encoding="utf8"))
+    x, r = sf.read(os.path.join(AUS, figur + ".mp3"), dtype="float32")
+    versatz = np.argmax(np.abs(x[:int(0.09 * r)]) > 0.4) / r - 0.02
+    x = F.resample(torch.from_numpy(x), r, R).numpy()
+    m = {k: [] for k in ("Einsatz ms", "Lautheit dB", "Dauer s", "passt zum Text", "fremder Text", "Ähnlichkeit")}
+    fast_gleich = []
+    for i, l in b.items():
+        k = [x[int((e["ab"] + versatz) * R):int((e["ab"] + versatz + e["dauer"]) * R)] for e in l]
+        for e, y in zip(l, k):
+            q = pegel(y, 48)
+            m["Einsatz ms"].append(np.argmax(q > q.max() * 0.1)); m["Lautheit dB"].append(lautheit(y)); m["Dauer s"].append(e["dauer"])
+        w, a = hoerer.passt(k, [v["text"] for v in liste[i]["vorschlaege"]])
+        paare = (a @ a.T)[np.triu_indices(5, 1)]
+        m["passt zum Text"] += list(w); m["Ähnlichkeit"].append(paare.mean())
+        m["fremder Text"] += list(hoerer.passt(k, ["person talking", "music", "engine", "bird", "rain"])[0])
+        if paare.max() > 0.97:
+            fast_gleich.append(i)
+    print(figur, len(b), "Bewegungen, je 5 / 50 / 95 %:", {n: np.round(np.percentile(v, [5, 50, 95]), 2).tolist() for n, v in m.items()}, "spätester Einsatz", int(max(m["Einsatz ms"])), "ms, fast gleiche Paare in", fast_gleich)
+
+
 def rauschen_fuer(naehe):
     """Nähe 0: nur der Text zählt. Nähe 100: fast nur die Vorlage."""
     return float(np.interp(naehe, [0, 25, 50, 75, 100], [1.0, 0.93, 0.85, 0.72, 0.45]))
@@ -501,7 +526,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("figur", nargs="?"); p.add_argument("bewegung", nargs="?")
     p.add_argument("--vorlage"); p.add_argument("--naehe", type=float, default=60); p.add_argument("--text"); p.add_argument("--aus")
-    p.add_argument("--neu", action="store_true"); p.add_argument("--packe", action="store_true"); p.add_argument("--fassungen", type=int, default=1)
+    p.add_argument("--neu", action="store_true"); p.add_argument("--packe", action="store_true"); p.add_argument("--pruefe", action="store_true"); p.add_argument("--fassungen", type=int, default=1)
     a = p.parse_args()
     sys.stdout.reconfigure(encoding="utf8")
     buch = json.load(open(os.path.join(HIER, "vorschlaege.json"), encoding="utf8"))
@@ -516,6 +541,9 @@ def main():
     modell, hoerer = Modell(), Hoerer()
     for f in figuren:
         liste = buch["figuren"][f]
+        if a.pruefe:
+            pruefe(f, liste, hoerer)
+            continue
         if not a.packe:
             auf = [dict(pfad=os.path.join(ROH, f, b, f"{i}.wav"), text=f"{v['text']}. {buch['anhang']}", nackt=v["text"], dauer=e["dauer"], lauf=time.time_ns() if a.neu else 0)
                    for b, e in liste.items() if not a.bewegung or b == a.bewegung for i, v in enumerate(e["vorschlaege"])]

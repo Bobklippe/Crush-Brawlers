@@ -3,7 +3,7 @@ import { starteBrowser } from './browser.mjs';
 const adresse = process.argv[2] ?? 'http://localhost:5173/';
 const FORMATE = { pc: [1600, 900, false], quer: [844, 390, true], hoch: [390, 844, true] };
 const figur = process.argv[3] ?? 'adnaya';
-const SOLL = { sojina: { b: 'Kriegerin', teile: ['Krone', 'Farbe'], antwort: 'Sojina: Gesicht A, Schmuck A, Haare A, Oberteil A, Unterteil A, Schwert A, Stiefel A, Farbe C' }, kai: { b: 'Nachtfalke', teile: ['Helm', 'Farbe'], antwort: 'Beepbob: Helm A, Anzug A, Flügel A, Kanone A, Schwert A, Farbe C' }, onno: { b: 'Sturmerprobt', antwort: 'Onnos Kopf: Gesicht A, Bart A, Haare C' }, adnaya: { b: 'Frech', antwort: 'Adnayas Kopf: Gesicht A, Haare C' }, tilda: { b: 'Frech', antwort: 'Tildas Kopf: Gesicht A, Haare C' } }[figur];
+const SOLL = { sojina: { b: 'Kriegerin', teile: ['Krone', 'Farbe'], antwort: 'Sojina: Gesicht A, Schmuck A, Haare A, Oberteil A, Unterteil A, Schwert A, Stiefel A, Farbe C' }, kai: { b: 'Nachtfalke', teile: ['Helm', 'Farbe'], antwort: 'Beepbob: Helm A, Oberteil K, Unterteil K, Stiefel K, Flügel K, Kanone K, Schwert K, Farbe C' }, onno: { b: 'Sturmerprobt', antwort: 'Onno: Gesicht A, Bart A, Haare C, Mütze A, Oberteil A, Unterteil A, Schuhe A, Waffe A, Farbe A' }, adnaya: { b: 'Frech', antwort: 'Adnaya: Gesicht A, Haare C, Mütze A, Oberteil A, Unterteil A, Schuhe A, Spielzeug A, Farbe A' }, tilda: { b: 'Frech', antwort: 'Tilda: Gesicht A, Haare C, Mütze A, Oberteil A, Unterteil A, Schuhe A, Werkzeug A, Farbe A' } }[figur];
 const br = await starteBrowser(true);
 const pruefe = (ok, was) => console.log(ok ? 'ok    ' : 'FEHLER', was);
 await Promise.all((process.argv[4] ? [process.argv[4]] : Object.keys(FORMATE)).map(async (art) => {
@@ -40,7 +40,7 @@ await Promise.all((process.argv[4] ? [process.argv[4]] : Object.keys(FORMATE)).m
   pruefe((await text()).trim() === SOLL.antwort, `${art}: Übernehmen schreibt ${JSON.stringify(await text())}`);
   await s.locator('#wunsch').pressSequentially('Haare a b c dunkler');
   await s.click(`[data-teil=${letzt}][data-wert=B]`); await s.click('[data-tu=uebernehmen]');
-  pruefe(await text() === `${SOLL.antwort.slice(0, -1)}B\nHaare a b c dunkler`, `${art}: nochmal übernehmen behält die Wünsche ${JSON.stringify(await text())}`);
+  pruefe(await text() === `${SOLL.antwort.replace(/(Haare|Farbe) C/, '$1 B')}\nHaare a b c dunkler`, `${art}: nochmal übernehmen behält die Wünsche ${JSON.stringify(await text())}`);
   // Der Griff: Antippen klappt ein und aus, Ziehen geht stufenlos, der Zoom bleibt
   await s.mouse.move(b * .3, h * .35); await s.mouse.wheel(0, -500);
   const platz = () => s.evaluate(() => { const t = document.querySelector('.tafel').getBoundingClientRect(); return matchMedia('(max-height: 480px)').matches ? t.width : t.height; });

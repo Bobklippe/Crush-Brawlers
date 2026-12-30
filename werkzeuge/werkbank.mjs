@@ -54,7 +54,7 @@ try {
       pruefe(`${g} arena: Kreis und Wunsch`, await s.locator('.wunsch').count() === 1);
       await s.locator('.wunsch .mikro').click(); await s.waitForSelector('.diktat .haupt:enabled'); await sieh(s, 'arena_diktat'); await s.click('.diktat button:not(.haupt)');
       await s.click('[data-tu=senden]'); pruefe(`${g} arena: Wunsch kommt in die Liste`, await s.waitForFunction(() => /in der Wunschliste/.test(document.querySelector('.melde').textContent), null, { timeout: 8000 }).then(() => true, () => false));
-      await s.click('.orte a'); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); pruefe(`${g} arena: Zum Spiel`, true); await s.context().close();
+      await s.selectOption('.ortwahl', 'spiel'); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); pruefe(`${g} arena: Zum Spiel`, true); await s.context().close();
     }
     if (!nur || nur === 'figur') for (const f of handy && g !== 'hoch' && g !== 'quer' ? ['sojina'] : ['sojina', 'kai', 'adnaya', 'onno', 'tilda']) {
       s = await neu(); await s.goto(`${H}diashow.html?figur=${f}`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(1200); await sieh(s, `figur_${f}`);
@@ -68,10 +68,10 @@ try {
         pruefe(`${g} ${f}: nur ein Abschnitt offen`, await s.locator('.skin details[open]').count() === 1); await s.locator('[data-skin=neu]').click();
         pruefe(`${g} ${f}: Skin kommt in die Liste`, await s.waitForFunction(() => /unter „Skins“/.test(document.querySelector('.skinmeldung').textContent), null, { timeout: 8000 }).then(() => true, () => false));
         await s.locator('[data-modus=mischen]').scrollIntoViewIfNeeded(); await s.click('[data-modus=mischen]'); await s.waitForTimeout(300);
-        if (f === 'tilda') { await s.locator('[data-wunsch=unter]').click(); await s.waitForTimeout(400); pruefe(`${g} ${f}: fehlender Abschnitt führt zum Wünschen`, await s.locator('details[data-id=unter][open]').count() === 1); await sieh(s, 'skin_tilda_fehlt'); }
+        if (f === 'kai') { await s.locator('[data-wunsch=haare]').click(); await s.waitForTimeout(400); pruefe(`${g} ${f}: fehlender Abschnitt führt zum Wünschen`, await s.locator('details[data-id=haare][open]').count() === 1); await sieh(s, 'skin_kai_fehlt'); }
       }
       if (f === 'sojina') { await s.locator('.antwort .mikro').scrollIntoViewIfNeeded(); await s.locator('.antwort .mikro').click(); await s.waitForSelector('.diktat .haupt:enabled'); await s.click('.diktat button:not(.haupt)'); await s.locator('[data-tu=abschicken]').click(); await sieh(s, 'figur_abschicken'); await s.click('[data-tu=zu]'); }
-      await s.click('.figuren a:last-child'); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); pruefe(`${g} ${f}: Zum Spiel`, true); await s.context().close();
+      await s.selectOption('.ortwahl', 'spiel'); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); pruefe(`${g} ${f}: Zum Spiel`, true); await s.context().close();
     }
     if (!nur || nur === 'klang') {
       s = await neu(); s.on('dialog', (d) => d.accept()); await s.goto(`${H}klang.html#adnaya`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForSelector('[data-quelle="3"]', { timeout: 15000 }); await sieh(s, 'klang_adnaya');
@@ -84,8 +84,8 @@ try {
       await zieh(s, 'klang', 'aside');
       await s.locator('[data-tu=aufnehmen]').scrollIntoViewIfNeeded(); await s.click('[data-tu=aufnehmen]'); await s.waitForTimeout(1500); await s.click('[data-tu=aufnehmen]'); pruefe(`${g} klang: Aufnahme da`, await s.waitForSelector('.zweck:not([hidden])', { timeout: 6000 }).then(() => true, () => false)); await sieh(s, 'klang_eigen');
       await s.locator('.text textarea').fill('Wie ein nasser Lappen'); await s.click('[data-tu=senden]'); pruefe(`${g} klang: Wunsch kommt in die Liste`, await s.waitForFunction(() => /unter „Klänge“/.test(document.querySelector('.melde').textContent), null, { timeout: 8000 }).then(() => true, () => false), await s.locator('.melde').textContent());
-      for (const f of ['tilda', 'onno', 'kai', 'sojina']) { await s.click(`[data-figur=${f}]`); await s.waitForTimeout(500); await s.locator('[data-tu=danach]').scrollIntoViewIfNeeded(); for (let i = 0; i < 3; i++) await s.click('[data-tu=danach]'); await sieh(s, `klang_${f}`); }
-      await s.click('.orte a'); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); pruefe(`${g} klang: Zum Spiel`, true); await s.context().close();
+      for (const f of ['tilda', 'onno', 'kai', 'sojina']) { await s.selectOption('.ortwahl', f); await s.waitForTimeout(500); await s.locator('[data-tu=danach]').scrollIntoViewIfNeeded(); for (let i = 0; i < 3; i++) await s.click('[data-tu=danach]'); await sieh(s, `klang_${f}`); }
+      await s.selectOption('.ortwahl', 'spiel'); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); pruefe(`${g} klang: Zum Spiel`, true); await s.context().close();
     }
     if (!nur || nur === 'liste') {
       // Das Spiel selbst gibt es nur quer. Wer die Liste offen hat, darf das Handy aber drehen

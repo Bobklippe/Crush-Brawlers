@@ -5,10 +5,10 @@
  * tanzende Elfen, der kopflose Reiter, eine Hexe vor dem Mond, Fledermäuse, Eule, Glühwürmchen und ein Troll, der am Tag nur ein Felsen ist.
  */
 import {
-  DynamicDrawUsage,
-  BufferAttribute,
+  
+  
   AddEquation, AdditiveBlending, BoxGeometry, type BufferGeometry, Color, CustomBlending, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor,
-  PlaneGeometry, Quaternion, ShaderMaterial, Vector3,
+  PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Vector4,
 } from 'three';
 import { einstellungen, type Stufe } from '../einstellungen';
 import { BURGRUINE } from '../regeln/arena';
@@ -66,31 +66,26 @@ const setze = (n: InstancedMesh, i: number, x: number, y: number, z: number, rx:
  * Das Einhorn steht und lebt: Hals und Kopf senken sich zum Grasen, der Schweif schlägt, der Leib atmet.
  * Das Modell hat kein Skelett, jeder Punkt dreht sich weich um den Halsansatz, das Genick und die Schweifwurzel.
  */
-function lebendig(m: Mesh): (t: number) => void {
-  const g = m.geometry = m.geometry.clone(), feld = (name: string): Float32Array => { const a = g.getAttribute(name), f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) f.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3); return f; };
-  const p0 = feld('position'), n0 = feld('normal'), zahl = p0.length / 3, p = new BufferAttribute(new Float32Array(p0), 3), n = new BufferAttribute(new Float32Array(n0), 3);
-  p.setUsage(DynamicDrawUsage); n.setUsage(DynamicDrawUsage); g.setAttribute('position', p); g.setAttribute('normal', n);
-  const weich = (a: number, b: number, x: number): number => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
-  const hals = new Float32Array(zahl), kopf = new Float32Array(zahl), schweif = new Float32Array(zahl), leib = new Float32Array(zahl);
-  for (let i = 0; i < zahl; i++) {
-    const x = p0[i * 3]!, y = p0[i * 3 + 1]!, lang = (x - 0.45) * 0.62 + (y - 1.3) * 0.78;
-    hals[i] = y > 1.05 ? weich(-0.02, 0.62, lang) : 0; kopf[i] = weich(0.92, 1.08, x) * weich(1.2, 1.38, y);
-    schweif[i] = weich(-0.93, -1.0, x) * weich(0.15, 0.35, y) * weich(1.45, 0.4, y); leib[i] = weich(0.75, 0.3, Math.abs(x)) * weich(0.75, 0.95, y) * weich(1.45, 1.2, y);
+function lebendig(m: Mesh, guete: number): (t: number) => void {
+  const uLeben = { value: new Vector4() }, stoff = gemaelde('fest', guete, { uLeben });
+  // Das rechnet die Grafikkarte: auf dem Prozessor kostete es schwache Handys jedes dritte Bild
+  stoff.vertexShader = stoff.vertexShader.replace('void main() {', `uniform vec4 uLeben;
+float weich(float a, float b, float x) { float q = clamp((x - a) / (b - a), 0.0, 1.0); return q * q * (3.0 - 2.0 * q); }
+void drehe(vec2 um, float w, inout vec3 p, inout vec3 n) { float c = cos(w), s = sin(w); mat2 d = mat2(c, s, -s, c); p.xy = um + d * (p.xy - um); n.xy = d * n.xy; }
+void main() {`).replace('  mat4 M = modelMatrix;', `  {
+    vec3 r = position;
+    float hals = r.y > 1.05 ? weich(-0.02, 0.62, (r.x - 0.45) * 0.62 + (r.y - 1.3) * 0.78) : 0.0, kopf = weich(0.92, 1.08, r.x) * weich(1.2, 1.38, r.y);
+    float schweif = weich(-0.93, -1.0, r.x) * weich(0.15, 0.35, r.y) * weich(1.45, 0.4, r.y), leib = weich(0.75, 0.3, abs(r.x)) * weich(0.75, 0.95, r.y) * weich(1.45, 1.2, r.y);
+    drehe(vec2(0.97, 1.97), uLeben.y * kopf, transformed, objectNormal); drehe(vec2(0.45, 1.3), uLeben.x * hals, transformed, objectNormal);
+    transformed.z += uLeben.z * schweif; transformed.x -= abs(uLeben.z) * 0.35 * schweif; transformed.z *= 1.0 + uLeben.w * leib;
   }
+  mat4 M = modelMatrix;`);
+  m.material = stoff;
+  const weich = (a: number, b: number, x: number): number => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
   return (t) => {
     // Alle 14 Sekunden grast es eine Weile, dazwischen schaut es umher
-    const u = t % 14, tief = weich(5, 7, u) * weich(12.4, 10.6, u), a = -1.5 * tief + Math.sin(t * 0.9) * 0.025, b = 0.12 * tief + Math.sin(t * 0.53) * 0.07 + (tief > 0.9 ? Math.sin(t * 5) * 0.035 : 0), schlag = Math.sin(t * 1.7) * 0.10 + Math.max(0, Math.sin(t * 0.61)) ** 8 * Math.sin(t * 6) * 0.3, atem = Math.sin(t * 1.5) * 0.012;
-    const P = p.array as Float32Array, N = n.array as Float32Array;
-    for (let i = 0; i < zahl; i++) {
-      let x = p0[i * 3]!, y = p0[i * 3 + 1]!, z = p0[i * 3 + 2]!, nx = n0[i * 3]!, ny = n0[i * 3 + 1]!;
-      const h = hals[i]!, k = kopf[i]!, s = schweif[i]!;
-      if (k > 0) { const w = b * k, c = Math.cos(w), q = Math.sin(w), dx = x - 0.97, dy = y - 1.97; x = 0.97 + dx * c - dy * q; y = 1.97 + dx * q + dy * c; const m0 = nx * c - ny * q; ny = nx * q + ny * c; nx = m0; }
-      if (h > 0) { const w = a * h, c = Math.cos(w), q = Math.sin(w), dx = x - 0.45, dy = y - 1.3; x = 0.45 + dx * c - dy * q; y = 1.3 + dx * q + dy * c; const m0 = nx * c - ny * q; ny = nx * q + ny * c; nx = m0; }
-      if (s > 0) { z += schlag * s; x -= Math.abs(schlag) * 0.35 * s; }
-      z *= 1 + atem * leib[i]!;
-      P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; N[i * 3] = nx; N[i * 3 + 1] = ny;
-    }
-    p.needsUpdate = true; n.needsUpdate = true;
+    const u = t % 14, tief = weich(5, 7, u) * weich(12.4, 10.6, u);
+    uLeben.value.set(-1.5 * tief + Math.sin(t * 0.9) * 0.025, 0.12 * tief + Math.sin(t * 0.53) * 0.07 + (tief > 0.9 ? Math.sin(t * 5) * 0.035 : 0), Math.sin(t * 1.7) * 0.10 + Math.max(0, Math.sin(t * 0.61)) ** 8 * Math.sin(t * 6) * 0.3, Math.sin(t * 1.5) * 0.012);
   };
 }
 
@@ -296,7 +291,7 @@ export class BurgBild {
       const m = new Mesh(t(n), stoff); m.position.set(x, y, z); m.scale.setScalar(g); m.rotation.y = ry; m.layers.set(EBENE_WEICH); this.gruppe.add(m); this.tiere.set(n, m); return m;
     };
     tier('einhorn', LINKS.x + 0.2, LINKS.y, LINKS.z + 1.6, 1.15, 0.25); tier('troll', RECHTS.x - 0.6, RECHTS.y - 0.1, RECHTS.z + 1.2, 1.25, -0.45); tier('trollaugen', RECHTS.x - 0.6, RECHTS.y - 0.1, RECHTS.z + 1.2, 1.25, -0.45);
-    this.einhorn = lebendig(this.tiere.get('einhorn')!);
+    this.einhorn = lebendig(this.tiere.get('einhorn')!, this.guete);
     tier('pilzring', LINKS.x + 0.4, LINKS.y, LINKS.z + 2.6, 1.2); tier('gruener_mann', -12.5, 4.7, -9.95, 1.35); tier('wichtel', -2.75, 0, -2.3, 1.0, -0.9); tier('hahn', 3.95, 3.78, -2.75, 1.15); tier('eule', 7.35, 5.85, -2.75, 1.0, -0.9); 
     const spuk = (n: string, g: number, stark: number) => { const s = geisterstoff(0, stark), m = new Mesh(t(n), s); m.scale.setScalar(g); m.layers.set(EBENE_WEICH); m.renderOrder = 63; m.visible = false; this.gruppe.add(m); this.spuk.push({ m, s, was: n }); };
     spuk('weisse_frau', 1.75, 0.8); spuk('reiter', 2.6, 0.95);

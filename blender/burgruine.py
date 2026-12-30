@@ -19,6 +19,7 @@ ROSE, ROSE2, KNOSPE, DORN = farbe("#c41f3a"), farbe("#ef5a6c"), farbe("#6f8f63")
 BLAU, BLAU2, HELL, GOLD = farbe("#2f7dff"), farbe("#7cc4ff"), farbe("#d8f1ff"), farbe("#d9a441")
 WARM = farbe("#ffc064")
 BRONZE = farbe("#8d6a35")
+WEISS_ = farbe("#e8e0cc")
 
 
 def ton(c, s=.12):
@@ -75,10 +76,15 @@ def blatt(F, o, g, c, fein=False):
 
 
 def efeu(F, x, y, z, lang, breit=.5, dicht=16):
-    """Hängender oder kletternder Efeu von (x, z) abwärts."""
+    """Hängender oder kletternder Efeu von (x, z) abwärts: ein paar Ranken, daran erst dunkle große, zuletzt helle kleine Blätter."""
+    ranken = []
+    for k in range(2 if lang < 1.6 else 3):
+        a = x + (k - 1) * breit * .45 + R.uniform(-.08, .08); ph = R.uniform(0, 6); L = lang * R.uniform(.7, 1.05)
+        ranken.append(lambda t, a=a, ph=ph, L=L: (a + math.sin(ph + t * 5) * breit * .30 * (1 - t * .4), z - t * L))
+        q = [ranken[-1](.08 + .92 * i / 5) for i in range(6)]; F.schlauch([(u, y - .03, v) for u, v in q], [.022, .02, .017, .014, .010, .004], misch(RINDE, EFEU, .35), 4)
     for i in range(int(lang * dicht)):
-        t = R.random() ** .8; w = breit * (1 - t * .7)
-        blatt(F, (x + R.uniform(-w, w), y - R.uniform(.02, .12), z - t * lang), R.uniform(.09, .19), ton(misch(EFEU, EFEU2, R.random() ** 1.5), .15), True)
+        t = R.random() ** .8; u, v = R.choice(ranken)(t); w = breit * (.55 - t * .40); jung = min(1, t * .7 + R.random() * .45)
+        blatt(F, (u + R.uniform(-w, w), y - R.uniform(.02, .06) - .07 * jung, v), .20 - .12 * jung + R.uniform(-.02, .03), ton(misch(EFEU, EFEU2, jung ** 1.3), .15), True)
 
 
 def gras(F, x, y, z, n=5, g=.22):
@@ -276,6 +282,14 @@ def giebel():
     for m, r in (((0, 7.65), 1.25), ((-1.35, 6.75), .42), ((1.35, 6.75), .42)):
         F.schlauch([(m[0] + math.cos(6.2832 * i / 20) * r, y, m[1] + math.sin(6.2832 * i / 20) * r) for i in range(21)], s * 1.1, c, 6)
     for i in range(6): w = i * 1.0472; F.schlauch([(math.cos(6.2832 * j / 12) * .4 + math.cos(w) * .74, y, 7.65 + math.sin(6.2832 * j / 12) * .4 + math.sin(w) * .74) for j in range(13)], s * .8, c, 5)
+    # Ein paar Scherben Buntglas sind noch im Maßwerk
+    glas = lambda mx, mz, r, a0, a1, f: offen(F, [(mx, y + .02, mz)] + [(mx + math.cos(a0 + (a1 - a0) * i / 5) * r, y + .02, mz + math.sin(a0 + (a1 - a0) * i / 5) * r) for i in range(6)], [(0, i + 1, i + 2) for i in range(5)], [misch(f, WEISS_, .25)] + [ton(f, .2) for _ in range(6)], LICHT)
+    ROT_, BLAU_, BERN, GRUEN = farbe("#8f1f2c"), farbe("#234f96"), farbe("#b9762a"), farbe("#2f7053")
+    for i, (f, a, b) in enumerate(((BLAU_, .2, 4.4), (ROT_, 1.6, 6.9), (BERN, 0, 6.2832), (BLAU_, 2.6, 5.2), (None, 0, 0), (GRUEN, 3.0, 7.4))):
+        w = i * 1.0472
+        if f: glas(math.cos(w) * .74, 7.65 + math.sin(w) * .74, .37, a, b, f)
+    glas(0, 7.65, .33, .4, 5.0, ROT_); glas(-1.35, 6.75, .38, 1.2, 5.6, BERN); glas(1.35, 6.75, .38, 3.4, 6.6, BLAU_)
+    for x, h, f in ((-1.95, 1.0, GRUEN), (-.65, .8, BERN), (.65, 1.05, ROT_)): offen(F, [(x - .60, y + .02, 5.05), (x - .1, y + .02, 6.0 - h * .7), (x + .55, y + .02, 5.15), (x + .46, y + .02, 5.6), (x, y + .02, 6.08), (x - .46, y + .02, 5.6)], [(1, 2, 3, 4), (0, 1, 4, 5)], [ton(f, .2) for _ in range(6)], LICHT)
     for x, h in ((-4.5, 10.5), (4.4, 5.6)):
         for i in range(round((h + 1.3) / .55)): quader(F, (x, y - .35, -1.3 + (i + .5) * (h + 1.3) / round((h + 1.3) / .55)), (.95, 1.5, .56), stein(), fase=0, wackel=.03)
         F.ringe([[(x + sx * .5, y - .35 + sy * .7, h - .1) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(x + sx * .03, y - .35 + sy * .03, h + 1.9) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]], [stein(), stein()])
@@ -309,7 +323,7 @@ def uhrturm():
 
 def wasserspeier(F, o, w, g=1.0):
     """Geflügelter Wasserspeier: hockt auf dem Sims und reckt den Hals waagerecht hinaus. w ist die Richtung in der Fläche."""
-    G = Form(); c = STEIN[5]; k = lambda: ton(misch(c, FELS, .3), .08)
+    G = Form(); c = misch(STEIN[2], WEISS_, .22); k = lambda: ton(c, .08)
     G.kasten((-.1, 0, -.12), (.9, .5, .2), k(), .04)
     G.schlauch([(-.35, 0, .10), (-.1, 0, .30), (.25, 0, .40), (.6, 0, .42), (.85, 0, .40)], [(.20, .19), (.24, .25), (.19, .19), (.12, .13), (.13, .13)], k(), 9)
     G.kugel((.98, 0, .43), (.20, .15, .16), k(), 9, 6); G.schlauch([(1.05, 0, .45), (1.27, 0, .43), (1.36, 0, .40)], [(.10, .07), (.09, .05), (.05, .03)], k(), 7); G.schlauch([(1.02, 0, .34), (1.26, 0, .28)], [(.09, .04), (.05, .025)], k(), 6)
@@ -318,7 +332,7 @@ def wasserspeier(F, o, w, g=1.0):
         G.schlauch([(.12, s * .22, .22), (.32, s * .27, .02), (.46, s * .26, -.03)], [.09, .07, .05], k(), 7); G.schlauch([(-.32, s * .2, .15), (-.1, s * .30, .12), (-.12, s * .28, -.02)], [.13, .10, .07], k(), 7)
         G.teil([(.05, s * .14, .44), (-.10, s * .30, .95), (-.42, s * .42, 1.20), (-.62, s * .46, .85), (-.52, s * .34, .62), (-.70, s * .36, .42), (-.35, s * .18, .28)] + [(.05, s * .18, .44), (-.10, s * .34, .95), (-.42, s * .46, 1.20), (-.62, s * .50, .85), (-.52, s * .38, .62), (-.70, s * .40, .42), (-.35, s * .22, .28)],
                [(0, 1, 2, 3, 4, 5, 6), tuple(range(13, 6, -1))] + [(i, 7 + i, 7 + (i + 1) % 7, (i + 1) % 7) for i in range(7)], k())
-    co, si = math.cos(w), math.sin(w); F.teil([(o[0] + g * (q.x * co - q.y * si), o[1] + g * (q.x * si + q.y * co), o[2] + g * q.z) for q in G.p], G.f, G.c)
+    co, si = math.cos(w), math.sin(w); F.teil([(o[0] + g * (q.x * co - q.y * si), o[1] + g * (q.x * si + q.y * co), o[2] + g * q.z) for q in G.p], G.f, [misch(q, MOOS2, .55) if len(q) == 3 and R.random() < .12 else q for q in G.c])
 
 
 def eiche():
@@ -432,17 +446,21 @@ def tanne(etagen, seg, hoch=6.0):
 
 
 def tanne_nah(hoch=6.0):
-    """Tanne aus einzelnen, hängenden Ästen mit gezackten Rändern."""
-    F = Form(); F.schlauch([(0, 0, -1), (.03, 0, hoch * .5), (0, 0, hoch * .97)], [.19, .12, .02], RINDE, 6); n = 18
+    """Tanne aus hängenden Wedeln: Jeder Ast ist ein Grat mit kurzen Zweigen zu beiden Seiten, die Spitzen heller als innen."""
+    F = Form(); F.schlauch([(0, 0, -1), (.03, 0, hoch * .5), (0, 0, hoch * .97)], [.19, .12, .02], RINDE, 6); n = 23
     for i in range(n):
-        t = i / n; z = .55 + t * (hoch - .75); l = 1.95 * (1 - t) ** .8 + .16; zahl = 9 if i < 11 else 6
+        t = i / n; z = .45 + t * (hoch - .62); l = 1.95 * (1 - t) ** .85 + .14; zahl = 11 if i < 9 else 8 if i < 17 else 5; m = 5 if i < 14 else 4
         for j in range(zahl):
-            w = 6.2832 * (j + .5 * (i % 2)) / zahl + R.uniform(-.2, .2); L = l * R.uniform(.92, 1.12) * (.74 if j % 2 else 1.06); dx, dy = math.cos(w), math.sin(w); b = L * .30 + .08; c = misch(TANNE, TANNE2, min(1, t * .5 + R.random() * .5)); fall = .58 + .22 * (1 - t); p, f = [], []
-            for k, (u, v) in enumerate(((0, .18), (.36, 1.0), (.66, .72), (1.0, .02))):
-                h = z + .10 * L * math.sin(u * 2.4) - fall * L * u * u; m = (dx * L * u, dy * L * u)
-                for s in (-1, 0, 1): q = u - .10 * abs(s); p.append((dx * L * q - dy * s * b * v, dy * L * q + dx * s * b * v, h - ((.06 + .36 * L * v) if s else 0))); f.append(ton(misch(c, TANNE if u < .3 else TANNE2, .7 if u < .3 else .55 * u), .12))
-            o = len(F.p); F.p += [Vector(q) for q in p]; F.c += f; F.m += [MATT] * 12; F.w += [{}] * 12
-            for k in range(3): a = o + k * 3; F.f += [(a, a + 3, a + 4, a + 1), (a + 1, a + 4, a + 5, a + 2)]
+            w = 6.2832 * (j + .5 * (i % 2)) / zahl + R.uniform(-.22, .22); L = l * R.uniform(.80, 1.12); dx, dy = math.cos(w), math.sin(w); b = L * .36 + .07
+            c = misch(TANNE, TANNE2, min(1, t * .45 + R.random() * .55)); fall = .50 + .30 * (1 - t) + R.uniform(-.06, .06); o = len(F.p); P, C = [], []
+            grat = lambda u: z + .16 * L * math.sin(u * 2.6) - fall * L * u * u + .10 * L * u ** 4
+            for k in range(m + 1): u = k / m; P.append((dx * L * u, dy * L * u, grat(u))); C.append(ton(misch(c, TANNE, .75 * (1 - u)), .1))
+            for q in (-1, 1):
+                for k in range(m):
+                    u = (k + .95) / m; v = b * (math.sin(math.pi * min(1, .22 + .78 * u) ** .8) * .85 + .34) * R.uniform(.88, 1.12); r = min(1.02, u + .06)
+                    P.append((dx * L * r - dy * q * v, dy * L * r + dx * q * v, grat(u) - .30 * v - .05)); C.append(ton(misch(c, TANNE2, .35 + .55 * u), .14))
+            f = [((k, m + 1 + k, k + 1) if q else (k + 1, 2 * m + 1 + k, k)) for q in (1, 0) for k in range(m)]
+            F.p += [Vector(x) for x in P]; F.c += C; F.m += [MATT] * len(P); F.w += [{}] * len(P); F.f += [tuple(o + x for x in y) for y in f]
     return F
 
 
@@ -568,7 +586,7 @@ def blume():
         for k, (n, q, c) in enumerate(((6, 1.0, BLAU), (5, .6, BLAU2))):
             for j in range(n):
                 a = 6.2832 * (j + k * .5) / n + .3 * i; dx, dz = math.cos(a), math.sin(a)
-                F.teil([(x + dx * .02, y - .03 - k * .02, h + dz * .02), (x + (dx - dz * .42) * g * q * .7, y - .05 - k * .03, h + (dz + dx * .42) * g * q * .7), (x + dx * g * q * 1.35, y - .10, h + dz * g * q * 1.35), (x + (dx + dz * .42) * g * q * .7, y - .05 - k * .03, h + (dz - dx * .42) * g * q * .7), (x + dx * g * q * .6, y - .005, h + dz * g * q * .6)],
+                F.teil([(x + dx * .02, y - .03 - k * .02, h + dz * .02), (x + (dx - dz * .56) * g * q * .74, y - .05 - k * .03, h + (dz + dx * .56) * g * q * .74), (x + dx * g * q * 1.35, y - .10, h + dz * g * q * 1.35), (x + (dx + dz * .56) * g * q * .74, y - .05 - k * .03, h + (dz - dx * .56) * g * q * .74), (x + dx * g * q * .6, y - .005, h + dz * g * q * .6)],
                        [(0, 1, 2, 3), (0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)], [HELL, c, c, c, c], LICHT)
         F.kugel((x, y - .06, h), .035, WARM, 6, 4, LICHT)
     return F
