@@ -3,7 +3,11 @@
  * Im Modell heißen die Netze `<teil>_<buchstabe>`, alles andere ist immer zu sehen.
  */
 export interface Variante { buchstabe: string; name: string; text: string }
-export interface Teil { netz: string; name: string; varianten: Record<string, string> }
+export interface Teil { netz: string; name: string; varianten: Record<string, string>; /** Gehört nicht zum Kopf: Die Bilder der Köpfe zeigen dafür immer den Stand im Spiel, neue Stücke gibt es beim Mischen. */ kleid?: true }
+/** Kleidung und Zubehör, A ist immer der Stand im Spiel. */
+const kleid = (netz: string, name: string, ...neu: string[]): Teil => ({ netz, name, kleid: true, varianten: Object.fromEntries(['wie im Spiel', ...neu].map((x, i) => ['ABCDEFGH'[i]!, x])) });
+/** Die acht Farbdesigns aus dem Spiel. */
+const FARBDESIGNS = kleid('Farbe', 'Farbe', 'zweites Design', 'Gelb', 'Grün', 'Violett', 'Pink', 'Türkis', 'Orange');
 /** Eine Bewegung mit Blickwinkel, Bildmitte, sichtbarer Höhe und Breite in Metern. */
 export interface Zug { id: string; name: string; blick: number; mitte: number; hoch: number; breit: number }
 export interface Sammlung { /** Ein Entwurf, der aus Teilen der anderen besteht. */ mischung?: { buchstabe: string; wahl: Record<string, string> }; figur: 'tilda' | 'onno' | 'adnaya' | 'kai' | 'sojina'; name: string; /** Ganze Figur statt nur Kopf: eigene Bewegungen und ein frei wählbarer Anstrich (Teil „Farbe“, Farbplätze wie in blender/papakai_teile.py). */ figurweise?: { /** Wie ein Entwurf heißt und wie der Knopf für die Nahansicht. */ ding?: string; nah?: string; zuege: Zug[]; farben: Record<string, string[]> }; /** Vorschlag im Feld für eigene Wünsche. */ beispiel: string; /** Körpermitte und sichtbare Höhe bei ganzer Figur, in Metern. */ mitte?: number; ganz?: number; /** So viel höher sitzt der Kopf, so viel größer ist er als bei Tilda. */ kopf: number; gross: number; /** Bild, mit dem die Dia-Show beginnt. */ start?: string; /** Im Spiel eingebaute Mischung, steht beim Mischen schon bereit. */ gewaehlt?: Record<string, string>; titel: string; frage: string; modell: string; varianten: Variante[]; teile: Teil[] }
@@ -13,9 +17,10 @@ export const JETZT = '0';
 
 export const TILDAS_KOPF: Sammlung = {
   figur: 'tilda', name: 'Tilda', beispiel: 'Augen etwas größer, Haare dunkler', kopf: 0, gross: 1,
-  start: 'E',
-  titel: 'Tildas Kopf',
-  frage: 'Welcher Kopf passt zu Tilda?',
+  start: 'mischen',
+  gewaehlt: { Gesicht: 'E', Haare: 'E', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Farbe: 'A' },
+  titel: 'Tilda',
+  frage: 'Im Spiel: Kopf E, alles andere A',
   modell: 'modelle/koepfe.glb',
   varianten: [
     { buchstabe: 'A', name: 'Sanft', text: 'Große ruhige Augen, weiches Lächeln, Pferdeschwanz mit Mittelscheitel' },
@@ -28,15 +33,21 @@ export const TILDAS_KOPF: Sammlung = {
   teile: [
     { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'sanft', B: 'frech', C: 'elegant', D: 'entschlossen', E: 'elegant mit Zügen von D', [JETZT]: 'erster Entwurf' } },
     { netz: 'Haare', name: 'Haare', varianten: { A: 'Mittelscheitel', B: 'wild', C: 'Flechtzopf', D: 'kinnlang', E: 'Flechtzopf mit Pony von B', [JETZT]: 'erster Entwurf' } },
+    kleid('Kopfschmuck', 'Mütze', 'rotes Kopftuch', 'Schiebermütze', 'Schweißerbrille'),
+    kleid('Oberteil', 'Oberteil', 'gelbe Regenjacke', 'Strickpullover', 'Zunftweste mit weitem Hemd'),
+    kleid('Unterteil', 'Unterteil', 'Latzhose', 'Kniebundhose mit Ringelstrümpfen', 'Arbeitshose mit Knieschonern'),
+    kleid('Schuhe', 'Schuhe', 'Schnürstiefel mit Stahlkappe', 'Fellstiefel', 'rote Leinenschuhe'),
+    kleid('Waffe', 'Werkzeug', 'Dachdeckerbeil', 'Kupferhammer mit Patina', 'Kletterhaken als Schwalbe'),
+    FARBDESIGNS,
   ],
 };
 
 export const ONNOS_KOPF: Sammlung = {
   figur: 'onno', name: 'Onno', beispiel: 'Nase etwas größer, Bart dunkler', kopf: 0.10, gross: 1.28,
   start: 'mischen',
-  gewaehlt: { Gesicht: 'B', Bart: 'D', Haare: 'D' },
-  titel: 'Onnos Kopf',
-  frage: 'Im Spiel: Gesicht B, Bart D, Haare D',
+  gewaehlt: { Gesicht: 'B', Bart: 'D', Haare: 'D', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Farbe: 'A' },
+  titel: 'Onno',
+  frage: 'Im Spiel: Gesicht B, Bart D, Haare D, alles andere A',
   modell: 'modelle/koepfe-onno.glb',
   varianten: [
     { buchstabe: 'A', name: 'Gutmütig', text: 'Runde Nase, warme blaue Augen, Lachfalten, langer weicher Vollbart, schulterlange Haare' },
@@ -49,15 +60,21 @@ export const ONNOS_KOPF: Sammlung = {
     { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'gutmütig', B: 'wettergegerbt', C: 'vornehm', D: 'Narbe und krumme Nase', [JETZT]: 'Grundform' } },
     { netz: 'Bart', name: 'Bart', varianten: { A: 'lang und weich', B: 'wild', C: 'gestutzt, gezwirbelt', D: 'geflochten', [JETZT]: 'Grundform' } },
     { netz: 'Haare', name: 'Haare', varianten: { A: 'schulterlang', B: 'zerzaust', C: 'kurz', D: 'kleiner Zopf', [JETZT]: 'Grundform' } },
+    kleid('Kopfschmuck', 'Mütze', 'weiße Kapitänsmütze', 'rote Wollmütze', 'gelber Südwester'),
+    kleid('Oberteil', 'Oberteil', 'Kapitänsmantel', 'Seemannspullover', 'Fischerweste mit Netz'),
+    kleid('Unterteil', 'Unterteil', 'Wathose mit Hosenträgern', 'weite Seemannshose', 'gestreifte Wollhose'),
+    kleid('Schuhe', 'Schuhe', 'Stulpenstiefel mit Schnallen', 'Taucherschuhe', 'Fellstiefel mit Tau'),
+    kleid('Waffe', 'Waffe', 'grüne Messinglaterne', 'kleiner Leuchtturm', 'Fischerkugel im Netz'),
+    FARBDESIGNS,
   ],
 };
 
 export const ADNAYAS_KOPF: Sammlung = {
   figur: 'adnaya', name: 'Adnaya', beispiel: 'Haare etwas röter, Zöpfchen kleiner', kopf: -0.82, gross: 0.72, mitte: 0.5, ganz: 1.35,
-  start: 'A',
-  gewaehlt: { Gesicht: 'A', Haare: 'A' },
-  titel: 'Adnayas Kopf',
-  frage: 'Im Spiel: Kopf A',
+  start: 'mischen',
+  gewaehlt: { Gesicht: 'A', Haare: 'A', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Farbe: 'A' },
+  titel: 'Adnaya',
+  frage: 'Im Spiel: alles A',
   modell: 'modelle/koepfe-adnaya.glb',
   varianten: [
     { buchstabe: 'A', name: 'Verträumt', text: 'Riesige sanfte Augen, leises Lächeln, weiche große Locken bis über das Kinn' },
@@ -69,6 +86,12 @@ export const ADNAYAS_KOPF: Sammlung = {
   teile: [
     { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'verträumt', B: 'frech', C: 'trotzig', D: 'strahlend', [JETZT]: 'Grundform' } },
     { netz: 'Haare', name: 'Haare', varianten: { A: 'weiche Locken', B: 'explodiert', C: 'Lockenzöpfchen', D: 'Ringellocken mit Mondspange', [JETZT]: 'Grundform' } },
+    kleid('Kopfschmuck', 'Mütze', 'Schlafmütze mit Mondanhänger', 'Eisbärmütze mit Bommeln', 'Krone aus Pappe'),
+    kleid('Oberteil', 'Oberteil', 'Kapuzenpulli mit Halbmond', 'Strickjacke mit Holzknöpfen', 'gelbe Regenjacke'),
+    kleid('Unterteil', 'Unterteil', 'Pumphose mit Planeten', 'Latzhose mit Mondtasche', 'Schlafanzughose mit Sternen'),
+    kleid('Schuhe', 'Schuhe', 'Häschen-Hausschuhe', 'silberne Mondstiefel', 'Ringelsocken'),
+    kleid('Waffe', 'Spielzeug', 'Papptrichter', 'Mondrassel', 'Spieltrommel'),
+    FARBDESIGNS,
   ],
 };
 
@@ -80,7 +103,7 @@ export const PAPA_KAI: Sammlung = {
   figur: 'kai', name: 'Beepbob', beispiel: 'Helm von B, aber mit Visier, Kanone dicker', kopf: 0.56, gross: 1.25,
   titel: 'Beepbob',
   frage: 'Welcher Anzug passt zu Beepbob?',
-  gewaehlt: { Helm: 'K', Anzug: 'K', Fluegel: 'K', Kanone: 'K', Schwert: 'K', Farbe: 'K' },
+  gewaehlt: { Helm: 'K', Oberteil: 'K', Unterteil: 'K', Schuhe: 'K', Fluegel: 'K', Kanone: 'K', Schwert: 'K', Farbe: 'K' },
   modell: 'modelle/entwuerfe-kai.glb',
   figurweise: {
     zuege: [zug('stehen', 'Stehen', 0, 1.24, 2.75, 1.75), zug('rennen', 'Rennen', 0.75, 1.2, 2.75, 1.9), zug('schuss', 'Schuss', 1.0, 1.24, 2.9, 2.5), zug('schwert', 'Schwert', 0.55, 1.32, 3.2, 2.7), zug('flug', 'Fliegen', 0.1, 1.55, 3.3, 2.5), zug('feger', 'Feger', 0.85, 0.95, 2.6, 2.3)],
@@ -114,7 +137,9 @@ export const PAPA_KAI: Sammlung = {
   ],
   teile: [
     { netz: 'Helm', name: 'Helm', varianten: KAIS(['Strahlenkranz', 'Raubvogel', 'Taucherglocke', 'Rennfahrer', 'Kristallkamm', 'Halbmond', 'Falke mit Sonne', 'zwei Linsen', 'Käfer', 'Glaskugel', 'wie B']) },
-    { netz: 'Anzug', name: 'Anzug', varianten: KAIS(['klassisch', 'spitz und schlank', 'wuchtig', 'schnittig', 'kristallin', 'Lamellen', 'Prunk', 'geflickt', 'Panzer eines Käfers', 'glatt und rund', 'wie A']) },
+    { netz: 'Oberteil', name: 'Oberteil', varianten: KAIS(['klassisch', 'spitz und schlank', 'wuchtig', 'schnittig', 'Kristallschultern', 'Lamellen', 'Prunkkragen', 'geflickt', 'Panzer eines Käfers', 'glatt und rund', 'wie A']) },
+    { netz: 'Unterteil', name: 'Unterteil', varianten: KAIS(['klassisch', 'Schienen mit Dorn', 'wuchtige Klötze', 'schlank', 'gerippte Schienen', 'mit Bronzegürtel', 'langer Schurz', 'mit Werkzeugtasche', 'schlank ohne Schurz', 'glatt und rund', 'wie A']) },
+    { netz: 'Schuhe', name: 'Stiefel', varianten: KAIS(['kantig', 'mit sechs Ecken', 'breit und schwer', 'weich gerundet', 'geschliffen', 'gepanzert', 'schmal', 'grob', 'Käferfüße', 'rund', 'wie A']) },
     { netz: 'Fluegel', name: 'Flügel', varianten: KAIS(['Schwan', 'Rabe', 'Triebwerke', 'Jet', 'Kristall', 'Fächer', 'Falke', 'Sonnensegel', 'Libelle', 'Lichtfedern', 'wie D']) },
     { netz: 'Kanone', name: 'Kanone', varianten: KAIS(['Zwillingsschiene', 'Klaue', 'Drehkanone', 'Triebwerk', 'Prisma', 'Drachenmaul', 'Sonnenscheibe', 'Spulen', 'Stachel', 'Ringe', 'wie D']) },
     { netz: 'Schwert', name: 'Schwert', varianten: KAIS(['Engelsklinge', 'gezackte Sichel', 'Hackbeil', 'Florett', 'Splitter', 'gebogen', 'Sichelschwert', 'Leuchtröhre', 'doppelt', 'Ringklinge', 'großes Hackbeil']) },

@@ -73,18 +73,13 @@ textarea::placeholder { color: #b9a9d6; }
   [data-art=alle] .karte p { display: none; }
 }
 
-/* Welche Figur gezeigt wird */
-.figuren { display: flex; gap: 6px; margin-top: 6px; pointer-events: auto; }
-.figuren a { padding: 5px 14px; border-radius: 999px; background: rgb(29 18 51 / 0.72); color: #fff; font: 600 16px 'Barlow Condensed', sans-serif; text-decoration: none; }
-.figuren a[aria-current] { background: #ffc861; color: #1d1233; }
+/* Unten links das Menü der Figuren, daneben die Buchstaben */
+.fuss { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; } .fuss nav { margin: 0 auto; }
+[data-art=mischen] .fuss { padding-inline: 12px; }
 @media (orientation: portrait) {
-  h1 { font-size: min(5vw, 30px); white-space: nowrap; } header:has(.figuren a:nth-child(5)) h1 { display: none; }
-  .figuren { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 10px; gap: 4px; } .figuren a { padding: 5px 7px; white-space: nowrap; }
+  h1 { font-size: min(5vw, 30px); white-space: nowrap; }
   .werkzeug { gap: 6px; }
   .werkzeug button { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
-}
-@media (max-height: 480px) {
-  .figuren { margin-top: 2px; gap: 4px; flex-wrap: wrap; } .figuren a { padding: 4px 10px; white-space: nowrap; }
 }
 
 /* Ganze Figuren: Bewegungen als eigene Reihe, sechs Teile mit je zehn Buchstaben */
@@ -103,7 +98,7 @@ textarea::placeholder { color: #b9a9d6; }
   .ganz .feld b { left: 8px; bottom: 4px; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  .ganz h1 { display: none; } .ganz header { min-height: 58px; } .ganz .figuren { gap: 3px; margin-top: 4px; flex-wrap: wrap; } .ganz .figuren a { padding: 5px 9px; }
+  .ganz h1 { display: none; } .ganz header { min-height: 58px; }
   .ganz .werkzeug { gap: 4px; flex-wrap: nowrap; } .ganz .werkzeug button { padding: 4px 8px; font-size: 16px; white-space: nowrap; } .ganz .zuege { gap: 3px; }
   /* Mischen: Auswahl rechts neben der Figur statt darunter */
   .ganz .karte .haupt { min-height: 38px; }
@@ -159,7 +154,7 @@ button:disabled { opacity: 0.55; cursor: default; } [hidden] { display: none !im
   dialog .knoepfe button { flex: 1 0 40%; } dialog .knoepfe .haupt { flex-basis: 100%; }
 }
 @media (orientation: portrait) {
-  header p { display: none; } #schau header { min-height: 122px; padding-bottom: 0; } #schau.ganz header { min-height: 150px; }
+  header p { display: none; } h1 { display: none; } #schau header { min-height: 62px; padding-bottom: 0; } #schau.ganz header { min-height: 106px; } #schau .werkzeug { top: max(8px, env(safe-area-inset-top)); }
 }
 
 /* Skin-Editor, teilt sich die Leiste mit dem Mischen */
@@ -173,6 +168,6 @@ button:disabled { opacity: 0.55; cursor: default; } [hidden] { display: none !im
 .reihe.fehlt span { flex: 1 1 auto; } .reihe.fehlt em { font-style: normal; font-size: 15px; color: #b9a9d6; } .reihe.fehlt button { flex: none; width: auto; padding: 0 12px; }
 @media (min-width: 900px) { .modus, .skin { grid-column: 1 / -1; } .skin { width: min(1000px, 92vw); } .abschnitte { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .neben .abschnitte { grid-template-columns: minmax(0, 1fr); } .neben .skin { width: auto; }
-.neben[data-art=mischen] nav { max-width: calc(100vw - var(--tafel, 0px) - 6px); flex-wrap: wrap; }
+.neben[data-art=mischen] .fuss { max-width: calc(100vw - var(--tafel, 0px) - 6px); justify-content: flex-start; padding-left: max(10px, env(safe-area-inset-left)); } .neben[data-art=mischen] .fuss nav { padding-left: 0; margin: 0; flex-wrap: wrap; }
 @media (max-width: 760px) { .neben[data-art=mischen] nav { gap: 2px; padding-left: 6px; } .neben[data-art=mischen] nav button { padding-inline: 5px; } }
 .skin .wahl { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 6px; } .skin .wahl button { min-height: 40px; padding: 4px 12px; font-size: 16px; background: var(--nacht); } .skin .wahl [aria-pressed=true] { background: var(--papier); color: var(--nacht); }

@@ -160,7 +160,7 @@ def kopfteile(F, kopf):
 
 def bauen(kopf=None):
     """kopf: Buchstaben für Gesicht, Bart und Haare. Ohne Angabe die Grundform."""
-    F = Form(); F.marken = {}
+    F = Form(); F.marken = {}; F.grenzen = []
     K = {"kopf": 1}
     if kopf: F.marken.update(zip(("gesicht", "bart", "haare"), kopfteile(F, kopf)))
     else: grundkopf(F, K)
@@ -227,7 +227,9 @@ def grundkopf(F, K):
 
 def koerper(F, K):
     v_kopf = len(F.p)
+    ab = lambda teil: F.grenzen.append((teil, len(F.p)))      # ab hier gehört alles zu diesem Teil, siehe onno_teile.py
     # ---- Südwester ----
+    ab("Kopfschmuck")
     def hut(z, rx, ry, cy, neig=0.0, seg=24, vorn=0.0, hinten=0.0):
         r = []
         for j in range(seg):
@@ -253,6 +255,7 @@ def koerper(F, K):
     F.kugel((0, cy - .212, 1.862), (.026, .010, .026), MESSING, 10, 5, GLANZ, K)
 
     # ---- Wollpullover ----
+    ab("Oberteil")
     P = [(.93, .205, .172, -.012), (1.02, .232, .204, -.022), (1.12, .248, .216, -.024), (1.24, .262, .206, -.012), (1.35, .256, .178, 0), (1.43, .190, .142, 0), (1.475, .125, .115, -.008)]
     F.ringe([oval(*t) for t in P], [misch(WOLLE, WOLLE2, .5 if i == 0 else 0) for i in range(len(P))], gewichte=[rumpf(t[0]) for t in P])
     for i, (z, r) in enumerate(((1.462, .142), (1.502, .134))):   # Rollkragen
@@ -305,6 +308,7 @@ def koerper(F, K):
     F.schlauch([b + r2 * .56, b + r2 * .58, b + r2 * .75, b + r2 * .77], [.112, .128, .134, .118], [MANTEL2, MANTEL2, MANTEL, MANTEL2], 16, gewichte=U)      # Umschlag
     F.schlauch([b + r2 * .70, b + r2 * .92, b + r2 * 1.02], [.072, .070, .062], [WOLLE2, WOLLE, WOLLE2], 12, gewichte=[U, U, {"unterarm.L": .5, "hand.L": .5}])
     h = (Vector(GELENKE["hand.L"][1]) - c).normalized()
+    ab("Koerper")
     F.kugel(c + h * .062, (.050, .078, .078), LEDER, 12, 8, gewichte=Hd)
     for i in range(4):
         y = -.066 + i * .038; l = (.92, 1.05, 1.0, .84)[i]
@@ -313,9 +317,11 @@ def koerper(F, K):
     w = c + h * .036 + Vector((-.012, -.066, 0))
     F.schlauch([w, w + Vector((-.022, -.038, -.036)), w + Vector((-.038, -.032, -.078)), w + Vector((-.044, -.014, -.098))], [.028, .028, .024, .016], [LEDER, LEDER, LEDER2, LEDER2], 8, gewichte=Hd)
     # ---- Hose und Gummistiefel ----
+    ab("Unterteil")
     BEIN = [((.105, .004, .92), .118, .140), ((.120, .002, .80), .124, .138), ((.136, -.004, .64), .114, .122), ((.145, -.006, .52), .104, .110), ((.147, -.004, .43), .106, .110), ((.149, .002, .34), .112, .116)]
     bw = [{"huefte": .75, "oberschenkel.L": .25}, {"huefte": .15, "oberschenkel.L": .85}, {"oberschenkel.L": 1}, {"oberschenkel.L": .8, "unterschenkel.L": .2}, {"oberschenkel.L": .25, "unterschenkel.L": .75}, {"unterschenkel.L": 1}]
     F.schlauch([m for m, _, _ in BEIN], [(rx, ry) for _, rx, ry in BEIN], [HOSE, HOSE, HOSE, misch(HOSE, HOSE2, .4), HOSE, HOSE2], 16, gewichte=bw, quer=(1, 0, 0), rippen=.18)
+    ab("Schuhe")
     F.schlauch([(.149, .004, .400), (.149, .004, .395), (.149, .004, .345), (.149, .004, .340)], [.118, .134, .134, .120], RAND, 16, gewichte={"unterschenkel.L": 1})
     F.schlauch([(.149, .004, .360), (.150, .006, .26), (.150, .010, .17), (.150, .012, .10)], [.122, .108, .098, .100], [STIEFEL, STIEFEL, STIEFEL, STIEFEL2], 16,
                gewichte=[{"unterschenkel.L": 1}, {"unterschenkel.L": 1}, {"unterschenkel.L": .8, "fuss.L": .2}, {"fuss.L": .7, "unterschenkel.L": .3}])
@@ -329,7 +335,11 @@ def koerper(F, K):
             r.append((.156 + math.copysign(abs(math.cos(t)) ** .75, math.cos(t)) * bb, -.066 + y, z + .014 * glatt(-.05, -.24, y)))
         return r
     F.ringe([sohle(0, .008), sohle(.008, 0), sohle(.046, 0), sohle(.054, .008)], [DUNKEL, DUNKEL, RAND, RAND], gewichte=S)
-    F.spiegeln(v0, len(F.p))
+    m0 = len(F.p); F.spiegeln(v0, m0)
+    # Die gespiegelte Seite gehört zu denselben Teilen
+    vor_ = [t for t, i in F.grenzen if i <= v0][-1]
+    F.grenzen += [(vor_, m0)] + [(t, i - v0 + m0) for t, i in list(F.grenzen) if v0 < i < m0]
+    ab("Unterteil")
     F.ringe([oval(z, rx, ry, 0, 18) for z, rx, ry in ((.96, .200, .165), (.90, .215, .180), (.82, .218, .180), (.76, .180, .150), (.735, .09, .09))], HOSE, gewichte={"huefte": 1})
     # Gürtel mit Schlüsselbund
     F.ringe([oval(z, rx, ry, -.012, 20) for z, rx, ry in ((.925, .222, .192), (.930, .232, .202), (.972, .234, .206), (.977, .224, .196))], [LEDER2, LEDER, LEDER, LEDER2], gewichte={"huefte": 1})
@@ -338,12 +348,15 @@ def koerper(F, K):
     for d in (-.022, 0, .024):
         F.schlauch([(-.120 + d, -.236, .858), (-.120 + d * 1.6, -.240, .785 + abs(d))], [.006, .007], EISEN if d else MESSING, 5, GLANZ, {"huefte": 1})
         F.kasten((-.112 + d * 1.6, -.240, .797 + abs(d)), (.022, .008, .018), EISEN if d else MESSING, .002, GLANZ, {"huefte": 1})
+    ab("Waffe")
     flegel(F)
+    ab("Koerper")
     F.marken["rumpf"] = [(v_kopf, len(F.p))]
     # ---- Nebelhorn in der linken Hand ----
     a = Vector((.500, -.06, .800)); q = {"horn": 1}
     F.schlauch([a + Vector((0, y, 0)) for y in (.17, .14, .02, -.10, -.19, -.255, -.270, -.235)], [.020, .014, .022, .036, .068, .120, .126, .060], [MESSING] * 5 + [misch(MESSING, farbe("#ffe08a"), .5), MESSING, LEDER2], 14, GLANZ, q, quer=(1, 0, 0))
     F.marken["rumpf"] = [(v_kopf, len(F.p))]
+    ab("Ende")
 
 
 def laterne(F, m, hoch, B):

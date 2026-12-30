@@ -177,10 +177,30 @@ def feger():
     return folge([(0, steh), (9, rutsch, SCHNELL), (18, rutsch | dict(lage=(0, .30, -.95))), (24, tritt, SCHNELL), (32, tritt), (46, steh)], 46)
 
 
+def stueck(w):
+    """Zu welchem Kleidungsstück ein Punkt gehört, abzulesen an seinem Knochen. Jede Platte hängt an genau einem."""
+    k = max(w, key=w.get).split(".")[0]
+    return "Schuhe" if k in ("fuss", "duese") else "Unterteil" if k in ("huefte", "oberschenkel", "unterschenkel") else "Oberteil"
+
+
+def anzugteile(b):
+    """Der Anzug in Ober-, Unterteil und Stiefeln, die Verschattung noch am ganzen Anzug gemessen."""
+    F = T.baue("Anzug", b); me = bpy.data.meshes.new("Probe"); me.from_pydata(F.p, [], F.f); me.update()
+    ao = list(verschattung(F.p, me, F.f, .22, 32, None, 0.0)); bpy.data.meshes.remove(me); art = [stueck(w) for w in F.w]
+    assert all(len({art[i] for i in f}) == 1 for f in F.f), "eine Fläche gehört zu zwei Teilen"
+    for t in ("Oberteil", "Unterteil", "Schuhe"):
+        N, neu = Form(), {}
+        for i in range(len(F.p)):
+            if art[i] == t: neu[i] = len(N.p); N.p.append(F.p[i]); N.c.append(F.c[i]); N.m.append(F.m[i]); N.w.append(F.w[i])
+        N.f = [tuple(neu[i] for i in f) for f in F.f if f[0] in neu]
+        yield N.netz(f"{t}_{b}", kante=34, ao=[ao[i] for i in neu])
+
+
 def export(nur=None):
     leeren(); netze = []
     for b in nur or T.BUCHSTABEN:
-        for t in ("Anzug", *T.TEILE):
+        netze += anzugteile(b)
+        for t in T.TEILE:
             F = T.baue(t, b)
             if t == "Schwert": bogen(F, 1.80 if b == "K" else 1.62)
             netze.append(F.netz(f"{t}_{b}", kante=34, schatten=.22, strahlen=32))

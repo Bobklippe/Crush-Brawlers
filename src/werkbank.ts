@@ -1,10 +1,22 @@
 /**
- * Was alle Editoren gemeinsam haben. Aufbau, den jedes neue Werkzeug übernimmt: links oben die Auswahl als runde Knöpfe mit
- * „Zum Spiel“ am Ende, rechts oben die Werkzeuge, unten die Leiste, und eine Seitenleiste mit Griff (quer rechts, hochkant unten).
+ * Was alle Editoren gemeinsam haben. Aufbau, den jedes neue Werkzeug übernimmt: links unten ein Aufklappmenü mit der Auswahl
+ * und „Zum Spiel“ am Ende (`MENUE`), rechts oben die Werkzeuge, unten die Leiste, und eine Seitenleiste mit Griff (quer rechts, hochkant unten).
  */
 import './werkbank.css';
 
 export const GRIFF = '<button class="griff" aria-label="Leiste größer oder kleiner ziehen, Antippen klappt sie ein und aus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9.5 12 4.5l5 5M7 14.5l5 5 5-5"/></svg></button>';
+
+/** Aufklappmenü für Arena oder Figur, eingeklappt steht das Gewählte da. Der letzte Eintrag führt zurück ins Spiel. */
+export const MENUE = (was: string, liste: readonly (readonly [string, string])[], jetzt = ''): string =>
+  `<select class="ortwahl" aria-label="${was} wählen oder zurück zum Spiel">${liste.map(([w, n]) => `<option value="${w}"${w === jetzt ? ' selected' : ''}>${n}</option>`).join('')}<option value="spiel">‹ Zum Spiel</option></select>`;
+export function amMenue(menue: HTMLSelectElement, jetzt: () => string, nimm: (wert: string) => void): void {
+  menue.addEventListener('change', () => {
+    const w = menue.value;
+    menue.blur();
+    // Kommt jemand mit „Zurück“ wieder, steht im Menü das Gewählte und nicht „Zum Spiel“
+    if (w === 'spiel') { menue.value = jetzt(); location.href = './'; } else nimm(w);
+  });
+}
 
 /** Ziehen verstellt die Leiste stufenlos, Antippen klappt sie ein und aus. Größen sind Anteile von `raum`. */
 export function ziehgriff(griff: HTMLElement, raum: HTMLElement, h: { neben(): boolean; groesse(): number; setze(t: number): void; klappe(): void; merke(): void }): void {

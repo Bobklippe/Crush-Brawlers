@@ -117,7 +117,8 @@ def zopf_ordnen(F):
 
 def bauen(dazu=None, kopf=None):
     """Baut die ganze Figur. `kopf`: Entwurf aus koepfe.py, sonst der allererste. `dazu(F)` darf vor dem Vergrößern weitere Teile anhängen."""
-    F = Form(); F.marken = {}
+    F = Form(); F.marken = {}; F.grenzen = []
+    ab = lambda teil: F.grenzen.append((teil, len(F.p)))      # ab hier gehört alles zu diesem Teil, siehe tilda_teile.py
     rnd = random.Random(3)
     K = {"kopf": 1}
 
@@ -260,6 +261,7 @@ def bauen(dazu=None, kopf=None):
 
     F.marken["haare"] = (F.marken["gesicht"][1], len(F.p))
     # ---- Hemd und Weste ----
+    ab("Oberteil")
     def oval(z, rx, ry, cy=0, seg=16, eck=2.3):
         r = []
         for j in range(seg):
@@ -294,6 +296,7 @@ def bauen(dazu=None, kopf=None):
             F.kugel((math.cos(a) * rx * 1.02, cy + math.sin(a) * ry * 1.03, z + .02), (.010, .007, .010), MESSING, 6, 3, GLANZ, rumpf(z))
     # Kragen der Weste
     # ---- Gürtel ----
+    ab("Unterteil")
     G = {"huefte": 1}
     F.ringe([oval(z, rx, ry, .004, 18) for z, rx, ry in ((.885, .150, .118), (.890, .158, .126), (.928, .152, .120), (.933, .143, .111))],
             [LEDER2, LEDER, LEDER, LEDER2], gewichte=G)
@@ -341,6 +344,7 @@ def bauen(dazu=None, kopf=None):
             gewichte={"oberschenkel.L": .45, "unterschenkel.L": .55})
     F.kugel((.093, -.084, .485), (.010, .006, .010), MESSING, 6, 3, GLANZ, {"oberschenkel.L": .45, "unterschenkel.L": .55})
     # ---- Schuh ----
+    ab("Schuhe")
     S = {"fuss.L": 1}
     def sohle(z, ein, h=0):
         r = []
@@ -363,6 +367,7 @@ def bauen(dazu=None, kopf=None):
         F.schlauch([(.068, y, z - .008), (.105, y - .003, z + .003), (.142, y, z - .008)], .006, HEMD, 6, gewichte=S)
 
     # ---- Arm ----
+    ab("Oberteil")
     O, U, H = {"oberarm.L": 1}, {"unterarm.L": 1}, {"hand.L": 1}
     a, b, c = (Vector(GELENKE[n][0]) for n in ("oberarm.L", "unterarm.L", "hand.L"))
     r1, r2 = (b - a), (c - b)
@@ -370,6 +375,7 @@ def bauen(dazu=None, kopf=None):
                [.030, .066, .077, .072, .078, .056], [HEMD, HEMD, HEMD, HEMD, HEMD2, HEMD2], 14,
                gewichte=[{"brust": .7, "oberarm.L": .3}, {"brust": .3, "oberarm.L": .7}, O, O, O, O])
     F.schlauch([a + r1 * .76, a + r1 * .78, a + r1 * .86, a + r1 * .90], [.058, .076, .075, .056], HEMD2, 12, gewichte=O)
+    ab("Koerper")
     F.schlauch([a + r1 * .82, b, b + r2 * .22, b + r2 * .5, b + r2 * .85], [.041, .040, .046, .041, .032], [HAUT] * 5, 12,
                gewichte=[O, {"oberarm.L": .5, "unterarm.L": .5}, U, U, U])
     # Handschuh mit Stulpe
@@ -386,9 +392,13 @@ def bauen(dazu=None, kopf=None):
     w = c + h * .030 + Vector((-.008, -.040, 0))
     F.schlauch([w, w + Vector((-.014, -.030, -.026)), w + Vector((-.026, -.026, -.058)), w + Vector((-.030, -.012, -.074))],
                [.019, .019, .016, .011], [LEDER, LEDER, HAUT, HAUT], 8, gewichte=H)
-    F.spiegeln(v0, len(F.p))
+    m0 = len(F.p); F.spiegeln(v0, m0)
+    # Die gespiegelte Seite gehört zu denselben Teilen
+    vor_ = [t for t, i in F.grenzen if i <= v0][-1]
+    F.grenzen += [(vor_, m0)] + [(t, i - v0 + m0) for t, i in list(F.grenzen) if v0 < i < m0]
 
     # ---- Halstuch ----
+    ab("Koerper")
     B = {"brust": 1}
     for i, (z, r, d) in enumerate(((1.372, .098, .034), (1.402, .083, .030))):
         ring = [Vector((math.cos(t) * r, .008 - .010 * math.sin(t) * -1 + math.sin(t) * r * .92, z + .016 * math.sin(t + .4 + i) + .006 * math.sin(5 * t))) for t in (2 * math.pi * k / 18 for k in range(19))]
@@ -417,6 +427,7 @@ def bauen(dazu=None, kopf=None):
                    quer=(1, 0, .35 * seite), eck=2.6)
 
     # ---- Schieferhammer auf dem Rücken ----
+    ab("Waffe")
     # Schräg über den Rücken: Stiel nach links unten, Kopf über der rechten Schulter
     u, o = Vector((.20, .135, .93)), Vector((-.235, .150, 1.46))
     ri = (o - u).normalized()
@@ -427,8 +438,10 @@ def bauen(dazu=None, kopf=None):
                [(.034, .034), (.038, .038), (.038, .038), (.028, .030), (.032, .034), (.026, .026), (.003, .010)], STAHL, 8, GLANZ, B, eck=3.2)
     F.kugel(o + ri * .034, (.018, .018, .014), HOLZ, 8, 5, gewichte=B)
     # Tragegurt
+    ab("Oberteil")
     gurt = [(-.128, .06, 1.315), (-.095, -.045, 1.335), (-.05, -.125, 1.22), (.03, -.122, 1.10), (.105, -.075, 1.01), (.135, .02, .97), (.09, .108, 1.02), (0, .125, 1.16), (-.09, .115, 1.28)]
     F.schlauch(gurt + gurt[:1], (.007, .019), LEDER, 8, gewichte=[rumpf(p[2]) for p in gurt + gurt[:1]], quer=(.75, -.3, .6), eck=3)
+    ab("Ende")
     if kopf:
         import koepfe
         von, bis = F.marken["gesicht"][0], F.marken["haare"][1]

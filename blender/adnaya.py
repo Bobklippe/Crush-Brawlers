@@ -193,7 +193,9 @@ def ruesche(F, mitte, achse, quer, r0, r1, l, gew, wellen=9, farb=RUESCHE):
 
 
 def koerper(F):
-    v0 = len(F.p)
+    v0 = len(F.p); F.grenzen = []
+    ab = lambda teil: F.grenzen.append((teil, len(F.p)))      # ab hier gehört alles zu diesem Teil, siehe adnaya_teile.py
+    ab("Oberteil")
     seg = 26
     # ---- Hemd: rundes Bäuchlein, unten weit ----
     R, C, W = [], [], []
@@ -233,6 +235,7 @@ def koerper(F):
                [HEMD, HEMD, misch(HEMD, HEMD3, .4), misch(HEMD, HEMD3, .3), HEMD, HEMD2], 14, gewichte=[{"brust": .8, "oberarm.L": .2}, {"brust": .5, "oberarm.L": .5}, {"brust": .2, "oberarm.L": .8}, O, O, O])
     quer = e1.cross(Vector((0, 1, 0))).normalized()
     ruesche(F, a + r1 * .54, e1, quer, .044, .066, .034, O)
+    ab("Koerper")
     F.schlauch([a + r1 * .50, a + r1 * .80, b, b + r2 * .25, b + r2 * .60, b + r2 * .92, c + r2 * .04], [.032, .033, .031, .034, .035, .026, .025], [HAUT2, HAUT, HAUT, HAUT, HAUT, misch(HAUT, HAUT2, .35), HAUT], 12,
                gewichte=[O, O, {"oberarm.L": .5, "unterarm.L": .5}, U, U, {"unterarm.L": .7, "hand.L": .3}, Hd])
     h = (Vector(GELENKE["hand.L"][1]) - c).normalized()
@@ -243,6 +246,7 @@ def koerper(F):
     w = c + h * .014 + Vector((-.006, -.026, 0))
     F.schlauch([w, w + Vector((-.009, -.015, -.012)), w + Vector((-.014, -.015, -.029))], [.0115, .0112, .0060], [HAUT, HAUT, misch(HAUT, koepfe.ROUGE, .2)], 7, gewichte=Hd)
     # ---- Schlabberhose: zu groß, staucht sich über den Stiefeln in Wülsten ----
+    ab("Unterteil")
     OS, US = {"oberschenkel.L": 1}, {"unterschenkel.L": 1}
     B = [(.318, .056, .070, .088), (.285, .060, .074, .092), (.245, .064, .073, .083), (.205, .066, .070, .078), (.178, .067, .074, .080), (.160, .067, .066, .073), (.142, .068, .077, .084), (.122, .068, .067, .074), (.110, .069, .079, .087), (.100, .069, .070, .077), (.088, .070, .080, .089), (.076, .070, .074, .082), (.080, .070, .058, .064)]
     gw = [{"huefte": .8, "oberschenkel.L": .2}, {"huefte": .35, "oberschenkel.L": .65}, OS, {"oberschenkel.L": .8, "unterschenkel.L": .2}, {"oberschenkel.L": .45, "unterschenkel.L": .55}, {"oberschenkel.L": .2, "unterschenkel.L": .8}] + [US] * 7
@@ -255,6 +259,7 @@ def koerper(F):
             C.append(misch(HOSE, HOSE3, .35) if i in (4, 6, 8, 10) else misch(HOSE, HOSE2, .55) if i in (5, 7, 9, 12) else HOSE); W.append(gw[i])
     F.ringe([R[k * 16:k * 16 + 16] for k in range(len(B))], C, MATT, W)
     # ---- Stiefelchen: rund, geschnürt, helle Sohle ----
+    ab("Schuhe")
     S = {"fuss.L": 1}
     schuh = [(.058, .034, .080), (.046, .048, .104), (.012, .052, .108), (-.020, .053, .092), (-.054, .057, .076), (-.090, .056, .066), (-.118, .042, .052), (-.130, .014, .036)]
     F.ringe([[(.069 + math.copysign(abs(math.cos(t)) ** .8, math.cos(t)) * bb, y, .020 + max(0, math.sin(t)) ** .8 * (hh - .020)) for t in (2 * math.pi * j / 14 for j in range(14))] for y, bb, hh in schuh],
@@ -267,8 +272,12 @@ def koerper(F):
         F.schlauch([(.069 - .020, y - .004 * q, z - .006), (.069, y, z + .0025), (.069 + .020, y + .004 * q, z - .006)], .0042, SOHLE, 5, gewichte=S)
     for q in (1, -1):        # Schleife
         F.schlauch([(.069, -.024, .097), (.069 + q * .016, -.028, .108), (.069 + q * .029, -.034, .097), (.069 + q * .013, -.033, .092), (.069, -.024, .097)], .0038, SOHLE, 5, gewichte=S)
-    F.spiegeln(s0, len(F.p))
+    m0 = len(F.p); F.spiegeln(s0, m0)
+    # Die gespiegelte Seite gehört zu denselben Teilen
+    F.grenzen += [("Oberteil", m0)] + [(t, i - s0 + m0) for t, i in list(F.grenzen) if s0 < i < m0]
+    ab("Unterteil")
     F.ringe([[(math.cos(t) * rx, math.sin(t) * ry, z) for t in (2 * math.pi * j / 18 for j in range(18))] for z, rx, ry in ((.372, .098, .092), (.330, .116, .104), (.285, .118, .104), (.252, .090, .082), (.240, .04, .04))], [HOSE2, HOSE, HOSE, HOSE, HOSE2], gewichte={"huefte": 1})
+    ab("Ende")
     F.marken["rumpf"] = [(v0, len(F.p))]
 
 

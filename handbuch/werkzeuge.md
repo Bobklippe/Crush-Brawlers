@@ -4,16 +4,17 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 
 ## Gemeinsamer Aufbau, gilt für jedes neue Werkzeug
 
-- Links oben runde Auswahlknöpfe mit „Zum Spiel“ am Ende, rechts oben die Werkzeuge, dazu eine Leiste mit Griff zum Ziehen und Zuklappen: quer rechts, hochkant unten. Griff und Stil: `src/werkbank.ts`, `src/werkbank.css`.
+- Unten links ein Aufklappmenü mit allen Arenen oder Figuren und „Zum Spiel“ am Ende (`MENUE` und `amMenue` in `src/werkbank.ts`, Wunsch vom 30.12.2026: weniger Knöpfe, mehr Bild), rechts oben die Werkzeuge, dazu eine Leiste mit Griff zum Ziehen und Zuklappen: quer rechts, hochkant unten. Griff und Stil: `src/werkbank.ts`, `src/werkbank.css`.
 - Jedes Textfeld bekommt ein Mikrofon (`mitMikrofon`). Was jemand geschrieben hat, bleibt auf dem Gerät gespeichert, bis es abgeschickt ist.
 - **Immer hochkant und quer prüfen:** `node werkzeuge/werkbank.mjs [arena|figur|klang|liste]`, dauert lange, im Hintergrund starten und dabei keine Quelldateien ändern. Bilder in `pruefbilder/bank_*`. Neues Werkzeug dort eintragen.
 
 ## Charaktereditor (`diashow.html?figur=tilda|onno|adnaya|kai|sojina`)
 
 - Zeigt Entwürfe mit Buchstaben, mischbar je Teil, mit Bewegungen, Zoom und Farben. Code: `src/diashow/` (`sammlung.ts` alle Entwürfe, Namen und die gewählte Mischung in `gewaehlt`, `buehne.ts` Bild, `main.ts` Bedienung). Prüfen mit `node werkzeuge/diashow.mjs`.
-- Entwürfe entstehen aus Skripten und lassen sich jederzeit neu bauen: Köpfe `blender/koepfe.py`, `onno_koepfe.py`, `adnaya_koepfe.py`, ganze Figuren `papakai_teile.py` und `papakai_ausruestung.py` (Beepbob, Kürzel `kai`), `sojina_teile.py`. Fertige Modelle: `public/modelle/koepfe*.glb`, `entwuerfe-*.glb`. Entwürfe nie löschen, auch nicht gewählte.
-- Im Modell heißen die Netze `<Teil>_<Buchstabe>`, danach richtet sich der Editor.
-- **Jede neue Figur bekommt von Anfang an getrennte Teile:** Gesicht, Haare, Kopfschmuck oder Helm, Oberteil, Unterteil, Schuhe, Waffe, Farbe, je nach Figur mehr. Oberteil und Unterteil immer getrennt, und jedes Oberteil muss zu jedem Unterteil passen (gleiche Naht an der Taille, unter Röcken eine Hose, nie nackte Haut). Vorbild: `sojina_teile.py`. Tilda, Onno und Adnaya haben bisher nur wählbare Köpfe.
+- Entwürfe entstehen aus Skripten und lassen sich jederzeit neu bauen: Köpfe `blender/koepfe.py`, `onno_koepfe.py`, `adnaya_koepfe.py`, Kleidung dazu `tilda_teile.py`, `onno_teile.py`, `adnaya_teile.py` (A ist immer der Stand im Spiel, die Grenzen der Teile stehen als `ab("Oberteil")` in der Grundfigur; exportiert wird immer hiermit, die `…koepfe.py` allein würde die Kleidung verlieren), ganze Figuren `papakai_teile.py` und `papakai_ausruestung.py` (Beepbob, Kürzel `kai`), `sojina_teile.py`. Fertige Modelle: `public/modelle/koepfe*.glb`, `entwuerfe-*.glb`. Entwürfe nie löschen, auch nicht gewählte.
+- Im Modell heißen die Netze `<Teil>_<Buchstabe>`, danach richtet sich der Editor. Kleidung steht in `sammlung.ts` als `kleid(...)`: Die Seiten der Köpfe zeigen sie wie im Spiel, neue Stücke gibt es unter „Mischen“. „Farbe“ sind dort die acht Farbdesigns aus dem Spiel (`faerbe` in `buehne.ts`).
+- Ganze Sätze oder bunte Mischungen anziehen und ansehen: `node werkzeuge/kleidung.mjs <figur> hoch ABCD012 rennen E`. Nach neuen Teilen immer auch rennend und jubelnd prüfen.
+- **Jede neue Figur bekommt von Anfang an getrennte Teile:** Gesicht, Haare, Kopfschmuck oder Helm, Oberteil, Unterteil, Schuhe, Waffe, Farbe, je nach Figur mehr. Oberteil und Unterteil immer getrennt, und jedes Oberteil muss zu jedem Unterteil passen (gleiche Naht an der Taille, unter Röcken eine Hose, nie nackte Haut). Vorbild: `sojina_teile.py`. Schnittmusterkasten für Kleidung mit gemeinsamer Naht: `blender/kleidteile.py` (Rumpf, Rohr, Naht, Saum, Knopf, Strick, Schuh, dazu `teile_bilder` und `teile_export`).
 - **Abschnitte:** `src/diashow/abschnitte.ts` ist die eine Liste für alle Figuren. Hauptabschnitte ohne Varianten zeigt der Editor mit „Wünschen“. Ein neuer Abschnitt dort erscheint sofort bei jeder Figur, danach die Varianten für alle Figuren in Blender bauen.
 - **Skin-Editor:** „Skin entwerfen“ in der Leiste (`src/diashow/skin.ts`). Name, Thema und je Abschnitt ein Wunsch, landet unter „Skins“ in der Wunschliste. Eigene Skins lassen sich von dort wieder öffnen und ändern, fremde dienen als Vorlage. Geht als lesbarer Text hin und zurück (`alsText`, `ausText`).
 - **Fünf Vorschläge je Abschnitt, Pflicht:** `src/diashow/vorschlaege.ts`, für jede Figur, jeden Abschnitt und jeden weiteren Skin, immer im Stil des Skins. Fehlt etwas, meldet es `tsc`. Es sind Ideen in Worten, gebaut wird, was die drei freigeben.
@@ -56,6 +57,7 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 | `werkzeuge/balance.mjs` | Balance messen, siehe `werkzeuge/balance/REGELWERK.md` |
 | `werkzeuge/balance/ursache.mjs <figur> [Kämpfe]` | woher kommt die Stärke einer Figur: ändert je eine Eigenschaft und misst neu. Vorher `balance.mjs plan`, das bündelt den Rechenkern |
 | `werkzeuge/tempo.mjs`, `kosten.mjs` | Bilder pro Sekunde, Aufwand der Bildteile |
+| `werkzeuge/rechenzeit.mjs` | Welche Funktionen den Prozessor je Bild am meisten kosten, geht auch bei belegter Grafikkarte |
 | `werkzeuge/<arena oder figur>.mjs`, `szenen.mjs`, `etagen.mjs` | Prüfbilder aus dem laufenden Spiel |
 | `werkzeuge/online.mjs`, `lobby.mjs`, `rangliste.mjs`, `clan.mjs` | Online-Teile prüfen |
 | `werkzeuge/bedienung.mjs` | Bedienung mit Touch und Tasten prüfen, immer allein laufen lassen |

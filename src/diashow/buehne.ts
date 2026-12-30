@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
+  AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, SRGBColorSpace, Vector3, Vector4, WebGLRenderer,
   type AnimationAction, type AnimationClip, type Bone, type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -13,6 +13,8 @@ import { pinselstruktur } from '../bild/pinsel';
 import { GUETE, schaetze } from '../bild/qualitaet';
 import { druck } from '../bild/druck';
 import { AUSSEHEN } from '../bild/figur';
+import { faerbeUm } from '../bild/kleidung';
+import { FARBTON } from '../farben';
 import { Kette } from '../bild/kette';
 import { WEICH, Weiches } from '../bild/weich';
 import { einstellungen } from '../einstellungen';
@@ -138,16 +140,37 @@ export class Buehne {
     this.sichtbar = wahlen.length;
     wahlen.forEach((w, i) => {
       const f = this.figur(i);
-      f.feld = felder[i]!;
+      f.feld = felder[i]!; if (f.weiches) f.weiches.haube = !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && this.s.figur !== 'sojina';
       this.s.figurweise?.farben[w.Farbe!]!.forEach((q, j) => f.plaetze[j]!.set(q));
       for (const n of f.netze) {
         const teil = this.teile.find((t) => n.name.startsWith(`${t}_`));
         n.visible = !teil || n.name === `${teil}_${w[teil]}`;
+        if (n.visible && !this.s.figurweise && w.Farbe) this.faerbe(n as SkinnedMesh, w.Farbe);
       }
     });
     this.alle.forEach((f, i) => { f.gruppe.visible = i < this.sichtbar; });
     this.vielfach.cameras = this.alle.slice(0, this.sichtbar).map((f) => f.kamera);
     this.passeAn();
+  }
+
+  /** Farbdesign aus dem Spiel. Neue Kleidung kennt das Spiel noch nicht, sie bekommt den Farbton auf alles, was nicht Leder, Metall oder Weiß ist. */
+  private faerbe(n: SkinnedMesh, b: string): void {
+    const u = n.userData as { grund?: SkinnedMesh['geometry']; farbe?: string };
+    if ((u.farbe ?? 'A') === b) return;
+    if (n.geometry !== (u.grund ??= n.geometry)) n.geometry.dispose();
+    n.geometry = u.grund;
+    u.farbe = b;
+    const art = 'ABCDEFGH'.indexOf(b);
+    if (art < 1) return;
+    faerbeUm(n, this.s.figur, art, FARBTON[art]);
+    if (!/^(Kopfschmuck|Oberteil|Unterteil|Schuhe)_[^A]/.test(n.name)) return;
+    const f = n.geometry.getAttribute('color'), alt = u.grund.getAttribute('color'), c = new Color(), h = { h: 0, s: 0, l: 0 };
+    for (let i = 0; i < f.count; i++) {
+      c.setRGB(alt.getX(i), alt.getY(i), alt.getZ(i)).getHSL(h, SRGBColorSpace);
+      if (h.s < 0.22 || (h.h > 0.016 && h.h < 0.1)) continue;
+      c.setHSL(FARBTON[art]!, Math.min(0.85, h.s) * (n.name.startsWith('Unterteil') ? 0.5 : 1), h.l, SRGBColorSpace);   // unten ruhiger, sonst ist alles eine Farbe
+      f.setXYZ(i, c.r, c.g, c.b);
+    }
   }
 
   /** Licht und Teilchen der ersten Figur. `zeig` lässt einen Treffer aufblitzen. */

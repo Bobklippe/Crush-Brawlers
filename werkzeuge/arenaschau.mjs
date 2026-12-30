@@ -10,12 +10,12 @@ const bild = (n) => s.screenshot({ path: `pruefbilder/schau_${n}.png` });
 const kreis = async (x, y, r) => { await s.mouse.move(x + r, y); await s.mouse.down(); for (let i = 1; i <= 24; i++) await s.mouse.move(x + r * Math.cos(i * Math.PI / 12), y + r * 0.7 * Math.sin(i * Math.PI / 12)); await s.mouse.up(); };
 await s.goto(`${adresse}arena.html`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(3000);
 for (const o of ['dachgarten', 'leuchtturm', 'traummond', 'traeger', 'burgruine']) {
-  await s.click(`[data-ort=${o}]`); await s.waitForTimeout(6000);
+  await s.selectOption('.ortwahl', o); await s.waitForTimeout(6000);
   await bild(o);
 }
 const nacht = s.locator('.streifen button[title*="Geisterhände"]').first(); await nacht.click(); await s.waitForTimeout(2500); await bild('nacht');
 pruefe('Sprung zur Gefahr', (await s.textContent('.jetzt')).includes('Geisterhände'));
-await s.click('[data-ort=dachgarten]');
+await s.selectOption('.ortwahl', 'dachgarten');
 for (const f of ['tilda', 'onno', 'sojina', 'kai', 'adnaya']) await s.click(`[data-neu=${f}]`);
 await s.click('[data-tu=kampf]'); await s.waitForTimeout(9000);
 const a = await stand(); pruefe('Kampf läuft', a.kampf && a.stelle > 250, a.stelle);

@@ -20,7 +20,7 @@ import { Ablehnung, konto } from '../netz/konto';
 import type { Ereignis } from '../regeln/spiel';
 import { FIGUREN } from '../regeln/werte';
 import { deutsch } from '../texte';
-import { GRIFF, ziehgriff } from '../werkbank';
+import { amMenue, GRIFF, MENUE, ziehgriff } from '../werkbank';
 import { alsWav, anschlag, entschluessle, hebeAuf, holeAuf, huelle, spiele, spitze, still, ton, versatz, wirfWeg, type Schnitt } from './klang';
 import { bewegungen, fuehreVor, type Bewegung, type Vorfuehrung } from './zuege';
 
@@ -36,11 +36,11 @@ const schau = document.querySelector<HTMLElement>('#schau')!, SPEICHER = 'klangs
 const DREIECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14-8.5z"/></svg>';
 schau.innerHTML = `
   <div class="buehne"><canvas id="bild"></canvas><p class="jetzt" role="status"></p><p class="laden">Die Bühne wird aufgebaut …</p>
-    <div class="kopf"><header><h1>Klang-Editor</h1><div class="orte" role="group" aria-label="Figur">${WAHL.map((f) => `<button data-figur="${f}">${ANZEIGE[f]}</button>`).join('')}<a href="./">Zum Spiel</a></div></header>
+    <div class="kopf"><header><h1>Klang-Editor</h1></header>
       <div class="werkzeug"><button data-tu="ansicht" title="Ansicht zurücksetzen">Ansicht</button></div></div></div>
   <section class="zeit" aria-label="Zeit">
     <div class="balken"><div class="streifen"><i class="klangbeginn" title="Hier setzt der Klang ein"></i></div><input type="range" min="0" step="1" value="0" aria-label="Zeitpunkt" /></div>
-    <div class="reihe"><button data-tu="spielen" class="haupt">Abspielen</button><button data-tu="zweimal" title="Spielt die Bewegung zweimal schnell hintereinander, der Zufall wählt wie im Spiel">Zweimal wie im Spiel</button><button data-tu="langsam">Zeitlupe</button></div>
+    <div class="reihe">${MENUE('Figur', WAHL.map((f) => [f, ANZEIGE[f]]))}<button data-tu="spielen" class="haupt">Abspielen</button><button data-tu="zweimal" title="Spielt die Bewegung zweimal schnell hintereinander, der Zufall wählt wie im Spiel">Zweimal wie im Spiel</button><button data-tu="langsam">Zeitlupe</button></div>
   </section>
   <aside>${GRIFF}<div class="innen">
     <div class="wahl"><button data-tu="davor" aria-label="Vorige Bewegung">‹</button><select aria-label="Bewegung"></select><button data-tu="danach" aria-label="Nächste Bewegung">›</button></div>
@@ -203,7 +203,7 @@ function maleKnoepfe(): void {
   knopf('langsam').setAttribute('aria-pressed', String(langsam));
   const b = liste.find((x) => x.id === zug);
   if (b) $('.jetzt').textContent = `${ANZEIGE[figur]}: ${name(b)}`;
-  for (const k of alle('[data-figur]')) k.setAttribute('aria-current', String(k.dataset.figur === figur));
+  $<HTMLSelectElement>('.ortwahl').value = figur;
 }
 function hinweis(t: string): HTMLElement { const h = document.createElement('p'); h.className = 'leise'; h.textContent = t; return h; }
 function zeile(q: string, t: string, an: boolean): HTMLElement {
@@ -384,11 +384,10 @@ const TUN: Record<string, () => void> = {
 schau.addEventListener('click', (e) => {
   const k = (e.target as HTMLElement).closest<HTMLElement>('button');
   if (!k) return;
-  const { tu, figur: f, platz: n, quelle, zweck } = k.dataset;
+  const { tu, platz: n, quelle, zweck } = k.dataset;
   // Während der Aufnahme beendet jeder andere Knopf nur die Aufnahme
   if (recorder && tu !== 'aufnehmen') { recorder.stop(); return; }
   if (tu) TUN[tu]?.();
-  else if (f) zeige(f as Wahl, zug);
   else if (n) { platz = Number(n) as Nr; maleKlang(); hoere(); }
   else if (quelle === 'eigen') hoere();
   else if (quelle === '') { if (!jetzt() || belege(null)) { maleKlang(); starte(1); } }
@@ -399,6 +398,8 @@ schau.addEventListener('click', (e) => {
     maleKlang(); hoere();
   } else if (zweck) { aendere((s) => { s.k[platz]!.vorlage = zweck === 'vorlage'; }); maleKlang(); }
 });
+// Auch hier beendet ein Wechsel während der Aufnahme nur die Aufnahme
+amMenue($('.ortwahl'), () => figur, (f) => { if (recorder) { recorder.stop(); $<HTMLSelectElement>('.ortwahl').value = figur; } else zeige(f as Wahl, zug); });
 wahl.addEventListener('change', () => { zeige(figur, wahl.value); starte(1); wahl.blur(); });
 datei.addEventListener('change', () => { const d = datei.files?.[0]; datei.value = ''; if (d) void nimmTon(d, d.name.replace(/\.\w+$/, '').slice(0, 30), kennung(), platz); });
 zeitregler.addEventListener('input', () => { halte(); stelle = Number(zeitregler.value); folge(true); });

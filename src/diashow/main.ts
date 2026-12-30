@@ -4,7 +4,7 @@ import './diashow.css';
 import { haltAktuell } from '../aktuell';
 import { diktiert, mitMikrofon } from '../diktat';
 import { Ablehnung, konto } from '../netz/konto';
-import { GRIFF, ziehgriff } from '../werkbank';
+import { amMenue, GRIFF, MENUE, ziehgriff } from '../werkbank';
 import { Buehne, KOPFZUEGE, type Feld, type Wahl } from './buehne';
 import { ABSCHNITTE, ausText, fehlend, type Abschnitt } from './abschnitte';
 import { JETZT, SAMMLUNGEN } from './sammlung';
@@ -35,8 +35,7 @@ const seiten: Seite[] = ['alle', ...S.varianten.map((v) => v.buchstabe), 'mische
 schau.classList.toggle('ganz', !!ganz);
 schau.insertAdjacentHTML('beforeend', `
   <div class="felder"></div>
-  <header><h1>${S.titel}</h1><p>${S.frage}</p>
-    <div class="figuren">${SAMMLUNGEN.map((s) => `<a href="?figur=${s.figur}"${s === S ? ' aria-current="page"' : ''}>${s.name}</a>`).join('')}<a href="./">Zum Spiel</a></div></header>
+  <header><h1>${S.titel}</h1><p>${S.frage}</p></header>
   <div class="werkzeug">
     <button data-tu="nah"></button>${ganz ? '' : '<button data-tu="bewegung"></button>'}<button data-tu="licht"></button>${ganz ? `<div class="zuege" role="group" aria-label="Bewegung">${ganz.zuege.map((z) => `<button data-zug="${z.id}">${z.name}</button>`).join('')}</div>` : '<button data-tu="wind">Windstoß</button>'}
   </div>
@@ -56,7 +55,7 @@ schau.insertAdjacentHTML('beforeend', `
         </div>
       </div></div>
     </section>
-    <nav aria-label="Bilder">${seiten.map((s) => `<button data-seite="${s}">${s === 'alle' ? 'Alle' : s === 'mischen' ? 'Mischen' : kurz(s)}</button>`).join('')}</nav>
+    <div class="fuss">${MENUE('Figur', SAMMLUNGEN.map((s) => [s.figur, s.name]), S.figur)}<nav aria-label="Bilder">${seiten.map((s) => `<button data-seite="${s}">${s === 'alle' ? 'Alle' : s === 'mischen' ? 'Mischen' : kurz(s)}</button>`).join('')}</nav></div>
   </footer>
   <dialog>
     <h2>So in die Wunschliste legen?</h2>
@@ -68,7 +67,9 @@ schau.insertAdjacentHTML('beforeend', `
 
 const $ = <T extends HTMLElement>(s: string) => schau.querySelector<T>(s)!;
 const felder = $('.felder'), karte = $('.karte'), reihen = $('.reihen'), tafel = $('.tafel'), griff = $('.griff'), fach = $('.fach'), innen = $('.innen'), hinweis = $('.hinweis'), dialog = $<HTMLDialogElement>('dialog'), wunsch = $<HTMLTextAreaElement>('#wunsch');
-const gleich = (b: string): Wahl => b === S.mischung?.buchstabe ? { ...S.mischung.wahl } : Object.fromEntries(S.teile.map((t) => [t.netz, b]));
+const gleich = (b: string): Wahl => b === S.mischung?.buchstabe ? { ...S.mischung.wahl } : Object.fromEntries(S.teile.map((t) => [t.netz, t.kleid ? S.gewaehlt?.[t.netz] ?? 'A' : b]));
+/** Hat die Figur neben Köpfen auch Kleidung zum Mischen? */
+const kleidung = S.teile.some((t) => t.kleid);
 
 let seite: Seite = S.start ?? 'alle';
 let mix: Wahl = S.gewaehlt ?? gleich('A');
@@ -77,19 +78,23 @@ let fx = ohneWirkung();
 let bewegung = 'stehen';
 /** Die zuletzt übernommene Zeile im Textfeld. Nur sie wird beim nächsten Übernehmen ersetzt. */
 let zeile = '';
-let nah = !ganz, tag = false, dreht = true;
+let nah = !ganz && !kleidung, tag = false, dreht = true;
 try {
   const m = JSON.parse(localStorage.getItem(MERK) ?? 'null') as { mix?: Wahl; fx?: Record<string, string>; wunsch?: string; zeile?: string } | null;
   // Früher gemerkte Mischungen kennen nur „Kleidung“ für beides
   if (m?.mix?.Kleid) m.mix = { ...m.mix, Oberteil: m.mix.Kleid, Unterteil: m.mix.Kleid };
-  if (m?.mix && S.teile.every((t) => m.mix![t.netz]! in t.varianten)) mix = m.mix;
+  if (m?.mix?.Anzug) m.mix = { ...m.mix, Oberteil: m.mix.Anzug, Unterteil: m.mix.Anzug, Schuhe: m.mix.Anzug };
+  // Kommt ein Teil neu dazu, bleibt die gemerkte Mischung und das neue Teil steht auf dem Stand im Spiel
+  if (m?.mix) mix = Object.fromEntries(S.teile.map((t) => [t.netz, m.mix![t.netz]! in t.varianten ? m.mix![t.netz]! : mix[t.netz]!]));
   for (const k in WIRKUNG) if (m?.fx && m.fx[k]! in WIRKUNG[k]!) fx[k] = m.fx[k]!;
   wunsch.value = m?.wunsch ?? '';
   zeile = m?.zeile ?? '';
 } catch { /* nichts gemerkt */ }
 const merke = () => { try { localStorage.setItem(MERK, JSON.stringify({ mix, fx, wunsch: wunsch.value, zeile })); } catch { /* egal */ } };
 
+amMenue($('.ortwahl'), () => S.figur, (f) => { location.href = `?figur=${f}`; });
 const buehne = new Buehne(bild);
+if (kleidung) buehne.nah = 0;
 /** Mischen oder Skin entwerfen, beides in derselben Leiste. */
 let modus: 'mischen' | 'skin' = vorlage || location.hash === '#entwerfen' ? 'skin' : 'mischen';
 const skin = new SkinEditor(S.name, S.figur, vorlage, {
@@ -105,7 +110,7 @@ haltAktuell(() => !diktiert() && !dialog.open && !schreibt() && !skin.geaendert)
 function satz(): string {
   const [erster] = S.teile;
   const b = mix[erster!.netz]!;
-  if (S.teile.every((t) => mix[t.netz] === b)) return b === JETZT ? (S.varianten.find((v) => v.buchstabe === JETZT)!.name) : `${b} (${S.varianten.find((v) => v.buchstabe === b)!.name})`;
+  if (S.varianten.some((v) => v.buchstabe === b) && S.teile.every((t) => mix[t.netz] === gleich(b)[t.netz])) return b === JETZT ? (S.varianten.find((v) => v.buchstabe === JETZT)!.name) : `${b} (${S.varianten.find((v) => v.buchstabe === b)!.name})`;
   return S.teile.map((t) => `${t.name} ${kurz(mix[t.netz]!)}`).join(', ');
 }
 const effekte = () => ABSCHNITTE.filter((a) => a.id in WIRKUNG && fx[a.id] !== 'A').map((a) => `, ${a.name} ${fx[a.id]} (${WIRKUNG[a.id]![fx[a.id]!]})`).join('');
@@ -117,7 +122,7 @@ const neben = () => quer() && schau.clientHeight <= 480;
 /** Größe der Auswahl als Anteil am Bildschirm, je Lage gemerkt. 0 heißt eingeklappt. */
 const GROESSE = 'charaktereditor:groesse';
 const lage = () => (neben() ? 'neben' : quer() ? 'quer' : 'hoch');
-const teile: Record<string, number> = { neben: 0.46, quer: 0.4, hoch: 0.46 };
+const teile: Record<string, number> = { neben: 0.46, quer: 0.4, hoch: innerHeight < 700 ? 0.38 : 0.46 };
 const offen: Record<string, number> = { ...teile };
 try { Object.assign(teile, JSON.parse(localStorage.getItem(GROESSE) ?? '{}')); } catch { /* Vorgabe */ }
 for (const l in teile) if (teile[l]! > 0) offen[l] = teile[l]!;
@@ -127,7 +132,11 @@ function stelleTafel(): void {
   schau.classList.toggle('neben', l === 'neben');
   requestAnimationFrame(() => schau.style.setProperty('--tafel', `${l === 'neben' ? tafel.offsetWidth : 0}px`));
   tafel.classList.toggle('zu', t === 0);
-  if (l === 'neben') { tafel.style.width = t ? `${t * schau.clientWidth}px` : ''; fach.style.height = ''; } else { tafel.style.width = ''; fach.style.height = `${Math.min(t * schau.clientHeight, innen.offsetHeight)}px`; }
+  if (l === 'neben') { tafel.style.width = t ? `${t * schau.clientWidth}px` : ''; fach.style.height = ''; } else { tafel.style.width = ''; 
+    // Hochkant bleibt von der Figur immer ein ordentliches Stück zu sehen
+    const rest = quer() ? Infinity : schau.clientHeight - $('header').offsetHeight - ($('footer').offsetHeight - fach.offsetHeight) - 90;
+    fach.style.height = `${Math.max(0, Math.min(t * schau.clientHeight, innen.offsetHeight, rest))}px`;
+  }
 }
 /** Platz für die Figur beim Mischen: alles, was die Auswahl frei lässt. */
 function mischfeld(): Feld {
@@ -152,8 +161,6 @@ function zeigAbschnitt(a: Abschnitt | null): void {
 /** Bildfelder: bei „Alle“ nebeneinander, hochkant zwei Spalten. */
 function verteile(neu = false): void {
   if (seite === 'mischen') stelleTafel();
-  // Die Auswahl der Figuren endet dort, wo die Werkzeuge anfangen
-  $('.figuren').style.maxWidth = quer() ? `${Math.max(150, $('.werkzeug').offsetLeft - $('.figuren').offsetLeft - 14)}px` : '';
   const b = schau.clientWidth, h = schau.clientHeight, art = seite === 'alle' ? 'alle' : `${nah}`;
   // Wer nur den Buchstaben oder ein Teil wechselt, behält Zoom und Ausschnitt genau so, wie er sie eingestellt hat
   if (neu || art !== davorArt) { sicht = { k: 1, x: 0, y: 0 }; fuss = {}; }
@@ -164,6 +171,8 @@ function verteile(neu = false): void {
   if (seite !== 'alle') {
     const f: Feld = seite === 'mischen' ? mischfeld() : quer() ? { x: 0, y: 0, b, h, unten: nah ? unten * 0.6 : unten } : { x: 0, y: oben, b, h: h - oben - unten };
     if (!quer()) felder.append(rahmen(f, ''));
+    // Hochkant sitzen die Pfeile in der Mitte des Bildes, quer dort, wo das Stilblatt sie hinsetzt
+    for (const k of schau.querySelectorAll<HTMLElement>('.pfeil')) k.style.top = quer() ? '' : `${Math.round(f.y + Math.max(4, f.h / 2 - 32))}px`;
     grund = [f];
     buehne.zeige([seite === 'mischen' ? mix : gleich(seite)], [f]);
     if (sicht.k > 1) lupe(1, 0, 0);
@@ -300,7 +309,7 @@ const TUN: Record<string, (k: HTMLElement) => void> = {
   licht: () => { tag = !tag; buehne.licht(tag); male(); },
   wind: () => buehne.windstoss(),
   zurueck: () => blaettere(-1), weiter: () => blaettere(1),
-  nehmen: () => { mix = gleich(seite); gehe('mischen'); uebernimm(); },
+  nehmen: () => { const kopf = gleich(seite); mix = Object.fromEntries(S.teile.map((t) => [t.netz, t.kleid ? mix[t.netz]! : kopf[t.netz]!])); gehe('mischen'); uebernimm(); },
   uebernehmen: uebernimm, abschicken, senden: () => void sende(), kopieren: (k) => void kopiere(k), zu: () => dialog.close(),
 };
 
@@ -346,7 +355,10 @@ schau.addEventListener('click', (e) => {
   else if (k.dataset.seite) gehe(k.dataset.seite);
   else if (k.dataset.zug) { bewegung = k.dataset.zug; buehne.bewege(bewegung); male(); }
   else if (k.dataset.teil) {
-    mix = { ...mix, [k.dataset.teil]: k.dataset.wert! }; merke(); male();
+    mix = { ...mix, [k.dataset.teil]: k.dataset.wert! }; merke();
+    // In der Nahansicht wäre ein neues Kleidungsstück gar nicht zu sehen
+    if (!ganz && nah && k.dataset.teil !== 'Kopfschmuck' && S.teile.find((t) => t.netz === k.dataset.teil)?.kleid) { nah = false; buehne.nah = 0; }
+    male();
     schau.querySelector<HTMLElement>(`[data-teil="${k.dataset.teil}"][data-wert="${k.dataset.wert}"]`)?.focus();
   } else if (k.dataset.fx) {
     const { fx: teil, wert } = k.dataset;

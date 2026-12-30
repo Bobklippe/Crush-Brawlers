@@ -17,7 +17,7 @@ import { Ablehnung, konto } from '../netz/konto';
 import { ARENA_WAHL, type ArenaName } from '../regeln/arena';
 import { type Ereignis, kopiere, type Zustand } from '../regeln/spiel';
 import { FIGUREN } from '../regeln/werte';
-import { GRIFF, ziehgriff } from '../werkbank';
+import { amMenue, GRIFF, MENUE, ziehgriff } from '../werkbank';
 import { Band, flaechen, JE_SEKUNDE, type Kampfzeit, LAENGSTENS } from './band';
 
 interface Wunsch {
@@ -46,11 +46,11 @@ const ANZEIGE: Record<Wahl, string> = { tilda: 'Tilda', onno: 'Onno', adnaya: 'A
 schau.innerHTML = `
   <div class="buehne"><canvas id="bild"></canvas><canvas id="striche"></canvas>
     <p class="tipp"></p><p class="jetzt" role="status"></p><p class="laden">Die Arena wird aufgebaut …</p>
-    <div class="kopf"><header><h1>Arena-Editor</h1><div class="orte" role="group" aria-label="Arena">${ARENA_WAHL.map((o) => `<button data-ort="${o}">${name(o)}</button>`).join('')}<a href="./">Zum Spiel</a></div></header>
+    <div class="kopf"><header><h1>Arena-Editor</h1></header>
       <div class="werkzeug"><button data-tu="kreisen">Einkreisen</button><button data-tu="uebersicht">Ganze Arena</button><button data-tu="flaechen">Flächen zeigen</button></div></div></div>
   <section class="zeit" aria-label="Zeit">
     <div class="balken"><div class="streifen"></div><input type="range" min="0" step="1" value="0" aria-label="Zeitpunkt" /></div>
-    <div class="reihe"><button data-tu="spielen" class="haupt"></button><button data-tu="zurueck" aria-label="Ein kleines Stück zurück">‹ Bild</button><button data-tu="vor" aria-label="Ein kleines Stück vor">Bild ›</button>
+    <div class="reihe">${MENUE('Arena', ARENA_WAHL.map((o) => [o, name(o)]))}<button data-tu="spielen" class="haupt"></button>
       <button data-tu="langsam">Zeitlupe</button><button data-tu="kampf">Kämpfen lassen</button><select class="sprung" aria-label="Zu einer Gefahr springen"></select><span class="uhr"></span></div>
   </section>
   <aside>${GRIFF}<div class="innen">
@@ -159,7 +159,7 @@ function maleKnoepfe(): void {
   knopf('kampf').textContent = kampf ? 'Kampf beenden' : 'Kämpfen lassen';
   knopf('kampf').disabled = figuren.length < 2;
   knopf('kampf').title = figuren.length < 2 ? 'Setze zuerst mindestens zwei Kämpfer herein' : 'Ab diesem Zeitpunkt kämpfen alle gegeneinander';
-  for (const k of schau.querySelectorAll<HTMLElement>('[data-ort]')) k.setAttribute('aria-current', String(k.dataset.ort === ort));
+  $<HTMLSelectElement>('.ortwahl').value = ort;
   for (const k of schau.querySelectorAll<HTMLButtonElement>('[data-neu]')) k.disabled = figuren.length >= HOECHSTENS;
   $('.tipp').textContent = kreist ? 'Zieh einen Kreis um etwas oder tippe es an. Jeder Kreis bekommt sein eigenes Textfeld.' : 'Ziehen verschiebt, Mausrad oder zwei Finger holen heran, rechte Maustaste oder zwei Finger drehen.';
 }
@@ -399,6 +399,7 @@ const TUN: Record<string, () => void> = {
     if (laeuft) kreist = false;
     maleKnoepfe();
   },
+  // Nur noch über die Pfeiltasten am PC
   zurueck: () => { beendeKampf(); laeuft = false; springe(stelle - 2); maleKnoepfe(); },
   vor: () => { beendeKampf(); laeuft = false; springe(stelle + 2); maleKnoepfe(); },
   langsam: () => { langsam = !langsam; maleKnoepfe(); },
@@ -415,9 +416,8 @@ const TUN: Record<string, () => void> = {
 schau.addEventListener('click', (e) => {
   const k = (e.target as HTMLElement).closest<HTMLElement>('button, img[data-hin]');
   if (!k) return;
-  const { tu, ort: o, neu, raus, zu } = k.dataset, karte = k.closest<HTMLElement>('.wunsch');
+  const { tu, neu, raus, zu } = k.dataset, karte = k.closest<HTMLElement>('.wunsch');
   if (tu) TUN[tu]?.();
-  else if (o) { baue(o as ArenaName, figuren, 0); uebersicht(); gewaehlt = -1; maleWuensche(); }
   else if (neu) { melde.textContent = band.kaempfe.length ? 'Neue Aufstellung: Der Kampf beginnt von vorn.' : ''; baue(ort, [...figuren, neu as Wahl], stelle); }
   else if (raus) baue(ort, figuren.filter((_, i) => i !== Number(raus)), stelle);
   else if (zu) { beendeKampf(); laeuft = false; springe(Number(zu)); maleKnoepfe(); }
@@ -438,6 +438,7 @@ $('.wuensche').addEventListener('input', (e) => {
   knopf('senden').textContent = offen > 1 ? `${offen} Wünsche in die Wunschliste` : 'In die Wunschliste legen';
 });
 regler.addEventListener('input', () => { const s = Number(regler.value); beendeKampf(); laeuft = false; springe(s, false); maleKnoepfe(); });
+amMenue($('.ortwahl'), () => ort, (o) => { baue(o as ArenaName, figuren, 0); uebersicht(); gewaehlt = -1; maleWuensche(); });
 $<HTMLSelectElement>('.sprung').addEventListener('change', (e) => {
   const w = e.target as HTMLSelectElement, s = Number(w.value);
   if (!w.value) return;
@@ -446,7 +447,7 @@ $<HTMLSelectElement>('.sprung').addEventListener('change', (e) => {
 });
 regler.addEventListener('change', () => springe(Number(regler.value)));
 addEventListener('keydown', (e) => {
-  if ((e.target as HTMLElement).matches('textarea, input, button')) return;
+  if ((e.target as HTMLElement).matches('textarea, input, button, select')) return;
   if (e.code === 'Space') { e.preventDefault(); TUN.spielen!(); }
   if (e.code === 'ArrowLeft') TUN.zurueck!();
   if (e.code === 'ArrowRight') TUN.vor!();

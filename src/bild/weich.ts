@@ -129,6 +129,8 @@ export class Weiches {
   private readonly ketten: Kette[] = [];
   private readonly kugeln: Kugel[] = [];
   private neu = true;
+  /** Unter einer Mütze liegt das Haar oben an, nur die Spitzen schwingen. Sonst stechen Locken durch den Stoff. */
+  haube = false;
   /** Knoten, der die ganze Figur trägt, und sein Weg seit dem letzten Bild. */
   private readonly traeger: Object3D;
   private readonly stelle = new Vector3();
@@ -202,7 +204,7 @@ export class Weiches {
       }
       const reib = teil.reibung, takt = h > 0 ? 1 / (h * n) : 0;
       const kx = (k.ort.x - k.ortAlt.x) * takt, ky = (k.ort.y - k.ortAlt.y) * takt, kz = (k.ort.z - k.ortAlt.z) * takt;
-      const knick = MathUtils.degToRad(teil.knick);
+      const knick = MathUtils.degToRad(teil.knick), fest = this.haube && teil.kette[0]!.startsWith('haar_') ? 0.06 : 1, spitze = fest < 1 && teil.kette[0]!.startsWith('haar_v') ? 0.15 : 1;
       // Wippen und Drehen des Körpers macht alles Weiche größtenteils mit, sonst schleudert jeder Schritt es hoch.
       // Nur die Fortbewegung der ganzen Figur (Laufen, Springen, Fallen) wirkt voll.
       const mit = this.t.m2.set(kx, ky, kz).addScaledVector(this.fahrt, -takt).multiplyScalar(0.65 * h);
@@ -254,8 +256,9 @@ export class Weiches {
           c.normalize();
           const winkel = form.angleTo(c);
           d.setFromUnitVectors(form, c);
-          if (winkel > knick) {
-            r.identity().slerp(d, knick / winkel);
+          const grenze = knick * (i ? spitze : fest);
+          if (winkel > grenze) {
+            r.identity().slerp(d, grenze / winkel);
             d.copy(r);
             c.copy(form).applyQuaternion(d);
           }
