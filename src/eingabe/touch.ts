@@ -1,5 +1,5 @@
-import { RICHTUNGEN, deckt, richtung } from './daumen';
-import { beiAenderung, einstellungen } from '../einstellungen';
+import { RICHTUNGEN, deckt, richtung, stickOrt, stickWerte } from './daumen';
+import { aendere, beiAenderung, einstellungen } from '../einstellungen';
 import { Taste, type Eingabe } from '../regeln/spiel';
 import { text } from '../texte';
 
@@ -153,12 +153,15 @@ export class TouchGamepad {
   }
 
   private setzeStick(): void {
-    const e = einstellungen, c = getComputedStyle(this.stick), rand = parseFloat(e.gespiegelt ? c.paddingRight : c.paddingLeft) || 0;
-    const seite = 84 + rand + e.stickWeit * Math.max(0, innerWidth * 0.32 - 84 - rand);
+    const e = einstellungen, { seite, unten } = stickOrt(e.stickWeit, e.stickHoch, innerWidth, innerHeight, this.rand());
     this.mx = e.gespiegelt ? innerWidth - seite : seite;
-    this.my = innerHeight - (78 + e.stickHoch * Math.max(0, innerHeight * 0.52 - 78));
+    this.my = innerHeight - unten;
     this.stick.style.transform = `translate(${this.mx}px, ${this.my}px)`;
   }
+  private rand(): number { const c = getComputedStyle(this.stick); return parseFloat(einstellungen.gespiegelt ? c.paddingRight : c.paddingLeft) || 0; }
+  /** Mitte von Stick oder Digipad, zum Verschieben in den Einstellungen. */
+  ort(): { x: number; y: number } { return { x: this.mx, y: this.my }; }
+  versetze(x: number, y: number): void { aendere(stickWerte(einstellungen.gespiegelt ? innerWidth - x : x, innerHeight - y, innerWidth, innerHeight, this.rand())); }
 
   private ruhestick(): void {
     this.knauf.style.transform = '';

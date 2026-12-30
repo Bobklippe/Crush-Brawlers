@@ -32,3 +32,16 @@ export function richtung(dx: number, dy: number, vorher = -1): number {
   }
   return (Math.round(winkel) + 8) % 8;
 }
+
+/** Fester Platz des Sticks oder Digipads: Abstand der Mitte vom Bildrand seiner Seite und von unten. `rand` ist die Aussparung am Gerät. */
+export function stickOrt(weit: number, hoch: number, b: number, h: number, rand = 0): { seite: number; unten: number } {
+  const seite = 84 + rand + weit * Math.max(0, b * 0.32 - 84 - rand), unten = 78 + hoch * Math.max(0, h * 0.52 - 78);
+  // Immer ganz im Bild und auf der eigenen Hälfte
+  return { seite: Math.max(84 + rand, Math.min(seite, b * 0.5 - 70)), unten: Math.max(78, Math.min(unten, h - 70)) };
+}
+/** Umgekehrt: Welche Werte gehören zu diesem Platz? */
+export function stickWerte(seite: number, unten: number, b: number, h: number, rand = 0): { stickWeit: number; stickHoch: number } {
+  const teil = (n: number, von: number, bis: number) => Math.min(STICK_WEITESTES, Math.max(0, (n - von) / Math.max(1, bis - von)));
+  return { stickWeit: teil(Math.min(seite, b * 0.5 - 70), 84 + rand, b * 0.32), stickHoch: teil(Math.min(unten, h - 70), 78, h * 0.52) };
+}
+export const STICK_WEITESTES = 5;

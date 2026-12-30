@@ -1,6 +1,6 @@
 import { ARENA_WAHL } from './regeln/arena';
 import { ARENATEXT } from './lobby';
-import { aendere, einstellungen, STAERKEN, WAHL, type Wahl } from './einstellungen';
+import { STICK_VORGABE, aendere, einstellungen, STAERKEN, WAHL, type Wahl } from './einstellungen';
 import { FIGUREN, STRAHL, SUPER } from './regeln/werte';
 import { SERVER } from './netz/adresse';
 import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
@@ -591,6 +591,45 @@ export class Oberflaeche {
     }, 1100);
   }
 
+  /** Wo Stick oder Digipad sitzen und wie man sie versetzt, kommt aus `eingabe/touch.ts`. */
+  stickplatz: { ort(): { x: number; y: number }; versetze(x: number, y: number): void } | null = null;
+  /** Stick oder Digipad wählen und mit dem Finger an die richtige Stelle ziehen. Das Menü ist so lange unsichtbar. */
+  private verschiebe(): void {
+    const d = el('dialog', 'verschieben'), kasten = el('div', 'kasten'), wahl = el('div', 'wahl'), fuss = el('div', 'fuss');
+    const arten = ([['stick', false], ['digipad', true]] as const).map(([s, digipad]) => {
+      const k = et('button', '', s);
+      k.type = 'button';
+      k.addEventListener('click', () => { aendere({ digipad }); male(); });
+      wahl.append(k);
+      return [k, digipad] as const;
+    });
+    const male = () => arten.forEach(([k, digipad]) => k.setAttribute('aria-pressed', String(einstellungen.digipad === digipad)));
+    male();
+    const zurueck = et('button', '', 'platzZurueck'), fertig = et('button', 'haupt', 'fertig');
+    zurueck.type = fertig.type = 'button';
+    zurueck.addEventListener('click', () => aendere(STICK_VORGABE));
+    fertig.addEventListener('click', () => d.close());
+    fuss.append(zurueck, fertig);
+    kasten.append(et('p', '', 'zieheHin'), wahl, fuss);
+    d.append(kasten);
+    let griff: { id: number; dx: number; dy: number } | null = null;
+    d.addEventListener('pointerdown', (e) => {
+      // Mitten auf dem Steuerkreuz anfassen oder daneben tippen: Dann springt es unter den Finger
+      if (griff || !this.stickplatz || (e.target as HTMLElement).closest('.kasten')) return;
+      const { x, y } = this.stickplatz.ort(), nah = Math.hypot(e.clientX - x, e.clientY - y) < 80;
+      if (!nah && (e.clientX > innerWidth / 2) !== einstellungen.gespiegelt) return;
+      griff = { id: e.pointerId, dx: nah ? x - e.clientX : 0, dy: nah ? y - e.clientY : 0 };
+      d.setPointerCapture(e.pointerId);
+      this.stickplatz.versetze(e.clientX + griff.dx, e.clientY + griff.dy);
+    });
+    d.addEventListener('pointermove', (e) => { if (griff?.id === e.pointerId) this.stickplatz?.versetze(e.clientX + griff.dx, e.clientY + griff.dy); });
+    for (const n of ['pointerup', 'pointercancel'] as const) d.addEventListener(n, (e) => { if (griff?.id === e.pointerId) griff = null; });
+    d.addEventListener('close', (e) => { e.stopPropagation(); d.remove(); this.wurzel.classList.remove('versetzt'); });
+    this.wurzel.append(d);
+    this.wurzel.classList.add('versetzt');
+    d.showModal();
+  }
+
   private readonly rate = el('div', 'rate');
   private rateZeit = 0;
   private rateZahl = 0;
@@ -693,18 +732,18 @@ export class Oberflaeche {
       beiQualitaet();
     });
     zeile('qualitaet', wahl);
-    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt' | 'digipad' | 'bildrate' | 'wind') => {
+    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt' | 'bildrate' | 'wind') => {
       const h = el('input');
       h.type = 'checkbox';
       h.checked = einstellungen[k];
-      h.addEventListener('change', () => { aendere({ [k]: h.checked }); if (k === 'gespiegelt' || k === 'digipad') this.probe(h); });
+      h.addEventListener('change', () => { aendere({ [k]: h.checked }); if (k === 'gespiegelt') this.probe(h); });
       zeile(s, h);
     };
-    const regler = (s: TextSchluessel, k: 'knopfGroesse' | 'knopfDeckkraft' | 'stickWeit' | 'stickHoch' | 'balken' | 'musikLaut' | 'geraeuschLaut', min: number, max: number) => {
+    const regler = (s: TextSchluessel, k: 'knopfGroesse' | 'knopfDeckkraft' | 'balken' | 'musikLaut' | 'geraeuschLaut', min: number, max: number) => {
       const r = el('input');
       Object.assign(r, { type: 'range', min: String(min), max: String(max), step: '0.05' });
       r.value = String(einstellungen[k]);
-      r.addEventListener('input', () => { aendere({ [k]: Number(r.value) }); if (k.startsWith('knopf') || k.startsWith('stick')) this.probe(r); });
+      r.addEventListener('input', () => { aendere({ [k]: Number(r.value) }); if (k.startsWith('knopf')) this.probe(r); });
       if (k === 'geraeuschLaut') r.addEventListener('change', () => ton.spiele('mittel0'));
       zeile(s, r);
     };
@@ -715,9 +754,10 @@ export class Oberflaeche {
     regler('balken', 'balken', 0, 1);
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);
-    haken('digipad', 'digipad');
-    regler('stickWeit', 'stickWeit', 0, 1);
-    regler('stickHoch', 'stickHoch', 0, 1);
+    const platz = et('button', '', 'verschieben');
+    platz.type = 'button';
+    platz.addEventListener('click', () => this.verschiebe());
+    zeile('stickOderPad', platz);
     haken('gespiegelt', 'gespiegelt');
     haken('bildrate', 'bildrate');
     for (const g of GERAETE) {
