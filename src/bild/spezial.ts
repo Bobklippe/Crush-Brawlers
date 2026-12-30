@@ -10,10 +10,13 @@ import { gemaelde } from './material';
 import { Plasmabild } from './plasma';
 import { Ritterbild } from './ritter';
 import { Schallbild } from './schall';
+import { gefaerbt, toene } from './spurstil';
 import { Stampferbild } from './stampfer';
 
-const WARM = new Color(4.2, 2.3, 0.75), WEISS = new Color(5, 4.4, 3.2), TON = new Color(2.6, 0.75, 0.28), FEUER = new Color(4.4, 1.55, 0.32), STAHL = new Color(2.2, 2.9, 3.8), RUSS = new Color(0.30, 0.20, 0.26), STEIN = new Color(0.95, 0.74, 0.55);
+const WARM = new Color(4.2, 2.3, 0.75), WEISS = new Color(5, 4.4, 3.2), TON = new Color(2.6, 0.75, 0.28), FEUER = new Color(4.4, 1.55, 0.32), STAHL = new Color(2.2, 2.9, 3.8), RUSS = new Color(0.30, 0.20, 0.26), STEIN = new Color(0.95, 0.74, 0.55), KERNLICHT = new Color(3.6, 2.2, 0.9);
 const HOCH = new Vector3(0, 1, 0);
+/** Nur was zu einem Geschoss gehört, folgt dem gewählten Stil. */
+const GEWORFEN = new Set<Ereignis['art']>(['geworfen', 'geschossEnde', 'strahl', 'konter']);
 
 /** Alles, was bei den Spezialangriffen fliegt, liegt oder in der Hand gehalten wird. */
 export class Spezialbild {
@@ -62,7 +65,7 @@ export class Spezialbild {
     // Leuchtender Kern des Lichtstoßes
     const kern = new CylinderGeometry(0.02, 0.30, 1.5, 14, 1, true).rotateZ(Math.PI / 2);
     const strahl = () => {
-      const m = new Mesh(kern, new MeshBasicMaterial({ color: new Color(3.6, 2.2, 0.9), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 }));
+      const m = new Mesh(kern, new MeshBasicMaterial({ color: KERNLICHT.clone(), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 }));
       m.layers.set(EBENE_WEICH);
       m.renderOrder = 78;
       m.visible = false;
@@ -76,7 +79,12 @@ export class Spezialbild {
   }
 
   /** Gibt die Stärke der Druckwelle zurück, 0 heißt keine. */
-  ereignis(e: Ereignis, k: Kaempfer, farbe: Color): { x: number; y: number; welle: number; ruck: number; /** Lichtblitz: Farbe, Stärke, Dauer. */ licht?: Color; hell?: number; dauer?: number } | null {
+  ereignis(e: Ereignis, k: Kaempfer, farbe: Color): ReturnType<Spezialbild['zeigeEreignis']> {
+    const s = this.teilchen.stil = GEWORFEN.has(e.art) ? this.wer.get(k)?.wurfstil ?? null : null, w = this.zeigeEreignis(e, k, farbe);
+    this.teilchen.stil = null;
+    return s && w?.licht ? { ...w, licht: toene(s, w.licht, new Color()) } : w;
+  }
+  private zeigeEreignis(e: Ereignis, k: Kaempfer, farbe: Color): { x: number; y: number; welle: number; ruck: number; /** Lichtblitz: Farbe, Stärke, Dauer. */ licht?: Color; hell?: number; dauer?: number } | null {
     if (e.art === 'heilung') return this.stampfer.heile(k.x / 1000, k.y / 1000);
     if (e.art === 'aufprall' || e.art === 'auftauchen') return this.stampfer.ereignis(e, this.wer.get(k)?.name ?? '', farbe);
     if (e.art === 'mond' || e.art === 'mondritt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was === Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe);
@@ -203,8 +211,9 @@ export class Spezialbild {
       if (!art || !reihe) continue;
       const m = (reihe[zahl[g.art]!++] ??= this.baue[g.art]!());
       const x = (g.x - (g.liegt < 0 ? g.vx * (1 - a) : 0)) / 1000, y = (g.y - (g.liegt < 0 ? g.vy * (1 - a) : 0)) / 1000;
-      const zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1;
+      const zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1, stil = t.stil = figuren[g.wer]?.wurfstil ?? null;
       m.visible = true;
+      if (g.art === Wurfding.Licht) toene(stil, KERNLICHT, (m.material as MeshBasicMaterial).color); else m.geometry = gefaerbt(m, stil);
       if (g.art === Wurfding.Ziegel) {
         m.position.set(x, y, 0);
         m.rotation.set(0.5, 0, -r * zz * 0.42);
@@ -257,6 +266,7 @@ export class Spezialbild {
         if (dt > 0 && scharf && g.zeit % 40 === 0) t.neu({ x, y: y + 0.03, z: 0.3, form: Form.Ring, dreh: 0, streck: 5, g0: 0.05, g1: 0.27, dauer: 0.55, glut: 0.9 }, z.kaempfer[g.wer] ? figuren[g.wer]?.farbe ?? WARM : WARM, 0.8);
       }
     }
+    t.stil = null;
     for (; bei < this.beiwerk.length; bei++) this.beiwerk[bei]!.visible = false;
     this.vorrat.forEach((v, n) => { for (let i = zahl[n]!; i < v.length; i++) v[i]!.visible = false; });
     z.kaempfer.forEach((k, i) => {
@@ -265,6 +275,7 @@ export class Spezialbild {
       if (f?.name !== 'tilda' || k.lage !== Lage.Angriff || !f.gruppe.visible) return;
       if (k.angriff === Schlag.SpezialStand && k.zeit < 11) {
         h.ziegel.visible = true;
+        h.ziegel.geometry = gefaerbt(h.ziegel, f.wurfstil);
         f.ort('handR', 0.14, h.ziegel.position);
         h.ziegel.rotation.set(0.4, f.drehung, 0.3);
         h.ziegel.scale.setScalar(1.35);

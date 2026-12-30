@@ -3,8 +3,9 @@
  * Beim Mischen zeigt der Charaktereditor jeden Hauptabschnitt, und wo es noch keine Varianten gibt, führt er zum Wünschen.
  * Der Skin-Editor hat für jeden ein eigenes Textfeld. Ein neuer Abschnitt hier erscheint damit sofort überall.
  */
-export type AbschnittId = 'gesicht' | 'haare' | 'kopf' | 'ober' | 'unter' | 'schuhe' | 'waffe' | 'ruecken' | 'extra' | 'farbe' | 'leuchten' | 'teilchen' | 'treffer' | 'super';
+export type AbschnittId = 'gesicht' | 'haare' | 'kopf' | 'ober' | 'unter' | 'schuhe' | 'waffe' | 'ruecken' | 'extra' | 'farbe' | 'spur' | 'wurf' | 'leuchten' | 'teilchen' | 'treffer' | 'super';
 export interface Abschnitt {
+  en: string;
   id: AbschnittId; name: string; beispiel: string;
   /** So heißen die Netze dazu in `sammlung.ts`. Leer heißt: gibt es nur als Wunsch. */
   netze: readonly string[];
@@ -12,21 +13,23 @@ export interface Abschnitt {
   hoehe?: number;
 }
 export const ABSCHNITTE: readonly Abschnitt[] = [
-  { id: 'gesicht', name: 'Gesicht', beispiel: 'Bemalung, Maske oder andere Augenfarbe', netze: ['Gesicht'], hoehe: 0.16 },
-  { id: 'haare', name: 'Haare und Bart', beispiel: 'eisblau, offen und länger', netze: ['Haare', 'Bart'], hoehe: 0.15 },
-  { id: 'kopf', name: 'Helm und Kopfschmuck', beispiel: 'Helm mit zwei Hörnern', netze: ['Krone', 'Helm', 'Kopfschmuck'], hoehe: 0.08 },
-  { id: 'ober', name: 'Oberteil', beispiel: 'Mantel mit Fellkragen', netze: ['Oberteil'], hoehe: 0.38 },
-  { id: 'unter', name: 'Unterteil', beispiel: 'weite Hose mit Flicken', netze: ['Unterteil'], hoehe: 0.62 },
-  { id: 'schuhe', name: 'Schuhe', beispiel: 'schwere Stiefel mit Schnallen', netze: ['Stiefel', 'Schuhe'], hoehe: 0.88 },
-  { id: 'waffe', name: 'Waffe', beispiel: 'andere Form, zum Beispiel aus Kristall', netze: ['Schwert', 'Kanone', 'Waffe'], hoehe: 0.5 },
-  { id: 'ruecken', name: 'Rücken', beispiel: 'Umhang, Flügel oder Rucksack', netze: ['Fluegel', 'Ruecken'] },
-  { id: 'extra', name: 'Accessoires', beispiel: 'Gürteltasche, Ohrringe, Schal', netze: ['Extra'] },
-  { id: 'farbe', name: 'Farben und Muster', beispiel: 'Nachtblau und Silber mit Sternen', netze: ['Farbe'] },
+  { id: 'gesicht', en: 'Face', name: 'Gesicht', beispiel: 'Bemalung, Maske oder andere Augenfarbe', netze: ['Gesicht'], hoehe: 0.16 },
+  { id: 'haare', en: 'Hair and beard', name: 'Haare und Bart', beispiel: 'eisblau, offen und länger', netze: ['Haare', 'Bart'], hoehe: 0.15 },
+  { id: 'kopf', en: 'Helmet and headwear', name: 'Helm und Kopfschmuck', beispiel: 'Helm mit zwei Hörnern', netze: ['Krone', 'Helm', 'Kopfschmuck'], hoehe: 0.08 },
+  { id: 'ober', en: 'Top', name: 'Oberteil', beispiel: 'Mantel mit Fellkragen', netze: ['Oberteil'], hoehe: 0.38 },
+  { id: 'unter', en: 'Bottoms', name: 'Unterteil', beispiel: 'weite Hose mit Flicken', netze: ['Unterteil'], hoehe: 0.62 },
+  { id: 'schuhe', en: 'Shoes', name: 'Schuhe', beispiel: 'schwere Stiefel mit Schnallen', netze: ['Stiefel', 'Schuhe'], hoehe: 0.88 },
+  { id: 'waffe', en: 'Weapon', name: 'Waffe', beispiel: 'andere Form, zum Beispiel aus Kristall', netze: ['Schwert', 'Kanone', 'Waffe'], hoehe: 0.5 },
+  { id: 'ruecken', en: 'Back', name: 'Rücken', beispiel: 'Umhang, Flügel oder Rucksack', netze: ['Fluegel', 'Ruecken'] },
+  { id: 'extra', en: 'Accessories', name: 'Accessoires', beispiel: 'Gürteltasche, Ohrringe, Schal', netze: ['Extra'] },
+  { id: 'farbe', en: 'Colors', name: 'Farben und Muster', beispiel: 'Nachtblau und Silber mit Sternen', netze: ['Farbe'] },
+  { id: 'spur', en: 'Weapon trail', name: 'Leuchtspur der Waffe', beispiel: 'die Spur zieht kleine Blitze hinter sich her', netze: ['Spur'], hoehe: 0.45 },
+  { id: 'wurf', en: 'Projectiles', name: 'Geschosse und Wurfsachen', beispiel: 'der Schweif ist aus Regenbogenfarben', netze: ['Wurf'], hoehe: 0.45 },
   // Licht und Effekte: Auswahl und Vorschau stehen in `wirkung.ts`
-  { id: 'leuchten', name: 'Licht und Leuchten', beispiel: 'die Klinge glüht im Dunkeln blau', netze: [] },
-  { id: 'teilchen', name: 'Teilchen um die Figur', beispiel: 'kleine Schneeflocken wirbeln beim Laufen auf', netze: [] },
-  { id: 'treffer', name: 'Schlageffekte', beispiel: 'Schläge hinterlassen Eiskristalle', netze: [] },
-  { id: 'super', name: 'Super-Effekt', beispiel: 'ein Schneesturm statt der Lichtsäule', netze: [] },
+  { id: 'leuchten', en: 'Glow', name: 'Licht und Leuchten', beispiel: 'die Klinge glüht im Dunkeln blau', netze: [] },
+  { id: 'teilchen', en: 'Particles', name: 'Teilchen um die Figur', beispiel: 'kleine Schneeflocken wirbeln beim Laufen auf', netze: [] },
+  { id: 'treffer', en: 'Hit effects', name: 'Schlageffekte', beispiel: 'Schläge hinterlassen Eiskristalle', netze: [] },
+  { id: 'super', en: 'Super effect', name: 'Super-Effekt', beispiel: 'ein Schneesturm statt der Lichtsäule', netze: [] },
 ];
 /** Diese Abschnitte bekommt jede Figur als Varianten zum Mischen. */
 export const HAUPT = ['gesicht', 'haare', 'kopf', 'ober', 'unter', 'schuhe', 'waffe', 'farbe'] as const;

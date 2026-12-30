@@ -40,28 +40,31 @@ const GEBAUT: Readonly<Record<Sammlung['figur'], Partial<Record<AbschnittId, rea
 
 /** Netz und Buchstabe zu einem Vorschlag, null, solange er nur eine Idee in Worten ist. */
 export function gebaut(figur: Sammlung['figur'], id: AbschnittId, nr: number): readonly [netz: string, buchstabe: string] | null {
-  if (id === 'farbe') return ['Farbe', `idee${nr}`];
+  if (id === 'farbe' || id === 'spur' || id === 'wurf') return [id === 'farbe' ? 'Farbe' : id === 'spur' ? 'Spur' : 'Wurf', `idee${nr}`];
   const [netz, b] = (GEBAUT[figur][id]?.[nr] || '').split('_');
   return netz && b ? [netz, b] : null;
 }
 
 /** Wie `Weiches` damit umgeht: Haar unter einer Mütze liegt an, Gepäck und breite Waffen drücken Stoff weg. */
-export interface Trageweise { haube: boolean; gepaeck: string }
+export interface Trageweise { haube: boolean; gepaeck: string; /** Leuchtspur der Waffe und alles, was fliegt, siehe `bild/spurstil.ts`. */ spur?: string; wurf?: string }
+/** Kein Netz im Modell, aber genauso wählbar. A heißt wie im Spiel. */
+export const OHNE_NETZ = ['Spur', 'Wurf'] as const;
+const netzeVon = (s: Sammlung): string[] => [...s.teile.map((t) => t.netz), ...OHNE_NETZ];
 export function trageweise(figur: Sammlung['figur'], w: Record<string, string>): Trageweise {
-  return { haube: !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && figur !== 'sojina', gepaeck: (w.Ruecken && w.Ruecken !== 'A' ? w.Ruecken : '') + (figur === 'tilda' && (w.Waffe === 'J' || w.Waffe === 'K') ? 'w' : '') };
+  return { spur: w.Spur, wurf: w.Wurf, haube: !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && figur !== 'sojina', gepaeck: (w.Ruecken && w.Ruecken !== 'A' ? w.Ruecken : '') + (figur === 'tilda' && (w.Waffe === 'J' || w.Waffe === 'K') ? 'w' : '') };
 }
-const stand = (s: Sammlung): Record<string, string> => s.gewaehlt ? { ...s.gewaehlt } : Object.fromEntries(s.teile.map((t) => [t.netz, 'A']));
+const stand = (s: Sammlung): Record<string, string> => ({ ...(s.gewaehlt ?? Object.fromEntries(s.teile.map((t) => [t.netz, 'A']))), Spur: 'A', Wurf: 'A' });
 /** Kurzform für `skins.ts`: nur was anders ist als im Spiel. */
 export function alsCode(s: Sammlung, w: Record<string, string>): string {
   const alt = stand(s);
-  return s.teile.filter((t) => w[t.netz] && w[t.netz] !== (alt[t.netz] ?? 'A')).map((t) => `${t.netz}_${w[t.netz]}`).join('.');
+  return netzeVon(s).filter((n) => w[n] && w[n] !== (alt[n] ?? 'A')).map((n) => `${n}_${w[n]}`).join('.');
 }
 /** Der Code kann von fremden Geräten kommen: Was es nicht gibt, bleibt wie im Spiel. */
 export function ausCode(s: Sammlung, code: string): Record<string, string> {
   const w = stand(s);
   for (const x of code.split('.')) {
     const [netz = '', b = ''] = x.split('_'), t = s.teile.find((q) => q.netz === netz);
-    if (t && (Object.hasOwn(t.varianten, b) || (netz === 'Farbe' && /^idee[0-4]$/.test(b)))) w[netz] = b;
+    if (t ? Object.hasOwn(t.varianten, b) || (netz === 'Farbe' && /^idee[0-4]$/.test(b)) : (OHNE_NETZ as readonly string[]).includes(netz) && /^idee[0-4]$/.test(b)) w[netz] = b;
   }
   return w;
 }
@@ -69,7 +72,7 @@ export function ausCode(s: Sammlung, code: string): Record<string, string> {
 export function alsTeile(s: Sammlung, w: Record<string, string>): Record<string, string> {
   const alt = stand(s), aus: Record<string, string> = {};
   for (const { id, netze } of ABSCHNITTE) {
-    const da = netze.filter((n) => w[n] && w[n] !== (alt[n] ?? 'A') && s.teile.some((t) => t.netz === n)), liste: readonly string[] = id in VORSCHLAEGE[s.figur] ? VORSCHLAEGE[s.figur][id as 'kopf'] : [];
+    const da = netze.filter((n) => w[n] && w[n] !== (alt[n] ?? 'A') && netzeVon(s).includes(n)), liste: readonly string[] = id in VORSCHLAEGE[s.figur] ? VORSCHLAEGE[s.figur][id as 'kopf'] : [];
     const idee = liste.findIndex((_, i) => { const g = gebaut(s.figur, id, i); return !!g && da.includes(g[0]) && w[g[0]] === g[1]; });
     const text = [...(idee >= 0 ? [liste[idee]!] : []), ...fertige(s, id).filter((f) => da.includes(f.teil.netz) && w[f.teil.netz] === f.buchstabe).map((f) => f.text)].join(', ');
     if (text) aus[id] = text;

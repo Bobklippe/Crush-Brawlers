@@ -16,6 +16,7 @@ import { Ausdruck, MIENE, type Miene, type MundOrt } from './ausdruck';
 import { Form, type Teilchensystem } from './effekte';
 import { Kette } from './kette';
 import { Klingenbogen } from './klingenbogen';
+import { stilVon, type Stil } from './spurstil';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
 import { Schildblase } from './schildblase';
@@ -156,7 +157,14 @@ export class FigurBild {
   private auraZeit = 0;
   /** Im Spiel, auch wenn sie gerade unter dem Dach steckt: Namensschild und Kamera bleiben dann bei ihr. */
   da = true;
+  /** Eigene Leuchtspur und eigene Geschosse, wenn der Skin sie mitbringt. */
+  readonly spurstil: Stil | null;
+  readonly wurfstil: Stil | null;
   private readonly bogen: Klingenbogen;
+  private readonly qa = new Vector3();
+  private readonly qi = new Vector3();
+  /** Ort, Drehung und Neigung beim letzten Bild des Schwungs. */
+  private schwungOrt: readonly [number, number, number, number] = [0, 0, 0, 0];
   private readonly waffe: Record<Waffe, { aussen: [Bone, number]; innen: [Bone, number] }>;
   readonly aussehen: Aussehen;
   readonly werte: FigurWerte;
@@ -209,7 +217,7 @@ export class FigurBild {
     });
     // Ein selbst gebauter Skin bringt eigene schwingende Teile mit, siehe skinmodell.ts
     this.weiches = new Weiches(knochen, skin ? weichFuer(name, (n) => knochen.has(n)) : WEICH[name]);
-    if (skin) Object.assign(this.weiches, skin);
+    if (skin) Object.assign(this.weiches, { haube: skin.haube, gepaeck: skin.gepaeck });
     this.exo = bild.exo ? new Exo(knochen, teilchen) : null;
     this.ausdruck = new Ausdruck(knochen, figur, this.material, bild.mund);
     const k = (n: string) => kette(n)[0]!;
@@ -218,7 +226,8 @@ export class FigurBild {
     const kt = bild.kette;
     this.kette = kt ? new Kette(kette(...kt.glieder), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), this.gruppe) : null;
     this.lampe = bild.lampe ? [k(bild.lampe[0]), bild.lampe[1]] : null;
-    this.bogen = new Klingenbogen(farbe);
+    this.spurstil = stilVon(name, 'Spur', skin?.spur); this.wurfstil = stilVon(name, 'Wurf', skin?.wurf);
+    this.bogen = new Klingenbogen(farbe, this.spurstil);
     this.gruppe.add(this.bogen.netz);
     this.blase = new Schildblase(farbe, bild.mitte, 0.4 + 0.6 * bild.gross);
     this.gruppe.add(this.blase.netz);
@@ -616,7 +625,7 @@ export class FigurBild {
     this.exo?.stelle(neu.starre > 0 ? 0 : dt, zeit, neu, vy);
     // Bogen hinter der Waffe. Schnelle Schwünge werden zwischen den Bildern mehrfach abgetastet, damit sie rund sind.
     const waffe = s?.[1];
-    const schwingt = s && waffe && werte && neu.laedt === 0 && z >= werte.anlauf - 2 && z <= werte.anlauf + werte.aktiv + 2;
+    const schwingt = s && waffe && werte && neu.laedt === 0 && z >= werte.anlauf - 3;
     const altern = neu.starre > 0 ? 0 : dt;
     // Kurz vor dem Treffer strafft sich die Kette, danach schwingt sie frei aus
     const spannt = waffe === 'hammer' || (neu.lage === Lage.Angriff && (neu.angriff === Schlag.SpezialStand || neu.angriff === Schlag.Super));
@@ -629,17 +638,24 @@ export class FigurBild {
       const { aussen, innen } = this.waffe[waffe];
       const akt = this.akt[s[0]], ziel = akt.time;
       const von = this.schwungZeit >= 0 && this.schwungZeit < ziel ? this.schwungZeit : ziel;
-      const teile = ziel - von > 0.001 ? (this.exo ? 5 : 3) : 1;
+      const teile = ziel - von > 0.001 ? 5 : 1;
+      this.bogen.beginne();
+      // Auch Lauf, Drehung und Vorbeugen gehen zwischen den Bildern mit, sonst läge der Bogen neben der Waffe
+      const jetzt = [this.gruppe.position.x, this.gruppe.position.y, this.dreh.rotation.y, this.kipp.rotation.z] as const, vor = teile > 1 ? this.schwungOrt : jetzt;
       for (let i = 1; i <= teile; i++) {
+        const q = i / teile, zwischen = (k: 0 | 1 | 2 | 3) => vor[k] + (jetzt[k] - vor[k]) * q;
+        this.gruppe.position.x = zwischen(0); this.gruppe.position.y = zwischen(1); this.dreh.rotation.y = zwischen(2); this.kipp.rotation.z = zwischen(3);
         akt.time = von + ((ziel - von) * i) / teile;
         this.mixer.update(0);
         this.gruppe.updateMatrixWorld(true);
         pendle(altern / teile);
         this.pa.set(0, aussen[1], 0).applyMatrix4(aussen[0].matrixWorld);
         this.pi.set(0, innen[1], 0).applyMatrix4(innen[0].matrixWorld);
-        this.bogen.schritt(altern / teile, this.pa, this.pi);
+        this.bogen.schritt(altern / teile, this.pa, this.pi, MathUtils.smoothstep(z, werte.anlauf - 3, werte.anlauf) * (1 - MathUtils.smoothstep(z, werte.anlauf + werte.aktiv + 1, werte.anlauf + werte.aktiv + 7)));
       }
+      if (this.spurstil && altern > 0 && z >= werte.anlauf && z <= werte.anlauf + werte.aktiv + 2) for (let i = 0; i < 2; i++) { const q = this.qi.lerpVectors(this.pi, this.pa, 0.4 + Math.random() * 0.6); this.teilchen.beigabe(this.spurstil, q.x, q.y, q.z); }
       this.schwungZeit = ziel;
+      this.schwungOrt = jetzt;
     } else {
       this.schwungZeit = -1;
       this.bogen.schritt(altern, null, null);
@@ -650,6 +666,12 @@ export class FigurBild {
     this.exo?.ziele(neu.starre > 0 ? 0 : dt, zeit, neu);
     this.exo?.glimme(neu.starre > 0 ? 0 : dt, zeit, neu);
     this.zeigeAusdruck(dt, zeit, neu, vx, vy, hieb ? hieb.anlauf + hieb.aktiv : 0);
+    if (schwingt && altern > 0) {
+      // Atmen und Vorbeugen kommen erst nach der Bewegung dazu und nehmen die Waffe mit
+      const { aussen, innen } = this.waffe[waffe];
+      this.gruppe.updateMatrixWorld(true);
+      this.bogen.ruecke(this.qa.set(0, aussen[1], 0).applyMatrix4(aussen[0].matrixWorld).sub(this.pa), this.qi.set(0, innen[1], 0).applyMatrix4(innen[0].matrixWorld).sub(this.pi));
+    }
     // Leichte Brise von links, der Fahrtwind kommt von selbst dazu
     this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)) + gemeinsam.uBoe.value * (8.5 + 2.5 * Math.sin(zeit * 9 + this.mitte.x)), 0, 0), sog * MathUtils.smoothstep(vy, -2, 3));
 

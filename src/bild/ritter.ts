@@ -4,6 +4,7 @@ import { GESCHOSSE, Schlag, Wurfding } from '../regeln/angriffe';
 import { Lage, type Ereignis, type Kaempfer, type Zustand } from '../regeln/spiel';
 import { Form, type Teilchensystem } from './effekte';
 import type { FigurBild } from './figur';
+import { gefaerbt } from './spurstil';
 import { EBENE_FIGUR, EBENE_WEICH } from './licht';
 
 type Wucht = { x: number; y: number; welle: number; ruck: number; licht?: Color; hell?: number; dauer?: number };
@@ -13,7 +14,7 @@ const NEBEL = new Color(0.35, 1.5, 1.15), WEISSGOLD = new Color(4.2, 3.5, 2.2), 
 
 /** Geisterhaft: innen Nebel, am Rand glühendes Gold. In der Farbe des Modells steckt die Bewegung (siehe `ritter` in blender/dinge.py). */
 const geisterstoff = () => new ShaderMaterial({
-  uniforms: { uZeit: { value: 0 }, uDa: { value: 0 }, uGold: { value: 0 } },
+  uniforms: { uZeit: { value: 0 }, uDa: { value: 0 }, uGold: { value: 0 }, uTon: { value: new Color() }, uKante: { value: new Color() }, uEigen: { value: 0 } },
   transparent: true, depthWrite: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
   vertexShader: `attribute vec3 color; uniform float uZeit; varying vec3 vN, vB; varying vec3 vP; varying float vWeht;
     void main() {
@@ -27,7 +28,7 @@ const geisterstoff = () => new ShaderMaterial({
       vN = normalize(normalMatrix * normal); vB = normalize(-v.xyz); vP = position; vWeht = color.b;
       gl_Position = projectionMatrix * v;
     }`,
-  fragmentShader: `uniform float uZeit, uDa, uGold; varying vec3 vN, vB, vP; varying float vWeht;
+  fragmentShader: `uniform float uZeit, uDa, uGold, uEigen; uniform vec3 uTon, uKante; varying vec3 vN, vB, vP; varying float vWeht;
     void main() {
       float rand = pow(max(0.0, 1.0 - abs(dot(normalize(vN), vB))), 1.6);
       float schwaden = 0.5 + 0.5 * sin(vP.x * 5.0 + uZeit * 9.0 + sin(vP.y * 6.0 - uZeit * 4.0) * 1.6);
@@ -35,8 +36,8 @@ const geisterstoff = () => new ShaderMaterial({
       float da = uDa * (1.0 - 0.75 * vWeht * vWeht) * smoothstep(-0.05, 0.45, vP.y);
       // Von oben beschienen, damit Pferd und Reiter Körper haben
       float hell = 0.45 + 0.55 * max(0.0, dot(normalize(vN), normalize(vec3(0.3, 0.8, 0.5))));
-      vec3 innen = mix(vec3(0.05, 0.46, 0.38), vec3(0.85, 0.24, 0.02), uGold) * hell * (0.7 + 0.6 * schwaden);
-      vec3 kante = mix(vec3(1.5, 1.45, 0.80), vec3(3.0, 1.25, 0.30), uGold) * rand * (0.8 + 0.4 * schwaden);
+      vec3 innen = mix(mix(vec3(0.05, 0.46, 0.38), vec3(0.85, 0.24, 0.02), uGold), uTon, uEigen) * hell * (0.7 + 0.6 * schwaden);
+      vec3 kante = mix(mix(vec3(1.5, 1.45, 0.80), vec3(3.0, 1.25, 0.30), uGold), uKante, uEigen) * rand * (0.8 + 0.4 * schwaden);
       gl_FragColor = vec4((innen + kante) * da, (0.66 + 0.25 * rand) * da);
     }`,
 });
@@ -109,12 +110,14 @@ export class Ritterbild {
     let nr = 0, ns = 0;
     for (const g of z.geschosse) {
       if (g.art < Wurfding.Ritter || g.zeit <= 0) continue;
+      t.stil = figuren[g.wer]?.wurfstil ?? null;
       const art = GESCHOSSE[g.art]!, zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1, x = (g.x - g.vx * (1 - a)) / 1000, y = (g.y - g.vy * (1 - a)) / 1000;
       if (g.art === Wurfding.Splitter) {
         // Ein Bündel aus fünf Splittern fliegt zusammen
         for (let i = 0; i < 5; i++) {
           const m = (this.splitter[ns++] ??= this.neuerSplitter()), w = i * 1.257, weit = Math.min(0.26, 0.05 + zz * 0.014) * (i ? 1 : 0);
           m.visible = true;
+          m.geometry = gefaerbt(m, t.stil);
           m.position.set(x + Math.cos(w) * weit, y + Math.sin(w) * weit, 0.15 + (i % 2) * 0.12);
           m.rotation.set(zz * 0.3 + i, 0, Math.atan2(g.vy, g.vx) + Math.sin(i * 2.1) * 0.35);
           m.scale.setScalar(i ? 0.36 : 0.62);
@@ -134,12 +137,15 @@ export class Ritterbild {
       s.uniforms.uZeit!.value = zeit + g.wer + nr * 0.37;
       s.uniforms.uDa!.value = Math.min(1, zz / 9) * Math.min(1, (art.dauer - zz) / 12) * (koenig ? 1 : 0.9);
       s.uniforms.uGold!.value = koenig ? 1 : 0;
+      s.uniforms.uEigen!.value = t.stil ? 1 : 0;
+      if (t.stil) { (s.uniforms.uTon!.value as Color).copy(koenig ? t.stil.zweite : t.stil.haupt).multiplyScalar(0.16); (s.uniforms.uKante!.value as Color).copy(koenig ? t.stil.haupt : t.stil.zweite).multiplyScalar(0.55); }
       if (dt <= 0) continue;
       // Nebelschleppe, Hufstaub und ein Funke an der Lanzenspitze
       if (Math.random() < dt * 40) t.neu({ x: x - r * 0.9 * gr, y: fuss + (0.5 + Math.random()) * gr, z: -0.5, vx: g.vx * 0.012, vy: 0.4, form: Form.Staub, zug: 1.5, g0: 0.4 * gr, g1: 1.1 * gr, dauer: 0.5, vd: 1 }, koenig ? BERNSTEIN : NEBEL, 0.16);
       if (Math.random() < dt * 30) t.neu({ x: x + r * (Math.random() - 0.5), y: fuss + 0.08, z: 0.2, vx: -r * 1.5, vy: 1.5 + Math.random() * 2, form: Form.Funke, streck: 4, zug: 2, schwer: 9, g0: 0.09, g1: 0.02, dauer: 0.35, glut: 1 }, koenig ? WEISSGOLD : BERNSTEIN, 0.9);
       t.neu({ x: x + r * 2.05 * gr, y: fuss + 1.62 * gr, z: 0.1, form: Form.Weich, g0: 0.55 * gr, g1: 0.5 * gr, dauer: 0.03, glut: 1 }, BERNSTEIN, 0.5 * s.uniforms.uDa!.value);
     }
+    t.stil = null;
     for (let i = nr; i < this.reiter.length; i++) this.reiter[i]!.m.visible = false;
     for (let i = ns; i < this.splitter.length; i++) this.splitter[i]!.visible = false;
     if (dt <= 0) return;

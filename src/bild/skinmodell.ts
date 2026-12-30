@@ -45,6 +45,8 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
   const ort = new Float32Array(punkte * 3), normal = new Float32Array(punkte * 3), uv = new Float32Array(punkte * 2), farbe = new Float32Array(punkte * 3), haut = new Uint16Array(punkte * 4), gewicht = new Float32Array(punkte * 4), index = new Uint32Array(ecken);
   const m = new Matrix4(), v = new Vector3();
   let p0 = 0, e0 = 0;
+  /** Leuchtbogen und Plasmakugel hat nur die Vorführung im Editor, im Kampf malt das Spiel seine eigenen. */
+  const nurSchau = (t: SkinnedMesh, i: number) => /^(bogen|kugel)$/.test(t.skeleton.bones[t.geometry.getAttribute('skinIndex').getComponent(i, 0)]?.name ?? '');
   for (const t of teile) {
     // Zum Färben ein eigenes Netz, die Vorlage bleibt unberührt
     const n = new SkinnedMesh(t.geometry); n.name = t.name; n.skeleton = t.skeleton;
@@ -63,13 +65,13 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
       for (let k = 0; k < 4; k++) { haut[j * 4 + k] = wo[H.getComponent(i, k)] ?? 0; gewicht[j * 4 + k] = G.getComponent(i, k); }
     }
     const I = t.geometry.index!;
-    for (let i = 0; i < I.count; i++) index[e0 + i] = p0 + I.getX(i);
+    for (let i = 0; i < I.count; i += 3) if (!nurSchau(t, I.getX(i))) for (let k = 0; k < 3; k++) index[e0++] = p0 + I.getX(i + k);
     if (g !== t.geometry) g.dispose();
-    p0 += P.count; e0 += I.count;
+    p0 += P.count;
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(ort, 3)); g.setAttribute('normal', new BufferAttribute(normal, 3)); g.setAttribute('uv', new BufferAttribute(uv, 2)); g.setAttribute('color', new BufferAttribute(farbe, 3));
-  g.setAttribute('skinIndex', new BufferAttribute(haut, 4)); g.setAttribute('skinWeight', new BufferAttribute(gewicht, 4)); g.setIndex(new BufferAttribute(index, 1));
+  g.setAttribute('skinIndex', new BufferAttribute(haut, 4)); g.setAttribute('skinWeight', new BufferAttribute(gewicht, 4)); g.setIndex(new BufferAttribute(index.slice(0, e0), 1));
   const netz = new SkinnedMesh(g), alle = namen.map((x) => knochen.get(x)!);
   netz.name = eigene[0]?.name ?? 'Skin'; netz.userData.eigen = true;
   (eigene[0]?.parent ?? figur).add(netz);

@@ -632,3 +632,4 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .sammlung .skinwahl .skin span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--papier); }
 .sammlung .skinwahl .skin[aria-pressed=true] { background: rgb(255 200 97 / 0.2); outline: 3px solid var(--gold); }
 @media (max-height: 480px) and (orientation: landscape) { .sammlung .skinwahl .skin { width: 66px; font-size: 13px; padding: 3px; } .sammlung .skinwahl .skin i { width: 40px; height: 40px; } }
+.arbeit summary { cursor: pointer; padding: 3px 0; min-height: 30px; list-style: none; } .arbeit summary::-webkit-details-marker { display: none; } .arbeit summary::after { content: '▾'; margin-left: 8px; color: #ffc95c; } .arbeit details[open] summary::after { content: '▴'; } .arbeit details p { margin: 0 0 8px; font-size: 17px; line-height: 1.35; opacity: .85; }

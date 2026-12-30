@@ -1,8 +1,9 @@
 import { AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Mesh, OneFactor, ShaderMaterial, Vector3 } from 'three';
 import { EBENE_WEICH } from './licht';
+import type { Stil } from './spurstil';
 
-const PUNKTE = 26, TEILE = 3, SCHNITTE = (PUNKTE - 1) * TEILE + 1, DAUER = 0.15;
-interface Probe { a: Vector3; i: Vector3; alter: number }
+const PUNKTE = 40, TEILE = 3, SCHNITTE = (PUNKTE - 1) * TEILE + 1, DAUER = 0.15;
+interface Probe { a: Vector3; i: Vector3; alter: number; kraft: number }
 
 /** Leuchtender Bogen hinter Hammer, Faust oder Fuß. Zwischen den Einzelbildern wird rund gerechnet. */
 export class Klingenbogen {
@@ -13,7 +14,8 @@ export class Klingenbogen {
   private readonly geo = new BufferGeometry();
   private readonly t = new Vector3();
 
-  constructor(farbe: Color) {
+  /** `stil` färbt den Bogen, innen der erste Ton, an der Kante der zweite. */
+  constructor(farbe: Color, stil: Stil | null = null) {
     this.geo.setAttribute('position', this.ort);
     this.geo.setAttribute('wert', this.wert);
     const index: number[] = [];
@@ -21,28 +23,41 @@ export class Klingenbogen {
     this.geo.setIndex(index);
     this.geo.setDrawRange(0, 0);
     this.netz = new Mesh(this.geo, new ShaderMaterial({
-      uniforms: { f: { value: farbe } }, side: DoubleSide, transparent: true, depthWrite: false,
+      uniforms: { f: { value: stil?.haupt ?? farbe }, rand: { value: stil ? stil.zweite.clone().multiplyScalar(0.62) : farbe.clone().multiplyScalar(0.55).add(new Color(1, 0.9, 0.8)) } }, side: DoubleSide, transparent: true, depthWrite: false,
       blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor,
       vertexShader: 'attribute vec2 wert; varying vec2 w; void main(){ w=wert; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec2 w; uniform vec3 f; void main(){ float k=pow(clamp(w.x,0.,1.),2.4)*max(w.y,0.); float kante=smoothstep(.80,.97,w.x); gl_FragColor=vec4((f*.75*k+(f*.55+vec3(1.0,.9,.8))*kante*w.y*w.y)*smoothstep(1.,.985,w.x),1.); }',
+      fragmentShader: 'varying vec2 w; uniform vec3 f, rand; void main(){ float k=pow(clamp(w.x,0.,1.),1.5)*max(w.y,0.); float kante=smoothstep(.80,.97,w.x); gl_FragColor=vec4((f*.75*k+rand*kante*w.y*w.y)*smoothstep(1.,.985,w.x),1.); }',
     }));
     this.netz.frustumCulled = false;
     this.netz.renderOrder = 78;
     this.netz.layers.set(EBENE_WEICH);
   }
 
-  /** `dt` 0 hält den Bogen beim Trefferstillstand fest. */
-  schritt(dt: number, aussen: Vector3 | null, innen: Vector3 | null): void {
+  /** `dt` 0 hält den Bogen beim Trefferstillstand fest. Die Helligkeit folgt dem Tempo der Spitze: Kommt die Waffe zur Ruhe, läuft der Bogen an ihr aus. `staerke` blendet Ausholen und Zurücknehmen weg. */
+  schritt(dt: number, aussen: Vector3 | null, innen: Vector3 | null, staerke = 1): void {
     for (const p of this.proben) p.alter += dt;
     while (this.proben[0] && this.proben[0].alter > DAUER) this.proben.shift();
     if (aussen && innen) {
       const l = this.proben[this.proben.length - 1];
       if (!l || l.a.distanceToSquared(aussen) > 0.0009) {
-        const p = this.proben.length >= PUNKTE ? this.proben.shift()! : { a: new Vector3(), i: new Vector3(), alter: 0 };
-        p.a.copy(aussen); p.i.copy(innen); p.alter = 0;
+        const p = this.proben.length >= PUNKTE ? this.proben.shift()! : { a: new Vector3(), i: new Vector3(), alter: 0, kraft: 0 };
+        const tempo = l && dt > 0 ? l.a.distanceTo(aussen) / Math.max(dt, l.alter) : 0, soll = Math.min(1, Math.max(0, (tempo - 3) / 9)) * staerke;
+        p.a.copy(aussen); p.i.copy(innen); p.alter = 0; p.kraft = l ? l.kraft + (soll - l.kraft) * 0.6 : 0;
         this.proben.push(p);
       }
     }
+    this.neu = aussen ? this.neu + 1 : 0;
+    this.male();
+  }
+  /** Proben seit dem letzten Bild. Nach dem Atmen und Vorbeugen rücken sie dorthin, wo die Waffe wirklich ist. */
+  private neu = 0;
+  beginne(): void { this.neu = 0; }
+  ruecke(aussen: Vector3, innen: Vector3): void {
+    for (const p of this.proben.slice(-Math.max(1, Math.min(this.neu, this.proben.length)))) { p.a.add(aussen); p.i.add(innen); }
+    this.male();
+  }
+
+  private male(): void {
     const n = this.proben.length;
     this.netz.visible = n > 1;
     if (n < 2) return;
@@ -57,7 +72,7 @@ export class Klingenbogen {
       for (let q = 0; q < TEILE + (j === n - 2 ? 1 : 0); q++) {
         const u = q / TEILE;
         const alt = this.proben[j]!.alter * (1 - u) + this.proben[j + 1]!.alter * u;
-        const kraft = Math.max(0, 1 - alt / DAUER) * Math.min(1, (j + u) / 1.5);
+        const kraft = Math.max(0, 1 - alt / DAUER) * Math.min(1, (j + u) / 1.5) * (this.proben[j]!.kraft * (1 - u) + this.proben[j + 1]!.kraft * u);
         const i = rund('i', j, u);
         this.ort.setXYZ(s * 2, i.x, i.y, i.z);
         this.wert.setXY(s * 2, 0, kraft);

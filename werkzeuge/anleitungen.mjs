@@ -89,14 +89,14 @@ try {
   }
 
   if (dran('figur')) {
-    let s = await clan(3, 'Editor öffnen', 'Tippe im Spiel auf „Clan“ und dann oben auf „Charaktereditor“. Oder in der Charakterauswahl auf „Skin bauen“.'); await s.context().close();
+    let s = await clan(3, 'Editor öffnen', 'Tippe im Spiel auf „Clan“ und dann oben auf „Charaktereditor“. Oder in der Charakterauswahl auf „Umbauen“.'); await s.context().close();
     s = await seite(); await s.goto(`${H}/diashow.html?figur=sojina&bauen`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(2500);
     await schritt(s, 'Zurechtfinden', '(A) Hier wählst du die Figur. (B) Unter „Bauen“ entstehen deine Skins. Die Buchstaben daneben zeigen fertige Entwürfe. (C) Hier oben bewegst du die Figur.', ['.ortwahl', '[data-seite=mischen]', '.werkzeug']);
     await s.locator('details[data-id=kopf] summary').click(); await s.waitForTimeout(700); await s.locator('[data-idee=kopf]').nth(1).click(); await s.waitForTimeout(500);
     await schritt(s, 'Teile aussuchen', '(A) Tippe einen Abschnitt an, hier den Kopfschmuck. (B) Tippe auf ein Teil, die Figur trägt es sofort. „Wie im Spiel“ zieht es wieder aus.', ['details[data-id=kopf] summary', 'details[data-id=kopf] .wahl']);
     await s.evaluate(() => { for (const [id, n] of [['ober', 1], ['unter', 0], ['farbe', 1]]) document.querySelectorAll(`[data-idee=${id}]`)[n].click(); });
     await s.fill('[data-feld=name]', 'Waldkönigin'); await s.click('[data-skin=speichern]'); await s.waitForTimeout(1200);
-    await schritt(s, 'Speichern', '(A) Gib deinem Skin einen Namen. (B) Speichern. (C) Hier liegen alle deine Skins, so viele du willst. Antippen holt einen zurück.', ['[data-feld=name]', '[data-skin=speichern]', '.meine']);
+    await schritt(s, 'Speichern', '(A) Gib deinem Skin einen Namen. (B) Speichern. (C) Hier liegen alle deine Skins, zehn je Figur, im Clan so viele ihr wollt. Antippen holt einen zurück.', ['[data-feld=name]', '[data-skin=speichern]', '.meine']);
     await s.click('[data-skin=tragen]'); await s.waitForTimeout(700);
     await schritt(s, 'Im Spiel tragen', 'Mit „Im Spiel tragen“ zieht die Figur den Skin im Kampf an. Noch einmal tippen zieht ihn wieder aus.', ['[data-skin=tragen]']);
     await s.evaluate(() => { const e = JSON.parse(localStorage.getItem('crush-brawlers-einstellungen')); e.figuren = ['sojina', 'tilda']; localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify(e)); });
@@ -111,7 +111,7 @@ try {
     await s.fill('[data-feld=name]', 'Eiskönigin'); await s.fill('[data-feld=thema]', 'Herrscherin über einen gefrorenen See'); await s.waitForTimeout(300);
     await schritt(s, 'Name und Thema', '(A) Gib deinem Skin einen Namen. (B) Beschreib die Idee in einem Satz. Daran richten sich später alle Teile.', ['[data-feld=name]', '[data-feld=thema]']);
     await s.locator('details[data-id=waffe] summary').click(); await s.waitForTimeout(700); await s.locator('[data-idee=waffe]').nth(1).click(); await s.waitForTimeout(300);
-    await schritt(s, 'Vorschlag aussuchen', '(A) Tippe einen Abschnitt an, hier die Waffe. (B) Fünf Vorschläge stehen bereit. Einmal antippen genügt.', ['details[data-id=waffe] summary', 'details[data-id=waffe] .wahl']);
+    await schritt(s, 'Vorschlag aussuchen', '(A) Tippe einen Abschnitt an, hier die Waffe. (B) Oben stehen fertige Teile als Bilder, darunter Ideen, die noch gebaut werden. Einmal antippen genügt.', ['details[data-id=waffe] summary', 'details[data-id=waffe] .wahl']);
     await s.locator('details[data-id=ober] summary').click(); await s.waitForTimeout(700); await s.fill('[data-feld=ober]', 'Mantel aus Schneefell mit silbernen Knöpfen'); await s.waitForTimeout(300);
     await schritt(s, 'Oder eigene Ideen', '(A) Schreib ins Feld, wie das Teil aussehen soll. (B) Oder sprich es ein. (C) Häng ein Bild als Vorlage an, auch eine Zeichnung.', ['[data-feld=ober]', 'details[data-id=ober] .mikro', 'details[data-id=ober] :is(.bildknopf, .foto, button[aria-label*="Bild"], button[title*="Bild"])']);
     await s.locator('details[data-id=treffer] summary').click(); await s.waitForTimeout(700); await s.locator('.skin [data-fx=treffer][data-wert=C]').click(); await s.waitForTimeout(900);
@@ -119,7 +119,7 @@ try {
     await s.locator('[data-skin=neu]').scrollIntoViewIfNeeded(); await s.locator('[data-skin=neu]').click(); await s.waitForFunction(() => /unter „Skins“/.test(document.querySelector('.gesendet').textContent)); await s.waitForTimeout(400);
     await schritt(s, 'Abschicken', '(A) „Als neuen Skin“ legt alles in die Wunschliste. (B) Die Meldung bestätigt es. Was du leer lässt, bleibt wie im Spiel.', ['[data-skin=neu]', '.gesendet']);
     await s.context().close();
-    s = await seite(); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article, .wunschliste .hilfe'); await s.click('.wunschliste .reiterwahl button:nth-child(4)'); await s.waitForSelector('.wunschliste article'); await s.waitForTimeout(500);
+    s = await seite(); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article, .wunschliste .hilfe'); await s.click('.wunschliste .reiterwahl button:nth-child(4)'); await s.waitForSelector('.wunschliste article'); await s.locator('.wunschliste article .zeile1').first().click(); await s.waitForTimeout(500);
     await schritt(s, 'Später wiederfinden', 'Im Clan-Fenster stehen unter „Wunschliste“ und dann „Skins“ alle Entwürfe. „Im Charaktereditor öffnen“ holt einen zurück.', ['.wunschliste article .taten button']);
     await s.locator('.wunschliste article .taten button').first().click(); await s.waitForSelector('.bereit [data-skin=aendern]', { timeout: 60000 }); await s.waitForTimeout(1500);
     await schritt(s, 'Ändern oder abwandeln', '(A) Deinen eigenen Skin änderst du direkt mit „Änderung speichern“. (B) Oder du machst daraus einen neuen. Mit den Skins der anderen geht nur das.', ['[data-skin=aendern]', '[data-skin=neu]']);

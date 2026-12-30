@@ -5,11 +5,9 @@ import { aendere, einstellungen, WAHL, type Wahl } from './einstellungen';
 import { KLEIDER } from './farben';
 import { begruesse } from './klang/geschehen';
 import { Schlag } from './regeln/angriffe';
-import { konto } from './netz/konto';
 import { FIGUREN, type FigurWerte } from './regeln/werte';
 import { grundbild, grundskinsVon } from './grundskins';
 import { skinsVon, trage } from './skins';
-import { istTeam } from './clan';
 import { beschrifte, text, type TextSchluessel } from './texte';
 
 function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', s?: TextSchluessel): HTMLElementTagNameMap[K] {
@@ -27,12 +25,10 @@ const WERTE: readonly (readonly [TextSchluessel, (w: FigurWerte) => number])[] =
   ['wertSpruenge', (w) => w.luftspruenge + 1],
 ];
 
-/** Gehört man zum Clan der Entwickler? Einmal gefragt, dann gemerkt. */
-let team: Promise<boolean> | null = null;
-function imTeam(): Promise<boolean> {
-  if (import.meta.env.DEV) return Promise.resolve(true);
-  if (!konto.angemeldet) return Promise.resolve(false);
-  return team ??= konto.clan().then((s) => !!s.clan && istTeam(s.clan.name)).catch(() => { team = null; return false; });
+/** Kommt man aus dem Editor zurück, geht die Charaktersammlung wieder auf. */
+const ZURUECK = 'crush-sammlung';
+export function kamAusEditor(): boolean {
+  try { const da = !!sessionStorage.getItem(ZURUECK); sessionStorage.removeItem(ZURUECK); return da; } catch { return false; }
 }
 
 export class Sammlung {
@@ -88,7 +84,7 @@ export class Sammlung {
 
   /** Grundskins für alle, dann die selbst gebauten. Ein Tipp zieht sie genau so an, wie sie gespeichert wurden. */
   private async maleSkins(f: Wahl): Promise<void> {
-    const [liste, baut] = await Promise.all([skinsVon(f), imTeam()]);
+    const liste = await skinsVon(f);
     if (einstellungen.figuren[0] !== f) return;
     const an = einstellungen.skin[f]?.id ?? '', weit = this.skins.scrollLeft;
     const knopf = (bild: string, name: string | null, s: TextSchluessel | null, tu: () => void, gedrueckt?: boolean) => {
@@ -104,9 +100,8 @@ export class Sammlung {
     const knoepfe = [knopf(bildnis(f, an ? 0 : einstellungen.kleid[f]), null, 'skinNormal', () => { trage(f, null); this.male(); }, !an),
       ...grundskinsVon(f).map((g) => knopf(`url(${grundbild(g)})`, einstellungen.sprache === 'de' ? g.de : g.en, null, () => { trage(f, g); this.male(); }, g.id === an)),
       ...liste.map((s) => knopf(s.bild ? `url(${s.bild})` : bildnis(f), s.name, null, () => { trage(f, s); this.male(); }, s.id === an))];
-    // Der Editor ist bisher nur auf Deutsch und fürs Team
-    if (baut) knoepfe.push(knopf('', null, 'skinBauen', () => { location.href = `diashow.html?figur=${f}&bauen`; }));
-    this.skins.hidden = knoepfe.length < 2;
+    // Umbauen darf jeder. Im Editor steht dann genau der Skin, den die Figur gerade trägt
+    knoepfe.push(knopf('', null, 'skinBauen', () => { try { sessionStorage.setItem(ZURUECK, '1'); } catch { /* dann eben ins Hauptmenü */ } location.href = `diashow.html?figur=${f}&bauen&skin=${encodeURIComponent(an)}`; }));
     this.skins.replaceChildren(...knoepfe);
     this.skins.scrollLeft = weit;
   }

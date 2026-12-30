@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { GRUNDSKINS } from '../src/grundskins';
 import { CODE } from '../src/skins';
+import { STILE, stilVon } from '../src/bild/spurstil';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ABSCHNITTE, alsText, ausText, leererSkin } from '../src/diashow/abschnitte';
@@ -22,7 +23,7 @@ for (const s of SAMMLUNGEN) describe(`Anprobe ${s.name}`, () => {
         const g = gebaut(s.figur, a.id, i), wahl = anprobe(s, { ...leererSkin(), teile: { [a.id]: `${text}, etwas größer` } });
         if (!g) { expect(wahl).toEqual(anprobe(s, leererSkin())); return; }
         expect(wahl[g[0]]).toBe(g[1]);
-        if (g[0] !== 'Farbe') expect(da.has(`${g[0]}_${g[1]}`), `${g[0]}_${g[1]}`).toBe(true);
+        if (!['Farbe', 'Spur', 'Wurf'].includes(g[0])) expect(da.has(`${g[0]}_${g[1]}`), `${g[0]}_${g[1]}`).toBe(true);
       });
     }
   });
@@ -33,6 +34,7 @@ for (const s of SAMMLUNGEN) describe(`Anprobe ${s.name}`, () => {
       expect(zerlege(s, a.id, skin.teile[a.id]!).rest).toBe('mit Schnee darauf');
     }
   });
+  it('hat fünf Leuchtspuren und fünf Geschosse', () => { for (const was of ['Spur', 'Wurf'] as const) { expect(STILE[s.figur][was].length).toBe(5); expect(stilVon(s.figur, was, 'idee4')).toBe(STILE[s.figur][was][4]); expect(stilVon(s.figur, was, 'idee5')).toBeNull(); expect(stilVon(s.figur, was, 'A')).toBeNull(); } });
   it('hat fünf Farbvorschläge', () => { expect((PALETTEN[s.figur] ?? ZWEIFARBIG[s.figur])?.length).toBe(5); for (const p of PALETTEN[s.figur] ?? []) expect(p.length).toBe(12); });
 });
 
@@ -41,6 +43,7 @@ describe('eigene Skins', () => {
     for (const s of SAMMLUNGEN) for (let n = 0; n < 40; n++) {
       const w = anprobe(s, leererSkin());
       s.teile.forEach((t, i) => { const b = Object.keys(t.varianten).filter((x) => x !== '0'); w[t.netz] = b[(n * (i + 3)) % b.length]!; });
+      w.Spur = n % 6 ? `idee${n % 6 - 1}` : 'A'; w.Wurf = n % 5 ? `idee${n % 5}` : 'A';
       const code = alsCode(s, w);
       expect(code).toMatch(CODE);
       expect(ausCode(s, code)).toEqual(w);
@@ -48,7 +51,7 @@ describe('eigene Skins', () => {
     }
   });
   it('fremder Unsinn im Code lässt die Figur, wie sie ist', () => {
-    for (const s of SAMMLUNGEN) for (const x of ['', 'Bart', 'Gibtsnicht_A', 'Gesicht_ZZ', 'Farbe_idee9', 'Gesicht_constructor', '...__proto___A']) expect(ausCode(s, x)).toEqual(anprobe(s, leererSkin()));
+    for (const s of SAMMLUNGEN) for (const x of ['', 'Bart', 'Gibtsnicht_A', 'Gesicht_ZZ', 'Farbe_idee9', 'Gesicht_constructor', 'Spur_idee7', 'Wurf_B', '...__proto___A']) expect(ausCode(s, x)).toEqual(anprobe(s, leererSkin()));
   });
 });
 

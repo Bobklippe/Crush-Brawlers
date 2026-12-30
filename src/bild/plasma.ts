@@ -9,16 +9,17 @@ import { Form, type Teilchensystem } from './effekte';
 import { TUERKIS, TUERKISHELL } from './exo';
 import type { FigurBild } from './figur';
 import { EBENE_WEICH } from './licht';
+import { toene } from './spurstil';
 
 type Wucht = { x: number; y: number; welle: number; ruck: number; licht?: Color; hell?: number; dauer?: number };
-const KERN = new Color(2.6, 5, 4.7), RAUCH = new Color(0.16, 0.20, 0.23);
+const TON = new Color(0.02, 0.95, 0.84), KERN = new Color(2.6, 5, 4.7), RAUCH = new Color(0.16, 0.20, 0.23);
 
 /** Der Dauerstrahl: weißer Kern, türkise Hülle, durch die Wirbel nach vorn jagen, und flackernde Ränder. `uv.x` läuft in Metern. */
 const strahlstoff = () => new ShaderMaterial({
-  uniforms: { uZeit: { value: 0 }, uLang: { value: 1 }, uKraft: { value: 0 } },
+  uniforms: { uZeit: { value: 0 }, uLang: { value: 1 }, uKraft: { value: 0 }, uTon: { value: TON.clone() } },
   transparent: true, blending: AdditiveBlending, depthWrite: false,
   vertexShader: 'uniform float uLang; varying vec2 vQ; void main() { vQ = vec2(uv.x * uLang, uv.y * 2.0 - 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform float uZeit, uLang, uKraft; varying vec2 vQ;
+  fragmentShader: `uniform float uZeit, uLang, uKraft; uniform vec3 uTon; varying vec2 vQ;
     float welle(vec2 p) { return sin(p.x + sin(p.y * 1.7 + p.x * 0.6)) * sin(p.y * 1.3 + sin(p.x * 0.8)); }
     void main() {
       float x = vQ.x, y = vQ.y, lauf = uZeit * 34.0;
@@ -28,7 +29,7 @@ const strahlstoff = () => new ShaderMaterial({
       float kern = smoothstep(dick * 0.66, dick * 0.22, r + n * 0.026), huelle = smoothstep(dick * 1.18, dick * 0.72, r), schein = exp(-pow(abs(y) / max(dick * 1.35, 0.01), 2.0) * 1.6);
       // Zwei Bänder winden sich um den Strahl
       float b1 = smoothstep(0.075, 0.0, abs(y - sin(x * 3.1 - lauf * 0.9) * dick * 1.15)), b2 = smoothstep(0.06, 0.0, abs(y + sin(x * 3.1 - lauf * 0.9 + 0.5) * dick * 1.05));
-      vec3 c = vec3(0.0, 0.30, 0.27) * schein + vec3(0.02, 0.95, 0.84) * huelle * (0.70 + 0.55 * n) + vec3(1.0, 1.7, 1.6) * kern * (0.85 + 0.25 * n) + vec3(0.4, 1.9, 1.7) * (b1 + b2) * 0.38;
+      vec3 c = uTon * 0.31 * schein + uTon * huelle * (0.70 + 0.55 * n) + (uTon * 0.8 + vec3(0.95)) * kern * (0.85 + 0.25 * n) + (uTon * 1.6 + vec3(0.37)) * (b1 + b2) * 0.38;
       float ende = smoothstep(0.0, 0.25, x) * smoothstep(uLang, uLang - 0.5, x) * smoothstep(1.0, 0.8, abs(y));
       gl_FragColor = vec4(c * ende * uKraft, 1.0);
     }`,
@@ -123,11 +124,13 @@ export class Plasmabild {
     for (const g of z.geschosse) {
       const art = GESCHOSSE[g.art];
       if (!art || (g.art !== Wurfding.Plasma && g.art !== Wurfding.Welle)) continue;
+      t.stil = figuren[g.wer]?.wurfstil ?? null;
       const zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1, v = this.versatz[g.wer], nah = v ? Math.max(0, 1 - zz / 9) : 0;
       const x = (g.x - g.vx * (1 - a)) / 1000 + (v ? v.x * nah : 0), y = g.y / 1000 + (v ? v.y * nah : 0);
       if (g.art === Wurfding.Plasma) {
         const m = (this.bolzen[nb++] ??= this.netz(TUERKISHELL, 0.9)), gr = g.gross / 100, rest = Math.min(1, (art.dauer - zz) / 5), puls = 1 + 0.1 * Math.sin(zz * 2.3);
         m.visible = true;
+        toene(t.stil, TUERKISHELL, (m.material as MeshBasicMaterial).color);
         m.position.set(x, y, 0.1);
         m.scale.set(0.46 * gr, 0.15 * gr * puls * rest, 0.15 * gr * puls * rest);
         if (dt <= 0) continue;
@@ -144,6 +147,7 @@ export class Plasmabild {
         t.neu({ x, y: fuss + 0.2, z: 0.2, form: Form.Weich, g0: 1.3 * rest, g1: 1.2 * rest, dauer: 0.03, glut: 1 }, TUERKIS, 0.4);
       }
     }
+    t.stil = null;
     for (let i = nb; i < this.bolzen.length; i++) this.bolzen[i]!.visible = false;
     z.kaempfer.forEach((k, i) => {
       const f = figuren[i];
@@ -159,8 +163,10 @@ export class Plasmabild {
       // Setzt er ein, schießt er in einem Wimpernschlag bis ans Ende
       const lang = s.lang * (k.strahlt ? Math.min(1, s.kraft * 1.6) : 1);
       s.m.scale.set(lang, 2.6, 1);
+      toene(f.wurfstil, TON, s.s.uniforms.uTon!.value as Color);
       s.s.uniforms.uZeit!.value = zeit; s.s.uniforms.uLang!.value = lang; s.s.uniforms.uKraft!.value = s.kraft * (0.94 + 0.06 * Math.sin(zeit * 53));
       if (dt <= 0 || !k.strahlt) return;
+      t.stil = f.wurfstil;
       const rx = Math.cos(w) * k.blick, ry = Math.sin(w);
       t.neu({ x: m.x + rx * 0.15, y: m.y + ry * 0.15, z: 0.5, form: Form.Weich, g0: 2.3, g1: 2.2, dauer: 0.03, glut: 1 }, TUERKIS, ruhig ? 0.3 : 0.5);
       t.neu({ x: m.x + rx * 0.1, y: m.y + ry * 0.1, z: 0.55, form: Form.Weich, g0: 0.95, g1: 0.9, dauer: 0.03, glut: 1 }, KERN, 0.8);
@@ -172,6 +178,7 @@ export class Plasmabild {
       if (lang < STRAHL.weite / 1000 - 1) t.neu({ x: m.x + rx * lang, y: m.y + ry * lang, z: 0.4, vx: -rx * 5 * Math.random(), vy: 2 + Math.random() * 6, form: Form.Funke, streck: 7, zug: 2, g0: 0.13, g1: 0.02, dauer: 0.3, glut: 1 }, TUERKISHELL, 1);
     });
 
+    t.stil = null;
     // Kinnhaken der Kanone: Die Mündung zündet nach oben
     z.kaempfer.forEach((k, i) => {
       const f = figuren[i], oben = k.lage === Lage.Angriff && (k.angriff === Schlag.LuftHoch || k.angriff === Schlag.WuchtHoch) && k.laedt === 0, w = f?.werte.angriffe[k.angriff];

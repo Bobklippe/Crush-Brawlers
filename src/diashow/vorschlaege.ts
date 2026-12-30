@@ -22,6 +22,8 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     ruecken: ['aufgerolltes Seil quer über dem Rücken', 'Rucksack mit herausschauenden Ziegeln', 'kleine Klappleiter', 'kurzer Umhang aus Segeltuch', 'Köcher mit großem Zirkel und Lineal'],
     extra: ['Ohrringe wie kleine Schrauben', 'Maßband am Gürtel', 'fingerlose Lederhandschuhe', 'Talisman in Form einer Dachkatze', 'Stoffarmband von Opa Onno'],
     farbe: ['Ziegelrot und Schiefergrau', 'Kupfer mit grüner Patina', 'Abendrot und Pflaume', 'Senfgelb und Tintenblau', 'Moosgrün und Rostbraun'],
+    spur: ['Funken wie aus dem Schornstein', 'weiße Federn im Wind', 'Kupferglanz mit grüner Patina', 'Abendrot mit Sternen', 'Regenblau mit Tropfen'],
+    wurf: ['glühender Ziegel mit Rauch', 'vereister Ziegel mit Schneeschweif', 'goldener Ziegel mit Sternen', 'bemooster Ziegel mit Blättern', 'violett leuchtender Zauberziegel'],
     super: ['ein Wirbel aus Dachziegeln', 'ein Schwarm Schwalben fegt durch', 'eine Windhose mit Blättern', 'ein Regen glühender Nägel', 'ein ganzer Schornstein kippt um'],
   },
   onno: {
@@ -35,6 +37,8 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     ruecken: ['Rettungsring mit Tauen', 'zusammengerolltes Fischernetz', 'kleiner Anker auf dem Rücken', 'Ersatzsegel als Umhang', 'Seesack mit Flicken'],
     extra: ['Pfeife in der Brusttasche', 'Kompass an einer Kette', 'großes Schlüsselbund vom Leuchtturm', 'Ohrring mit Perle', 'eine Möwe auf der Schulter'],
     farbe: ['Nachtblau und Messing', 'Leuchtturmrot und Weiß', 'Seetanggrün und Kupfer', 'Sturmgrau und Bernstein', 'verwaschenes Schwarz und Gischtweiß'],
+    spur: ['warmes Laternenlicht', 'Meeresleuchten in Türkis', 'weiße Gischt', 'Nordlicht', 'rote Ofenglut'],
+    wurf: ['blaues Elmsfeuer', 'grünes Leuchtfeuer', 'rotes Hafenlicht', 'Nordlicht in der Laterne', 'ein Glas voller Glühwürmchen'],
     super: ['ein Lichtkegel, der wie ein Leuchtturm kreist', 'eine riesige Welle rollt durch', 'ein Geisterschiff fährt vorbei', 'Tentakel eines Kraken', 'Blitze schlagen in die Laterne ein'],
   },
   adnaya: {
@@ -48,6 +52,8 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     ruecken: ['Schmusedecke als Umhang', 'Rucksack in Form eines Bären', 'kleine Flügel aus Pappe', 'Kissen mit Mondgesicht', 'Spielzeugrakete zum Umschnallen'],
     extra: ['Teddy, der am Arm baumelt', 'Kette aus bunten Holzperlen', 'Schnuller an einer Sternenkette', 'zwei verschiedene Socken', 'Armband mit kleinen Glöckchen'],
     farbe: ['Mitternachtsblau und Mondgelb', 'Lavendel und Silber', 'Himbeere und Creme', 'Minze und Aprikose', 'Regenbogen in sanften Tönen'],
+    spur: ['goldener Sternenstaub', 'rosa Blütenblätter', 'bunte Seifenblasentropfen in Türkis', 'Nachthimmel in Violett', 'Frühlingsgrün mit Blättern'],
+    wurf: ['goldene Wellen mit Sternen', 'rosa Wellen mit Blüten', 'eisige Wellen mit Schnee', 'violette Traumwellen', 'feurige Wellen mit Funken'],
     super: ['der Mond trägt eine Schlafmütze', 'der Mond ist aus Käse', 'ein Schweif aus Sternschnuppen', 'Schäfchen hüpfen hinterher', 'ein riesiger Teddy fällt vom Himmel'],
   },
   kai: {
@@ -61,6 +67,8 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     ruecken: ['Flügel, die wie ein Fächer einklappen', 'zwei schwenkbare Triebwerke', 'Flügel aus überlappenden Klingen', 'Rückentank mit Leitungen', 'kleine Begleitdrohne an der Schulter'],
     extra: ['Werkzeugarm, der seitlich ausfährt', 'Anzeige am Handgelenk', 'Gürtel mit Energiezellen', 'eingeritzte Zeichen von Adnaya auf der Schulter', 'Scheinwerfer an der Schulter'],
     farbe: ['Schwarzstahl und wenig Türkis', 'Titan und gedämpftes Bernstein', 'Gusseisen und Kupfer', 'dunkles Blau und Chrom', 'Graphit und tiefes Rot'],
+    spur: ['roter Laser', 'violetter Laser', 'giftgrüner Laser', 'weißblauer Laser mit Eiskristallen', 'goldener Laser'],
+    wurf: ['rotes Plasma mit Rauch', 'violettes Plasma mit Sternen', 'giftgrünes Plasma', 'eisblaues Plasma mit Schnee', 'goldenes Plasma'],
     super: ['ein Strahl aus drei verdrehten Bahnen', 'ein Raster aus Licht scannt das Ziel', 'ein schwarzer Kern, der alles ansaugt', 'ein Satellit feuert von oben', 'Blitze springen zwischen den Flügeln'],
   },
   sojina: {
@@ -74,6 +82,8 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     ruecken: ['dicker Mantel mit großer Brosche', 'ovaler Holzschild mit Spiralmuster', 'Schwertscheide mit Goldbeschlag', 'kurzer Fellumhang', 'kariertes Tuch über einer Schulter'],
     extra: ['gedrehter Halsreif aus Gold', 'Gürtel mit Knotenschnalle', 'Armreife wie Schlangen', 'Trinkhorn am Gürtel', 'Beutel mit Runensteinen'],
     farbe: ['Smaragd und Altgold', 'Weinrot und Bronze', 'Mitternachtsblau und Silber', 'Moosgrün und Kupfer', 'Elfenbein und dunkles Türkis'],
+    spur: ['Waldgrün mit wehenden Blättern', 'Eisblau mit Schneeflocken', 'Feuer und Funken', 'Mondviolett mit Sternen', 'reines Gold'],
+    wurf: ['Geister aus Waldlicht', 'Geister aus Eis', 'Geister aus Feuer', 'Geister aus Mondlicht', 'goldene Geister'],
     super: ['ein Rudel Geisterwölfe stürmt vor', 'Ranken brechen aus dem Boden', 'ein Kreis aus Runensteinen leuchtet auf', 'ein Geisterdrache aus Licht', 'Schwerter regnen vom Himmel'],
   },
 };

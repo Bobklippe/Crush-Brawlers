@@ -9,6 +9,8 @@ import { ausText, type Abschnitt } from './abschnitte';
 import { JETZT, SAMMLUNGEN } from './sammlung';
 import { SkinEditor, type Vorlage } from './skin';
 import { ohneWirkung } from './wirkung';
+import { einstellungen } from '../einstellungen';
+import { imTeam } from '../team';
 
 const gewuenscht = new URLSearchParams(location.search).get('figur');
 /** Ein Skin aus der Wunschliste steht hinter dem # in der Adresse. */
@@ -74,7 +76,8 @@ function alteMischung(): { mix: Wahl; worte: string } | null {
 amMenue($('.ortwahl'), () => S.figur, (f) => { location.href = `?figur=${f}`; });
 const buehne = new Buehne(bild);
 if (kleidung) buehne.nah = 0;
-const skin = new SkinEditor(S, vorlage, {
+const EN = einstellungen.sprache === 'en';
+const skin = new SkinEditor(S, vorlage, new URLSearchParams(location.search).get('skin'), {
   probier: () => { if (seite === 'mischen') { buehne.ziehAn(skin.wahl); buehne.wirke(skin.wirkung); } },
   groesse: () => stelleTafel(),
   zeig: (a) => zeigAbschnitt(a),
@@ -119,6 +122,7 @@ let vonHinten = false;
 function drehUm(hinten: boolean): void { if (hinten !== vonHinten) { vonHinten = hinten; dreht = false; buehne.winkel = hinten ? Math.PI - 0.5 : 0.45; } }
 /** Fährt an die Stelle der Figur, um die es gerade geht. */
 function zeigAbschnitt(a: Abschnitt | null): void {
+  buehne.fuehreVor(a?.id === 'spur' ? 'Spur' : a?.id === 'wurf' ? 'Wurf' : null);
   drehUm(a?.id === 'ruecken');
   const kopf = !ganz && !!a && (a.id === 'gesicht' || a.id === 'haare' || a.id === 'kopf');
   if (!ganz && nah !== kopf) { nah = kopf; buehne.nah = nah ? 1 : 0; male(); }
@@ -128,7 +132,7 @@ function zeigAbschnitt(a: Abschnitt | null): void {
   if (!f || a?.hoehe === undefined) return;
   // Die gemeinte Stelle rückt in die Mitte des freien Platzes, auch quer über den Knöpfen unten
   const frei = f.h - (f.unten ?? 0), rand = f.y + f.h, y = f.y + frei * (0.08 + a.hoehe * 0.84);
-  lupe(a.id === 'waffe' ? 1.15 : 2.1, f.x + f.b / 2, y, 0, Math.max(f.y + frei / 2 - y, (rand - y) * -1.1));
+  lupe(a.id === 'spur' || a.id === 'wurf' ? 1 : a.id === 'waffe' ? 1.15 : 2.1, f.x + f.b / 2, y, 0, Math.max(f.y + frei / 2 - y, (rand - y) * -1.1));
 }
 
 /** Bildfelder: bei „Alle“ nebeneinander, hochkant zwei Spalten. */
@@ -203,11 +207,25 @@ function male(): void {
   if (!ganz) $('[data-tu=bewegung]').textContent = naechster().name;
   schau.querySelectorAll<HTMLElement>('[data-zug]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.zug === bewegung)));
   $('[data-tu=licht]').textContent = tag ? 'Abendlicht' : 'Tageslicht';
+  if (EN && !team) for (const k of schau.querySelectorAll<HTMLElement>('.werkzeug button, .ortwahl option')) k.textContent = ENGLISCH[k.textContent!] ?? k.textContent;
   verteile();
   buehne.wirke(seite === 'mischen' ? skin.wirkung : ohneWirkung());
 }
+/** Knöpfe, die auch Spieler sehen. Alles andere ist nur für den Clan und deutsch. */
+const ENGLISCH: Record<string, string> = { 'Ganze Figur': 'Full body', 'Nur Kopf': 'Head only', 'Helm nah': 'Helmet', 'Gesicht nah': 'Face', Tageslicht: 'Daylight', Abendlicht: 'Evening light', Windstoß: 'Gust', Stehen: 'Idle', Rennen: 'Run', Schuss: 'Shot', Schwert: 'Sword', Fliegen: 'Fly', Feger: 'Sweep', Wirbel: 'Spin', Sprung: 'Jump', Springen: 'Jump', Gehen: 'Walk', '‹ Zum Spiel': '‹ To the game' };
+/** Entwickler blättern auch durch alle Entwürfe und schlagen Neues vor, alle anderen bauen nur um. */
+let team = false;
+function setzeTeam(an: boolean): void {
+  team = an;
+  schau.classList.toggle('team', an);
+  document.documentElement.lang = !an && EN ? 'en' : 'de';
+  $('header p').textContent = an ? S.frage : EN ? 'Build your own skin' : 'Bau dir deinen eigenen Skin';
+  skin.setzeTeam(an);
+  if (!an) seite = 'mischen'; else if (!vorlage && !new URLSearchParams(location.search).has('bauen')) seite = S.start ?? 'alle';
+  if (schau.classList.contains('bereit')) male();
+}
 const naechster = () => ZUEGE[(ZUEGE.findIndex((z) => z.id === bewegung) + 1) % ZUEGE.length]!;
-function gehe(s: Seite): void { seite = s; male(); }
+function gehe(s: Seite): void { seite = team ? s : 'mischen'; male(); }
 const blaettere = (n: number) => gehe(seiten[(seiten.indexOf(seite) + n + seiten.length) % seiten.length]!);
 const TUN: Record<string, (k: HTMLElement) => void> = {
   nah: () => { nah = !nah; buehne.nah = nah ? 1 : 0; male(); },
@@ -296,6 +314,8 @@ visualViewport?.addEventListener('scroll', ueberTastatur);
 innen.addEventListener('focusout', () => setTimeout(ueberTastatur));
 
 const pruefen = new URLSearchParams(location.search).has('pruefen');
+setzeTeam(false);
+void imTeam().then((an) => { if (an) setzeTeam(true); });
 buehne.lade(S).then(() => {
   schau.classList.add('bereit');
   male();

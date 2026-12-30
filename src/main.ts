@@ -13,6 +13,7 @@ import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { beiAenderung, WAHL, einstellungen, STAERKEN, type Wahl } from './einstellungen';
 import { skinCode } from './skins';
+import { kamAusEditor } from './sammlung';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
 import { ton, type Kampfstueck } from './klang/ton';
@@ -652,6 +653,7 @@ async function los(): Promise<void> {
   // Nach und nach alle Heimat-Arenen samt Lied, damit im Menü jeder Wechsel sofort klappt
   if (!pruefen) void w.waermeVor((ort) => ton.halteBereit(STUECKE[ort]));
   oberflaeche.bereit();
+  if (kamAusEditor()) oberflaeche.zeigeSammlung();
   await meldungen.pruefe().catch(() => undefined);
   freunde.richteEin();
   // Eine Meldung wurde angetippt, während das Spiel schon offen war

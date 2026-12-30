@@ -383,7 +383,7 @@ export class Liste extends DurableObject {
   setzeArbeit(punkte) {
     const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 160;
     if (!Array.isArray(punkte) || punkte.length > 8 || !punkte.every((p) => satz(p?.de) && satz(p?.en))) return fehler('eingabe');
-    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en }) => ({ de, en }))), Date.now());
+    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en, mehrDe, mehrEn }) => ({ de, en, ...(typeof mehrDe === 'string' && typeof mehrEn === 'string' ? { mehrDe: mehrDe.slice(0, 700), mehrEn: mehrEn.slice(0, 700) } : {}) }))), Date.now());
     return { status: 200, daten: this.arbeit() };
   }
 

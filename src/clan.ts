@@ -6,12 +6,12 @@ import { CLANFARBEN, CLANSCHRIFTEN, einsetzen, kuerzel, schreibeName, type Kuerz
 import { Ablehnung, konto, type ClanStand, type ClanTat } from './netz/konto';
 import { freunde } from './netz/freunde';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
+import { istTeam } from './clan-name';
 import { text, type TextSchluessel } from './texte';
 import { Wunschliste } from './wunschliste';
 import { zurueckKnopf } from './zurueck';
 
-/** Nur dieser Clan entwickelt mit und darf aus den Editoren Post schicken, das prüft auch der Server. */
-export const istTeam = (name: string): boolean => /^hensokai(games)?$/.test(name.toLowerCase().replace(/[^a-z]/g, ''));
+export { istTeam } from './clan-name';
 
 /** Der Clan-Bildschirm: Mitglieder, Chat, Einladungen, und für den Chef die Einstellungen. */
 export class ClanFenster {
@@ -156,14 +156,25 @@ export class ClanFenster {
     return [knopf('ja', freunde.anfragen.includes(name) ? 'clanFreundJa' : 'clanFreundDazu', () => { delete this.meldung.dataset.text; this.meldung.textContent = ''; freunde.frage(name); })];
   }
 
-  /** „In Bearbeitung“: Damit niemand etwas wünscht, das gerade umgebaut wird. */
+  /** Welche Punkte gerade die Langform zeigen, damit sie beim Neuzeichnen offen bleiben. */
+  private readonly ausgeklappt = new Set<string>();
+  /** „In Bearbeitung“: Damit niemand etwas wünscht, das gerade umgebaut wird. Je Punkt eine Zeile, antippen zeigt mehr. */
   private arbeit(): HTMLElement[] {
     const a = this.stand!.arbeit;
     // Fehlt nur bei einem älteren Server
     if (!a) return [];
     const kasten = el('div', 'arbeit'), liste = el('ul'), wann = el('small');
     if (a.zeit) wann.textContent = einsetzen(text('arbeitStand'), new Date(a.zeit).toLocaleString(einstellungen.sprache, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
-    for (const p of a.punkte) { const z = el('li'); z.textContent = p[einstellungen.sprache]; liste.append(z); }
+    for (const p of a.punkte) {
+      const z = el('li'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
+      if (lang) {
+        const d = el('details'), s = el('summary'), t = el('p');
+        s.textContent = kurz; t.textContent = lang; d.open = this.ausgeklappt.has(p.de);
+        d.addEventListener('toggle', () => { if (d.open) this.ausgeklappt.add(p.de); else this.ausgeklappt.delete(p.de); });
+        d.append(s, t); z.append(d);
+      } else z.textContent = kurz;
+      liste.append(z);
+    }
     kasten.append(el('b', '', 'arbeitTitel'), wann, a.punkte.length ? liste : el('p', '', 'arbeitNichts'));
     return [kasten];
   }

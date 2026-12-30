@@ -7,6 +7,7 @@ import { Form, mischung, type Teilchensystem } from './effekte';
 import type { FigurBild } from './figur';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
+import { toene, type Stil } from './spurstil';
 
 export const MONDLICHT = new Color(2.5, 2.9, 5.2), MONDGOLD = new Color(4.8, 3.5, 1.3);
 const WEISS = new Color(5, 4.9, 5.4), NACHT = new Color(0.42, 0.36, 0.72);
@@ -105,8 +106,11 @@ export class Schallbild {
     w.netz.scale.set(weit, voll ? weit * streck : weit * 1.15, 1);
     u.uVoll!.value = voll ? 1 : 0;
     u.uStark!.value = stark * (einstellungen.ruhig ? 0.6 : 1);
-    (u.uFarbe!.value as Color).copy(farbe);
+    toene(this.stil ?? this.teilchen.stil, farbe, u.uFarbe!.value as Color);
+    if (this.stil) for (let i = 0; i < 4; i++) this.teilchen.beigabe(this.stil, x + Math.cos(richtung) * weit * Math.random() * 0.8, y + Math.sin(richtung) * weit * Math.random() * 0.8, 0.3);
   }
+  /** Eigene Farbe für Adnayas Schläge: Ihre Stimme ist ihre Waffe. */
+  private stil: Stil | null = null;
 
   /** Funkelnde Sterne, die auseinanderfliegen. */
   private sterne(x: number, y: number, menge: number, v: number, farbe: Color, gross = 1): void {
@@ -211,8 +215,10 @@ export class Schallbild {
     let schreie = 0, monde = 0;
     for (const g of z.geschosse) {
       const x = (g.x - g.vx * (1 - a)) / 1000, y = (g.y - g.vy * (1 - a)) / 1000, farbe = figuren[g.wer]?.farbe ?? MONDLICHT;
+      t.stil = figuren[g.wer]?.wurfstil ?? null;
       if (g.art === Wurfding.Schall) this.fliege((this.schreie[schreie++] ??= this.neuerSchrei()), g, x, y, a, farbe, dt);
     }
+    t.stil = null;
     for (let i = schreie; i < this.schreie.length; i++) this.schreie[i]!.visible = false;
     for (const o of this.platzt) {
       o.alter += dt;
@@ -232,7 +238,7 @@ export class Schallbild {
       if (r && !rollt) r.an = false;
       if (f?.name !== 'adnaya' || !f.gruppe.visible) return;
       if (rollt) this.rolle((this.monde[monde++] ??= this.netz('mond')), i, k, f, dt);
-      this.stimme(k, i, f);
+      this.stil = f.spurstil; this.stimme(k, i, f); this.stil = null;
       if (k.lage !== Lage.Angriff) return;
       if (k.angriff === Schlag.SpezialHoch && k.zeit > 4 && k.zeit < 31) {
         const m = (this.sicheln[sicheln++] ??= this.netz('sichel')), wachs = Math.min(1, (k.zeit - 4 + a) / 4) * Math.min(1, (31 - k.zeit) / 5);
@@ -264,7 +270,7 @@ export class Schallbild {
     m.visible = true;
     m.position.set(x - r * h * 0.55, y, 0.3);
     m.scale.set(r * h * 1.55, h * 1.12, 1);
-    (u.uFarbe!.value as Color).copy(farbe);
+    toene(this.teilchen.stil, farbe, u.uFarbe!.value as Color);
     u.uAn!.value = Math.max(0, rest) * Math.min(1, g.zeit / 3);
     if (dt > 0 && Math.random() < 0.6) this.teilchen.neu({ x: x - r * h, y: y + (Math.random() - 0.5) * h * 1.6, z: 0.2, vx: g.vx * 0.02, vy: (Math.random() - 0.5) * 2, form: Form.Funke, streck: 5, zug: 2, g0: 0.09, g1: 0.02, dauer: 0.26, glut: 1 }, farbe, 0.8 * rest);
   }

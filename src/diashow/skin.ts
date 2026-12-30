@@ -3,8 +3,9 @@ import { Ablehnung, konto } from '../netz/konto';
 import type { Sammlung } from './sammlung';
 import { ideen } from './vorschlaege';
 import { einstellungen } from '../einstellungen';
-import { loescheSkin, skinsVon, speichereSkin, trage, type EigenerSkin } from '../skins';
-import { grundbild, grundskinsVon } from '../grundskins';
+import { stilVon } from '../bild/spurstil';
+import { loescheSkin, PLAETZE, skinsVon, speichereSkin, trage, type EigenerSkin } from '../skins';
+import { grundbild, grundskinsVon, type Grundskin } from '../grundskins';
 import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, zerlege } from './anprobe';
 import { ohneWirkung, WIRKUNG, type Wirkungswahl } from './wirkung';
 import { ABSCHNITTE, alsText, leererSkin, type Abschnitt, type Skin } from './abschnitte';
@@ -16,6 +17,17 @@ const ABSAGE: Partial<Record<string, string>> = {
   zuoft: 'Das war gerade sehr viel. Bitte in ein paar Minuten noch einmal.', netz: 'Keine Verbindung. Dein Entwurf ist noch da.', veraltet: 'Dieser Skin wurde inzwischen geändert oder freigegeben. Öffne ihn noch einmal aus der Wunschliste.', nurChef: 'Fremde Skins ändert nur der Clan-Chef. Du kannst ihn als eigenen neuen Skin vorschlagen.',
 };
 const HOECHSTENS = 1450;
+/** Was jeder sieht, gibt es in beiden Sprachen. Die Felder für den Clan sind nur deutsch. */
+const EN = (): boolean => einstellungen.sprache === 'en';
+const T = (de: string, en: string): string => (EN() ? en : de);
+const sicher = (x: string): string => x.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Kachel für ein Teil: im Deutschen mit Namen, im Englischen spricht das Bild. */
+function kachel(figur: Sammlung['figur'], a: Abschnitt, g: readonly [string, string], daten: string, name: string, nr: number): string {
+  const stil = g[0] === 'Spur' || g[0] === 'Wurf' ? stilVon(figur, g[0], g[1]) : null;
+  const ton = (c: { r: number; g: number; b: number }, m = Math.max(c.r, c.g, c.b)) => `rgb(${[c.r, c.g, c.b].map((x) => Math.round(Math.sqrt(x / m) * 255)).join(' ')})`;
+  const bild = stil ? `<i class="${g[0]}" style="--a:${ton(stil.haupt)};--b:${ton(stil.zweite)}"></i>` : `<img src="${import.meta.env.BASE_URL}teile/${figur}/${g[0]}_${g[1]}.webp" alt="" loading="lazy" />`;
+  return `<button class="kachel" ${daten} title="${EN() ? '' : sicher(name)}" aria-label="${EN() ? `${a.en} ${nr}` : sicher(name)}">${bild}<span>${EN() ? '' : sicher(name)}</span></button>`;
+}
 
 /**
  * Eine Leiste für beides: aus vorhandenen Teilen eigene Skins bauen und speichern, so viele man will, und dem Clan neue Teile vorschlagen.
@@ -33,7 +45,12 @@ export class SkinEditor {
   private readonly figur: string;
   private readonly art: Sammlung['figur'];
 
-  constructor(private readonly s: Sammlung, private readonly vorlage: Vorlage | null, private readonly h: { zeig(a: Abschnitt | null): void; groesse(): void; probier(): void; foto(w: Record<string, string>): string }) {
+  /** Entwickler sehen zusätzlich die Felder für neue Teile und die Wunschliste. */
+  private team = false;
+  setzeTeam(an: boolean): void { if (an !== this.team) { this.team = an; this.male(); this.maleListe(); } }
+
+  /** `start` ist der Skin, den die Figur beim Öffnen trug: eigener, Grundskin oder keiner. */
+  constructor(private readonly s: Sammlung, private readonly vorlage: Vorlage | null, private readonly start: string | null, private readonly h: { zeig(a: Abschnitt | null): void; groesse(): void; probier(): void; foto(w: Record<string, string>): string }) {
     this.figur = s.name;
     this.art = s.figur;
     this.merk = `skin:${s.name}`;
@@ -41,7 +58,7 @@ export class SkinEditor {
     if (vorlage && !vorlage.nr) this.skin.nach ||= vorlage.von;
     this.el.className = 'skin';
     this.male();
-    void this.holeListe();
+    void this.holeListe().then(() => this.beginne());
     this.el.addEventListener('input', (e) => this.nimm(e.target as HTMLInputElement));
     this.el.addEventListener('click', (e) => {
       const q = (e.target as HTMLElement).closest<HTMLElement>('[data-fx]');
@@ -53,13 +70,25 @@ export class SkinEditor {
       const o = (e.target as HTMLElement).closest<HTMLElement>('[data-oeffne]');
       if (o && this.darfWeg()) this.lade(this.liste.find((x) => x.id === o.dataset.oeffne) ?? null);
       const v = (e.target as HTMLElement).closest<HTMLElement>('[data-vorlage]'), gs = v && grundskinsVon(this.art).find((x) => x.id === v.dataset.vorlage);
-      if (gs && this.darfWeg()) { this.offen = ''; this.setze({ ...leererSkin(), name: gs.de, teile: alsTeile(this.s, ausCode(this.s, gs.code)) }); this.melde('Das ist jetzt deine Kopie. Bau sie um und speichere sie.'); }
+      if (gs && this.darfWeg()) this.nimmGrund(gs);
       const g = (e.target as HTMLElement).closest<HTMLElement>('[data-grund]');
       if (g) this.schreib(this.feld(g.dataset.grund!), [zerlege(this.s, g.dataset.grund as Abschnitt['id'], this.feld(g.dataset.grund!).value).rest]);
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-skin]')?.dataset.skin;
       const tun: Record<string, () => unknown> = { neu: () => this.sende('neu'), figur: () => this.sende('figur'), aendern: () => this.sende('aendern'), speichern: () => this.speichere(this.offen), kopie: () => this.speichere(''), tragen: () => this.zieheAn(), loeschen: () => this.loesche() };
       if (t) tun[t]?.();
     });
+  }
+
+  private nimmGrund(g: Grundskin): void {
+    this.offen = '';
+    this.setze({ ...leererSkin(), name: T(g.de, g.en), teile: alsTeile(this.s, ausCode(this.s, g.code)) });
+    this.melde(T('Das ist jetzt deine Kopie. Bau sie um und speichere sie unter deinem Namen.', 'This is your copy now. Change it and save it under your own name.'));
+  }
+  /** Aus der Charaktersammlung kommt man mit dem getragenen Skin an. Ein ungespeicherter Entwurf geht dabei vor. */
+  private beginne(): void {
+    if (this.start === null || this.vorlage || (this.anders && !this.offen)) return;
+    const x = this.liste.find((q) => q.id === this.start), g = grundskinsVon(this.art).find((q) => q.id === this.start);
+    if (x) { if (this.offen !== x.id || !this.anders) this.lade(x); } else if (g) this.nimmGrund(g); else if (!this.anders) this.lade(null);
   }
 
   private lies(): Skin {
@@ -72,15 +101,16 @@ export class SkinEditor {
 
   private male(): void {
     const v = this.vorlage;
-    this.el.innerHTML = `<div class="meine" role="group" aria-label="Meine Skins"></div>
-      <div class="kopf"><input data-feld="name" maxlength="40" placeholder="Name des Skins" aria-label="Name des Skins" autocomplete="off" />
-        <div class="knoepfe"><button data-skin="speichern" class="haupt">Speichern</button><button data-skin="tragen">Im Spiel tragen</button><button data-skin="kopie">Kopie</button><button data-skin="loeschen">Löschen</button></div>
+    this.el.innerHTML = `<div class="meine" role="group" aria-label="${T('Meine Skins', 'My skins')}"></div>
+      <div class="kopf"><input data-feld="name" maxlength="40" placeholder="${T('Name des Skins', 'Skin name')}" aria-label="${T('Name des Skins', 'Skin name')}" autocomplete="off" />
+        <div class="knoepfe"><button data-skin="speichern" class="haupt">${T('Speichern', 'Save')}</button><button data-skin="tragen">${T('Im Spiel tragen', 'Wear in game')}</button><button data-skin="kopie">${T('Kopie', 'Copy')}</button><button data-skin="loeschen">${T('Löschen', 'Delete')}</button></div>
         <p class="skinmeldung" role="status"></p></div>
-      <div class="abschnitte">${ABSCHNITTE.map((a) => `<details data-id="${a.id}"><summary><b>${a.name}</b><span></span></summary>${a.id in WIRKUNG ? `<div class="wahl">${Object.entries(WIRKUNG[a.id]!).map(([b, n]) => `<button data-fx="${a.id}" data-wert="${b}" aria-pressed="${b === 'A'}">${n}</button>`).join('')}</div>` : `<div class="wahl"><button data-grund="${a.id}">Wie im Spiel</button>${ideen(this.art, a.id).map((n, i) => `<button data-idee="${a.id}" data-nr="${i}"${gebaut(this.art, a.id, i) ? '' : ' class="nuridee"'}>${n}</button>`).join('')}</div>${this.dazu(a.id)}<p class="nochnicht" hidden></p>`}<textarea data-feld="${a.id}" rows="2" maxlength="300" aria-label="Eigene Idee: ${a.name}" placeholder="Eigene Idee, zum Beispiel: ${a.beispiel}"></textarea></details>`).join('')}</div>
-      <div class="vorschlag"><h2>Dem Clan vorschlagen</h2><p class="skinhilfe"></p>
+      <div class="abschnitte">${ABSCHNITTE.map((a) => `<details data-id="${a.id}"${a.id in WIRKUNG || a.id === 'super' ? ' class="nurteam"' : ''}><summary><b>${T(a.name, a.en)}</b><span></span></summary>${a.id in WIRKUNG ? `<div class="wahl">${Object.entries(WIRKUNG[a.id]!).map(([b, n]) => `<button data-fx="${a.id}" data-wert="${b}" aria-pressed="${b === 'A'}">${n}</button>`).join('')}</div>` : this.auswahl(a)}<textarea data-feld="${a.id}" rows="2" maxlength="300" aria-label="Neues vorschlagen: ${a.name}" placeholder="Neues vorschlagen, mit Text, Diktat oder Bild. Zum Beispiel: ${a.beispiel}"></textarea></details>`).join('')}</div>
+      <div class="vorschlag nurteam"><h2>Dem Clan vorschlagen</h2><p class="skinhilfe"></p>
         <textarea data-feld="thema" rows="2" maxlength="300" aria-label="Thema" placeholder="Die Idee in einem Satz, zum Beispiel: Herrscherin über einen gefrorenen See"></textarea>
         <div class="knoepfe">${v?.nr ? '<button data-skin="aendern" class="haupt">Änderung speichern</button>' : ''}<button data-skin="neu">Als neuen Skin</button><button data-skin="figur">${this.figur} selbst ändern</button></div>
         <p class="gesendet" role="status"></p></div>`;
+    this.el.classList.toggle('team', this.team);
     this.el.querySelector('.skinhilfe')!.textContent = v ? (v.nr ? `Skin aus der Wunschliste, von ${v.von}.` : `Vorlage von ${v.von}. Baue sie um und schlage sie als eigenen Skin vor.`) : 'Fehlt dir ein Teil? Schreib deine Idee oben in den passenden Abschnitt. Hier legst du alles zusammen in die Wunschliste.';
     for (const f of this.el.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-feld]')) {
       const id = f.dataset.feld!;
@@ -95,10 +125,12 @@ export class SkinEditor {
     });
     this.zaehle();
   }
-  /** Die fertigen Teile aus der Dia-Show, dieselben wie beim Mischen. */
-  private dazu(id: Abschnitt['id']): string {
-    const f = fertige(this.s, id), mehrere = new Set(f.map((x) => x.teil.netz)).size > 1;
-    return f.length ? `<p class="ausschau">Aus der Dia-Show</p><div class="wahl">${f.map((x, i) => `<button data-fertig="${id}" data-nr="${i}">${mehrere ? `${x.teil.name}: ` : ''}${x.name}</button>`).join('')}</div>` : '';
+  /** Oben die Teile, die es gibt, als Bilder für alle. Darunter Ideen, die noch gebaut werden müssen, nur für den Clan. */
+  private auswahl(a: Abschnitt): string {
+    const alle = ideen(this.art, a.id), da = alle.map((n, i) => ({ n, i, g: gebaut(this.art, a.id, i) })), f = fertige(this.s, a.id);
+    const teile = da.filter((x) => x.g).map((x, k) => kachel(this.art, a, x.g!, `data-idee="${a.id}" data-nr="${x.i}"`, x.n, k + 1)), offen = da.filter((x) => !x.g), n = teile.length;
+    return `<div class="wahl"><button class="kachel" data-grund="${a.id}"><i>↺</i><span>${T('Wie im Spiel', 'Default')}</span></button>${teile.join('')}${f.map((x, i) => kachel(this.art, a, [x.teil.netz, x.buchstabe], `data-fertig="${a.id}" data-nr="${i}"`, x.name, n + i + 1)).join('')}</div>
+      ${offen.length ? `<div class="nurteam"><p class="ausschau">Ideen, noch nicht gebaut</p><div class="wahl">${offen.map((x) => `<button data-idee="${a.id}" data-nr="${x.i}" class="nuridee">${x.n}</button>`).join('')}</div></div>` : ''}<p class="nochnicht nurteam" hidden></p>`;
   }
   /** Was gerade an Licht und Effekten gewählt ist. */
   get wirkung(): Wirkungswahl {
@@ -114,22 +146,22 @@ export class SkinEditor {
       k.dataset.oeffne = x?.id ?? '';
       k.setAttribute('aria-pressed', String(this.offen === (x?.id ?? '')));
       if (x?.bild) { const i = new Image(); i.src = x.bild; i.alt = ''; k.append(i); } else { const i = document.createElement('i'); i.textContent = x ? '?' : '+'; k.append(i); }
-      n.textContent = x ? x.name : 'Neuer Skin';
+      n.textContent = x ? x.name : T('Neuer Skin', 'New skin');
       k.append(n);
-      if (x && x.id === an) { const t = document.createElement('small'); t.textContent = 'im Spiel'; k.append(t); }
+      if (x && x.id === an) { const t = document.createElement('small'); t.textContent = T('im Spiel', 'worn'); k.append(t); }
       return k;
     });
     const grund = grundskinsVon(this.art).map((g) => {
       const k = document.createElement('button'), i = new Image(), n = document.createElement('span'), t = document.createElement('small');
-      k.dataset.vorlage = g.id; k.title = `${g.de} als Vorlage nehmen`;
-      i.src = grundbild(g); i.alt = ''; n.textContent = g.de; t.textContent = 'Vorlage';
+      k.dataset.vorlage = g.id; 
+      i.src = grundbild(g); i.alt = ''; n.textContent = T(g.de, g.en); t.textContent = T('Vorlage', 'Preset');
       k.append(i, n, t);
       return k;
     });
     l.replaceChildren(...eigene, ...grund);
     const da = !!this.offen;
     for (const t of ['kopie', 'loeschen']) this.el.querySelector<HTMLElement>(`[data-skin=${t}]`)!.hidden = !da;
-    this.el.querySelector('[data-skin=tragen]')!.textContent = da && an === this.offen ? 'Ausziehen' : 'Im Spiel tragen';
+    this.el.querySelector('[data-skin=tragen]')!.textContent = da && an === this.offen ? T('Ausziehen', 'Take off') : T('Im Spiel tragen', 'Wear in game');
     this.h.groesse();
   }
   /** Weicht der Entwurf vom gespeicherten Stand ab? */
@@ -138,7 +170,7 @@ export class SkinEditor {
     if (!g) return da.length > 0;
     return g.name !== (this.skin.name.trim() || g.name) || g.thema !== this.skin.thema || da.length !== Object.keys(g.teile).length || da.some(([k, x]) => g.teile[k] !== x);
   }
-  private darfWeg(): boolean { return !this.anders || confirm('Dein Entwurf ist noch nicht gespeichert. Trotzdem verlassen?'); }
+  private darfWeg(): boolean { return !this.anders || confirm(T('Dein Entwurf ist noch nicht gespeichert. Trotzdem verlassen?', 'Your skin is not saved yet. Leave anyway?')); }
   private lade(x: EigenerSkin | null): void {
     this.offen = x?.id ?? '';
     this.setze(x ? { name: x.name, thema: x.thema, nach: x.nach, teile: { ...x.teile } } : leererSkin());
@@ -154,34 +186,35 @@ export class SkinEditor {
     this.setze({ ...this.skin, teile });
   }
   private async speichere(id: string): Promise<boolean> {
+    if (!id && !this.team && this.liste.length >= PLAETZE) { this.melde(T(`Alle ${PLAETZE} Plätze sind belegt. Lösche einen Skin oder ändere einen vorhandenen.`, `All ${PLAETZE} slots are full. Delete a skin or change an existing one.`)); return false; }
     const schon = this.liste.map((x) => x.name), feld = this.el.querySelector<HTMLInputElement>('[data-feld=name]')!;
     let name = this.skin.name.trim() || `Skin ${this.liste.length + 1}`;
     if (!id && schon.includes(name)) { const stamm = name.replace(/ \d+$/, ''); let n = 2; while (schon.includes(`${stamm} ${n}`)) n++; name = `${stamm} ${n}`; }
     this.skin.name = feld.value = name;
     const teile = Object.fromEntries(Object.entries(this.skin.teile).filter(([, t]) => t.trim()));
     const s: EigenerSkin = { id: id || crypto.randomUUID(), figur: this.art, name, thema: this.skin.thema, nach: this.skin.nach, teile, code: alsCode(this.s, this.wahl), bild: this.h.foto(this.wahl), zeit: Date.now() };
-    try { await speichereSkin(s); } catch { this.melde('Dieser Browser lässt das Speichern nicht zu, vielleicht wegen eines privaten Fensters.'); return false; }
+    try { await speichereSkin(s); } catch { this.melde(T('Dieser Browser lässt das Speichern nicht zu, vielleicht wegen eines privaten Fensters.', 'This browser does not allow saving, maybe because of a private window.')); return false; }
     this.offen = s.id;
     this.merke();
     await this.holeListe();
-    this.melde(`„${name}“ ist gespeichert.`);
+    this.melde(T(`„${name}“ ist gespeichert.`, `“${name}” is saved.`) + (this.team ? '' : ` ${this.liste.length}/${PLAETZE}`));
     return true;
   }
   private async zieheAn(): Promise<void> {
-    if (this.offen && einstellungen.skin[this.art]?.id === this.offen) { trage(this.art, null); this.maleListe(); this.melde(`${this.figur} sieht im Spiel wieder normal aus.`); return; }
+    if (this.offen && einstellungen.skin[this.art]?.id === this.offen) { trage(this.art, null); this.maleListe(); this.melde(T(`${this.figur} sieht im Spiel wieder normal aus.`, `${this.figur} looks normal in the game again.`)); return; }
     if ((!this.offen || this.anders) && !(await this.speichere(this.offen))) return;
     const s = this.liste.find((x) => x.id === this.offen)!;
     trage(this.art, s);
     this.maleListe();
-    this.melde(`${this.figur} trägt jetzt „${s.name}“ im Spiel.`);
+    this.melde(T(`${this.figur} trägt jetzt „${s.name}“ im Spiel.`, `${this.figur} is now wearing “${s.name}” in the game.`));
   }
   private async loesche(): Promise<void> {
     const s = this.liste.find((x) => x.id === this.offen);
-    if (!s || !confirm(`„${s.name}“ wirklich löschen?`)) return;
+    if (!s || !confirm(T(`„${s.name}“ wirklich löschen?`, `Really delete “${s.name}”?`))) return;
     await loescheSkin(s);
     this.lade(null);
     await this.holeListe();
-    this.melde(`„${s.name}“ ist gelöscht.`);
+    this.melde(T(`„${s.name}“ ist gelöscht.`, `“${s.name}” is deleted.`));
   }
   /** Für `werkzeuge/grundskin.mjs`. */
   auskunft(): { figur: string; code: string; bild: string; offen: string[] } {
@@ -233,13 +266,14 @@ export class SkinEditor {
   }
   private melde(t: string): void { this.el.querySelector('.skinmeldung')!.textContent = t; this.h.groesse(); }
   private zaehle(): void {
-    for (const d of this.el.querySelectorAll('details')) { const t = this.skin.teile[d.dataset.id!] ?? ''; d.classList.toggle('voll', !!t.trim()); d.querySelector('span')!.textContent = t.trim() || 'wie im Spiel'; }
+    for (const d of this.el.querySelectorAll('details')) { const t = this.skin.teile[d.dataset.id!] ?? ''; d.classList.toggle('voll', !!t.trim()); d.querySelector('summary span')!.textContent = !t.trim() ? T('wie im Spiel', 'default') : EN() ? 'changed' : t.trim(); }
     for (const a of ABSCHNITTE) {
       if (a.id in WIRKUNG) continue;
       const z = zerlege(this.s, a.id, this.skin.teile[a.id] ?? ''), f = fertige(this.s, a.id), d = this.el.querySelector(`details[data-id=${a.id}]`)!;
       d.querySelector('[data-grund]')?.setAttribute('aria-pressed', String(z.idee < 0 && !z.teile.length));
-      d.querySelectorAll('[data-idee]').forEach((k, i) => k.setAttribute('aria-pressed', String(i === z.idee)));
-      d.querySelectorAll('[data-fertig]').forEach((k, i) => k.setAttribute('aria-pressed', String(z.teile.some((x) => x.text === f[i]!.text))));
+      // Nach der Nummer, nicht nach dem Platz: Gebaute Teile stehen vor den Ideen
+      d.querySelectorAll<HTMLElement>('[data-idee]').forEach((k) => k.setAttribute('aria-pressed', String(Number(k.dataset.nr) === z.idee)));
+      d.querySelectorAll<HTMLElement>('[data-fertig]').forEach((k) => k.setAttribute('aria-pressed', String(z.teile.some((x) => x.text === f[Number(k.dataset.nr)]!.text))));
       const g = z.idee < 0 ? null : gebaut(this.art, a.id, z.idee), hinweis = d.querySelector<HTMLElement>('.nochnicht')!;
       hinweis.textContent = z.idee < 0 ? '' : !g ? 'Diesen Vorschlag gibt es noch nicht als Modell, deshalb siehst du ihn noch nicht an der Figur. Aufschreiben kannst du ihn schon.' : this.s.gewaehlt?.[g[0]] === g[1] ? `So trägt ${this.figur} es schon im Spiel.` : '';
       hinweis.hidden = !hinweis.textContent;
@@ -248,7 +282,7 @@ export class SkinEditor {
     const lang = alsText(this.figur, this.skin).length, leer = !this.skin.thema.trim() && !Object.keys(this.skin.teile).length;
     for (const k of this.el.querySelectorAll<HTMLButtonElement>('.vorschlag [data-skin]')) k.disabled = leer || lang > HOECHSTENS;
     this.el.querySelector('.gesendet')!.textContent = lang > HOECHSTENS ? `Zu lang, bitte ${lang - HOECHSTENS} Zeichen kürzen.` : '';
-    this.el.querySelector('.skinmeldung')!.textContent = this.anders ? 'Noch nicht gespeichert.' : '';
+    this.el.querySelector('.skinmeldung')!.textContent = this.anders ? T('Noch nicht gespeichert.', 'Not saved yet.') : '';
   }
   private async sende(art: 'neu' | 'aendern' | 'figur'): Promise<void> {
     const v = this.vorlage, knoepfe = this.el.querySelectorAll<HTMLButtonElement>('.vorschlag [data-skin]');

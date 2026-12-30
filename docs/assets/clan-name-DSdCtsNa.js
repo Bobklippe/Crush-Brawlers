@@ -1,0 +1,1 @@
+var e=e=>/^hensokai(games)?$/.test(e.toLowerCase().replace(/[^a-z]/g,``));export{e as t};

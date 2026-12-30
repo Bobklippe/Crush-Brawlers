@@ -1,3 +1,6 @@
+import { Klingenbogen } from '../bild/klingenbogen';
+import { stilVon } from '../bild/spurstil';
+import { Form } from '../bild/effekte';
 import {
   AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
   type AnimationAction, type AnimationClip, type Bone, type Object3D,
@@ -35,6 +38,9 @@ const ABSTAND = 40;
 const ABENDLICHT = { uSonnenfarbe: new Color(2.55, 1.16, 0.42), uHimmelslicht: new Color(0.115, 0.19, 0.55), uBodenlicht: new Color(0.2, 0.075, 0.15) };
 const TAGESLICHT = { uSonnenfarbe: new Color(1.15, 1.08, 0.98), uHimmelslicht: new Color(0.5, 0.56, 0.68), uBodenlicht: new Color(0.34, 0.27, 0.25) };
 
+const SPIELROT = new Color(3.2, 0.42, 0.34), WEISSGLUT = new Color(4, 4, 4);
+/** Womit die Figur im Spiel wirft, wenn nichts anderes gewählt ist. */
+const WURFTON: Record<Sammlung['figur'], Color> = { tilda: new Color(2.6, 0.75, 0.28), onno: new Color(4.2, 2.3, 0.75), adnaya: new Color(3.2, 0.42, 0.34), kai: new Color(0.2, 3.6, 3.2), sojina: new Color(0.5, 2.6, 1.7) };
 /** Zeigt eine oder mehrere Figuren in eigenen Bildfeldern, mit Licht und Farben aus dem Spiel. */
 export class Buehne {
   private readonly r: WebGLRenderer;
@@ -185,6 +191,58 @@ export class Buehne {
     return c.toDataURL('image/webp', 0.82);
   }
 
+  /** Bild eines einzelnen Teils für die Auswahl, erzeugt von `werkzeuge/teilebilder.mjs`. Der Ausschnitt richtet sich nach der Größe des Teils, `rand` lässt Platz drumherum, `blickhoehe` sagt, welche Stelle in die Mitte kommt (0 oben). */
+  teilbild(w: Wahl, netz: string, winkel: number, rand: number, blickhoehe = 0.5): string {
+    const seite = Math.min(this.flaeche.clientWidth, this.flaeche.clientHeight), dpr = this.flaeche.width / this.flaeche.clientWidth, c = document.createElement('canvas');
+    this.nah = this.naehe = 0; this.winkel = winkel; this.neigung = 0.04;
+    this.zeige([w], [{ x: 0, y: 0, b: seite, h: seite }]);
+    for (let i = 0; i < 40; i++) this.zeichne(0.02);
+    const f = this.alle[0]!, n = f.netze.find((x) => x.name === netz) as SkinnedMesh | undefined, r = [seite, seite, 0, 0], v = new Vector3();
+    if (n) for (let i = 0, P = n.geometry.getAttribute('position'); i < P.count; i += 3) {
+      n.getVertexPosition(i, v).applyMatrix4(n.matrixWorld).project(f.kamera);
+      const x = (v.x * 0.5 + 0.5) * seite, y = (0.5 - v.y * 0.5) * seite;
+      r[0] = Math.min(r[0]!, x); r[1] = Math.min(r[1]!, y); r[2] = Math.max(r[2]!, x); r[3] = Math.max(r[3]!, y);
+    }
+    const da = r[2]! > r[0]!, weit = da ? Math.max(r[2]! - r[0]!, r[3]! - r[1]!) * rand : seite, mal = Math.min(7, Math.max(1, seite / weit)), g = seite * mal;
+    const mitte = (u: number, o: number) => Math.min(0, Math.max(seite - g, seite / 2 - (da ? (u + o) / 2 : seite / 2) * mal));
+    this.zeige([w], [{ x: mitte(r[0]!, r[2]!), y: mitte(r[1]!, r[1]! + (r[3]! - r[1]!) * 2 * blickhoehe), b: g, h: g }]);
+    this.zeichne(0.001);
+    c.width = c.height = 160;
+    c.getContext('2d')!.drawImage(this.flaeche, 0, 0, seite * dpr, seite * dpr, 0, 0, 160, 160);
+    return c.toDataURL('image/webp', 0.8);
+  }
+
+  /** Führt Leuchtspur oder Geschoss immer wieder vor, solange der Abschnitt offen ist. */
+  fuehreVor(was: 'Spur' | 'Wurf' | null): void { this.schau = was; this.schauZeit = 0; }
+  private schau: 'Spur' | 'Wurf' | null = null;
+  private schauZeit = 0;
+  private bogen: { b: Klingenbogen; wert: string } | null = null;
+  private vorfuehrung(dt: number): void {
+    const t = this.wirkung.teilchen, h = this.hoehe(), wert = this.schau ? this.angezogen[this.schau] ?? 'A' : 'A', stil = this.schau ? stilVon(this.s.figur, this.schau, wert) : null;
+    if (this.bogen && (this.schau !== 'Spur' || this.bogen.wert !== wert)) { this.szene.remove(this.bogen.b.netz); this.bogen = null; }
+    if (!this.schau || dt <= 0) return;
+    this.schauZeit += dt;
+    const z = this.schauZeit % 1.25;
+    if (this.schau === 'Spur') {
+      if (!this.bogen) { this.bogen = { b: new Klingenbogen(SPIELROT, stil), wert }; this.bogen.b.netz.layers.enableAll(); this.szene.add(this.bogen.b.netz); }
+      const n = 5;
+      for (let i = 1; i <= n; i++) {
+        const u = (z - dt + (dt * i) / n) / 0.26, w = 2.5 - 3.1 * u * u * (3 - 2 * u), p = (r: number) => new Vector3(Math.cos(w) * r * h, h * 0.55 + Math.sin(w) * r * h, 0.55);
+        const an = u > 0 && u < 1;
+        this.bogen.b.schritt(dt / n, an ? p(0.62) : null, an ? p(0.2) : null);
+        if (an && stil && i % 2) { const q = p(0.35 + Math.random() * 0.27); t.beigabe(stil, q.x, q.y, 0.6); }
+      }
+    } else if (z < 0.75) {
+      const x = -h * 0.7 + (z / 0.75) * h * 1.5, y = h * 0.62, alt = stil?.haupt ?? WURFTON[this.s.figur];
+      t.stil = stil;
+      t.neu({ x, y, z: 0.6, form: Form.Weich, g0: 0.62, g1: 0.6, dauer: 0.05, glut: 1 }, alt, 0.9);
+      t.neu({ x, y, z: 0.62, form: Form.Weich, g0: 0.26, g1: 0.24, dauer: 0.05, glut: 1 }, WEISSGLUT, 0.9);
+      t.neu({ x: x - 0.1, y: y + (Math.random() - 0.5) * 0.1, z: 0.55, vx: 2.5, vy: 0.001, form: Form.Funke, streck: 7, g0: 0.2, g1: 0.03, dauer: 0.3, glut: 1 }, alt, 0.9);
+      if (this.s.figur === 'adnaya' && Math.random() < 0.25) t.neu({ x, y, z: 0.58, vx: 2, form: Form.Ring, dreh: 0, streck: 0.45, g0: 0.3, g1: 0.9, dauer: 0.35, glut: 0.9 }, alt, 0.8);
+      t.stil = null;
+    }
+  }
+
   /** Licht und Teilchen der ersten Figur. `zeig` lässt einen Treffer aufblitzen. */
   wirke(w: Wirkungswahl, zeig = false): void {
     this.wahl = { ...w };
@@ -247,6 +305,7 @@ export class Buehne {
     const z = this.bildfeld, zu = this.s.figurweise?.zuege.find((q) => q.id === this.bewegung);
     if (z && zu) for (const q of ['blick', 'mitte', 'hoch', 'breit'] as const) z[q] += (zu[q] - z[q]) * (1 - Math.exp(-dt * 7));
     druck.schritt(dt);
+    this.vorfuehrung(dt);
     this.wirkung.schritt(dt, this.wahl, 0, this.hoehe());
     const ziel = new Vector3();
     for (const f of this.alle.slice(0, this.sichtbar)) {

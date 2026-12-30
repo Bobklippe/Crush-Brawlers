@@ -207,6 +207,7 @@ export class Oberflaeche {
   private waehleErsten(): void { this.knoepfe()[0]?.focus({ preventScroll: true }); }
 
   /** Vor dem Kampf gegen den Computer: Wie stark soll er sein? */
+  zeigeSammlung(): void { this.zeige('sammlung'); }
   private zeige(s: 'modus' | 'staerke' | 'figuren' | 'raum' | 'sammlung'): void {
     this.schritt = s;
     this.titel.classList.toggle('waehlt', s === 'staerke');

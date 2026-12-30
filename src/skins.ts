@@ -1,5 +1,5 @@
 /**
- * Selbst zusammengestellte Skins. Sie liegen in der Datenbank des Browsers, deshalb gibt es keine Grenze für ihre Zahl.
+ * Selbst zusammengestellte Skins. Sie liegen in der Datenbank des Browsers, jeder Spieler hat zehn Plätze je Figur.
  * Der Code sagt, was anders ist als im Spiel: `Netz_Buchstabe`, mit Punkten getrennt. Nur er geht online an die anderen.
  */
 import { grundbild, grundskinsVon } from './grundskins';
@@ -13,6 +13,8 @@ export interface EigenerSkin {
   /** Kleines Bild als Data-URL. */
   bild: string; zeit: number;
 }
+/** So viele eigene Skins speichert jeder Spieler je Figur. Der Clan der Entwickler darf mehr. */
+export const PLAETZE = 10;
 export const CODE = /^[A-Za-z0-9_.]{0,240}$/;
 
 function mit<T>(art: IDBTransactionMode, f: (l: IDBObjectStore) => IDBRequest<T>): Promise<T> {
