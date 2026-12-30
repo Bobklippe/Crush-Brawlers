@@ -6,6 +6,7 @@ import { FASSUNG } from './netz/spielraum';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import { bildnis } from './bildnisse';
 import { KLEIDER } from './farben';
+import { zurueckKnopf } from './zurueck';
 
 export const GRUND: Record<Grund, TextSchluessel> = {
   zufrueh: 'fehlerZufrueh', nurTeam: 'fehlerNurTeam', nurChef: 'fehlerNurChef', leer: 'fehlerZuoft', veraltet: 'fehlerVeraltet', kuerzel: 'fehlerKuerzel', clanVergeben: 'fehlerClanVergeben', kuerzelVergeben: 'fehlerKuerzelVergeben', schonClan: 'fehlerSchonClan', schonDrin: 'fehlerSchonDrin', clanVoll: 'fehlerClanVoll', unbekannt: 'freundUnbekannt',
@@ -52,12 +53,11 @@ export class Rangliste {
       this.reiter.push(k);
       wahl.append(k);
     }
-    const links = el('section', 'tabelle'), fuss = el('div', 'fuss');
+    const links = el('section', 'tabelle');
     links.append(wahl, this.tafel);
-    fuss.append(knopf('haupt', 'zurueck', () => this.fenster.close()));
     const beide = el('div', 'spalten');
     beide.append(links, this.konto);
-    this.fenster.append(el('h2', '', 'rangliste'), beide, fuss);
+    this.fenster.append(el('h2', '', 'rangliste'), beide, zurueckKnopf(() => { if (this.konto.querySelector('.unterseite')) this.male(); else this.fenster.close(); }));
     this.fenster.addEventListener('close', () => { this.beende(); h.offen(false); });
   }
 
@@ -130,7 +130,7 @@ export class Rangliste {
   private waehleBild(): void {
     if (!konto.profil) return;
     this.beende();
-    const p = konto.profil, jetzt = { ...p.bild }, f = el('form', 'bildwahl'), kopf = el('div', 'kopf'), gross = el('i', 'meinBild'), wer = el('div'), figuren = el('div', 'figuren'), designs = el('div', 'designs'), ja = el('button', 'haupt', 'clanSpeichern');
+    const p = konto.profil, jetzt = { ...p.bild }, f = el('form', 'bildwahl unterseite'), kopf = el('div', 'kopf'), gross = el('i', 'meinBild'), wer = el('div'), figuren = el('div', 'figuren'), designs = el('div', 'designs'), ja = el('button', 'haupt', 'clanSpeichern');
     const rund = (ort: HTMLElement, name: () => string, tu: () => void) => {
       const k = el('button', 'rund');
       k.type = 'button';
@@ -149,7 +149,7 @@ export class Rangliste {
     zeige();
     wer.append(schreibeName(el('h3'), p.name, p.clan), el('p', 'hilfe', 'bildHilfe'));
     kopf.append(gross, wer);
-    f.append(kopf, figuren, designs, this.meldung, ja, knopf('', 'zurueck', () => this.male()));
+    f.append(kopf, figuren, designs, this.meldung, ja);
     this.meldung.textContent = this.meldung.dataset.text = '';
     this.sende(f, ja, () => konto.setzeBild(jetzt));
     this.konto.replaceChildren(f);
@@ -157,15 +157,15 @@ export class Rangliste {
 
   private frageName(): void {
     this.beende();
-    const f = el('form'), n = this.feld('spielername', 'text', 'off'), ja = el('button', 'haupt', 'nameAendern'), ab = konto.profil?.umbenennenAb ?? 0;
+    const f = el('form', 'unterseite'), n = this.feld('spielername', 'text', 'off'), ja = el('button', 'haupt', 'nameAendern'), ab = konto.profil?.umbenennenAb ?? 0;
     n.ein.maxLength = 48;
     n.ein.value = konto.profil?.name ?? '';
-    f.append(el('p', 'hilfe', 'nameHilfe'), n.zeile, this.meldung, ja, knopf('', 'zurueck', () => this.male()));
+    f.append(el('p', 'hilfe', 'nameHilfe'), n.zeile, this.meldung, ja);
     if (ab > Date.now()) {
       // Kein toter Knopf: gleich sagen, ab wann es wieder geht
       const wann = el('p', 'meldung');
       wann.textContent = einsetzen(text('nameWieder'), new Date(ab).toLocaleDateString(einstellungen.sprache, { day: 'numeric', month: 'long', year: 'numeric' }));
-      f.replaceChildren(wann, knopf('', 'zurueck', () => this.male()));
+      f.replaceChildren(wann);
       this.konto.replaceChildren(f);
       return;
     }
@@ -176,8 +176,8 @@ export class Rangliste {
 
   private frageLoeschen(): void {
     this.beende();
-    const f = el('form'), p = this.feld('passwort', 'password', 'current-password'), ja = el('button', 'haupt', 'kontoLoeschen');
-    f.append(el('p', 'hilfe', 'loeschFrage'), p.zeile, this.meldung, ja, knopf('', 'zurueck', () => this.male()));
+    const f = el('form', 'unterseite'), p = this.feld('passwort', 'password', 'current-password'), ja = el('button', 'haupt', 'kontoLoeschen');
+    f.append(el('p', 'hilfe', 'loeschFrage'), p.zeile, this.meldung, ja);
     this.sende(f, ja, () => konto.loesche(p.ein.value));
     this.konto.replaceChildren(f);
     p.ein.focus();

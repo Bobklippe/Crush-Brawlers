@@ -96,6 +96,11 @@ export class Liste extends DurableObject {
       this.sql.exec("UPDATE wunsch SET antwort = '[' || antwort || ']' WHERE antwort != ''");
       this.sql.exec('INSERT INTO umbau VALUES (5)');
     });
+    // Umbau 6: Kurzfassung für die eingeklappte Zeile, je Sprache `Stichwort|Zusammenfassung`
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 6')) ctx.storage.transactionSync(() => {
+      this.sql.exec("ALTER TABLE wunsch ADD COLUMN kurz TEXT NOT NULL DEFAULT ''");
+      this.sql.exec('INSERT INTO umbau VALUES (6)');
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
   }
 
@@ -258,7 +263,7 @@ export class Liste extends DurableObject {
       } else return fehler('eingabe');
     }
     const liste = this.sql.exec('SELECT * FROM wunsch WHERE clan = ? ORDER BY frei > 0, frei DESC, nr', c.id).toArray();
-    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '', antworten: w.antwort ? JSON.parse(w.antwort) : [], fertig: w.fertig })) } };
+    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '', antworten: w.antwort ? JSON.parse(w.antwort) : [], fertig: w.fertig, kurz: w.kurz ? JSON.parse(w.kurz) : null })) } };
   }
   /**
    * Darf jemand jetzt diktieren, und reicht das Kontingent? `sekunden` werden dabei gleich abgezogen, 0 heißt nur nachsehen.
@@ -360,12 +365,15 @@ export class Liste extends DurableObject {
   }
   clanLadungen(wer) { return this.sql.exec('SELECT c.id, c.name, c.kuerzel, c.farbe, c.schrift, s.name AS von FROM clanladung l JOIN clan c ON c.id = l.clan JOIN spieler s ON s.id = l.von WHERE l.an = ?', wer).toArray(); }
 
-  /** Eine Meldung von Claude unter einem freigegebenen Wunsch, `post` ist die Nummer aus dem Briefkasten. `fertig` setzt oder nimmt den Haken, `neu` ersetzt alle früheren Meldungen. */
+  /** Eine Meldung von Claude unter einem freigegebenen Wunsch, `post` ist die Nummer aus dem Briefkasten. `fertig` setzt oder nimmt den Haken, `neu` ersetzt alle früheren Meldungen. `kurz` ist die Zeile für den eingeklappten Wunsch und geht auch ohne Meldung. */
   beantworte(k) {
     const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 1200;
-    if (!Number.isInteger(k?.post) || k.post < 1 || !satz(k.de) || !satz(k.en)) return fehler('eingabe');
+    const zeile = (t) => typeof t === 'string' && /^[^|\n]{2,24}\|[^|\n]{2,90}$/.test(t), nurKurz = !!k?.kurz && k.de === undefined && k.en === undefined;
+    if (!Number.isInteger(k?.post) || k.post < 1 || (!nurKurz && (!satz(k.de) || !satz(k.en))) || (k.kurz !== undefined && !(zeile(k.kurz?.de) && zeile(k.kurz?.en)))) return fehler('eingabe');
     const w = this.eine('SELECT nr, antwort, fertig FROM wunsch WHERE post = ? AND frei > 0', k.post), jetzt = Date.now();
     if (!w) return fehler('unbekannt', 404);
+    if (k.kurz) this.sql.exec('UPDATE wunsch SET kurz = ? WHERE nr = ?', JSON.stringify({ de: k.kurz.de, en: k.kurz.en }), w.nr);
+    if (nurKurz) return { status: 200, daten: {} };
     const alle = [...(w.antwort && k.neu !== true ? JSON.parse(w.antwort) : []), { de: k.de.trim(), en: k.en.trim(), zeit: jetzt }].slice(-12);
     this.sql.exec('UPDATE wunsch SET antwort = ?, fertig = ? WHERE nr = ?', JSON.stringify(alle), k.fertig === true ? w.fertig || jetzt : k.fertig === false ? 0 : w.fertig, w.nr);
     return { status: 200, daten: {} };

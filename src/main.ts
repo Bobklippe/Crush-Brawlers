@@ -2,7 +2,7 @@ import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import './stil.css';
 import { haltAktuell, installierKnopf, pruefeFassung } from './aktuell';
-import { Welt } from './bild/welt';
+import { HELDENPLATZ, Welt } from './bild/welt';
 import { Controller } from './eingabe/controller';
 import { Tastatur } from './eingabe/tastatur';
 import { TouchGamepad } from './eingabe/touch';
@@ -39,6 +39,8 @@ const flaeche = document.querySelector<HTMLCanvasElement>('#bild')!;
 
 const vorspann = new Vorspann(spielfeld);
 let welt: Welt | null = null;
+/** Spiel verlassen, aber das Fenster durfte nicht zugehen: Nichts rechnet oder klingt mehr. */
+let ruht = false;
 const lobby = new Lobby({ verlasse: zumTitel, anmelden: () => oberflaeche.oeffneRangliste(), vollbild: vollbildBeiFinger });
 const post = new Post({ beitreten: (code) => { zumTitel(); betrete(code); }, clan: () => oberflaeche.oeffneClan() });
 const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe(), starte, zumTitel, {
@@ -46,6 +48,8 @@ const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe()
   oeffne: () => betrete(neuerRaum()),
   verlasse: verlasseRaum,
   zurueck: zurLobby,
+  seiteZurueck: () => lobby.seiteZurueck(),
+  ruhe: (an) => { ruht = an; if (an && raum) verlasseRaum(); ton.ruhe(an); },
   gefunden: (code) => betrete(code, true),
   konto: () => { freunde.richteEin(); raum?.meldeDich(); },
   // Neues Kürzel: Auch die Lobby soll es zeigen
@@ -338,6 +342,7 @@ function rechne(e: readonly Eingabe[]): void {
   // Beim Üben bleibt es windstill, sonst wären die Kombos Glückssache. Die Flut kommt auch dort, den Weg nach oben will man ja üben.
   jetzt.windAn = einstellungen.wind && (modus !== 'ueben' || zerteilt(arena)) && jetzt.kaempfer.length > 1 ? 1 : 0;
   davor = kopiere(jetzt);
+  if (!laeuft) return rechneTitel();
   const ereignisse = rechneSchritt(jetzt, e, arena, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
   if (modus === 'computer' || (modus === 'ueben' && uebung.verhalten === 'kaempft')) beobachte(gedaechtnis, jetzt, ereignisse, 1);
@@ -447,7 +452,7 @@ function bild(t: number): void {
   requestAnimationFrame(bild);
   const dt = Math.max(0, (t - letzte) / 1000);
   letzte = t;
-  if (!welt) return;
+  if (!welt || ruht) return;
   freunde.zeigeLage(laeuft && modus !== 'ueben' ? 'kampf' : raum ? 'lobby' : 'da');
   post.ruhe(laeuft && modus === 'online' && !endeGezeigt);
   welt.frei = touch.freierBereich();
@@ -482,15 +487,23 @@ function verschoben(z: Zustand): Zustand {
   return { ...z, kaempfer: z.kaempfer.map((k, i) => ({ ...k, x: k.x + versatz[i]!.x, y: k.y + versatz[i]!.y })) };
 }
 
-/** Auf dem Titel steht die eigene Figur rechts neben der Schrift. */
-function titelbild(z: Zustand): void {
-  Object.assign(z.kaempfer[0]!, { x: 2300, blick: -1 });
+/** Im Hauptmenü steht die eigene Figur weit neben der Arena vor einer eigenen Kamera und atmet nur. */
+function titelbild(z: Zustand, zeit = 0): void {
+  z.kaempfer[0] = { ...neuesSpiel(DACHGARTEN, 1).kaempfer[0]!, x: HELDENPLATZ * 1000, y: 0, blick: -1, zeit };
+}
+/** Die Arena dahinter lebt weiter, aber ohne die Figur: Sie zählt so lange als besiegt. */
+function rechneTitel(): void {
+  const zeit = jetzt.kaempfer[0]!.zeit + 1;
+  Object.assign(jetzt.kaempfer[0]!, { leben: 0, lage: Lage.Besiegt, boden: -1 });
+  const e = rechneSchritt(jetzt, [], arena, werte);
+  titelbild(jetzt, zeit);
+  welt?.ereignisse(e.filter((x) => x.wer !== 0), jetzt);
 }
 
 function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[] = einstellungen.figuren, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean; karte?: string } = {}): void {
   modus = m;
-  // Auf dem Titelbild steht immer der Dachgarten
-  arena = anzahl > 1 ? ARENEN[(regeln.karte ?? einstellungen.arena) as ArenaName] ?? DACHGARTEN : DACHGARTEN;
+  // Im Hauptmenü die Heimat der eigenen Figur, sobald sie geladen ist
+  arena = anzahl > 1 ? ARENEN[(regeln.karte ?? einstellungen.arena) as ArenaName] ?? DACHGARTEN : ARENEN[welt?.schauplatz ?? 'dachgarten'];
   // Auf dem Titelbild steht die eigene Figur
   werte = anzahl > 1 ? paar.map((f) => FIGUREN[f]) : [FIGUREN[einstellungen.figuren[0]]];
   laune = startwert;
@@ -535,12 +548,15 @@ function zeigeTitelbild(): void {
   if (!welt) return;
   laeuft = false;
   void pruefeFassung(() => !laeuft);
+  welt.zumTitel();
+  titelwelt();
+  touch.zeige(false);
+  oberflaeche.zeigeTitel();
+}
+function titelwelt(): void {
   neueRunde('ueben', 20260101, 1);
   titelbild(jetzt);
   davor = kopiere(jetzt);
-  touch.zeige(false);
-  welt.zumTitel();
-  oberflaeche.zeigeTitel();
 }
 
 // Neue Figur oder neues Design in der Sammlung: gleich auf dem Titelbild zeigen
@@ -560,6 +576,8 @@ async function los(): Promise<void> {
   const w = new Welt(flaeche);
   await w.lade((t) => oberflaeche.fortschritt(t));
   welt = w;
+  w.beiKulisse = () => { if (!laeuft) titelwelt(); };
+  titelwelt();
   w.drachenlaut = (was, laut) => { if (laeuft) ton.spiele(was, { laut: laut * 0.8 }); };
   w.bereite(einstellungen.arena);
   const frage = new URLSearchParams(location.search);

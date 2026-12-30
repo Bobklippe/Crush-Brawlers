@@ -110,7 +110,7 @@ export class Lobby {
     const aktiv = document.activeElement as HTMLElement | null, drin = !!aktiv && this.el.contains(aktiv), merk = aktiv?.dataset.merk;
     const rollte = this.el.querySelector('.freunde')?.scrollTop ?? 0;
     const s = r.stand;
-    if (r.zu || !s) this.el.replaceChildren(el('p', 'hinweis', r.zu === 'voll' ? 'raumVoll' : r.zu ? (r.zu === 'raus' ? 'raumRaus' : 'raumErsetzt') : 'raumSucht'), this.unten([knopf('zurueck', 'zurueck', 'abbruch', () => this.h.verlasse())]));
+    if (r.zu || !s) this.el.replaceChildren(el('p', 'hinweis', r.zu === 'voll' ? 'raumVoll' : r.zu ? (r.zu === 'raus' ? 'raumRaus' : 'raumErsetzt') : 'raumSucht'));
     else if (this.seite === 'chat') {
       this.ungelesen = 0;
       // Beim Tippen darf das Feld nicht ausgetauscht werden, sonst springt die Tastatur am Handy
@@ -124,6 +124,14 @@ export class Lobby {
     if (aktiv === this.chat.ein && this.seite === 'chat') return;
     if (aktiv === this.name) this.name.focus({ preventScroll: true });
     else (this.el.querySelector<HTMLElement>(`[data-merk="${CSS.escape(merk ?? '')}"]:not(:disabled)`) ?? this.el.querySelector<HTMLElement>('.kampflos:not(:disabled)'))?.focus({ preventScroll: true });
+  }
+
+  /** Zurück führt erst von Kampf und Chat zu den Leuten, von dort hinaus. */
+  seiteZurueck(): boolean {
+    if (!this.raum?.stand || this.raum.zu || this.seite === 'lobby') return false;
+    this.seite = 'lobby';
+    this.male();
+    return true;
   }
 
   private get chef(): boolean { const s = this.raum?.stand; return !!s && s.chef === s.ich; }
@@ -192,7 +200,7 @@ export class Lobby {
     k.push(this.chef
       ? knopf('kampflos', 'lobbyWeiter', 'weiter', () => { this.seite = 'kampf'; r.sage({ art: '#regeln', schritt: 'kampf' }); this.male(); })
       : knopf('kampflos', 'lobbyWeiter', 'weiter', () => { this.seite = 'kampf'; this.male(); }));
-    k.push(this.teilen(), knopf('zurueck', 'lobbyVerlassen', 'raus', () => this.h.verlasse()));
+    k.push(this.teilen());
     links.append(this.unten(k));
     const spalten = el('div', 'spalten');
     spalten.append(links, this.freundeliste());
@@ -337,7 +345,7 @@ export class Lobby {
       : knopf('kampflos', ich.bereit ? 'dochNicht' : 'bereit', 'los', () => { if (!ich.bereit) this.h.vollbild(); r.sage({ art: '#setze', bereit: !ich.bereit }); });
     los.disabled = chef ? !this.kannLos() : s.leute.length < 2;
     const seite: HTMLElement[] = [regeln, meine, alle];
-    seite.push(this.unten([los, knopf('', 'lobbyEinladen', 'zurLobby', () => { this.seite = 'lobby'; this.male(); }), knopf('zurueck', 'lobbyVerlassen', 'raus', () => this.h.verlasse())]));
+    seite.push(this.unten([los, knopf('', 'lobbyEinladen', 'zurLobby', () => { this.seite = 'lobby'; this.male(); })]));
     return seite;
   }
 }

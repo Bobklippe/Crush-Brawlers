@@ -8,6 +8,7 @@ import { freunde } from './netz/freunde';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { text, type TextSchluessel } from './texte';
 import { Wunschliste } from './wunschliste';
+import { zurueckKnopf } from './zurueck';
 
 /** Nur dieser Clan entwickelt mit und darf aus den Editoren Post schicken, das prüft auch der Server. */
 const istTeam = (name: string): boolean => /^hensokai(games)?$/.test(name.toLowerCase().replace(/[^a-z]/g, ''));
@@ -27,9 +28,7 @@ export class ClanFenster {
   private bekannte = '';
 
   constructor(private readonly h: { offen(an: boolean): void; anmelden(): void; geaendert(): void }) {
-    const fuss = el('div', 'fuss');
-    fuss.append(knopf('haupt', 'zurueck', () => this.fenster.close()));
-    this.fenster.append(el('h2', '', 'clan'), this.inhalt, fuss, this.wunschliste.fenster);
+    this.fenster.append(el('h2', '', 'clan'), this.inhalt, this.wunschliste.fenster, zurueckKnopf(() => { if (this.bearbeitet) { this.bearbeitet = false; this.male(); } else this.fenster.close(); }));
     this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
     this.name.autocomplete = 'off';
     this.name.spellcheck = false;

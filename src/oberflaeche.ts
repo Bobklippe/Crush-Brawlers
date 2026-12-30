@@ -15,6 +15,8 @@ import { SPIELERFARBEN, verteileKleider } from './farben';
 import { Sammlung } from './sammlung';
 import { SCHAEDEN, TEMPI, VERHALTEN, type Uebung } from './regeln/uebung';
 import { beschrifte, fremdUebersetzt, text, uebersetze, type TextSchluessel } from './texte';
+import { verlasse } from './verlassen';
+import { zurueckKnopf } from './zurueck';
 
 function el<K extends keyof HTMLElementTagNameMap>(art: K, klasse = '', inhalt = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(art);
@@ -57,6 +59,7 @@ export class Oberflaeche {
   private readonly held = el('div', 'held');
   private readonly heldName = el('b');
   private readonly sammlung = new Sammlung(() => this.zeige('modus'));
+  private readonly zurueckknopf = zurueckKnopf(() => this.zurueck());
   private naechster: Modus = 'ueben';
   private readonly kampf = el('div', 'kampf');
   private readonly reihe = el('div', 'tafeln');
@@ -88,7 +91,7 @@ export class Oberflaeche {
   offen = false;
 
   constructor(private readonly wurzel: HTMLElement, raum: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void,
-    private readonly online: { drehe(weg: number, dt: number): void; oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void; clanNeu(): void }) {
+    private readonly online: { drehe(weg: number, dt: number): void; oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void; clanNeu(): void; seiteZurueck(): boolean; ruhe(an: boolean): void }) {
     this.raum = raum;
     const [a = '', b = ''] = text('titel').split(' ');
     const logo = el('h1');
@@ -119,21 +122,21 @@ export class Oberflaeche {
       freunde.horche(() => c.classList.toggle('neues', freunde.clanUngelesen + freunde.clanLadungen.length > 0));
       this.wahl.append(c);
     }
+    const raus = et('button', 'verlassen', 'verlassen');
+    raus.type = 'button';
+    raus.addEventListener('click', () => verlasse(wurzel, { offen: (an) => { this.offen = an; }, raus: () => online.ruhe(true), zurueck: () => online.ruhe(false) }));
+    this.wahl.append(raus);
     for (const s of STAERKEN) {
       const k = et('button', s, s);
       k.type = 'button';
       k.addEventListener('click', () => { aendere({ gegner: s }); this.waehleFiguren('computer'); });
       this.staerke.append(k);
     }
-    const zurueck = et('button', 'zurueck', 'zurueck');
-    zurueck.type = 'button';
-    zurueck.addEventListener('click', () => this.zeige('modus'));
-    this.staerke.append(zurueck);
     this.baueBesetzung();
     this.baueHeld();
     this.staerke.setAttribute('role', 'group');
     this.staerke.dataset.label = 'gegner';
-    this.titel.append(logo, et('p', 'unter', 'untertitel'), et('p', 'unter frage', 'gegner'), this.start, lade, this.wahl, this.staerke, et('p', 'unter figurfrage', 'figurfrage'), this.besetzung, et('p', 'unter raumfrage', 'onlineTitel'), this.raum, this.sammlung.el, this.held);
+    this.titel.append(logo, et('p', 'unter', 'untertitel'), et('p', 'unter frage', 'gegner'), this.start, lade, this.wahl, this.staerke, et('p', 'unter figurfrage', 'figurfrage'), this.besetzung, et('p', 'unter raumfrage', 'onlineTitel'), this.raum, this.sammlung.el, this.held, this.zurueckknopf);
     this.kampf.append(this.reihe);
     this.tafeln = SPIELERFARBEN.map((farbe, i) => {
       const t = el('div', `tafel t${i + 1}`);
@@ -197,7 +200,7 @@ export class Oberflaeche {
     const w = this.wurzel.classList;
     if (!w.contains('bereit')) return [];
     const wo = !w.contains('spielt') ? ({ modus: this.wahl, staerke: this.staerke, figuren: this.besetzung, raum: this.raum, sammlung: this.sammlung.el })[this.schritt] : w.contains('geschafft') ? this.ende : null;
-    return wo ? [...wo.querySelectorAll('button'), ...(wo === this.wahl ? this.held.querySelectorAll('button') : [])].filter((b) => b.offsetParent !== null) : [];
+    return wo ? [...wo.querySelectorAll('button'), ...(wo === this.wahl ? this.held.querySelectorAll('button') : wo === this.ende ? [] : [this.zurueckknopf])].filter((b) => b.offsetParent !== null) : [];
   }
   get waehlt(): boolean { return this.knoepfe().length > 0; }
   private waehleErsten(): void { this.knoepfe()[0]?.focus({ preventScroll: true }); }
@@ -235,7 +238,7 @@ export class Oberflaeche {
     if (s !== this.boe.className) this.boe.className = s;
   }
 
-  private zurueck(): void { if (this.schritt === 'raum') this.online.verlasse(); this.zeige(this.schritt === 'figuren' && this.naechster === 'computer' ? 'staerke' : 'modus'); }
+  private zurueck(): void { if (this.schritt === 'raum') { if (this.online.seiteZurueck()) return; this.online.verlasse(); } this.zeige(this.schritt === 'figuren' && this.naechster === 'computer' ? 'staerke' : 'modus'); }
 
   private waehleFiguren(m: Modus): void {
     this.naechster = m;
@@ -292,10 +295,9 @@ export class Oberflaeche {
       }));
       this.besetzung.append(g);
     }
-    const los = et('button', 'kampflos', 'kampflos'), zurueck = et('button', 'zurueck', 'zurueck');
-    los.type = zurueck.type = 'button';
+    const los = et('button', 'kampflos', 'kampflos');
+    los.type = 'button';
     los.addEventListener('click', () => this.beiStart(this.naechster));
-    zurueck.addEventListener('click', () => this.zurueck());
     const unten = el('div', 'unten');
     const orte = el('div', 'orte');
     orte.append(et('span', '', 'regelKarte'));
@@ -308,7 +310,7 @@ export class Oberflaeche {
     });
     const male = () => wahl.forEach((k, i) => k.setAttribute('aria-pressed', String(einstellungen.arena === ARENA_WAHL[i])));
     male();
-    unten.append(los, zurueck, orte);
+    unten.append(los, orte);
     this.besetzung.append(unten);
   }
   private maleKarten(): void {
@@ -611,11 +613,11 @@ export class Oberflaeche {
     fertig.addEventListener('click', () => d.close());
     fuss.append(zurueck, fertig);
     kasten.append(et('p', '', 'zieheHin'), wahl, fuss);
-    d.append(kasten);
+    d.append(kasten, zurueckKnopf(() => d.close()));
     let griff: { id: number; dx: number; dy: number } | null = null;
     d.addEventListener('pointerdown', (e) => {
       // Mitten auf dem Steuerkreuz anfassen oder daneben tippen: Dann springt es unter den Finger
-      if (griff || !this.stickplatz || (e.target as HTMLElement).closest('.kasten')) return;
+      if (griff || !this.stickplatz || (e.target as HTMLElement).closest('.kasten, .zurueckknopf')) return;
       const { x, y } = this.stickplatz.ort(), nah = Math.hypot(e.clientX - x, e.clientY - y) < 80;
       if (!nah && (e.clientX > innerWidth / 2) !== einstellungen.gespiegelt) return;
       griff = { id: e.pointerId, dx: nah ? x - e.clientX : 0, dy: nah ? y - e.clientY : 0 };
@@ -781,11 +783,11 @@ export class Oberflaeche {
       v.addEventListener('click', () => void vollbild(true));
       fuss.append(v);
     }
-    const zu = et('button', 'haupt', 'schliessen');
+    const zu = et('button', 'haupt nurSpiel', 'schliessen');
     zu.type = 'button';
     zu.addEventListener('click', () => this.schliesse());
     fuss.append(zu);
-    m.append(fuss);
+    m.append(fuss, zurueckKnopf(() => this.schliesse()));
     m.addEventListener('close', () => { this.offen = false; });
   }
 }

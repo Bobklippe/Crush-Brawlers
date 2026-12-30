@@ -47,6 +47,10 @@ class Ton {
   private gedaempft = false;
   private readonly zuletzt = new Map<string, number>();
 
+  private ruht = false;
+  /** Alles still, bis es weitergeht. */
+  ruhe(an: boolean): void { this.ruht = an; if (an) void this.ctx?.suspend().catch(() => undefined); else this.wecke(); }
+
   constructor() {
     for (const n of ['pointerup', 'touchend', 'keydown'] as const) addEventListener(n, () => this.wecke(), { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => {
@@ -145,7 +149,7 @@ class Ton {
 
   private wecke(): void {
     // Auf dem iPhone heißt der Zustand nach einem Anruf „interrupted“, deshalb nicht nur „suspended“ prüfen
-    if (this.ctx && this.ctx.state !== 'running' && !document.hidden) void this.ctx.resume().then(() => this.beginne()).catch(() => undefined);
+    if (this.ctx && this.ctx.state !== 'running' && !document.hidden && !this.ruht) void this.ctx.resume().then(() => this.beginne()).catch(() => undefined);
   }
 
   private regle(): void {

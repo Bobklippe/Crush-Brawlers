@@ -83,3 +83,10 @@ Einmalige Hilfsskripte bleiben in `.werkzeuge/`. Wird eines ein zweites Mal gebr
 1. Projekt aus der Sicherung holen (Festplatte E, sonst Zweig `crush-brawlers` im privaten Projekt), Notizen und Skill `spielewissen` aus dem Zweig `notizen` an ihre Plätze unter `~/.claude/` legen, Hilfsskripte nach `.werkzeuge/`.
 2. Node und das Python-Paket `bpy` in `.werkzeuge/` neu einrichten, `npm install` im Projekt und in `server/`.
 3. Nur auf Festplatte E liegen: Bauplan, Spielanalyse, Aufnahmen, Zugangsdaten des Servers (`server/.dev.vars`).
+
+## Hauptmenü und Menüs
+
+- **Kamerafahrt:** Hinter der Figur fliegt die Kamera durch ihre Heimat-Arena (`HEIMAT` in `src/bild/welt.ts`). Die Bahnen stehen in `src/bild/kamerafahrt.ts`, drei Einstellungen je Arena mit weicher Überblendung. Jede neue Arena braucht dort eigene Bahnen, jede neue Figur einen Eintrag in `HEIMAT`. Das Auge bleibt vor den Kulissen (z über 1), dahinter sind sie offen. Die Figur steht bei `HELDENPLATZ` weit neben der Arena und wird mit einer zweiten Kamera davor gezeichnet (`EBENE_BUEHNE`), der Hintergrund ist leicht unscharf. Prüfen: `node werkzeuge/fahrt.mjs [figuren] [851x393] [bildname]`, Bild in `pruefbilder/`.
+- **Zurück-Knopf:** Jedes Menü und jedes Fenster bekommt `zurueckKnopf` aus `src/zurueck.ts` als letztes Kind. Er sitzt immer oben links am Bildschirm, auf kleinen Bildschirmen nur als Pfeil (`--rueck` hält den Platz frei). Unterseiten gehen erst einen Schritt zurück. Prüfen: `node werkzeuge/zurueck.mjs`.
+- **Spiel verlassen:** `src/verlassen.ts`. Browser erlauben das Schließen nur bei installierten Apps, sonst kommt ein Abschiedsbild und das Spiel ruht.
+- **Wunschliste:** Jeder Wunsch ist eingeklappt eine Zeile aus Stichwort und Kurzfassung. Bei jedem neuen freigegebenen Wunsch als Erstes die Kurzfassung setzen: `node werkzeuge/antwort.mjs <Postnummer> kurz "Stichwort|Kurzfassung" "Keyword|summary"`. Ohne sie bildet `src/wunschkurz.ts` selbst eine.

@@ -2,7 +2,7 @@ import {
   Color, HalfFloatType, LinearFilter, RGBAFormat, RGBFormat, UnsignedInt101111Type, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer,
 } from 'three';
-import { gemeinsam, SONNE_HIMMEL } from './licht';
+import { EBENE_BUEHNE, gemeinsam, SONNE_HIMMEL } from './licht';
 import type { Guete } from './qualitaet';
 
 const V = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
@@ -43,7 +43,21 @@ export class Nachbearbeitung {
   readonly einschlag = new Vector4();
   readonly einschlagFarbe = new Color(1, 1, 1);
 
+  /** Hauptmenü: Die Kamerafahrt wird für sich gezeichnet und steht als Bild hinter der Figur. Das zweite Bild hält beim Schnitt das letzte fest, daraus wird übergeblendet. */
+  private fahrt: WebGLRenderTarget[] = [];
+  readonly kulisse = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
+    vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,1.,1.); }',
+    // Leicht unscharf und gedämpft wie bei einer Kamera, die auf die Figur scharf stellt. Hinter ihr (`wo`) bleibt es heller, damit sich ihr Umriss abhebt
+    fragmentShader: `varying vec2 u; uniform sampler2D t,alt; uniform float misch; uniform vec3 wo;
+      vec3 weich(sampler2D b){ vec2 r=vec2(.0030/wo.z,.0030); vec3 c=min(texture2D(b,u).rgb,vec3(8.)); for(int i=0;i<8;i++){ float w=float(i)*2.4; c+=min(texture2D(b,u+r*sqrt(float(i)+.7)*.62*vec2(cos(w),sin(w))).rgb,vec3(8.)); } return c/9.; }
+      void main(){ vec3 c=weich(t); if(misch<1.) c=mix(weich(alt),c,misch); vec2 d=(u-wo.xy)*vec2(wo.z,1.); c*=mix(.62,.98,exp(-dot(d,d)*5.)); gl_FragColor=vec4(c,1.); }`,
+    uniforms: { t: { value: null }, alt: { value: null }, misch: { value: 1 }, wo: { value: new Vector3(0.75, 0.5, 16 / 9) } }, depthTest: false, depthWrite: false,
+  }));
+
   constructor(private readonly r: WebGLRenderer) {
+    this.kulisse.frustumCulled = false;
+    this.kulisse.renderOrder = -1000;
+    this.kulisse.layers.set(EBENE_BUEHNE);
     this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float scharf; uniform vec2 px; uniform float mitStrahl,zeit,dunkel,boe,nacht,uOrt,uGrau; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
       vec3 film(vec3 x){ x*=.80; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       void main(){
@@ -135,13 +149,34 @@ export class Nachbearbeitung {
     danach();
   }
 
-  zeichne(welt: Scene, kamera: PerspectiveCamera, zeit: number, dunkel: number, nacht = 0): void {
+  /** Beim Schnitt bleibt das letzte Bild der Fahrt stehen und verblasst. */
+  schneide(): void { this.fahrt.reverse(); }
+
+  /** Speicher der Kamerafahrt freigeben, im Kampf braucht ihn niemand. */
+  ohneFahrt(): void { this.fahrt.forEach((t) => t.dispose()); this.fahrt = []; }
+
+  private zeichneFahrt(welt: Scene, kamera: PerspectiveCamera, misch: number): void {
+    const s = this.szene!;
+    if (!this.fahrt.length) this.fahrt = [0, 1].map(() => new WebGLRenderTarget(s.width, s.height, { type: s.texture.type, format: s.texture.format as typeof RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true, resolveDepthBuffer: false, samples: s.samples }));
+    const [neu, alt] = this.fahrt, u = this.kulisse.material.uniforms;
+    this.r.setRenderTarget(neu!);
+    this.r.clear();
+    this.r.render(welt, kamera);
+    u.t!.value = neu!.texture;
+    u.alt!.value = alt!.texture;
+    u.misch!.value = misch;
+    (u.wo!.value as Vector3).set(kamera.aspect > 1.2 ? 0.75 : 0.5, 0.52, kamera.aspect);
+  }
+
+  /** `vorn`: Im Hauptmenü steht die Figur vor einer eigenen, ruhigen Kamera, `kamera` fliegt dahinter durch die Arena. */
+  zeichne(welt: Scene, kamera: PerspectiveCamera, zeit: number, dunkel: number, nacht = 0, vorn: { kamera: PerspectiveCamera; misch: number } | null = null): void {
     const s = this.szene;
     if (!s) return;
     const r = this.r;
+    if (vorn) this.zeichneFahrt(welt, kamera, vorn.misch);
     r.setRenderTarget(s);
     r.clear();
-    r.render(welt, kamera);
+    r.render(welt, vorn?.kamera ?? kamera);
     const [erste] = this.stufen;
     if (!erste) return;
     const setze = (m: ShaderMaterial, t: WebGLRenderTarget, f = 1) => {
@@ -182,5 +217,6 @@ export class Nachbearbeitung {
     [this.szene, this.strahl, ...this.stufen].forEach((t) => t?.dispose());
     this.szene = this.strahl = null;
     this.stufen = [];
+    this.ohneFahrt();
   }
 }

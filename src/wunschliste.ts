@@ -5,6 +5,8 @@ import { einsetzen, schreibeName } from './namen';
 import { Ablehnung, konto, type TeamWunsch, type WunschArt, type WunschStand, type WunschTat } from './netz/konto';
 import { el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { text, type TextSchluessel } from './texte';
+import { kurzfassung } from './wunschkurz';
+import { zurueckKnopf } from './zurueck';
 
 const ARTEN: [WunschArt, TextSchluessel][] = [['allgemein', 'wunschArtAllgemein'], ['arena', 'wunschArtArena'], ['figur', 'wunschArtFigur'], ['skin', 'wunschArtSkin'], ['klang', 'wunschArtKlang']];
 const ENTWURF = 'crush-brawlers-wunsch';
@@ -22,13 +24,13 @@ export class Wunschliste {
   private gezeigt = '';
   private uhr = 0;
   private legt = false;
+  /** Nummern der ausgeklappten Wünsche. Alle anderen sind nur eine Zeile. */
+  private readonly offen = new Set<number>();
   /** Angefangene Änderungen, damit sie Reiterwechsel und neue Wünsche der anderen überstehen. `alt` ist der Text, auf dem sie beruhen. */
   private readonly angefangen = new Map<number, { alt: string; neu: string }>();
 
   constructor() {
-    const fuss = el('div', 'fuss');
-    fuss.append(knopf('haupt', 'zurueck', () => this.fenster.close()));
-    this.fenster.append(el('h2', '', 'wunschliste'), el('p', 'hilfe', 'wunschWozu'), this.reiter, this.neu, this.meldung, this.inhalt, fuss);
+    this.fenster.append(el('h2', '', 'wunschliste'), el('p', 'hilfe', 'wunschWozu'), this.reiter, this.neu, this.meldung, this.inhalt, zurueckKnopf(() => this.fenster.close()));
     this.entwurf.maxLength = 1400;
     try { this.entwurf.value = localStorage.getItem(ENTWURF) ?? ''; } catch { /* kein Speicher */ }
     this.entwurf.addEventListener('input', () => { try { localStorage.setItem(ENTWURF, this.entwurf.value); } catch { /* kein Speicher */ } });
@@ -110,8 +112,32 @@ export class Wunschliste {
     );
   }
 
+  /** Stichwort, Kurzfassung und rechts oben der Pfeil. Die ganze Zeile klappt auf und zu. */
+  private zeile(w: TeamWunsch, karte: HTMLElement, offen: boolean): HTMLElement {
+    const z = el('button', 'zeile1'), wort = el('b'), satz = el('span', 'satz'), kurz = kurzfassung(w, einstellungen.sprache);
+    z.type = 'button';
+    z.setAttribute('aria-expanded', String(offen));
+    wort.textContent = kurz.wort;
+    satz.textContent = kurz.satz;
+    z.append(wort, satz);
+    if (w.antworten?.length) { const n = el('span', 'menge'); n.textContent = String(w.antworten.length); n.title = text('wunschAntwort'); z.append(n); }
+    if (w.fertig) { const h = el('span', 'erledigt'); h.textContent = '✓'; h.title = text('wunschFertig'); z.append(h); }
+    z.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>');
+    z.addEventListener('click', () => {
+      if (offen) this.offen.delete(w.nr); else this.offen.add(w.nr);
+      const neu = this.karte(w, !!this.stand?.chef);
+      karte.replaceWith(neu);
+      neu.querySelector<HTMLElement>('.zeile1')!.focus({ preventScroll: true });
+      neu.scrollIntoView({ block: 'nearest' });
+    });
+    return z;
+  }
+
   private karte(w: TeamWunsch, chef: boolean): HTMLElement {
-    const k = el('article', w.frei ? 'frei' : ''), kopf = el('header'), wann = el('small'), taten = el('div', 'taten'), darf = !w.frei && (chef || w.mein);
+    const k = el('article', w.frei ? 'frei' : ''), offen = this.offen.has(w.nr);
+    k.append(this.zeile(w, k, offen));
+    if (!offen) return k;
+    const kopf = el('header'), wann = el('small'), taten = el('div', 'taten'), darf = !w.frei && (chef || w.mein);
     const zeit = (z: number) => new Date(z).toLocaleString(document.documentElement.lang || undefined, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
     wann.textContent = zeit(w.zeit) + (w.hand ? `, ${einsetzen(text('wunschHand'), w.hand)}` : '');
     kopf.append(schreibeName(el('span', 'name'), w.name), wann);

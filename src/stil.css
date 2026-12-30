@@ -310,7 +310,7 @@ html, body {
 .spielt:has(.geschafft) .netz { top: 14px; }
 
 /* Lobby */
-.titel .raum, .titel .raumfrage, .titel.imRaum > :not(.raum) { display: none; }
+.titel .raum, .titel .raumfrage, .titel.imRaum > :not(.raum, .zurueckknopf) { display: none; }
 .titel.imRaum .raum {
   position: fixed; inset: 0; margin: auto; display: flex; flex-flow: column; gap: 12px; width: min(94vw, 940px); height: fit-content; max-height: calc(100% - 20px); padding: 16px 20px;
   border-radius: 20px; background: linear-gradient(115deg, rgb(40 24 70 / 0.95), rgb(29 18 51 / 0.90)); box-shadow: 0 24px 70px rgb(10 4 24 / 0.6); font-size: 18px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
@@ -535,7 +535,7 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .titel .hauptwahl { display: grid; grid-template-columns: repeat(2, max-content); max-width: 54vw; gap: 12px; }
 .titel.bereit .hauptwahl button { width: 100%; }
 .titel .hauptwahl .computer { grid-column: 1 / -1; }
-.titel.waehlt .auswahl:not(.staerke), .titel.besetzt .auswahl:not(.besetzung), .titel.sammelt > :not(.sammlung, .held, .app), .titel:not(.sammelt) .sammlung, .titel .held { display: none !important; }
+.titel.waehlt .auswahl:not(.staerke), .titel.besetzt .auswahl:not(.besetzung), .titel.sammelt > :not(.sammlung, .held, .app, .zurueckknopf), .titel:not(.sammelt) .sammlung, .titel .held { display: none !important; }
 .titel.bereit:not(.waehlt, .besetzt, .imRaum) .held { display: flex !important; }
 .held { position: absolute; right: 0; top: 0; bottom: 0; width: 44vw; align-items: flex-end; justify-content: center; padding-bottom: max(3.5vh, env(safe-area-inset-bottom)); pointer-events: auto; touch-action: none; cursor: grab; }
 .held:active { cursor: grabbing; }
@@ -568,6 +568,36 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
   .sammlung .reihe .karte { flex-basis: min(23vh, 92px); font-size: 15px; } .sammlung .kampflos { min-height: 44px; padding: 2px 20px; } .sammlung .design { max-width: 44px; } .sammlung .designs > span { display: none; }
 }
 .titel.imRaum .hauptwahl, .titel.waehlt .hauptwahl, .titel.besetzt .hauptwahl { display: none; }
+
+/* Wunschliste: eingeklappt nur eine Zeile, der Pfeil sitzt rechts oben im Kästchen */
+.menue.wunschliste article { padding: 0 12px; } .menue.wunschliste article > :last-child:not(.zeile1) { margin-bottom: 12px; }
+.menue.wunschliste .zeile1 { display: flex; align-items: center; gap: 10px; width: calc(100% + 24px); min-height: 48px; margin: 0 -12px; padding: 4px 8px 4px 12px; background: none; border-radius: 14px; text-align: left; font-size: 18px; } .menue.wunschliste .zeile1:hover { background: rgb(255 255 255 / 0.06); }
+.zeile1 b { flex: none; padding: 2px 10px; border-radius: 99px; background: #5a4190; color: var(--papier); font-weight: inherit; font-size: 16px; }
+.zeile1 .satz { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zeile1 .menge { flex: none; min-width: 26px; padding: 1px 7px; box-sizing: border-box; text-align: center; border-radius: 9px 9px 9px 2px; background: var(--gold); color: #2a1740; font-size: 16px; } .zeile1 .erledigt { flex: none; width: 26px; text-align: center; border-radius: 99px; background: #2f9e5b; color: #fff; font-size: 16px; line-height: 26px; }
+.zeile1 svg { flex: none; width: 34px; height: 34px; padding: 5px; box-sizing: border-box; border-radius: 10px; background: rgb(255 255 255 / 0.1); fill: none; stroke: var(--gold); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; } .zeile1[aria-expanded=true] svg { transform: rotate(180deg); }
+
+/* Zurück: in jedem Menü oben links am Bildschirm, auch in Fenstern */
+.zurueckknopf, .menue .zurueckknopf, .verschieben .zurueckknopf {
+  position: fixed; z-index: 6; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 4px 16px 4px 8px;
+  font: inherit; font-size: 20px; line-height: 1; color: var(--papier); background: rgb(29 18 51 / 0.82); border: 0; border-radius: 14px; box-shadow: 0 3px 0 rgb(20 8 40 / 0.6); cursor: pointer; pointer-events: auto;
+}
+.zurueckknopf svg { width: 26px; height: 26px; fill: none; stroke: var(--gold); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.zurueckknopf:hover, .zurueckknopf:focus-visible { background: #43306b; }
+.titel:not(.waehlt, .besetzt, .imRaum, .sammelt) .zurueckknopf, .spielt .titel .zurueckknopf, .spielname .titel .zurueckknopf, .versetzt .menue .zurueckknopf { display: none; }
+
+/* Kleine Bildschirme: nur der Pfeil, so groß wie der Einstellungsknopf gegenüber. Was sonst darunter läge, rückt zur Seite */
+@media (max-height: 480px), (max-width: 1100px) {
+  .raum .freunde button, .raum .spalten > :last-child button { white-space: normal; line-height: 1.1; }
+  :root { --rueck: calc(max(12px, env(safe-area-inset-left)) + 56px); }
+  .zurueckknopf, .menue .zurueckknopf, .verschieben .zurueckknopf { width: 48px; padding: 0; justify-content: center; } .zurueckknopf span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .titel.besetzt .figurfrage { padding-left: 34px; } .titel.sammelt { padding-left: var(--rueck); } .titel.sammelt .sammlung { width: min(52vw, 500px); }
+  .rang { margin-left: var(--rueck); margin-right: max(8px, env(safe-area-inset-right)); width: auto; } .titel.imRaum .raum { width: auto; margin-left: var(--rueck); margin-right: max(8px, env(safe-area-inset-right)); }
+}
+
+/* Spiel verlassen */
+.abschied { text-align: center; } .abschied .fuss { position: static; justify-content: center; margin-top: 18px; } .abschied .fuss button { min-width: 120px; }
+.abschied.ruht { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; place-content: center; justify-items: center; gap: 14px; } .abschied.ruht[open] { display: grid; } .abschied.ruht h2 { font-size: min(14vh, 64px); } .abschied.ruht p { font-size: 22px; } .abschied.ruht button { padding: 0 30px; margin-top: 10px; }
 
 /* Spielerbild */
 .kopfbild { flex: none; display: block; width: 38px; height: 38px; border-radius: 50%; background: var(--nacht) center 20%/cover; }
