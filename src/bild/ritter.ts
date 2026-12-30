@@ -110,7 +110,7 @@ export class Ritterbild {
     let nr = 0, ns = 0;
     for (const g of z.geschosse) {
       if (g.art < Wurfding.Ritter || g.zeit <= 0) continue;
-      t.stil = figuren[g.wer]?.wurfstil ?? null;
+      t.stil = figuren[g.wer]?.stilVon(g.art) ?? null;
       const art = GESCHOSSE[g.art]!, zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1, x = (g.x - g.vx * (1 - a)) / 1000, y = (g.y - g.vy * (1 - a)) / 1000;
       if (g.art === Wurfding.Splitter) {
         // Ein Bündel aus fünf Splittern fliegt zusammen
@@ -165,10 +165,12 @@ export class Ritterbild {
         for (let n = 0; n < 2; n++) t.neu({ x: m.x - k.blick * Math.random() * 1.6, y: m.y + (Math.random() - 0.5) * 0.7, z: 0, vx: -k.blick * 5, vy: 0.001, form: Form.Funke, streck: 16, g0: 0.12, g1: 0.02, dauer: 0.18, glut: 0.9 }, STAHL, 0.6);
       }
       if (k.angriff === Schlag.Super && k.zeit > 8 && k.zeit < 29) {
+        t.stil = f.superstil;
         const m = f.ort('griff', 1.0, this.p), u = (k.zeit - 8) / 20;
         t.neu({ x: m.x, y: m.y, z: 0.2, form: Form.Weich, g0: 0.6 + 1.8 * u, g1: 0.5 + 1.6 * u, dauer: 0.035, glut: 1 }, BERNSTEIN, 0.6);
         const w = Math.random() * 6.283, d = 1.2 + Math.random();
         t.neu({ x: m.x + Math.cos(w) * d, y: m.y + Math.sin(w) * d, z: 0.1, vx: -Math.cos(w) * d * 4, vy: -Math.sin(w) * d * 4, form: Form.Funke, streck: 7, g0: 0.10, g1: 0.02, dauer: 0.24, glut: 1 }, Math.random() < 0.5 ? NEBEL : BERNSTEIN, 0.9);
+        t.stil = null;
       }
     });
   }

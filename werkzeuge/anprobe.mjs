@@ -13,9 +13,9 @@ for (const f of wer.length ? wer : ['tilda', 'onno', 'adnaya', 'kai', 'sojina'])
     const wahl = `[data-${k.art}="${k.id}"][data-nr="${k.nr}"]`;
     await s.$eval(`details[data-id=${k.id}]`, (e) => { e.open = true; }); await s.waitForTimeout(150);
     await s.$eval(wahl, (e) => e.click()); await s.waitForTimeout(350);
-    // Spur und Geschoss sind kein Netz am Körper, dafür gibt es spuren.mjs. Gedrückt sein müssen sie trotzdem
+    // Spur und Geschoss sind kein Netz am Körper, dafür gibt es vorschau.mjs. Gedrückt sein müssen sie trotzdem
     if ((await s.getAttribute(wahl, 'aria-pressed')) !== 'true') { schlecht++; console.log('FEHLER', f, k.text, 'ist nicht markiert'); }
-    if (!['super', 'spur', 'wurf'].includes(k.id) && (await an()) === vorher && !/schon im Spiel/.test(await s.textContent(`details[data-id=${k.id}] .nochnicht`))) { schlecht++; console.log('FEHLER', f, k.text, 'ändert nichts'); }
+    if (!['super', 'spur', 'wurf', 'strahl', 'treffer'].includes(k.id) && (await an()) === vorher && !/schon im Spiel/.test(await s.textContent(`details[data-id=${k.id}] .nochnicht`))) { schlecht++; console.log('FEHLER', f, k.text, 'ändert nichts'); }
     await s.addStyleTag({ content: '.fuss, header { opacity: 0 }' });
     bilder.push([k.text, (await s.screenshot({ type: 'jpeg', clip: { x: 0, y: 60, width: 520, height: 410 } })).toString('base64')]);
     await s.$eval(wahl, (e) => e.click()); await s.waitForTimeout(80);

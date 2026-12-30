@@ -3,6 +3,7 @@ import { einstellungen } from '../einstellungen';
 import { Schlag } from '../regeln/angriffe';
 import { Lage, type Kaempfer } from '../regeln/spiel';
 import { Form, type Teilchensystem } from './effekte';
+import type { Stil } from './spurstil';
 
 export const TUERKIS = new Color(0.10, 2.3, 2.0), TUERKISHELL = new Color(1.5, 4.0, 3.7);
 /** Fächerwinkel der vier Federn, wie `FAECHER` in blender/papakai_teile.py. */
@@ -24,6 +25,8 @@ export class Exo {
   private readonly wurzeln: { g: Gelenk; q: number }[] = [];
   private readonly duesen: Bone[];
   private readonly k: (n: string) => Bone;
+  /** Farben für das Plasma vor der Mündung. */
+  stile: { wurf: Stil | null; strahl: Stil | null } = { wurf: null, strahl: null };
   private auf = 0;
   private schub = 0;
   private schlag = 0;
@@ -53,12 +56,12 @@ export class Exo {
     const feuert = k.strahlt || (k.lage === Lage.Angriff && k.angriff === Schlag.Super && k.zeit > 12);
     this.folgt += ((feuert ? 1 : 0) - this.folgt) * (1 - Math.exp(-dt * (feuert ? 22 : 10)));
     if (!feuert && this.folgt < 0.01) { this.folgt = 0; return; }
-    this.neigt += ((k.strahlt ? Math.atan(k.strahlWinkel / 100) : 0) - this.neigt) * (1 - Math.exp(-dt * 18));
-    // Der Oberkörper geht halb mit, der Arm gleicht den Rest aus: Der Lauf zeigt immer genau in Richtung des Strahls
-    this.kippe(this.zielt[0]!, this.neigt * k.blick * 0.5 * this.folgt);
+    this.neigt += ((k.strahlt ? Math.atan2(Math.sin(k.strahlWinkel * GRAD), Math.cos(k.strahlWinkel * GRAD) * k.blick) : 0) - this.neigt) * (1 - Math.exp(-dt * 34));
+    // Der Oberkörper geht halb mit, beim Zielen steil nach oben oder unten nur so weit, wie es gesund aussieht, der Arm gleicht den Rest aus: Der Lauf zeigt immer genau in Richtung des Strahls
+    this.kippe(this.zielt[0]!, Math.max(-0.5, Math.min(0.55, this.neigt * 0.5)) * k.blick * this.folgt);
     this.r.set(0, 1, 0).transformDirection(this.k('muendung').matrixWorld);
     const ist = Math.atan2(this.r.y, this.r.x * k.blick), weit = this.neigt + (k.strahlt ? Math.sin(zeit * 71) * 0.006 : 0) - ist;
-    if (Math.abs(weit) < 1.2) this.kippe(this.zielt[1]!, weit * k.blick * this.folgt);
+    if (Math.abs(weit) < 2.2) this.kippe(this.zielt[1]!, weit * k.blick * this.folgt);
   }
   /** Dreht einen Knochen in der Bildebene. */
   private kippe(z: { b: Bone; vor: Quaternion; an: boolean }, w: number): void {
@@ -115,6 +118,7 @@ export class Exo {
     }
     const an = k.lage === Lage.Angriff, laedt = an && k.angriff === Schlag.SpezialStand && k.zeit < 13, sonne = an && k.angriff === Schlag.Super && k.zeit > 8 && !k.strahlt && k.strahlRest === 0;
     if (laedt || sonne) {
+      t.stil = sonne ? this.stile.strahl : this.stile.wurf;
       // Plasma sammelt sich vor der Mündung, Funken stürzen hinein
       const voll = sonne ? Math.min(1, (k.zeit - 8) / 17) : Math.min(1, 0.25 + k.ladung / 40), g = sonne ? 0.35 + voll * 1.15 : 0.25 + voll * 0.5;
       this.muendung(this.p, sonne ? 0.15 + voll * 0.45 : 0.08);
@@ -127,13 +131,16 @@ export class Exo {
       }
     }
     // Bereit, aber losgelassen: Die Mündung glüht nach und dampft
+    t.stil = null;
     if (k.strahlRest > 0 && !k.strahlt) {
+      t.stil = this.stile.strahl;
       this.muendung(this.p, 0.05);
       const g = 0.75 + 0.12 * Math.sin(zeit * 19);
       t.neu({ x: this.p.x, y: this.p.y, z: this.p.z + 0.2, form: Form.Weich, g0: g, g1: g, dauer: 0.03, glut: 1 }, TUERKIS, 0.5);
       t.neu({ x: this.p.x, y: this.p.y, z: this.p.z + 0.25, form: Form.Weich, g0: g * 0.4, g1: g * 0.4, dauer: 0.03, glut: 1 }, TUERKISHELL, 0.9);
       if (jetzt && Math.random() < 0.4) t.neu({ x: this.p.x, y: this.p.y, z: 0.3, vx: (Math.random() - 0.5) * 1.5, vy: 1.2 + Math.random(), form: Form.Funke, streck: 4, zug: 1, g0: 0.06, g1: 0.02, dauer: 0.35, glut: 1 }, TUERKISHELL, 0.8);
     }
+    t.stil = null;
     // Die Klinge wirft einen schwachen Schein
     const klinge = this.k('klinge');
     if (klinge.scale.y > 0.3) {

@@ -57,18 +57,18 @@ export interface Sturz {
 export const TILDA_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 4, aktiv: 3, ende: 9, schaden: 4, kasten: [0, 1050, 750, 1550], stoss: [90, 40], basis: 70, wachs: 60, schub: 30, kombo: 30 },
   { anlauf: 4, aktiv: 3, ende: 13, schaden: 5, kasten: [0, 1150, 700, 1600], stoss: [80, 60], basis: 130, wachs: 110, schub: 45 },
-  { anlauf: 6, aktiv: 4, ende: 14, schaden: 8, kasten: [0, 1350, 550, 1400], stoss: [84, 54], basis: 130, wachs: 150, schub: 40 },
-  { anlauf: 5, aktiv: 5, ende: 13, schaden: 6, kasten: [-450, 850, 1100, 2450], stoss: [15, 99], basis: 190, wachs: 130, kombo: 105 },
+  { anlauf: 6, aktiv: 4, ende: 14, schaden: 8, kasten: [0, 1600, 550, 1400], stoss: [84, 54], basis: 130, wachs: 150, schub: 40 },
+  { anlauf: 5, aktiv: 5, ende: 13, schaden: 6, kasten: [-450, 850, 1100, 2500], stoss: [15, 99], basis: 190, wachs: 130, kombo: 105 },
   { anlauf: 4, aktiv: 4, ende: 12, schaden: 5, kasten: [0, 1350, 0, 500], stoss: [45, 89], basis: 165, wachs: 90, kombo: 150 },
   { anlauf: 6, aktiv: 9, ende: 15, schaden: 8, kasten: [-100, 1150, 0, 900], stoss: [60, 80], basis: 170, wachs: 130 },
-  { anlauf: 5, aktiv: 10, ende: 9, schaden: 7, kasten: [-850, 850, 300, 1500], stoss: [80, 60], basis: 130, wachs: 140, beidseitig: true, landung: 6 },
-  { anlauf: 7, aktiv: 5, ende: 13, schaden: 10, kasten: [0, 1350, 450, 1350], stoss: [82, 57], basis: 140, wachs: 185, landung: 9 },
+  { anlauf: 5, aktiv: 10, ende: 9, schaden: 7, kasten: [-1100, 1650, 300, 1800], stoss: [80, 60], basis: 130, wachs: 140, beidseitig: true, landung: 6 },
+  { anlauf: 7, aktiv: 5, ende: 13, schaden: 10, kasten: [0, 1350, -200, 1350], stoss: [82, 57], basis: 140, wachs: 185, landung: 9 },
   { anlauf: 7, aktiv: 4, ende: 14, schaden: 10, kasten: [-1400, 0, 450, 1300], stoss: [-85, 53], basis: 150, wachs: 200, landung: 10 },
-  { anlauf: 5, aktiv: 6, ende: 13, schaden: 7, kasten: [-600, 700, 1200, 2500], stoss: [12, 99], basis: 160, wachs: 160, landung: 8 },
-  { anlauf: 9, aktiv: 6, ende: 17, schaden: 4, kasten: [-450, 500, -350, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 430, aufprall: { schaden: 7, kasten: [-1100, 1100, -100, 700], stoss: [30, 95], basis: 170, wachs: 120 } } },
+  { anlauf: 5, aktiv: 6, ende: 13, schaden: 7, kasten: [-700, 700, 1200, 2600], stoss: [12, 99], basis: 160, wachs: 160, landung: 8 },
+  { anlauf: 9, aktiv: 6, ende: 17, schaden: 4, kasten: [-450, 500, -450, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 430, aufprall: { schaden: 7, kasten: [-1100, 1100, -100, 700], stoss: [30, 95], basis: 170, wachs: 120 } } },
   { anlauf: 13, aktiv: 4, ende: 24, schaden: 13, kasten: [-100, 1900, 250, 1950], stoss: [77, 64], basis: 190, wachs: 345, wucht: true, schub: 70 },
   { anlauf: 13, aktiv: 6, ende: 25, schaden: 12, kasten: [-900, 1100, 900, 3050], stoss: [8, 100], basis: 200, wachs: 385, wucht: true },
-  { anlauf: 11, aktiv: 5, ende: 24, schaden: 11, kasten: [-1650, 1650, 0, 750], stoss: [80, 60], basis: 190, wachs: 310, wucht: true, beidseitig: true },
+  { anlauf: 11, aktiv: 5, ende: 24, schaden: 11, kasten: [-1650, 1650, 0, 1000], stoss: [80, 60], basis: 190, wachs: 310, wucht: true, beidseitig: true },
 ];
 
 export interface Wurf {
@@ -94,19 +94,19 @@ export const TILDA_WUERFE: readonly Wurf[] = [
 
 export const ONNO_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 7, aktiv: 3, ende: 15, schaden: 7, kasten: [0, 1250, 700, 1700], stoss: [92, 38], basis: 90, wachs: 38, schub: 30, kombo: 20 },
-  { anlauf: 6, aktiv: 4, ende: 16, schaden: 8, kasten: [0, 1400, 600, 1850], stoss: [80, 60], basis: 160, wachs: 120, schub: 45 },
-  { anlauf: 11, aktiv: 4, ende: 22, schaden: 10, kasten: [0, 1750, 450, 1600], stoss: [84, 54], basis: 160, wachs: 170, schub: 45 },
-  { anlauf: 10, aktiv: 4, ende: 26, schaden: 9, kasten: [-450, 950, 1200, 2700], stoss: [15, 99], basis: 215, wachs: 170 },
-  { anlauf: 9, aktiv: 4, ende: 18, schaden: 8, kasten: [0, 1600, 0, 550], stoss: [45, 89], basis: 175, wachs: 95 },
+  { anlauf: 6, aktiv: 4, ende: 16, schaden: 8, kasten: [0, 1750, 600, 2600], stoss: [80, 60], basis: 160, wachs: 120, schub: 45 },
+  { anlauf: 11, aktiv: 4, ende: 22, schaden: 10, kasten: [0, 2250, 450, 1600], stoss: [84, 54], basis: 160, wachs: 170, schub: 45 },
+  { anlauf: 10, aktiv: 4, ende: 26, schaden: 9, kasten: [-600, 950, 1200, 3000], stoss: [15, 99], basis: 215, wachs: 170 },
+  { anlauf: 9, aktiv: 4, ende: 18, schaden: 8, kasten: [0, 1950, 0, 550], stoss: [45, 89], basis: 175, wachs: 95 },
   { anlauf: 9, aktiv: 8, ende: 19, schaden: 11, kasten: [-100, 1250, 200, 1700], stoss: [72, 69], basis: 185, wachs: 145 },
-  { anlauf: 8, aktiv: 9, ende: 12, schaden: 9, kasten: [-950, 950, 100, 1700], stoss: [80, 60], basis: 145, wachs: 150, beidseitig: true, landung: 9 },
-  { anlauf: 11, aktiv: 5, ende: 17, schaden: 13, kasten: [0, 1650, 250, 1750], stoss: [80, 60], basis: 155, wachs: 200, landung: 13 },
+  { anlauf: 8, aktiv: 9, ende: 12, schaden: 9, kasten: [-1150, 2100, 100, 2250], stoss: [80, 60], basis: 145, wachs: 150, beidseitig: true, landung: 9 },
+  { anlauf: 11, aktiv: 5, ende: 17, schaden: 13, kasten: [0, 1800, -350, 1750], stoss: [80, 60], basis: 155, wachs: 200, landung: 13 },
   { anlauf: 10, aktiv: 4, ende: 17, schaden: 13, kasten: [-1600, 0, 450, 1550], stoss: [-84, 54], basis: 160, wachs: 205, landung: 13 },
-  { anlauf: 8, aktiv: 6, ende: 16, schaden: 11, kasten: [-700, 850, 1400, 2850], stoss: [12, 99], basis: 170, wachs: 170, landung: 11 },
+  { anlauf: 8, aktiv: 6, ende: 16, schaden: 11, kasten: [-1000, 850, 1400, 3200], stoss: [12, 99], basis: 170, wachs: 170, landung: 11 },
   { anlauf: 15, aktiv: 6, ende: 30, schaden: 6, kasten: [-600, 650, -400, 1000], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 470, aufprall: { schaden: 12, kasten: [-2100, 2100, -100, 900], stoss: [72, 69], basis: 195, wachs: 215 } } },
-  { anlauf: 20, aktiv: 4, ende: 30, schaden: 19, kasten: [-100, 2250, 200, 2150], stoss: [77, 64], basis: 200, wachs: 345, wucht: true, schub: 70 },
-  { anlauf: 20, aktiv: 6, ende: 30, schaden: 17, kasten: [-1000, 1250, 900, 3400], stoss: [8, 100], basis: 205, wachs: 380, wucht: true },
-  { anlauf: 18, aktiv: 5, ende: 30, schaden: 16, kasten: [-1850, 1850, 0, 850], stoss: [80, 60], basis: 200, wachs: 310, wucht: true, beidseitig: true },
+  { anlauf: 20, aktiv: 4, ende: 30, schaden: 19, kasten: [-100, 2800, 200, 2150], stoss: [77, 64], basis: 200, wachs: 345, wucht: true, schub: 70 },
+  { anlauf: 20, aktiv: 6, ende: 30, schaden: 17, kasten: [-1000, 1250, 900, 3650], stoss: [8, 100], basis: 205, wachs: 380, wucht: true },
+  { anlauf: 18, aktiv: 5, ende: 30, schaden: 16, kasten: [-2100, 2000, 0, 1650], stoss: [80, 60], basis: 200, wachs: 310, wucht: true, beidseitig: true },
 ];
 
 export const ONNO_WUERFE: readonly Wurf[] = [
@@ -199,8 +199,8 @@ export const TILDA_SPEZIAL: readonly Spezial[] = [
 ];
 export const ONNO_SPEZIAL: readonly Spezial[] = [
   { anlauf: 18, aktiv: 1, ende: 35, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Licht },
-  { anlauf: 17, aktiv: 14, ende: 30, schaden: 12, kasten: [-100, 1300, 300, 1700], stoss: [80, 60], basis: 190, wachs: 185, landung: 18, panzer: [8, 28, 12], sturm: [16, 31, 165] },
-  { anlauf: 13, aktiv: 8, ende: 20, schaden: 8, kasten: [-1100, 1100, -400, 1300], stoss: [72, 69], basis: 190, wachs: 120, beidseitig: true, landung: 20, hub: [14, 372, 45] },
+  { anlauf: 17, aktiv: 14, ende: 30, schaden: 12, kasten: [-100, 2100, 300, 1700], stoss: [80, 60], basis: 190, wachs: 185, landung: 18, panzer: [8, 28, 12], sturm: [16, 31, 165] },
+  { anlauf: 13, aktiv: 8, ende: 20, schaden: 8, kasten: [-1100, 1100, -400, 2150], stoss: [72, 69], basis: 190, wachs: 120, beidseitig: true, landung: 20, hub: [14, 372, 45] },
   { anlauf: 13, aktiv: 1, ende: 20, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, wirft: Wurfding.Laterne },
   { anlauf: 36, aktiv: 90, ende: 30, schaden: 12, kasten: [500, 40000, 450, 2650], stoss: [84, 54], basis: 240, wachs: 225, landung: 14, panzer: [0, 127, 99], steht: 126, gebaut: 45,
     folge: { alle: 10, schaden: 3, stoss: [97, 12], basis: 50, wachs: 0 } },
@@ -242,22 +242,23 @@ export const ADNAYA_SPEZIAL: readonly Spezial[] = [
   { anlauf: 10, aktiv: 6, ende: 50, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, sturz: { tempo: 300, heilt: 12, aufprall: { schaden: 1, kasten: [-1300, 1300, -100, 800], stoss: [90, 43], basis: 120, wachs: 0 } } },
 ];
 
-/** Beepbob: hält mit der Plasmakanone auf Abstand. Kommt ihm jemand nah, hilft das Laserschwert, mit beiden Händen geführt. */
+/** Beepbob: hält mit der Plasmakanone auf Abstand. Kommt ihm jemand nah, hilft das Laserschwert, mit beiden Händen geführt.
+ * Seine Reichweite ist sein Vorteil: Die Flächen der Schwerthiebe gehen bis zur Klingenspitze, gemessen mit `werkzeuge/klinge.mjs`. */
 export const KAI_ANGRIFFE: readonly Angriff[] = [
-  { anlauf: 4, aktiv: 3, ende: 11, schaden: 4, kasten: [0, 1200, 550, 1850], stoss: [92, 38], basis: 75, wachs: 50, schub: 30, kombo: 25 },
+  { anlauf: 4, aktiv: 3, ende: 11, schaden: 4, kasten: [0, 1500, 550, 2100], stoss: [92, 38], basis: 75, wachs: 50, schub: 30, kombo: 25 },
   { anlauf: 5, aktiv: 3, ende: 14, schaden: 5, kasten: [0, 1300, 500, 1900], stoss: [80, 60], basis: 140, wachs: 110, schub: 40 },
-  { anlauf: 7, aktiv: 4, ende: 17, schaden: 8, kasten: [0, 1800, 350, 1900], stoss: [84, 54], basis: 140, wachs: 150, schub: 35 },
-  { anlauf: 6, aktiv: 5, ende: 17, schaden: 7, kasten: [-600, 1100, 1200, 2950], stoss: [12, 99], basis: 195, wachs: 135, kombo: 90 },
+  { anlauf: 7, aktiv: 4, ende: 17, schaden: 8, kasten: [0, 2480, 350, 1900], stoss: [84, 54], basis: 140, wachs: 150, schub: 35 },
+  { anlauf: 6, aktiv: 5, ende: 17, schaden: 7, kasten: [-700, 1100, 1200, 3600], stoss: [12, 99], basis: 195, wachs: 135, kombo: 90 },
   { anlauf: 5, aktiv: 5, ende: 15, schaden: 6, kasten: [0, 1500, 0, 550], stoss: [42, 91], basis: 170, wachs: 90, kombo: 130 },
   { anlauf: 8, aktiv: 9, ende: 17, schaden: 9, kasten: [-100, 1300, 0, 1000], stoss: [62, 78], basis: 175, wachs: 130 },
-  { anlauf: 5, aktiv: 9, ende: 11, schaden: 7, kasten: [-1250, 1250, 250, 1700], stoss: [80, 60], basis: 135, wachs: 135, beidseitig: true, landung: 7 },
-  { anlauf: 8, aktiv: 5, ende: 15, schaden: 10, kasten: [0, 1700, 0, 1950], stoss: [82, 57], basis: 145, wachs: 180, landung: 11 },
+  { anlauf: 5, aktiv: 9, ende: 11, schaden: 7, kasten: [-1950, 2700, 250, 2900], stoss: [80, 60], basis: 135, wachs: 135, beidseitig: true, landung: 7 },
+  { anlauf: 8, aktiv: 5, ende: 15, schaden: 10, kasten: [0, 2250, -400, 1950], stoss: [82, 57], basis: 145, wachs: 180, landung: 11 },
   { anlauf: 8, aktiv: 4, ende: 15, schaden: 10, kasten: [-1500, 0, 100, 1500], stoss: [-85, 53], basis: 150, wachs: 190, landung: 11 },
   { anlauf: 7, aktiv: 6, ende: 14, schaden: 8, kasten: [-650, 900, 1500, 3000], stoss: [12, 99], basis: 160, wachs: 155, landung: 9 },
-  { anlauf: 12, aktiv: 6, ende: 24, schaden: 5, kasten: [-450, 550, -600, 1000], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 480, aufprall: { schaden: 9, kasten: [-1300, 1300, -100, 1100], stoss: [35, 94], basis: 185, wachs: 150 } } },
-  { anlauf: 16, aktiv: 4, ende: 27, schaden: 15, kasten: [-100, 2250, 100, 2150], stoss: [77, 64], basis: 192, wachs: 335, wucht: true, schub: 65 },
+  { anlauf: 12, aktiv: 6, ende: 24, schaden: 5, kasten: [-450, 600, -1100, 1000], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 480, aufprall: { schaden: 9, kasten: [-1300, 1300, -100, 1100], stoss: [35, 94], basis: 185, wachs: 150 } } },
+  { anlauf: 16, aktiv: 4, ende: 27, schaden: 15, kasten: [-100, 2600, 100, 2150], stoss: [77, 64], basis: 192, wachs: 335, wucht: true, schub: 65 },
   { anlauf: 16, aktiv: 6, ende: 28, schaden: 14, kasten: [-650, 850, 1300, 3600], stoss: [8, 100], basis: 200, wachs: 370, wucht: true },
-  { anlauf: 14, aktiv: 5, ende: 27, schaden: 13, kasten: [-1950, 1950, 0, 900], stoss: [80, 60], basis: 192, wachs: 300, wucht: true, beidseitig: true },
+  { anlauf: 14, aktiv: 5, ende: 27, schaden: 13, kasten: [-2000, 2850, 0, 1550], stoss: [80, 60], basis: 192, wachs: 300, wucht: true, beidseitig: true },
 ];
 export const KAI_WUERFE: readonly Wurf[] = [
   { anlauf: 15, ende: 17, schaden: 9, stoss: [86, 50], basis: 255, wachs: 110, bahn: [250, 350, 1050, 450] },
@@ -270,7 +271,7 @@ export const KAI_SPEZIAL: readonly Spezial[] = [
   { anlauf: 13, aktiv: 1, ende: 24, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 8, wirft: Wurfding.Plasma, halten: 40 },
   { anlauf: 10, aktiv: 15, ende: 28, schaden: 7, kasten: [-300, 1250, 0, 850], stoss: [48, 88], basis: 175, wachs: 115, landung: 15, flach: [6, 26], sturm: [10, 25, 185] },
   { anlauf: 9, aktiv: 9, ende: 17, schaden: 7, kasten: [-650, 650, -900, 900], stoss: [55, 84], basis: 180, wachs: 110, beidseitig: true, landung: 17, hub: [10, 372, 95] },
-  { anlauf: 10, aktiv: 19, ende: 22, schaden: 6, kasten: [-1700, 1700, 500, 1900], stoss: [76, 65], basis: 185, wachs: 125, beidseitig: true, landung: 12,
+  { anlauf: 10, aktiv: 19, ende: 22, schaden: 6, kasten: [-1900, 2300, 500, 1900], stoss: [76, 65], basis: 185, wachs: 125, beidseitig: true, landung: 12,
     folge: { alle: 6, schaden: 2, stoss: [12, 60], basis: 60, wachs: 0 } },
   { anlauf: 26, aktiv: 1, ende: 1, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 4, panzer: [0, 25, 99], strahl: true },
   { anlauf: 13, aktiv: 6, ende: 28, schaden: 4, kasten: [-500, 550, -450, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, wellen: Wurfding.Welle,
@@ -279,20 +280,20 @@ export const KAI_SPEZIAL: readonly Spezial[] = [
 
 /** Sojina: langes Schwert, klare Hiebe. Reicht weit, muss dafür Abstand halten. */
 export const SOJINA_ANGRIFFE: readonly Angriff[] = [
-  { anlauf: 6, aktiv: 3, ende: 10, schaden: 4, kasten: [0, 1250, 700, 1750], stoss: [90, 40], basis: 72, wachs: 55, schub: 28, kombo: 28 },
-  { anlauf: 5, aktiv: 3, ende: 14, schaden: 5, kasten: [0, 1600, 600, 1700], stoss: [80, 60], basis: 132, wachs: 110, schub: 40 },
+  { anlauf: 6, aktiv: 3, ende: 10, schaden: 4, kasten: [0, 1950, 450, 1750], stoss: [90, 40], basis: 72, wachs: 55, schub: 28, kombo: 28 },
+  { anlauf: 5, aktiv: 3, ende: 14, schaden: 5, kasten: [-550, 1600, 600, 1700], stoss: [80, 60], basis: 132, wachs: 110, schub: 40 },
   { anlauf: 9, aktiv: 4, ende: 18, schaden: 6, kasten: [0, 1800, 450, 1600], stoss: [84, 54], basis: 135, wachs: 150, schub: 35 },
-  { anlauf: 6, aktiv: 5, ende: 15, schaden: 6, kasten: [-600, 950, 1100, 2800], stoss: [14, 99], basis: 192, wachs: 130, kombo: 100 },
-  { anlauf: 6, aktiv: 4, ende: 14, schaden: 6, kasten: [0, 1700, 0, 500], stoss: [44, 90], basis: 168, wachs: 90, kombo: 140 },
-  { anlauf: 8, aktiv: 7, ende: 18, schaden: 7, kasten: [0, 1700, 500, 1500], stoss: [66, 75], basis: 172, wachs: 130 },
-  { anlauf: 6, aktiv: 10, ende: 10, schaden: 5, kasten: [-1200, 1200, 300, 1700], stoss: [80, 60], basis: 132, wachs: 135, beidseitig: true, landung: 7 },
-  { anlauf: 8, aktiv: 5, ende: 16, schaden: 8, kasten: [0, 1600, 200, 1800], stoss: [82, 57], basis: 142, wachs: 170, landung: 10 },
-  { anlauf: 8, aktiv: 4, ende: 15, schaden: 9, kasten: [-1700, 0, 500, 1500], stoss: [-85, 53], basis: 150, wachs: 190, landung: 11 },
-  { anlauf: 6, aktiv: 6, ende: 14, schaden: 7, kasten: [-800, 950, 1300, 2900], stoss: [12, 99], basis: 160, wachs: 155, landung: 9 },
-  { anlauf: 10, aktiv: 6, ende: 22, schaden: 5, kasten: [-350, 400, -750, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 460, aufprall: { schaden: 8, kasten: [-1000, 1000, -100, 900], stoss: [32, 95], basis: 180, wachs: 135 } } },
+  { anlauf: 6, aktiv: 5, ende: 15, schaden: 6, kasten: [-750, 950, 1100, 2950], stoss: [14, 99], basis: 192, wachs: 130, kombo: 100 },
+  { anlauf: 6, aktiv: 4, ende: 14, schaden: 6, kasten: [0, 1700, -150, 500], stoss: [44, 90], basis: 168, wachs: 90, kombo: 140 },
+  { anlauf: 8, aktiv: 7, ende: 18, schaden: 7, kasten: [0, 2050, 500, 1500], stoss: [66, 75], basis: 172, wachs: 130 },
+  { anlauf: 6, aktiv: 10, ende: 10, schaden: 5, kasten: [-1300, 1950, 300, 2200], stoss: [80, 60], basis: 132, wachs: 135, beidseitig: true, landung: 7 },
+  { anlauf: 8, aktiv: 5, ende: 16, schaden: 8, kasten: [0, 1600, -300, 1800], stoss: [82, 57], basis: 142, wachs: 170, landung: 10 },
+  { anlauf: 8, aktiv: 4, ende: 15, schaden: 9, kasten: [-1700, 0, 500, 1750], stoss: [-85, 53], basis: 150, wachs: 190, landung: 11 },
+  { anlauf: 6, aktiv: 6, ende: 14, schaden: 7, kasten: [-1000, 950, 1300, 3050], stoss: [12, 99], basis: 160, wachs: 155, landung: 9 },
+  { anlauf: 10, aktiv: 6, ende: 22, schaden: 5, kasten: [-350, 500, -750, 1050], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, sturz: { tempo: 460, aufprall: { schaden: 8, kasten: [-1000, 1000, -100, 900], stoss: [32, 95], basis: 180, wachs: 135 } } },
   { anlauf: 16, aktiv: 4, ende: 27, schaden: 14, kasten: [-100, 2200, 200, 2200], stoss: [77, 64], basis: 191, wachs: 340, wucht: true, schub: 60 },
   { anlauf: 15, aktiv: 6, ende: 30, schaden: 13, kasten: [-900, 950, 1000, 3300], stoss: [8, 100], basis: 200, wachs: 375, wucht: true },
-  { anlauf: 13, aktiv: 5, ende: 26, schaden: 12, kasten: [-1900, 1900, 0, 700], stoss: [80, 60], basis: 191, wachs: 305, wucht: true, beidseitig: true },
+  { anlauf: 13, aktiv: 5, ende: 26, schaden: 12, kasten: [-1900, 1900, 0, 1200], stoss: [80, 60], basis: 191, wachs: 305, wucht: true, beidseitig: true },
 ];
 export const SOJINA_WUERFE: readonly Wurf[] = [
   { anlauf: 14, ende: 16, schaden: 8, stoss: [86, 50], basis: 250, wachs: 105, bahn: [250, 350, 950, 450] },
@@ -303,10 +304,10 @@ export const SOJINA_WUERFE: readonly Wurf[] = [
 /** Konterhaltung, Sturmstich, Aufwärtshieb, Schwertwirbel, Geisterritter, Kronenschlag. */
 export const SOJINA_SPEZIAL: readonly Spezial[] = [
   { anlauf: 50, aktiv: 5, ende: 20, schaden: 10, kasten: [-500, 2000, 200, 1900], stoss: [80, 60], basis: 190, wachs: 150, landung: 8, kontert: [4, 25, 44, 43] },
-  { anlauf: 12, aktiv: 9, ende: 27, schaden: 9, kasten: [0, 1850, 750, 1450], stoss: [82, 57], basis: 175, wachs: 135, landung: 16, sturm: [11, 20, 260] },
-  { anlauf: 8, aktiv: 15, ende: 14, schaden: 5, kasten: [-1000, 1000, 300, 2500], stoss: [25, 97], basis: 178, wachs: 100, beidseitig: true, landung: 17, hub: [9, 388, 120],
+  { anlauf: 12, aktiv: 9, ende: 27, schaden: 9, kasten: [0, 2100, 550, 1450], stoss: [82, 57], basis: 175, wachs: 135, landung: 16, sturm: [11, 20, 260] },
+  { anlauf: 8, aktiv: 15, ende: 14, schaden: 5, kasten: [-1650, 1650, 300, 3100], stoss: [25, 97], basis: 178, wachs: 100, beidseitig: true, landung: 17, hub: [9, 388, 120],
     folge: { alle: 5, schaden: 2, stoss: [12, 99], basis: 150, wachs: 0 } },
-  { anlauf: 9, aktiv: 20, ende: 21, schaden: 5, kasten: [-1550, 1550, 400, 1700], stoss: [74, 67], basis: 180, wachs: 118, beidseitig: true, landung: 12,
+  { anlauf: 9, aktiv: 20, ende: 21, schaden: 5, kasten: [-1550, 1950, 400, 1700], stoss: [74, 67], basis: 180, wachs: 118, beidseitig: true, landung: 12,
     folge: { alle: 7, schaden: 2, stoss: [12, 60], basis: 60, wachs: 0 } },
   { anlauf: 28, aktiv: 1, ende: 24, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 10, panzer: [0, 30, 99], steht: 30, ritter: 9 },
   { anlauf: 12, aktiv: 6, ende: 26, schaden: 4, kasten: [-450, 450, -350, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, wellen: Wurfding.Splitter,

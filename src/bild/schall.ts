@@ -7,7 +7,7 @@ import { Form, mischung, type Teilchensystem } from './effekte';
 import type { FigurBild } from './figur';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
-import { toene, type Stil } from './spurstil';
+import { gefaerbt, toene, type Stil } from './spurstil';
 
 export const MONDLICHT = new Color(2.5, 2.9, 5.2), MONDGOLD = new Color(4.8, 3.5, 1.3);
 const WEISS = new Color(5, 4.9, 5.4), NACHT = new Color(0.42, 0.36, 0.72);
@@ -28,7 +28,7 @@ export class Schallbild {
   /** Wie weit sich der Mond unter jeder Reiterin schon gedreht hat. */
   private readonly ritte: { x: number; rollt: number; an: boolean }[] = [];
   /** Der Mond ist geplatzt, staucht sich und zerplatzt. */
-  private readonly platzt: { netz: Mesh; x: number; y: number; r: number; alter: number }[] = [];
+  private readonly platzt: { netz: Mesh; x: number; y: number; r: number; alter: number; stil: Stil | null }[] = [];
   private readonly letzte: { angriff: number; zeit: number }[] = [];
   private readonly stoff: ShaderMaterial;
   private readonly p = new Vector3();
@@ -156,7 +156,8 @@ export class Schallbild {
     const t = this.teilchen, ruhig = einstellungen.ruhig;
     const netz = this.platzt.find((o) => o.alter > 1)?.netz ?? this.netz('mond');
     const alt = this.platzt.find((o) => o.netz === netz);
-    if (alt) Object.assign(alt, { x, y, r, alter: 0 }); else this.platzt.push({ netz, x, y, r, alter: 0 });
+    if (alt) Object.assign(alt, { x, y, r, alter: 0, stil: t.stil }); else this.platzt.push({ netz, x, y, r, alter: 0, stil: t.stil });
+    netz.geometry = gefaerbt(netz, t.stil);
     if (!ruhig) t.neu({ x, y: y + r * 0.4, z: 0.6, form: Form.Weich, g0: r * 3, g1: r * 4.4, dauer: 0.07, glut: 1 }, MONDGOLD, 0.12);
     for (const s of [0, Math.PI]) this.rufe(x, y + 0.25, s, r * 3, MONDLICHT, 0.45, false, 0.75);
     this.rufe(x, y + r * 0.5, 0, r * 2.3, MONDGOLD, 0.4, true, 0.55);
@@ -215,7 +216,7 @@ export class Schallbild {
     let schreie = 0, monde = 0;
     for (const g of z.geschosse) {
       const x = (g.x - g.vx * (1 - a)) / 1000, y = (g.y - g.vy * (1 - a)) / 1000, farbe = figuren[g.wer]?.farbe ?? MONDLICHT;
-      t.stil = figuren[g.wer]?.wurfstil ?? null;
+      t.stil = figuren[g.wer]?.stilVon(g.art) ?? null;
       if (g.art === Wurfding.Schall) this.fliege((this.schreie[schreie++] ??= this.neuerSchrei()), g, x, y, a, farbe, dt);
     }
     t.stil = null;
@@ -225,6 +226,7 @@ export class Schallbild {
       const u = o.alter / 0.34;
       o.netz.visible = u < 1;
       if (u >= 1) continue;
+      t.stil = o.stil;
       // Staucht sich wie ein Ball, federt hoch und zerfällt zu Sternen
       const flach = 1 - 0.42 * Math.sin(Math.min(1, u * 1.7) * Math.PI), rest = u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4;
       o.netz.scale.set(o.r * rest * (2 - flach) * 0.98, o.r * rest * flach, o.r * rest * 0.8);
@@ -232,12 +234,13 @@ export class Schallbild {
       if (dt > 0 && rest < 1) this.sterne(o.x + (Math.random() - 0.5) * o.r, o.y + o.r, 5, 5, MONDGOLD, 1.3);
       if (dt > 0) t.neu({ x: o.x, y: o.y + o.r, z: -1, form: Form.Weich, g0: o.r * 4.2 * rest, g1: o.r * 4 * rest, dauer: 0.035, glut: 1 }, MONDLICHT, 0.12);
     }
+    t.stil = null;
     let sicheln = 0;
     z.kaempfer.forEach((k, i) => {
       const f = figuren[i], rollt = f?.name === 'adnaya' && reitet(k) && f.gruppe.visible, r = this.ritte[i];
       if (r && !rollt) r.an = false;
       if (f?.name !== 'adnaya' || !f.gruppe.visible) return;
-      if (rollt) this.rolle((this.monde[monde++] ??= this.netz('mond')), i, k, f, dt);
+      if (rollt) { t.stil = f.superstil; this.rolle((this.monde[monde++] ??= this.netz('mond')), i, k, f, dt); t.stil = null; }
       this.stil = f.spurstil; this.stimme(k, i, f); this.stil = null;
       if (k.lage !== Lage.Angriff) return;
       if (k.angriff === Schlag.SpezialHoch && k.zeit > 4 && k.zeit < 31) {
@@ -282,6 +285,7 @@ export class Schallbild {
     o.rollt -= (x - o.x) / Math.max(r, 0.3);
     o.x = x;
     m.visible = true;
+    m.geometry = gefaerbt(m, t.stil);
     m.position.set(x, y, 0);
     m.rotation.set(0, 0, o.rollt);
     m.scale.setScalar(r);

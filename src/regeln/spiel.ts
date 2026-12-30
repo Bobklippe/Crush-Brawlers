@@ -2,6 +2,7 @@
  * Die Spielregeln. Reine Funktionen auf einem einfachen Zustand, nur ganze Zahlen,
  * kein Zugriff auf Bild, Uhr oder Browser. Gleiche Eingaben ergeben immer das gleiche Ergebnis.
  */
+import { kosinus, richtungVon, schwenke } from './winkel';
 import type { Arena } from './arena';
 import { hoeheBei, hofplatz, mondplatz, zerteilt } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
@@ -1585,8 +1586,8 @@ function ritt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse
 }
 
 /** Bewegung, Wurf und Hub während eines Spezialangriffs. */
-/** Dauerstrahl: feuert, solange die Spezialtaste unten ist, und drückt ihn dabei nach hinten. Loslassen beendet beides sofort. */
-function feuere(k: Kaempfer, wer: number, y: number, tasten: number, strahlte: number, anlauf: number, ereignisse: Ereignis[]): void {
+/** Dauerstrahl: feuert, solange die Spezialtaste unten ist. Loslassen beendet ihn sofort. Beepbob steht dabei fest, ohne Rückstoß. */
+function feuere(k: Kaempfer, wer: number, x: number, y: number, tasten: number, strahlte: number, flog: number, anlauf: number, w: FigurWerte, ereignisse: Ereignis[]): void {
   if (k.zeit < anlauf) {
     // Beim ersten Mal steht er still, bis die Kanone aufgeklappt ist
     if (k.strahlRest === 0) k.vx = k.vy = 0;
@@ -1595,7 +1596,6 @@ function feuere(k: Kaempfer, wer: number, y: number, tasten: number, strahlte: n
   if (k.strahlRest === 0 && k.zeit === anlauf && k.strahlEnergie === 0) {
     k.strahlRest = STRAHL.dauer;
     k.strahlEnergie = STRAHL.energie;
-    k.strahlWinkel = 0;
     ereignisse.push({ art: 'strahl', wer, was: 'bereit' });
   }
   if (!(tasten & Taste.Spezial) || k.strahlEnergie <= 0 || k.strahlRest === 0) {
@@ -1607,13 +1607,18 @@ function feuere(k: Kaempfer, wer: number, y: number, tasten: number, strahlte: n
   k.strahlt = 1;
   k.strahlEnergie--;
   if (!strahlte) ereignisse.push({ art: 'strahl', wer, was: 'an' });
-  k.strahlWinkel = begrenze(k.strahlWinkel + (y >= 40 ? STRAHL.schwenk : y <= -40 ? -STRAHL.schwenk : 0), -STRAHL.winkel, STRAHL.winkel);
+  // Erst geradeaus, dann immer dahin, wohin der Stick zeigt. Losgelassen bleibt er, wo er ist
+  if (!strahlte) k.strahlWinkel = k.blick > 0 ? 0 : 180;
+  if (Math.abs(x) >= 30 || Math.abs(y) >= 30) k.strahlWinkel = schwenke(k.strahlWinkel, richtungVon(x, y), STRAHL.schwenk);
+  // Dreht sich mit, aber nicht schon beim Zittern um die Senkrechte
+  const quer = kosinus(k.strahlWinkel);
+  if (Math.abs(quer) > 100) k.blick = quer > 0 ? 1 : -1;
   k.schnellfall = 0;
-  if (k.boden >= 0) k.vx = naehere(k.vx, -k.blick * STRAHL.rueck, STRAHL.schub);
-  else {
-    k.vx = naehere(k.vx, -k.blick * STRAHL.rueckLuft, STRAHL.schub);
-    // Nach unten gerichtet trägt ihn der Strahl fast
-    k.vy = naehere(k.vy, STRAHL.sinkt - k.strahlWinkel, STRAHL.schub);
+  k.vx = naehere(k.vx, 0, STRAHL.schub);
+  if (k.boden < 0) {
+    k.vy = naehere(k.vy, STRAHL.sinkt, STRAHL.schub);
+    // Mit gehaltener Sprungtaste hält er sich beim Feuern in der Luft, solange der Treibstoff reicht
+    duese(k, wer, 0, 0, tasten, flog, w, ereignisse);
   }
 }
 
@@ -1765,7 +1770,7 @@ function bewege(
 ): void {
   // Eingaben von außen nie ungeprüft übernehmen: immer ganz und begrenzt.
   let x = begrenze(roh.x | 0, -100, 100);
-  const y = begrenze(roh.y | 0, -100, 100);
+  const y = begrenze(roh.y | 0, -100, 100), zielX = x;
   if (x > -EINGABE.tot && x < EINGABE.tot) x = 0;
   const tasten = roh.tasten | 0;
   const neu = tasten & ~k.letzteTasten;
@@ -1923,12 +1928,12 @@ function bewege(
   }
   // Springen und Schlag im selben Augenblick gedrückt (auch mit einem Daumen): erst abspringen, der Schlag folgt in der Luft
   const erstSpringen = k.boden >= 0 && k.sprungVorgemerkt > 0 && !(tasten & Taste.Schild) && (k.sprungVorgemerkt === k.angriffVorgemerkt || k.sprungVorgemerkt === k.spezialVorgemerkt);
-  // Dauerstrahl bereit: Die gehaltene Spezialtaste feuert. Nur frisch mit hoch in der Luft bleibt sie der rettende Raketenstart
-  const raketenstart = k.boden < 0 && k.spezialVorgemerkt > 0 && sy >= EINGABE.runterAb;
+  // Dauerstrahl bereit: Die gehaltene Spezialtaste feuert. Nur frisch mit hoch in der Luft bleibt sie der rettende Raketenstart, im Flug mit gehaltener Sprungtaste dagegen nicht
+  const raketenstart = k.boden < 0 && !(tasten & Taste.Springen) && k.spezialVorgemerkt > 0 && sy >= EINGABE.runterAb;
   if (k.strahlRest > 0 && bereit && !erstSpringen && !raketenstart && k.lage !== Lage.Angriff && (tasten & Taste.Spezial) && !(tasten & Taste.Schild)) {
     if (Math.abs(sx) >= 40) k.blick = sx > 0 ? 1 : -1;
     k.angriff = Schlag.Super;
-    k.angriffVorgemerkt = k.spezialVorgemerkt = k.sprungVorgemerkt = k.getroffen = k.laedt = k.ladung = k.schnellfall = k.strahlWinkel = 0;
+    k.angriffVorgemerkt = k.spezialVorgemerkt = k.sprungVorgemerkt = k.getroffen = k.laedt = k.ladung = k.schnellfall = 0;
     wechsle(k, Lage.Angriff);
     k.zeit = w.spezial[4]!.anlauf - STRAHL.bereit;
   }
@@ -2009,7 +2014,7 @@ function bewege(
     else if (schwebt) schwebe(k, x, y, 0, w);
     else {
       fliege(k, wer, x, tippRunter && a < Schlag.SpezialStand && !flog, w, ereignisse);
-      if (a <= Schlag.SpezialStand && !sturzVon(k, w)) duese(k, wer, y, tasten, flog, w, ereignisse);
+      if (a <= Schlag.SpezialStand && !sturzVon(k, w)) duese(k, wer, x, y, tasten, flog, w, ereignisse);
     }
     const sturz = sturzVon(k, w);
     if (sturz && k.boden < 0 && k.zeit <= sturz.anlauf + sturz.aktiv) {
@@ -2024,7 +2029,7 @@ function bewege(
     }
     if (k.lage === Lage.Angriff) {
       fuehreSpezial(k, wer, x, y, neu, w, z, ereignisse);
-      if (spezialVon(k, w)?.strahl) feuere(k, wer, y, tasten, strahlte, spezialVon(k, w)!.anlauf, ereignisse);
+      if (spezialVon(k, w)?.strahl) feuere(k, wer, zielX, y, tasten, strahlte, flog, spezialVon(k, w)!.anlauf, w, ereignisse);
     }
   } else if (k.lage === Lage.Getroffen && k.amEnde === 2) {
     // Fliegt geradeaus hinaus: kein Lenken, keine Schwerkraft, keine Landung
@@ -2064,7 +2069,7 @@ function bewege(
     schwebe(k, x, y, tasten, w);
   } else {
     luftSteuerung(k, wer, x, tippRunter && !flog, w, ereignisse);
-    duese(k, wer, y, tasten, flog, w, ereignisse);
+    duese(k, wer, x, y, tasten, flog, w, ereignisse);
   }
   if (k.sprungVorgemerkt > 0) k.sprungVorgemerkt--;
   // Ein Schlag nach hinten bleibt vorgemerkt, bis der laufende abbricht
@@ -2412,11 +2417,14 @@ function fliege(
   k.vy = k.schnellfall ? -w.schnellfallTempo : Math.max(k.vy - w.schwerkraft, -w.fallTempo);
 }
 
-/** Düsenflug: Wer die Sprungtaste hält, schwebt, sobald der Sprung ausläuft. Der Stick steuert hoch und runter, auch während er zuschlägt oder schießt. */
-function duese(k: Kaempfer, wer: number, y: number, tasten: number, flog: number, w: FigurWerte, ereignisse: Ereignis[]): void {
+/** Düsenflug: Wer die Sprungtaste hält, schwebt, sobald der Sprung ausläuft. Der Stick steuert hoch und runter, auch während er zuschlägt oder schießt.
+ * Er schaut immer dahin, wohin der Stick zeigt, auch noch beim Aufladen eines Schusses. Nur ein laufender Schlag dreht sich nicht mehr um. */
+function duese(k: Kaempfer, wer: number, x: number, y: number, tasten: number, flog: number, w: FigurWerte, ereignisse: Ereignis[]): void {
   const f = w.flug;
   if (!f || !(tasten & Taste.Springen) || k.boden >= 0 || k.hilflos > 0 || k.flugWeg >= f.voll || (!flog && k.vy > f.hoch)) return;
   if (!flog) ereignisse.push({ art: 'flug', wer });
+  const zielt = k.lage === Lage.Angriff && k.angriff === Schlag.SpezialStand && k.zeit < (spezialVon(k, w)?.anlauf ?? 0);
+  if (Math.abs(x) >= 40 && (k.lage === Lage.Luft || zielt)) k.blick = x > 0 ? 1 : -1;
   k.fliegt = 1;
   k.flugWeg++;
   k.schnellfall = 0;
@@ -2453,9 +2461,8 @@ function verschiebe(
       const i = arena.plattformen.findIndex((q) => q !== p && !q.weg && Math.abs(q.oben - k.y) <= 60 && k.x >= q.links && k.x <= q.rechts);
       if (i >= 0) { k.boden = i; k.y = arena.plattformen[i]!.oben; return; }
     }
-    // Beim Zuschlagen und Liegen rutscht man nicht über die Kante, der Mond rollt darüber hinweg.
-    // Der Rückstoß des Dauerstrahls schiebt dagegen hinunter
-    if (p && !reitet(k) && !k.strahlt && (k.lage === Lage.Angriff || k.lage === Lage.Liegen || (k.lage >= Lage.Schild && k.lage !== Lage.LuftAusweichen))) {
+    // Beim Zuschlagen und Liegen rutscht man nicht über die Kante, der Mond rollt darüber hinweg
+    if (p && !reitet(k) && (k.lage === Lage.Angriff || k.lage === Lage.Liegen || (k.lage >= Lage.Schild && k.lage !== Lage.LuftAusweichen))) {
       k.x = begrenze(k.x, p.links, p.rechts);
       k.vx = 0;
       return;
@@ -2465,7 +2472,7 @@ function verschiebe(
     if (k.lage === Lage.Getroffen) return;
     // Wer mitten im Absprung über die Kante rutscht, springt trotzdem.
     if (k.lage === Lage.Absprung) k.sprungVorgemerkt = 2;
-    if (!reitet(k) && !k.strahlt) wechsle(k, Lage.Luft);
+    if (!reitet(k)) wechsle(k, Lage.Luft);
   }
 
   k.y += k.vy;

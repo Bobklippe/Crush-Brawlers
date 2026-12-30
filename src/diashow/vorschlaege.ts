@@ -24,6 +24,7 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     farbe: ['Ziegelrot und Schiefergrau', 'Kupfer mit grüner Patina', 'Abendrot und Pflaume', 'Senfgelb und Tintenblau', 'Moosgrün und Rostbraun'],
     spur: ['Funken wie aus dem Schornstein', 'weiße Federn im Wind', 'Kupferglanz mit grüner Patina', 'Abendrot mit Sternen', 'Regenblau mit Tropfen'],
     wurf: ['glühender Ziegel mit Rauch', 'vereister Ziegel mit Schneeschweif', 'goldener Ziegel mit Sternen', 'bemooster Ziegel mit Blättern', 'violett leuchtender Zauberziegel'],
+    strahl: ['glühende Lawine mit Funken', 'eisige Lawine mit Schnee', 'goldene Lawine mit Sternen', 'grüne Lawine mit Herbstlaub', 'violette Zauberlawine'],
     super: ['ein Wirbel aus Dachziegeln', 'ein Schwarm Schwalben fegt durch', 'eine Windhose mit Blättern', 'ein Regen glühender Nägel', 'ein ganzer Schornstein kippt um'],
   },
   onno: {
@@ -39,6 +40,7 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     farbe: ['Nachtblau und Messing', 'Leuchtturmrot und Weiß', 'Seetanggrün und Kupfer', 'Sturmgrau und Bernstein', 'verwaschenes Schwarz und Gischtweiß'],
     spur: ['warmes Laternenlicht', 'Meeresleuchten in Türkis', 'weiße Gischt', 'Nordlicht', 'rote Ofenglut'],
     wurf: ['blaues Elmsfeuer', 'grünes Leuchtfeuer', 'rotes Hafenlicht', 'Nordlicht in der Laterne', 'ein Glas voller Glühwürmchen'],
+    strahl: ['weißblaues Gletscherlicht', 'grünes Nordlicht', 'rotes Warnlicht mit Rauch', 'violettes Zauberlicht', 'türkises Meeresleuchten'],
     super: ['ein Lichtkegel, der wie ein Leuchtturm kreist', 'eine riesige Welle rollt durch', 'ein Geisterschiff fährt vorbei', 'Tentakel eines Kraken', 'Blitze schlagen in die Laterne ein'],
   },
   adnaya: {
@@ -54,6 +56,7 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     farbe: ['Mitternachtsblau und Mondgelb', 'Lavendel und Silber', 'Himbeere und Creme', 'Minze und Aprikose', 'Regenbogen in sanften Tönen'],
     spur: ['goldener Sternenstaub', 'rosa Blütenblätter', 'bunte Seifenblasentropfen in Türkis', 'Nachthimmel in Violett', 'Frühlingsgrün mit Blättern'],
     wurf: ['goldene Wellen mit Sternen', 'rosa Wellen mit Blüten', 'eisige Wellen mit Schnee', 'violette Traumwellen', 'feurige Wellen mit Funken'],
+    strahl: ['goldener Mond mit Sternen', 'rosa Mond mit Blüten', 'eisblauer Mond mit Schnee', 'grüner Zaubermond', 'roter Glutmond mit Funken'],
     super: ['der Mond trägt eine Schlafmütze', 'der Mond ist aus Käse', 'ein Schweif aus Sternschnuppen', 'Schäfchen hüpfen hinterher', 'ein riesiger Teddy fällt vom Himmel'],
   },
   kai: {
@@ -69,6 +72,7 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     farbe: ['Schwarzstahl und wenig Türkis', 'Titan und gedämpftes Bernstein', 'Gusseisen und Kupfer', 'dunkles Blau und Chrom', 'Graphit und tiefes Rot'],
     spur: ['roter Laser', 'violetter Laser', 'giftgrüner Laser', 'weißblauer Laser mit Eiskristallen', 'goldener Laser'],
     wurf: ['rotes Plasma mit Rauch', 'violettes Plasma mit Sternen', 'giftgrünes Plasma', 'eisblaues Plasma mit Schnee', 'goldenes Plasma'],
+    strahl: ['roter Strahl', 'violetter Strahl mit Sternen', 'giftgrüner Strahl', 'weißer Eisstrahl', 'goldener Strahl'],
     super: ['ein Strahl aus drei verdrehten Bahnen', 'ein Raster aus Licht scannt das Ziel', 'ein schwarzer Kern, der alles ansaugt', 'ein Satellit feuert von oben', 'Blitze springen zwischen den Flügeln'],
   },
   sojina: {
@@ -84,6 +88,7 @@ export const VORSCHLAEGE: Readonly<Record<Sammlung['figur'], Ideen>> = {
     farbe: ['Smaragd und Altgold', 'Weinrot und Bronze', 'Mitternachtsblau und Silber', 'Moosgrün und Kupfer', 'Elfenbein und dunkles Türkis'],
     spur: ['Waldgrün mit wehenden Blättern', 'Eisblau mit Schneeflocken', 'Feuer und Funken', 'Mondviolett mit Sternen', 'reines Gold'],
     wurf: ['Geister aus Waldlicht', 'Geister aus Eis', 'Geister aus Feuer', 'Geister aus Mondlicht', 'goldene Geister'],
+    strahl: ['Ritter aus Waldlicht mit Blättern', 'Ritter aus Eis', 'Ritter aus Glut und Rauch', 'Ritter der Mondnacht', 'goldene Ritter'],
     super: ['ein Rudel Geisterwölfe stürmt vor', 'Ranken brechen aus dem Boden', 'ein Kreis aus Runensteinen leuchtet auf', 'ein Geisterdrache aus Licht', 'Schwerter regnen vom Himmel'],
   },
 };

@@ -3,7 +3,7 @@
  * Beim Mischen zeigt der Charaktereditor jeden Hauptabschnitt, und wo es noch keine Varianten gibt, führt er zum Wünschen.
  * Der Skin-Editor hat für jeden ein eigenes Textfeld. Ein neuer Abschnitt hier erscheint damit sofort überall.
  */
-export type AbschnittId = 'gesicht' | 'haare' | 'kopf' | 'ober' | 'unter' | 'schuhe' | 'waffe' | 'ruecken' | 'extra' | 'farbe' | 'spur' | 'wurf' | 'leuchten' | 'teilchen' | 'treffer' | 'super';
+export type AbschnittId = 'gesicht' | 'haare' | 'kopf' | 'ober' | 'unter' | 'schuhe' | 'waffe' | 'ruecken' | 'extra' | 'farbe' | 'spur' | 'wurf' | 'strahl' | 'leuchten' | 'teilchen' | 'treffer' | 'super';
 export interface Abschnitt {
   en: string;
   id: AbschnittId; name: string; beispiel: string;
@@ -20,17 +20,22 @@ export const ABSCHNITTE: readonly Abschnitt[] = [
   { id: 'unter', en: 'Bottoms', name: 'Unterteil', beispiel: 'weite Hose mit Flicken', netze: ['Unterteil'], hoehe: 0.62 },
   { id: 'schuhe', en: 'Shoes', name: 'Schuhe', beispiel: 'schwere Stiefel mit Schnallen', netze: ['Stiefel', 'Schuhe'], hoehe: 0.88 },
   { id: 'waffe', en: 'Weapon', name: 'Waffe', beispiel: 'andere Form, zum Beispiel aus Kristall', netze: ['Schwert', 'Kanone', 'Waffe'], hoehe: 0.5 },
-  { id: 'ruecken', en: 'Back', name: 'Rücken', beispiel: 'Umhang, Flügel oder Rucksack', netze: ['Fluegel', 'Ruecken'] },
-  { id: 'extra', en: 'Accessories', name: 'Accessoires', beispiel: 'Gürteltasche, Ohrringe, Schal', netze: ['Extra'] },
+  { id: 'ruecken', en: 'Back', name: 'Rücken', beispiel: 'Umhang, Flügel oder Rucksack', netze: ['Fluegel', 'Ruecken'], hoehe: 0.36 },
+  { id: 'extra', en: 'Accessories', name: 'Accessoires', beispiel: 'Gürteltasche, Ohrringe, Schal', netze: ['Extra'], hoehe: 0.4 },
   { id: 'farbe', en: 'Colors', name: 'Farben und Muster', beispiel: 'Nachtblau und Silber mit Sternen', netze: ['Farbe'] },
   { id: 'spur', en: 'Weapon trail', name: 'Leuchtspur der Waffe', beispiel: 'die Spur zieht kleine Blitze hinter sich her', netze: ['Spur'], hoehe: 0.45 },
   { id: 'wurf', en: 'Projectiles', name: 'Geschosse und Wurfsachen', beispiel: 'der Schweif ist aus Regenbogenfarben', netze: ['Wurf'], hoehe: 0.45 },
+  { id: 'strahl', en: 'Super attack', name: 'Super-Angriff', beispiel: 'der Strahl wird zum Ende hin breiter', netze: ['Strahl'] },
   // Licht und Effekte: Auswahl und Vorschau stehen in `wirkung.ts`
   { id: 'leuchten', en: 'Glow', name: 'Licht und Leuchten', beispiel: 'die Klinge glüht im Dunkeln blau', netze: [] },
   { id: 'teilchen', en: 'Particles', name: 'Teilchen um die Figur', beispiel: 'kleine Schneeflocken wirbeln beim Laufen auf', netze: [] },
   { id: 'treffer', en: 'Hit effects', name: 'Schlageffekte', beispiel: 'Schläge hinterlassen Eiskristalle', netze: [] },
   { id: 'super', en: 'Super effect', name: 'Super-Effekt', beispiel: 'ein Schneesturm statt der Lichtsäule', netze: [] },
 ];
+/** Wie der Super-Angriff jeder Figur heißt. */
+const SUPERNAME: Record<string, readonly [string, string]> = { tilda: ['Dachlawine', 'Roof avalanche'], onno: ['Leuchtfeuer', 'Lighthouse beam'], adnaya: ['Mondritt', 'Moon ride'], kai: ['Dauerstrahl', 'Plasma beam'], sojina: ['Geisterritter', 'Ghost knights'] };
+/** Überschrift im Editor. In der Wunschliste steht immer `name`, daran erkennt `ausText` den Abschnitt. */
+export const ueberschrift = (a: Abschnitt, figur: string, en: boolean): string => (en ? a.en : a.name) + (a.id === 'strahl' ? `: ${SUPERNAME[figur]![en ? 1 : 0]}` : '');
 /** Diese Abschnitte bekommt jede Figur als Varianten zum Mischen. */
 export const HAUPT = ['gesicht', 'haare', 'kopf', 'ober', 'unter', 'schuhe', 'waffe', 'farbe'] as const;
 /** Was einer Figur davon noch fehlt. */

@@ -8,7 +8,7 @@ import { DACHGARTEN, hoeheBei, type Plattform } from '../regeln/arena';
 
 /** Flächen der laufenden Arena, für die Schattenflecke unter den Füßen. Setzt `Welt` in jedem Bild. */
 export const flaechen: { jetzt: readonly Plattform[] } = { jetzt: DACHGARTEN.plattformen };
-import { Schlag, type Spezial } from '../regeln/angriffe';
+import { GESCHOSSE, Schlag, type Spezial } from '../regeln/angriffe';
 import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer, fussVon, reitet } from '../regeln/spiel';
 import { SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, SUPER, type FigurWerte } from '../regeln/werte';
 import { einstellungen } from '../einstellungen';
@@ -170,9 +170,11 @@ export class FigurBild {
   private auraZeit = 0;
   /** Im Spiel, auch wenn sie gerade unter dem Dach steckt: Namensschild und Kamera bleiben dann bei ihr. */
   da = true;
-  /** Eigene Leuchtspur und eigene Geschosse, wenn der Skin sie mitbringt. */
-  readonly spurstil: Stil | null;
-  readonly wurfstil: Stil | null;
+  /** Eigene Leuchtspur, eigene Geschosse und eigener Super-Angriff, wenn der Skin sie mitbringt. */
+  spurstil: Stil | null = null;
+  wurfstil: Stil | null = null;
+  /** Ohne eigene Wahl sieht der Super aus wie die Geschosse. */
+  superstil: Stil | null = null;
   private readonly bogen: Klingenbogen;
   private readonly qa = new Vector3();
   private readonly qi = new Vector3();
@@ -203,6 +205,16 @@ export class FigurBild {
   private vxAlt = 0;
   /** Diesen Punkt sieht sie an, meist den nächsten Gegner. */
   schau: Vector3 | null = null;
+
+  /** Färbt Leuchtspur, Geschosse und Super um, auch mitten in der Bewegung. */
+  setzeStile(w: { spur?: string; wurf?: string; strahl?: string }): void {
+    this.spurstil = stilVon(this.name, 'Spur', w.spur); this.wurfstil = stilVon(this.name, 'Wurf', w.wurf);
+    this.superstil = stilVon(this.name, 'Strahl', w.strahl) ?? this.wurfstil;
+    this.bogen.faerbe(this.farbe, this.spurstil);
+    if (this.exo) this.exo.stile = { wurf: this.wurfstil, strahl: this.superstil };
+  }
+  /** Stil eines Geschosses, je nachdem ob es zum Super gehört. */
+  stilVon(ding: number): Stil | null { return GESCHOSSE[ding]?.schlag === Schlag.Super ? this.superstil : this.wurfstil; }
 
   constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), reinfarbe: Color = farbe, skin: Trageweise | null = null) {
     this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) }, uSpieler: { value: reinfarbe } });
@@ -239,8 +251,8 @@ export class FigurBild {
     const kt = bild.kette;
     this.kette = kt ? new Kette(kette(...kt.glieder), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), this.gruppe) : null;
     this.lampe = bild.lampe ? [k(bild.lampe[0]), bild.lampe[1]] : null;
-    this.spurstil = stilVon(name, 'Spur', skin?.spur); this.wurfstil = stilVon(name, 'Wurf', skin?.wurf);
-    this.bogen = new Klingenbogen(farbe, this.spurstil);
+    this.bogen = new Klingenbogen(farbe);
+    this.setzeStile(skin ?? {});
     this.gruppe.add(this.bogen.netz);
     this.blase = new Schildblase(farbe, bild.mitte, 0.4 + 0.6 * bild.gross);
     this.gruppe.add(this.blase.netz);

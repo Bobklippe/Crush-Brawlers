@@ -11,6 +11,8 @@ import { SkinEditor, type Vorlage } from './skin';
 import { ohneWirkung } from './wirkung';
 import { einstellungen } from '../einstellungen';
 import { imTeam } from '../team';
+import { alsCode } from './anprobe';
+import { istHandlung, Vorschau } from './vorschau';
 
 const gewuenscht = new URLSearchParams(location.search).get('figur');
 /** Ein Skin aus der Wunschliste steht hinter dem # in der Adresse. */
@@ -40,6 +42,7 @@ schau.insertAdjacentHTML('beforeend', `
   <div class="werkzeug">
     <button data-tu="nah"></button>${ganz ? '' : '<button data-tu="bewegung"></button>'}<button data-tu="licht"></button>${ganz ? `<div class="zuege" role="group" aria-label="Bewegung">${ganz.zuege.map((z) => `<button data-zug="${z.id}">${z.name}</button>`).join('')}</div>` : '<button data-tu="wind">Windstoß</button>'}
   </div>
+  <button class="bewegung" data-tu="dauernd" aria-pressed="true"></button>
   <button class="pfeil links" data-tu="zurueck" aria-label="Vorheriges Bild">‹</button>
   <button class="pfeil rechts" data-tu="weiter" aria-label="Nächstes Bild">›</button>
   <footer>
@@ -78,7 +81,7 @@ const buehne = new Buehne(bild);
 if (kleidung) buehne.nah = 0;
 const EN = einstellungen.sprache === 'en';
 const skin = new SkinEditor(S, vorlage, new URLSearchParams(location.search).get('skin'), {
-  probier: () => { if (seite === 'mischen') { buehne.ziehAn(skin.wahl); buehne.wirke(skin.wirkung); } },
+  probier: () => { if (seite === 'mischen') { buehne.ziehAn(skin.wahl); buehne.wirke(skin.wirkung); fuehreVor(); } },
   groesse: () => stelleTafel(),
   zeig: (a) => zeigAbschnitt(a),
   foto: (w) => buehne.foto(w),
@@ -117,12 +120,22 @@ function mischfeld(): Feld {
   return quer() ? { x: 0, y: 0, b, h, unten: ganz && !nah ? unten : unten * 0.8 } : { x: 0, y: oben, b, h: Math.max(80, h - oben - unten) };
 }
 
+const vorschau = new Vorschau(schau, S.figur, () => { schau.classList.add('ohnevorschau'); });
+let abschnitt: Abschnitt | null = null;
+/** Leuchtspur, Geschosse, Super und Schlageffekte zeigt die Figur mit ihrem echten Angriff. Alles andere sieht man an der ruhenden Figur. */
+function fuehreVor(): void {
+  const h = abschnitt?.id;
+  if (seite !== 'mischen' || !istHandlung(h)) { vorschau.zu(); return; }
+  const w = skin.wahl;
+  vorschau.zeige({ figur: S.figur, code: alsCode(S, { ...w, Spur: 'A', Wurf: 'A', Strahl: 'A' }), stile: { spur: w.Spur, wurf: w.Wurf, strahl: w.Strahl }, handlung: h, treffer: skin.wirkung.treffer ?? 'A' });
+}
 let vonHinten = false;
 /** Was auf dem Rücken sitzt, sieht man nur von hinten. */
 function drehUm(hinten: boolean): void { if (hinten !== vonHinten) { vonHinten = hinten; dreht = false; buehne.winkel = hinten ? Math.PI - 0.5 : 0.45; } }
 /** Fährt an die Stelle der Figur, um die es gerade geht. */
 function zeigAbschnitt(a: Abschnitt | null): void {
-  buehne.fuehreVor(a?.id === 'spur' ? 'Spur' : a?.id === 'wurf' ? 'Wurf' : null);
+  abschnitt = a;
+  fuehreVor();
   drehUm(a?.id === 'ruecken');
   const kopf = !ganz && !!a && (a.id === 'gesicht' || a.id === 'haare' || a.id === 'kopf');
   if (!ganz && nah !== kopf) { nah = kopf; buehne.nah = nah ? 1 : 0; male(); }
@@ -132,7 +145,7 @@ function zeigAbschnitt(a: Abschnitt | null): void {
   if (!f || a?.hoehe === undefined) return;
   // Die gemeinte Stelle rückt in die Mitte des freien Platzes, auch quer über den Knöpfen unten
   const frei = f.h - (f.unten ?? 0), rand = f.y + f.h, y = f.y + frei * (0.08 + a.hoehe * 0.84);
-  lupe(a.id === 'spur' || a.id === 'wurf' ? 1 : a.id === 'waffe' ? 1.15 : 2.1, f.x + f.b / 2, y, 0, Math.max(f.y + frei / 2 - y, (rand - y) * -1.1));
+  lupe(istHandlung(a.id) ? 1 : a.id === 'waffe' ? 1.15 : 2.1, f.x + f.b / 2, y, 0, Math.max(f.y + frei / 2 - y, (rand - y) * -1.1));
 }
 
 /** Bildfelder: bei „Alle“ nebeneinander, hochkant zwei Spalten. */
@@ -206,6 +219,8 @@ function male(): void {
   $('[data-tu=nah]').textContent = nah ? 'Ganze Figur' : ganz ? ganz.nah ?? 'Helm nah' : 'Nur Kopf';
   if (!ganz) $('[data-tu=bewegung]').textContent = naechster().name;
   schau.querySelectorAll<HTMLElement>('[data-zug]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.zug === bewegung)));
+  $('[data-tu=dauernd]').textContent = EN && !team ? 'Motion' : 'Bewegung';
+  $('[data-tu=dauernd]').setAttribute('aria-pressed', String(vorschau.laeuftDauernd));
   $('[data-tu=licht]').textContent = tag ? 'Abendlicht' : 'Tageslicht';
   if (EN && !team) for (const k of schau.querySelectorAll<HTMLElement>('.werkzeug button, .ortwahl option')) k.textContent = ENGLISCH[k.textContent!] ?? k.textContent;
   verteile();
@@ -225,13 +240,14 @@ function setzeTeam(an: boolean): void {
   if (schau.classList.contains('bereit')) male();
 }
 const naechster = () => ZUEGE[(ZUEGE.findIndex((z) => z.id === bewegung) + 1) % ZUEGE.length]!;
-function gehe(s: Seite): void { seite = team ? s : 'mischen'; male(); }
+function gehe(s: Seite): void { seite = team ? s : 'mischen'; male(); fuehreVor(); }
 const blaettere = (n: number) => gehe(seiten[(seiten.indexOf(seite) + n + seiten.length) % seiten.length]!);
 const TUN: Record<string, (k: HTMLElement) => void> = {
   nah: () => { nah = !nah; buehne.nah = nah ? 1 : 0; male(); },
   bewegung: () => { bewegung = naechster().id; buehne.bewege(bewegung); male(); },
   licht: () => { tag = !tag; buehne.licht(tag); male(); },
   wind: () => buehne.windstoss(),
+  dauernd: () => { vorschau.setzeDauernd(!vorschau.laeuftDauernd); male(); },
   zurueck: () => blaettere(-1), weiter: () => blaettere(1),
   nehmen: () => { const kopf = gleich(seite); gehe('mischen'); skin.nimmMischung(Object.fromEntries(S.teile.filter((t) => !t.kleid).map((t) => [t.netz, kopf[t.netz]!]))); },
 };
@@ -257,17 +273,18 @@ addEventListener('pointermove', (e) => {
     const [a, b] = [...finger.values()];
     const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
     const m = { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 };
-    if (spreiz) lupe(d / spreiz, mitte.x, mitte.y, m.x - mitte.x, m.y - mitte.y);
+    if (spreiz && vorschau.offen) { vorschau.zoome(d / spreiz); vorschau.schiebe(m.x - mitte.x, m.y - mitte.y); } else if (spreiz) lupe(d / spreiz, mitte.x, mitte.y, m.x - mitte.x, m.y - mitte.y);
     spreiz = d; mitte = m;
     return;
   }
   if (finger.size > 2) return;
-  if (e.pointerType === 'mouse' && e.buttons & 6) { lupe(1, 0, 0, dx, dy); return; }      // rechte Maustaste verschiebt
+  if (e.pointerType === 'mouse' && e.buttons & 6) { if (vorschau.offen) vorschau.schiebe(dx, dy); else lupe(1, 0, 0, dx, dy); return; }      // rechte Maustaste verschiebt
+  if (vorschau.offen) { vorschau.ziehe(dx, dy); return; }
   buehne.winkel += dx * 0.011;
   buehne.neigung = Math.min(0.6, Math.max(-0.35, buehne.neigung + dy * 0.005));
 });
 for (const n of ['pointerup', 'pointercancel'] as const) addEventListener(n, (e) => { finger.delete(e.pointerId); spreiz = 0; });
-schau.addEventListener('wheel', (e) => { if ((e.target as HTMLElement).closest('.tafel')) return; e.preventDefault(); lupe(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+schau.addEventListener('wheel', (e) => { if ((e.target as HTMLElement).closest('.tafel')) return; e.preventDefault(); const mal = Math.exp(-e.deltaY * 0.0015); if (vorschau.offen) vorschau.zoome(mal); else lupe(mal, e.clientX, e.clientY); }, { passive: false });
 schau.addEventListener('contextmenu', (e) => { if (!(e.target as HTMLElement).matches('textarea, input')) e.preventDefault(); });
 schau.addEventListener('click', (e) => {
   const k = (e.target as HTMLElement).closest<HTMLElement>('button');
@@ -275,7 +292,6 @@ schau.addEventListener('click', (e) => {
   if (k.classList.contains('feld') && weg > 8) return;      // war Drehen, kein Tippen
   if (k.dataset.seite) gehe(k.dataset.seite);
   else if (k.dataset.zug) { bewegung = k.dataset.zug; buehne.bewege(bewegung); male(); }
-  else if (k.dataset.fx) buehne.wirke(skin.wirkung, k.dataset.fx === 'treffer');
   else TUN[k.dataset.tu ?? '']?.(k);
 });
 addEventListener('keydown', (e) => {
@@ -332,11 +348,18 @@ buehne.lade(S).then(() => {
     davor = jetzt;
     // Von selbst leicht hin und her drehen, bis jemand zugreift
     if (dreht && !pruefen) buehne.winkel = 0.45 * Math.cos(jetzt / 2600);
-    buehne.zeichne(dt);
+    if (vorschau.offen) {
+      const m = mischfeld(), f = quer() && !neben() ? { ...m, unten: $('footer').offsetHeight } : m;
+      vorschau.platz(f);
+      const hoch = f.y + f.h - (quer() ? $('footer').offsetHeight : 0) - 56, eng = quer() ? hoch < 74 : f.h < 150, knopf = $('.bewegung').style;
+      // Wo das Bild sehr flach ist, rückt er neben den Zurück-Knopf
+      knopf.top = `${Math.round(eng ? 14 : hoch)}px`; knopf.left = eng ? '86px' : '';
+    }
+    if (!vorschau.deckt) buehne.zeichne(dt);
     requestAnimationFrame(lauf);
   };
   requestAnimationFrame(lauf);
-  if (pruefen) Object.assign(window, { diashow: buehne, skineditor: skin });
+  if (pruefen) Object.assign(window, { diashow: buehne, skineditor: skin, vorschau });
 }).catch((f: unknown) => {
   console.error(f);
   $('.laden').textContent = 'Der Charaktereditor konnte nicht starten. Bitte die Seite neu laden.';

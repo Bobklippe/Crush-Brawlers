@@ -40,20 +40,31 @@ const GEBAUT: Readonly<Record<Sammlung['figur'], Partial<Record<AbschnittId, rea
 
 /** Netz und Buchstabe zu einem Vorschlag, null, solange er nur eine Idee in Worten ist. */
 export function gebaut(figur: Sammlung['figur'], id: AbschnittId, nr: number): readonly [netz: string, buchstabe: string] | null {
-  if (id === 'farbe' || id === 'spur' || id === 'wurf') return [id === 'farbe' ? 'Farbe' : id === 'spur' ? 'Spur' : 'Wurf', `idee${nr}`];
+  const ohne = id === 'farbe' ? 'Farbe' : id === 'spur' ? 'Spur' : id === 'wurf' ? 'Wurf' : id === 'strahl' ? 'Strahl' : '';
+  if (ohne) return [ohne, `idee${nr}`];
   const [netz, b] = (GEBAUT[figur][id]?.[nr] || '').split('_');
   return netz && b ? [netz, b] : null;
 }
 
 /** Wie `Weiches` damit umgeht: Haar unter einer Mütze liegt an, Gepäck und breite Waffen drücken Stoff weg. */
-export interface Trageweise { haube: boolean; gepaeck: string; /** Leuchtspur der Waffe und alles, was fliegt, siehe `bild/spurstil.ts`. */ spur?: string; wurf?: string }
+export interface Trageweise { haube: boolean; gepaeck: string; /** Leuchtspur der Waffe und alles, was fliegt, siehe `bild/spurstil.ts`. */ spur?: string; wurf?: string; strahl?: string }
 /** Kein Netz im Modell, aber genauso wählbar. A heißt wie im Spiel. */
-export const OHNE_NETZ = ['Spur', 'Wurf'] as const;
+export const OHNE_NETZ = ['Spur', 'Wurf', 'Strahl'] as const;
+/** Davon trägt man beliebig viele zugleich. Im Code stehen ihre Buchstaben hintereinander: `Extra_IK`. Frisur, Hose und Ähnliches gibt es nur einmal. */
+const MEHRFACH: readonly string[] = ['Kopfschmuck', 'Krone', 'Ruecken', 'Extra'];
+/** Darf man in diesem Abschnitt mehrere Teile zugleich wählen? */
+export const mehrere = (s: Sammlung, id: AbschnittId): boolean => { const da = ABSCHNITTE.find((a) => a.id === id)!.netze.filter((n) => s.teile.some((t) => t.netz === n)); return da.length > 0 && da.every((n) => MEHRFACH.includes(n)); };
+/** Trägt die Figur dieses Stück? */
+export const traegt = (w: Record<string, string>, netz: string, b: string): boolean => w[netz] === b || (MEHRFACH.includes(netz) && b.length === 1 && !!w[netz]?.includes(b));
+/** Legt ein Stück an. Was mehrfach geht, kommt dazu, alles andere wird getauscht. */
+function legeAn(w: Record<string, string>, alt: Record<string, string>, netz: string, b: string): void {
+  w[netz] = MEHRFACH.includes(netz) && w[netz] !== alt[netz] && w[netz] ? [...new Set(w[netz] + b)].sort().join('') : b;
+}
 const netzeVon = (s: Sammlung): string[] => [...s.teile.map((t) => t.netz), ...OHNE_NETZ];
 export function trageweise(figur: Sammlung['figur'], w: Record<string, string>): Trageweise {
-  return { spur: w.Spur, wurf: w.Wurf, haube: !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && figur !== 'sojina', gepaeck: (w.Ruecken && w.Ruecken !== 'A' ? w.Ruecken : '') + (figur === 'tilda' && (w.Waffe === 'J' || w.Waffe === 'K') ? 'w' : '') };
+  return { spur: w.Spur, wurf: w.Wurf, strahl: w.Strahl, haube: !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && figur !== 'sojina', gepaeck: (w.Ruecken && w.Ruecken !== 'A' ? w.Ruecken : '') + (figur === 'tilda' && (w.Waffe === 'J' || w.Waffe === 'K') ? 'w' : '') };
 }
-const stand = (s: Sammlung): Record<string, string> => ({ ...(s.gewaehlt ?? Object.fromEntries(s.teile.map((t) => [t.netz, 'A']))), Spur: 'A', Wurf: 'A' });
+const stand = (s: Sammlung): Record<string, string> => ({ ...(s.gewaehlt ?? Object.fromEntries(s.teile.map((t) => [t.netz, 'A']))), Spur: 'A', Wurf: 'A', Strahl: 'A' });
 /** Kurzform für `skins.ts`: nur was anders ist als im Spiel. */
 export function alsCode(s: Sammlung, w: Record<string, string>): string {
   const alt = stand(s);
@@ -61,9 +72,10 @@ export function alsCode(s: Sammlung, w: Record<string, string>): string {
 }
 /** Der Code kann von fremden Geräten kommen: Was es nicht gibt, bleibt wie im Spiel. */
 export function ausCode(s: Sammlung, code: string): Record<string, string> {
-  const w = stand(s);
+  const w = stand(s), alt = stand(s);
   for (const x of code.split('.')) {
     const [netz = '', b = ''] = x.split('_'), t = s.teile.find((q) => q.netz === netz);
+    if (t && MEHRFACH.includes(netz) && /^[A-Z]{2,12}$/.test(b)) { for (const q of b) if (Object.hasOwn(t.varianten, q) && q !== alt[netz]) legeAn(w, alt, netz, q); continue; }
     if (t ? Object.hasOwn(t.varianten, b) || (netz === 'Farbe' && /^idee[0-4]$/.test(b)) : (OHNE_NETZ as readonly string[]).includes(netz) && /^idee[0-4]$/.test(b)) w[netz] = b;
   }
   return w;
@@ -73,8 +85,8 @@ export function alsTeile(s: Sammlung, w: Record<string, string>): Record<string,
   const alt = stand(s), aus: Record<string, string> = {};
   for (const { id, netze } of ABSCHNITTE) {
     const da = netze.filter((n) => w[n] && w[n] !== (alt[n] ?? 'A') && netzeVon(s).includes(n)), liste: readonly string[] = id in VORSCHLAEGE[s.figur] ? VORSCHLAEGE[s.figur][id as 'kopf'] : [];
-    const idee = liste.findIndex((_, i) => { const g = gebaut(s.figur, id, i); return !!g && da.includes(g[0]) && w[g[0]] === g[1]; });
-    const text = [...(idee >= 0 ? [liste[idee]!] : []), ...fertige(s, id).filter((f) => da.includes(f.teil.netz) && w[f.teil.netz] === f.buchstabe).map((f) => f.text)].join(', ');
+    const ideen = liste.filter((_, i) => { const g = gebaut(s.figur, id, i); return !!g && da.includes(g[0]) && traegt(w, g[0], g[1]); });
+    const text = [...(mehrere(s, id) ? ideen : ideen.slice(0, 1)), ...fertige(s, id).filter((f) => da.includes(f.teil.netz) && traegt(w, f.teil.netz, f.buchstabe)).map((f) => f.text)].join(', ');
     if (text) aus[id] = text;
   }
   return aus;
@@ -90,27 +102,32 @@ export function fertige(s: Sammlung, id: AbschnittId): Fertig[] {
     .map(([b, name]) => ({ teil, buchstabe: b, name, text: zeile(teil, b) })));
 }
 
-/** Was von einem Wunschtext Auswahl ist (Vorschlag am Anfang, Teile aus der Dia-Show) und was die Person selbst geschrieben hat. */
-export function zerlege(s: Sammlung, id: AbschnittId, text: string): { idee: number; teile: Fertig[]; rest: string } {
+/** Was von einem Wunschtext Auswahl ist (Vorschläge am Anfang, Teile aus der Dia-Show) und was die Person selbst geschrieben hat. */
+export function zerlege(s: Sammlung, id: AbschnittId, text: string): { idee: number; ideen: number[]; teile: Fertig[]; rest: string } {
   let rest = text;
-  const ideen: readonly string[] = id in VORSCHLAEGE[s.figur] ? VORSCHLAEGE[s.figur][id as 'kopf'] : [];
+  const liste: readonly string[] = id in VORSCHLAEGE[s.figur] ? VORSCHLAEGE[s.figur][id as 'kopf'] : [];
   const putze = () => { rest = rest.replace(/^[,\s]+/, ''); };
-  const idee = ideen.findIndex((n) => rest.startsWith(n) && !/^[\p{L}\d]/u.test(rest.slice(n.length)));
-  if (idee >= 0) { rest = rest.slice(ideen[idee]!.length); putze(); }
+  const ideen: number[] = [], viele = mehrere(s, id);
+  for (;;) {
+    const i = liste.findIndex((n, k) => !ideen.includes(k) && rest.startsWith(n) && !/^[\p{L}\d]/u.test(rest.slice(n.length)));
+    if (i < 0) break;
+    ideen.push(i); rest = rest.slice(liste[i]!.length); putze();
+    if (!viele) break;
+  }
   const teile: Fertig[] = [];
   for (const f of fertige(s, id)) if (rest.includes(f.text)) { teile.push(f); rest = rest.replace(f.text, '').replace(/,\s*,/, ','); putze(); }
-  return { idee, teile, rest: rest.replace(/,\s*$/, '') };
+  return { idee: ideen[0] ?? -1, ideen, teile, rest: rest.replace(/,\s*$/, '') };
 }
 
 /** So sieht die Figur mit diesem Skin aus: alles wie im Spiel, nur das Gewählte ist getauscht. */
 export function anprobe(s: Sammlung, skin: Skin): Record<string, string> {
-  const wahl = stand(s);
+  const wahl = stand(s), alt = stand(s);
   for (const { id } of ABSCHNITTE) {
     const text = skin.teile[id];
     if (!text) continue;
-    const { idee, teile } = zerlege(s, id, text), g = idee < 0 ? null : gebaut(s.figur, id, idee);
-    if (g) wahl[g[0]] = g[1];
-    for (const f of teile) wahl[f.teil.netz] = f.buchstabe;
+    const { ideen, teile } = zerlege(s, id, text);
+    for (const i of ideen) { const g = gebaut(s.figur, id, i); if (g) legeAn(wahl, alt, g[0], g[1]); }
+    for (const f of teile) legeAn(wahl, alt, f.teil.netz, f.buchstabe);
   }
   return wahl;
 }

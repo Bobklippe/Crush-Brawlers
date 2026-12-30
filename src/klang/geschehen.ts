@@ -298,7 +298,7 @@ export class Geschehen {
       }
       // Der Dauerstrahl brummt in Stücken, die ineinander übergehen. Loslassen lässt ihn sofort ausklingen
       this.brummt[i] = k.strahlt ? (this.brummt[i] ?? 0) - dt : 0;
-      if (k.strahlt && this.brummt[i]! <= 0) { this.brummt[i] = 0.3; ton.spiele('strahl', { ort: k.x / 19000, hoehe: 1 + k.strahlWinkel * 0.001 }); }
+      if (k.strahlt && this.brummt[i]! <= 0) { this.brummt[i] = 0.3; ton.spiele('strahl', { ort: k.x / 19000, hoehe: 1 + Math.sin(k.strahlWinkel * Math.PI / 180) * 0.06 }); }
       this.ruhe[i] = k.lage === Lage.Stehen ? (this.ruhe[i] ?? 0) + dt : 0;
       if (this.ruhe[i]! > 3.2 && figur(i) === 'adnaya') { this.ruhe[i] = -2 - Math.random() * 4; this.rufe(i, 'stehen', RANG.brabbeln, k.x); }
       if (this.laden[i] && !(k.lage === Lage.Angriff && k.laedt > 0)) { this.laden[i]!(); this.laden[i] = null; }

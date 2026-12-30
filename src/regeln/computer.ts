@@ -419,11 +419,13 @@ function flugweg(z: Zustand, wer: number, bau: Arena, k: Kaempfer, w: FigurWerte
   return { x: hin > k.x ? 100 : -100, y: k.y < ziel.oben + 250 ? 100 : 0, tasten: Taste.Springen };
 }
 
-function strahlweg(k: Kaempfer, haupt: Plattform, ziel: Kaempfer, seite: number, weit: number, dy: number, arena: Arena, sicher: boolean): Eingabe {
-  const hinten = arena.plattformen.some((p) => !p.weg && k.x - k.blick * 900 > p.links && k.x - k.blick * 900 < p.rechts && p.oben <= k.y + 100 && p.oben > k.y - 1500);
-  const steil = (dy * 100 / Math.max(600, weit - STRAHL.start[0])) | 0, schaut = k.blick === seite || k.lage !== Lage.Angriff;
-  const an = hinten && schaut && !sicher && ziel.lage !== Lage.Schild && weit > 500 && weit < 9500 && Math.abs(steil) < 85 && Math.abs(k.x) < Math.abs(haupt.rechts) + 6000;
-  return { x: an || k.lage === Lage.Angriff ? seite * 45 : seite * 100, y: k.lage !== Lage.Angriff ? 0 : steil > k.strahlWinkel + 5 ? 100 : steil < k.strahlWinkel - 5 ? -100 : 0, tasten: an ? Taste.Spezial : 0 };
+function strahlweg(k: Kaempfer, haupt: Plattform, ziel: Kaempfer, weit: number, dx: number, dy: number, arena: Arena, sicher: boolean): Eingabe {
+  const boden = arena.plattformen.some((p) => !p.weg && k.x > p.links && k.x < p.rechts && p.oben <= k.y + 100 && p.oben > k.y - 1500);
+  // Von der Schulter auf die Körpermitte des anderen
+  const hoch = dy + 900 - STRAHL.start[1], laengs = Math.max(weit, Math.abs(hoch), 1);
+  const an = boden && !sicher && ziel.lage !== Lage.Schild && laengs > 500 && laengs < 9500 && Math.abs(k.x) < Math.abs(haupt.rechts) + 6000;
+  if (k.lage !== Lage.Angriff) return { x: Math.sign(dx) * (an ? 45 : 100), y: 0, tasten: an ? Taste.Spezial : 0 };
+  return { x: (dx * 100 / laengs) | 0, y: (hoch * 100 / laengs) | 0, tasten: an ? Taste.Spezial : 0 };
 }
 
 /** `laune` ist der Startwert der Runde, damit sich nicht jede gleich spielt. `alle` sind die Werte aller Kämpfer: Damit erkennt er, was der andere gerade tut. */
@@ -508,8 +510,8 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
       const y = k.zielGross < kann.mond - 4 ? 100 : k.zielGross > kann.mond + 4 ? -100 : 0;
       return { x: amRand ? -seite * 100 : fehlt > 0 ? 100 : -100, y, tasten: lohnt ? frisch(Taste.Angriff) : dy > r * 2 && weit < 2600 && k.boden >= 0 ? frisch(Taste.Springen) : 0 };
     }
-    // Dauerstrahl: draufhalten und nachführen, aber loslassen, bevor ihn der Rückstoß über die Kante schiebt
-    if (k.angriff === Schlag.Super && w.spezial[4]?.strahl) return strahlweg(k, haupt, ziel, seite, weit, dy, arena, unverwundbar(ziel));
+    // Dauerstrahl: draufhalten und nachführen, solange er festen Boden unter sich hat
+    if (k.angriff === Schlag.Super && w.spezial[4]?.strahl) return strahlweg(k, haupt, ziel, weit, dx, dy + ((wurf((z.schritt >> 4) + laune, wer + 260, 201) - 100) * weit * kann.daneben / 200000 | 0), arena, unverwundbar(ziel));
     // Schrei: je weiter weg der andere ist, desto tiefer der Atemzug
     if (k.angriff === Schlag.SpezialStand && w.spezial[0]?.halten) return { x: 0, y: 0, tasten: weit > 2600 && k.ladung < ruhig * 45 / 100 ? Taste.Spezial : 0 };
     // Im Schweben weiterschießen und zuschlagen
@@ -556,7 +558,7 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   const unangreifbar = ziel.schutz > 20 || ziel.versteckt > 0 || ziel.lage === Lage.Erscheinen || ziel.lage === Lage.Liegen;
   // Superangriff, wenn der andere davor steht und sich nicht schon schützt
   if (k.strahlRest > 0 && k.lage !== Lage.Schild && k.hilflos === 0) {
-    const e = strahlweg(k, haupt, ziel, seite, weit, dy, arena, unverwundbar(ziel));
+    const e = strahlweg(k, haupt, ziel, weit, dx, dy, arena, unverwundbar(ziel));
     if (e.tasten) return e;
   }
   if (k.super >= SUPER.voll && k.boden >= 0 && !unangreifbar && ziel.amEnde < 2 && ziel.lage !== Lage.Schild && ziel.lage !== Lage.Haengen && weit > 900 && weit < 7500 && dy > -1200 && dy < 1900

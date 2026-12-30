@@ -5,7 +5,7 @@
  */
 import { Bone, BufferAttribute, BufferGeometry, Color, Matrix4, Skeleton, SkinnedMesh, Vector3, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ausCode, trageweise, type Trageweise } from '../diashow/anprobe';
+import { ausCode, traegt, trageweise, type Trageweise } from '../diashow/anprobe';
 import { PALETTEN } from '../diashow/farbideen';
 import { SAMMLUNGEN, type Sammlung } from '../diashow/sammlung';
 import { FARBTON } from '../farben';
@@ -36,7 +36,7 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
       b.name = o.name; b.position.copy(o.position); b.quaternion.copy(o.quaternion); b.scale.copy(o.scale);
       eltern.add(b); b.updateMatrixWorld(true); knochen.set(b.name, b);
     }
-    if (o instanceof SkinnedMesh) { const t = netze.find((n) => o.name.startsWith(`${n}_`)); if (!t || o.name === `${t}_${wahl[t]}`) teile.push(o); }
+    if (o instanceof SkinnedMesh) { const t = netze.find((n) => o.name.startsWith(`${n}_`)); if (!t || traegt(wahl, t, o.name.slice(t.length + 1))) teile.push(o); }
   });
 
   const palette = (/^idee(\d)$/.exec(wahl.Farbe ?? '') ? PALETTEN[name]?.[Number(wahl.Farbe![4])] : s.figurweise?.farben[wahl.Farbe!])?.map((c) => new Color(c));

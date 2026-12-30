@@ -178,3 +178,12 @@ button:disabled { opacity: 0.55; cursor: default; } [hidden] { display: none !im
 .vorschlag { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: rgb(255 241 218 / 0.06); } .vorschlag h2 { font-size: 19px; line-height: 1.1; color: var(--gold); } .gesendet:empty { display: none; } .gesendet { color: var(--gold); }
 @media (min-width: 900px) { .skin .kopf { grid-template-columns: minmax(200px, 320px) 1fr; } .skin .kopf .skinmeldung { grid-column: 1 / -1; } }
 .neben .meine button { width: 68px; font-size: 14px; } .neben .meine :is(img, i) { width: 46px; height: 46px; } .neben .skin .kopf { grid-template-columns: minmax(0, 1fr); }
+
+/* Vorführung: die Figur zeigt ihren Angriff im echten Spielbild, der Rahmen liegt über dem Studio */
+.vorschau { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; } .vorfuehrt .vorschau { opacity: 1; }
+.bewegung { display: none; position: absolute; z-index: 2; left: max(14px, env(safe-area-inset-left)); } .handelt .bewegung { display: block; } .bewegung[aria-pressed=true] { background: var(--gold); color: var(--nacht); } .ohnevorschau .bewegung { display: none; }
+.handelt .werkzeug { display: none; } .vorfuehrt .feld { box-shadow: none; } .handelt:not(.vorfuehrt, .ohnevorschau)::after { content: ''; position: absolute; left: 50%; top: 22%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; border: 4px solid rgb(255 200 97 / 0.3); border-top-color: var(--gold); animation: dreht 0.9s linear infinite; pointer-events: none; }
+@keyframes dreht { to { rotate: 1turn; } }
+.kachel i.Strahl { background: radial-gradient(circle at 14% 50%, #fff 8%, var(--b) 16%, transparent 30%), linear-gradient(90deg, #fff, var(--b) 30%, var(--a)) right / 88% 26% no-repeat, radial-gradient(ellipse at 55% 50%, var(--a), transparent 62%), #2a1a4a; }
+.einzeln { margin: 6px 8px 0; } .einzeln button { width: 100%; background: var(--gold); color: var(--nacht); } .einzeln p { margin: 4px 4px 0; font-size: 16px; color: var(--gold); } .einzeln p:empty { display: none; }
+.neben[data-art=mischen] .links { display: none; }

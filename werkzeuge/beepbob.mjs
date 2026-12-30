@@ -37,7 +37,7 @@ for (const [name, e, n, halten, hoch, weit] of B) {
     w.fest = { auge: c.clone().set(x, c.y + 0.7, d), ziel: c.clone().set(x, c.y + 0.15, 0) };
     p.lauf(1, h);
     const mu = f.exo.muendung(c.clone()), mw = f.exo.muendung(c.clone(), 1), lauf = Math.round(Math.atan2(mw.y - mu.y, (mw.x - mu.x) * k.blick) * 57.3);
-    return [k.lage, k.angriff, k.zeit, 'Mündung', +((mu.x - k.x / 1000) * k.blick).toFixed(2), +(mu.y - k.y / 1000).toFixed(2), 'Lauf', lauf, 'Strahl', Math.round(Math.atan(k.strahlWinkel / 100) * 57.3), 'Geschoss', g ? [+((g.x - k.x) / 1000).toFixed(2), +((g.y - k.y) / 1000).toFixed(2)] : ''].join(' ');
+    return [k.lage, k.angriff, k.zeit, 'Mündung', +((mu.x - k.x / 1000) * k.blick).toFixed(2), +(mu.y - k.y / 1000).toFixed(2), 'Lauf', lauf, 'Strahl', k.strahlWinkel, 'Geschoss', g ? [+((g.x - k.x) / 1000).toFixed(2), +((g.y - k.y) / 1000).toFixed(2)] : ''].join(' ');
   }, [name, e, n, halten ?? null, hoch ?? 0, weit ?? null]);
   console.log(name, m);
   await s.screenshot({ path: `pruefbilder/bb_${name}.png` });

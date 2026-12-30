@@ -23,14 +23,22 @@ export class Klingenbogen {
     this.geo.setIndex(index);
     this.geo.setDrawRange(0, 0);
     this.netz = new Mesh(this.geo, new ShaderMaterial({
-      uniforms: { f: { value: stil?.haupt ?? farbe }, rand: { value: stil ? stil.zweite.clone().multiplyScalar(0.62) : farbe.clone().multiplyScalar(0.55).add(new Color(1, 0.9, 0.8)) } }, side: DoubleSide, transparent: true, depthWrite: false,
+      uniforms: { f: { value: farbe }, rand: { value: farbe } }, side: DoubleSide, transparent: true, depthWrite: false,
       blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor,
       vertexShader: 'attribute vec2 wert; varying vec2 w; void main(){ w=wert; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
       fragmentShader: 'varying vec2 w; uniform vec3 f, rand; void main(){ float k=pow(clamp(w.x,0.,1.),1.5)*max(w.y,0.); float kante=smoothstep(.80,.97,w.x); gl_FragColor=vec4((f*.75*k+rand*kante*w.y*w.y)*smoothstep(1.,.985,w.x),1.); }',
     }));
+    this.faerbe(farbe, stil);
     this.netz.frustumCulled = false;
     this.netz.renderOrder = 78;
     this.netz.layers.set(EBENE_WEICH);
+  }
+
+  /** Andere Farbe, ohne neu zu bauen. */
+  faerbe(farbe: Color, stil: Stil | null): void {
+    const u = (this.netz.material as ShaderMaterial).uniforms;
+    u.f!.value = stil?.haupt ?? farbe;
+    u.rand!.value = stil ? stil.zweite.clone().multiplyScalar(0.62) : farbe.clone().multiplyScalar(0.55).add(new Color(1, 0.9, 0.8));
   }
 
   /** `dt` 0 hält den Bogen beim Trefferstillstand fest. Die Helligkeit folgt dem Tempo der Spitze: Kommt die Waffe zur Ruhe, läuft der Bogen an ihr aus. `staerke` blendet Ausholen und Zurücknehmen weg. */

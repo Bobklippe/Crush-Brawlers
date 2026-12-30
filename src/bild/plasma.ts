@@ -39,7 +39,7 @@ const strahlstoff = () => new ShaderMaterial({
 export class Plasmabild {
   readonly gruppe = new Group();
   private readonly bolzen: Mesh[] = [];
-  private readonly strahlen: { m: Mesh; s: ShaderMaterial; kraft: number; lang: number }[] = [];
+  private readonly strahlen: { m: Mesh; s: ShaderMaterial; kraft: number; lang: number; w: number }[] = [];
   private readonly blatt = new PlaneGeometry(1, 1).translate(0.5, 0, 0);
   /** So weit lag die echte Mündung beim Abschuss neben dem Punkt aus den Regeln. */
   private readonly versatz: Vector3[] = [];
@@ -66,7 +66,7 @@ export class Plasmabild {
     m.renderOrder = 77;
     m.visible = m.frustumCulled = false;
     this.gruppe.add(m);
-    return { m, s, kraft: 0, lang: 1 };
+    return { m, s, kraft: 0, lang: 1, w: 0 };
   }
   private ring(x: number, y: number, g: number, dauer: number, f: Color, a = 0.85, streck = 1, dreh = 0): void {
     this.teilchen.neu({ x, y, z: 0.45, form: Form.Ring, dreh, streck, g0: g * 0.2, g1: g, dauer, glut: 0.9 }, f, a);
@@ -124,7 +124,7 @@ export class Plasmabild {
     for (const g of z.geschosse) {
       const art = GESCHOSSE[g.art];
       if (!art || (g.art !== Wurfding.Plasma && g.art !== Wurfding.Welle)) continue;
-      t.stil = figuren[g.wer]?.wurfstil ?? null;
+      t.stil = figuren[g.wer]?.stilVon(g.art) ?? null;
       const zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1, v = this.versatz[g.wer], nah = v ? Math.max(0, 1 - zz / 9) : 0;
       const x = (g.x - g.vx * (1 - a)) / 1000 + (v ? v.x * nah : 0), y = g.y / 1000 + (v ? v.y * nah : 0);
       if (g.art === Wurfding.Plasma) {
@@ -156,23 +156,25 @@ export class Plasmabild {
       s = this.strahlen[i] ??= this.strahl();
       s.kraft = Math.max(0, Math.min(1, s.kraft + (k.strahlt ? dt * 11 : -dt * 9)));
       s.m.visible = s.kraft > 0.01;
-      const m = f.exo.muendung(this.p, 0.06), w = Math.atan(k.strahlWinkel / 100), ruhig = einstellungen.ruhig;
-      if (k.strahlt) s.lang = Math.max(0.6, (k.x + k.blick * (STRAHL.start[0] + strahlWeite(k, arena))) / 1000 * k.blick - m.x * k.blick) / Math.cos(w);
+      const m = f.exo.muendung(this.p, 0.06), soll = k.strahlWinkel * Math.PI / 180, ruhig = einstellungen.ruhig;
+      // Schwenkt sichtbar herum, auf kürzestem Weg. Beim Einsetzen steht er sofort richtig
+      if (k.strahlt) s.w = s.kraft < 0.25 ? soll : s.w + Math.atan2(Math.sin(soll - s.w), Math.cos(soll - s.w)) * (1 - Math.exp(-dt * 34));
+      const w = s.w, rx = Math.cos(w), ry = Math.sin(w), weite = strahlWeite(k, arena) / 1000;
+      if (k.strahlt) s.lang = Math.max(0.6, (k.x / 1000 - m.x) * rx + ((k.y + STRAHL.start[1]) / 1000 - m.y) * ry + STRAHL.start[0] / 1000 + weite);
       s.m.position.set(m.x, m.y, 0.25);
-      s.m.rotation.z = k.blick > 0 ? w : Math.PI - w;
+      s.m.rotation.z = w;
       // Setzt er ein, schießt er in einem Wimpernschlag bis ans Ende
       const lang = s.lang * (k.strahlt ? Math.min(1, s.kraft * 1.6) : 1);
       s.m.scale.set(lang, 2.6, 1);
-      toene(f.wurfstil, TON, s.s.uniforms.uTon!.value as Color);
+      toene(f.superstil, TON, s.s.uniforms.uTon!.value as Color);
       s.s.uniforms.uZeit!.value = zeit; s.s.uniforms.uLang!.value = lang; s.s.uniforms.uKraft!.value = s.kraft * (0.94 + 0.06 * Math.sin(zeit * 53));
       if (dt <= 0 || !k.strahlt) return;
-      t.stil = f.wurfstil;
-      const rx = Math.cos(w) * k.blick, ry = Math.sin(w);
+      t.stil = f.superstil;
       t.neu({ x: m.x + rx * 0.15, y: m.y + ry * 0.15, z: 0.5, form: Form.Weich, g0: 2.3, g1: 2.2, dauer: 0.03, glut: 1 }, TUERKIS, ruhig ? 0.3 : 0.5);
       t.neu({ x: m.x + rx * 0.1, y: m.y + ry * 0.1, z: 0.55, form: Form.Weich, g0: 0.95, g1: 0.9, dauer: 0.03, glut: 1 }, KERN, 0.8);
       const d = Math.random() * lang;
       t.neu({ x: m.x + rx * d, y: m.y + ry * d, z: 0.35, vx: rx * 14 - ry * (Math.random() - 0.5) * 7, vy: ry * 14 + (Math.random() - 0.5) * 7, form: Form.Funke, streck: 9, zug: 3, g0: 0.11, g1: 0.02, dauer: 0.24, glut: 1 }, Math.random() < 0.5 ? TUERKIS : TUERKISHELL, 0.9);
-      // Rückstoß: Abgas fegt nach hinten aus der Kanone und über den Boden
+      // Abgas fegt nach hinten aus der Kanone und über den Boden
       t.neu({ x: m.x - rx * 0.9, y: m.y - ry * 0.9 + 0.1, z: -0.2, vx: -rx * (3 + Math.random() * 3), vy: 0.6 + Math.random(), form: Form.Staub, zug: 3, g0: 0.2, g1: 0.8, dauer: 0.4, vd: 2 }, RAUCH, 0.35);
       if (k.boden >= 0) t.neu({ x: k.x / 1000 + k.blick * 0.3, y: k.y / 1000 + 0.05, z: 0.4, vx: k.blick * (2 + Math.random() * 2), vy: 1 + Math.random() * 1.6, form: Form.Funke, streck: 6, zug: 2, g0: 0.08, g1: 0.02, dauer: 0.25, glut: 1 }, TUERKISHELL, 0.8);
       if (lang < STRAHL.weite / 1000 - 1) t.neu({ x: m.x + rx * lang, y: m.y + ry * lang, z: 0.4, vx: -rx * 5 * Math.random(), vy: 2 + Math.random() * 6, form: Form.Funke, streck: 7, zug: 2, g0: 0.13, g1: 0.02, dauer: 0.3, glut: 1 }, TUERKISHELL, 1);

@@ -3,12 +3,12 @@ import { Ablehnung, konto } from '../netz/konto';
 import type { Sammlung } from './sammlung';
 import { ideen } from './vorschlaege';
 import { einstellungen } from '../einstellungen';
-import { stilVon } from '../bild/spurstil';
+import { stilVon, type Stilart } from '../bild/spurstil';
 import { loescheSkin, PLAETZE, skinsVon, speichereSkin, trage, type EigenerSkin } from '../skins';
 import { grundbild, grundskinsVon, type Grundskin } from '../grundskins';
-import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, zerlege } from './anprobe';
+import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, mehrere, OHNE_NETZ, zerlege } from './anprobe';
 import { ohneWirkung, WIRKUNG, type Wirkungswahl } from './wirkung';
-import { ABSCHNITTE, alsText, leererSkin, type Abschnitt, type Skin } from './abschnitte';
+import { ABSCHNITTE, alsText, leererSkin, ueberschrift, type Abschnitt, type Skin } from './abschnitte';
 
 /** Ein Skin aus der Wunschliste. Mit `nr` darf man ihn selbst ändern, sonst dient er als Vorlage. */
 export interface Vorlage { nr?: number; fassung?: number; von: string; skin: Skin }
@@ -23,7 +23,7 @@ const T = (de: string, en: string): string => (EN() ? en : de);
 const sicher = (x: string): string => x.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Kachel für ein Teil: im Deutschen mit Namen, im Englischen spricht das Bild. */
 function kachel(figur: Sammlung['figur'], a: Abschnitt, g: readonly [string, string], daten: string, name: string, nr: number): string {
-  const stil = g[0] === 'Spur' || g[0] === 'Wurf' ? stilVon(figur, g[0], g[1]) : null;
+  const stil = (OHNE_NETZ as readonly string[]).includes(g[0]) ? stilVon(figur, g[0] as Stilart, g[1]) : null;
   const ton = (c: { r: number; g: number; b: number }, m = Math.max(c.r, c.g, c.b)) => `rgb(${[c.r, c.g, c.b].map((x) => Math.round(Math.sqrt(x / m) * 255)).join(' ')})`;
   const bild = stil ? `<i class="${g[0]}" style="--a:${ton(stil.haupt)};--b:${ton(stil.zweite)}"></i>` : `<img src="${import.meta.env.BASE_URL}teile/${figur}/${g[0]}_${g[1]}.webp" alt="" loading="lazy" />`;
   return `<button class="kachel" ${daten} title="${EN() ? '' : sicher(name)}" aria-label="${EN() ? `${a.en} ${nr}` : sicher(name)}">${bild}<span>${EN() ? '' : sicher(name)}</span></button>`;
@@ -51,6 +51,8 @@ export class SkinEditor {
   private offen = '';
   private readonly figur: string;
   private readonly art: Sammlung['figur'];
+  /** Offen zugänglich, damit die Prüfung kein echtes Konto braucht. */
+  readonly konto = konto;
 
   /** Entwickler sehen zusätzlich die Felder für neue Teile und die Wunschliste. */
   private team = false;
@@ -71,7 +73,7 @@ export class SkinEditor {
       const q = (e.target as HTMLElement).closest<HTMLElement>('[data-fx]');
       if (q) this.waehle(q.dataset.fx!, q.dataset.wert === 'A' ? '' : WIRKUNG[q.dataset.fx!]![q.dataset.wert!]!);
       const i = (e.target as HTMLElement).closest<HTMLElement>('[data-idee]');
-      if (i) this.waehle(i.dataset.idee!, i.getAttribute('aria-pressed') === 'true' ? '' : ideen(this.art, i.dataset.idee as Abschnitt['id'])[Number(i.dataset.nr)]!);
+      if (i) this.waehleIdee(i.dataset.idee as Abschnitt['id'], Number(i.dataset.nr));
       const d = (e.target as HTMLElement).closest<HTMLElement>('[data-fertig]');
       if (d) this.setzeEin(d.dataset.fertig as Abschnitt['id'], Number(d.dataset.nr));
       const o = (e.target as HTMLElement).closest<HTMLElement>('[data-oeffne]');
@@ -80,6 +82,8 @@ export class SkinEditor {
       if (gs && this.darfWeg()) this.nimmGrund(gs);
       const g = (e.target as HTMLElement).closest<HTMLElement>('[data-grund]');
       if (g) this.schreib(this.feld(g.dataset.grund!), [zerlege(this.s, g.dataset.grund as Abschnitt['id'], this.feld(g.dataset.grund!).value).rest]);
+      const w = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-einzeln]');
+      if (w) void this.sendeEinzeln(w);
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-skin]')?.dataset.skin;
       const tun: Record<string, () => unknown> = { neu: () => this.sende('neu'), figur: () => this.sende('figur'), aendern: () => this.sende('aendern'), speichern: () => this.speichere(this.offen), kopie: () => this.speichere(''), tragen: () => this.zieheAn(), loeschen: () => this.loesche() };
       if (t) tun[t]?.();
@@ -112,13 +116,13 @@ export class SkinEditor {
       <div class="kopf"><input data-feld="name" maxlength="40" placeholder="${T('Name des Skins', 'Skin name')}" aria-label="${T('Name des Skins', 'Skin name')}" autocomplete="off" />
         <div class="knoepfe"><button data-skin="speichern" class="haupt">${T('Speichern', 'Save')}</button><button data-skin="tragen">${T('Im Spiel tragen', 'Wear in game')}</button><button data-skin="kopie">${T('Kopie', 'Copy')}</button><button data-skin="loeschen">${T('Löschen', 'Delete')}</button></div>
         <p class="skinmeldung" role="status"></p></div>
-      <div class="abschnitte">${ABSCHNITTE.map((a) => `<details data-id="${a.id}"${a.id in WIRKUNG || a.id === 'super' ? ' class="nurteam"' : ''}><summary><b>${T(a.name, a.en)}</b><span></span></summary>${a.id in WIRKUNG ? `<div class="wahl">${Object.entries(WIRKUNG[a.id]!).map(([b, n]) => `<button data-fx="${a.id}" data-wert="${b}" aria-pressed="${b === 'A'}">${n}</button>`).join('')}</div>` : this.auswahl(a)}<textarea data-feld="${a.id}" rows="2" maxlength="300" aria-label="Neues vorschlagen: ${a.name}" placeholder="Neues vorschlagen, mit Text, Diktat oder Bild. Zum Beispiel: ${a.beispiel}"></textarea></details>`).join('')}</div>
+      <div class="abschnitte">${ABSCHNITTE.map((a) => `<details data-id="${a.id}"${a.id in WIRKUNG || a.id === 'super' ? ' class="nurteam"' : ''}><summary><b>${ueberschrift(a, this.art, EN())}</b><span></span></summary>${a.id in WIRKUNG ? `<div class="wahl">${Object.entries(WIRKUNG[a.id]!).map(([b, n]) => `<button data-fx="${a.id}" data-wert="${b}" aria-pressed="${b === 'A'}">${n}</button>`).join('')}</div>` : this.auswahl(a)}<textarea data-feld="${a.id}" rows="2" maxlength="300" aria-label="Neues vorschlagen: ${a.name}" placeholder="Neues vorschlagen, mit Text, Diktat oder Bild. Zum Beispiel: ${a.beispiel}"></textarea><div class="einzeln nurteam"><button data-einzeln="${a.id}" disabled>Diesen Vorschlag abschicken</button><p role="status"></p></div></details>`).join('')}</div>
       <div class="vorschlag nurteam"><h2>Dem Clan vorschlagen</h2><p class="skinhilfe"></p>
         <textarea data-feld="thema" rows="2" maxlength="300" aria-label="Thema" placeholder="Die Idee in einem Satz, zum Beispiel: Herrscherin über einen gefrorenen See"></textarea>
         <div class="knoepfe">${v?.nr ? '<button data-skin="aendern" class="haupt">Änderung speichern</button>' : ''}<button data-skin="neu">Als neuen Skin</button><button data-skin="figur">${this.figur} selbst ändern</button></div>
         <p class="gesendet" role="status"></p></div>`;
     this.el.classList.toggle('team', this.team);
-    this.el.querySelector('.skinhilfe')!.textContent = v ? (v.nr ? `Skin aus der Wunschliste, von ${v.von}.` : `Vorlage von ${v.von}. Baue sie um und schlage sie als eigenen Skin vor.`) : 'Fehlt dir ein Teil? Schreib deine Idee oben in den passenden Abschnitt. Hier legst du alles zusammen in die Wunschliste.';
+    this.el.querySelector('.skinhilfe')!.textContent = v ? (v.nr ? `Skin aus der Wunschliste, von ${v.von}.` : `Vorlage von ${v.von}. Baue sie um und schlage sie als eigenen Skin vor.`) : 'Fehlt dir ein Teil? Schreib deine Idee oben in den passenden Abschnitt. Dort kannst du sie auch einzeln abschicken. Hier legst du alles zusammen in die Wunschliste.';
     for (const f of this.el.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-feld]')) {
       const id = f.dataset.feld!;
       f.value = id === 'name' || id === 'thema' ? this.skin[id] : this.skin.teile[id] ?? '';
@@ -136,7 +140,7 @@ export class SkinEditor {
   private auswahl(a: Abschnitt): string {
     const alle = ideen(this.art, a.id), da = alle.map((n, i) => ({ n, i, g: gebaut(this.art, a.id, i) })), f = fertige(this.s, a.id);
     const teile = da.filter((x) => x.g).map((x, k) => kachel(this.art, a, x.g!, `data-idee="${a.id}" data-nr="${x.i}"`, x.n, k + 1)), offen = da.filter((x) => !x.g), n = teile.length;
-    return `<div class="wahl"><button class="kachel" data-grund="${a.id}"><i>↺</i><span>${T('Wie im Spiel', 'Default')}</span></button>${teile.join('')}${f.map((x, i) => kachel(this.art, a, [x.teil.netz, x.buchstabe], `data-fertig="${a.id}" data-nr="${i}"`, x.name, n + i + 1)).join('')}</div>
+    return `${mehrere(this.s, a.id) ? `<p class="ausschau">${T('Mehrere zugleich möglich. Nochmal antippen nimmt ein Teil ab.', 'Wear several at once. Tap again to take one off.')}</p>` : ''}<div class="wahl"><button class="kachel" data-grund="${a.id}"><i>↺</i><span>${a.id === 'strahl' ? T('Wie die Geschosse', 'Like projectiles') : T('Wie im Spiel', 'Default')}</span></button>${teile.join('')}${f.map((x, i) => kachel(this.art, a, [x.teil.netz, x.buchstabe], `data-fertig="${a.id}" data-nr="${i}"`, x.name, n + i + 1)).join('')}</div>
       ${offen.length ? `<div class="nurteam"><p class="ausschau">Ideen, noch nicht gebaut</p><div class="wahl">${offen.map((x) => `<button data-idee="${a.id}" data-nr="${x.i}" class="nuridee">${x.n}</button>`).join('')}</div></div>` : ''}<p class="nochnicht nurteam" hidden></p>`;
   }
   /** Was gerade an Licht und Effekten gewählt ist. */
@@ -225,7 +229,7 @@ export class SkinEditor {
   }
   /** Für `werkzeuge/grundskin.mjs`. */
   auskunft(): { figur: string; code: string; bild: string; offen: string[] } {
-    const offen = ABSCHNITTE.flatMap(({ id }) => { if (id in WIRKUNG) return []; const z = zerlege(this.s, id, this.skin.teile[id] ?? ''); return [z.idee >= 0 && !gebaut(this.art, id, z.idee) ? ideen(this.art, id)[z.idee]! : '', z.rest].filter(Boolean); });
+    const offen = ABSCHNITTE.flatMap(({ id }) => { if (id in WIRKUNG) return []; const z = zerlege(this.s, id, this.skin.teile[id] ?? ''); return [...z.ideen.filter((i) => !gebaut(this.art, id, i)).map((i) => ideen(this.art, id)[i]!), z.rest].filter(Boolean); });
     return { figur: this.art, code: alsCode(this.s, this.wahl), bild: this.h.foto(this.wahl), offen };
   }
   /** Was früher unter „Mischen“ gemerkt war, wird einmal zum gespeicherten Skin. */
@@ -240,25 +244,27 @@ export class SkinEditor {
   get wahl(): Record<string, string> { return anprobe(this.s, this.skin); }
   oeffne(id: string): void { const d = this.el.querySelector<HTMLDetailsElement>(`details[data-id=${id}]`); if (d) d.open = true; }
 
-  /** Ein gewählter Vorschlag steht als Text im Feld. Eigenes bleibt stehen, nur die vorige Auswahl wird ersetzt. */
+  /** Licht und Effekte: Die Auswahl steht als Text im Feld. Eigenes bleibt stehen, nur die vorige Auswahl wird ersetzt. */
   private waehle(id: string, neu: string): void {
-    const feld = this.feld(id);
-    let rest: string;
-    if (id in WIRKUNG) {
-      const alt = ideen(this.art, id as Abschnitt['id']).find((n) => feld.value.startsWith(n));
-      rest = (alt ? feld.value.slice(alt.length) : feld.value).replace(/^[,\s]+/, '');
-    } else rest = zerlege(this.s, id as Abschnitt['id'], feld.value).rest;
-    this.schreib(feld, [neu, rest]);
+    const feld = this.feld(id), alt = ideen(this.art, id as Abschnitt['id']).find((n) => feld.value.startsWith(n));
+    this.schreib(feld, [neu, (alt ? feld.value.slice(alt.length) : feld.value).replace(/^[,\s]+/, '')]);
+  }
+  /** Ein Vorschlag an oder ab. Kopfschmuck, Rücken und Accessoires sammeln sich, sonst ersetzt er die vorige Auswahl. */
+  private waehleIdee(id: Abschnitt['id'], nr: number): void {
+    const feld = this.feld(id), z = zerlege(this.s, id, feld.value), viele = mehrere(this.s, id), an = z.ideen.includes(nr);
+    const da = an ? z.ideen.filter((x) => x !== nr) : [...(viele ? z.ideen : []), nr];
+    this.schreib(feld, [...da.map((x) => ideen(this.art, id)[x]!), ...(viele ? z.teile.map((x) => x.text) : []), z.rest]);
   }
   private feld(id: string): HTMLTextAreaElement { return this.el.querySelector<HTMLTextAreaElement>(`textarea[data-feld=${id}]`)!; }
   private schreib(feld: HTMLTextAreaElement, teile: string[]): void {
     feld.value = teile.filter(Boolean).join(', ');
     feld.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  /** Ein Teil aus der Dia-Show an- oder ausziehen. Je Netz nur eines, Haare und Bart dürfen zusammen sein. */
+  /** Ein Teil aus der Dia-Show an- oder ausziehen. Haare und Bart dürfen zusammen sein, sonst je Netz nur eines, außer bei `mehrere`. */
   private setzeEin(id: Abschnitt['id'], nr: number): void {
-    const f = fertige(this.s, id)[nr]!, feld = this.feld(id), z = zerlege(this.s, id, feld.value), an = z.teile.some((x) => x.text === f.text);
-    this.schreib(feld, [...z.teile.filter((x) => x.teil.netz !== f.teil.netz), ...(an ? [] : [f])].map((x) => x.text).concat(z.rest));
+    const f = fertige(this.s, id)[nr]!, feld = this.feld(id), z = zerlege(this.s, id, feld.value), an = z.teile.some((x) => x.text === f.text), viele = mehrere(this.s, id);
+    const teile = [...z.teile.filter((x) => (viele ? x.text !== f.text : x.teil.netz !== f.teil.netz)), ...(an ? [] : [f])].map((x) => x.text);
+    this.schreib(feld, [...(viele ? z.ideen.map((x) => ideen(this.art, id)[x]!) : []), ...teile, z.rest]);
   }
   private zeigWahl(w: Wirkungswahl): void { for (const k of this.el.querySelectorAll<HTMLElement>('[data-fx]')) k.setAttribute('aria-pressed', String(w[k.dataset.fx!] === k.dataset.wert)); }
 
@@ -276,16 +282,16 @@ export class SkinEditor {
   }
   private melde(t: string): void { this.el.querySelector('.skinmeldung')!.textContent = t; this.h.groesse(); }
   private zaehle(): void {
-    for (const d of this.el.querySelectorAll('details')) { const t = this.skin.teile[d.dataset.id!] ?? ''; d.classList.toggle('voll', !!t.trim()); d.querySelector('summary span')!.textContent = !t.trim() ? T('wie im Spiel', 'default') : EN() ? 'changed' : t.trim(); }
+    for (const d of this.el.querySelectorAll('details')) { const t = this.skin.teile[d.dataset.id!] ?? ''; d.classList.toggle('voll', !!t.trim()); const k = d.querySelector<HTMLButtonElement>('[data-einzeln]')!, schon = this.gesendet.get(d.dataset.id!) === t.trim(); k.disabled = !t.trim() || schon; if (!schon) k.nextElementSibling!.textContent = ''; d.querySelector('summary span')!.textContent = !t.trim() ? T('wie im Spiel', 'default') : EN() ? 'changed' : t.trim(); }
     for (const a of ABSCHNITTE) {
       if (a.id in WIRKUNG) continue;
       const z = zerlege(this.s, a.id, this.skin.teile[a.id] ?? ''), f = fertige(this.s, a.id), d = this.el.querySelector(`details[data-id=${a.id}]`)!;
       d.querySelector('[data-grund]')?.setAttribute('aria-pressed', String(z.idee < 0 && !z.teile.length));
       // Nach der Nummer, nicht nach dem Platz: Gebaute Teile stehen vor den Ideen
-      d.querySelectorAll<HTMLElement>('[data-idee]').forEach((k) => k.setAttribute('aria-pressed', String(Number(k.dataset.nr) === z.idee)));
+      d.querySelectorAll<HTMLElement>('[data-idee]').forEach((k) => k.setAttribute('aria-pressed', String(z.ideen.includes(Number(k.dataset.nr)))));
       d.querySelectorAll<HTMLElement>('[data-fertig]').forEach((k) => k.setAttribute('aria-pressed', String(z.teile.some((x) => x.text === f[Number(k.dataset.nr)]!.text))));
-      const g = z.idee < 0 ? null : gebaut(this.art, a.id, z.idee), hinweis = d.querySelector<HTMLElement>('.nochnicht')!;
-      hinweis.textContent = z.idee < 0 ? '' : !g ? 'Diesen Vorschlag gibt es noch nicht als Modell, deshalb siehst du ihn noch nicht an der Figur. Aufschreiben kannst du ihn schon.' : this.s.gewaehlt?.[g[0]] === g[1] ? `So trägt ${this.figur} es schon im Spiel.` : '';
+      const offen = z.ideen.some((x) => !gebaut(this.art, a.id, x)), g = z.idee < 0 ? null : gebaut(this.art, a.id, z.idee), hinweis = d.querySelector<HTMLElement>('.nochnicht')!;
+      hinweis.textContent = z.idee < 0 ? '' : offen ? 'Diesen Vorschlag gibt es noch nicht als Modell, deshalb siehst du ihn noch nicht an der Figur. Schick ihn unten ab, dann kann er gebaut werden.' : g && this.s.gewaehlt?.[g[0]] === g[1] ? `So trägt ${this.figur} es schon im Spiel.` : '';
       hinweis.hidden = !hinweis.textContent;
     }
     this.zeigWahl(this.wirkung);
@@ -294,6 +300,22 @@ export class SkinEditor {
     this.el.querySelector('.gesendet')!.textContent = lang > HOECHSTENS ? `Zu lang, bitte ${lang - HOECHSTENS} Zeichen kürzen.` : '';
     this.el.querySelector('.skinmeldung')!.textContent = this.anders ? T('Noch nicht gespeichert.', 'Not saved yet.') : '';
   }
+  /** Nur diese eine Sparte als Wunsch in die Liste legen, der übrige Entwurf bleibt, wie er ist. */
+  private async sendeEinzeln(k: HTMLButtonElement): Promise<void> {
+    const a = ABSCHNITTE.find((x) => x.id === k.dataset.einzeln)!, t = this.skin.teile[a.id]?.trim(), sagt = k.nextElementSibling!;
+    if (!t) return;
+    k.disabled = true;
+    try {
+      if (!konto.angemeldet) throw new Ablehnung('abgemeldet');
+      await konto.schicke(alsText(this.figur, { ...leererSkin(), name: `Einzelteil: ${a.name}`, teile: { [a.id]: t } }), 'skin');
+      this.gesendet.set(a.id, t);
+      sagt.textContent = 'Liegt in der Wunschliste unter „Skins“. Gibt der Clan-Chef es frei, wird es gebaut und erscheint danach hier.';
+    } catch (e) { k.disabled = false; sagt.textContent = ABSAGE[e instanceof Ablehnung ? e.grund : 'netz'] ?? 'Das hat nicht geklappt. Dein Text ist noch da.'; }
+    this.h.groesse();
+    sagt.scrollIntoView({ block: 'nearest' });
+  }
+  /** Was je Sparte schon abgeschickt ist, damit es nicht doppelt in der Liste landet. */
+  private readonly gesendet = new Map<string, string>();
   private async sende(art: 'neu' | 'aendern' | 'figur'): Promise<void> {
     const v = this.vorlage, knoepfe = this.el.querySelectorAll<HTMLButtonElement>('.vorschlag [data-skin]');
     knoepfe.forEach((k) => { k.disabled = true; });

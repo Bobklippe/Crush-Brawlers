@@ -121,6 +121,11 @@ export class Welt {
   private readonly fertig = new Set<ArenaName>(['dachgarten']);
   /** Das Hauptmenü zeigt jetzt diese Arena. */
   beiKulisse: ((ort: ArenaName) => void) | null = null;
+  /** Vorschau im Charaktereditor: Nur der Kampfplatz zählt, die Heimat-Arena der Figur wird nicht geladen. */
+  ohneHeimat = false;
+  /** Wird gerade ein Modell für einen Skin geholt? Bis dahin steht die Figur im normalen Look da. */
+  get skinLaedt(): boolean { return [...this.skinmodelle.values()].includes(null); }
+  get funken(): Teilchensystem { return this.teilchen; }
   /** Für Prüfbilder: feste Kamera. */
   fest: { auge: Vector3; ziel: Vector3 } | null = null;
 
@@ -327,7 +332,7 @@ export class Welt {
   /** Hauptmenü: Die gewählte Figur steht in ihrer Heimat. Bis die geladen ist, bleibt sie in der bisherigen Arena stehen. */
   async zeigeHeimat(): Promise<void> {
     const f = einstellungen.figuren[0], ort = HEIMAT[f], gilt = () => !this.gestartet && HEIMAT[einstellungen.figuren[0]] === ort;
-    if (ort === this.ort && !this.gestartet) return;
+    if (this.ohneHeimat || (ort === this.ort && !this.gestartet)) return;
     if (!this.fertig.has(ort)) {
       // Sobald sie da ist, sofort zeigen: Ein winziger Ruck stört weniger als eine Figur in der falschen Arena
       await this.hole(ort);

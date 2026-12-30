@@ -1,11 +1,12 @@
 import { Color, Float32BufferAttribute, type BufferGeometry, type Mesh } from 'three';
 
 /**
- * Aussehen von Leuchtspuren und Geschossen, wählbar im Charaktereditor. Je Figur fünf für die Waffenspur und fünf für alles, was fliegt,
+ * Aussehen von Leuchtspuren und Geschossen, wählbar im Charaktereditor. Je Figur fünf für die Waffenspur, fünf für alles, was fliegt, und fünf für den Super-Angriff (`Strahl`),
  * in derselben Reihenfolge wie die Vorschläge in `diashow/vorschlaege.ts`. Nur das Bild ändert sich, die Regeln nie.
  */
 export type Beigabe = 'funken' | 'blatt' | 'schnee' | 'stern' | 'rauch' | 'tropfen';
 export interface Stil { haupt: Color; zweite: Color; beigabe: Beigabe }
+export type Stilart = 'Spur' | 'Wurf' | 'Strahl';
 type Figur = 'tilda' | 'onno' | 'adnaya' | 'kai' | 'sojina';
 
 const L = {
@@ -14,30 +15,35 @@ const L = {
 } as const;
 const s = (haupt: keyof typeof L, zweite: keyof typeof L, beigabe: Beigabe): Stil => ({ haupt: new Color(...L[haupt]), zweite: new Color(...L[zweite]), beigabe });
 
-export const STILE: Readonly<Record<Figur, { Spur: readonly Stil[]; Wurf: readonly Stil[] }>> = {
+export const STILE: Readonly<Record<Figur, Record<Stilart, readonly Stil[]>>> = {
   tilda: {
     Spur: [s('glut', 'gold', 'funken'), s('weiss', 'eis', 'blatt'), s('kupfer', 'tuerkis', 'funken'), s('rosa', 'violett', 'stern'), s('eis', 'nacht', 'tropfen')],
     Wurf: [s('glut', 'gold', 'rauch'), s('eis', 'weiss', 'schnee'), s('gold', 'weiss', 'stern'), s('moos', 'gruen', 'blatt'), s('violett', 'rosa', 'funken')],
+    Strahl: [s('glut', 'gold', 'funken'), s('eis', 'weiss', 'schnee'), s('gold', 'weiss', 'stern'), s('gruen', 'moos', 'blatt'), s('violett', 'rosa', 'stern')],
   },
   onno: {
     Spur: [s('gold', 'glut', 'funken'), s('tuerkis', 'eis', 'tropfen'), s('weiss', 'eis', 'schnee'), s('gruen', 'violett', 'stern'), s('rot', 'glut', 'rauch')],
     Wurf: [s('eis', 'violett', 'funken'), s('gruen', 'gold', 'funken'), s('rot', 'gold', 'rauch'), s('gruen', 'violett', 'stern'), s('gold', 'moos', 'stern')],
+    Strahl: [s('eis', 'weiss', 'funken'), s('gruen', 'tuerkis', 'stern'), s('rot', 'gold', 'rauch'), s('violett', 'eis', 'stern'), s('tuerkis', 'eis', 'tropfen')],
   },
   adnaya: {
     Spur: [s('gold', 'weiss', 'stern'), s('rosa', 'weiss', 'blatt'), s('tuerkis', 'eis', 'tropfen'), s('violett', 'nacht', 'stern'), s('gruen', 'gold', 'blatt')],
     Wurf: [s('gold', 'weiss', 'stern'), s('rosa', 'violett', 'blatt'), s('eis', 'weiss', 'schnee'), s('violett', 'tuerkis', 'stern'), s('glut', 'rosa', 'funken')],
+    Strahl: [s('gold', 'weiss', 'stern'), s('rosa', 'weiss', 'blatt'), s('eis', 'weiss', 'schnee'), s('gruen', 'tuerkis', 'stern'), s('rot', 'glut', 'funken')],
   },
   kai: {
     Spur: [s('rot', 'glut', 'funken'), s('violett', 'eis', 'stern'), s('gruen', 'moos', 'funken'), s('weiss', 'eis', 'schnee'), s('gold', 'glut', 'funken')],
     Wurf: [s('rot', 'gold', 'rauch'), s('violett', 'rosa', 'stern'), s('gruen', 'moos', 'rauch'), s('eis', 'weiss', 'schnee'), s('gold', 'weiss', 'funken')],
+    Strahl: [s('rot', 'glut', 'funken'), s('violett', 'rosa', 'stern'), s('gruen', 'moos', 'rauch'), s('weiss', 'eis', 'schnee'), s('gold', 'glut', 'funken')],
   },
   sojina: {
     Spur: [s('gruen', 'tuerkis', 'blatt'), s('eis', 'weiss', 'schnee'), s('glut', 'gold', 'funken'), s('violett', 'nacht', 'stern'), s('gold', 'weiss', 'stern')],
     Wurf: [s('gruen', 'tuerkis', 'blatt'), s('eis', 'weiss', 'schnee'), s('rot', 'glut', 'rauch'), s('violett', 'rosa', 'stern'), s('gold', 'weiss', 'funken')],
+    Strahl: [s('gruen', 'moos', 'blatt'), s('eis', 'weiss', 'schnee'), s('glut', 'rot', 'rauch'), s('violett', 'nacht', 'stern'), s('gold', 'weiss', 'funken')],
   },
 };
 /** `wert` kommt aus dem Skin: `idee0` bis `idee4`, alles andere heißt wie im Spiel. */
-export function stilVon(figur: Figur, was: 'Spur' | 'Wurf', wert: string | undefined): Stil | null {
+export function stilVon(figur: Figur, was: Stilart, wert: string | undefined): Stil | null {
   const n = /^idee([0-4])$/.exec(wert ?? '');
   return n ? STILE[figur][was][Number(n[1])]! : null;
 }

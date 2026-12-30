@@ -16,7 +16,7 @@ import { Stampferbild } from './stampfer';
 const WARM = new Color(4.2, 2.3, 0.75), WEISS = new Color(5, 4.4, 3.2), TON = new Color(2.6, 0.75, 0.28), FEUER = new Color(4.4, 1.55, 0.32), STAHL = new Color(2.2, 2.9, 3.8), RUSS = new Color(0.30, 0.20, 0.26), STEIN = new Color(0.95, 0.74, 0.55), KERNLICHT = new Color(3.6, 2.2, 0.9);
 const HOCH = new Vector3(0, 1, 0);
 /** Nur was zu einem Geschoss gehört, folgt dem gewählten Stil. */
-const GEWORFEN = new Set<Ereignis['art']>(['geworfen', 'geschossEnde', 'strahl', 'konter']);
+const GEWORFEN = new Set<Ereignis['art']>(['geworfen', 'geschossEnde', 'strahl', 'konter', 'mond', 'mondritt']);
 
 /** Alles, was bei den Spezialangriffen fliegt, liegt oder in der Hand gehalten wird. */
 export class Spezialbild {
@@ -80,7 +80,7 @@ export class Spezialbild {
 
   /** Gibt die Stärke der Druckwelle zurück, 0 heißt keine. */
   ereignis(e: Ereignis, k: Kaempfer, farbe: Color): ReturnType<Spezialbild['zeigeEreignis']> {
-    const s = this.teilchen.stil = GEWORFEN.has(e.art) ? this.wer.get(k)?.wurfstil ?? null : null, w = this.zeigeEreignis(e, k, farbe);
+    const f = GEWORFEN.has(e.art) ? this.wer.get(k) : undefined, s = this.teilchen.stil = (e.art === 'geworfen' || e.art === 'geschossEnde' ? f?.stilVon(e.was) : e.art === 'konter' ? f?.wurfstil : f?.superstil) ?? null, w = this.zeigeEreignis(e, k, farbe);
     this.teilchen.stil = null;
     return s && w?.licht ? { ...w, licht: toene(s, w.licht, new Color()) } : w;
   }
@@ -211,7 +211,7 @@ export class Spezialbild {
       if (!art || !reihe) continue;
       const m = (reihe[zahl[g.art]!++] ??= this.baue[g.art]!());
       const x = (g.x - (g.liegt < 0 ? g.vx * (1 - a) : 0)) / 1000, y = (g.y - (g.liegt < 0 ? g.vy * (1 - a) : 0)) / 1000;
-      const zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1, stil = t.stil = figuren[g.wer]?.wurfstil ?? null;
+      const zz = g.zeit - 1 + a, r = Math.sign(g.vx) || 1, stil = t.stil = figuren[g.wer]?.stilVon(g.art) ?? null;
       m.visible = true;
       if (g.art === Wurfding.Licht) toene(stil, KERNLICHT, (m.material as MeshBasicMaterial).color); else m.geometry = gefaerbt(m, stil);
       if (g.art === Wurfding.Ziegel) {
@@ -229,6 +229,7 @@ export class Spezialbild {
           if (!b || by < 0.1) continue;
           bei++;
           b.visible = true;
+          b.geometry = gefaerbt(b, stil);
           b.position.set(x + (zufall - 0.5) * 9, by, -1.3 - j * 1.1);
           b.rotation.set(zz * 0.2 + h, h, zz * 0.27);
           b.scale.setScalar(1.5 + zufall);
