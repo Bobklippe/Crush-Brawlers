@@ -72,7 +72,7 @@ spielfeld.addEventListener('pointerdown', (e) => {
 }, { capture: true });
 
 let laeuft = false;
-haltAktuell(() => !laeuft);
+haltAktuell(() => !laeuft && !document.querySelector('.wunschliste[open]'));
 installierKnopf(spielfeld.querySelector<HTMLElement>('.titel')!);
 let modus: Modus = 'ueben';
 /** Damit der Computer nicht in jeder Runde dasselbe tut. */

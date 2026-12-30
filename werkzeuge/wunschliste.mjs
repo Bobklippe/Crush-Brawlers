@@ -16,7 +16,7 @@ try {
   if (!c.clan) throw new Error(`Clan HenSoKai gibt es lokal schon: ${JSON.stringify(c)}`);
   await ruf(chef, 'clan', { tat: 'lade', name: max.name }); const l = await ruf(max, 'clan'); await ruf(max, 'clan', { tat: 'ja', id: l.ladungen[0].id });
   const vorher = (await post()).length, zeile = '#{"o":"dachgarten","z":100,"f":[],"k":[],"a":[0,2,14],"b":[0,2,0],"l":[0,2,0,1,2,0,1,3,0]}';
-  await ruf(max, 'post', { text: `Diese Plattform größer\n${zeile}` }); await ruf(max, 'post', { text: 'Mehr Blumen' }); await ruf(chef, 'post', { text: 'Sturm später' });
+  await ruf(max, 'post', { text: `Diese Plattform größer\n${zeile}` }); await ruf(max, 'post', { text: 'Mehr Blumen', art: 'allgemein' }); await ruf(chef, 'post', { text: 'Sturm später', art: 'allgemein' });
   let s = await ruf(max, 'wunsch'); const [a, b, d] = s.wuensche;
   pruefe('Mitglied sieht alle Wünsche', s.wuensche.length === 3 && !s.chef && a.bild === zeile && a.text === 'Diese Plattform größer', s);
   pruefe('Noch nichts bei Claude', (await post()).length === vorher);
@@ -35,9 +35,9 @@ try {
   };
   const pc = await seite(chef, { viewport: { width: 1280, height: 720 } }), handy = await seite(max, { viewport: { width: 740, height: 340 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   for (const [p, n] of [[pc, 'pc'], [handy, 'handy']]) { await p.screenshot({ path: `pruefbilder/wunsch_clan_${n}.png` }); await p.click('.editoren button:first-child'); await p.waitForSelector('.wunschliste article'); await p.waitForTimeout(400); await p.screenshot({ path: `pruefbilder/wunsch_liste_${n}.png` }); }
-  pruefe('Freigeben sieht nur der Chef', await pc.locator('.wunschliste .ja').count() === 3 && await handy.locator('.wunschliste .ja').count() === 0 && await handy.locator('.wunschliste textarea').count() === 2);
-  await pc.fill('.wunschliste textarea >> nth=1', 'Angefangen'); await pc.fill('.wunschliste textarea >> nth=0', 'Diese Plattform doppelt so breit'); await pc.click('.wunschliste .ja >> nth=0'); await pc.waitForSelector('.wunschliste article.frei');
-  pruefe('Angefangener Text bleibt stehen', await pc.inputValue('.wunschliste textarea >> nth=0') === 'Angefangen'); await pc.screenshot({ path: 'pruefbilder/wunsch_frei_pc.png' });
+  pruefe('Freigeben sieht nur der Chef', await pc.locator('.wunschliste .ja').count() === 2 && await handy.locator('.wunschliste .ja').count() === 0 && await handy.locator('.wunschliste article textarea').count() === 1);
+  await pc.fill('.wunschliste article textarea >> nth=0', 'Angefangen'); for (const x of [pc, handy]) await x.click('.wunschliste .reiterwahl button:nth-child(2)'); await pc.fill('.wunschliste article textarea >> nth=0', 'Diese Plattform doppelt so breit'); await pc.click('.wunschliste .ja >> nth=0'); await pc.waitForSelector('.wunschliste article.frei');
+  await pc.screenshot({ path: 'pruefbilder/wunsch_frei_pc.png' }); await pc.click('.wunschliste .reiterwahl button:nth-child(1)'); pruefe('Angefangener Text bleibt stehen', await pc.inputValue('.wunschliste article textarea >> nth=0') === 'Angefangen');
   const p = await post(); pruefe('Genau der freigegebene Wunsch kommt an, wie der Chef ihn geändert hat', p.length === vorher + 1 && p.at(-1).text === `Diese Plattform doppelt so breit\n${zeile}` && p.at(-1).name === max.name, p.slice(vorher));
   pruefe('Mitglied sieht die Freigabe von selbst', await handy.waitForSelector('.wunschliste article.frei', { timeout: 12000 }).then(() => true, () => false));
   pruefe('Zweimal freigeben geht nicht', (await ruf(chef, 'wunsch', { ...mit(a, 'frei'), fassung: 1 })).fehler === 'veraltet');

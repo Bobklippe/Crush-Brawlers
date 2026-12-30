@@ -9,13 +9,13 @@ const WEGE = [
   '/usr/bin/google-chrome',
 ];
 
-export function starteBrowser(schnell = false, ungebremst = false) {
+export function starteBrowser(schnell = false, ungebremst = false, mehr = []) {
   const executablePath = WEGE.find((w) => w && existsSync(w));
   return chromium.launch({
     executablePath,
     args: ['--headless=new', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--allow-file-access-from-files', ...(process.env.TON_GESPERRT ? [] : ['--autoplay-policy=no-user-gesture-required']), ...(schnell ? ['--force_high_performance_gpu'] : []),
       // Zum Messen: nicht auf den Bildschirm warten
-      ...(ungebremst ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])],
+      ...(ungebremst ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []), ...mehr],
     ignoreDefaultArgs: ['--disable-gpu'],
   });
 }

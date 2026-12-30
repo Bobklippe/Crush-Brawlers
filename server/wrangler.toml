@@ -2,6 +2,10 @@ name = "raum"
 main = "raum.js"
 compatibility_date = "2026-10-01"
 
+# Schreibt Diktate auf. Kostenlos bis etwa 200 Minuten am Tag, danach lehnt Cloudflare bis zum nächsten Tag ab
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "RAEUME"
 class_name = "Raum"

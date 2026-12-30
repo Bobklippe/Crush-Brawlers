@@ -8,6 +8,8 @@ const FIGUREN = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'];
 const TAG = 86_400_000;
 /** So lange muss man nach einem neuen Namen warten. In der Testphase gar nicht. Bevor Fremde mitspielen: 30 * TAG. */
 const NAMENSPERRE = 0;
+/** Kostenlose Sekunden zum Diktieren je Tag (Weltzeit). Cloudflare gibt für das ganze Spiel gut 210 Minuten. Ein gemeinsamer Topf, wer zuerst kommt, mahlt zuerst (Wunsch des Nutzers). */
+const DIKTAT_ALLE = 195 * 60;
 /** Designs je Figur, wie `KLEIDER` in `src/farben.ts`. */
 const KLEIDER = 8;
 /** Spielerbild als Text für die Datenbank, zum Beispiel „onno 3“. */
@@ -65,6 +67,12 @@ export class Liste extends DurableObject {
     if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 2')) ctx.storage.transactionSync(() => {
       this.sql.exec("ALTER TABLE spieler ADD COLUMN bild TEXT NOT NULL DEFAULT ''");
       this.sql.exec('INSERT INTO umbau VALUES (2)');
+    });
+    // Umbau 3: Wünsche sind nach allgemein, Arena und Figur sortiert
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 3')) ctx.storage.transactionSync(() => {
+      this.sql.exec("ALTER TABLE wunsch ADD COLUMN art TEXT NOT NULL DEFAULT 'figur'");
+      this.sql.exec("UPDATE wunsch SET art = 'arena' WHERE bild != ''");
+      this.sql.exec('INSERT INTO umbau VALUES (3)');
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
   }
@@ -136,7 +144,8 @@ export class Liste extends DurableObject {
     if (this.eine('SELECT COUNT(*) AS n FROM wunsch WHERE clan = ? AND frei = 0', clan).n >= 200) return fehler('zuoft', 429);
     // Die letzte Zeile eines Arena-Wunsches beschreibt das Bild. Sie bleibt für sich, damit niemand sie beim Ändern beschädigt
     const i = text.lastIndexOf('\n#{'), bild = i > 0 ? text.slice(i + 1) : '';
-    this.sql.exec('INSERT INTO wunsch (clan, wer, text, bild, zeit) VALUES (?, ?, ?, ?, ?)', clan, ich.id, bild ? text.slice(0, i) : text, bild, Date.now());
+    const art = bild ? 'arena' : k.art === 'allgemein' ? 'allgemein' : 'figur';
+    this.sql.exec('INSERT INTO wunsch (clan, wer, text, bild, zeit, art) VALUES (?, ?, ?, ?, ?, ?)', clan, ich.id, bild ? text.slice(0, i) : text, bild, Date.now(), art);
     return { status: 200, daten: {} };
   }
   /** Die Wunschliste: Alle im Team sehen alles, jeder ändert seine eigenen Wünsche, der Chef alle. Freigeben kann nur der Chef. */
@@ -156,15 +165,33 @@ export class Liste extends DurableObject {
         const jetzt = Date.now(), hand = text === w.text ? w.hand : ich.id;
         this.sql.exec('UPDATE wunsch SET text = ?, hand = ?, fassung = fassung + 1, frei = ? WHERE nr = ?', text, hand, k.tat === 'frei' ? jetzt : 0, w.nr);
         if (k.tat === 'frei') {
-          this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : text, jetzt);
+          this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : text, jetzt);
           this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
           this.sql.exec('DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 ORDER BY frei DESC LIMIT 60)', c.id);
         }
       } else return fehler('eingabe');
     }
     const liste = this.sql.exec('SELECT * FROM wunsch WHERE clan = ? ORDER BY frei > 0, frei DESC, nr', c.id).toArray();
-    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '' })) } };
+    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '' })) } };
   }
+  /**
+   * Darf jemand jetzt diktieren, und reicht das Kontingent? `sekunden` werden dabei gleich abgezogen, 0 heißt nur nachsehen.
+   * Bei „leer“ nimmt das Gerät die Spracherkennung des Browsers.
+   */
+  async darfDiktieren(zeichen, sekunden) {
+    const ich = await this.wer(zeichen);
+    if (!ich) return 'abgemeldet';
+    if (!this.imTeam(ich.id)) return 'nurTeam';
+    if (!this.darf(`diktat ${ich.id}`, 120, 600_000)) return 'zuoft';
+    const tag = Math.floor(Date.now() / TAG), alle = `diktat-tag ${tag}`, n = this.eine('SELECT n FROM versuch WHERE was = ?', alle)?.n ?? 0;
+    // Beim Nachsehen muss noch eine ganze Aufnahme hineinpassen, sonst wäre sie am Ende umsonst gesprochen
+    const braucht = sekunden || 120;
+    if (n + braucht > DIKTAT_ALLE + (sekunden ? 360 : 0)) return 'leer';
+    if (sekunden) this.sql.exec('INSERT INTO versuch VALUES (?1, ?2, ?3) ON CONFLICT (was) DO UPDATE SET n = n + ?2', alle, sekunden, (tag + 1) * TAG);
+    return 'ja';
+  }
+  /** Cloudflare selbst meldet: für heute verbraucht. */
+  diktatLeer() { const tag = Math.floor(Date.now() / TAG); this.sql.exec('INSERT OR REPLACE INTO versuch VALUES (?, ?, ?)', `diktat-tag ${tag}`, DIKTAT_ALLE * 2, (tag + 1) * TAG); }
   nameVon(wer) { return this.eine('SELECT name FROM spieler WHERE id = ?', wer)?.name ?? '?'; }
   briefe(nach) { return this.sql.exec('SELECT nr, name, text, zeit FROM post WHERE nr > ? ORDER BY nr LIMIT 50', nach).toArray(); }
 

@@ -2,6 +2,7 @@ import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import './diashow.css';
 import { haltAktuell } from '../aktuell';
+import { diktiert, mitMikrofon } from '../diktat';
 import { Ablehnung, konto } from '../netz/konto';
 import { Buehne, KOPFZUEGE, type Feld, type Wahl } from './buehne';
 import { JETZT, SAMMLUNGEN } from './sammlung';
@@ -72,7 +73,7 @@ try {
 const merke = () => { try { localStorage.setItem(MERK, JSON.stringify({ mix, wunsch: wunsch.value, zeile })); } catch { /* egal */ } };
 
 const buehne = new Buehne(bild);
-haltAktuell(() => !dialog.open && document.activeElement !== wunsch);
+haltAktuell(() => !diktiert() && !dialog.open && document.activeElement !== wunsch);
 
 function satz(): string {
   const [erster] = S.teile;
@@ -304,6 +305,7 @@ addEventListener('keydown', (e) => {
   else if (S.varianten.some((v) => v.buchstabe === e.key.toUpperCase())) gehe(e.key.toUpperCase());
 });
 wunsch.addEventListener('input', merke);
+mitMikrofon(wunsch);
 
 // Der Griff zieht die Auswahl stufenlos auf und zu, Antippen klappt sie ein und aus
 let zug: { x: number; y: number; start: number; weit: number } | null = null;

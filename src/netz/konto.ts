@@ -15,9 +15,10 @@ export interface ClanStand {
 export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
 export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nur in der Liste über alle Figuren. */ bild?: Spielerbild; punkte: number; siege: number; niederlagen: number }
 /** Gründe, aus denen der Server ablehnt. `netz` heißt: nicht erreichbar. */
-export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt' | 'nurTeam' | 'nurChef' | 'veraltet';
+export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt' | 'nurTeam' | 'nurChef' | 'veraltet' | 'leer';
 /** Ein Wunsch in der gemeinsamen Liste des Teams. `frei` ist der Zeitpunkt der Freigabe oder 0, `hand` wer ihn für den anderen geändert hat. */
-export interface TeamWunsch { nr: number; name: string; mein: boolean; text: string; bild: string; zeit: number; fassung: number; frei: number; hand: string }
+export type WunschArt = 'allgemein' | 'arena' | 'figur';
+export interface TeamWunsch { nr: number; art: WunschArt; name: string; mein: boolean; text: string; bild: string; zeit: number; fassung: number; frei: number; hand: string }
 export interface WunschStand { chef: boolean; wuensche: TeamWunsch[] }
 export type WunschTat = { tat: 'aendere' | 'frei'; nr: number; fassung: number; text: string } | { tat: 'weg'; nr: number; fassung: number };
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
@@ -50,10 +51,10 @@ class Konto {
   }
   get angemeldet(): boolean { return this.zeichen !== ''; }
 
-  private async ruf<T>(weg: string, k: object = {}): Promise<T> {
+  private async ruf<T>(weg: string, k: object | Blob = {}, frist = 12_000): Promise<T> {
     let r: Response;
     try {
-      r = await fetch(`${SERVER.replace(/^ws/, 'http')}/konto/${weg}`, { method: 'POST', headers: { Authorization: `Bearer ${this.zeichen}` }, body: JSON.stringify(k), signal: AbortSignal.timeout(12_000) });
+      r = await fetch(`${SERVER.replace(/^ws/, 'http')}/konto/${weg}`, { method: 'POST', headers: { Authorization: `Bearer ${this.zeichen}` }, body: k instanceof Blob ? k : JSON.stringify(k), signal: AbortSignal.timeout(frist) });
     } catch { throw new Ablehnung('netz'); }
     const daten = await r.json().catch(() => ({})) as T & { fehler?: Grund };
     if (r.ok) return daten;
@@ -79,7 +80,11 @@ class Konto {
   async nenneUm(name: string): Promise<void> { this.profil = await this.ruf<Profil>('name', { name }); }
   async setzeBild(b: Spielerbild): Promise<void> { this.profil = await this.ruf<Profil>('bild', b); }
   /** Legt einen Wunsch aus einem Editor in die Wunschliste. Geht nur für das Team. */
-  async schicke(text: string): Promise<void> { await this.ruf('post', { text }); }
+  async schicke(text: string, art?: WunschArt): Promise<void> { await this.ruf('post', { text, art }); }
+  /** Schreibt eine Aufnahme auf. Geht nur für das Team. */
+  /** Ist heute noch etwas vom Kontingent übrig? Sonst schreibt der Browser mit. */
+  async diktatFrei(): Promise<void> { await this.ruf('diktat', {}, 5000); }
+  async diktat(wav: Blob, sprache: 'de' | 'en'): Promise<string> { return (await this.ruf<{ text: string }>(`diktat?s=${sprache}`, wav, 60_000)).text; }
   /** Die Wunschliste des Teams. Ohne `t` nur nachsehen. */
   wuensche(t?: WunschTat): Promise<WunschStand> { return this.ruf('wunsch', t); }
   /** Ohne `t` nur nachsehen. */

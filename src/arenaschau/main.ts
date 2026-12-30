@@ -8,6 +8,7 @@ import './arenaschau.css';
 import { MOUSE, PerspectiveCamera, TOUCH, Vector3 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { haltAktuell } from '../aktuell';
+import { diktiert, mitMikrofon } from '../diktat';
 import { Welt } from '../bild/welt';
 import { bildnis } from '../bildnisse';
 import { WAHL, type Wahl } from '../einstellungen';
@@ -149,9 +150,11 @@ function maleWuensche(): void {
     d.dataset.nr = String(w.nr);
     d.innerHTML = '<div class="oben"><img alt="" title="Hinspringen" data-hin /><div><b></b><p class="leise"></p></div><button class="weg" data-weg aria-label="Wunsch löschen" title="Löschen">×</button></div><textarea rows="2" maxlength="700" placeholder="Zum Beispiel: Das hier größer machen und langsam von links nach rechts bewegen"></textarea>';
     d.querySelector('img')!.src = w.bild;
-    d.querySelector('b')!.textContent = `${w.nr}${w.gesendet ? ' ✓ abgeschickt' : ''}`;
+    d.querySelector('b')!.textContent = `${w.nr}${w.gesendet ? ' ✓ in der Wunschliste' : ''}`;
     d.querySelector('p')!.textContent = `${name(w.ort)}, ${uhr(w.zeit)}. ${w.erkannt}`;
-    d.querySelector('textarea')!.value = w.text;
+    const feld = d.querySelector('textarea')!;
+    feld.value = w.text;
+    mitMikrofon(feld, () => schau.querySelector(`.wunsch[data-nr="${w.nr}"] textarea`));
     return d;
   });
   if (!karten.length) { const p = document.createElement('p'); p.className = 'leise'; p.textContent = 'Noch keine. Tippe auf „Einkreisen“ und zieh einen Kreis um etwas in der Arena.'; liste.replaceChildren(h, p); }
@@ -458,7 +461,7 @@ function schleife(t: number): void {
   $('.jetzt').textContent = band.name(stelle) || 'Ruhe';
 }
 
-haltAktuell(() => !kampf && !document.activeElement?.matches('textarea'));
+haltAktuell(() => !kampf && !diktiert() && !document.activeElement?.matches('textarea'));
 addEventListener('resize', () => welt.passeAn());
 maleWuensche(); maleKnoepfe();
 

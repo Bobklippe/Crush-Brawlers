@@ -1,21 +1,35 @@
+import { diktiert, mitMikrofon } from './diktat';
 import { einsetzen, schreibeName } from './namen';
-import { Ablehnung, konto, type TeamWunsch, type WunschStand, type WunschTat } from './netz/konto';
+import { Ablehnung, konto, type TeamWunsch, type WunschArt, type WunschStand, type WunschTat } from './netz/konto';
 import { el, GRUND, knopf, zeigeMeldung } from './rangliste';
-import { text } from './texte';
+import { text, type TextSchluessel } from './texte';
+
+const ARTEN: [WunschArt, TextSchluessel][] = [['allgemein', 'wunschArtAllgemein'], ['arena', 'wunschArtArena'], ['figur', 'wunschArtFigur']];
+const ENTWURF = 'crush-brawlers-wunsch';
 
 /** Gemeinsame Wunschliste des Teams. Was wer darf, entscheidet der Server, hier fehlen nur die Knöpfe dazu. */
 export class Wunschliste {
   readonly fenster = el('dialog', 'menue rang wunschliste');
   private readonly inhalt = el('div');
   private readonly meldung = el('p', 'meldung');
+  private readonly reiter = el('div', 'reiterwahl');
+  private readonly neu = el('div', 'neu');
+  private readonly entwurf = el('textarea');
+  private art: WunschArt = 'allgemein';
   private stand: WunschStand | null = null;
   private gezeigt = '';
   private uhr = 0;
+  private legt = false;
+  /** Angefangene Änderungen, damit sie Reiterwechsel und neue Wünsche der anderen überstehen. `alt` ist der Text, auf dem sie beruhen. */
+  private readonly angefangen = new Map<number, { alt: string; neu: string }>();
 
   constructor() {
     const fuss = el('div', 'fuss');
     fuss.append(knopf('haupt', 'zurueck', () => this.fenster.close()));
-    this.fenster.append(el('h2', '', 'wunschliste'), el('p', 'hilfe', 'wunschWozu'), this.meldung, this.inhalt, fuss);
+    this.fenster.append(el('h2', '', 'wunschliste'), el('p', 'hilfe', 'wunschWozu'), this.reiter, this.neu, this.meldung, this.inhalt, fuss);
+    this.entwurf.maxLength = 1400;
+    try { this.entwurf.value = localStorage.getItem(ENTWURF) ?? ''; } catch { /* kein Speicher */ }
+    this.entwurf.addEventListener('input', () => { try { localStorage.setItem(ENTWURF, this.entwurf.value); } catch { /* kein Speicher */ } });
     this.fenster.addEventListener('close', (e) => { e.stopPropagation(); clearInterval(this.uhr); });
   }
 
@@ -30,8 +44,37 @@ export class Wunschliste {
     this.uhr = window.setInterval(() => { if (!document.hidden && !this.tippt()) void this.tu(undefined, true); }, 8000);
   }
 
+  /** Reiter und darunter der Weg zu einem neuen Wunsch dieser Art. */
+  private maleKopf(): void {
+    this.reiter.replaceChildren(...ARTEN.map(([a, s]) => {
+      const k = knopf('', s, () => { this.art = a; this.leereMeldung(); this.gezeigt = ''; this.male(); }), n = this.stand?.wuensche.filter((w) => w.art === a && !w.frei).length;
+      k.setAttribute('aria-selected', String(a === this.art));
+      if (n) { const z = el('span', 'zahl'); z.textContent = String(n); k.append(z); }
+      return k;
+    }));
+    const art = this.neu.dataset.art === this.art;
+    this.neu.dataset.art = this.art;
+    if (art) return;
+    if (this.art !== 'allgemein') return this.neu.replaceChildren(this.art === 'arena' ? knopf('', 'wunschNeuArena', () => { location.href = 'arena.html'; }) : knopf('', 'wunschNeuFigur', () => { location.href = 'diashow.html'; }));
+    this.entwurf.placeholder = text('wunschNeu');
+    this.neu.replaceChildren(this.entwurf, knopf('haupt', 'wunschDazu', () => void this.lege()));
+    mitMikrofon(this.entwurf);
+  }
+  private async lege(): Promise<void> {
+    const t = this.entwurf.value.trim();
+    if (!t || this.legt) return;
+    this.legt = true;
+    try {
+      await konto.schicke(t, 'allgemein');
+      this.entwurf.value = '';
+      this.entwurf.dispatchEvent(new Event('input'));
+      this.leereMeldung();
+      await this.tu(undefined, true);
+    } catch (e) { zeigeMeldung(this.meldung, GRUND[e instanceof Ablehnung ? e.grund : 'netz']); }
+    this.legt = false;
+  }
   private leereMeldung(): void { delete this.meldung.dataset.text; this.meldung.textContent = ''; }
-  private tippt(): boolean { return [...this.inhalt.querySelectorAll('textarea')].some((t) => t === document.activeElement || t.value !== t.defaultValue); }
+  private tippt(): boolean { return diktiert() || (this.inhalt.contains(document.activeElement) && document.activeElement instanceof HTMLTextAreaElement); }
 
   private async tu(t?: WunschTat, leise = false): Promise<void> {
     try {
@@ -53,19 +96,15 @@ export class Wunschliste {
     const s = this.stand, neu = JSON.stringify(s);
     if (s && neu === this.gezeigt && erledigt === undefined) return;
     this.gezeigt = neu;
+    if (erledigt !== undefined) this.angefangen.delete(erledigt);
+    this.maleKopf();
     if (!s) return this.inhalt.replaceChildren(el('p', 'hilfe', 'moment'));
-    const angefangen = new Map([...this.inhalt.querySelectorAll('textarea')].filter((t) => t.value !== t.defaultValue && Number(t.dataset.nr) !== erledigt).map((t) => [t.dataset.nr, t]));
-    const offen = s.wuensche.filter((w) => !w.frei), frei = s.wuensche.filter((w) => w.frei);
+    const offen = s.wuensche.filter((w) => w.art === this.art && !w.frei), frei = s.wuensche.filter((w) => w.art === this.art && w.frei);
     this.inhalt.replaceChildren(
-      ...(s.wuensche.length ? [] : [el('p', 'hilfe', 'wunschLeer')]),
+      ...(offen.length + frei.length ? [] : [el('p', 'hilfe', 'wunschLeer')]),
       ...(offen.length ? [el('h3', '', 'wunschOffen'), ...offen.map((w) => this.karte(w, s.chef))] : []),
       ...(frei.length ? [el('h3', '', 'wunschFrei'), ...frei.map((w) => this.karte(w, s.chef))] : []),
     );
-    for (const t of this.inhalt.querySelectorAll('textarea')) {
-      const a = angefangen.get(t.dataset.nr);
-      // Hat inzwischen jemand anders gespeichert, gilt dessen Text
-      if (a && a.defaultValue === t.defaultValue) { t.value = a.value; t.dispatchEvent(new Event('input')); }
-    }
   }
 
   private karte(w: TeamWunsch, chef: boolean): HTMLElement {
@@ -79,9 +118,16 @@ export class Wunschliste {
       feld.maxLength = 1500;
       feld.defaultValue = w.text;
       feld.dataset.nr = String(w.nr);
-      feld.addEventListener('input', () => { sichern.hidden = feld.value === feld.defaultValue; });
-      sichern.hidden = true;
+      const a = this.angefangen.get(w.nr);
+      // Hat inzwischen jemand anders gespeichert, gilt dessen Text
+      if (a?.alt === w.text) feld.value = a.neu; else this.angefangen.delete(w.nr);
+      feld.addEventListener('input', () => {
+        sichern.hidden = feld.value === w.text;
+        if (sichern.hidden) this.angefangen.delete(w.nr); else this.angefangen.set(w.nr, { alt: w.text, neu: feld.value });
+      });
+      sichern.hidden = feld.value === w.text;
       k.append(feld);
+      mitMikrofon(feld, () => this.inhalt.querySelector(`textarea[data-nr="${w.nr}"]`));
       taten.append(knopf('', 'wunschLoeschen', () => { if (confirm(einsetzen(text('wunschFrageWeg'), w.name))) void this.tu({ tat: 'weg', nr: w.nr, fassung: w.fassung }); }), sichern);
       if (chef) taten.append(knopf('ja', 'wunschFreigeben', () => void this.tu({ tat: 'frei', nr: w.nr, fassung: w.fassung, text: feld.value })));
     } else {

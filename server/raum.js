@@ -32,6 +32,7 @@ export default {
     const kopf = { 'Access-Control-Allow-Origin': herkunft, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin', 'Cache-Control': 'no-store' };
     if (anfrage.method === 'OPTIONS') return new Response(null, { status: 204, headers: kopf });
     if (anfrage.method !== 'POST') return new Response('Nur POST', { status: 405, headers: kopf });
+    if (weg === 'diktat') { const { status, daten } = await diktat(anfrage, umgebung, url); return Response.json(daten, { status, headers: kopf }); }
     let k = {};
     try { const t = await anfrage.text(); if (t.length < 2000) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
     // Die Netzadresse nur als Prüfwert, sie dient allein der Bremse gegen Durchprobieren
@@ -41,6 +42,34 @@ export default {
     return Response.json(daten, { status, headers: kopf });
   },
 };
+
+/** Schreibt eine Aufnahme auf, nur für das Team. Die Aufnahme wird weder gespeichert noch protokolliert. */
+async function diktat(anfrage, umgebung, url) {
+  const nein = (fehler, status) => ({ status, daten: { fehler } });
+  // Zwei Minuten WAV sind knapp vier MB. Ohne Aufnahme fragt das Gerät nur, ob noch etwas übrig ist
+  const lang = Number(anfrage.headers.get('Content-Length') ?? NaN), liste = umgebung.LISTE.get(umgebung.LISTE.idFromName('alle')), frage = lang < 100;
+  if (!(lang <= 4_200_000)) return nein('eingabe', 413);
+  const darf = await liste.darfDiktieren((anfrage.headers.get('Authorization') ?? '').replace('Bearer ', ''), frage ? 0 : Math.ceil(lang / 32_000));
+  if (darf !== 'ja') return nein(darf, { abgemeldet: 401, nurTeam: 403 }[darf] ?? 429);
+  if (frage) return { status: 200, daten: { text: '' } };
+  const b = new Uint8Array(await anfrage.arrayBuffer());
+  if (b.length < 1000 || b.length > 4_200_000 || String.fromCharCode(...b.slice(0, 4)) !== 'RIFF') return nein('eingabe', 400);
+  let audio = '';
+  for (let i = 0; i < b.length; i += 24_576) audio += btoa(String.fromCharCode(...b.subarray(i, i + 24_576)));
+  const en = url.searchParams.get('s') === 'en';
+  try {
+    const r = await umgebung.AI.run('@cf/openai/whisper-large-v3-turbo', { audio, task: 'transcribe', language: en ? 'en' : 'de', vad_filter: true, condition_on_previous_text: false, initial_prompt: en ? NAMEN_EN : NAMEN_DE });
+    const text = String(r?.text ?? '').replace(/\s+/g, ' ').trim();
+    // Bei Stille erfindet das Modell gern einen Abspann
+    return { status: 200, daten: { text: /^(untertitel|subtitles|copyright|vielen dank( fürs zuschauen)?|thanks for watching)[^,]{0,60}$/i.test(text) ? '' : text } };
+  } catch (f) {
+    if (/daily free allocation|neurons|4006/i.test(String(f?.message ?? f))) { await liste.diktatLeer(); return nein('leer', 429); }
+    console.log('Diktat', String(f?.message ?? f).slice(0, 200)); return nein('netz', 502);
+  }
+}
+/** Damit das Modell unsere Eigennamen richtig schreibt. */
+const NAMEN_DE = 'Wünsche für das Spiel Crush Brawlers mit Tilda, Onno, Adnaya, Beepbob und Sojina. Arenen: Dachgarten, Leuchtturm, Traummond, Trägerschiff und Burgruine.';
+const NAMEN_EN = 'Wishes for the game Crush Brawlers with Tilda, Onno, Adnaya, Beepbob and Sojina.';
 
 /** Der Briefkasten aus dem Charaktereditor und die Ergebnisse fürs Balancing. Lesen geht nur mit dem geheimen Schlüssel POST_GEHEIM. */
 async function lies(anfrage, umgebung, url) {
