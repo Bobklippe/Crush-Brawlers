@@ -1,0 +1,5 @@
+/* Griff zum Aufziehen der Seitenleiste, gleich in allen Editoren */
+.griff { min-height: 30px; padding: 0; background: none; touch-action: none; cursor: ns-resize; display: grid; place-items: center; }
+.griff svg { width: 24px; height: 24px; box-sizing: content-box; padding: 0 22px; border-radius: 999px; background: #43306b; fill: none; stroke: var(--gold); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.griff:hover { background: none; }
+.neben .griff { cursor: ew-resize; min-height: 0; } .neben .griff svg { padding: 14px 0; transform: none; } .neben .griff path { transform: rotate(90deg); transform-origin: 12px 12px; }

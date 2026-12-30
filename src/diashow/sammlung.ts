@@ -80,6 +80,7 @@ export const PAPA_KAI: Sammlung = {
   figur: 'kai', name: 'Beepbob', beispiel: 'Helm von B, aber mit Visier, Kanone dicker', kopf: 0.56, gross: 1.25,
   titel: 'Beepbob',
   frage: 'Welcher Anzug passt zu Beepbob?',
+  gewaehlt: { Helm: 'K', Anzug: 'K', Fluegel: 'K', Kanone: 'K', Schwert: 'K', Farbe: 'K' },
   modell: 'modelle/entwuerfe-kai.glb',
   figurweise: {
     zuege: [zug('stehen', 'Stehen', 0, 1.24, 2.75, 1.75), zug('rennen', 'Rennen', 0.75, 1.2, 2.75, 1.9), zug('schuss', 'Schuss', 1.0, 1.24, 2.9, 2.5), zug('schwert', 'Schwert', 0.55, 1.32, 3.2, 2.7), zug('flug', 'Fliegen', 0.1, 1.55, 3.3, 2.5), zug('feger', 'Feger', 0.85, 0.95, 2.6, 2.3)],

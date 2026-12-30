@@ -24,6 +24,8 @@ button.feld:hover { background: rgb(255 200 97 / 0.10); }
 .pfeil { position: absolute; top: 45%; width: 52px; height: 64px; padding: 0 0 8px; font-size: 48px; line-height: 1; }
 .links { left: max(10px, env(safe-area-inset-left)); } .rechts { right: max(10px, env(safe-area-inset-right)); }
 [data-art=alle] .pfeil { display: none; }
+/* Liegt die Auswahl unten, müssen die Pfeile darüber bleiben */
+[data-art=mischen]:not(.neben) .pfeil { top: 25%; }
 
 footer { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); display: grid; gap: 10px; justify-items: center; pointer-events: none; }
 footer button { pointer-events: auto; }
@@ -82,7 +84,7 @@ textarea::placeholder { color: #b9a9d6; }
   .werkzeug button { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
 }
 @media (max-height: 480px) {
-  .figuren { margin-top: 2px; gap: 4px; flex-wrap: wrap; max-width: calc(100vw - 430px); } .figuren a { padding: 4px 10px; white-space: nowrap; }
+  .figuren { margin-top: 2px; gap: 4px; flex-wrap: wrap; } .figuren a { padding: 4px 10px; white-space: nowrap; }
 }
 
 /* Ganze Figuren: Bewegungen als eigene Reihe, sechs Teile mit je zehn Buchstaben */
@@ -101,7 +103,7 @@ textarea::placeholder { color: #b9a9d6; }
   .ganz .feld b { left: 8px; bottom: 4px; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  .ganz h1 { display: none; } .ganz header { min-height: 58px; } .ganz .figuren { gap: 3px; margin-top: 4px; flex-wrap: wrap; max-width: calc(100vw - 530px); } .ganz .figuren a { padding: 5px 9px; }
+  .ganz h1 { display: none; } .ganz header { min-height: 58px; } .ganz .figuren { gap: 3px; margin-top: 4px; flex-wrap: wrap; } .ganz .figuren a { padding: 5px 9px; }
   .ganz .werkzeug { gap: 4px; flex-wrap: nowrap; } .ganz .werkzeug button { padding: 4px 8px; font-size: 16px; white-space: nowrap; } .ganz .zuege { gap: 3px; }
   /* Mischen: Auswahl rechts neben der Figur statt darunter */
   .ganz .karte .haupt { min-height: 38px; }
@@ -125,9 +127,6 @@ textarea::placeholder { color: #b9a9d6; }
 [data-art=mischen] footer { padding: 0 0 max(8px, env(safe-area-inset-bottom)); gap: 8px; background: rgb(29 18 51 / 0.92); border-radius: 16px 16px 0 0; pointer-events: auto; justify-items: stretch; }
 [data-art=mischen] nav { justify-content: center; }
 [data-art=mischen] .tafel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
-.griff { min-height: 30px; padding: 0; background: none; touch-action: none; cursor: ns-resize; display: grid; place-items: center; }
-.griff svg { width: 24px; height: 24px; box-sizing: content-box; padding: 0 22px; border-radius: 999px; background: #43306b; fill: none; stroke: var(--gold); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.griff:hover { background: none; }
 .fach { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #7a63a8 transparent; }
 .innen { display: grid; gap: 14px; padding: 2px max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left)); }
 .reihen { display: grid; gap: 5px; align-content: start; min-width: 0; }
@@ -150,7 +149,6 @@ button:disabled { opacity: 0.55; cursor: default; } [hidden] { display: none !im
 .neben[data-art=mischen] footer { background: none; border-radius: 0; pointer-events: none; }
 .neben[data-art=mischen] .tafel { position: fixed; top: 0; padding-top: 58px; right: 0; bottom: 0; grid-template: minmax(0, 1fr) / 30px minmax(0, 1fr); background: rgb(29 18 51 / 0.94); border-radius: 16px 0 0 0; pointer-events: auto; }
 .neben .tafel.zu { width: calc(30px + env(safe-area-inset-right)); }
-.neben .griff { cursor: ew-resize; min-height: 0; } .neben .griff svg { padding: 14px 0; transform: none; } .neben .griff path { transform: rotate(90deg); transform-origin: 12px 12px; }
 .neben .innen { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 4px; }
 .neben .reihe { gap: 3px; } .neben .reihe span { flex-basis: 54px; font-size: 16px; } .neben .reihe button { min-height: 36px; }
 .neben[data-art=mischen] nav { justify-content: flex-start; padding-left: max(10px, env(safe-area-inset-left)); gap: 3px; }
@@ -163,3 +161,18 @@ button:disabled { opacity: 0.55; cursor: default; } [hidden] { display: none !im
 @media (orientation: portrait) {
   header p { display: none; } #schau header { min-height: 122px; padding-bottom: 0; } #schau.ganz header { min-height: 150px; }
 }
+
+/* Skin-Editor, teilt sich die Leiste mit dem Mischen */
+.modus { display: flex; gap: 6px; } .modus button { flex: 1; min-height: 38px; padding: 4px 8px; background: #43306b; } .modus [aria-selected=true] { background: var(--papier); color: var(--nacht); }
+.skin { display: none; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; } [data-modus=skin] .skin { display: grid; } [data-modus=skin] :is(.reihen, .antwort) { display: none; }
+.skin label { display: block; } .skin input { display: block; width: 100%; min-height: 42px; margin-top: 4px; padding: 6px 10px; font: inherit; color: var(--papier); background: var(--nacht); border: 1px solid #7a63a8; border-radius: 10px; user-select: text; -webkit-user-select: text; } .skin input::placeholder { color: #b9a9d6; }
+.skin textarea { margin: 4px 0 0; resize: none; touch-action: pan-y; } .skinhilfe { color: #d9cdf0; font-size: 16px; } .skinmeldung:empty { display: none; } .skinmeldung { color: var(--gold); }
+.abschnitte { display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr); } .skin details { border-radius: 10px; background: #43306b; } .skin details[open] { padding-bottom: 8px; box-shadow: inset 0 0 0 2px var(--gold); } .skin details > .mitMikro { margin: 0 8px; }
+.skin summary { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 12px; cursor: pointer; list-style: none; } .skin summary::-webkit-details-marker { display: none; } .skin summary b { flex: none; } .skin summary span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: #b9a9d6; font-size: 16px; } .skin .voll summary span { color: var(--gold); }
+.skin .knoepfe { display: flex; gap: 8px; margin: 0; } .skin .knoepfe button { flex: 1; background: #43306b; } .skin .knoepfe .haupt { flex: 2; background: var(--gold); }
+.reihe.fehlt span { flex: 1 1 auto; } .reihe.fehlt em { font-style: normal; font-size: 15px; color: #b9a9d6; } .reihe.fehlt button { flex: none; width: auto; padding: 0 12px; }
+@media (min-width: 900px) { .modus, .skin { grid-column: 1 / -1; } .skin { width: min(1000px, 92vw); } .abschnitte { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.neben .abschnitte { grid-template-columns: minmax(0, 1fr); } .neben .skin { width: auto; }
+.neben[data-art=mischen] nav { max-width: calc(100vw - var(--tafel, 0px) - 6px); flex-wrap: wrap; }
+@media (max-width: 760px) { .neben[data-art=mischen] nav { gap: 2px; padding-left: 6px; } .neben[data-art=mischen] nav button { padding-inline: 5px; } }
+.skin .wahl { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 6px; } .skin .wahl button { min-height: 40px; padding: 4px 12px; font-size: 16px; background: var(--nacht); } .skin .wahl [aria-pressed=true] { background: var(--papier); color: var(--nacht); }

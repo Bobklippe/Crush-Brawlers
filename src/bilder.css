@@ -1,0 +1,13 @@
+/* Bilder in Wunschtexten, in allen Editoren und in der Wunschliste */
+.mitMikro > button.bildknopf { right: 57px; background: #43306b !important; color: #fff1da !important; box-shadow: inset 0 0 0 2px #7a63a8; } .mitMikro > .bildknopf:disabled { opacity: 0.5; }
+.mitMikro.zieht > textarea { outline: 3px dashed #ffc861; outline-offset: 2px; }
+.bilderreihe { display: flex; flex-wrap: wrap; gap: 8px; } .bilderreihe:not(:empty) { margin-top: 8px; }
+.bilderreihe span { position: relative; }
+.bilderreihe button { position: relative; display: block; width: 84px; height: 62px; min-height: 0; min-width: 0; padding: 0; border: 0; border-radius: 9px; overflow: hidden; background: #43306b; cursor: pointer; }
+.bilderreihe img { display: block; width: 100%; height: 100%; object-fit: cover; } .bilderreihe img:not([src]) { visibility: hidden; }
+.bilderreihe small { position: absolute; left: 4px; bottom: 3px; padding: 0 6px; border-radius: 6px; background: rgb(29 18 51 / 0.85); color: #fff1da; font-size: 14px; line-height: 1.35; }
+.bilderreihe .weg { position: absolute; right: -7px; top: -7px; width: 30px; height: 30px; border-radius: 50%; background: #1d1233; color: #fff1da; font-size: 20px; line-height: 1; }
+.bildsagt { margin: 0; font-size: 16px; color: #ffc861; } .bildsagt:not(:empty) { margin-top: 5px; }
+dialog.wunschbild { max-width: 96vw; max-height: 96dvh; margin: auto; padding: 10px; border: 0; border-radius: 16px; background: #1d1233; } dialog.wunschbild::backdrop { background: rgb(12 6 26 / 0.8); }
+.wunschbild img { display: block; max-width: calc(96vw - 20px); max-height: calc(96dvh - 78px); border-radius: 9px; }
+.wunschbild button { display: block; width: 100%; min-height: 46px; margin-top: 10px; border: 0; border-radius: 12px; background: #ffc861; color: #2a1740; font: 600 19px 'Barlow Condensed', sans-serif; cursor: pointer; }

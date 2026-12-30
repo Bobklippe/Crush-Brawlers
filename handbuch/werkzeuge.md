@@ -2,12 +2,22 @@
 
 Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 
+## Gemeinsamer Aufbau, gilt für jedes neue Werkzeug
+
+- Links oben runde Auswahlknöpfe mit „Zum Spiel“ am Ende, rechts oben die Werkzeuge, dazu eine Leiste mit Griff zum Ziehen und Zuklappen: quer rechts, hochkant unten. Griff und Stil: `src/werkbank.ts`, `src/werkbank.css`.
+- Jedes Textfeld bekommt ein Mikrofon (`mitMikrofon`). Was jemand geschrieben hat, bleibt auf dem Gerät gespeichert, bis es abgeschickt ist.
+- **Immer hochkant und quer prüfen:** `node werkzeuge/werkbank.mjs [arena|figur|klang|liste]`, dauert lange, im Hintergrund starten und dabei keine Quelldateien ändern. Bilder in `pruefbilder/bank_*`. Neues Werkzeug dort eintragen.
+
 ## Charaktereditor (`diashow.html?figur=tilda|onno|adnaya|kai|sojina`)
 
 - Zeigt Entwürfe mit Buchstaben, mischbar je Teil, mit Bewegungen, Zoom und Farben. Code: `src/diashow/` (`sammlung.ts` alle Entwürfe, Namen und die gewählte Mischung in `gewaehlt`, `buehne.ts` Bild, `main.ts` Bedienung). Prüfen mit `node werkzeuge/diashow.mjs`.
 - Entwürfe entstehen aus Skripten und lassen sich jederzeit neu bauen: Köpfe `blender/koepfe.py`, `onno_koepfe.py`, `adnaya_koepfe.py`, ganze Figuren `papakai_teile.py` und `papakai_ausruestung.py` (Beepbob, Kürzel `kai`), `sojina_teile.py`. Fertige Modelle: `public/modelle/koepfe*.glb`, `entwuerfe-*.glb`. Entwürfe nie löschen, auch nicht gewählte.
 - Im Modell heißen die Netze `<Teil>_<Buchstabe>`, danach richtet sich der Editor.
 - **Jede neue Figur bekommt von Anfang an getrennte Teile:** Gesicht, Haare, Kopfschmuck oder Helm, Oberteil, Unterteil, Schuhe, Waffe, Farbe, je nach Figur mehr. Oberteil und Unterteil immer getrennt, und jedes Oberteil muss zu jedem Unterteil passen (gleiche Naht an der Taille, unter Röcken eine Hose, nie nackte Haut). Vorbild: `sojina_teile.py`. Tilda, Onno und Adnaya haben bisher nur wählbare Köpfe.
+- **Abschnitte:** `src/diashow/abschnitte.ts` ist die eine Liste für alle Figuren. Hauptabschnitte ohne Varianten zeigt der Editor mit „Wünschen“. Ein neuer Abschnitt dort erscheint sofort bei jeder Figur, danach die Varianten für alle Figuren in Blender bauen.
+- **Skin-Editor:** „Skin entwerfen“ in der Leiste (`src/diashow/skin.ts`). Name, Thema und je Abschnitt ein Wunsch, landet unter „Skins“ in der Wunschliste. Eigene Skins lassen sich von dort wieder öffnen und ändern, fremde dienen als Vorlage. Geht als lesbarer Text hin und zurück (`alsText`, `ausText`).
+- **Fünf Vorschläge je Abschnitt, Pflicht:** `src/diashow/vorschlaege.ts`, für jede Figur, jeden Abschnitt und jeden weiteren Skin, immer im Stil des Skins. Fehlt etwas, meldet es `tsc`. Es sind Ideen in Worten, gebaut wird, was die drei freigeben.
+- **Licht und Effekte:** `src/diashow/wirkung.ts`, je fünf zum Auswählen mit Vorschau aus den Teilchen des Spiels: Leuchten, Teilchen, Schlageffekte. Gibt es bisher nur im Editor, noch nicht im Kampf.
 - Neuer Teil im Editor: Netze in Blender benennen, Zeile unter `teile` in `sammlung.ts`, alte gespeicherte Mischungen in `main.ts` umrechnen (Beispiel: `Kleid` wurde zu `Oberteil` und `Unterteil`).
 - Eine Auswahl liegt bis zum Abschicken nur im Browser des Geräts. Abgeschickte Post holt `node .werkzeuge/post.mjs warte` ab. Sofort in den Steckbrief der Figur schreiben, nach dem Einbau auch in `gewaehlt`.
 
@@ -16,6 +26,19 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 **Wunschliste:** Wünsche aus beiden Editoren landen in einer gemeinsamen Liste im Clan-Fenster (`src/wunschliste.ts`, `wunsch` in `server/liste.js`). Alle im Clan HenSoKai sehen alles, jeder ändert und löscht seine eigenen, der Clan-Chef alle. Nur der Chef gibt frei, erst dann kommt ein Wunsch in den Briefkasten, den `post.mjs` abholt. Der Server prüft das, auch dass der Chef den neuesten Text gesehen hat. Prüfen mit `node werkzeuge/wunschliste.mjs` (nur lokal). Drei Reiter: Allgemein (Wunsch direkt in der Liste schreiben, kommt als „Allgemeiner Wunsch: …“ an), Arenen, Figuren.
 
 **Diktieren:** `src/diktat.ts` setzt mit `mitMikrofon(textarea)` ein Mikrofon in jedes Wunschfeld. Zuerst schreibt Whisper (`whisper-large-v3-turbo` über Cloudflare Workers AI, `diktat` in `server/raum.js`), höchstens zwei Minuten am Stück. Kostenlos sind gut 210 Minuten am Tag für das ganze Spiel, ein gemeinsamer Topf mit Grenze bei 195 (`DIKTAT_ALLE` in `liste.js`). Ist er leer, übernimmt von selbst die Spracherkennung des Browsers bis zum nächsten Tag (2 Uhr Sommerzeit, 1 Uhr Winterzeit). Aufnahmen werden nirgends gespeichert. Neue Eigennamen in `NAMEN_DE` eintragen, dann schreibt Whisper sie richtig. Prüfen mit `node werkzeuge/diktat.mjs <wav> <txt>`, die Datei spricht eine Windows-Stimme.
+
+**Bilder in Wünschen:** Jedes Feld mit Mikrofon hat auch einen Bildknopf (`src/bilder.ts`), dazu Einfügen und Hineinziehen. Im Text steht `[Bild 12]`. Der Browser verkleinert auf höchstens 1280 Punkte und zeichnet neu, dadurch fallen Ort und Kameradaten weg. Der Server (`wunschbild` in `server/liste.js`) zeigt sie nur dem Team, der Werkstatt erst nach der Freigabe. `node .werkzeuge/post.mjs` legt sie nach `.werkzeuge/wunschbilder/`, einzeln mit `post.mjs bild 12`. Prüfen: `node werkzeuge/wunschbild.mjs`.
+
+**Während einer langen Prüfung weiterbauen:** `npm run fertig`, `docs/` nach `pruefbilder/kopie` kopieren, `node werkzeuge/kopie.mjs pruefbilder/kopie 4201`, dann `SEITE=http://localhost:4201/Crush-Brawlers/ node werkzeuge/werkbank.mjs`. Nicht `vite preview` nehmen, das weist den Prüfbrowser ab. Nie zwei Prüfungen zugleich, beide brauchen denselben Testclan.
+
+## Klang-Editor (`klang.html#figur|bewegung`)
+
+- Jede Bewegung jeder Figur in 3D, vorgeführt von den echten Regeln (`src/klangschau/zuege.ts`). Die Liste entsteht aus `src/anleitung.ts` und `ALLGEMEIN`, neue Figuren und Angriffe erscheinen von selbst. `tests/klangschau.test.ts` prüft, dass jede Bewegung wirklich vorkommt.
+- Je Bewegung zwei Klänge. Quelle: Vorschläge, Mikrofon, Ton- oder Videodatei. Dazu Schnittgriffe, Lautstärke, Tonhöhe, Einsatz (früher oder später), Textfeld. Gespeichert im Browser, Aufnahmen in dessen Datenbank.
+- **Vorschläge:** `public/klangvorschlaege/<figur>.mp3` und `.json`, je Bewegung fünf, erzeugt mit `klang/erfinde.py` (freies Modell, liegt nur lokal in `.werkzeuge/moss`). Unter `*` steht, was es bei jeder Bewegung gibt: Adnayas 72 echte Aufnahmen (`klang/vorhandene.py`). Für sie werden keine Klänge erfunden.
+- **Eigene Aufnahmen** gehen erst beim Abschicken mit, zugeschnitten als WAV (`wunschton` in `server/liste.js`). Hören kann sie nur das Team, die Werkstatt erst nach der Freigabe durch den Clan-Chef. `node .werkzeuge/post.mjs` legt sie nach `.werkzeuge/wunschtoene/`, einzeln mit `post.mjs ton 17`. „Nur als Vorlage“ (`m`): mit `klang/erfinde.py --vorlage` einen fertigen Klang daraus machen. „Genau so“: direkt zuteilen. Ins öffentliche Spiel kommt nur, was freigegeben und zugeteilt ist.
+- **Berichtigen vor der Freigabe:** Verfasser und Clan-Chef öffnen einen Klang-Wunsch aus der Liste und ändern Auswahl, Schnitt, Lautstärke und Text.
+- **Ins Spiel:** freigegebenen Wunsch mit `python klang/zuteilen.py '<Zeile ab #{>'` einbauen. Schreibt `klang/zuteilung.json`, `public/klang/zuege.mp3`, `src/klang/zuege.ts`. Im Kampf wählt `spieleZug` (`src/klang/ton.ts`) zufällig, bei schneller Wiederholung sicher den anderen, mit leicht wechselnder Tonhöhe.
 
 ## Arena-Editor (`arena.html?arena=dachgarten|leuchtturm|traummond|traeger|burgruine`)
 

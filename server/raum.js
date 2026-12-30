@@ -16,7 +16,7 @@ export default {
     const url = new URL(anfrage.url), herkunft = anfrage.headers.get('Origin') ?? '';
     const erlaubt = HERKUNFT.some((h) => h.test(herkunft));
     const raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1], weg = /^\/konto\/([a-z]{2,6})$/.exec(url.pathname)?.[1];
-    if (url.pathname === '/post' || url.pathname === '/kaempfe') return lies(anfrage, umgebung, url);
+    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton') return lies(anfrage, umgebung, url);
     if (raum) {
       if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
       if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
@@ -33,8 +33,16 @@ export default {
     if (anfrage.method === 'OPTIONS') return new Response(null, { status: 204, headers: kopf });
     if (anfrage.method !== 'POST') return new Response('Nur POST', { status: 405, headers: kopf });
     if (weg === 'diktat') { const { status, daten } = await diktat(anfrage, umgebung, url); return Response.json(daten, { status, headers: kopf }); }
+    const anhang = { 'wbild image/jpeg': ['bild', 400_000], 'wton audio/wav': ['ton', 1_300_000] }[`${weg} ${anfrage.headers.get('Content-Type')}`];
+    if (anhang) {
+      // Bild oder Ton zu einem Wunsch. Der Browser hat es schon verkleinert, größer nimmt der Server es nicht
+      const lang = Number(anfrage.headers.get('Content-Length') ?? NaN);
+      if (!(lang > 100 && lang <= anhang[1])) return Response.json({ fehler: 'eingabe' }, { status: 413, headers: kopf });
+      const { status, daten } = await umgebung.LISTE.get(umgebung.LISTE.idFromName('alle')).nimmAnhang(anhang[0], (anfrage.headers.get('Authorization') ?? '').replace('Bearer ', ''), await anfrage.arrayBuffer());
+      return Response.json(daten, { status, headers: kopf });
+    }
     let k = {};
-    try { const t = await anfrage.text(); if (t.length < 2000) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
+    try { const t = await anfrage.text(); if (t.length < 6000) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
     // Die Netzadresse nur als Prüfwert, sie dient allein der Bremse gegen Durchprobieren
     const ort = anfrage.headers.get('CF-Connecting-IP') ?? '';       // setzt online immer Cloudflare selbst
     const netz = ['127.0.0.1', '::1'].includes(ort) ? 'lokal' : [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`netz ${ort}`)))].slice(0, 8).join('.');
@@ -77,6 +85,7 @@ async function lies(anfrage, umgebung, url) {
   const soll = umgebung.POST_GEHEIM ?? '', a = await summe(soll), b = await summe((anfrage.headers.get('Authorization') ?? '').replace('Bearer ', ''));
   if (soll.length < 32 || !crypto.subtle.timingSafeEqual(a, b)) return new Response('Nicht erlaubt', { status: 403 });
   const liste = umgebung.LISTE.get(umgebung.LISTE.idFromName('alle'));
+  if (url.pathname === '/bild' || url.pathname === '/ton') { const b = await liste.freierAnhang(url.pathname.slice(1), Number(url.searchParams.get('nr')) || 0); return b ? new Response(b, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : new Response('Fehlt', { status: 404 }); }
   return Response.json(await (url.pathname === '/kaempfe' ? liste.kaempfe() : liste.briefe(Number(url.searchParams.get('nach')) || 0)), { headers: { 'Cache-Control': 'no-store' } });
 }
 

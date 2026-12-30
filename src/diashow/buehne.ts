@@ -15,9 +15,13 @@ import { druck } from '../bild/druck';
 import { AUSSEHEN } from '../bild/figur';
 import { Kette } from '../bild/kette';
 import { WEICH, Weiches } from '../bild/weich';
+import { einstellungen } from '../einstellungen';
+import { ohneWirkung, randlicht, Wirkung, type Wirkungswahl } from './wirkung';
 import type { Sammlung, Zug } from './sammlung';
 
 export type Wahl = Record<string, string>;
+/** Ohne Auswahl leuchtet der Rand so wie bisher. */
+const KANTE = new Color(0.75, 0.5, 0.75), KANTE_GANZ = new Color(0.62, 0.55, 0.85);
 /** Rechteck in CSS-Pixeln, von oben links gemessen. */
 export interface Feld { x: number; y: number; b: number; h: number; /** So viel ist unten von Knöpfen verdeckt. */ unten?: number }
 export const KOPFZUEGE = [['stehen', 'Stehen'], ['rennen', 'Rennen'], ['sieg', 'Jubeln']] as const;
@@ -48,6 +52,8 @@ export class Buehne {
   private readonly wind = new Vector3();
   private naehe = 1;
   private bildfeld: Zug | null = null;
+  private readonly wirkung = new Wirkung();
+  private wahl = ohneWirkung();
   /** Drehung und Kopfnähe (1 = nur der Kopf, 0 = ganze Figur). */
   winkel = 0.45;
   neigung = 0.04;
@@ -74,9 +80,10 @@ export class Buehne {
     gemeinsam.uPinsel.value = pinselstruktur();
     this.himmel = new Himmel(wolken);
     this.himmel.netz.layers.enableAll();
-    this.szene.add(this.himmel.netz);
+    this.wirkung.teilchen.netz.layers.enableAll();
+    this.szene.add(this.himmel.netz, this.wirkung.teilchen.netz);
     new Schatten(16, 16).arena(this.r, new Scene());   // leere Schattenkarte: nichts verdeckt die Sonne
-    const material = gemaelde('figur', 1, { uKante: { value: new Color(0.75, 0.5, 0.75) } });
+    const material = gemaelde('figur', 1, { uKante: { value: KANTE.clone() } });
     vorlage.traverse((o) => {
       if (o instanceof SkinnedMesh) { o.material = material; o.frustumCulled = false; }
     });
@@ -113,7 +120,7 @@ export class Buehne {
     // Jede Figur braucht ihren eigenen Anstrich
     const plaetze = Array.from({ length: 12 }, () => new Color());
     if (ganz) {
-      const m = gemaelde('figur', 1, { uKante: { value: new Color(0.62, 0.55, 0.85) }, uPlaetze: { value: plaetze } });
+      const m = gemaelde('figur', 1, { uKante: { value: KANTE_GANZ.clone() }, uPlaetze: { value: plaetze } });
       m.defines.FARBPLAETZE = 12;
       for (const n of netze) (n as SkinnedMesh).material = m;
     }
@@ -142,6 +149,15 @@ export class Buehne {
     this.vielfach.cameras = this.alle.slice(0, this.sichtbar).map((f) => f.kamera);
     this.passeAn();
   }
+
+  /** Licht und Teilchen der ersten Figur. `zeig` lässt einen Treffer aufblitzen. */
+  wirke(w: Wirkungswahl, zeig = false): void {
+    this.wahl = { ...w };
+    const m = (this.alle[0]?.netze[0] as SkinnedMesh | undefined)?.material as ShaderMaterial | undefined;
+    if (m) randlicht(w, this.s.figurweise ? KANTE_GANZ : KANTE, m.uniforms.uKante!.value as Color);
+    if (zeig) this.wirkung.treffer(w.treffer!, 0, this.hoehe(), einstellungen.ruhig);
+  }
+  private hoehe(): number { return (this.s.mitte ?? 1.02) * 1.75; }
 
   /** Neue Lage der Bildfelder, etwa beim Hineinzoomen. */
   lege(felder: Feld[]): void {
@@ -196,6 +212,7 @@ export class Buehne {
     const z = this.bildfeld, zu = this.s.figurweise?.zuege.find((q) => q.id === this.bewegung);
     if (z && zu) for (const q of ['blick', 'mitte', 'hoch', 'breit'] as const) z[q] += (zu[q] - z[q]) * (1 - Math.exp(-dt * 7));
     druck.schritt(dt);
+    this.wirkung.schritt(dt, this.wahl, 0, this.hoehe());
     const ziel = new Vector3();
     for (const f of this.alle.slice(0, this.sichtbar)) {
       f.mixer.update(dt);

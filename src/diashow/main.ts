@@ -4,11 +4,24 @@ import './diashow.css';
 import { haltAktuell } from '../aktuell';
 import { diktiert, mitMikrofon } from '../diktat';
 import { Ablehnung, konto } from '../netz/konto';
+import { GRIFF, ziehgriff } from '../werkbank';
 import { Buehne, KOPFZUEGE, type Feld, type Wahl } from './buehne';
+import { ABSCHNITTE, ausText, fehlend, type Abschnitt } from './abschnitte';
 import { JETZT, SAMMLUNGEN } from './sammlung';
+import { SkinEditor, type Vorlage } from './skin';
+import { ohneWirkung, WIRKUNG } from './wirkung';
 
 const gewuenscht = new URLSearchParams(location.search).get('figur');
-const S = SAMMLUNGEN.find((s) => s.figur === gewuenscht) ?? SAMMLUNGEN[0]!;
+/** Ein Skin aus der Wunschliste steht hinter dem # in der Adresse. */
+function ausAdresse(): (Vorlage & { figur: string }) | null {
+  try {
+    if (!location.hash.startsWith('#skin=')) return null;
+    const r = JSON.parse(decodeURIComponent(location.hash.slice(6))) as { nr?: unknown; fassung?: unknown; von?: unknown; text?: unknown }, { figur, skin } = ausText(String(r.text ?? ''));
+    return { von: String(r.von ?? ''), figur, skin, ...(typeof r.nr === 'number' && typeof r.fassung === 'number' ? { nr: r.nr, fassung: r.fassung } : {}) };
+  } catch { return null; }
+}
+const vorlage = ausAdresse();
+const S = SAMMLUNGEN.find((s) => (vorlage ? s.name === vorlage.figur : s.figur === gewuenscht)) ?? SAMMLUNGEN[0]!;
 
 type Seite = 'alle' | 'mischen' | (string & {});
 const MERK = `diashow:${S.titel}`;
@@ -32,8 +45,9 @@ schau.insertAdjacentHTML('beforeend', `
   <footer>
     <div class="karte"></div>
     <section class="tafel" aria-label="Mischen">
-      <button class="griff" aria-label="Auswahl größer oder kleiner ziehen, Antippen klappt sie ein und aus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9.5 12 4.5l5 5M7 14.5l5 5 5-5"/></svg></button>
+      ${GRIFF}
       <div class="fach"><div class="innen">
+        <div class="modus" role="tablist"><button role="tab" data-modus="mischen">Mischen</button><button role="tab" data-modus="skin">Skin entwerfen</button></div>
         <div class="reihen"></div>
         <div class="antwort">
           <label for="wunsch">Deine Mischung und Sonderwünsche</label>
@@ -58,22 +72,35 @@ const gleich = (b: string): Wahl => b === S.mischung?.buchstabe ? { ...S.mischun
 
 let seite: Seite = S.start ?? 'alle';
 let mix: Wahl = S.gewaehlt ?? gleich('A');
+/** Gewählte Licht- und Grafikeffekte, A ist der Stand im Spiel. */
+let fx = ohneWirkung();
 let bewegung = 'stehen';
 /** Die zuletzt übernommene Zeile im Textfeld. Nur sie wird beim nächsten Übernehmen ersetzt. */
 let zeile = '';
 let nah = !ganz, tag = false, dreht = true;
 try {
-  const m = JSON.parse(localStorage.getItem(MERK) ?? 'null') as { mix?: Wahl; wunsch?: string; zeile?: string } | null;
+  const m = JSON.parse(localStorage.getItem(MERK) ?? 'null') as { mix?: Wahl; fx?: Record<string, string>; wunsch?: string; zeile?: string } | null;
   // Früher gemerkte Mischungen kennen nur „Kleidung“ für beides
   if (m?.mix?.Kleid) m.mix = { ...m.mix, Oberteil: m.mix.Kleid, Unterteil: m.mix.Kleid };
   if (m?.mix && S.teile.every((t) => m.mix![t.netz]! in t.varianten)) mix = m.mix;
+  for (const k in WIRKUNG) if (m?.fx && m.fx[k]! in WIRKUNG[k]!) fx[k] = m.fx[k]!;
   wunsch.value = m?.wunsch ?? '';
   zeile = m?.zeile ?? '';
 } catch { /* nichts gemerkt */ }
-const merke = () => { try { localStorage.setItem(MERK, JSON.stringify({ mix, wunsch: wunsch.value, zeile })); } catch { /* egal */ } };
+const merke = () => { try { localStorage.setItem(MERK, JSON.stringify({ mix, fx, wunsch: wunsch.value, zeile })); } catch { /* egal */ } };
 
 const buehne = new Buehne(bild);
-haltAktuell(() => !diktiert() && !dialog.open && document.activeElement !== wunsch);
+/** Mischen oder Skin entwerfen, beides in derselben Leiste. */
+let modus: 'mischen' | 'skin' = vorlage || location.hash === '#entwerfen' ? 'skin' : 'mischen';
+const skin = new SkinEditor(S.name, S.figur, vorlage, {
+  groesse: () => stelleTafel(),
+  zeig: (a) => zeigAbschnitt(a),
+});
+innen.append(skin.el);
+if (modus === 'skin') seite = 'mischen';
+function wechsle(m: typeof modus, id = ''): void { modus = m; male(); verteile(true); fach.scrollTop = 0; if (id) skin.oeffne(id); }
+const schreibt = () => !!document.activeElement?.matches('textarea, input');
+haltAktuell(() => !diktiert() && !dialog.open && !schreibt() && !skin.geaendert);
 
 function satz(): string {
   const [erster] = S.teile;
@@ -81,7 +108,8 @@ function satz(): string {
   if (S.teile.every((t) => mix[t.netz] === b)) return b === JETZT ? (S.varianten.find((v) => v.buchstabe === JETZT)!.name) : `${b} (${S.varianten.find((v) => v.buchstabe === b)!.name})`;
   return S.teile.map((t) => `${t.name} ${kurz(mix[t.netz]!)}`).join(', ');
 }
-const auswahl = () => `${S.titel}: ${satz()}`;
+const effekte = () => ABSCHNITTE.filter((a) => a.id in WIRKUNG && fx[a.id] !== 'A').map((a) => `, ${a.name} ${fx[a.id]} (${WIRKUNG[a.id]![fx[a.id]!]})`).join('');
+const auswahl = () => `${S.titel}: ${satz()}${effekte()}`;
 
 /** Handy quer: Die Auswahl steht rechts neben der Figur, sonst darunter. */
 const quer = () => schau.clientWidth > schau.clientHeight * 1.15;
@@ -97,6 +125,7 @@ for (const l in teile) if (teile[l]! > 0) offen[l] = teile[l]!;
 function stelleTafel(): void {
   const l = lage(), t = teile[l]!;
   schau.classList.toggle('neben', l === 'neben');
+  requestAnimationFrame(() => schau.style.setProperty('--tafel', `${l === 'neben' ? tafel.offsetWidth : 0}px`));
   tafel.classList.toggle('zu', t === 0);
   if (l === 'neben') { tafel.style.width = t ? `${t * schau.clientWidth}px` : ''; fach.style.height = ''; } else { tafel.style.width = ''; fach.style.height = `${Math.min(t * schau.clientHeight, innen.offsetHeight)}px`; }
 }
@@ -107,9 +136,24 @@ function mischfeld(): Feld {
   return quer() ? { x: 0, y: 0, b, h, unten: ganz && !nah ? unten : unten * 0.8 } : { x: 0, y: oben, b, h: Math.max(80, h - oben - unten) };
 }
 
+/** Fährt an die Stelle der Figur, um die es gerade geht. */
+function zeigAbschnitt(a: Abschnitt | null): void {
+  const kopf = !ganz && !!a && (a.id === 'gesicht' || a.id === 'haare' || a.id === 'kopf');
+  if (!ganz && nah !== kopf) { nah = kopf; buehne.nah = nah ? 1 : 0; male(); }
+  if (!ganz && kopf) return;
+  verteile(true);
+  const f = grund[0];
+  if (!f || a?.hoehe === undefined) return;
+  // Die gemeinte Stelle rückt in die Mitte des freien Platzes, auch quer über den Knöpfen unten
+  const frei = f.h - (f.unten ?? 0), rand = f.y + f.h, y = f.y + frei * (0.08 + a.hoehe * 0.84);
+  lupe(2.1, f.x + f.b / 2, y, 0, Math.max(f.y + frei / 2 - y, (rand - y) * -1.1));
+}
+
 /** Bildfelder: bei „Alle“ nebeneinander, hochkant zwei Spalten. */
 function verteile(neu = false): void {
   if (seite === 'mischen') stelleTafel();
+  // Die Auswahl der Figuren endet dort, wo die Werkzeuge anfangen
+  $('.figuren').style.maxWidth = quer() ? `${Math.max(150, $('.werkzeug').offsetLeft - $('.figuren').offsetLeft - 14)}px` : '';
   const b = schau.clientWidth, h = schau.clientHeight, art = seite === 'alle' ? 'alle' : `${nah}`;
   // Wer nur den Buchstaben oder ein Teil wechselt, behält Zoom und Ausschnitt genau so, wie er sie eingestellt hat
   if (neu || art !== davorArt) { sicht = { k: 1, x: 0, y: 0 }; fuss = {}; }
@@ -171,7 +215,12 @@ function male(): void {
     karte.innerHTML = `${v.buchstabe === JETZT ? '' : `<strong>${v.buchstabe}</strong>`}<div><h2>${v.name}</h2><p>${v.text}</p></div><button class="haupt" data-tu="nehmen">${v.buchstabe === JETZT ? 'Den alten nehmen' : `${v.buchstabe} nehmen`}</button>`;
   } else if (seite === 'mischen') {
     reihen.innerHTML = S.teile.map((t) => `<div class="reihe" role="group" aria-label="${t.name}"><span>${t.name}</span>${Object.entries(t.varianten).map(([b, n]) =>
-      `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('');
+      `<button data-teil="${t.netz}" data-wert="${b}" aria-pressed="${mix[t.netz] === b}" title="${n}">${kurz(b)}</button>`).join('')}</div>`).join('') +
+      fehlend(S.teile.map((t) => t.netz)).map((a) => `<div class="reihe fehlt"><span>${a.name}</span><em>wie im Spiel</em><button data-wunsch="${a.id}">5 Vorschläge</button></div>`).join('') +
+      ABSCHNITTE.filter((a) => a.id in WIRKUNG).map((a) => `<div class="reihe" role="group" aria-label="${a.name}"><span>${a.name}</span>${Object.entries(WIRKUNG[a.id]!).map(([b, n]) =>
+        `<button data-fx="${a.id}" data-wert="${b}" aria-pressed="${fx[a.id] === b}" title="${n}">${b}</button>`).join('')}</div>`).join('');
+    schau.dataset.modus = modus;
+    schau.querySelectorAll<HTMLElement>('[data-modus]').forEach((k) => { if (k !== schau) k.setAttribute('aria-selected', String(k.dataset.modus === modus)); });
   } else {
     karte.innerHTML = '<p>Tippe auf ' + (ganz ? ganz.ding ?? 'einen Anzug' : 'einen Kopf') + ', um ihn groß zu sehen. Ziehen dreht, zwei Finger oder Mausrad zoomen.</p>';
   }
@@ -181,6 +230,7 @@ function male(): void {
   schau.querySelectorAll<HTMLElement>('[data-zug]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.zug === bewegung)));
   $('[data-tu=licht]').textContent = tag ? 'Abendlicht' : 'Tageslicht';
   verteile();
+  buehne.wirke(seite === 'mischen' ? fx : ohneWirkung());
 }
 const naechster = () => ZUEGE[(ZUEGE.findIndex((z) => z.id === bewegung) + 1) % ZUEGE.length]!;
 function gehe(s: Seite): void { seite = s; male(); }
@@ -286,20 +336,28 @@ addEventListener('pointermove', (e) => {
 });
 for (const n of ['pointerup', 'pointercancel'] as const) addEventListener(n, (e) => { finger.delete(e.pointerId); spreiz = 0; });
 schau.addEventListener('wheel', (e) => { if (dialog.open || (e.target as HTMLElement).closest('.tafel')) return; e.preventDefault(); lupe(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-schau.addEventListener('contextmenu', (e) => { if (!dialog.open && e.target !== wunsch) e.preventDefault(); });
+schau.addEventListener('contextmenu', (e) => { if (!dialog.open && !(e.target as HTMLElement).matches('textarea, input')) e.preventDefault(); });
 schau.addEventListener('click', (e) => {
   const k = (e.target as HTMLElement).closest<HTMLElement>('button');
   if (!k) return;
   if (k.classList.contains('feld') && weg > 8) return;      // war Drehen, kein Tippen
-  if (k.dataset.seite) gehe(k.dataset.seite);
+  if (k.dataset.modus) wechsle(k.dataset.modus as typeof modus);
+  else if (k.dataset.wunsch) wechsle('skin', k.dataset.wunsch);
+  else if (k.dataset.seite) gehe(k.dataset.seite);
   else if (k.dataset.zug) { bewegung = k.dataset.zug; buehne.bewege(bewegung); male(); }
   else if (k.dataset.teil) {
     mix = { ...mix, [k.dataset.teil]: k.dataset.wert! }; merke(); male();
     schau.querySelector<HTMLElement>(`[data-teil="${k.dataset.teil}"][data-wert="${k.dataset.wert}"]`)?.focus();
+  } else if (k.dataset.fx) {
+    const { fx: teil, wert } = k.dataset;
+    fx = { ...fx, [teil!]: wert! }; merke();
+    if (modus === 'mischen') { male(); schau.querySelector<HTMLElement>(`.reihen [data-fx="${teil}"][data-wert="${wert}"]`)?.focus(); }
+    skin.zeigWahl(fx);
+    buehne.wirke(fx, teil === 'treffer');
   } else TUN[k.dataset.tu ?? '']?.(k);
 });
 addEventListener('keydown', (e) => {
-  if (dialog.open || e.target === wunsch || e.target === griff || e.ctrlKey || e.metaKey) return;
+  if (dialog.open || (e.target as HTMLElement).matches('textarea, input, summary') || e.target === griff || e.ctrlKey || e.metaKey) return;
   if (e.key === 'ArrowRight') blaettere(1);
   else if (e.key === 'ArrowLeft') blaettere(-1);
   else if (S.varianten.some((v) => v.buchstabe === e.key.toUpperCase())) gehe(e.key.toUpperCase());
@@ -308,7 +366,6 @@ wunsch.addEventListener('input', merke);
 mitMikrofon(wunsch);
 
 // Der Griff zieht die Auswahl stufenlos auf und zu, Antippen klappt sie ein und aus
-let zug: { x: number; y: number; start: number; weit: number } | null = null;
 function setzeTeil(t: number): void {
   const l = lage();
   teile[l] = t < 0.07 ? 0 : Math.min(l === 'neben' ? 0.66 : 0.7, t);
@@ -320,38 +377,22 @@ function setzeTeil(t: number): void {
 }
 const merkeTeil = () => { try { localStorage.setItem(GROESSE, JSON.stringify(teile)); } catch { /* egal */ } };
 const klappe = () => { setzeTeil(teile[lage()] ? 0 : offen[lage()]!); merkeTeil(); };
-griff.addEventListener('pointerdown', (e) => {
-  griff.setPointerCapture(e.pointerId);
-  // Vom sichtbaren Rand aus rechnen, damit der Griff am Finger bleibt
-  zug = { x: e.clientX, y: e.clientY, start: neben() ? (tafel.classList.contains('zu') ? 0 : tafel.offsetWidth / schau.clientWidth) : fach.offsetHeight / schau.clientHeight, weit: 0 };
-});
-griff.addEventListener('pointermove', (e) => {
-  if (!zug) return;
-  const dx = zug.x - e.clientX, dy = zug.y - e.clientY;
-  zug.weit = Math.max(zug.weit, Math.hypot(dx, dy));
-  if (zug.weit > 6) setzeTeil(zug.start + (neben() ? dx / schau.clientWidth : dy / schau.clientHeight));
-});
-griff.addEventListener('pointerup', () => { if (!zug) return; const tipp = zug.weit <= 6; zug = null; if (tipp) klappe(); else merkeTeil(); });
-griff.addEventListener('pointercancel', () => { zug = null; });
-griff.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' || e.key === ' ') klappe();
-  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') setzeTeil(teile[lage()]! + 0.08);
-  else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') setzeTeil(teile[lage()]! - 0.08);
-  else return;
-  e.preventDefault(); merkeTeil();
+ziehgriff(griff, schau, {
+  neben, klappe, merke: merkeTeil, setze: setzeTeil,
+  groesse: () => (neben() ? (tafel.classList.contains('zu') ? 0 : tafel.offsetWidth / schau.clientWidth) : fach.offsetHeight / schau.clientHeight),
 });
 
 // Die Bildschirmtastatur ändert nur die Höhe: Dann bleibt der Zoom, und die Auswahl rückt über die Tastatur
 let breite = innerWidth;
 addEventListener('resize', () => { verteile(innerWidth !== breite); breite = innerWidth; });
 const ueberTastatur = () => {
-  const v = visualViewport, zu = v && document.activeElement === wunsch ? Math.max(0, innerHeight - v.offsetTop - v.height) : 0;
+  const v = visualViewport, zu = v && schreibt() ? Math.max(0, innerHeight - v.offsetTop - v.height) : 0;
   $('footer').style.transform = zu > 60 ? `translateY(${-zu}px)` : '';
-  if (zu > 60) wunsch.scrollIntoView({ block: 'nearest' });
+  if (zu > 60) document.activeElement!.scrollIntoView({ block: 'nearest' });
 };
 visualViewport?.addEventListener('resize', ueberTastatur);
 visualViewport?.addEventListener('scroll', ueberTastatur);
-wunsch.addEventListener('blur', ueberTastatur);
+innen.addEventListener('focusout', () => setTimeout(ueberTastatur));
 
 const pruefen = new URLSearchParams(location.search).has('pruefen');
 buehne.lade(S).then(() => {

@@ -1,0 +1,1294 @@
+{
+ "_hinweis": "Reihenfolge je Bewegung: nüchtern bis übertrieben. `dauer` ist die längste Länge im Spiel in Sekunden. `anhang` hängt an jedem Text. Adnaya fehlt mit Absicht, sie hat echte Aufnahmen.",
+ "anhang": "Isolated single game sound effect, close-up, dry, no music, no voice.",
+ "figuren": {
+  "tilda": {
+   "boden-0": {
+    "dauer": 0.35,
+    "vorschlaege": [
+     { "name": "Stoff, knapp", "text": "quick light fist jab through the air, short crisp cloth sleeve snap" },
+     { "name": "Peitschend", "text": "very fast thin swish of a quick punch, sharp and airy" },
+     { "name": "Leder und Luft", "text": "leather work glove whipping past the microphone, tight short whoosh" },
+     { "name": "Werkzeuggürtel klappert", "text": "fast punch whoosh with small metal tools rattling briefly on a leather belt" },
+     { "name": "Comic-Hieb", "text": "exaggerated martial arts punch swoosh, snappy, bright and punchy" }
+    ]
+   },
+   "boden-2": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Luftzug, trocken", "text": "medium fast punch whoosh, dry, sweeping forward" },
+     { "name": "Hammerstiel", "text": "wooden hammer handle swung quickly forward, woody airy swoosh" },
+     { "name": "Jacke und Schwung", "text": "canvas jacket flap and a strong forward arm swing whoosh" },
+     { "name": "Holz schnalzt", "text": "wooden stick whipping through the air with a dry wooden snap at the end" },
+     { "name": "Kinohieb", "text": "cinematic heavy forward punch whoosh with a deep low tail" }
+    ]
+   },
+   "boden-3": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Aufwärts, schlicht", "text": "rising uppercut whoosh, air swish going upward in pitch" },
+     { "name": "Halstuch flattert", "text": "upward swing whoosh with a light scarf fluttering" },
+     { "name": "Holz nach oben", "text": "wooden handle swung upward, rising airy swoosh with a small knock" },
+     { "name": "Kurzer Wirbel", "text": "fast spiralling upward whoosh, tight and bright" },
+     { "name": "Raketenhaken", "text": "exaggerated rising uppercut swoosh, powerful, ending with a snap of air" }
+    ]
+   },
+   "boden-4": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Stiefel über Ziegel", "text": "boot sweeping low across clay roof tiles, short gritty scrape" },
+     { "name": "Tiefer Schwung", "text": "low leg sweep whoosh close to the ground, soft and wide" },
+     { "name": "Kies und Staub", "text": "quick foot sweep through gravel and dust, scratchy swish" },
+     { "name": "Ziegel klappern", "text": "leg sweep with loose clay tiles rattling briefly" },
+     { "name": "Sensenschwung", "text": "big exaggerated low circular sweep whoosh with stone debris skittering" }
+    ]
+   },
+   "boden-5": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Schritt und Hieb", "text": "two quick running footsteps then a forward punch whoosh" },
+     { "name": "Anlauf auf Ziegeln", "text": "running steps on clay tiles ending in a sharp swing swoosh" },
+     { "name": "Gürtel im Lauf", "text": "jingling tool belt while running, then a fast punch whoosh" },
+     { "name": "Körper rauscht vorbei", "text": "fast body rush past the microphone with cloth flapping" },
+     { "name": "Sturmlauf", "text": "powerful dash whoosh with a gust of wind and a hard swinging punch" }
+    ]
+   },
+   "wucht-11": {
+    "dauer": 0.7,
+    "vorschlaege": [
+     { "name": "Hammer, schwer", "text": "heavy hammer swung forward through the air, deep woody whoosh" },
+     { "name": "Holz und Eisen", "text": "iron hammer head on wooden handle, wide swing whoosh with a dull metal ring" },
+     { "name": "Zimmermannsschlag", "text": "big carpenter hammer smashing a wooden beam, dry solid thud" },
+     { "name": "Balken kracht", "text": "massive hammer blow cracking a thick wooden plank, splinters flying" },
+     { "name": "Riesenhammer", "text": "giant hammer smash, huge deep whoosh and booming wooden impact" }
+    ]
+   },
+   "wucht-12": {
+    "dauer": 0.7,
+    "vorschlaege": [
+     { "name": "Hammer steigt", "text": "heavy hammer swung upward, rising deep whoosh" },
+     { "name": "Eisen klingt nach", "text": "upward hammer swing ending with a short iron clank" },
+     { "name": "Dachlatte bricht", "text": "hammer striking upward through a wooden roof batten, dry crack" },
+     { "name": "Ziegel fliegen", "text": "hammer blow upward, clay tiles bursting and flying up" },
+     { "name": "Himmelshammer", "text": "huge rising hammer swing with explosive impact and debris raining down" }
+    ]
+   },
+   "wucht-13": {
+    "dauer": 0.75,
+    "vorschlaege": [
+     { "name": "Doppelschlag, trocken", "text": "two heavy hammer thuds on a wooden floor in quick succession" },
+     { "name": "Links und rechts", "text": "hammer whooshing left then right with two solid wood knocks" },
+     { "name": "Dielen beben", "text": "heavy double hammer hit on wooden boards, floor rattling" },
+     { "name": "Ziegel splittern", "text": "two hammer blows smashing clay roof tiles on both sides" },
+     { "name": "Erdbeben", "text": "massive double hammer slam on the ground, deep boom and falling rubble" }
+    ]
+   },
+   "luft-6": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Drehtritt", "text": "spinning kick whoosh, circular air swish" },
+     { "name": "Hosenstoff", "text": "fast rotating kick with trouser cloth snapping" },
+     { "name": "Wirbel mit Gürtel", "text": "body spinning in the air, whirling whoosh with tools jingling" },
+     { "name": "Doppelwirbel", "text": "double spinning kick, two quick swooshes one after the other" },
+     { "name": "Kreisel im Sturm", "text": "exaggerated tornado spin kick, strong whirling wind burst" }
+    ]
+   },
+   "luft-7": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Stiefel voraus", "text": "flying forward kick, sharp airy whoosh" },
+     { "name": "Leder schnappt", "text": "leather boot kick through the air with a quick leather snap" },
+     { "name": "Jacke im Flug", "text": "forward jump kick with jacket flapping in the wind" },
+     { "name": "Peitschentritt", "text": "whip-like fast kick swoosh with a crack of air" },
+     { "name": "Filmtritt", "text": "cinematic flying kick whoosh, heavy and fast" }
+    ]
+   },
+   "luft-8": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Rückwärts, knapp", "text": "short backward kick swish, dry air movement" },
+     { "name": "Dumpfer Schwung", "text": "dull heavy backward kick whoosh, low and short" },
+     { "name": "Stoff und Leder", "text": "leather boot and cloth rustling in a quick back kick" },
+     { "name": "Zweistufig", "text": "quick cloth rustle followed by a hard whoosh backward" },
+     { "name": "Eselstritt", "text": "exaggerated mule kick, big low swoosh with a punch of air" }
+    ]
+   },
+   "luft-9": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Hieb nach oben", "text": "short upward swish, light and quick" },
+     { "name": "Hammer hoch", "text": "small hammer swung overhead, airy woody swoosh" },
+     { "name": "Halstuch und Luft", "text": "upward arm swing with scarf flutter and soft whoosh" },
+     { "name": "Heller Bogen", "text": "bright arcing swoosh overhead, rising in pitch" },
+     { "name": "Luftknall", "text": "upward strike with a sharp crack of compressed air" }
+    ]
+   },
+   "stampfer-10": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Sturz mit Hammer", "text": "fast falling whoosh ending in a single hammer hit on a nail" },
+     { "name": "Nagel ins Holz", "text": "hammer driving a big iron nail into wood, one hard blow" },
+     { "name": "Dach dröhnt", "text": "heavy hammer impact on a wooden roof, hollow boom" },
+     { "name": "Nagel und Splitter", "text": "iron nail slammed through a wooden plank, splintering crack" },
+     { "name": "Riesennagel", "text": "giant nail pounded into the roof, metallic clang and deep thunderous boom" }
+    ]
+   },
+   "stampfer-23": {
+    "dauer": 1.0,
+    "vorschlaege": [
+     { "name": "Luke fällt zu", "text": "wooden trapdoor banging shut, hollow wood slam" },
+     { "name": "Durchs Dach", "text": "person crashing through a wooden roof hatch, planks cracking" },
+     { "name": "Ziegel und Bretter", "text": "roof breaking open, clay tiles and boards falling" },
+     { "name": "Hohler Einbruch", "text": "big hollow wooden crash with debris falling into an attic" },
+     { "name": "Dach stürzt ein", "text": "massive roof collapse, timber snapping, tiles smashing, deep rumble" }
+    ]
+   },
+   "griff-14": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Stoffwurf", "text": "cloth grabbed and body thrown, short fabric whoosh" },
+     { "name": "Kräftiger Schwung", "text": "strong forward throw, heavy body whoosh" },
+     { "name": "Ruck am Kragen", "text": "jacket yanked hard, fabric snap followed by a whoosh" },
+     { "name": "Gürtel klirrt", "text": "throwing something heavy, whoosh and jingling tool belt" },
+     { "name": "Weitwurf", "text": "exaggerated long throw, huge swoosh flying away into the distance" }
+    ]
+   },
+   "griff-15": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Über die Schulter", "text": "heavy body thrown backward over the shoulder, cloth rustle and whoosh" },
+     { "name": "Drehwurf", "text": "turning throw, circular swoosh with fabric rustling" },
+     { "name": "Judowurf", "text": "judo throw, fabric snap, whoosh and body thud on a mat" },
+     { "name": "Dumpf und weit", "text": "low heavy backward throwing whoosh with long tail" },
+     { "name": "Katapult", "text": "catapult-like backward fling, wooden creak and strong whoosh" }
+    ]
+   },
+   "griff-16": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Hochgeworfen", "text": "upward throw, rising airy whoosh" },
+     { "name": "Stoff steigt", "text": "fabric rustle and a body tossed upward into the air" },
+     { "name": "Federnd", "text": "springy upward toss, light bounce and rising swoosh" },
+     { "name": "Holzwippe", "text": "wooden seesaw snapping, launching something upward" },
+     { "name": "Himmelwärts", "text": "exaggerated rocket-like upward launch whoosh" }
+    ]
+   },
+   "griff-17": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Zu Boden, dumpf", "text": "body slammed on a wooden floor, dull thud" },
+     { "name": "Auf Bretter", "text": "heavy fall on wooden planks, hollow knock and rattle" },
+     { "name": "Auf Ziegel", "text": "body slammed on clay roof tiles, tiles cracking" },
+     { "name": "Staubig", "text": "hard ground slam with dust and small stones scattering" },
+     { "name": "Wrestlingwurf", "text": "exaggerated wrestling body slam, huge booming wooden impact" }
+    ]
+   },
+   "spezial-18": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Ziegel gleitet los", "text": "clay roof tile thrown, short ceramic scrape and whoosh" },
+     { "name": "Rotierender Ziegel", "text": "flat clay tile spinning through the air, fluttering whoosh" },
+     { "name": "Tongriff", "text": "terracotta tile pulled from a stack, ceramic clink then swish" },
+     { "name": "Frisbee aus Ton", "text": "heavy disc spinning fast through the air, wobbling whoosh" },
+     { "name": "Geschoss", "text": "exaggerated ceramic projectile launch, clack and powerful spinning whoosh" }
+    ]
+   },
+   "spezial-19": {
+    "dauer": 0.7,
+    "vorschlaege": [
+     { "name": "Über Ziegel gerutscht", "text": "leather boots sliding across clay tiles, gritty scrape" },
+     { "name": "Lange Schramme", "text": "long smooth body slide on stone, scratching friction" },
+     { "name": "Kies spritzt", "text": "sliding tackle through gravel, small stones spraying" },
+     { "name": "Gürtel schleift", "text": "slide on a tiled roof with metal tools dragging and jingling" },
+     { "name": "Funkenschlitterer", "text": "very fast slide with a roaring scrape and tiles rattling loose" }
+    ]
+   },
+   "spezial-20": {
+    "dauer": 0.7,
+    "vorschlaege": [
+     { "name": "Seil surrt", "text": "rope whizzing upward through the air, quick zip" },
+     { "name": "Haken greift", "text": "grappling hook thrown, rope whir and metal hook clanking on stone" },
+     { "name": "Seil spannt sich", "text": "thick rope pulled tight, creaking strain and whoosh" },
+     { "name": "Flaschenzug", "text": "rope running fast through a wooden pulley, whirring upward" },
+     { "name": "Hakenschuss", "text": "powerful grappling hook launch, metallic clang and fast rising rope zip" }
+    ]
+   },
+   "spezial-21": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Blech wackelt", "text": "thin sheet metal shaken once, short wobble" },
+     { "name": "Blech hart", "text": "hand hitting a tin sheet, dry metallic bang" },
+     { "name": "Schild aus Blech", "text": "sheet metal swung up quickly, whoosh and tinny rattle" },
+     { "name": "Donnerblech", "text": "thunder sheet metal, short rumbling metallic wobble" },
+     { "name": "Gong aus Blech", "text": "big metal sheet struck hard, loud ringing clang with wobble" }
+    ]
+   },
+   "spezial-22": {
+    "dauer": 2.6,
+    "vorschlaege": [
+     { "name": "Ziegelrutsch", "text": "clay roof tiles sliding down and falling one after another" },
+     { "name": "Scherbenregen", "text": "many ceramic tiles smashing on the ground, shards scattering" },
+     { "name": "Dach kommt herunter", "text": "avalanche of roof tiles and timber, rumbling and crashing" },
+     { "name": "Schornstein stürzt", "text": "brick chimney collapsing, bricks tumbling and heavy final impact" },
+     { "name": "Lawine, riesig", "text": "enormous avalanche of tiles and bricks, thunderous rumble ending in a giant crash" }
+    ]
+   },
+   "rennen": {
+    "dauer": 0.3,
+    "vorschlaege": [
+     { "name": "Lederstiefel", "text": "single light leather boot footstep on clay roof tile" },
+     { "name": "Holzdiele", "text": "single quick footstep on a wooden plank" },
+     { "name": "Stein und Sand", "text": "single light footstep on gritty stone" },
+     { "name": "Schritt mit Gürtel", "text": "single running footstep with a tiny jingle of tools" },
+     { "name": "Ziegel klackt", "text": "single footstep on a loose clay tile, ceramic clack" }
+    ]
+   },
+   "sprung": {
+    "dauer": 0.35,
+    "vorschlaege": [
+     { "name": "Abdruck", "text": "light jump take-off, boot push and soft cloth swish" },
+     { "name": "Hopp in Stoff", "text": "quick jump, fabric rustle and small airy whoosh" },
+     { "name": "Dielenfeder", "text": "jump off a springy wooden board, short creak and swish" },
+     { "name": "Gürtelhüpfer", "text": "jump take-off with a small jingle of a tool belt" },
+     { "name": "Federsprung", "text": "bouncy cartoon jump whoosh, rising quickly" }
+    ]
+   },
+   "doppelsprung": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Zweiter Luftstoß", "text": "short puff of air, light upward swish" },
+     { "name": "Salto", "text": "quick somersault in the air, cloth fluttering whoosh" },
+     { "name": "Halstuch flattert", "text": "light fabric flutter with a rising airy swoosh" },
+     { "name": "Doppelwusch", "text": "two quick rising swishes in a row" },
+     { "name": "Windkissen", "text": "strong burst of compressed air pushing upward, bouncy" }
+    ]
+   },
+   "landung": {
+    "dauer": 0.35,
+    "vorschlaege": [
+     { "name": "Leichte Stiefel", "text": "light landing of two boots on clay tiles" },
+     { "name": "Holz federt", "text": "soft landing on a wooden floor, hollow tap" },
+     { "name": "Ziegel klappern", "text": "landing on a roof, clay tiles clattering briefly" },
+     { "name": "Mit Werkzeug", "text": "landing thud with tools jingling on a belt" },
+     { "name": "Harte Landung", "text": "heavy landing on roof tiles, dust and cracking ceramic" }
+    ]
+   },
+   "schild": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Stoff und Leder", "text": "quick defensive arm movement, leather and cloth rustle" },
+     { "name": "Holz vor", "text": "wooden board raised quickly, short solid knock" },
+     { "name": "Blech hoch", "text": "small metal sheet raised as a shield, short dull clank" },
+     { "name": "Klappe zu", "text": "wooden shutter closing quickly, dry clack" },
+     { "name": "Schutzwand", "text": "solid heavy shield slam into place, wood and iron thump" }
+    ]
+   },
+   "ausweichen": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Rolle in Stoff", "text": "body rolling quickly on the floor, cloth rustle" },
+     { "name": "Kurzer Luftzug", "text": "fast dodge, soft short whoosh" },
+     { "name": "Rolle auf Ziegeln", "text": "quick shoulder roll across clay tiles, light rattle" },
+     { "name": "Gürtelrolle", "text": "quick roll with tool belt clinking" },
+     { "name": "Blitzschnell", "text": "super fast dodge swoosh passing by" }
+    ]
+   },
+   "kante": {
+    "dauer": 0.35,
+    "vorschlaege": [
+     { "name": "Handschlag", "text": "hand slapping onto a stone ledge, dry grab" },
+     { "name": "Lederhandschuh", "text": "leather glove gripping a roof edge, creak and slap" },
+     { "name": "Dachrinne", "text": "hands catching a metal rain gutter, dull clank" },
+     { "name": "Ziegel rutscht", "text": "hands grabbing a roof edge, a tile scraping loose" },
+     { "name": "Letzter Halt", "text": "hard desperate grab on a wooden beam, thump and creaking timber" }
+    ]
+   },
+   "getroffen": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Dumpfer Treffer", "text": "soft punch impact on cloth, dull short thud" },
+     { "name": "Klatschend", "text": "slapping body hit, tight and dry" },
+     { "name": "Mit Werkzeug", "text": "punch impact with tool belt rattling" },
+     { "name": "Knackig", "text": "hard punch impact, meaty thwack with a crisp crack" },
+     { "name": "Volltreffer", "text": "exaggerated comic punch impact, huge smack with deep bass thump" }
+    ]
+   },
+   "hinaus": {
+    "dauer": 1.2,
+    "vorschlaege": [
+     { "name": "Davonfliegen", "text": "body flying away fast, long whoosh fading in the distance" },
+     { "name": "Stoff im Wind", "text": "fast flight with clothing flapping wildly in the wind" },
+     { "name": "Fallender Wusch", "text": "long falling whoosh going down in pitch" },
+     { "name": "Knall und weg", "text": "sharp explosion of air followed by a long distant whoosh" },
+     { "name": "Kometenflug", "text": "huge blast launch, roaring fly-away into the far distance" }
+    ]
+   }
+  },
+  "onno": {
+   "boden-0": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Schwere Faust", "text": "heavy slow fist jab, low short whoosh" },
+     { "name": "Ölmantel", "text": "stiff oilskin coat sleeve snapping with a dull punch swing" },
+     { "name": "Dumpfer Stoß", "text": "big heavy arm pushing air, deep short thump of wind" },
+     { "name": "Kettenglied klirrt", "text": "heavy punch whoosh with a few iron chain links clinking" },
+     { "name": "Bärentatze", "text": "huge brutal punch swing, deep powerful whoosh" }
+    ]
+   },
+   "boden-2": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Breiter Schwung", "text": "wide heavy arm swing, low rushing whoosh" },
+     { "name": "Mantel und Luft", "text": "heavy raincoat flapping with a strong forward swing" },
+     { "name": "Kette folgt", "text": "iron chain swinging forward, rattle and low whoosh" },
+     { "name": "Seemannsfaust", "text": "massive forward punch, thick low whoosh with leather creak" },
+     { "name": "Rammbock", "text": "exaggerated ram-like punch, enormous low air displacement" }
+    ]
+   },
+   "boden-3": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Tiefer Haken", "text": "heavy uppercut, low whoosh rising slowly" },
+     { "name": "Mantel hebt sich", "text": "stiff oilskin coat flapping upward with a heavy swing" },
+     { "name": "Kette schnellt hoch", "text": "iron chain jerked upward, rattling whoosh" },
+     { "name": "Laterne schwingt", "text": "metal lantern swinging upward, squeaky handle and whoosh" },
+     { "name": "Ankerhaken", "text": "gigantic uppercut like an anchor pulled up, chain clatter and deep swoosh" }
+    ]
+   },
+   "boden-4": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Laterne schleift", "text": "iron lantern dragged across stone, short scraping" },
+     { "name": "Kette am Boden", "text": "heavy chain sweeping over stone floor, metallic rattle" },
+     { "name": "Eisen über Fels", "text": "iron object swinging low, scraping on rock" },
+     { "name": "Glas und Eisen", "text": "metal lantern sweeping low, glass panes rattling, chain clinking" },
+     { "name": "Eisensense", "text": "huge chain sweep along the ground, sparks, grinding and roaring whoosh" }
+    ]
+   },
+   "boden-5": {
+    "dauer": 0.65,
+    "vorschlaege": [
+     { "name": "Schwere Schritte", "text": "heavy boots running two steps, then a body rush" },
+     { "name": "Schulterstoß", "text": "big body shoulder charge, low whoosh and coat rustle" },
+     { "name": "Holztür gerammt", "text": "shoulder ramming a heavy wooden door, deep thud" },
+     { "name": "Mit Kette", "text": "heavy charge with rattling chain and thumping boots" },
+     { "name": "Stier", "text": "unstoppable charge, thundering footsteps and huge impact" }
+    ]
+   },
+   "wucht-11": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Kettenschwung", "text": "heavy iron lantern on a chain swung forward, deep whoosh and rattle" },
+     { "name": "Morgenstern", "text": "flail swinging hard, chain rattling, ending with an iron clang" },
+     { "name": "Eisen auf Stein", "text": "heavy iron ball on a chain smashing into stone" },
+     { "name": "Glas klirrt", "text": "big lantern on a chain slamming, metal crash and glass rattle" },
+     { "name": "Abrissbirne", "text": "wrecking ball swing, enormous whoosh and crushing metal impact" }
+    ]
+   },
+   "wucht-12": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Kette nach oben", "text": "chain and iron weight swung upward, rising rattle and whoosh" },
+     { "name": "Kreis über Kopf", "text": "chain whirling overhead once, heavy circular whoosh" },
+     { "name": "Eisenklang", "text": "upward chain swing ending with a deep bell-like iron clang" },
+     { "name": "Ankerkette reißt hoch", "text": "ship anchor chain yanked up fast, loud clattering" },
+     { "name": "Himmelsglocke", "text": "giant iron lantern swung up, booming bell clang and roaring air" }
+    ]
+   },
+   "wucht-13": {
+    "dauer": 0.85,
+    "vorschlaege": [
+     { "name": "Beide Seiten", "text": "chain swinging left and right, two heavy whooshes" },
+     { "name": "Doppelklang", "text": "two heavy iron impacts on stone one after another" },
+     { "name": "Kettenwirbel", "text": "chain spinning around fast, rattling circular whoosh" },
+     { "name": "Fels splittert", "text": "iron weight smashing rock twice, stone chips flying" },
+     { "name": "Seebeben", "text": "massive double iron slam, deep rumble, chain crashing down" }
+    ]
+   },
+   "luft-6": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Kette rundum", "text": "iron chain spinning in a circle, whirling whoosh" },
+     { "name": "Laterne kreist", "text": "metal lantern whirling around, squeak and airy hum" },
+     { "name": "Schwerer Kreisel", "text": "heavy body spinning in the air with coat flapping" },
+     { "name": "Kettensturm", "text": "fast chain whirl, dense metallic rattling and wind" },
+     { "name": "Eisenwirbel", "text": "exaggerated spinning iron flail, roaring pulsing whooshes" }
+    ]
+   },
+   "luft-7": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Laterne voraus", "text": "heavy lantern thrust forward in the air, whoosh and chain clink" },
+     { "name": "Kette schnappt", "text": "chain lashing forward and snapping tight, metal snap" },
+     { "name": "Eisenschwung", "text": "iron weight swinging forward, dull low swoosh" },
+     { "name": "Glas und Kette", "text": "chain whoosh with small glass rattle and iron creak" },
+     { "name": "Enterhaken", "text": "massive forward chain strike, crashing metal and deep whoosh" }
+    ]
+   },
+   "luft-8": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Stiefel zurück", "text": "heavy boot kicking backward, low whoosh" },
+     { "name": "Mantelschlag", "text": "oilskin coat slapping loudly in a backward kick" },
+     { "name": "Dumpfer Tritt", "text": "thick dull kick whoosh, short and low" },
+     { "name": "Eisenbeschlag", "text": "iron-shod boot kick, whoosh and small metal clank" },
+     { "name": "Walrosstritt", "text": "exaggerated heavy back kick, huge low burst of air" }
+    ]
+   },
+   "luft-9": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Arm nach oben", "text": "heavy arm swing upward, low whoosh" },
+     { "name": "Laterne hoch", "text": "lantern lifted fast overhead, handle squeak and swish" },
+     { "name": "Kette klirrt hoch", "text": "chain rattling upward, short metallic swoosh" },
+     { "name": "Dumpfer Bogen", "text": "deep arcing overhead whoosh, slow and heavy" },
+     { "name": "Leuchtturmhieb", "text": "powerful overhead iron strike with a ringing metallic crack" }
+    ]
+   },
+   "stampfer-10": {
+    "dauer": 1.0,
+    "vorschlaege": [
+     { "name": "Schwerer Sturz", "text": "heavy falling whoosh ending in an iron thud" },
+     { "name": "Anker schlägt ein", "text": "ship anchor hitting stone, massive iron impact" },
+     { "name": "Anker und Kette", "text": "heavy anchor drop with chain clattering down after it" },
+     { "name": "Kai bebt", "text": "anchor smashing into a stone pier, deep boom and rubble" },
+     { "name": "Tiefseeanker", "text": "colossal anchor impact, earth-shaking boom, long iron ring and debris" }
+    ]
+   },
+   "stampfer-23": {
+    "dauer": 1.1,
+    "vorschlaege": [
+     { "name": "Elektrischer Knall", "text": "electric spark discharge, sharp short crack" },
+     { "name": "Blitz ins Eisen", "text": "lightning striking an iron rod, crackle and metallic ring" },
+     { "name": "Kurzer Donner", "text": "close lightning strike with a short thunder clap" },
+     { "name": "Funken sprühen", "text": "heavy landing with electric arcs crackling over metal" },
+     { "name": "Gewitterschlag", "text": "gigantic lightning strike, deafening crack and rolling thunder" }
+    ]
+   },
+   "griff-14": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Schwerer Wurf", "text": "heavy sack thrown forward, thick whoosh" },
+     { "name": "Ölmantelruck", "text": "oilskin coat grabbed and yanked, stiff fabric snap and whoosh" },
+     { "name": "Kistenwurf", "text": "heavy wooden crate hurled, creak and deep whoosh" },
+     { "name": "Mit Kettengerassel", "text": "powerful throw with rattling iron chain" },
+     { "name": "Kanonenwurf", "text": "exaggerated throw like a cannon shot, booming low whoosh" }
+    ]
+   },
+   "griff-15": {
+    "dauer": 0.65,
+    "vorschlaege": [
+     { "name": "Über die Schulter", "text": "heavy body heaved over the shoulder, cloth and low whoosh" },
+     { "name": "Sack nach hinten", "text": "heavy sack swung around and thrown backward" },
+     { "name": "Drehung mit Kette", "text": "slow heavy turning throw with chain clinking" },
+     { "name": "Netz ausgeworfen", "text": "big fishing net thrown, wet rope swish" },
+     { "name": "Schiffskran", "text": "huge crane-like swing, creaking wood and massive whoosh" }
+    ]
+   },
+   "griff-16": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Hochgewuchtet", "text": "heavy object heaved upward, low rising whoosh" },
+     { "name": "Seilwinde", "text": "rope winch yanking upward, creak and swoosh" },
+     { "name": "Kiste fliegt", "text": "wooden crate launched upward, wood creak and air" },
+     { "name": "Wasserstoß", "text": "water spout pushing something upward, wet rising burst" },
+     { "name": "Walfontäne", "text": "gigantic blast of water and air launching upward" }
+    ]
+   },
+   "griff-17": {
+    "dauer": 0.65,
+    "vorschlaege": [
+     { "name": "Dumpf zu Boden", "text": "heavy body slammed to stone floor, deep thud" },
+     { "name": "Auf Schiffsplanken", "text": "body slammed on ship deck planks, hollow wooden boom" },
+     { "name": "Kette dazu", "text": "ground slam with a pile of iron chain crashing down" },
+     { "name": "Steinplatte bricht", "text": "slam cracking a stone slab, rock fragments" },
+     { "name": "Seemannsgrab", "text": "earth-shaking body slam, sub bass boom and falling rocks" }
+    ]
+   },
+   "spezial-18": {
+    "dauer": 0.7,
+    "vorschlaege": [
+     { "name": "Lichtstoß, sanft", "text": "warm glowing light pulse released, soft airy burst" },
+     { "name": "Laterne öffnet", "text": "lantern shutter clicking open and a short burst of light energy" },
+     { "name": "Glasiges Leuchten", "text": "glassy shimmering energy pulse shooting forward" },
+     { "name": "Flammenstoß", "text": "oil lamp flame flaring up, short fiery whoosh" },
+     { "name": "Leuchtturmblitz", "text": "powerful beam of light fired, deep magical blast with glassy shimmer" }
+    ]
+   },
+   "spezial-19": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Stampfender Lauf", "text": "heavy boots charging on stone, coat flapping" },
+     { "name": "Kette im Sturm", "text": "charging run with chain and lantern rattling" },
+     { "name": "Sturmböe", "text": "strong wind gust rushing past with heavy steps" },
+     { "name": "Eisenlawine", "text": "heavy iron clatter rushing forward, rumbling" },
+     { "name": "Dampflok", "text": "unstoppable steam train like charge, chugging rumble and roaring wind" }
+    ]
+   },
+   "spezial-20": {
+    "dauer": 1.0,
+    "vorschlaege": [
+     { "name": "Kurzes Nebelhorn", "text": "short deep foghorn blast" },
+     { "name": "Altes Horn", "text": "old brass ship horn, one low rough blast" },
+     { "name": "Schiff im Nebel", "text": "distant low ship horn with soft echo" },
+     { "name": "Horn mit Druck", "text": "foghorn blast with a strong gust of wind" },
+     { "name": "Ozeandampfer", "text": "gigantic ocean liner horn, extremely deep vibrating blast" }
+    ]
+   },
+   "spezial-21": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Laterne abgestellt", "text": "metal lantern set down on stone, small clank" },
+     { "name": "Griff quietscht", "text": "iron lantern put down, handle squeaks and glass rattles" },
+     { "name": "Docht zischt", "text": "lantern placed on the ground, flame hissing alight" },
+     { "name": "Falle schnappt", "text": "iron trap mechanism armed, heavy metallic click" },
+     { "name": "Glühende Falle", "text": "iron lantern slammed down, magical glow humming up" }
+    ]
+   },
+   "spezial-22": {
+    "dauer": 2.8,
+    "vorschlaege": [
+     { "name": "Lampe dreht sich", "text": "large lighthouse lamp turning, low mechanical hum and soft whoosh" },
+     { "name": "Lichtstrahl fegt", "text": "huge light beam sweeping past, deep airy roar" },
+     { "name": "Horn und Licht", "text": "foghorn with a glowing energy beam swelling underneath" },
+     { "name": "Glas und Donner", "text": "lighthouse lens charging up, glassy resonance then thunderous beam" },
+     { "name": "Leuchtfeuer der Götter", "text": "colossal beam of light, massive charge up, roaring blast and long rumble" }
+    ]
+   },
+   "rennen": {
+    "dauer": 0.35,
+    "vorschlaege": [
+     { "name": "Schwerer Stiefel", "text": "single heavy boot footstep on stone" },
+     { "name": "Schiffsdeck", "text": "single heavy footstep on wooden ship deck, hollow" },
+     { "name": "Nasser Fels", "text": "single heavy wet footstep on rock" },
+     { "name": "Mit Kette", "text": "single heavy footstep with a small chain clink" },
+     { "name": "Stampfer", "text": "single massive stomping footstep, deep thud" }
+    ]
+   },
+   "sprung": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Schwerer Abdruck", "text": "heavy jump take-off, boot scrape and coat rustle" },
+     { "name": "Mantel hebt", "text": "oilskin coat flapping upward, low whoosh" },
+     { "name": "Planke ächzt", "text": "wooden deck plank creaking as a heavy man jumps" },
+     { "name": "Kette klirrt", "text": "jump take-off with chain clinking" },
+     { "name": "Wuchtiger Satz", "text": "powerful heavy leap, stone crunch and deep whoosh" }
+    ]
+   },
+   "doppelsprung": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Zweiter Schub", "text": "heavy puff of air, low upward whoosh" },
+     { "name": "Mantel als Segel", "text": "big canvas sail catching wind, one deep flap" },
+     { "name": "Kettenschwung", "text": "chain swung downward to push up, rattle and whoosh" },
+     { "name": "Wasserdampf", "text": "short burst of steam pushing upward" },
+     { "name": "Sturmstoß", "text": "huge gust of wind lifting something heavy" }
+    ]
+   },
+   "landung": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Schwere Stiefel", "text": "two heavy boots landing on stone, dull thud" },
+     { "name": "Auf Planken", "text": "heavy landing on wooden deck, hollow boom" },
+     { "name": "Mit Kette", "text": "heavy landing with chain and lantern rattling" },
+     { "name": "Stein knirscht", "text": "heavy landing, stone cracking and gravel crunch" },
+     { "name": "Felssturz", "text": "enormous heavy landing, deep boom and rubble" }
+    ]
+   },
+   "schild": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Mantel vor", "text": "heavy oilskin coat pulled in front, stiff rustle" },
+     { "name": "Eisentür", "text": "small iron door closing, dull clank" },
+     { "name": "Laterne als Schild", "text": "iron lantern raised, handle squeak and firm metal thunk" },
+     { "name": "Luke dicht", "text": "ship hatch slammed shut, heavy metal" },
+     { "name": "Stahlwand", "text": "massive steel plate slamming down, booming clang" }
+    ]
+   },
+   "ausweichen": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Schwere Rolle", "text": "heavy body rolling on the ground, coat rustle and thumps" },
+     { "name": "Mantel wischt", "text": "big raincoat swishing quickly aside" },
+     { "name": "Fass rollt", "text": "wooden barrel rolling briefly on planks" },
+     { "name": "Mit Geklapper", "text": "heavy roll with chain and lantern clattering" },
+     { "name": "Brecher", "text": "crashing wave like rush, strong wet whoosh" }
+    ]
+   },
+   "kante": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Pranke packt", "text": "big hand slapping onto rock ledge, firm" },
+     { "name": "Seil greift", "text": "hand gripping a thick rope, creaking strain" },
+     { "name": "Eisen hakt ein", "text": "iron hook catching on a stone edge, clank" },
+     { "name": "Geländer", "text": "hands grabbing a metal railing, dull ringing" },
+     { "name": "Fels bröckelt", "text": "heavy grab on a cliff edge, rocks crumbling" }
+    ]
+   },
+   "getroffen": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Dumpf in den Mantel", "text": "dull punch into a thick padded coat" },
+     { "name": "Schwerer Körper", "text": "heavy low body impact, thick thud" },
+     { "name": "Mit Kette", "text": "body hit with chain rattling" },
+     { "name": "Fassschlag", "text": "punch impact like hitting a wooden barrel, hollow" },
+     { "name": "Mastbruch", "text": "brutal heavy impact, deep bass thump with wood cracking" }
+    ]
+   },
+   "hinaus": {
+    "dauer": 1.3,
+    "vorschlaege": [
+     { "name": "Schwer davon", "text": "heavy object flying away, long deep whoosh" },
+     { "name": "Mantel im Sturm", "text": "big coat flapping in a storm, fading away" },
+     { "name": "Kette fliegt mit", "text": "chain rattling while flying off into the distance" },
+     { "name": "Kanonenschuss", "text": "cannon shot followed by a long distant whoosh" },
+     { "name": "Schiff explodiert", "text": "huge explosion launch, roaring fly-away with echoing boom" }
+    ]
+   }
+  },
+  "kai": {
+   "boden-0": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Servostoß", "text": "short robotic servo motion with a dull metal thunk" },
+     { "name": "Kanonenlauf voraus", "text": "heavy metal barrel thrust forward, mechanical clack" },
+     { "name": "Hydraulik", "text": "short hydraulic piston punch, hiss and thud" },
+     { "name": "Stahlfaust", "text": "armored steel fist punching, solid metallic impact" },
+     { "name": "Kolbenhammer", "text": "powerful pneumatic piston strike, heavy metal slam" }
+    ]
+   },
+   "boden-2": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Laserklinge schwingt", "text": "energy sword swing, low humming whoosh" },
+     { "name": "Brummender Hieb", "text": "deep buzzing plasma blade sweeping past" },
+     { "name": "Servo und Klinge", "text": "servo motor whir with energy blade swoosh" },
+     { "name": "Knisternde Klinge", "text": "crackling electric blade slash, low hum" },
+     { "name": "Schwerer Energiehieb", "text": "massive energy greatsword slash, deep roaring hum" }
+    ]
+   },
+   "boden-3": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Klinge aufwärts", "text": "energy blade slashing upward, rising hum" },
+     { "name": "Servo hebt", "text": "mechanical arm rising fast, servo whir and swoosh" },
+     { "name": "Funkenschnitt", "text": "upward energy slash with electric sparks" },
+     { "name": "Tiefer Bogen", "text": "low droning plasma arc sweeping up" },
+     { "name": "Aufsteigender Strahl", "text": "powerful rising energy slash with sizzling air" }
+    ]
+   },
+   "boden-4": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Stahlbein", "text": "armored metal leg sweeping low, dull whoosh" },
+     { "name": "Metall schrammt", "text": "metal boot scraping across a steel floor" },
+     { "name": "Hydraulikfeger", "text": "hydraulic leg sweep, hiss and scrape" },
+     { "name": "Düsenfeger", "text": "low sweep with a short jet thruster burst" },
+     { "name": "Magnetfeger", "text": "heavy mech leg sweep, grinding metal and deep whoosh" }
+    ]
+   },
+   "boden-5": {
+    "dauer": 0.7,
+    "vorschlaege": [
+     { "name": "Metall rutscht", "text": "heavy armor sliding on a steel deck" },
+     { "name": "Düse und Rutsch", "text": "short thruster burst and metal sliding" },
+     { "name": "Funkenrutscher", "text": "metal slide with sparks and grinding" },
+     { "name": "Servokick", "text": "servo whir into a powerful sliding kick, metal clank" },
+     { "name": "Raketenrutscher", "text": "roaring rocket powered slide, screeching steel" }
+    ]
+   },
+   "wucht-11": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Schwere Klinge", "text": "heavy energy sword overhead chop, deep hum and thud" },
+     { "name": "Plasmaspalter", "text": "plasma blade cutting metal, sizzling impact" },
+     { "name": "Brummen und Einschlag", "text": "charged blade hum followed by a heavy metal hit" },
+     { "name": "Stahl zerschnitten", "text": "energy sword slicing through thick steel, crackling" },
+     { "name": "Reaktorhieb", "text": "gigantic energy blade slam, sub bass explosion and electric crackle" }
+    ]
+   },
+   "wucht-12": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Plasma schießt hoch", "text": "plasma burst firing upward, low sizzling whoosh" },
+     { "name": "Heiße Fontäne", "text": "hot plasma eruption, bubbling and hissing" },
+     { "name": "Ladung und Stoß", "text": "short energy charge up then upward blast" },
+     { "name": "Blaues Feuer", "text": "jet flame shooting up, roaring" },
+     { "name": "Plasmavulkan", "text": "massive plasma eruption upward, deep roar and crackling" }
+    ]
+   },
+   "wucht-13": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Rundum Klinge", "text": "energy blade spinning full circle, humming whoosh" },
+     { "name": "Doppelbrummen", "text": "two deep humming energy slashes, left and right" },
+     { "name": "Servodrehung", "text": "heavy mech torso rotating fast with blade hum" },
+     { "name": "Funkenkreis", "text": "circular plasma slash with sparks hitting metal" },
+     { "name": "Energiering", "text": "expanding ring of plasma energy, deep boom and buzz" }
+    ]
+   },
+   "luft-6": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Klingenkreis", "text": "energy blade whirling in the air, pulsing hum" },
+     { "name": "Kreisel mit Düsen", "text": "thruster bursts and spinning metal body" },
+     { "name": "Servowirbel", "text": "fast servo whir with rotating swoosh" },
+     { "name": "Knisterkreis", "text": "crackling electric spin, low buzz" },
+     { "name": "Turbine", "text": "roaring turbine spin with humming blade" }
+    ]
+   },
+   "luft-7": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Luftschnitt", "text": "energy blade slashing forward, short low hum" },
+     { "name": "Düse schiebt", "text": "short jet burst with a blade swoosh" },
+     { "name": "Knistern voraus", "text": "electric crackling forward slash" },
+     { "name": "Stahl und Plasma", "text": "heavy metal arm movement and plasma slash" },
+     { "name": "Meteorhieb", "text": "huge falling energy slash, roaring hum" }
+    ]
+   },
+   "luft-8": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Stahlstiefel", "text": "armored boot kicking backward, metal clunk" },
+     { "name": "Hydrauliktritt", "text": "hydraulic kick, hiss and clank" },
+     { "name": "Düsentritt", "text": "short thruster burst kick" },
+     { "name": "Schwerer Kolben", "text": "heavy mechanical piston stamp backward" },
+     { "name": "Rammbolzen", "text": "powerful pneumatic ram kick, metal bang" }
+    ]
+   },
+   "luft-9": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Kurzer Plasmastoß", "text": "short plasma shot upward, low zap" },
+     { "name": "Dumpfer Schuss", "text": "muffled energy cannon shot, deep" },
+     { "name": "Laden und Zischen", "text": "quick charge hum and hissing discharge" },
+     { "name": "Mörser", "text": "futuristic mortar launch, hollow metallic thump" },
+     { "name": "Flakgeschütz", "text": "heavy sci-fi flak cannon shot upward, booming" }
+    ]
+   },
+   "stampfer-10": {
+    "dauer": 1.0,
+    "vorschlaege": [
+     { "name": "Klinge in Stahl", "text": "energy sword stabbed into a steel floor, sizzling" },
+     { "name": "Sturz und Brummen", "text": "falling mech with humming blade, heavy metal impact" },
+     { "name": "Schmelzendes Metall", "text": "hot plasma blade melting into metal, hiss" },
+     { "name": "Rumpf dröhnt", "text": "heavy stab into a ship hull, resonant metal boom" },
+     { "name": "Orbitalschlag", "text": "orbital strike impact, energy blade slam with massive explosion" }
+    ]
+   },
+   "stampfer-23": {
+    "dauer": 1.1,
+    "vorschlaege": [
+     { "name": "Düsen und Landung", "text": "jet thrusters roaring then heavy metal landing" },
+     { "name": "Mech landet", "text": "giant mech landing on a steel deck, deep clang" },
+     { "name": "Plasmawellen", "text": "heavy impact sending plasma waves along the floor" },
+     { "name": "Hydraulik presst", "text": "industrial hydraulic press slamming down" },
+     { "name": "Triebwerk zündet", "text": "rocket engine ignition blast and earth-shaking metal impact" }
+    ]
+   },
+   "griff-14": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Servowurf", "text": "servo motor strain and heavy throw whoosh" },
+     { "name": "Greifer löst", "text": "mechanical claw releasing, clank and whoosh" },
+     { "name": "Hydraulikschub", "text": "hydraulic push, hiss and heavy air" },
+     { "name": "Magnetabstoß", "text": "electromagnetic repulse, low zap and whoosh" },
+     { "name": "Katapultstart", "text": "aircraft carrier catapult launch, metal slam and roar" }
+    ]
+   },
+   "griff-15": {
+    "dauer": 0.65,
+    "vorschlaege": [
+     { "name": "Torso dreht", "text": "heavy mech torso turning with servo whir, then a throw" },
+     { "name": "Metall ächzt", "text": "metal joints groaning, deep backward whoosh" },
+     { "name": "Kranarm", "text": "industrial crane arm swinging, motor hum" },
+     { "name": "Düsendrehung", "text": "thruster powered spin and throw" },
+     { "name": "Zentrifuge", "text": "accelerating centrifuge whir, then violent release" }
+    ]
+   },
+   "griff-16": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Aufzugstoß", "text": "fast mechanical lift upward, servo and air" },
+     { "name": "Kolben hebt", "text": "pneumatic piston launching upward, hiss and clunk" },
+     { "name": "Düse nach oben", "text": "short jet burst launching upward" },
+     { "name": "Magnetlift", "text": "low electromagnetic hum rising quickly" },
+     { "name": "Raketensilo", "text": "missile launch upward, heavy roaring blast" }
+    ]
+   },
+   "griff-17": {
+    "dauer": 0.65,
+    "vorschlaege": [
+     { "name": "Auf Stahldeck", "text": "body slammed onto a steel deck, dull clang" },
+     { "name": "Hydraulikpresse", "text": "hydraulic press slam, heavy metallic thud" },
+     { "name": "Blech verbeult", "text": "metal plate being crushed and dented" },
+     { "name": "Deck bebt", "text": "massive slam on a spaceship floor, resonating hull" },
+     { "name": "Schwerkraftbombe", "text": "gravity bomb impact, sub bass drop and crushing metal" }
+    ]
+   },
+   "spezial-18": {
+    "dauer": 0.7,
+    "vorschlaege": [
+     { "name": "Dumpfer Plasmaschuss", "text": "plasma cannon shot, deep and short" },
+     { "name": "Heißer Ball", "text": "hot energy ball launched, sizzling whoosh" },
+     { "name": "Kanone mit Rückstoß", "text": "sci-fi cannon shot with mechanical recoil clank" },
+     { "name": "Laden und Feuern", "text": "short electric charge up then heavy plasma discharge" },
+     { "name": "Schwere Artillerie", "text": "massive plasma artillery blast, bass boom and crackling tail" }
+    ]
+   },
+   "spezial-19": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Düsenrutsch", "text": "jet thrusters pushing metal along the floor, whoosh" },
+     { "name": "Schwebeantrieb", "text": "hover engine rushing past, low hum" },
+     { "name": "Funkenflug", "text": "fast metal slide with sparks and low turbine whine" },
+     { "name": "Turbolader", "text": "turbo engine boost, roaring acceleration" },
+     { "name": "Schallmauer", "text": "supersonic jet dash with sonic boom" }
+    ]
+   },
+   "spezial-20": {
+    "dauer": 1.0,
+    "vorschlaege": [
+     { "name": "Düsen heben ab", "text": "two jet thrusters lifting off, steady roar" },
+     { "name": "Raketenstart, kurz", "text": "small rocket launch, short burst" },
+     { "name": "Fauchender Start", "text": "hissing gas burst followed by a roaring jet" },
+     { "name": "Mech hebt ab", "text": "heavy mech take-off, metal rattle and engine roar" },
+     { "name": "Startrampe", "text": "gigantic rocket lift-off, thunderous roar and crackling fire" }
+    ]
+   },
+   "spezial-21": {
+    "dauer": 1.0,
+    "vorschlaege": [
+     { "name": "Zwei Drehungen", "text": "energy blade spinning twice, two humming whooshes" },
+     { "name": "Brummender Wirbel", "text": "low buzzing plasma rotor, pulsing" },
+     { "name": "Rotor aus Stahl", "text": "heavy steel rotor blades spinning fast" },
+     { "name": "Elektrosturm", "text": "whirling electric arcs with crackling" },
+     { "name": "Plasmatornado", "text": "roaring plasma tornado, deep pulsing hum and sparks" }
+    ]
+   },
+   "spezial-22": {
+    "dauer": 2.8,
+    "vorschlaege": [
+     { "name": "Kanone klappt auf", "text": "heavy mechanical cannon unfolding, metal clanks and servo" },
+     { "name": "Dauerstrahl", "text": "continuous thick plasma beam, steady deep roar" },
+     { "name": "Laden und Strahl", "text": "energy charging up, then a sustained heavy beam" },
+     { "name": "Reaktorgrollen", "text": "nuclear reactor rumble rising into a crackling beam" },
+     { "name": "Sternenvernichter", "text": "gigantic spaceship main cannon, long charge and overwhelming roaring beam" }
+    ]
+   },
+   "rennen": {
+    "dauer": 0.35,
+    "vorschlaege": [
+     { "name": "Metallstiefel", "text": "single armored footstep on a steel deck" },
+     { "name": "Servoschritt", "text": "single robotic footstep, small servo and clank" },
+     { "name": "Gitterrost", "text": "single heavy dull footstep on metal grating" },
+     { "name": "Hydraulikschritt", "text": "single mech step with a short hydraulic hiss" },
+     { "name": "Mechstampfer", "text": "single giant mech footstep, deep metallic thud" }
+    ]
+   },
+   "sprung": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Hydraulik drückt ab", "text": "hydraulic jump take-off, short hiss and clank" },
+     { "name": "Servosprung", "text": "servo motor push and heavy whoosh" },
+     { "name": "Kleine Düse", "text": "tiny thruster burst, short puff" },
+     { "name": "Metallfeder", "text": "heavy steel spring releasing, dull clank" },
+     { "name": "Schubdüse", "text": "powerful jump jet burst, low roar" }
+    ]
+   },
+   "doppelsprung": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Kurzer Düsenstoß", "text": "short jet thruster burst in the air" },
+     { "name": "Flügel klappen aus", "text": "metal wings unfolding quickly, mechanical clicks" },
+     { "name": "Gasdüse", "text": "compressed gas thruster, short hiss" },
+     { "name": "Zwei Düsen", "text": "two quick thruster pulses" },
+     { "name": "Nachbrenner", "text": "jet afterburner kick, short powerful roar" }
+    ]
+   },
+   "landung": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Stahl auf Stahl", "text": "armored feet landing on a metal floor, dull clang" },
+     { "name": "Dämpfer", "text": "landing with hydraulic dampers hissing" },
+     { "name": "Rüstung klappert", "text": "heavy armor plates rattling at landing" },
+     { "name": "Gitterrost", "text": "heavy landing on metal grating, rattle" },
+     { "name": "Landungsschiff", "text": "massive mech landing, deep boom and hull resonance" }
+    ]
+   },
+   "schild": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Kraftfeld, leise", "text": "energy shield activating, soft low hum" },
+     { "name": "Platten fahren vor", "text": "armor plates sliding into place, mechanical clicks" },
+     { "name": "Brummendes Feld", "text": "force field turning on, warm electric buzz" },
+     { "name": "Schott schließt", "text": "spaceship blast door closing quickly, heavy metal" },
+     { "name": "Energiekuppel", "text": "powerful energy dome forming, deep swell and crackle" }
+    ]
+   },
+   "ausweichen": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Servoausweichen", "text": "quick servo movement and metal swish" },
+     { "name": "Seitendüse", "text": "side thruster burst, short hiss and whoosh" },
+     { "name": "Rüstung rollt", "text": "metal armor rolling on the floor, clatter" },
+     { "name": "Magnetgleiter", "text": "quick low electromagnetic glide past" },
+     { "name": "Phasensprung", "text": "sci-fi phase dash, deep warp whoosh" }
+    ]
+   },
+   "kante": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Stahlhand", "text": "metal hand clamping on a steel edge, clank" },
+     { "name": "Greifer schließt", "text": "mechanical gripper closing, servo and click" },
+     { "name": "Magnethalt", "text": "electromagnet locking onto metal, dull thunk" },
+     { "name": "Metall quält sich", "text": "metal fingers scraping then holding, creak" },
+     { "name": "Andockklammer", "text": "heavy docking clamp locking, loud metallic slam" }
+    ]
+   },
+   "getroffen": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Dumpf auf Panzer", "text": "dull hit on heavy metal armor" },
+     { "name": "Platte klingt", "text": "metal armor plate struck, short clang" },
+     { "name": "Funken", "text": "armor hit with short electric sparks" },
+     { "name": "Verbeult", "text": "heavy impact denting metal, crunch" },
+     { "name": "Systemschaden", "text": "brutal metal impact with electric short circuit and deep thud" }
+    ]
+   },
+   "hinaus": {
+    "dauer": 1.3,
+    "vorschlaege": [
+     { "name": "Düse stottert davon", "text": "sputtering thruster flying away into the distance" },
+     { "name": "Metall im Flug", "text": "heavy metal object whooshing away, fading" },
+     { "name": "Triebwerk fällt ab", "text": "jet engine sound descending and fading away" },
+     { "name": "Hülle bricht", "text": "metal hull bursting, then long distant whoosh" },
+     { "name": "Rettungskapsel", "text": "escape pod explosive launch, roaring away with deep echo" }
+    ]
+   }
+  },
+  "sojina": {
+   "boden-0": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Kurzer Schnitt", "text": "quick light sword swish, thin and sharp" },
+     { "name": "Klinge flüstert", "text": "very fast thin steel blade cutting the air" },
+     { "name": "Stahl singt", "text": "short sword swing with a faint steel ring" },
+     { "name": "Leder und Klinge", "text": "leather glove grip creak and quick blade swish" },
+     { "name": "Blitzklinge", "text": "exaggerated razor sharp sword slash, bright metallic zing" }
+    ]
+   },
+   "boden-2": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Breite Klinge", "text": "broad sword swing, full airy whoosh" },
+     { "name": "Stahlbogen", "text": "steel sword slash with light metallic ring" },
+     { "name": "Kleid und Schwert", "text": "heavy dress fabric swishing with a sword swing" },
+     { "name": "Eisen, dunkel", "text": "heavy iron sword swing, low dark whoosh" },
+     { "name": "Königshieb", "text": "cinematic greatsword slash, powerful whoosh and ringing steel" }
+    ]
+   },
+   "boden-3": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Klinge steigt", "text": "sword swung upward, rising steel swish" },
+     { "name": "Klingenbogen", "text": "curved upward sword slash, smooth and airy" },
+     { "name": "Mit Nachklang", "text": "upward slash ending in a clear short steel ring" },
+     { "name": "Stoff und Stahl", "text": "skirt fabric whirl and rising blade swish" },
+     { "name": "Drachenhieb", "text": "powerful rising sword slash, roaring air and ringing metal" }
+    ]
+   },
+   "boden-4": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Klinge über Gras", "text": "sword sweeping low through grass, soft cutting swish" },
+     { "name": "Sense", "text": "scythe mowing, wide swish" },
+     { "name": "Stahl auf Stein", "text": "sword tip scraping across stone floor" },
+     { "name": "Wurzeln durchtrennt", "text": "low blade sweep cutting twigs and leaves" },
+     { "name": "Funkensense", "text": "wide low sword sweep, sparks on stone and strong whoosh" }
+    ]
+   },
+   "boden-5": {
+    "dauer": 0.65,
+    "vorschlaege": [
+     { "name": "Schritt und Stich", "text": "quick boot steps and a sword thrust swish" },
+     { "name": "Kleid rauscht", "text": "running with a rustling dress, then a blade thrust" },
+     { "name": "Fechtausfall", "text": "fencing lunge, foot stamp and thin blade swish" },
+     { "name": "Kettenhemd", "text": "running with light chainmail jingling and sword whoosh" },
+     { "name": "Ritterlicher Angriff", "text": "heroic charge with armor, long sword thrust and ringing steel" }
+    ]
+   },
+   "wucht-11": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Schweres Schwert", "text": "heavy two-handed sword chop, deep whoosh and thud" },
+     { "name": "Klinge in Holz", "text": "sword chopping deep into a wooden log" },
+     { "name": "Richtblock", "text": "heavy steel blade falling onto a wooden block, thunk" },
+     { "name": "Stein gespalten", "text": "great sword splitting stone, ring and crack" },
+     { "name": "Urteil der Könige", "text": "colossal sword slam, deep boom and long ringing steel" }
+    ]
+   },
+   "wucht-12": {
+    "dauer": 0.8,
+    "vorschlaege": [
+     { "name": "Großer Bogen", "text": "large upward sword swing, deep rising whoosh" },
+     { "name": "Singender Stahl", "text": "upward greatsword slash with long singing blade" },
+     { "name": "Schild gebrochen", "text": "sword cutting upward through a wooden shield, crack" },
+     { "name": "Windklinge", "text": "blade of wind rising, sharp airy tearing" },
+     { "name": "Himmelsschnitt", "text": "epic upward slash tearing the sky, thunder and steel ring" }
+    ]
+   },
+   "wucht-13": {
+    "dauer": 0.85,
+    "vorschlaege": [
+     { "name": "Kreisschnitt", "text": "full circle sword swing, wide whoosh" },
+     { "name": "Doppelhieb", "text": "two wide sword slashes left and right" },
+     { "name": "Kreis mit Kleid", "text": "spinning heavy dress fabric and sword whoosh" },
+     { "name": "Runenkreis", "text": "magical celtic runes flaring up around, low resonant hum" },
+     { "name": "Bannkreis", "text": "massive circular magic blast with ringing swords and deep boom" }
+    ]
+   },
+   "luft-6": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Klinge kreist", "text": "sword spinning in the air, circular swish" },
+     { "name": "Rock wirbelt", "text": "heavy skirt twirling with a blade swish" },
+     { "name": "Stahlrad", "text": "whirling steel blade, repeated quick swishes" },
+     { "name": "Blätterwirbel", "text": "sword spin with leaves whirling in the wind" },
+     { "name": "Klingensturm", "text": "storm of spinning blades, sharp ringing whooshes" }
+    ]
+   },
+   "luft-7": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Fallhieb", "text": "downward sword slash, falling swish" },
+     { "name": "Schwere Schneide", "text": "heavy blade dropping forward, low whoosh" },
+     { "name": "Stoff im Fall", "text": "dress fluttering in a fall and a sword cut" },
+     { "name": "Klang am Ende", "text": "sword chop ending with a clear steel ring" },
+     { "name": "Fallbeil", "text": "guillotine-like slash, metal slide and hard cut" }
+    ]
+   },
+   "luft-8": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Stich nach hinten", "text": "quick thin blade stab backward, short swish" },
+     { "name": "Klinge gezogen", "text": "sword drawn out quickly, short steel slide" },
+     { "name": "Stoff und Stich", "text": "cloth rustle and quick stab" },
+     { "name": "Dolchstoß", "text": "sharp dagger stab, tight and dry" },
+     { "name": "Rückenstoß", "text": "powerful backward sword thrust, metallic shing" }
+    ]
+   },
+   "luft-9": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Bogen über Kopf", "text": "overhead sword arc, smooth airy swish" },
+     { "name": "Silberklang", "text": "overhead slash with silvery steel ring" },
+     { "name": "Halbmond", "text": "crescent blade arc, soft magical shimmer" },
+     { "name": "Peitschende Klinge", "text": "fast whip-like blade overhead, sharp crack of air" },
+     { "name": "Mondbogen", "text": "epic crescent moon slash, shimmering energy and deep whoosh" }
+    ]
+   },
+   "stampfer-10": {
+    "dauer": 0.9,
+    "vorschlaege": [
+     { "name": "Schwert in Erde", "text": "sword stabbed into soil, dull thud" },
+     { "name": "Schwert in Stein", "text": "sword plunged into stone, scraping ring" },
+     { "name": "Sturz und Stahl", "text": "falling whoosh then sword impact with ringing blade" },
+     { "name": "Pflaster bricht", "text": "sword slammed into cobblestones, stone cracking" },
+     { "name": "Klinge der Ahnen", "text": "epic sword plunge into the ground, shock wave and ringing metal" }
+    ]
+   },
+   "stampfer-23": {
+    "dauer": 1.0,
+    "vorschlaege": [
+     { "name": "Krone trifft Stein", "text": "metal crown hitting stone, bright clank" },
+     { "name": "Edelsteine", "text": "gemstones scattering on a stone floor" },
+     { "name": "Kristall splittert", "text": "crystals shattering on impact, bright shards" },
+     { "name": "Krone und Beben", "text": "heavy metal impact with crystals bursting" },
+     { "name": "Kronenexplosion", "text": "huge impact with explosion of crystal shards and royal bell tone" }
+    ]
+   },
+   "griff-14": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Stoffwurf", "text": "strong throw, dress and cloth rustling, whoosh" },
+     { "name": "Lederhandschuh", "text": "leather gauntlet grabbing, then heavy whoosh" },
+     { "name": "Kettenhemd", "text": "throw with chainmail jingle" },
+     { "name": "Schildstoß", "text": "wooden shield bash, solid knock and push of air" },
+     { "name": "Belagerungswurf", "text": "catapult arm release, creaking wood and huge whoosh" }
+    ]
+   },
+   "griff-15": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Drehwurf", "text": "spinning throw with heavy skirt fabric whirling" },
+     { "name": "Über die Hüfte", "text": "body thrown over the hip, cloth and dull whoosh" },
+     { "name": "Rüstung klappert", "text": "armor plates clattering in a turning throw" },
+     { "name": "Seil und Holz", "text": "wooden winch creaking and quick backward swing" },
+     { "name": "Trebuchet", "text": "medieval trebuchet swing, creak, rope whip and massive whoosh" }
+    ]
+   },
+   "griff-16": {
+    "dauer": 0.55,
+    "vorschlaege": [
+     { "name": "Hochgeworfen", "text": "strong upward throw, rising whoosh and cloth" },
+     { "name": "Banner im Wind", "text": "large banner flapping upward once" },
+     { "name": "Zugbrücke", "text": "chain and wood jerked upward quickly" },
+     { "name": "Klinge hebt", "text": "flat of a sword launching upward, ring and whoosh" },
+     { "name": "Adlerflug", "text": "huge wing beat lifting upward, powerful air" }
+    ]
+   },
+   "griff-17": {
+    "dauer": 0.6,
+    "vorschlaege": [
+     { "name": "Auf Burgstein", "text": "body slammed onto castle stone, dull thud" },
+     { "name": "Mit Rüstung", "text": "armored body crashing to the ground, metal clatter" },
+     { "name": "Holztisch bricht", "text": "body slammed through a wooden table, crash" },
+     { "name": "Steinstaub", "text": "heavy slam on stone, dust and pebbles" },
+     { "name": "Burgmauer fällt", "text": "colossal slam, stone wall crumbling, deep boom" }
+    ]
+   },
+   "spezial-18": {
+    "dauer": 0.7,
+    "vorschlaege": [
+     { "name": "Klinge erhoben", "text": "sword raised slowly, soft steel slide" },
+     { "name": "Klarer Ton", "text": "single pure ringing tone of a steel blade" },
+     { "name": "Parade", "text": "two swords clashing, parry with bright ring" },
+     { "name": "Magische Haltung", "text": "sword ringing with a soft magical resonance" },
+     { "name": "Spiegelklinge", "text": "powerful parry clang with shimmering magical echo" }
+    ]
+   },
+   "spezial-19": {
+    "dauer": 0.7,
+    "vorschlaege": [
+     { "name": "Schneller Stich", "text": "fast long sword thrust, thin rushing swish" },
+     { "name": "Vorbeirauschen", "text": "blade and dress rushing past quickly" },
+     { "name": "Stahl schneidet Luft", "text": "steel blade tearing through the air, sharp" },
+     { "name": "Windstoß", "text": "dash with a strong gust and ringing blade" },
+     { "name": "Lanzenstoß", "text": "jousting lance charge, thunderous rush and piercing steel" }
+    ]
+   },
+   "spezial-20": {
+    "dauer": 0.9,
+    "vorschlaege": [
+     { "name": "Schraube aufwärts", "text": "sword spinning upward, repeated rising swishes" },
+     { "name": "Kleid steigt", "text": "dress whirling upward with blade cuts" },
+     { "name": "Drei Schnitte", "text": "three quick rising sword slashes" },
+     { "name": "Windhose", "text": "rising whirlwind with steel ringing" },
+     { "name": "Phönix", "text": "epic rising blade tornado, roaring wind and singing steel" }
+    ]
+   },
+   "spezial-21": {
+    "dauer": 0.9,
+    "vorschlaege": [
+     { "name": "Zwei Drehungen", "text": "two full sword spins, two wide swishes" },
+     { "name": "Rock und Klinge", "text": "heavy skirt whirling with broad blade whooshes" },
+     { "name": "Klingende Kreise", "text": "spinning steel with overlapping metallic rings" },
+     { "name": "Laubsturm", "text": "whirlwind with leaves and sword cuts" },
+     { "name": "Schwerttornado", "text": "raging sword tornado, roaring wind and clashing steel" }
+    ]
+   },
+   "spezial-22": {
+    "dauer": 2.9,
+    "vorschlaege": [
+     { "name": "Reiter galoppieren", "text": "group of horses galloping past on earth" },
+     { "name": "Horn und Hufe", "text": "medieval war horn followed by galloping horses" },
+     { "name": "Geisterhafte Hufe", "text": "ghostly echoing horse gallop, eerie cold wind" },
+     { "name": "Rüstungen im Sturm", "text": "cavalry charge with armor and lances rattling" },
+     { "name": "Heer der Ahnen", "text": "gigantic ghost cavalry charge, thunderous hooves, war horn and spectral wind" }
+    ]
+   },
+   "rennen": {
+    "dauer": 0.3,
+    "vorschlaege": [
+     { "name": "Spitzer Stiefel", "text": "single leather heeled boot step on stone" },
+     { "name": "Waldboden", "text": "single footstep on forest soil and leaves" },
+     { "name": "Kleid raschelt", "text": "single step with soft dress rustle" },
+     { "name": "Leichte Rüstung", "text": "single footstep with a tiny chainmail jingle" },
+     { "name": "Burghof", "text": "single firm footstep on cobblestone, slight echo" }
+    ]
+   },
+   "sprung": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Stoff hebt sich", "text": "jump take-off with dress fabric swish" },
+     { "name": "Absatz drückt ab", "text": "heeled boot pushing off stone, light whoosh" },
+     { "name": "Leder und Luft", "text": "leather creak and soft upward swish" },
+     { "name": "Schmuck klirrt", "text": "light jump with small jewelry tinkle" },
+     { "name": "Falkensprung", "text": "graceful powerful leap, wing-like flap of cloth" }
+    ]
+   },
+   "doppelsprung": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Rock schlägt Luft", "text": "heavy skirt flapping once in the air" },
+     { "name": "Drehung", "text": "quick aerial twirl, airy fabric whoosh" },
+     { "name": "Flügelschlag", "text": "single wing beat of a large bird" },
+     { "name": "Glitzernder Hauch", "text": "soft gust with faint crystal sparkle" },
+     { "name": "Windgeister", "text": "magical gust of wind lifting up, ethereal whoosh" }
+    ]
+   },
+   "landung": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Stiefel auf Stein", "text": "two leather boots landing on stone" },
+     { "name": "Kleid fällt", "text": "soft landing with heavy fabric settling" },
+     { "name": "Weicher Waldboden", "text": "landing on forest ground, leaves and twigs" },
+     { "name": "Mit Rüstung", "text": "landing with light armor clatter" },
+     { "name": "Heldenlandung", "text": "heroic heavy landing, stone cracking and steel ring" }
+    ]
+   },
+   "schild": {
+    "dauer": 0.45,
+    "vorschlaege": [
+     { "name": "Klinge vor", "text": "sword raised to guard, short steel slide" },
+     { "name": "Holzschild", "text": "wooden shield raised, solid thump" },
+     { "name": "Armschienen", "text": "steel bracers crossed, dull metallic clank" },
+     { "name": "Schild mit Eisen", "text": "iron rimmed shield set down, heavy knock" },
+     { "name": "Runenschild", "text": "magical celtic shield forming, resonant hum and low chime" }
+    ]
+   },
+   "ausweichen": {
+    "dauer": 0.5,
+    "vorschlaege": [
+     { "name": "Kleid wischt", "text": "quick sidestep with swishing dress fabric" },
+     { "name": "Rolle im Gras", "text": "roll over grass and leaves" },
+     { "name": "Leise Drehung", "text": "quick turn, soft air and leather" },
+     { "name": "Rolle in Rüstung", "text": "quick roll with light armor jingling" },
+     { "name": "Schattenschritt", "text": "ghostly fast dash, airy spectral whoosh" }
+    ]
+   },
+   "kante": {
+    "dauer": 0.35,
+    "vorschlaege": [
+     { "name": "Handschuh auf Stein", "text": "leather glove slapping on a stone ledge" },
+     { "name": "Armschiene kratzt", "text": "steel bracer scraping stone, then a firm grip" },
+     { "name": "Mauerkante", "text": "hand grabbing a castle wall, small stones falling" },
+     { "name": "Klinge verkeilt", "text": "sword wedged into stone, short clank" },
+     { "name": "Efeu und Fels", "text": "hard grab on rock, crumbling stone and tearing ivy" }
+    ]
+   },
+   "getroffen": {
+    "dauer": 0.4,
+    "vorschlaege": [
+     { "name": "Treffer in Stoff", "text": "dull punch into thick fabric" },
+     { "name": "Leder dämpft", "text": "hit on a leather corset, tight thud" },
+     { "name": "Armschiene klirrt", "text": "hit on steel bracer, short clank and thud" },
+     { "name": "Kettenhemd", "text": "heavy blow against chainmail, crunchy jingle" },
+     { "name": "Rammstoß", "text": "crushing blow on armor, deep thud with metal crunch" }
+    ]
+   },
+   "hinaus": {
+    "dauer": 1.2,
+    "vorschlaege": [
+     { "name": "Kleid im Wind", "text": "heavy dress flapping, flying away and fading" },
+     { "name": "Langer Fall", "text": "long descending whoosh, fading into the distance" },
+     { "name": "Klinge wirbelt davon", "text": "sword spinning away through the air, fading swishes" },
+     { "name": "Rüstung fliegt", "text": "armor clatter launched away, long distant whoosh" },
+     { "name": "Königlicher Abgang", "text": "huge blast, roaring fly-away with distant thunder and horn" }
+    ]
+   }
+  }
+ }
+}

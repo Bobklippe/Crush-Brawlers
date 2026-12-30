@@ -30,5 +30,5 @@ const zeile = JSON.stringify({ o: w[0].ort, z: w[0].zeit, f: w[0].figuren, k: w[
 await s.reload(); await s.waitForSelector('.bereit', { timeout: 90000 }); pruefe('Wünsche bleiben nach Neuladen', (await stand()).wuensche.length === 2);
 const h = await (await br.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })).newPage();
 await h.goto(`${adresse}arena.html#${encodeURIComponent(zeile)}`); await h.waitForSelector('.bereit', { timeout: 90000 }); await h.waitForTimeout(2500); await h.screenshot({ path: 'pruefbilder/schau_handy.png' });
-await h.click('[data-tu=rand]'); await h.waitForTimeout(500); await h.screenshot({ path: 'pruefbilder/schau_handy2.png' });
+await h.click(".griff"); await h.waitForTimeout(500); await h.screenshot({ path: 'pruefbilder/schau_handy2.png' });
 await br.close(); console.log(fehler ? `${fehler} Fehler` : 'Alles gut'); process.exitCode = fehler ? 1 : 0;

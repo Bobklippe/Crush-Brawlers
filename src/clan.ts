@@ -190,7 +190,7 @@ export class ClanFenster {
     if (istTeam(c.name)) {
       // Im selben Fenster, sonst fehlt in der App die Anmeldung
       const w = el('div', 'editoren');
-      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }));
+      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }));
       titel.append(w);
     }
     return [titel, spalten];

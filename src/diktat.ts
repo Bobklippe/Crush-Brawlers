@@ -3,6 +3,7 @@
  * (`diktat` in `server/raum.js`), weil die eingebaute Erkennung der Browser je nach Gerät versagt. Gespeichert wird die Aufnahme nirgends.
  * Die Texte stehen hier und nicht in `texte.ts`, weil die Editoren nur Deutsch können und sonst die Spielsprache bekämen.
  */
+import { mitBildern } from './bilder';
 import './diktat.css';
 import { Ablehnung, konto } from './netz/konto';
 
@@ -41,6 +42,7 @@ export function mitMikrofon(feld: HTMLTextAreaElement, suche: () => HTMLTextArea
   h.className = 'mitMikro';
   feld.replaceWith(h);
   h.append(feld, mikrofon(suche));
+  mitBildern(h, feld, suche);
   return h;
 }
 

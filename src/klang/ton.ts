@@ -1,4 +1,5 @@
 import { beiAenderung, einstellungen } from '../einstellungen';
+import { ZUEGE } from './zuege';
 import { MARKEN, VORLAUF, type Klang } from './marken';
 import { ADNAYA_RUFE, type Ruf } from './stimmen';
 
@@ -82,6 +83,7 @@ class Ton {
       this.dumpf.connect(this.leiser).connect(this.musik).connect(presse);
       this.regle();
       this.geraeusche = await this.hole('effekte');
+      if (Object.keys(ZUEGE).length) this.zuege = await this.hole('zuege').catch(() => null);
       this.stuecke.set('titel', await this.hole('titel'));
       this.beginne();
       this.stuecke.set('belohnung', await this.hole('belohnung'));
@@ -158,6 +160,20 @@ class Ton {
 
   /** Spielt ein Geräusch. Gibt eine Funktion zurück, die es abbricht. */
   spiele(name: Klang, a: Art = {}): () => void { return this.gib(name, this.geraeusche, MARKEN[name], a); }
+
+  private zuege: Aufnahme | null = null;
+  /** Bei schnellen Wiederholungen kommt sicher der andere der beiden Klänge, sonst entscheidet der Zufall. */
+  private readonly letzter = new Map<string, { welcher: number; wann: number }>();
+  /** Eigener Klang einer Bewegung, siehe `zuege.ts`. Falsch heißt: Es gibt keinen, dann klingt der übliche. */
+  spieleZug(figur: string, zug: string, a: Art = {}): boolean {
+    const paar = ZUEGE[figur]?.[zug];
+    if (!paar || !this.zuege || !this.ctx) return false;
+    const name = `${figur}-${zug}`, jetzt = this.ctx.currentTime, l = this.letzter.get(name);
+    const i = !paar[1] ? 0 : l && jetzt - l.wann < 1.5 ? 1 - l.welcher : Math.random() < 0.5 ? 0 : 1, [ab, dauer, laut, hoehe, nach] = paar[i]!;
+    this.letzter.set(name, { welcher: i, wann: jetzt });
+    this.gib(name, this.zuege, [ab, dauer], { ...a, laut: (a.laut ?? 1) * laut, hoehe: hoehe * (0.97 + Math.random() * 0.06), nach: (a.nach ?? 0) + Math.max(0, nach) });
+    return true;
+  }
 
   /** Adnayas Stimme. Gibt es mehrere Töne für denselben Anlass, wechseln sie sich ab. Dazu, wie lange er dauert. */
   rufe(name: Ruf, a: Art = {}): { stopp: () => void; dauer: number } {

@@ -41,8 +41,8 @@ try {
   const p = await post(); pruefe('Genau der freigegebene Wunsch kommt an, wie der Chef ihn geändert hat', p.length === vorher + 1 && p.at(-1).text === `Diese Plattform doppelt so breit\n${zeile}` && p.at(-1).name === max.name, p.slice(vorher));
   pruefe('Mitglied sieht die Freigabe von selbst', await handy.waitForSelector('.wunschliste article.frei', { timeout: 12000 }).then(() => true, () => false));
   pruefe('Zweimal freigeben geht nicht', (await ruf(chef, 'wunsch', { ...mit(a, 'frei'), fassung: 1 })).fehler === 'veraltet');
-  await handy.locator('.wunschliste article.frei .taten button').first().click(); pruefe('Ansehen öffnet die Arena', await handy.waitForSelector('.bereit .heim', { timeout: 60000 }).then(() => true, () => false));
-  await handy.click('.heim'); await handy.waitForSelector('.titel.bereit', { timeout: 60000 });
+  await handy.locator('.wunschliste article.frei .taten button').first().click(); pruefe('Ansehen öffnet die Arena', await handy.waitForSelector('.bereit .orte a', { timeout: 60000 }).then(() => true, () => false));
+  await handy.click('.orte a'); await handy.waitForSelector('.titel.bereit', { timeout: 60000 });
   await br.close();
 } finally { for (const k of [chef, max, fremd]) pruefe('Testkonto gelöscht', (await ruf(k, 'weg', { geheim: k.geheim })).status === 200); }
 process.exit(fehler ? 1 : 0);

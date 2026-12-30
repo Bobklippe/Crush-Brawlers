@@ -1,10 +1,11 @@
+import { bilderreihe } from './bilder';
 import { diktiert, mitMikrofon } from './diktat';
 import { einsetzen, schreibeName } from './namen';
 import { Ablehnung, konto, type TeamWunsch, type WunschArt, type WunschStand, type WunschTat } from './netz/konto';
 import { el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { text, type TextSchluessel } from './texte';
 
-const ARTEN: [WunschArt, TextSchluessel][] = [['allgemein', 'wunschArtAllgemein'], ['arena', 'wunschArtArena'], ['figur', 'wunschArtFigur']];
+const ARTEN: [WunschArt, TextSchluessel][] = [['allgemein', 'wunschArtAllgemein'], ['arena', 'wunschArtArena'], ['figur', 'wunschArtFigur'], ['skin', 'wunschArtSkin'], ['klang', 'wunschArtKlang']];
 const ENTWURF = 'crush-brawlers-wunsch';
 
 /** Gemeinsame Wunschliste des Teams. Was wer darf, entscheidet der Server, hier fehlen nur die Knöpfe dazu. */
@@ -55,7 +56,7 @@ export class Wunschliste {
     const art = this.neu.dataset.art === this.art;
     this.neu.dataset.art = this.art;
     if (art) return;
-    if (this.art !== 'allgemein') return this.neu.replaceChildren(this.art === 'arena' ? knopf('', 'wunschNeuArena', () => { location.href = 'arena.html'; }) : knopf('', 'wunschNeuFigur', () => { location.href = 'diashow.html'; }));
+    if (this.art !== 'allgemein') return this.neu.replaceChildren(this.art === 'klang' ? knopf('', 'wunschNeuKlang', () => { location.href = 'klang.html'; }) : this.art === 'skin' ? knopf('', 'wunschNeuSkin', () => { location.href = 'diashow.html#entwerfen'; }) : this.art === 'arena' ? knopf('', 'wunschNeuArena', () => { location.href = 'arena.html'; }) : knopf('', 'wunschNeuFigur', () => { location.href = 'diashow.html'; }));
     this.entwurf.placeholder = text('wunschNeu');
     this.neu.replaceChildren(this.entwurf, knopf('haupt', 'wunschDazu', () => void this.lege()));
     mitMikrofon(this.entwurf);
@@ -112,7 +113,9 @@ export class Wunschliste {
     wann.textContent = new Date(w.zeit).toLocaleString(document.documentElement.lang || undefined, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + (w.hand ? `, ${einsetzen(text('wunschHand'), w.hand)}` : '');
     kopf.append(schreibeName(el('span', 'name'), w.name), wann);
     k.append(kopf);
-    if (w.bild) taten.append(knopf('', 'wunschAnsehen', () => { location.href = `arena.html#${encodeURIComponent(w.bild.slice(1))}`; }));
+    if (w.bild) taten.append(knopf('', w.art === 'klang' ? 'wunschKlangAuf' : 'wunschAnsehen', () => { location.href = w.art === 'klang' ? `klang.html#${encodeURIComponent(JSON.stringify({ ...JSON.parse(w.bild.slice(1)) as object, text: w.text, ...(darf ? { nr: w.nr, fassung: w.fassung } : {}) }))}` : `arena.html#${encodeURIComponent(w.bild.slice(1))}`; }));
+    // Den eigenen Skin ändert man dort direkt, ein fremder dient als Vorlage für einen eigenen
+    if (w.art === 'skin') taten.append(knopf('', 'wunschSkinAuf', () => { location.href = `diashow.html#skin=${encodeURIComponent(JSON.stringify({ von: w.name, text: w.text, ...(darf ? { nr: w.nr, fassung: w.fassung } : {}) }))}`; }));
     if (darf) {
       const feld = el('textarea'), sichern = knopf('', 'wunschSpeichern', () => void this.tu({ tat: 'aendere', nr: w.nr, fassung: w.fassung, text: feld.value }));
       feld.maxLength = 1500;
@@ -133,7 +136,7 @@ export class Wunschliste {
     } else {
       const p = el('p');
       p.textContent = w.text;
-      k.append(p);
+      k.append(p, bilderreihe(w.text));
     }
     if (taten.childElementCount) k.append(taten);
     return k;

@@ -1,7 +1,7 @@
 import { einstellungen } from './einstellungen';
 
 /** Alle sichtbaren Texte. Jeder neue Text kommt in beide Tabellen, sonst startet das Spiel nicht. */
-const deutsch = {
+export const deutsch = {
   titel: 'Crush Brawlers',
   untertitel: 'Dachgarten im Sturm',
   laedt: 'Der Sturm zieht auf …',
@@ -129,6 +129,12 @@ const deutsch = {
   wunschArtAllgemein: 'Allgemein',
   wunschArtArena: 'Arenen',
   wunschArtFigur: 'Figuren',
+  wunschArtSkin: 'Skins',
+  wunschArtKlang: 'Klänge',
+  wunschNeuSkin: 'Neuer Skin im Charaktereditor',
+  wunschNeuKlang: 'Neuer Klang im Klang-Editor',
+  wunschKlangAuf: 'Im Klang-Editor anhören',
+  wunschSkinAuf: 'Im Skin-Editor öffnen',
   wunschNeu: 'Was wünschst du dir für das Spiel?',
   wunschDazu: 'Wunsch hinzufügen',
   wunschNeuArena: 'Neuer Wunsch im Arena-Editor',
@@ -146,6 +152,7 @@ const deutsch = {
   fehlerVeraltet: 'Dieser Wunsch wurde inzwischen geändert. Hier ist der neue Stand.',
   arenaEditor: 'Arena-Editor',
   figurenEditor: 'Charaktereditor',
+  klangEditor: 'Klang-Editor',
   clanChef: 'Chef',
   clanBefoerdern: 'Zum Chef',
   clanFreundDazu: 'Freund hinzufügen',
@@ -678,6 +685,12 @@ const englisch: Record<TextSchluessel, string> = {
   wunschArtAllgemein: 'General',
   wunschArtArena: 'Arenas',
   wunschArtFigur: 'Fighters',
+  wunschArtSkin: 'Skins',
+  wunschArtKlang: 'Sounds',
+  wunschNeuSkin: 'New skin in the character editor',
+  wunschNeuKlang: 'New sound in the sound editor',
+  wunschKlangAuf: 'Listen in the sound editor',
+  wunschSkinAuf: 'Open in the skin editor',
   wunschNeu: 'What do you wish for in the game?',
   wunschDazu: 'Add wish',
   wunschNeuArena: 'New wish in the arena editor',
@@ -695,6 +708,7 @@ const englisch: Record<TextSchluessel, string> = {
   fehlerVeraltet: 'This wish has changed in the meantime. Here is the latest version.',
   arenaEditor: 'Arena editor',
   figurenEditor: 'Character editor',
+  klangEditor: 'Sound editor',
   clanChef: 'Leader',
   clanBefoerdern: 'Make leader',
   clanFreundDazu: 'Add friend',

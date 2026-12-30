@@ -17,10 +17,10 @@ export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nu
 /** Gründe, aus denen der Server ablehnt. `netz` heißt: nicht erreichbar. */
 export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt' | 'nurTeam' | 'nurChef' | 'veraltet' | 'leer';
 /** Ein Wunsch in der gemeinsamen Liste des Teams. `frei` ist der Zeitpunkt der Freigabe oder 0, `hand` wer ihn für den anderen geändert hat. */
-export type WunschArt = 'allgemein' | 'arena' | 'figur';
+export type WunschArt = 'allgemein' | 'arena' | 'figur' | 'skin' | 'klang';
 export interface TeamWunsch { nr: number; art: WunschArt; name: string; mein: boolean; text: string; bild: string; zeit: number; fassung: number; frei: number; hand: string }
 export interface WunschStand { chef: boolean; wuensche: TeamWunsch[] }
-export type WunschTat = { tat: 'aendere' | 'frei'; nr: number; fassung: number; text: string } | { tat: 'weg'; nr: number; fassung: number };
+export type WunschTat = { tat: 'aendere' | 'frei'; nr: number; fassung: number; text: string; zeile?: string } | { tat: 'weg'; nr: number; fassung: number };
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
 
 const SCHLUESSEL = 'crush-brawlers-konto';
@@ -85,6 +85,12 @@ class Konto {
   /** Ist heute noch etwas vom Kontingent übrig? Sonst schreibt der Browser mit. */
   async diktatFrei(): Promise<void> { await this.ruf('diktat', {}, 5000); }
   async diktat(wav: Blob, sprache: 'de' | 'en'): Promise<string> { return (await this.ruf<{ text: string }>(`diktat?s=${sprache}`, wav, 60_000)).text; }
+  /** Legt ein Bild oder einen Ton für einen Wunsch ab und gibt die Nummer zurück. Geht nur für das Team. */
+  async schickeAnhang(art: 'bild' | 'ton', b: Blob): Promise<number> { return (await this.ruf<{ nr: number }>(`w${art}`, b, 60_000)).nr; }
+  async holeAnhang(art: 'bild' | 'ton', nr: number): Promise<Blob> {
+    const { daten } = await this.ruf<{ daten: string }>(`w${art}`, { nr }, 30_000);
+    return new Blob([Uint8Array.from(atob(daten), (c) => c.charCodeAt(0))], { type: art === 'bild' ? 'image/jpeg' : 'audio/wav' });
+  }
   /** Die Wunschliste des Teams. Ohne `t` nur nachsehen. */
   wuensche(t?: WunschTat): Promise<WunschStand> { return this.ruf('wunsch', t); }
   /** Ohne `t` nur nachsehen. */

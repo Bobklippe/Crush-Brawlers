@@ -418,6 +418,7 @@ html, body {
 .chat form { display: flex; gap: 8px; }
 .chat input { flex: 1; min-width: 0; font: inherit; font-size: 18px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 2px solid #6d53a3; background: #1d1233; color: var(--papier); user-select: text; -webkit-user-select: text; } .chat input:focus { border-color: var(--gold); outline: 0; }
 .chat button.ja { background: var(--gold); color: #2a1740; } .chat .hilfe { margin: 0; } .chat .hilfe:empty { display: none; }
+.wunschliste .reiterwahl { flex-wrap: wrap; } .menue .wunschliste .reiterwahl button, .menue.wunschliste .reiterwahl button { flex: 1 0 auto; }
 .reiterwahl .zahl { display: inline-block; min-width: 22px; margin-left: 7px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; font-size: 15px; line-height: 22px; background: var(--rot); color: #fff; }
 @media (max-height: 480px) { .raum .chat ol { height: 47vh; } }
 

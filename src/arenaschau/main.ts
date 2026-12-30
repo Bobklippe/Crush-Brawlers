@@ -17,6 +17,7 @@ import { Ablehnung, konto } from '../netz/konto';
 import { ARENA_WAHL, type ArenaName } from '../regeln/arena';
 import { type Ereignis, kopiere, type Zustand } from '../regeln/spiel';
 import { FIGUREN } from '../regeln/werte';
+import { GRIFF, ziehgriff } from '../werkbank';
 import { Band, flaechen, JE_SEKUNDE, type Kampfzeit, LAENGSTENS } from './band';
 
 interface Wunsch {
@@ -43,25 +44,54 @@ const name = (o: ArenaName) => ORTSNAMEN[o];
 const ANZEIGE: Record<Wahl, string> = { tilda: 'Tilda', onno: 'Onno', adnaya: 'Adnaya', kai: 'Beepbob', sojina: 'Sojina' };
 
 schau.innerHTML = `
-  <header><h1>Arena-Editor</h1><div class="reihe orte" role="group" aria-label="Arena">${ARENA_WAHL.map((o) => `<button data-ort="${o}">${name(o)}</button>`).join('')}</div>
-    <a class="heim" href="./">Zum Spiel</a><button class="zumRand" data-tu="rand">Wünsche und Kämpfer</button></header>
   <div class="buehne"><canvas id="bild"></canvas><canvas id="striche"></canvas>
-    <div class="werkzeug"><button data-tu="kreisen">Einkreisen</button><button data-tu="uebersicht">Ganze Arena</button><button data-tu="flaechen">Flächen zeigen</button></div>
-    <p class="tipp"></p><p class="jetzt" role="status"></p><p class="laden">Die Arena wird aufgebaut …</p></div>
+    <p class="tipp"></p><p class="jetzt" role="status"></p><p class="laden">Die Arena wird aufgebaut …</p>
+    <div class="kopf"><header><h1>Arena-Editor</h1><div class="orte" role="group" aria-label="Arena">${ARENA_WAHL.map((o) => `<button data-ort="${o}">${name(o)}</button>`).join('')}<a href="./">Zum Spiel</a></div></header>
+      <div class="werkzeug"><button data-tu="kreisen">Einkreisen</button><button data-tu="uebersicht">Ganze Arena</button><button data-tu="flaechen">Flächen zeigen</button></div></div></div>
   <section class="zeit" aria-label="Zeit">
     <div class="balken"><div class="streifen"></div><input type="range" min="0" step="1" value="0" aria-label="Zeitpunkt" /></div>
     <div class="reihe"><button data-tu="spielen" class="haupt"></button><button data-tu="zurueck" aria-label="Ein kleines Stück zurück">‹ Bild</button><button data-tu="vor" aria-label="Ein kleines Stück vor">Bild ›</button>
-      <button data-tu="langsam">Zeitlupe</button><button data-tu="kampf">Kämpfen lassen</button><select class="zu" aria-label="Zu einer Gefahr springen"></select><span class="uhr"></span></div>
+      <button data-tu="langsam">Zeitlupe</button><button data-tu="kampf">Kämpfen lassen</button><select class="sprung" aria-label="Zu einer Gefahr springen"></select><span class="uhr"></span></div>
   </section>
-  <aside>
+  <aside>${GRIFF}<div class="innen">
     <div><h2>Kämpfer</h2><div class="figuren neu">${WAHL.map((f) => `<button data-neu="${f}" style="background-image:${bildnis(f).replace(/"/g, '&quot;')}" title="${ANZEIGE[f]} hereinsetzen" aria-label="${ANZEIGE[f]} hereinsetzen"></button>`).join('')}</div>
       <div class="figuren da"></div><p class="leise ohne">Tippe eine Figur an, sie erscheint in der Arena. Bis zu acht, auch mehrmals dieselbe.</p></div>
     <div class="wuensche"></div>
     <div class="unten"><p class="leise melde" role="status"></p><button data-tu="senden" class="haupt">In die Wunschliste legen</button><button data-tu="kopieren">Als Text kopieren</button></div>
-  </aside>`;
+  </div></aside>`;
 
 const $ = <T extends HTMLElement>(s: string) => schau.querySelector<T>(s)!;
 const knopf = (t: string) => $<HTMLButtonElement>(`[data-tu=${t}]`);
+
+// --- Seitenleiste: quer rechts, hochkant unten. Bild und Zeitleiste rücken mit ---
+
+const LEISTE = 'arenaschau-leiste', leiste = $('aside');
+type Lage = 'neben' | 'unten';
+const neben = () => schau.clientWidth > schau.clientHeight, lage = (): Lage => (neben() ? 'neben' : 'unten');
+/** Anteil am Bildschirm je Lage, 0 heißt eingeklappt. `offen` merkt sich die Größe vor dem Einklappen. */
+const teile: Partial<Record<Lage, number>> = {}, offen: Partial<Record<Lage, number>> = {};
+try {
+  const g = JSON.parse(localStorage.getItem(LEISTE) ?? '{}') as Record<string, unknown>;
+  for (const l of ['neben', 'unten'] as const) { const x = g[l]; if (typeof x === 'number' && x >= 0 && x <= 0.7) teile[l] = x; }
+} catch { /* kein Speicher */ }
+const ueblich = () => (neben() ? Math.min(0.37, 340 / schau.clientWidth) : 0.36);
+const anteil = () => teile[lage()] ?? ueblich();
+function stelleLeiste(): void {
+  const t = anteil();
+  schau.classList.toggle('neben', neben());
+  leiste.classList.toggle('zu', !t);
+  schau.style.setProperty('--leiste', t ? `${Math.round(t * (neben() ? schau.clientWidth : schau.clientHeight))}px` : neben() ? 'calc(30px + env(safe-area-inset-right))' : 'calc(30px + env(safe-area-inset-bottom))');
+}
+function setzeLeiste(t: number): void {
+  // Schmaler als ein Daumen breit ist sie nutzlos, dann lieber ganz zu
+  const l = lage(), klein = (neben() ? 150 : 90) / (neben() ? schau.clientWidth : schau.clientHeight);
+  teile[l] = t < klein ? 0 : Math.min(0.66, t);
+  if (teile[l]) offen[l] = teile[l]!;
+  stelleLeiste();
+}
+const klappe = () => setzeLeiste(anteil() ? 0 : offen[lage()] ?? ueblich());
+ziehgriff($('.griff'), schau, { neben, klappe, setze: setzeLeiste, groesse: () => anteil(), merke: () => { try { localStorage.setItem(LEISTE, JSON.stringify(teile)); } catch { /* egal */ } } });
+stelleLeiste();
 const bild = $<HTMLCanvasElement>('#bild'), striche = $<HTMLCanvasElement>('#striche'), regler = $<HTMLInputElement>('input[type=range]'), melde = $('.melde');
 const stift = striche.getContext('2d')!;
 
@@ -91,7 +121,11 @@ griff.mouseButtons = { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE
 griff.touches = { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE };
 
 /** Die ganze Arena im Bild, von vorn. */
+/** Zeigt gerade die ganze Arena, also hat niemand herangeholt: Dann passt sie sich der Größe des Bildes an. */
+let ganz = true;
+griff.addEventListener('start', () => { ganz = false; });
 function uebersicht(): void {
+  ganz = true;
   const oben = 13.5, unten = -4.5, halb = 14.5, tan = Math.tan((auge.fov * Math.PI) / 360);
   griff.target.set(0, (oben + unten) / 2, 0);
   auge.position.set(0, (oben + unten) / 2, Math.min(74, Math.max((oben - unten) / 2, halb / auge.aspect) / tan));
@@ -105,7 +139,7 @@ function maleBalken(): void {
   regler.max = String(band.laenge);
   const anteil = (s: number) => `${(100 * s) / band.laenge}%`;
   const liste = band.abschnitte(), hinein = (a: { von: number; bis: number }) => String(a.von + Math.min(30, (a.bis - a.von) >> 1));
-  $('.zu').replaceChildren(new Option('Springe zu …', ''), ...liste.map((a) => new Option(`${uhr(a.von)}  ${a.name}`, hinein(a))));
+  $('.sprung').replaceChildren(new Option('Springe zu …', ''), ...liste.map((a) => new Option(`${uhr(a.von)}  ${a.name}`, hinein(a))));
   $('.streifen').replaceChildren(...liste.map((a) => {
     const k = document.createElement('button');
     k.title = a.name;
@@ -251,7 +285,7 @@ function schliesseKreis(v: { x: number; y: number }[]): void {
   });
   gewaehlt = nr;
   merke(); maleWuensche();
-  schau.classList.add('rand');
+  if (!anteil()) klappe();
   const feld = $(`[data-nr="${nr}"]`);
   feld.scrollIntoView({ block: 'nearest' });
   feld.querySelector('textarea')!.focus();
@@ -348,6 +382,7 @@ async function kopiereText(): Promise<void> {
 }
 /** Zeigt genau das Bild, zu dem ein Wunsch gehört. */
 function zuWunsch(w: Pick<Wunsch, 'ort' | 'figuren' | 'kaempfe' | 'zeit' | 'auge' | 'ziel'>): void {
+  ganz = false;
   if (w.ort !== ort || w.figuren.join() !== figuren.join() || JSON.stringify(w.kaempfe) !== JSON.stringify(band.kaempfe.filter((k) => k[0] < w.zeit).map(([a, b]) => [a, Math.min(b, w.zeit)]))) baue(w.ort, [...w.figuren], w.zeit, w.kaempfe);
   else { beendeKampf(); laeuft = false; springe(w.zeit); maleKnoepfe(); }
   griff.target.fromArray(w.ziel); auge.position.fromArray(w.auge); griff.update();
@@ -356,7 +391,6 @@ function zuWunsch(w: Pick<Wunsch, 'ort' | 'figuren' | 'kaempfe' | 'zeit' | 'auge
 // --- Bedienung ---
 
 const TUN: Record<string, () => void> = {
-  rand: () => schau.classList.toggle('rand'),
   kreisen: () => { kreist = !kreist; if (kreist) { beendeKampf(); laeuft = false; } maleKnoepfe(); },
   uebersicht, flaechen: () => { zeigtFlaechen = !zeigtFlaechen; maleKnoepfe(); },
   spielen: () => {
@@ -404,7 +438,7 @@ $('.wuensche').addEventListener('input', (e) => {
   knopf('senden').textContent = offen > 1 ? `${offen} Wünsche in die Wunschliste` : 'In die Wunschliste legen';
 });
 regler.addEventListener('input', () => { const s = Number(regler.value); beendeKampf(); laeuft = false; springe(s, false); maleKnoepfe(); });
-$<HTMLSelectElement>('.zu').addEventListener('change', (e) => {
+$<HTMLSelectElement>('.sprung').addEventListener('change', (e) => {
   const w = e.target as HTMLSelectElement, s = Number(w.value);
   if (!w.value) return;
   beendeKampf(); laeuft = false; springe(s); maleKnoepfe();
@@ -426,7 +460,7 @@ function schleife(t: number): void {
   const dt = Math.min(0.1, (t - letztes) / 1000 || 0);
   letztes = t;
   const breit = bild.clientWidth / Math.max(1, bild.clientHeight);
-  if (Math.abs(breit - auge.aspect) > 0.001) { auge.aspect = breit; auge.updateProjectionMatrix(); welt.passeAn(); }
+  if (Math.abs(breit - auge.aspect) > 0.001) { auge.aspect = breit; auge.updateProjectionMatrix(); welt.passeAn(); if (ganz) uebersicht(); }
   griff.update();
   const was: Ereignis[] = [];
   let a = 1, bildzeit = 0, tempo = 0, neu: Readonly<Zustand>;
@@ -462,7 +496,7 @@ function schleife(t: number): void {
 }
 
 haltAktuell(() => !kampf && !diktiert() && !document.activeElement?.matches('textarea'));
-addEventListener('resize', () => welt.passeAn());
+addEventListener('resize', () => { stelleLeiste(); welt.passeAn(); });
 maleWuensche(); maleKnoepfe();
 
 interface Vorgabe { o: ArenaName; z: number; f: Wahl[]; k: Kampfzeit[]; a: number[]; b: number[]; l: number[] }

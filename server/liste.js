@@ -21,6 +21,11 @@ const summe = async (t) => hex(await crypto.subtle.digest('SHA-256', new TextEnc
 const zufall = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 const istHex = (s) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
 const gleich = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % b.length); return d === 0; };
+/** Anhänge zu Wünschen. `anfang`: erste Bytes der Datei, `steht`: Kommt die Nummer in einem Wunsch vor? */
+const ANHANG = {
+  bild: { tafel: 'wunschbild', groesst: 400_000, anfang: [0xff, 0xd8, 0xff], steht: (t, nr) => t.includes(`[Bild ${nr}]`) },
+  ton: { tafel: 'wunschton', groesst: 1_300_000, anfang: [0x52, 0x49, 0x46, 0x46], steht: (t, nr) => new RegExp(`"t":${nr}[,}]`).test(t) },
+};
 const fehler = (grund, status = 400) => ({ status, daten: { fehler: grund } });
 
 const SCHNITT = 'CAST(ROUND(AVG(punkte)) AS INTEGER)';
@@ -53,6 +58,8 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS clanchat (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS chatClan ON clanchat (clan, nr);
       CREATE TABLE IF NOT EXISTS post (nr INTEGER PRIMARY KEY AUTOINCREMENT, wer TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS wunschbild (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS wunschton (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, bild TEXT NOT NULL, zeit INTEGER NOT NULL, fassung INTEGER NOT NULL DEFAULT 0, frei INTEGER NOT NULL DEFAULT 0, hand TEXT NOT NULL DEFAULT '');
     `);
     // Umbau 1: Namen dürfen Sonderzeichen haben und einmal im Monat geändert werden
@@ -130,6 +137,8 @@ export class Liste extends DurableObject {
     if (weg === 'clan') return this.clan(ich, k);
     if (weg === 'post') return this.wirfEin(ich, k);
     if (weg === 'wunsch') return this.wunsch(ich, k);
+    if (weg === 'wbild') return this.zeigAnhang('bild', ich, k);
+    if (weg === 'wton') return this.zeigAnhang('ton', ich, k);
     if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
     return fehler('unbekannt', 404);
   }
@@ -144,9 +153,41 @@ export class Liste extends DurableObject {
     if (this.eine('SELECT COUNT(*) AS n FROM wunsch WHERE clan = ? AND frei = 0', clan).n >= 200) return fehler('zuoft', 429);
     // Die letzte Zeile eines Arena-Wunsches beschreibt das Bild. Sie bleibt für sich, damit niemand sie beim Ändern beschädigt
     const i = text.lastIndexOf('\n#{'), bild = i > 0 ? text.slice(i + 1) : '';
-    const art = bild ? 'arena' : k.art === 'allgemein' ? 'allgemein' : 'figur';
+    const art = bild ? (k.art === 'klang' ? 'klang' : 'arena') : k.art === 'allgemein' || k.art === 'skin' ? k.art : 'figur';
     this.sql.exec('INSERT INTO wunsch (clan, wer, text, bild, zeit, art) VALUES (?, ?, ?, ?, ?, ?)', clan, ich.id, bild ? text.slice(0, i) : text, bild, Date.now(), art);
     return { status: 200, daten: {} };
+  }
+  clanNr(wer) { return this.eine('SELECT clan FROM mitglied WHERE wer = ?', wer)?.clan; }
+  /** Nimmt ein Bild oder einen Ton für einen Wunsch an, siehe `ANHANG`. Nur das Team sieht und hört es. */
+  async nimmAnhang(art, zeichen, puffer) {
+    const ich = await this.wer(zeichen), b = new Uint8Array(puffer), { tafel, groesst, anfang } = ANHANG[art];
+    if (!ich) return fehler('abgemeldet', 401);
+    if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
+    if (b.length > groesst || anfang.some((x, i) => b[i] !== x)) return fehler('eingabe');
+    if (!this.darf(`${tafel} ${ich.id}`, 40, 600_000)) return fehler('zuoft', 429);
+    this.raeumeAnhang(art);
+    if (this.eine(`SELECT COUNT(*) AS n FROM ${tafel}`).n >= 400) return fehler('zuoft', 429);
+    this.sql.exec(`INSERT INTO ${tafel} (clan, wer, daten, zeit) VALUES (?, ?, ?, ?)`, this.clanNr(ich.id), ich.id, puffer, Date.now());
+    return { status: 200, daten: { nr: this.eine('SELECT last_insert_rowid() AS nr').nr } };
+  }
+  /** Was nach einer Woche in keinem Wunsch und keiner Post steht, verschwindet. So lange dürfen angefangene Wünsche auf den Geräten liegen. */
+  raeumeAnhang(art) {
+    const { tafel, steht } = ANHANG[art], texte = [...this.sql.exec("SELECT text || ' ' || bild AS t FROM wunsch").toArray(), ...this.sql.exec('SELECT text AS t FROM post').toArray()].map((w) => w.t).join(' ');
+    for (const { nr } of this.sql.exec(`SELECT nr FROM ${tafel} WHERE zeit < ?`, Date.now() - 7 * TAG).toArray()) if (!steht(texte, nr)) this.sql.exec(`DELETE FROM ${tafel} WHERE nr = ?`, nr);
+  }
+  zeigAnhang(art, ich, k) {
+    if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
+    const b = Number.isInteger(k.nr) && this.eine(`SELECT daten FROM ${ANHANG[art].tafel} WHERE nr = ? AND clan = ?`, k.nr, this.clanNr(ich.id));
+    if (!b) return fehler('unbekannt', 404);
+    const d = new Uint8Array(b.daten);
+    let t = '';
+    for (let i = 0; i < d.length; i += 24_576) t += btoa(String.fromCharCode(...d.subarray(i, i + 24_576)));
+    return { status: 200, daten: { daten: t } };
+  }
+  /** Für die Werkstatt: nur, was in einem Wunsch steht, den der Clan-Chef freigegeben hat. */
+  freierAnhang(art, nr) {
+    if (!this.sql.exec('SELECT text FROM post').toArray().some((p) => ANHANG[art].steht(p.text, nr))) return null;
+    return this.eine(`SELECT daten FROM ${ANHANG[art].tafel} WHERE nr = ?`, nr)?.daten ?? null;
   }
   /** Die Wunschliste: Alle im Team sehen alles, jeder ändert seine eigenen Wünsche, der Chef alle. Freigeben kann nur der Chef. */
   wunsch(ich, k) {
@@ -162,8 +203,12 @@ export class Liste extends DurableObject {
       else if (k.tat === 'aendere' || k.tat === 'frei') {
         const text = typeof k.text === 'string' ? k.text.replace(/[^\P{C}\n]/gu, '').trim() : '';
         if (!text || text.length > 1500) return fehler('eingabe');
-        const jetzt = Date.now(), hand = text === w.text ? w.hand : ich.id;
-        this.sql.exec('UPDATE wunsch SET text = ?, hand = ?, fassung = fassung + 1, frei = ? WHERE nr = ?', text, hand, k.tat === 'frei' ? jetzt : 0, w.nr);
+        // Bei Klängen steckt die Auswahl in der letzten Zeile, auch sie lässt sich vor der Freigabe berichtigen
+        const neu = w.art === 'klang' && typeof k.zeile === 'string' ? k.zeile.replace(/\p{C}/gu, '') : w.bild;
+        if (neu !== w.bild && (!/^#\{.+\}$/.test(neu) || neu.length > 1400)) return fehler('eingabe');
+        w.bild = neu;
+        const jetzt = Date.now(), hand = text === w.text && k.zeile === undefined ? w.hand : ich.id;
+        this.sql.exec('UPDATE wunsch SET bild = ?, text = ?, hand = ?, fassung = fassung + 1, frei = ? WHERE nr = ?', w.bild, text, hand, k.tat === 'frei' ? jetzt : 0, w.nr);
         if (k.tat === 'frei') {
           this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : text, jetzt);
           this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');

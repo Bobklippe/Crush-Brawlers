@@ -40,6 +40,9 @@ export function begruesse(f: Wahl): void {
   if (f === 'adnaya') void ton.holeStimme().then(() => { if (gewaehlt === 'adnaya') { wahlRuf?.(); wahlRuf = ton.rufe('gewaehlt').stopp; } });
 }
 
+/** Name eines Ereignisses in `zuege.ts`. */
+export const zugklang = (e: Ereignis): string => ('angriff' in e && (e.art === 'schlag' || e.art === 'wurf') ? `${e.art}-${e.angriff}` : e.art);
+
 /** Übersetzt, was in den Regeln passiert, in Klänge. Spielt nur ab, entscheidet nichts. */
 export class Geschehen {
   private readonly weg: number[] = [];
@@ -141,6 +144,8 @@ export class Geschehen {
       const wer = figur(e.wer), klein = wer === 'adnaya', ort = ('x' in e ? e.x : k.x) / 19000;
       const spiele = (n: Klang, a: Art = {}) => ton.spiele(n, { ort, hoehe: streue(), ...a }), schwer = KOERPER[wer].hoehe;
       const rufe = (r: Ruf, rang: number, nach = 0) => { if (klein) this.rufe(e.wer, r, rang, 'x' in e ? e.x : k.x, nach); };
+      // Hat die Bewegung im Klang-Editor eigene Klänge bekommen, ersetzen sie die üblichen
+      if (ton.spieleZug(wer, zugklang(e), { ort })) { if (e.art === 'schlag') this.laden[e.wer]?.(); if (e.art !== 'treffer' && e.art !== 'hinaus') continue; }
       switch (e.art) {
         case 'sprung': spiele('sprung', { hoehe: streue(schwer) }); rufe('sprung', RANG.bewegung); break;
         case 'doppelsprung': spiele('doppelsprung', { hoehe: streue(schwer) }); rufe('luftsprung', RANG.bewegung); break;
@@ -289,7 +294,7 @@ export class Geschehen {
       this.weg[i] = laeuft ? (this.weg[i] ?? 0) + Math.abs(k.vx) * dt * 60 : 700;
       if (this.weg[i]! > KOERPER[figur(i)].schritt) {
         this.weg[i] = 0;
-        ton.spiele(einer('schritt'), { ort: k.x / 19000, laut: k.lage === Lage.Rennen ? 0.9 : 0.45, hoehe: streue(figur(i) === 'onno' ? 0.72 : KOERPER[figur(i)].hoehe, 0.1) });
+        if (!ton.spieleZug(figur(i), 'schritt', { ort: k.x / 19000 })) ton.spiele(einer('schritt'), { ort: k.x / 19000, laut: k.lage === Lage.Rennen ? 0.9 : 0.45, hoehe: streue(figur(i) === 'onno' ? 0.72 : KOERPER[figur(i)].hoehe, 0.1) });
       }
       // Der Dauerstrahl brummt in Stücken, die ineinander übergehen. Loslassen lässt ihn sofort ausklingen
       this.brummt[i] = k.strahlt ? (this.brummt[i] ?? 0) - dt : 0;
