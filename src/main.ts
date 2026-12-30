@@ -12,6 +12,7 @@ import { denke } from './regeln/computer';
 import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { beiAenderung, WAHL, einstellungen, STAERKEN, type Wahl } from './einstellungen';
+import { skinCode } from './skins';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
 import { ton, type Kampfstueck } from './klang/ton';
@@ -355,7 +356,7 @@ function starteOnline(s: Start, platz: number): void {
   namen = s.namen.map((n, i) => nameVon(n, s.sitze[i]!));
   const farben = s.modus === 'teams' ? s.teams : s.figuren.map((_, i) => i);
   oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben, kleider: s.kleider ?? [] });
-  welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? []);
+  welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? [], s.skins ?? []);
   if (mitFinger) touch.zeige(true);
 }
 
@@ -555,7 +556,7 @@ function starte(m: Modus = 'ueben'): void {
   laeuft = true;
   oberflaeche.spielt(m);
   if (m === 'ueben') oberflaeche.uebungsleiste(uebung, () => { neueRunde('ueben', laune); oberflaeche.uebungsleiste(uebung); });
-  welt.starte(2, einstellungen.figuren, undefined, arena.name, [einstellungen.kleid[einstellungen.figuren[0]]]);
+  welt.starte(2, einstellungen.figuren, undefined, arena.name, [einstellungen.kleid[einstellungen.figuren[0]]], [skinCode(einstellungen.figuren[0])]);
   if (mitFinger) {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
     touch.zeige(true);
@@ -585,7 +586,7 @@ function titelwelt(): void {
 
 // Neue Figur oder neues Design in der Sammlung: gleich auf dem Titelbild zeigen
 let heldWar = '';
-const heldIst = () => { const f = einstellungen.figuren[0]; return `${f} ${einstellungen.kleid[f]}`; };
+const heldIst = () => { const f = einstellungen.figuren[0]; return `${f} ${einstellungen.kleid[f]} ${skinCode(f)}`; };
 beiAenderung(() => {
   if (!laeuft && !raum) bereiteArena(einstellungen.arena);
   if (heldWar === heldIst()) return;

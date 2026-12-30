@@ -16,8 +16,11 @@ const GEBAUT: Readonly<Record<Sammlung['figur'], Partial<Record<AbschnittId, rea
     ruecken: ['Ruecken_I', 'Ruecken_J', 'Ruecken_K', 'Ruecken_L', 'Ruecken_M'], extra: ['Extra_I', 'Extra_J', 'Extra_K', 'Extra_L', 'Extra_M'],
   },
   onno: {
-    haare: ['', '', 'Bart_C', '', ''], kopf: ['Kopfschmuck_B', 'Kopfschmuck_C', 'Kopfschmuck_D', '', ''], ober: ['', 'Oberteil_B', 'Oberteil_C', 'Oberteil_D', ''],
-    unter: ['Unterteil_B', 'Unterteil_C', 'Unterteil_D', '', ''], schuhe: ['', 'Schuhe_B', '', 'Schuhe_C', 'Schuhe_D'], waffe: ['Waffe_B', 'Waffe_C', 'Waffe_D', '', ''],
+    gesicht: ['Gesicht_I', 'Gesicht_J', 'Gesicht_K', 'Gesicht_L', 'Gesicht_M'],
+    haare: ['Bart_I', 'Bart_J', 'Bart_C', 'Bart_K', 'Bart_L'], kopf: ['Kopfschmuck_B', 'Kopfschmuck_C', 'Kopfschmuck_D', 'Kopfschmuck_I', 'Kopfschmuck_J'],
+    ober: ['Oberteil_I', 'Oberteil_B', 'Oberteil_C', 'Oberteil_D', 'Oberteil_J'], unter: ['Unterteil_B', 'Unterteil_C', 'Unterteil_D', 'Unterteil_I', 'Unterteil_J'],
+    schuhe: ['Schuhe_I', 'Schuhe_B', 'Schuhe_J', 'Schuhe_C', 'Schuhe_D'], waffe: ['Waffe_B', 'Waffe_C', 'Waffe_D', 'Waffe_I', 'Waffe_J'],
+    ruecken: ['Ruecken_I', 'Ruecken_J', 'Ruecken_K', 'Ruecken_L', 'Ruecken_M'], extra: ['Extra_I', 'Extra_J', 'Extra_K', 'Extra_L', 'Extra_M'],
   },
   adnaya: {
     haare: ['Haare_C', '', '', '', ''], kopf: ['Kopfschmuck_B', 'Kopfschmuck_C', 'Kopfschmuck_D', '', ''], ober: ['', 'Oberteil_B', 'Oberteil_C', 'Oberteil_D', ''],
@@ -40,6 +43,38 @@ export function gebaut(figur: Sammlung['figur'], id: AbschnittId, nr: number): r
   if (id === 'farbe') return ['Farbe', `idee${nr}`];
   const [netz, b] = (GEBAUT[figur][id]?.[nr] || '').split('_');
   return netz && b ? [netz, b] : null;
+}
+
+/** Wie `Weiches` damit umgeht: Haar unter einer Mütze liegt an, Gepäck und breite Waffen drücken Stoff weg. */
+export interface Trageweise { haube: boolean; gepaeck: string }
+export function trageweise(figur: Sammlung['figur'], w: Record<string, string>): Trageweise {
+  return { haube: !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && figur !== 'sojina', gepaeck: (w.Ruecken && w.Ruecken !== 'A' ? w.Ruecken : '') + (figur === 'tilda' && (w.Waffe === 'J' || w.Waffe === 'K') ? 'w' : '') };
+}
+const stand = (s: Sammlung): Record<string, string> => s.gewaehlt ? { ...s.gewaehlt } : Object.fromEntries(s.teile.map((t) => [t.netz, 'A']));
+/** Kurzform für `skins.ts`: nur was anders ist als im Spiel. */
+export function alsCode(s: Sammlung, w: Record<string, string>): string {
+  const alt = stand(s);
+  return s.teile.filter((t) => w[t.netz] && w[t.netz] !== (alt[t.netz] ?? 'A')).map((t) => `${t.netz}_${w[t.netz]}`).join('.');
+}
+/** Der Code kann von fremden Geräten kommen: Was es nicht gibt, bleibt wie im Spiel. */
+export function ausCode(s: Sammlung, code: string): Record<string, string> {
+  const w = stand(s);
+  for (const x of code.split('.')) {
+    const [netz = '', b = ''] = x.split('_'), t = s.teile.find((q) => q.netz === netz);
+    if (t && (Object.hasOwn(t.varianten, b) || (netz === 'Farbe' && /^idee[0-4]$/.test(b)))) w[netz] = b;
+  }
+  return w;
+}
+/** Eine Mischung als Text je Abschnitt, damit man sie im Editor weiterbauen kann. */
+export function alsTeile(s: Sammlung, w: Record<string, string>): Record<string, string> {
+  const alt = stand(s), aus: Record<string, string> = {};
+  for (const { id, netze } of ABSCHNITTE) {
+    const da = netze.filter((n) => w[n] && w[n] !== (alt[n] ?? 'A') && s.teile.some((t) => t.netz === n)), liste: readonly string[] = id in VORSCHLAEGE[s.figur] ? VORSCHLAEGE[s.figur][id as 'kopf'] : [];
+    const idee = liste.findIndex((_, i) => { const g = gebaut(s.figur, id, i); return !!g && da.includes(g[0]) && w[g[0]] === g[1]; });
+    const text = [...(idee >= 0 ? [liste[idee]!] : []), ...fertige(s, id).filter((f) => da.includes(f.teil.netz) && w[f.teil.netz] === f.buchstabe).map((f) => f.text)].join(', ');
+    if (text) aus[id] = text;
+  }
+  return aus;
 }
 
 export interface Fertig { teil: Teil; buchstabe: string; name: string; text: string }
@@ -66,7 +101,7 @@ export function zerlege(s: Sammlung, id: AbschnittId, text: string): { idee: num
 
 /** So sieht die Figur mit diesem Skin aus: alles wie im Spiel, nur das Gewählte ist getauscht. */
 export function anprobe(s: Sammlung, skin: Skin): Record<string, string> {
-  const wahl: Record<string, string> = s.gewaehlt ? { ...s.gewaehlt } : Object.fromEntries(s.teile.map((t) => [t.netz, 'A']));
+  const wahl = stand(s);
   for (const { id } of ABSCHNITTE) {
     const text = skin.teile[id];
     if (!text) continue;

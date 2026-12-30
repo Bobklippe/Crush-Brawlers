@@ -59,7 +59,7 @@ export class Wunschliste {
     const art = this.neu.dataset.art === this.art;
     this.neu.dataset.art = this.art;
     if (art) return;
-    if (this.art !== 'allgemein') return this.neu.replaceChildren(this.art === 'klang' ? knopf('', 'wunschNeuKlang', () => { location.href = 'klang.html'; }) : this.art === 'skin' ? knopf('', 'wunschNeuSkin', () => { location.href = 'diashow.html#entwerfen'; }) : this.art === 'arena' ? knopf('', 'wunschNeuArena', () => { location.href = 'arena.html'; }) : knopf('', 'wunschNeuFigur', () => { location.href = 'diashow.html'; }));
+    if (this.art !== 'allgemein') return this.neu.replaceChildren(this.art === 'klang' ? knopf('', 'wunschNeuKlang', () => { location.href = 'klang.html'; }) : this.art === 'skin' ? knopf('', 'wunschNeuSkin', () => { location.href = 'diashow.html'; }) : this.art === 'arena' ? knopf('', 'wunschNeuArena', () => { location.href = 'arena.html'; }) : knopf('', 'wunschNeuFigur', () => { location.href = 'diashow.html'; }));
     this.entwurf.placeholder = text('wunschNeu');
     this.neu.replaceChildren(this.entwurf, knopf('haupt', 'wunschDazu', () => void this.lege()));
     mitMikrofon(this.entwurf);

@@ -13,6 +13,7 @@ import { Rangliste } from './rangliste';
 import { bildnis } from './bildnisse';
 import { SPIELERFARBEN, verteileKleider } from './farben';
 import { Sammlung } from './sammlung';
+import { skinbild } from './skins';
 import { SCHAEDEN, TEMPI, VERHALTEN, type Uebung } from './regeln/uebung';
 import { beschrifte, fremdUebersetzt, text, uebersetze, type TextSchluessel } from './texte';
 import { verlasse } from './verlassen';
@@ -366,7 +367,12 @@ export class Oberflaeche {
       }
       t.leben.innerHTML = HERZ.repeat(online?.leben ?? 3);
       t.prozent = t.stand = -1;
-      t.el.querySelector<HTMLElement>('.bildnis')!.style.backgroundImage = bildnis(f, kleider[i]);
+      const kopf = t.el.querySelector<HTMLElement>('.bildnis')!;
+      kopf.style.backgroundImage = bildnis(f, kleider[i]);
+      const normal = kopf.style.backgroundImage;
+      // Das Bild des eigenen Skins liegt nur auf diesem Gerät
+      const traegt = i === ich && modus !== 'zwei' ? einstellungen.skin[f]?.id : undefined;
+      if (traegt) void skinbild(f, traegt).then((b) => { if (b && kopf.style.backgroundImage === normal) kopf.style.backgroundImage = `url(${b})`; });
     });
     this.rufe('');
   }

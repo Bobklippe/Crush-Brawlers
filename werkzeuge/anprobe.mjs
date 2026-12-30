@@ -5,7 +5,7 @@ const H = process.env.SEITE ?? 'http://localhost:5173/', wer = process.argv.slic
 for (const f of wer.length ? wer : ['tilda', 'onno', 'adnaya', 'kai', 'sojina']) {
   const s = await (await br.newContext({ viewport: { width: 1000, height: 470 }, deviceScaleFactor: 1.5 })).newPage(), bilder = [];
   s.on('pageerror', (e) => { schlecht++; console.log('FEHLER', f, e.message); });
-  await s.goto(`${H}diashow.html?figur=${f}&pruefen#entwerfen`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(1200);
+  await s.goto(`${H}diashow.html?figur=${f}&pruefen&bauen`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(1200);
   const an = () => s.evaluate(() => window.diashow.alle[0].netze.filter((n) => n.visible).map((n) => n.name).join() + (window.diashow.alle[0].netze.map((n) => n.userData.farbe ?? 'A').join('')) + window.diashow.alle[0].plaetze.map((q) => q.getHexString()).join(''));
   const vorher = await an(), knoepfe = await s.$$eval('[data-idee]:not(.nuridee), [data-fertig]', (l) => l.map((k) => ({ art: k.dataset.idee ? 'idee' : 'fertig', id: k.dataset.idee ?? k.dataset.fertig, nr: k.dataset.nr, text: k.textContent })));
   for (const k of knoepfe) {

@@ -1,6 +1,7 @@
 import { ARENA_WAHL, type ArenaName } from './regeln/arena';
 import { ANTWORT } from './rangliste';
 import { aendere, einstellungen, WAHL } from './einstellungen';
+import { skinCode } from './skins';
 import { ANLEITUNGEN } from './anleitung';
 import { KLEIDER, SPIELERFARBEN } from './farben';
 import { Chat } from './chat';
@@ -302,7 +303,7 @@ export class Lobby {
       k.append(el('i'), el('span', '', ANLEITUNGEN[f].kurz));
       k.querySelector('i')!.style.backgroundImage = bildnis(f, f === ich.figur ? ich.kleid : einstellungen.kleid[f]);
       k.setAttribute('aria-pressed', String(ich.figur === f));
-      k.addEventListener('click', () => { aendere({ figuren: [f, einstellungen.figuren[1]] }); begruesse(f); r.sage({ art: '#setze', figur: f, kleid: einstellungen.kleid[f], bereit: false }); });
+      k.addEventListener('click', () => { aendere({ figuren: [f, einstellungen.figuren[1]] }); begruesse(f); r.sage({ art: '#setze', figur: f, kleid: einstellungen.kleid[f], skin: skinCode(f), bereit: false }); });
       meine.append(k);
     }
     // Weiter zum nächsten Design der eigenen Figur

@@ -19,7 +19,8 @@ import { Klingenbogen } from './klingenbogen';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
 import { Schildblase } from './schildblase';
-import { WEICH, Weiches } from './weich';
+import { WEICH, weichFuer, Weiches } from './weich';
+import type { Trageweise } from '../diashow/anprobe';
 
 const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden', 'haengen', 'hochziehen',
   'leicht', 'nach', 'seite', 'hoch', 'tief', 'lauf', 'lneutral', 'lvorn', 'lhinten', 'lhoch', 'ltief', 'wseite', 'whoch', 'wtief',
@@ -182,7 +183,7 @@ export class FigurBild {
   /** Diesen Punkt sieht sie an, meist den nächsten Gegner. */
   schau: Vector3 | null = null;
 
-  constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), reinfarbe: Color = farbe) {
+  constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), reinfarbe: Color = farbe, skin: Trageweise | null = null) {
     this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) }, uSpieler: { value: reinfarbe } });
     const knochen = this.knochen, bild = AUSSEHEN[name];
     if (bild.exo) this.material.defines.METALL = 1;
@@ -206,7 +207,9 @@ export class FigurBild {
       if (!k) throw new Error(`Knochen fehlt: ${x}`);
       return k;
     });
-    this.weiches = new Weiches(knochen, WEICH[name]);
+    // Ein selbst gebauter Skin bringt eigene schwingende Teile mit, siehe skinmodell.ts
+    this.weiches = new Weiches(knochen, skin ? weichFuer(name, (n) => knochen.has(n)) : WEICH[name]);
+    if (skin) Object.assign(this.weiches, skin);
     this.exo = bild.exo ? new Exo(knochen, teilchen) : null;
     this.ausdruck = new Ausdruck(knochen, figur, this.material, bild.mund);
     const k = (n: string) => kette(n)[0]!;

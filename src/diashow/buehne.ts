@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, SRGBColorSpace, Vector3, Vector4, WebGLRenderer,
+  AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
   type AnimationAction, type AnimationClip, type Bone, type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -13,13 +13,13 @@ import { pinselstruktur } from '../bild/pinsel';
 import { GUETE, schaetze } from '../bild/qualitaet';
 import { druck } from '../bild/druck';
 import { AUSSEHEN } from '../bild/figur';
-import { faerbeUm } from '../bild/kleidung';
-import { FARBTON } from '../farben';
+import { streiche } from '../bild/anstrich';
+import { trageweise } from './anprobe';
 import { Kette } from '../bild/kette';
 import { weichFuer, Weiches } from '../bild/weich';
 import { einstellungen } from '../einstellungen';
 import { ohneWirkung, randlicht, Wirkung, type Wirkungswahl } from './wirkung';
-import { PALETTEN, ZWEIFARBIG } from './farbideen';
+import { PALETTEN } from './farbideen';
 import type { Sammlung, Zug } from './sammlung';
 
 export type Wahl = Record<string, string>;
@@ -51,6 +51,7 @@ export class Buehne {
   private seite = 1;
   private bewegung = 'stehen';
   private sichtbar = 0;
+  private angezogen: Wahl = {};
   private zeit = 0;
   private readonly wind = new Vector3();
   private naehe = 1;
@@ -142,9 +143,10 @@ export class Buehne {
     // Dreht jemand das Handy schon beim Laden, ist noch keine Figur da
     if (!this.vorlage) return;
     this.sichtbar = wahlen.length;
+    this.angezogen = wahlen[0]!;
     wahlen.forEach((w, i) => {
       const f = this.figur(i);
-      f.feld = felder[i]!; if (f.weiches) { f.weiches.haube = !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && this.s.figur !== 'sojina'; f.weiches.gepaeck = (w.Ruecken && w.Ruecken !== 'A' ? w.Ruecken : '') + (this.s.figur === 'tilda' && (w.Waffe === 'J' || w.Waffe === 'K') ? 'w' : ''); }
+      f.feld = felder[i]!; if (f.weiches) { Object.assign(f.weiches, trageweise(this.s.figur, w)); }
       const idee = /^idee(\d)$/.exec(w.Farbe ?? '');
       (idee ? PALETTEN[this.s.figur]?.[Number(idee[1])] : this.s.figurweise?.farben[w.Farbe!])?.forEach((q, j) => f.plaetze[j]!.set(q));
       for (const n of f.netze) {
@@ -158,43 +160,29 @@ export class Buehne {
     this.passeAn();
   }
 
-  /** Farbdesign aus dem Spiel. Neue Kleidung kennt das Spiel noch nicht, sie bekommt den Farbton auf alles, was nicht Leder, Metall oder Weiß ist. */
+  /** Farbdesign aus dem Spiel oder ein Farbvorschlag. */
   private faerbe(n: SkinnedMesh, b: string): void {
     const u = n.userData as { grund?: SkinnedMesh['geometry']; farbe?: string };
     if ((u.farbe ?? 'A') === b) return;
     if (n.geometry !== (u.grund ??= n.geometry)) n.geometry.dispose();
     n.geometry = u.grund;
     u.farbe = b;
-    const paar = b.startsWith('idee') ? ZWEIFARBIG[this.s.figur]?.[Number(b[4])] : undefined;
-    if (paar) { this.zweifarbig(n, paar); return; }
-    const art = 'ABCDEFGH'.indexOf(b);
-    if (art < 1) return;
-    faerbeUm(n, this.s.figur, art, FARBTON[art]);
-    if (!/^(Kopfschmuck|Oberteil|Unterteil|Schuhe)_[^A]/.test(n.name)) return;
-    const f = n.geometry.getAttribute('color'), alt = u.grund.getAttribute('color'), c = new Color(), h = { h: 0, s: 0, l: 0 };
-    for (let i = 0; i < f.count; i++) {
-      c.setRGB(alt.getX(i), alt.getY(i), alt.getZ(i)).getHSL(h, SRGBColorSpace);
-      if (h.s < 0.22 || (h.h > 0.016 && h.h < 0.1)) continue;
-      c.setHSL(FARBTON[art]!, Math.min(0.85, h.s) * (n.name.startsWith('Unterteil') ? 0.5 : 1), h.l, SRGBColorSpace);   // unten ruhiger, sonst ist alles eine Farbe
-      f.setXYZ(i, c.r, c.g, c.b);
-    }
+    streiche(n, this.s.figur, b);
   }
 
-  /** Farbvorschlag: oben die erste, unten die zweite Farbe. Licht und Schatten im Stoff bleiben erhalten. */
-  private zweifarbig(n: SkinnedMesh, [oben, unten]: readonly [string, string]): void {
-    const unterm = /^(Unterteil|Schuhe)_/.test(n.name);
-    if (!unterm && !/^(Kopfschmuck|Oberteil)_/.test(n.name)) return;
-    n.geometry = n.geometry.clone();
-    const f = n.geometry.getAttribute('color').clone(), c = new Color(), h = { h: 0, s: 0, l: 0 }, ziel = new Color(unterm ? unten : oben).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
-    // Haut, Leder, Metall und Weiß bleiben, dazu alles, was an der Haut sitzt
-    const stoff: [number, number][] = [];
-    for (let i = 0; i < f.count; i++) {
-      c.setRGB(f.getX(i), f.getY(i), f.getZ(i)).getHSL(h, SRGBColorSpace);
-      if (h.s >= 0.22 && h.l < 0.8 && !(h.h > 0.016 && h.h < (this.s.figur === 'onno' ? 0.078 : 0.1))) stoff.push([i, h.l]);
-    }
-    const mittel = stoff.reduce((a, [, l]) => a + l, 0) / Math.max(1, stoff.length);
-    for (const [i, l] of stoff) { c.setHSL(ziel.h, ziel.s, Math.min(0.93, (ziel.l * l) / mittel), SRGBColorSpace); f.setXYZ(i, c.r, c.g, c.b); }
-    n.geometry.setAttribute('color', f);
+  /** Kleines Bild vom Oberkörper für die Liste der Skins. */
+  foto(w: Wahl): string {
+    const f = this.figur(0), vorher = { feld: f.feld, nah: this.nah, naehe: this.naehe, winkel: this.winkel, neigung: this.neigung, wahl: this.angezogen, sichtbar: this.sichtbar };
+    const seite = Math.min(this.flaeche.clientWidth, this.flaeche.clientHeight), dpr = this.flaeche.width / this.flaeche.clientWidth, c = document.createElement('canvas');
+    this.nah = this.naehe = 0.6; this.winkel = 0.35; this.neigung = 0.04;
+    this.zeige([w], [{ x: 0, y: 0, b: seite, h: seite }]);
+    this.zeichne(0.001);
+    c.width = c.height = 176;
+    c.getContext('2d')!.drawImage(this.flaeche, 0, 0, seite * dpr, seite * dpr, 0, 0, 176, 176);
+    Object.assign(this, { nah: vorher.nah, naehe: vorher.naehe, winkel: vorher.winkel, neigung: vorher.neigung });
+    if (vorher.sichtbar === 1) this.zeige([vorher.wahl], [vorher.feld]);
+    this.zeichne(0.001);
+    return c.toDataURL('image/webp', 0.82);
   }
 
   /** Licht und Teilchen der ersten Figur. `zeig` lässt einen Treffer aufblitzen. */

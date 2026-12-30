@@ -34,6 +34,8 @@ export interface Einstellungen {
   figuren: [Wahl, Wahl];
   /** Design, das jede Figur trägt, siehe `farben.ts`. */
   kleid: Record<Wahl, number>;
+  /** Selbst gebauter Skin, den eine Figur trägt, siehe `skins.ts`. */
+  skin: Partial<Record<Wahl, { id: string; code: string }>>;
   /** Zuletzt gewählte Arena. Online entscheidet der Anführer. */
   arena: ArenaName;
   /** Kombos klappen bei jedem Schaden des Gegners. */
@@ -45,7 +47,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, ...STICK_VORGABE, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, ...STICK_VORGABE, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, skin: {}, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -66,6 +68,8 @@ function lade(): Einstellungen {
       if (Array.isArray(r.figuren) && r.figuren.length === 2 && r.figuren.every((f) => WAHL.includes(f as Wahl))) e.figuren = [...r.figuren] as [Wahl, Wahl];
       const kleid = r.kleid as Partial<Record<Wahl, unknown>> | undefined;
       e.kleid = Object.fromEntries(WAHL.map((f) => { const n = Number(kleid?.[f]); return [f, Number.isInteger(n) && n > 0 && n < KLEIDER ? n : 0]; })) as Record<Wahl, number>;
+      const skin = r.skin as Partial<Record<Wahl, { id?: unknown; code?: unknown }>> | undefined;
+      e.skin = Object.fromEntries(WAHL.flatMap((f) => { const s = skin?.[f]; return typeof s?.id === 'string' && typeof s.code === 'string' ? [[f, { id: s.id, code: s.code }]] : []; }));
       e.arena = ARENA_WAHL.find((a) => a === r.arena) ?? e.arena;
       if (typeof r.stickWeit === 'number') e.stickWeit = Math.min(STICK_WEITESTES, Math.max(0, r.stickWeit));
       if (typeof r.stickHoch === 'number') e.stickHoch = Math.min(STICK_WEITESTES, Math.max(0, r.stickHoch));

@@ -3,7 +3,7 @@ import { starteBrowser } from './browser.mjs';
 const adresse = process.argv[2] ?? 'http://localhost:5173/';
 const FORMATE = { pc: [1600, 900, false], quer: [844, 390, true], hoch: [390, 844, true] };
 const figur = process.argv[3] ?? 'adnaya';
-const SOLL = { sojina: { b: 'Kriegerin', teile: ['Krone', 'Farbe'], antwort: 'Sojina: Gesicht A, Schmuck A, Haare A, Oberteil A, Unterteil A, Schwert A, Stiefel A, Farbe C' }, kai: { b: 'Nachtfalke', teile: ['Helm', 'Farbe'], antwort: 'Beepbob: Helm A, Oberteil K, Unterteil K, Stiefel K, Flügel K, Kanone K, Schwert K, Farbe C' }, onno: { b: 'Sturmerprobt', antwort: 'Onno: Gesicht A, Bart A, Haare C, Mütze A, Oberteil A, Unterteil A, Schuhe A, Waffe A, Farbe A' }, adnaya: { b: 'Frech', antwort: 'Adnaya: Gesicht A, Haare C, Mütze A, Oberteil A, Unterteil A, Schuhe A, Spielzeug A, Farbe A' }, tilda: { b: 'Frech', antwort: 'Tilda: Gesicht A, Haare C, Mütze A, Oberteil A, Unterteil A, Schuhe A, Werkzeug A, Farbe A' } }[figur];
+const SOLL = { b: { sojina: 'Kriegerin', kai: 'Nachtfalke', onno: 'Sturmerprobt' }[figur] ?? 'Frech' };
 const br = await starteBrowser(true);
 const pruefe = (ok, was) => console.log(ok ? 'ok    ' : 'FEHLER', was);
 await Promise.all((process.argv[4] ? [process.argv[4]] : Object.keys(FORMATE)).map(async (art) => {
@@ -30,17 +30,9 @@ await Promise.all((process.argv[4] ? [process.argv[4]] : Object.keys(FORMATE)).m
   pruefe(await s.locator('.karte h2').innerText() === SOLL.b, `${art}: Kopf antippen zeigt B groß`);
   await s.click('[data-tu=weiter]'); await s.click('[data-tu=nah]'); await foto('3_c_ganz'); if (figur === 'sojina') await s.click('[data-zug=wirbel]'); else if (figur === 'kai') await s.click('[data-zug=flug]'); else await s.click('[data-tu=wind]'); await s.waitForTimeout(170); await s.screenshot({ path: `pruefbilder/dia_${figur}_${art}_3_wind.png` });
   await s.click('[data-tu=nah]'); await s.click('nav [data-seite=mischen]');
-  const [erst, letzt] = SOLL.teile ?? ['Gesicht', 'Haare']; await s.click(figur === 'sojina' ? '[data-teil=Gesicht][data-wert=A]' : `[data-teil=${erst}][data-wert=A]`); if (figur === 'sojina') for (const t of ['Haare', 'Oberteil', 'Unterteil', 'Schwert', 'Stiefel', erst]) await s.click(`[data-teil=${t}][data-wert=A]`); if (figur === 'onno') await s.click('[data-teil=Bart][data-wert=A]'); await s.click(`[data-teil=${letzt}][data-wert=C]`); await winkel(-0.7); await foto('4_mischen'); await imBild('Mischen');
   const davor = await s.evaluate(() => window.diashow.winkel);
-  await s.mouse.move(b * .35, h * .4); await s.mouse.down(); await s.mouse.move(b * .35 + 60, h * .4, { steps: 4 }); await s.mouse.up();
+  await s.mouse.move(b * .35, h * .25); await s.mouse.down(); await s.mouse.move(b * .35 + 60, h * .25, { steps: 4 }); await s.mouse.up();
   pruefe(await s.evaluate(() => window.diashow.winkel) > davor + .3, `${art}: Ziehen dreht`);
-  // Übernehmen ersetzt nur die eigene Zeile, eigene Wünsche bleiben stehen
-  const text = () => s.inputValue('#wunsch');
-  await s.fill('#wunsch', ''); await s.click('[data-tu=uebernehmen]');
-  pruefe((await text()).trim() === SOLL.antwort, `${art}: Übernehmen schreibt ${JSON.stringify(await text())}`);
-  await s.locator('#wunsch').pressSequentially('Haare a b c dunkler');
-  await s.click(`[data-teil=${letzt}][data-wert=B]`); await s.click('[data-tu=uebernehmen]');
-  pruefe(await text() === `${SOLL.antwort.replace(/(Haare|Farbe) C/, '$1 B')}\nHaare a b c dunkler`, `${art}: nochmal übernehmen behält die Wünsche ${JSON.stringify(await text())}`);
   // Der Griff: Antippen klappt ein und aus, Ziehen geht stufenlos, der Zoom bleibt
   await s.mouse.move(b * .3, h * .35); await s.mouse.wheel(0, -500);
   const platz = () => s.evaluate(() => { const t = document.querySelector('.tafel').getBoundingClientRect(); return matchMedia('(max-height: 480px)').matches ? t.width : t.height; });
@@ -56,14 +48,7 @@ await Promise.all((process.argv[4] ? [process.argv[4]] : Object.keys(FORMATE)).m
   await foto('5_kleiner');
   pruefe(await s.evaluate(() => { const f = document.querySelector('.fach'); f.scrollTop = 9999; return f.scrollTop > 20; }), `${art}: Auswahl scrollt, wenn nicht alles passt`);
   [gx, gy] = await g(); await s.mouse.click(gx, gy); await s.mouse.click(...await g());
-  // Abschicken fragt nach, ohne Anmeldung kommt ein klarer Hinweis
-  await s.locator('[data-tu=abschicken]').scrollIntoViewIfNeeded(); await s.click('[data-tu=abschicken]');
-  pruefe((await s.innerText('.brief')) === await text(), `${art}: Rückfrage zeigt den ganzen Text`); await foto('6_abschicken');
-  await s.click('[data-tu=kopieren]'); await s.waitForFunction(() => document.querySelector('[data-tu=kopieren]').textContent === 'Kopiert!');
-  pruefe((await s.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, '') === await text(), `${art}: Text kopiert`);
-  await s.click('[data-tu=senden]'); await s.waitForFunction(() => !document.querySelector('.hinweis').textContent.startsWith('Wird'));
-  pruefe(/angemeldet/.test(await s.innerText('.hinweis')), `${art}: ohne Anmeldung: ${await s.innerText('.hinweis')}`);
-  await s.click('[data-tu=zu]'); await s.click('nav [data-seite="A"]'); await s.click('[data-tu=licht]'); await winkel(0.35); await foto('6_a_tag'); if (figur !== 'kai' && figur !== 'sojina') { await s.click('nav [data-seite="0"]'); await foto('7_jetzt'); }
+  await s.click('nav [data-seite="A"]'); await s.click('[data-tu=licht]'); await winkel(0.35); await foto('6_a_tag'); if (figur !== 'kai' && figur !== 'sojina') { await s.click('nav [data-seite="0"]'); await foto('7_jetzt'); }
   await imBild('Einzelbild');
   pruefe(!fehler.length, `${art}: keine Fehlermeldungen ${fehler.slice(0, 2)}`);
 }));

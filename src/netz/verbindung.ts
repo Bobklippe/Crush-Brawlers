@@ -11,7 +11,7 @@ export interface LobbyStand {
   wertet: boolean; geladen: string[]; laeuft: boolean; leute: Mitglied[];
 }
 export interface Start {
-  art: 'start'; startwert: number; runde: number; figuren: Wahl[]; kleider?: number[]; sitze: number[]; namen: (string | null)[]; clans: (Kuerzel | null)[]; teams: number[];
+  art: 'start'; startwert: number; runde: number; figuren: Wahl[]; kleider?: number[]; skins?: string[]; sitze: number[]; namen: (string | null)[]; clans: (Kuerzel | null)[]; teams: number[];
   modus: Spielart; leben: number; karte: string; wind: number; kombosImmer: number; wertet: boolean;
 }
 export interface ChatZeile { nr: number; name: string | null; sitz: number; clan: Kuerzel | null; text: string; zeit: number }
@@ -22,8 +22,8 @@ export type VomServer =
   | { art: 'hinweis'; was: 'kroneNein' | 'absage' | 'neuerChef'; name: string | null; sitz: number }
   | { art: 'chat'; zeilen: ChatZeile[] } | { art: 'chatZuSchnell' };
 export type AnServer =
-  | { art: '#hallo'; zeichen: string; fassung: string; figur: Wahl; kleid: number; kampf: number; schnell: boolean }
-  | { art: '#setze'; figur?: Wahl; kleid?: number; team?: 0 | 1 | 2; bereit?: boolean }
+  | { art: '#hallo'; zeichen: string; fassung: string; figur: Wahl; kleid: number; skin: string; kampf: number; schnell: boolean }
+  | { art: '#setze'; figur?: Wahl; kleid?: number; skin?: string; team?: 0 | 1 | 2; bereit?: boolean }
   | { art: '#regeln'; schritt?: 'lobby' | 'kampf'; modus?: Spielart; leben?: number; karte?: string; wind?: number }
   | { art: '#krone' | '#raus'; sitz: number }
   | { art: '#kroneAntwort'; ja: boolean }

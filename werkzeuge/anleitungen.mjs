@@ -89,50 +89,42 @@ try {
   }
 
   if (dran('figur')) {
-    let s = await clan(3, 'Editor öffnen', 'Melde dich im Spiel an, tippe auf „Clan“ und dann oben auf „Charaktereditor“.'); await s.context().close();
-    s = await seite(); await s.goto(`${H}/diashow.html?figur=sojina`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(2500);
-    await schritt(s, 'Zurechtfinden', '(A) Hier wählst du die Figur, ganz unten geht es zurück zum Spiel. (B) Jeder Buchstabe ist ein Entwurf. (C) Hier oben bewegst du die Figur.', ['.ortwahl', 'nav', '.werkzeug']);
-    await s.click('[data-seite=alle]'); await s.waitForTimeout(2500);
-    await schritt(s, 'Alle Entwürfe vergleichen', '„Alle“ zeigt die Entwürfe nebeneinander. Tippe auf einen Buchstaben, um einen davon groß zu sehen.', ['[data-seite=alle]']);
-    await s.click('[data-seite=B]'); await s.waitForTimeout(800); await s.click('[data-zug=rennen]').catch(() => s.locator('[data-zug]').nth(1).click()); await s.waitForTimeout(1500);
-    await schritt(s, 'In Bewegung ansehen', '(A) Lass die Figur rennen, springen oder zuschlagen. (B) „Gesicht nah“ holt den Kopf heran. Mit dem Finger drehst du die Figur.', ['.zuege', '[data-tu=nah]']);
-    await schritt(s, 'Einen Entwurf nehmen', 'Gefällt dir einer ganz, tippe auf den gelben Knopf. Er übernimmt alle Teile dieses Entwurfs.', ['[data-tu=nehmen]']);
-    await s.locator('[data-zug]').first().click(); await s.click('[data-seite=mischen]'); await s.waitForTimeout(1500);
-    const reihe = s.locator('.reihen button'); const zahl = await reihe.count(); if (zahl > 12) { await reihe.nth(3).click(); await s.waitForTimeout(400); }
-    await s.waitForTimeout(900); await s.locator('.modus').scrollIntoViewIfNeeded();
-    await schritt(s, 'Teile mischen', '(A) Tippe auf „Mischen“. (B) In jeder Zeile wählst du ein Teil, zum Beispiel Haare von F und Stiefel von B. Die Figur zeigt es sofort. Die Liste lässt sich nach unten schieben.', ['[data-seite=mischen]', '.reihen']);
-    await s.locator('[data-tu=uebernehmen]').scrollIntoViewIfNeeded(); await s.click('[data-tu=uebernehmen]'); await s.waitForTimeout(500);
-    const t = await s.inputValue('#wunsch'); await s.fill('#wunsch', `${t}\nBitte einen längeren Umhang.`); await s.waitForTimeout(400);
-    await schritt(s, 'Sonderwünsche dazu', '(A) „Übernehmen“ schreibt deine Mischung ins Textfeld. (B) Ergänze dort, was es noch nicht gibt. (C) Oder sprich es einfach ein.', ['[data-tu=uebernehmen]', '#wunsch', '.antwort .mikro']);
-    await s.click('[data-tu=abschicken]'); await s.waitForTimeout(600);
-    await schritt(s, 'Prüfen und abschicken', 'Tippe auf „Abschicken“. Du siehst noch einmal alles in Worten. Stimmt es, dann „Ja, hineinlegen“.', ['[data-tu=senden]']);
-    await s.click('[data-tu=senden]'); await s.waitForTimeout(1500);
-    await schritt(s, 'Fertig', '(A) Die Meldung bestätigt, dass deine Mischung in der Wunschliste liegt. (B) Mit „Fertig“ geht es zurück zum Mischen.', ['.hinweis', '[data-tu=zu]']);
+    let s = await clan(3, 'Editor öffnen', 'Tippe im Spiel auf „Clan“ und dann oben auf „Charaktereditor“. Oder in der Charakterauswahl auf „Skin bauen“.'); await s.context().close();
+    s = await seite(); await s.goto(`${H}/diashow.html?figur=sojina&bauen`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(2500);
+    await schritt(s, 'Zurechtfinden', '(A) Hier wählst du die Figur. (B) Unter „Bauen“ entstehen deine Skins. Die Buchstaben daneben zeigen fertige Entwürfe. (C) Hier oben bewegst du die Figur.', ['.ortwahl', '[data-seite=mischen]', '.werkzeug']);
+    await s.locator('details[data-id=kopf] summary').click(); await s.waitForTimeout(700); await s.locator('[data-idee=kopf]').nth(1).click(); await s.waitForTimeout(500);
+    await schritt(s, 'Teile aussuchen', '(A) Tippe einen Abschnitt an, hier den Kopfschmuck. (B) Tippe auf ein Teil, die Figur trägt es sofort. „Wie im Spiel“ zieht es wieder aus.', ['details[data-id=kopf] summary', 'details[data-id=kopf] .wahl']);
+    await s.evaluate(() => { for (const [id, n] of [['ober', 1], ['unter', 0], ['farbe', 1]]) document.querySelectorAll(`[data-idee=${id}]`)[n].click(); });
+    await s.fill('[data-feld=name]', 'Waldkönigin'); await s.click('[data-skin=speichern]'); await s.waitForTimeout(1200);
+    await schritt(s, 'Speichern', '(A) Gib deinem Skin einen Namen. (B) Speichern. (C) Hier liegen alle deine Skins, so viele du willst. Antippen holt einen zurück.', ['[data-feld=name]', '[data-skin=speichern]', '.meine']);
+    await s.click('[data-skin=tragen]'); await s.waitForTimeout(700);
+    await schritt(s, 'Im Spiel tragen', 'Mit „Im Spiel tragen“ zieht die Figur den Skin im Kampf an. Noch einmal tippen zieht ihn wieder aus.', ['[data-skin=tragen]']);
+    await s.evaluate(() => { const e = JSON.parse(localStorage.getItem('crush-brawlers-einstellungen')); e.figuren = ['sojina', 'tilda']; localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify(e)); });
+    await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.waitForTimeout(5000); await s.locator('.held button').first().click(); await s.waitForTimeout(1500);
+    await schritt(s, 'In der Charakterauswahl', 'Auch hier stehen alle deine Skins. Ein Tipp genügt zum Umziehen. „Normal“ ist der Look aus dem Spiel.', ['.skinwahl']);
     await s.context().close();
-    await seiten('2_charaktereditor', 'Charaktereditor', 'Entwürfe vergleichen und deine Lieblingsteile mischen', [FREIGABE, GERAET, 'Unten in der Liste gibt es auch Licht, Teilchen und Schlageffekte.', 'Ganz neue Kleidung entwirfst du unter „Skin entwerfen“, dafür gibt es eine eigene Anleitung.']);
+    await seiten('2_charaktereditor', 'Charaktereditor', 'Eigene Skins bauen, speichern und im Spiel tragen', [GERAET, 'Ein Skin ändert nur das Aussehen, nie die Stärke.', 'Licht, Teilchen und Schlageffekte gibt es bisher nur im Editor, noch nicht im Kampf.', 'Fehlt dir ein Teil? Wie du neue vorschlägst, steht in der nächsten Anleitung.']);
   }
 
   if (dran('skin')) {
-    let s = await clan(3, 'Charaktereditor öffnen', 'Der Skin-Editor steckt im Charaktereditor. Tippe im Spiel auf „Clan“ und dann oben auf „Charaktereditor“.'); await s.context().close();
-    s = await seite(); await s.goto(`${H}/diashow.html?figur=sojina`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(1500); await s.click('[data-seite=mischen]'); await s.waitForTimeout(900); await s.click('[data-modus=skin]'); await s.waitForTimeout(700);
-    await schritt(s, '„Skin entwerfen“ wählen', '(A) Such dir die Figur aus. (B) Tippe unten auf „Mischen“ und (C) dann rechts auf „Skin entwerfen“.', ['.ortwahl', '[data-seite=mischen]', 'button[data-modus=skin]']);
-    await s.fill('[data-feld=name]', 'Eiskönigin'); await s.fill('#skinthema', 'Herrscherin über einen gefrorenen See'); await s.waitForTimeout(300);
-    await schritt(s, 'Name und Thema', '(A) Gib deinem Skin einen Namen. (B) Beschreib die Idee in einem Satz. Daran richten sich später alle Teile.', ['[data-feld=name]', '#skinthema']);
+    let s = await seite(); await s.goto(`${H}/diashow.html?figur=sojina&bauen`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(1500);
+    await s.fill('[data-feld=name]', 'Eiskönigin'); await s.fill('[data-feld=thema]', 'Herrscherin über einen gefrorenen See'); await s.waitForTimeout(300);
+    await schritt(s, 'Name und Thema', '(A) Gib deinem Skin einen Namen. (B) Beschreib die Idee in einem Satz. Daran richten sich später alle Teile.', ['[data-feld=name]', '[data-feld=thema]']);
     await s.locator('details[data-id=waffe] summary').click(); await s.waitForTimeout(700); await s.locator('[data-idee=waffe]').nth(1).click(); await s.waitForTimeout(300);
     await schritt(s, 'Vorschlag aussuchen', '(A) Tippe einen Abschnitt an, hier die Waffe. (B) Fünf Vorschläge stehen bereit. Einmal antippen genügt.', ['details[data-id=waffe] summary', 'details[data-id=waffe] .wahl']);
     await s.locator('details[data-id=ober] summary').click(); await s.waitForTimeout(700); await s.fill('[data-feld=ober]', 'Mantel aus Schneefell mit silbernen Knöpfen'); await s.waitForTimeout(300);
     await schritt(s, 'Oder eigene Ideen', '(A) Schreib ins Feld, wie das Teil aussehen soll. (B) Oder sprich es ein. (C) Häng ein Bild als Vorlage an, auch eine Zeichnung.', ['[data-feld=ober]', 'details[data-id=ober] .mikro', 'details[data-id=ober] :is(.bildknopf, .foto, button[aria-label*="Bild"], button[title*="Bild"])']);
     await s.locator('details[data-id=treffer] summary').click(); await s.waitForTimeout(700); await s.locator('.skin [data-fx=treffer][data-wert=C]').click(); await s.waitForTimeout(900);
     await schritt(s, 'Licht und Effekte', 'Licht, Teilchen und Schlageffekte siehst du sofort an der Figur. Probier ruhig alle durch.', ['details[data-id=treffer] .wahl']);
-    await s.locator('[data-skin=neu]').scrollIntoViewIfNeeded(); await s.locator('[data-skin=neu]').click(); await s.waitForFunction(() => /unter „Skins“/.test(document.querySelector('.skinmeldung').textContent)); await s.waitForTimeout(400);
-    await schritt(s, 'Abschicken', '(A) „In die Wunschliste legen“, fertig. (B) Die Meldung bestätigt es. Was du leer lässt, bleibt wie im Spiel.', ['[data-skin=neu]', '.skinmeldung']);
+    await s.locator('[data-skin=neu]').scrollIntoViewIfNeeded(); await s.locator('[data-skin=neu]').click(); await s.waitForFunction(() => /unter „Skins“/.test(document.querySelector('.gesendet').textContent)); await s.waitForTimeout(400);
+    await schritt(s, 'Abschicken', '(A) „Als neuen Skin“ legt alles in die Wunschliste. (B) Die Meldung bestätigt es. Was du leer lässt, bleibt wie im Spiel.', ['[data-skin=neu]', '.gesendet']);
     await s.context().close();
     s = await seite(); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article, .wunschliste .hilfe'); await s.click('.wunschliste .reiterwahl button:nth-child(4)'); await s.waitForSelector('.wunschliste article'); await s.waitForTimeout(500);
-    await schritt(s, 'Später wiederfinden', 'Im Clan-Fenster stehen unter „Wunschliste“ und dann „Skins“ alle Entwürfe. „Im Skin-Editor öffnen“ holt einen zurück.', ['.wunschliste article .taten button']);
+    await schritt(s, 'Später wiederfinden', 'Im Clan-Fenster stehen unter „Wunschliste“ und dann „Skins“ alle Entwürfe. „Im Charaktereditor öffnen“ holt einen zurück.', ['.wunschliste article .taten button']);
     await s.locator('.wunschliste article .taten button').first().click(); await s.waitForSelector('.bereit [data-skin=aendern]', { timeout: 60000 }); await s.waitForTimeout(1500);
     await schritt(s, 'Ändern oder abwandeln', '(A) Deinen eigenen Skin änderst du direkt mit „Änderung speichern“. (B) Oder du machst daraus einen neuen. Mit den Skins der anderen geht nur das.', ['[data-skin=aendern]', '[data-skin=neu]']);
     await s.context().close();
-    await seiten('3_skin-editor', 'Skin-Editor', 'Eigene Kostüme und Effekte für jede Figur entwerfen', [FREIGABE, GERAET, 'Ein Skin ändert nur das Aussehen, nie die Stärke.', 'Neue Teile siehst du noch nicht an der Figur. Sie werden erst nach der Freigabe gebaut.']);
+    await seiten('3_neue-teile', 'Neue Teile vorschlagen', 'Im Charaktereditor eigene Ideen für Kleidung und Effekte abgeben', [FREIGABE, GERAET, 'Ein Skin ändert nur das Aussehen, nie die Stärke.', 'Neue Teile siehst du noch nicht an der Figur. Sie werden erst nach der Freigabe gebaut.']);
   }
 
   if (dran('klang')) {

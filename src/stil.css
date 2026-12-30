@@ -625,3 +625,10 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
   .bildwahl .designs { grid-template-columns: repeat(8, minmax(0, 56px)); } .konto .bildwahl .haupt { position: static; box-shadow: none; }
 }
 @media (max-width: 620px) { .rang:has(.bildwahl) .tabelle { display: none; } }
+/* Selbst gebaute Skins in der Charaktersammlung, so viele wie man will, seitlich schiebbar */
+.sammlung .skinwahl { display: flex; gap: 8px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; padding: 4px; margin: -4px; scrollbar-width: thin; scrollbar-color: #7a63a8 transparent; }
+.sammlung .skinwahl .skin { flex: none; width: 84px; min-height: 0; padding: 5px 5px 3px; display: grid; justify-items: center; gap: 2px; border-radius: 12px; font-size: 15px; line-height: 1.15; background: rgb(255 241 218 / 0.08); box-shadow: none; transform: none; }
+.sammlung .skinwahl .skin i { width: 60px; height: 60px; border-radius: 10px; background: var(--nacht) center / cover; display: grid; place-items: center; font: 400 30px/1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
+.sammlung .skinwahl .skin span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--papier); }
+.sammlung .skinwahl .skin[aria-pressed=true] { background: rgb(255 200 97 / 0.2); outline: 3px solid var(--gold); }
+@media (max-height: 480px) and (orientation: landscape) { .sammlung .skinwahl .skin { width: 66px; font-size: 13px; padding: 3px; } .sammlung .skinwahl .skin i { width: 40px; height: 40px; } }

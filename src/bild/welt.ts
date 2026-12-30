@@ -9,6 +9,7 @@ import { Schlag, Wurfding } from '../regeln/angriffe';
 import { FIGUREN } from '../regeln/werte';
 import { FARBTON, LEUCHTFARBEN, REINFARBEN, verteileKleider } from '../farben';
 import { faerbeUm } from './kleidung';
+import { skinCode } from '../skins';
 import { baueArena, type ArenaBild } from './arena';
 import { rauch, regne, sturm, Teilchensystem, treibgut } from './effekte';
 import { aufschlag, platsche } from './regen';
@@ -69,7 +70,11 @@ export class Welt {
   /** Schon gebaute Figuren je Platz, damit eine neue Runde nicht stockt. */
   private readonly gebaut = new Map<string, FigurBild>();
   private vorlagen: Partial<Record<FigurName, GLTF>> = {};
-  private gewaehlt: { wahl: readonly FigurName[]; farben: readonly number[]; wunsch: readonly number[] } = { wahl: [], farben: [], wunsch: [] };
+  private gewaehlt: { wahl: readonly FigurName[]; farben: readonly number[]; wunsch: readonly number[]; skins: readonly string[] } = { wahl: [], farben: [], wunsch: [], skins: [] };
+  /** Modelle mit allen Einzelteilen, nur für Figuren, die einen Skin tragen. */
+  private readonly skinmodelle = new Map<FigurName, Object3D | null>();
+  private skinwerk?: typeof import('./skinmodell');
+  private skinlader!: GLTFLoader;
   /** Fertig, wenn alle Figuren da sind. */
   nachgeladen: Promise<void> = Promise.resolve();
   private spezial!: Spezialbild;
@@ -192,7 +197,8 @@ export class Welt {
     this.szene.add(this.spezial.gruppe, this.gewalten.gruppe);
     // Steht die Lieblingsfigur auf dem Titelbild, muss sie vorher da sein
     if (!this.vorlagen[einstellungen.figuren[0]]) await this.nachgeladen;
-    this.besetze([einstellungen.figuren[0]], [0], [einstellungen.kleid[einstellungen.figuren[0]]]);
+    this.skinlader = lader;
+    this.besetze([einstellungen.figuren[0]], [0], [einstellungen.kleid[einstellungen.figuren[0]]], [skinCode(einstellungen.figuren[0])]);
     for (const m of [this.himmel.netz, this.teilchen.netz]) m.layers.set(EBENE_WEICH);
     this.teilchen.netz.layers.enable(EBENE_BUEHNE);
     this.szene.traverse((o) => { if (o.renderOrder >= 60) o.layers.set(EBENE_WEICH); });
@@ -203,19 +209,21 @@ export class Welt {
   }
 
   /** Stellt die gewählten Figuren auf. Spielen mehrere dieselbe, trägt jede andere Farben. */
-  private besetze(wahl: readonly FigurName[], farben: readonly number[] = wahl.map((_, i) => i), wunsch: readonly number[] = []): void {
+  private besetze(wahl: readonly FigurName[], farben: readonly number[] = wahl.map((_, i) => i), wunsch: readonly number[] = [], skins: readonly string[] = []): void {
     // Nicht mehr gebrauchte Figuren wegräumen, sonst wächst der Speicher mit jeder neuen Aufstellung
     if (this.gebaut.size > 14) for (const [s, f] of this.gebaut) { this.szene.remove(f.gruppe); f.raeumeAuf(); this.gebaut.delete(s); }
-    this.gewaehlt = { wahl, farben, wunsch };
+    this.gewaehlt = { wahl, farben, wunsch, skins };
     const kleider = verteileKleider(wahl, wunsch);
     this.figuren = wahl.map((soll, i) => {
       const name = this.vorlagen[soll] ? soll : 'tilda';
-      const art = kleider[i]!, farbe = farben[i]!, s = `${name} ${art} ${farbe}${name === soll ? '' : ` ${i}`}`;
+      const code = name === soll ? skins[i] ?? '' : '', modell = code ? this.skinmodelle.get(name) : null;
+      if (code && modell === undefined) void this.holeSkins(name);
+      const art = kleider[i]!, farbe = farben[i]!, s = `${name} ${art} ${farbe}${name === soll ? '' : ` ${i}`}${modell ? ` ${code}` : ''}`;
       let f = this.gebaut.get(s);
       if (!f) {
-        const v = this.vorlagen[name]!, figur = clone(v.scene);
-        f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!), new Color(...REINFARBEN[farbe]!));
-        if (art) faerbeUm(figur, name, art, FARBTON[art]);
+        const v = this.vorlagen[name]!, figur = clone(v.scene), skin = modell ? this.skinwerk!.zieheAn(figur, modell, name, code, art) : null;
+        f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!), new Color(...REINFARBEN[farbe]!), skin);
+        if (art && !skin) faerbeUm(figur, name, art, FARBTON[art]);
         // Weiches an der Figur steht im Hauptmenü mit ihr vorn
         f.gruppe.traverse((o) => { if (o.layers.isEnabled(EBENE_WEICH)) o.layers.enable(EBENE_BUEHNE); });
         this.gebaut.set(s, f);
@@ -224,6 +232,25 @@ export class Welt {
       return f;
     });
     for (const f of this.gebaut.values()) f.gruppe.visible = this.figuren.includes(f);
+  }
+
+  /** Bis die Teile da sind, steht die Figur im normalen Look da. */
+  private async holeSkins(name: FigurName): Promise<void> {
+    this.skinmodelle.set(name, null);
+    try {
+      this.skinwerk ??= await import('./skinmodell');
+      this.skinmodelle.set(name, await this.skinwerk.ladeSkinmodell(this.skinlader, name, GUETE[this.stufe].dreiecke));
+      this.besetzeNeu(name);
+    } catch (f) { console.warn('Skin fehlt', name, f); setTimeout(() => this.skinmodelle.delete(name), 5000); }
+  }
+  /** Ein Modell kam später dazu: dieselbe Aufstellung noch einmal, jetzt damit. */
+  private besetzeNeu(name: FigurName): void {
+    const g = this.gewaehlt;
+    if (!g.wahl.includes(name)) return;
+    const alt = this.figuren.map((f) => ({ da: f.gruppe.visible, ort: f.gruppe.position.clone() }));
+    this.besetze(g.wahl, g.farben, g.wunsch, g.skins);
+    this.figuren.forEach((f, i) => { f.gruppe.visible = alt[i]?.da ?? false; if (alt[i]) f.gruppe.position.copy(alt[i].ort); });
+    this.schattenAlt = true;
   }
 
   /** Größe, Auflösung und Stufe übernehmen. */
@@ -369,10 +396,10 @@ export class Welt {
 
 
   /** Neue Runde mit so vielen Figuren. */
-  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten', kleider?: readonly number[]): void {
+  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten', kleider?: readonly number[], skins?: readonly string[]): void {
     this.steigeAuf();
     this.zeigeArena(ort);
-    this.besetze(wahl, farben, kleider);
+    this.besetze(wahl, farben, kleider, skins);
     this.boe = gemeinsam.uNass.value = 0;
     this.gestartet = true;
     this.nach.ohneFahrt();
@@ -388,11 +415,7 @@ export class Welt {
         const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/${name}.glb`);
         await machLeichter([{ wurzel: g.scene, fehler: 0.004 }], dreiecke);
         this.vorlagen[name] = g;
-        if (this.gewaehlt.wahl.includes(name)) {
-          const sichtbar = this.figuren.map((f) => f.gruppe.visible);
-          this.besetze(this.gewaehlt.wahl, this.gewaehlt.farben, this.gewaehlt.wunsch);
-          this.figuren.forEach((f, i) => { f.gruppe.visible = sichtbar[i] ?? false; });
-        }
+        this.besetzeNeu(name);
         return;
       } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
     }
@@ -489,7 +512,7 @@ export class Welt {
   zeigeHeld(): void {
     if (this.gestartet) return;
     const f = einstellungen.figuren[0], x = this.figuren[0]!.gruppe.position.x;
-    this.besetze([f], [0], [einstellungen.kleid[f]]);
+    this.besetze([f], [0], [einstellungen.kleid[f]], [skinCode(f)]);
     const hoch = FIGUREN[f].hoehe / 1000;
     this.teilchen.ring(new Vector3(x, hoch * 0.5, 0.3), new Color(4.2, 2.5, 0.8), 2.2 * hoch, 0.4);
     this.teilchen.staub(x, 0, 14, 1.1);
@@ -507,7 +530,7 @@ export class Welt {
 
   zumTitel(): void {
     const f = einstellungen.figuren[0], ort = HEIMAT[f];
-    this.starte(1, [f], [0], this.fertig.has(ort) ? ort : 'dachgarten', [einstellungen.kleid[f]]);
+    this.starte(1, [f], [0], this.fertig.has(ort) ? ort : 'dachgarten', [einstellungen.kleid[f]], [skinCode(f)]);
     this.gestartet = false;
     this.einflug = 0;
     this.passeStoffe();

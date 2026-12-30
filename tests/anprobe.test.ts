@@ -1,7 +1,10 @@
+import { existsSync } from 'node:fs';
+import { GRUNDSKINS } from '../src/grundskins';
+import { CODE } from '../src/skins';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ABSCHNITTE, alsText, ausText, leererSkin } from '../src/diashow/abschnitte';
-import { anprobe, fertige, gebaut, zerlege } from '../src/diashow/anprobe';
+import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, zerlege } from '../src/diashow/anprobe';
 import { PALETTEN, ZWEIFARBIG } from '../src/diashow/farbideen';
 import { SAMMLUNGEN } from '../src/diashow/sammlung';
 import { VORSCHLAEGE, ideen } from '../src/diashow/vorschlaege';
@@ -31,4 +34,24 @@ for (const s of SAMMLUNGEN) describe(`Anprobe ${s.name}`, () => {
     }
   });
   it('hat fünf Farbvorschläge', () => { expect((PALETTEN[s.figur] ?? ZWEIFARBIG[s.figur])?.length).toBe(5); for (const p of PALETTEN[s.figur] ?? []) expect(p.length).toBe(12); });
+});
+
+describe('eigene Skins', () => {
+  it('Code und Text ergeben wieder genau dieselbe Mischung', () => {
+    for (const s of SAMMLUNGEN) for (let n = 0; n < 40; n++) {
+      const w = anprobe(s, leererSkin());
+      s.teile.forEach((t, i) => { const b = Object.keys(t.varianten).filter((x) => x !== '0'); w[t.netz] = b[(n * (i + 3)) % b.length]!; });
+      const code = alsCode(s, w);
+      expect(code).toMatch(CODE);
+      expect(ausCode(s, code)).toEqual(w);
+      expect(anprobe(s, { ...leererSkin(), teile: alsTeile(s, w) })).toEqual(w);
+    }
+  });
+  it('fremder Unsinn im Code lässt die Figur, wie sie ist', () => {
+    for (const s of SAMMLUNGEN) for (const x of ['', 'Bart', 'Gibtsnicht_A', 'Gesicht_ZZ', 'Farbe_idee9', 'Gesicht_constructor', '...__proto___A']) expect(ausCode(s, x)).toEqual(anprobe(s, leererSkin()));
+  });
+});
+
+it('jeder Grundskin besteht aus Teilen, die es gibt', () => {
+  for (const g of GRUNDSKINS) { const s = SAMMLUNGEN.find((x) => x.figur === g.figur)!; expect(alsCode(s, ausCode(s, g.code)), g.id).toBe(g.code); expect(existsSync(`public/skins/${g.id}.webp`)).toBe(true); }
 });

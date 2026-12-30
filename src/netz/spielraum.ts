@@ -1,4 +1,5 @@
 import { einstellungen } from '../einstellungen';
+import { skinCode } from '../skins';
 import { konto } from './konto';
 import { Verbindung, type AnServer, type LobbyStand, type Mitglied, type Start, type VomServer } from './verbindung';
 
@@ -71,7 +72,7 @@ export class Spielraum {
   }
 
   /** Wer bin ich? Auch nach dem Anmelden noch einmal. */
-  meldeDich(): void { this.sage({ art: '#hallo', zeichen: konto.zeichen, fassung: FASSUNG, figur: einstellungen.figuren[0], kleid: einstellungen.kleid[einstellungen.figuren[0]], kampf: this.kampf?.startwert ?? 0, schnell: this.schnell }); }
+  meldeDich(): void { this.sage({ art: '#hallo', zeichen: konto.zeichen, fassung: FASSUNG, figur: einstellungen.figuren[0], kleid: einstellungen.kleid[einstellungen.figuren[0]], skin: skinCode(einstellungen.figuren[0]), kampf: this.kampf?.startwert ?? 0, schnell: this.schnell }); }
   sage(n: AnServer): void { this.leitung.sage(n); }
   /** Die Runde ist sicher entschieden. Nach einem Funkloch wird es wiederholt. `null`: Der Kampf ist bei uns abgebrochen. */
   meldeEnde(plaetze: number[] | null): void {
