@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RICHTUNGEN, deckt, richtung } from '../src/eingabe/daumen';
+import { RICHTUNGEN, deckt, richtung, stickOrt, stickWerte } from '../src/eingabe/daumen';
 import { DACHGARTEN } from '../src/regeln/arena';
 import { Phase, Taste, neuesSpiel, rechneSchritt, type Ereignis } from '../src/regeln/spiel';
 import { FIGUREN } from '../src/regeln/werte';
@@ -46,5 +46,20 @@ describe('Digipad', () => {
   });
   it('steht in der Mitte still und gilt auch weit neben dem Kreuz', () => {
     expect(bei(0, -1, 5)).toBe(-1); expect(bei(0, 0, 5)).toBe(-1); expect(bei(90, -1, 400)).toBe(2);
+  });
+});
+
+describe('Platz von Stick und Digipad', () => {
+  it('kommt nach dem Ziehen genau dort wieder heraus', () => {
+    for (const [b, h, rand] of [[851, 393, 0], [667, 375, 0], [932, 430, 59], [1180, 820, 0]] as const) for (const [x, y] of [[150, 120], [230, 200], [180, 280]] as const) {
+      const w = stickWerte(x, y, b, h, rand), o = stickOrt(w.stickWeit, w.stickHoch, b, h, rand);
+      expect(o.seite).toBeCloseTo(Math.max(84 + rand, x)); expect(o.unten).toBeCloseTo(y);
+    }
+  });
+  it('bleibt immer ganz im Bild und auf seiner Hälfte, auch auf einem anderen Gerät', () => {
+    for (const [b, h] of [[568, 320], [851, 393], [2000, 900]] as const) for (const weit of [0, 1, 5]) for (const hoch of [0, 1, 5]) {
+      const o = stickOrt(weit, hoch, b, h);
+      expect(o.seite).toBeGreaterThanOrEqual(70); expect(o.seite).toBeLessThanOrEqual(b / 2 - 70); expect(o.unten).toBeGreaterThanOrEqual(70); expect(o.unten).toBeLessThanOrEqual(h - 70);
+    }
   });
 });

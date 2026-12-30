@@ -53,6 +53,7 @@ const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe()
 });
 spielfeld.append(post.el);
 const touch = new TouchGamepad(spielfeld);
+oberflaeche.stickplatz = touch;
 const ohneTouch = (geraet: 'tastatur' | 'controller') => () => { touch.zeige(false); oberflaeche.geraet = geraet; };
 const tastatur = new Tastatur(ohneTouch('tastatur'));
 const controller = new Controller(ohneTouch('controller'));

@@ -85,8 +85,8 @@ Der Chat wird nach großen Abschnitten geleert. Was nur im Chat steht, ist dann 
 
 ## Touch
 
-- Der Stick hat einen festen Platz (Regler `stickWeit` und `stickHoch`) und wandert nie mit, sonst fehlt am Bildrand der Weg nach außen. Auf der ganzen Bildhälfte zählt die Richtung von seiner Mitte aus.
-- Statt des Sticks gibt es auf Wunsch ein Digipad (`digipad`, in den Einstellungen, Stick bleibt voreingestellt): acht Richtungen zu je 45 Grad, immer voller Ausschlag, feine Schritte durch Antippen, `richtung` in `daumen.ts`. Gleicher Platz und gleiche Regler wie der Stick.
+- Der Stick hat einen festen Platz (`stickWeit` und `stickHoch`, man zieht ihn in den Einstellungen mit dem Finger hin, `verschiebe` in `oberflaeche.ts`) und wandert im Kampf nie mit, sonst fehlt am Bildrand der Weg nach außen. Auf der ganzen Bildhälfte zählt die Richtung von seiner Mitte aus.
+- Statt des Sticks gibt es auf Wunsch ein Digipad (`digipad`, in den Einstellungen, Stick bleibt voreingestellt): acht Richtungen zu je 45 Grad, immer voller Ausschlag, feine Schritte durch Antippen, `richtung` in `daumen.ts`. Gleicher Platz wie der Stick.
 - Ein Daumen darf zwei Tasten zugleich drücken: `deckt` in `src/eingabe/daumen.ts`, Tests in `tests/daumen.test.ts`. Springen und Schlagen im selben Schritt heißt: erst springen, dann in der Luft schlagen (`erstSpringen` in `spiel.ts`).
 
 ## Firma
