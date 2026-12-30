@@ -18,9 +18,9 @@ void main(){
   c+=(vec3(.018,.025,.066)*breit*(.4+staub)+mix(vec3(.055,.055,.12),vec3(.20,.145,.10),staub)*kern*(.35+.9*staub))*(1.-riss*.6);
   c+=vec3(.10,.025,.06)*smoothstep(.60,.78,p3)*breit*.5;
   float frei=1.-riss*.7;
-  // Alles zieht ganz langsam vorbei. Drei Größen Sterne, hell und klar
+  // Alles zieht ganz langsam vorbei. Wenige große Sterne, dazwischen Ruhe, die feinen sammeln sich in der Milchstraße
   vec2 zug=q+vec2(uZeit*.0022,0.);
-  c+=(sterne(zug*24.,.30,.050)*5.0+sterne(zug*46.+9.,.42+breit*.25,.10)*2.9+sterne(zug*110.+31.,.42+breit*.5,.15)*1.7)*frei;
+  c+=(sterne(zug*24.,.15,.042)*6.0+sterne(zug*46.+9.,.20+breit*.25,.075)*2.6+sterne(zug*110.+31.,.30+breit*.6,.13)*1.3)*frei;
   // Sonne: steigt alle anderthalb Minuten auf und blendet kurz
   float ts=fract(uZeit/96.+.30); vec2 S=bahn(clamp((ts-.05)/.5,0.,1.),.31); float da=smoothstep(.05,.12,ts)*smoothstep(.55,.48,ts), ds=length(q-S);
   c+=(vec3(2.2,2.0,1.8)*exp(-ds*26.)+vec3(.07,.068,.075)*exp(-ds*6.))*da+vec3(24.,20.,15.)*smoothstep(.040,.033,ds)*da;

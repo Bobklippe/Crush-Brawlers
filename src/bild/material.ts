@@ -210,6 +210,15 @@ void main() {
     licht *= mix(0.10, 0.62, smoothstep(-6.0, 9.0, vWelt.y)) * mix(1.0, 0.55, smoothstep(-30.0, 40.0, vWelt.x));
   #endif
   vec3 schattenton = mix(mix(vec3(0.30, 0.17, 0.42), vec3(0.24), uGrau), vec3(1.0), smoothstep(0.0, 0.95, ao));
+  #ifdef ART_FEST
+    // Mond: Die Sonne steht tief, Hügel und Kraterränder werfen lange harte Schatten über das Gelände. Nur auf Gestein, hinter der Kampffläche
+    if (uGrau > 0.9 && vWelt.z < -5.5) {
+      float grauton = smoothstep(0.10, 0.04, max(basis.r, max(basis.g, basis.b)) - min(basis.r, min(basis.g, basis.b)));
+      vec2 lang = vec2(vWelt.x * 0.80 + vWelt.z * 0.60, vWelt.z * 0.80 - vWelt.x * 0.60);
+      float wurf = texture2D(uPinsel, lang * vec2(0.0075, 0.0125) + 0.21).r * 0.88 + texture2D(uPinsel, lang * vec2(0.045, 0.06)).r * 0.12;
+      licht *= 1.0 - 0.88 * grauton * smoothstep(0.485, 0.525, wurf) * smoothstep(-5.5, -8.0, vWelt.z);
+    }
+  #endif
   float hoch = N.y * 0.5 + 0.5;
   vec3 umgebung = mix(uBodenlicht, uHimmelslicht, hoch) * schattenton;
   umgebung += vec3(0.8, 0.9, 1.6) * uBlitz * (0.25 + 0.5 * hoch) * ao;
@@ -240,6 +249,8 @@ void main() {
       vec3 s = vec3(abs(vWelt.x), vWelt.yz), l1 = s - vec3(4.55, 0.95, -3.7), l2 = s - vec3(11.35, 1.65, -3.7);
       float fl = 0.96 + 0.04 * sin(uZeit * 2.1 + vWelt.x * 0.3);
       c += basis * vec3(3.4, 1.55, 0.50) * (exp(-dot(l1, l1) * 0.30) + exp(-dot(l2, l2) * 0.30)) * fl * (0.35 + 0.65 * ao);
+      // Erdlicht: Die blaue Erde hellt auf, was die Sonne nicht trifft. Sonst wären die Schatten nur schwarz
+      c += basis * vec3(0.13, 0.30, 0.74) * (1.0 - clamp(licht, 0.0, 1.0)) * (0.25 + 0.75 * max(0.0, dot(N, normalize(vec3(0.25, 0.55, 0.80))))) * (0.30 + 0.70 * ao);
       c += basis * vec3(0.55, 0.34, 0.26) * exp(-(vWelt.z + 4.75) * (vWelt.z + 4.75) * 0.22) * smoothstep(-2.0, 0.6, vWelt.y) * smoothstep(13.5, 11.0, s.x) * ao;
     }
   #endif
@@ -272,6 +283,11 @@ void main() {
     // Alles hinter der Kampffläche tritt zurück, damit die Figuren vorn klar bleiben
     float hinten = smoothstep(-1.0, -2.4, vWelt.z);
     c = mix(c, c * mix(vec3(0.58, 0.55, 0.80), vec3(0.80), uGrau), hinten * (mat > 0.75 ? 0.0 : 1.0));
+    // Auf dem Mond gibt es keinen Dunst, der die Ferne staffelt. Das Licht übernimmt das: Mulden versinken im Blau, Kuppen fangen die Sonne
+    if (uGrau > 0.9 && mat < 0.75) {
+      float weit = smoothstep(-7.0, -34.0, vWelt.z), kuppe = smoothstep(-1.5, 5.5, vWelt.y + strich * 1.2);
+      c *= mix(vec3(1.0), mix(vec3(0.34, 0.40, 0.62), vec3(1.12, 1.06, 0.98), kuppe), weit);
+    }
   #endif
 
   #if defined(ART_LAUB)
