@@ -15,7 +15,7 @@ import { aufschlag, platsche } from './regen';
 import { Himmel, ladeWolken } from './himmel';
 import { druck } from './druck';
 import { EBENE_BUEHNE, EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten, stimmeEin } from './licht';
-import { Kamerafahrt } from './kamerafahrt';
+import { Menuekamera } from './kamerafahrt';
 import { Nachbearbeitung } from './nachbearbeitung';
 import { pinselstruktur } from './pinsel';
 import { machLeichter } from './leichter';
@@ -39,10 +39,7 @@ const WEISS = new Color(5, 4.6, 3.8);
 
 /** So steht die Figur auf dem Titelbild, bis jemand sie dreht. */
 const HELD_VORN = -0.42;
-/** Dort steht sie, weit neben der Arena. So fällt kein Schatten der Kulissen auf sie und keiner von ihr in die Kamerafahrt. */
-export const HELDENPLATZ = -60;
-const HELDENBODEN = [{ links: HELDENPLATZ * 1000 - 9000, rechts: HELDENPLATZ * 1000 + 9000, oben: 0, durchlaessig: false }];
-/** Welche Arena zu welcher Figur gehört. Durch sie führt die Kamerafahrt im Hauptmenü. */
+/** Welche Arena zu welcher Figur gehört. Dort steht sie im Hauptmenü. */
 export const HEIMAT: Record<FigurName, ArenaName> = { tilda: 'dachgarten', onno: 'leuchtturm', adnaya: 'traummond', kai: 'traeger', sojina: 'burgruine' };
 
 export class Welt {
@@ -114,7 +111,7 @@ export class Welt {
   ohneFiguren = false;
   /** Hauptmenü: ruhige Kamera für die Figur, die andere fliegt durch ihre Arena. */
   private readonly heldkamera = new PerspectiveCamera(30, 16 / 9, 0.5, 60);
-  readonly fahrt = new Kamerafahrt();
+  private readonly menuekamera = new Menuekamera();
   private misch = 1;
   private readonly fertig = new Set<ArenaName>(['dachgarten']);
   /** Das Hauptmenü zeigt jetzt diese Arena. */
@@ -287,20 +284,33 @@ export class Welt {
     else void this.hole(ort).then(() => { if (this.bereitet === ort) return this.probiere(ort); });
   }
 
-  /** Hauptmenü: Die Kamera fliegt durch die Heimat der gewählten Figur. Bis deren Arena geladen ist, bleibt die bisherige stehen. */
-  private async zeigeHeimat(): Promise<void> {
+  /** Holt nach und nach alle Heimat-Arenen, damit eine andere Figur im Menü sofort in ihrer steht. Nicht auf schwachen Geräten und nicht bei Datensparen. */
+  async waermeVor(dazu: (ort: ArenaName) => Promise<void>): Promise<void> {
+    if (this.stufe === 'niedrig' || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    for (const ort of Object.values(HEIMAT)) {
+      while (this.gestartet) await new Promise((r) => setTimeout(r, 1500));
+      await dazu(ort);
+      if (this.fertig.has(ort)) continue;
+      await this.hole(ort).catch(() => undefined);
+      await this.probiere(ort);
+      if (!this.gestartet) this.fertig.add(ort);
+    }
+  }
+
+  /** Hauptmenü: Die gewählte Figur steht in ihrer Heimat. Bis die geladen ist, bleibt sie in der bisherigen Arena stehen. */
+  async zeigeHeimat(): Promise<void> {
     const f = einstellungen.figuren[0], ort = HEIMAT[f], gilt = () => !this.gestartet && HEIMAT[einstellungen.figuren[0]] === ort;
     if (ort === this.ort && !this.gestartet) return;
     if (!this.fertig.has(ort)) {
+      // Sobald sie da ist, sofort zeigen: Ein winziger Ruck stört weniger als eine Figur in der falschen Arena
       await this.hole(ort);
-      if (gilt()) await this.probiere(ort);
       if (!gilt()) return;
       this.fertig.add(ort);
     }
     if (ort === this.ort) return;
     this.nach.schneide();
     this.zeigeArena(ort);
-    this.fahrt.beginne(ort, true);
+    this.menuekamera.blendeUm();
     this.beiKulisse?.(ort);
   }
   /** Welche Arena gerade zu sehen ist. */
@@ -501,7 +511,6 @@ export class Welt {
     this.gestartet = false;
     this.einflug = 0;
     this.passeStoffe();
-    this.fahrt.beginne(this.ort, false);
     void this.zeigeHeimat();
   }
 
@@ -685,7 +694,7 @@ export class Welt {
     druck.schritt(t);
     const gestellt = stelle(ARENEN[this.ort], neu);
     const titel = !this.gestartet && !this.fest;
-    flaechen.jetzt = this.gestartet ? gestellt.plattformen : HELDENBODEN;
+    flaechen.jetzt = gestellt.plattformen;
     this.etagen.schritt(t, neu, a, this.ort, this.zeit);
     if (this.ort === 'leuchtturm') {
       this.turm!.schritt(t, neu, a, einstellungen.ruhig, this.kamera);
@@ -851,14 +860,11 @@ export class Welt {
     return { x: o.x - (k.aspect > 1.2 ? 0.5 : 0) * sicht * k.aspect + Math.sin(s * 0.16) * 0.05, y: o.y + sicht * 0.56 + Math.sin(s * 0.21) * 0.03, vorn };
   }
 
-  /** Hauptmenü: Eine Kamera hält die Figur, die andere fliegt durch ihre Arena. */
-  private fliege(dt: number): void {
-    const k = this.kamera, h = this.heldkamera, b = this.heldenblick(), f = this.fahrt.schritt(dt, k, einstellungen.ruhig);
-    if (f.schnitt) this.nach.schneide();
-    this.misch = f.misch;
-    k.updateProjectionMatrix();
-    h.position.set(b.x, b.y, b.vorn);
-    h.lookAt(b.x, b.y + 0.12, 0);
+  /** Hauptmenü: Figur und Arena sieht dieselbe Kamera, aber in zwei Bildern, damit nur die Arena dunkler wird. */
+  private fuehreMenue(dt: number): void {
+    const k = this.kamera, h = this.heldkamera, f = this.figuren[0]!;
+    this.misch = this.menuekamera.schritt(dt, this.zeit, k, this.ort, f.gruppe.position, FIGUREN[f.name].hoehe / 1000 * 0.98, einstellungen.ruhig);
+    h.position.copy(k.position); h.quaternion.copy(k.quaternion); h.fov = k.fov;
     h.updateProjectionMatrix();
   }
 
@@ -870,7 +876,8 @@ export class Welt {
       k.updateProjectionMatrix();
       return;
     }
-    if (!this.gestartet) return this.fliege(dt);
+    if (!this.gestartet) return this.fuehreMenue(dt);
+    if (k.fov !== 30) k.fov = 30;
     const p = this.mitte.copy(this.figuren[0]!.mitte), vx = neu.kaempfer[0]!.vx * 0.06;
     const schmal = MathUtils.clamp(1.78 / k.aspect, 0.8, 1.7);
     if (this.aktiv > 1) this.rahmen(dt, neu);

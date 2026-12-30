@@ -11,7 +11,7 @@ button:hover { background: #43306b; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .haupt, .haupt:hover { background: var(--gold); color: var(--nacht); }
 
-header { position: absolute; top: 0; left: 0; max-width: 60%; padding: max(12px, env(safe-area-inset-top)) 16px 10px max(20px, env(safe-area-inset-left)); pointer-events: none; }
+header { position: absolute; top: 0; left: 0; max-width: 60%; min-width: 240px; padding: max(12px, env(safe-area-inset-top)) 16px 10px max(20px, env(safe-area-inset-left)); pointer-events: none; }
 h1 { font: 400 clamp(20px, 4.4vh, 34px)/1.1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
 header p { text-shadow: 0 1px 6px var(--nacht); }
 .werkzeug { position: absolute; z-index: 2; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: flex; gap: 8px; }
@@ -53,7 +53,7 @@ textarea::placeholder { color: #b9a9d6; }
 @media (orientation: portrait) {
   header { max-width: none; position: relative; padding-bottom: 62px; }
   header p { font-size: 17px; }
-  .werkzeug { top: calc(max(12px, env(safe-area-inset-top)) + 62px); right: auto; left: 16px; }
+  .werkzeug { top: calc(max(12px, env(safe-area-inset-top)) + 62px); right: auto; left: 74px; }
   #schau { background: none; }
   footer { background: var(--nacht); padding-inline: 10px; }
   .karte { padding: 4px 6px; background: none; flex-wrap: wrap; justify-content: center; }
@@ -88,7 +88,7 @@ textarea::placeholder { color: #b9a9d6; }
 .zuege button[aria-pressed=true] { background: var(--gold); color: var(--nacht); }
 @media (orientation: portrait) {
   header:has(~ .werkzeug .zuege) { padding-bottom: 112px; }
-  .werkzeug:has(.zuege) { right: 10px; left: 10px; justify-content: flex-start; }
+  .werkzeug:has(.zuege) { right: 10px; left: 74px; justify-content: flex-start; }
   .zuege { flex: 1 0 100%; } .zuege button { flex: 1; padding-inline: 2px !important; }
   nav:has(button:nth-child(10)) { gap: 3px; } nav:has(button:nth-child(10)) button { padding: 6px 0; min-width: 24px; } nav:has(button:nth-child(10)) button:is(:first-child, :last-child) { padding-inline: 5px; }
 }

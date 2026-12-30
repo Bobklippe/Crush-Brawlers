@@ -2,7 +2,8 @@ import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import './stil.css';
 import { haltAktuell, installierKnopf, pruefeFassung } from './aktuell';
-import { HELDENPLATZ, Welt } from './bild/welt';
+import { STANDPLATZ } from './bild/kamerafahrt';
+import { HEIMAT, Welt } from './bild/welt';
 import { Controller } from './eingabe/controller';
 import { Tastatur } from './eingabe/tastatur';
 import { TouchGamepad } from './eingabe/touch';
@@ -13,7 +14,7 @@ import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { beiAenderung, WAHL, einstellungen, STAERKEN, type Wahl } from './einstellungen';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
-import { ton } from './klang/ton';
+import { ton, type Kampfstueck } from './klang/ton';
 import { einsetzen } from './namen';
 import { konto } from './netz/konto';
 import { SERVER } from './netz/adresse';
@@ -150,10 +151,31 @@ function geschieht(liste: readonly Ereignis[], z: Zustand): void {
   if (laeuft) geschehen.hoere(liste, z, wieFigur);
 }
 
-/** Musik passend zum Ort: ruhig auf dem Titel und beim Üben, treibend im Kampf, Stille für den Siegerruf. */
+const STUECKE: Record<ArenaName, Kampfstueck> = { dachgarten: 'kampf', leuchtturm: 'turm', traummond: 'mond', traeger: 'traeger', burgruine: 'burg' };
+/** Holt Bild und Musik der nächsten Arena, solange noch niemand kämpft. */
+function bereiteArena(ort: ArenaName): void {
+  welt?.bereite(ort);
+  void ton.halteBereit(STUECKE[ort] ?? 'kampf');
+}
+/** So lange wartet eine Runde höchstens auf ihre Klänge, danach beginnt sie ohne. Online wirft die Lobby erst nach 15 Sekunden jemanden hinaus. */
+const TONGEDULD = 8000;
+let tonBis = 0;
+/** Der Kampf steht noch, weil Musik oder Geräusche fehlen. Online warten die anderen dabei von selbst mit. */
+function wartetAufTon(): boolean {
+  if (!tonBis || !laeuft) return false;
+  if (performance.now() < tonBis && !ton.hat(STUECKE[arena.name])) { oberflaeche.netzHinweis(text('klangLaedt')); return true; }
+  tonBis = 0;
+  oberflaeche.netzHinweis(null);
+  return false;
+}
+
+/** Schlagzeug, Bass und Streicher, ohne die wilden Spuren. */
+const MENUEHITZE = 0.36;
+/** Jede Arena hat ihr Lied. Im Menü (Heimat der eigenen Figur) und beim Üben spielt es ruhig, im Kampf treibend, zum Siegerruf ist Stille. */
 function toene(dt: number, steht: boolean): void {
   const kampf = laeuft && modus !== 'ueben';
-  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : arena.dreht ? 'turm' : arena.burg ? 'burg' : arena.mond ? 'mond' : arena.schiff ? 'traeger' : 'kampf');
+  ton.spieleMusik(vorspann.zeigtFilm ? null : kampf && jetzt.phase === Phase.Vorbei ? null : STUECKE[arena.name], !laeuft);
+  if (!laeuft) ton.hitze(MENUEHITZE);
   ton.schwebe(kampf && !!arena.mond && jetzt.schwebeLage === 2);
   ton.daempfe(kampf && (steht || zeitlupe > 0));
   if (laeuft && !steht && arena.dreht) geschehen.meer(dt);
@@ -276,7 +298,7 @@ function zeigeLobby(): void {
   const r = raum;
   if (!r) return;
   lobby.zeige(r);
-  if (r.stand?.karte && !laeuft) welt?.bereite(r.stand.karte as typeof arena.name);
+  if (r.stand?.karte && !laeuft) bereiteArena(r.stand.karte as ArenaName);
   if (r.stand?.leute.some((m) => m.fassung !== r.ich?.fassung) && !laeuft) void pruefeFassung(() => !laeuft);
   if (laeuft) { if (endeGezeigt && modus === 'online' && r.punkte) oberflaeche.zeigePunkte(r.punkte); } else oberflaeche.zeigeRaum();
 }
@@ -463,8 +485,8 @@ function bild(t: number): void {
   if (hochkant.matches && laeuft && modus !== 'online') atempause = 0.7;
   else if (atempause > 0) atempause -= dt;
   const online = laeuft && modus === 'online';
-  const steht = !online && (oberflaeche.offen || atempause > 0);
-  if (online) onlineBild(dt);
+  const wartet = wartetAufTon(), steht = !online && (oberflaeche.offen || atempause > 0 || wartet);
+  if (online) { if (!wartet) onlineBild(dt); }
   else if (!steht) {
     zeitlupe -= dt;
     // Nach einer langen Pause nicht alles nachholen
@@ -487,9 +509,9 @@ function verschoben(z: Zustand): Zustand {
   return { ...z, kaempfer: z.kaempfer.map((k, i) => ({ ...k, x: k.x + versatz[i]!.x, y: k.y + versatz[i]!.y })) };
 }
 
-/** Im Hauptmenü steht die eigene Figur weit neben der Arena vor einer eigenen Kamera und atmet nur. */
+/** Im Hauptmenü steht die eigene Figur an einem festen Platz in ihrer Arena und atmet nur. */
 function titelbild(z: Zustand, zeit = 0): void {
-  z.kaempfer[0] = { ...neuesSpiel(DACHGARTEN, 1).kaempfer[0]!, x: HELDENPLATZ * 1000, y: 0, blick: -1, zeit };
+  z.kaempfer[0] = { ...neuesSpiel(DACHGARTEN, 1).kaempfer[0]!, x: STANDPLATZ[arena.name].x, y: STANDPLATZ[arena.name].y, blick: -1, zeit };
 }
 /** Die Arena dahinter lebt weiter, aber ohne die Figur: Sie zählt so lange als besiegt. */
 function rechneTitel(): void {
@@ -502,6 +524,7 @@ function rechneTitel(): void {
 
 function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[] = einstellungen.figuren, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean; karte?: string } = {}): void {
   modus = m;
+  tonBis = anzahl > 1 ? performance.now() + TONGEDULD : 0;
   // Im Hauptmenü die Heimat der eigenen Figur, sobald sie geladen ist
   arena = anzahl > 1 ? ARENEN[(regeln.karte ?? einstellungen.arena) as ArenaName] ?? DACHGARTEN : ARENEN[welt?.schauplatz ?? 'dachgarten'];
   // Auf dem Titelbild steht die eigene Figur
@@ -552,6 +575,7 @@ function zeigeTitelbild(): void {
   titelwelt();
   touch.zeige(false);
   oberflaeche.zeigeTitel();
+  if (!raum) bereiteArena(einstellungen.arena);
 }
 function titelwelt(): void {
   neueRunde('ueben', 20260101, 1);
@@ -563,7 +587,7 @@ function titelwelt(): void {
 let heldWar = '';
 const heldIst = () => { const f = einstellungen.figuren[0]; return `${f} ${einstellungen.kleid[f]}`; };
 beiAenderung(() => {
-  if (!laeuft) welt?.bereite(einstellungen.arena);
+  if (!laeuft && !raum) bereiteArena(einstellungen.arena);
   if (heldWar === heldIst()) return;
   heldWar = heldIst();
   if (laeuft || !welt) return;
@@ -574,12 +598,17 @@ beiAenderung(() => {
 async function los(): Promise<void> {
   heldWar = heldIst();
   const w = new Welt(flaeche);
-  await w.lade((t) => oberflaeche.fortschritt(t));
+  // Klänge laden neben den Modellen her. Das Menü wartet auf beides, bei hängendem Netz aber nicht ewig auf den Ton
+  let modelle = 0, klang = 0;
+  const balken = () => oberflaeche.fortschritt(modelle * 0.85 + klang * 0.15);
+  const tonDa = new Promise<void>((da) => { void ton.lade(STUECKE[HEIMAT[einstellungen.figuren[0]]], () => { klang = 1; balken(); da(); }); });
+  await w.lade((t) => { modelle = t; balken(); });
+  await Promise.race([tonDa, new Promise((r) => setTimeout(r, TONGEDULD * 2))]);
   welt = w;
   w.beiKulisse = () => { if (!laeuft) titelwelt(); };
   titelwelt();
   w.drachenlaut = (was, laut) => { if (laeuft) ton.spiele(was, { laut: laut * 0.8 }); };
-  w.bereite(einstellungen.arena);
+  bereiteArena(einstellungen.arena);
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');
   if (frage.has('beobachten')) Object.assign(window, {
@@ -595,7 +624,7 @@ async function los(): Promise<void> {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {
       pruefung: {
-        welt: w, starte, touch,
+        welt: w, starte, touch, orte: STANDPLATZ,
         zustand: () => jetzt,
         denke: (wer: number) => denke(jetzt, wer, arena, laune, gedaechtnis, werte[wer], werte),
         stand: zeigeStand,
@@ -615,8 +644,12 @@ async function los(): Promise<void> {
     requestAnimationFrame((t) => { letzte = t; bild(t); });
   }
   oberflaeche.geladen();
-  void ton.lade();
+  const daheim = w.zeigeHeimat();
   await vorspann.bisMenue();
+  // Beim ersten Bild steht die Figur schon in ihrer Arena, bei langsamem Netz kommt die etwas später nach
+  await Promise.race([daheim, new Promise((r) => setTimeout(r, 4000))]);
+  // Nach und nach alle Heimat-Arenen samt Lied, damit im Menü jeder Wechsel sofort klappt
+  if (!pruefen) void w.waermeVor((ort) => ton.halteBereit(STUECKE[ort]));
   oberflaeche.bereit();
   await meldungen.pruefe().catch(() => undefined);
   freunde.richteEin();

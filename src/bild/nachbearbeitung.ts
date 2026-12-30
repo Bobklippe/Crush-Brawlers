@@ -43,14 +43,14 @@ export class Nachbearbeitung {
   readonly einschlag = new Vector4();
   readonly einschlagFarbe = new Color(1, 1, 1);
 
-  /** Hauptmenü: Die Kamerafahrt wird für sich gezeichnet und steht als Bild hinter der Figur. Das zweite Bild hält beim Schnitt das letzte fest, daraus wird übergeblendet. */
+  /** Hauptmenü: Die Arena wird für sich gezeichnet und steht abgedunkelt als Bild hinter der Figur. Das zweite Bild hält beim Wechsel das letzte fest, daraus wird übergeblendet. */
   private fahrt: WebGLRenderTarget[] = [];
   readonly kulisse = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
     vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,1.,1.); }',
-    // Leicht unscharf und gedämpft wie bei einer Kamera, die auf die Figur scharf stellt. Hinter ihr (`wo`) bleibt es heller, damit sich ihr Umriss abhebt
+    // Leicht unscharf und etwa halb so hell wie im Kampf, damit die Figur im Vordergrund steht. Hinter ihr (`wo`) etwas heller, damit sich ihr Umriss abhebt
     fragmentShader: `varying vec2 u; uniform sampler2D t,alt; uniform float misch; uniform vec3 wo;
-      vec3 weich(sampler2D b){ vec2 r=vec2(.0030/wo.z,.0030); vec3 c=min(texture2D(b,u).rgb,vec3(8.)); for(int i=0;i<8;i++){ float w=float(i)*2.4; c+=min(texture2D(b,u+r*sqrt(float(i)+.7)*.62*vec2(cos(w),sin(w))).rgb,vec3(8.)); } return c/9.; }
-      void main(){ vec3 c=weich(t); if(misch<1.) c=mix(weich(alt),c,misch); vec2 d=(u-wo.xy)*vec2(wo.z,1.); c*=mix(.62,.98,exp(-dot(d,d)*5.)); gl_FragColor=vec4(c,1.); }`,
+      vec3 weich(sampler2D b){ vec2 r=vec2(.0016/wo.z,.0016); vec3 c=min(texture2D(b,u).rgb,vec3(8.)); for(int i=0;i<8;i++){ float w=float(i)*2.4; c+=min(texture2D(b,u+r*sqrt(float(i)+.7)*.62*vec2(cos(w),sin(w))).rgb,vec3(8.)); } return c/9.; }
+      void main(){ vec3 c=weich(t); if(misch<1.) c=mix(weich(alt),c,misch); vec2 d=(u-wo.xy)*vec2(wo.z,1.); c*=mix(.24,.40,exp(-dot(d,d)*4.)); gl_FragColor=vec4(c,1.); }`,
     uniforms: { t: { value: null }, alt: { value: null }, misch: { value: 1 }, wo: { value: new Vector3(0.75, 0.5, 16 / 9) } }, depthTest: false, depthWrite: false,
   }));
 
@@ -168,7 +168,7 @@ export class Nachbearbeitung {
     (u.wo!.value as Vector3).set(kamera.aspect > 1.2 ? 0.75 : 0.5, 0.52, kamera.aspect);
   }
 
-  /** `vorn`: Im Hauptmenü steht die Figur vor einer eigenen, ruhigen Kamera, `kamera` fliegt dahinter durch die Arena. */
+  /** `vorn`: Im Hauptmenü sieht diese Kamera nur die Figur, `kamera` dieselbe Stelle ohne sie. */
   zeichne(welt: Scene, kamera: PerspectiveCamera, zeit: number, dunkel: number, nacht = 0, vorn: { kamera: PerspectiveCamera; misch: number } | null = null): void {
     const s = this.szene;
     if (!s) return;

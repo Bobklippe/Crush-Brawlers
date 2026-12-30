@@ -9,7 +9,22 @@ export const GRIFF = '<button class="griff" aria-label="Leiste größer oder kle
 /** Aufklappmenü für Arena oder Figur, eingeklappt steht das Gewählte da. Der letzte Eintrag führt zurück ins Spiel. */
 export const MENUE = (was: string, liste: readonly (readonly [string, string])[], jetzt = ''): string =>
   `<select class="ortwahl" aria-label="${was} wählen oder zurück zum Spiel">${liste.map(([w, n]) => `<option value="${w}"${w === jetzt ? ' selected' : ''}>${n}</option>`).join('')}<option value="spiel">‹ Zum Spiel</option></select>`;
+/** Zurück oben links wie in jedem Menü des Spiels: dorthin, woher man kam, sonst ins Hauptmenü. */
+function setzeZurueck(): void {
+  const kopf = document.querySelector('header');
+  if (!kopf || kopf.querySelector('.raus')) return;
+  const k = document.createElement('button');
+  k.className = 'raus';
+  k.title = 'Zurück';
+  k.setAttribute('aria-label', 'Zurück');
+  k.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  k.addEventListener('click', () => {
+    if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back(); else location.href = './';
+  });
+  kopf.prepend(k);
+}
 export function amMenue(menue: HTMLSelectElement, jetzt: () => string, nimm: (wert: string) => void): void {
+  setzeZurueck();
   menue.addEventListener('change', () => {
     const w = menue.value;
     menue.blur();
