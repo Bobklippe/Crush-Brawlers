@@ -131,23 +131,13 @@ def eigen(n, *tab, luft=False):
 
 S = lambda f, a, k, e, a1, k1, e1, **x: zeit(f, (0, a, a + k, a + k + e), (0, a1, a1 + k1, a1 + k1 + e1), **x)
 W = lambda f, a, k, e, a1, k1, e1, **x: zeit(f, (0, 7, a, a + k, a + k + e), (0, 7, a1, a1 + k1, a1 + k1 + e1), **x)
-def leer(f, **x): return lambda t: {**HAELT, **f(t), "hammer": 0.0, "beide": 0.0, "klinge": None, "gross": 1.0, **x}
-def traegt(f, **x): return lambda t: {**HAELT, **f(t), "hammer": 1.0, "gross": 1.0, "beide": 0.0, "klinge": (-.45, .62, .45), **x}
-
-
-# Beide Gangarten: Bei t = 0 setzt der linke Fuß vorn auf. Dann ist die linke Hüfte vorn (dreh -) und die linke Schulter hinten (brust +).
-# Die Hüfte steht über dem Standbein und ist dort hoch. Arme kommen etwas später, Unterarm und Hand noch später.
-# Der Standfuß läuft gleichmäßig nach hinten, sein Tempo passt zu `geht` und `rennt` in src/bild/figur.ts, sonst rutscht er.
-def beine(tab, stand, vorn, weg, spur, x):
-    """Fußbahnen. `stand`: Anteil der Runde am Boden, `weg`: Meter je Runde, `tab`: Schwungphase."""
-    v = weg / MASS; ende = vorn - v * stand
-    punkte = [(0, (vorn, .02, -16)), (.06, (vorn - v * .06, 0, 0)), (stand * .5, (vorn - v * stand * .5, 0, 0)), (stand * .78, (vorn - v * stand * .78, .012, 10)), (stand, (ende, .085, 42)), *tab]
-    return lambda q, s: (lambda k: (spur - s * x * MASS * .5, k[0], max(k[1], 0), k[2]))(B.kurve(punkte, q))
+def leer(f, **x): return lambda t: B.auch(f(t), lambda h: {**HAELT, **h, "hammer": 0.0, "beide": 0.0, "klinge": None, "gross": 1.0, **x})
+def traegt(f, **x): return lambda t: B.auch(f(t), lambda h: {**HAELT, **h, "hammer": 1.0, "gross": 1.0, "beide": 0.0, "klinge": (-.45, .62, .45), **x})
 
 
 def rennen(t):
     c = lambda spaet=0: COS(t, -.02 - spaet); x = .012 * SIN(t, .02); hoch = lambda ph: math.cos(4 * math.pi * (t - ph))
-    f = beine([(.42, (-.62, .46, 88)), (.60, (-.10, .56, 60)), (.76, (.38, .42, 8)), (.90, (.50, .16, -14))], .28, .36, 3.9, -.045, x)
+    f = B.beine([(.42, (-.62, .46, 88)), (.60, (-.10, .56, 60)), (.76, (.38, .42, 8)), (.90, (.50, .16, -14))], .28, .36, 3.9, -.045, x, MASS)
     return {**HAELT, "geradeaus": 1.0, "lage": (x, -.04, -.075 + .050 * hoch(.42)), "dreh": (15 + 2 * hoch(.16), -5 * SIN(t, .06), -13 * c()), "bauch": (4, 2 * SIN(t, .04), 9 * c(.02)), "brust": (3 + 2 * hoch(.20), 3 * SIN(t, .02), 20 * c(.04)),
             "hals": (-7, 0, -7 * c(.05)), "kopf": (-12 - 2 * hoch(.24), 0, -8 * c(.06)), "fussL": f(t, 1), "fussR": f(t + .5, -1),
             "armL": (-8 - 46 * c(.04), 6 + 4 * c(.04), -14), "ellL": 84 - 24 * c(.09), "armR": (-24 + 15 * c(.05), 12, 0), "ellR": 34 + 8 * c(.11), "klinge": (-.30 - .05 * c(.08), .88, .02 + .09 * hoch(.30)), "braue": 8, "mund": .06}
@@ -155,7 +145,7 @@ def rennen(t):
 
 def gehen(t):
     c = lambda spaet=0: COS(t, -.01 - spaet); x = .026 * SIN(t, .0); hoch = lambda ph: math.cos(4 * math.pi * (t - ph))
-    f = beine([(.60, (-.30, .17, 48)), (.74, (.06, .15, 22)), (.88, (.36, .08, -8))], .5, .36, 1.6, -.055, x)
+    f = B.beine([(.60, (-.30, .17, 48)), (.74, (.06, .15, 22)), (.88, (.36, .08, -8))], .5, .36, 1.6, -.055, x, MASS)
     return {**HAELT, "geradeaus": 1.0, "lage": (x, 0, -.048 + .020 * hoch(.28)), "dreh": (3, -6 * SIN(t, -.01), -9 * c()), "bauch": (-1, 3 * SIN(t, -.03), 6 * c(.02)), "brust": (-3 + 1 * hoch(.12), 5 * SIN(t, -.05), 12 * c(.04)),
             "hals": (0, -1 * SIN(t, -.06), -4 * c(.05)), "kopf": (0 - 1.2 * hoch(.18), -2 * SIN(t, -.08), -5 * c(.06)), "fussL": f(t, 1), "fussR": f(t + .5, -1),
             "armL": (1 - 25 * c(.05), 3, -6), "ellL": 24 - 13 * c(.11), "handL": (-7 * c(.17), 0, 0), "armR": (0 + 11 * c(.05), 5, 0), "ellR": 22 + 5 * c(.11), "klinge": (-.16, -.72, -.58 + .05 * hoch(.34)), "braue": 4}

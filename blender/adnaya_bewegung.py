@@ -9,7 +9,10 @@ RUHE["lehn"] = 0.0
 BEIN, LAGE = .31, .33
 
 
-def klein(h):
+def klein(h): return B.auch(h, klein_)
+
+
+def klein_(h):
     h = {**RUHE, **h}
     l = h["lage"]; h["lage"] = (l[0] * LAGE, l[1] * LAGE, l[2] * LAGE)
     for s in "LR":
@@ -44,11 +47,11 @@ def stehen(t):
 
 def gehen(t):
     """Tapsen: breite Beine, der ganze Körper kippt von Fuß zu Fuß, Arme zum Balancieren."""
-    fuss = [(0, (.26, .02, -8)), (.12, (.20, 0, 0)), (.38, (-.10, 0, 0)), (.52, (-.24, .06, 16)), (.70, (-.04, .20, 6)), (.88, (.24, .14, -8))]
+    fuss = [(0, (.42, .02, -6)), (.10, (.26, 0, 0)), (.38, (-.21, 0, 0)), (.52, (-.44, .06, 18)), (.70, (-.06, .24, 6)), (.88, (.38, .16, -8))]
     def bein(q):
         y, z, zeh = kurve(fuss, q); return (.13, y, max(z, 0), zeh)
     s, c = SIN(t, .06), COS(t)
-    return {"lage": (.13 * s, 0, -.05 + .035 * math.cos(4 * math.pi * (t - .32))), "dreh": (2, 10 * s, 11 * c), "bauch": (-4, -5 * s, -6 * c), "brust": (0, -4 * s, -8 * c), "hals": (0, -2 * s, 2 * c), "kopf": (-3 + 3 * math.cos(4 * math.pi * t), -7 * SIN(t, -.02), 4 * c),
+    return {"lage": (.13 * s, 0, -.05 + .035 * math.cos(4 * math.pi * (t - .32))), "geradeaus": .7, "dreh": (2, 10 * s, -13 * c), "bauch": (-4, -5 * s, 6 * c), "brust": (0, -4 * SIN(t, .03), 10 * COS(t, -.03)), "hals": (0, -2 * s, -2 * c), "kopf": (-3 + 3 * math.cos(4 * math.pi * (t - .05)), -8 * SIN(t, -.05), -4 * COS(t, -.07)),
             "fussL": bein(t), "fussR": bein(t + .5), "armL": (24 - 14 * c, 56 + 12 * s, 0), "ellL": 36, "armR": (24 + 14 * c, 56 - 12 * s, 0), "ellR": 36, "braue": -4, "mund": .3}
 
 
@@ -58,7 +61,7 @@ def rennen(t):
     def bein(q):
         y, z, zeh = kurve(fuss, q); return (.07, y, max(z, 0), zeh)
     s, c = SIN(t, .05), COS(t, -.02); h = math.cos(4 * math.pi * (t - .43))
-    return {"lage": (.05 * s, -.02, -.05 + .095 * h), "dreh": (15, 9 * s, 13 * c), "bauch": (3, -4 * s, -8 * c), "brust": (3, -3 * s, -14 * c), "hals": (-7, 0, 5 * c), "kopf": (-13 + 5 * math.cos(4 * math.pi * (t - .20)), -6 * SIN(t, -.06), 6 * c),
+    return {"lage": (.05 * s, -.02, -.05 + .095 * h), "geradeaus": .8, "dreh": (15, 9 * s, -14 * c), "bauch": (3, -4 * s, 8 * c), "brust": (3, -3 * s, 14 * COS(t, -.05)), "hals": (-7, 0, -4 * c), "kopf": (-13 + 5 * math.cos(4 * math.pi * (t - .20)), -7 * SIN(t, -.08), -5 * COS(t, -.08)),
             "fussL": bein(t), "fussR": bein(t + .5), "armL": (-34 - 14 * c, 58 + 8 * h, 0), "ellL": 26, "armR": (-34 + 14 * c, 58 + 8 * h, 0), "ellR": 26, **FROH, "lid": 10}
 
 

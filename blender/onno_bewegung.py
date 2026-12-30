@@ -19,7 +19,10 @@ def spiegel(h):
     return n
 
 
-def breit(h, traegt=None):
+def breit(h, traegt=None): return B.auch(h, lambda k: breit_(k, traegt))
+
+
+def breit_(h, traegt=None):
     """Tildas Haltung für Onno: Füße weiter, Knie weniger tief, Arme vom Mantel weg."""
     h = {**RUHE, **h}
     for s in "LR":
@@ -45,26 +48,31 @@ def FLUG(**x): return {**B.FLUG(), "armL": (50, 34, 0), **FACKEL, **x}
 
 
 def stehen(t):
-    a = SIN(t)
-    blinz = max(0, 1 - abs(t - .55) * 26)
-    return {**G(), "lage": (.010 * SIN(t, .1), .01, -.050 + .012 * a), "dreh": (4, 1.2 * SIN(t, .1), -16), "bauch": (1 + 1.5 * a, 0, 4), "brust": (1 - 3.5 * a, 0, 8), "kopf": (-4 + 2 * SIN(t, -.12), 0, 6),
-            "armL": (10 + 3 * SIN(t, -.1), 26, 0), "ellL": 46 + 4 * a, "armR": (16 + 2 * SIN(t, -.05), 24, 0), "ellR": 66 - 3 * a, "lid": 62 * min(blinz, 1), "braue": 10}
+    """Breitbeinig und wach: Gewicht rechts unter der Laterne, Brust heraus, linke Faust locker bereit."""
+    a = lambda spaet=0: SIN(t, .06 * SIN(t, -spaet) - spaet); w = lambda spaet=0: SIN(t, .3 - spaet); blinz = max(0, 1 - abs(t - .55) * 26)
+    return {**G(), "lage": (-.045 + .012 * w(), .015, -.048 + .009 * a()), "dreh": (3, 5 + .9 * w(), -18), "bauch": (0 + .8 * a(.02), -4 - .5 * w(.04), 4), "brust": (-1 - 2.8 * a(.03), -5 - .5 * w(.08), 9), "hals": (-2, 1, 2), "kopf": (-3 + 1.5 * a(.12), 3 - .6 * w(.12), 6 + 3 * w(.2)),
+            "fussL": (.115, .20, 0, 0), "fussR": (.085, -.15, 0, 0), "armL": (4 + 2.4 * a(.09), 17 + 1.4 * a(.07), -4), "ellL": 42 + 3.5 * a(.15), "armR": (15 + 1.6 * a(.09), 18 + 1.2 * a(.07), 0), "ellR": 64 - 2.6 * a(.14), "lid": 62 * min(blinz, 1), "braue": 10}
 
 
 def rennen(t):
-    h = breit(B.rennen(t)); s = COS(t, -.02)
-    h.update({"dreh": (13, 5 * SIN(t, .05), 11 * s), "bauch": (5, 0, -6 * s), "brust": (5, 0, -13 * s), "kopf": (-13 + 3 * math.cos(4 * math.pi * (t - .1)), 0, 6 * s), "hammer": 1,
-              "armR": (16 + 14 * s, 26, 0), "ellR": 62 + 6 * math.cos(4 * math.pi * t), "braue": 16})
-    return h
+    """Stürmt entschlossen los: Brust und Kinn vorn, kurze kräftige Schritte, linke Faust pumpt, die Rechte hält die Laterne ruhig."""
+    c = lambda spaet=0: COS(t, -.02 - spaet); x = .022 * SIN(t, .02); hoch = B.takt(t, (0, -.045), (.20, -.125), (.40, -.085), (.74, -.005)); stoss = lambda sp: B.takt(t - sp, (0, 0), (.18, 1), (.40, -.2), (.64, 0))
+    f = B.beine([(.42, (-.50, .32, 78)), (.56, (-.24, .48, 76)), (.72, (.24, .44, 22)), (.88, (.44, .20, -16))], .28, .36, 3.1, .020, x, heben=.10, zehen=48)
+    return {**RUHE, **FACKEL, "geradeaus": 1.0, "lage": (x, -.04, hoch), "dreh": (15 + 2 * stoss(0), -4 * SIN(t, .05), -12 * c()), "bauch": (4, 2 * SIN(t, .03), 8 * c(.02)), "brust": (3 + 4 * stoss(.03), 4 * SIN(t, .01), 18 * c(.04)),
+            "hals": (-5, 0, -6 * c(.05)), "kopf": (-12 + 3 * stoss(.06), 0, -8 * c(.06)), "fussL": f(t, 1), "fussR": f(t + .5, -1), "armL": (0 - 50 * c(.04), 18 + 4 * c(.04), -8), "ellL": 92 - 18 * c(.10),
+            "armR": (14 + 13 * c(.06), 22, 0), "ellR": 62 + 6 * stoss(.06), "braue": 16, "lid": 4}
 
 
 def gehen(t):
-    h = breit(B.gehen(t))
-    h.update({**FACKEL, "armR": (14 + 5 * COS(t, -.04), 24, 0), "dreh": (3, 6 * SIN(t), 8 * COS(t))})
-    return h
+    """Seemannsgang: breit, kräftig und zielstrebig, wiegt mit den Schultern, der Boden könnte ja schwanken."""
+    c = lambda spaet=0: COS(t, -.01 - spaet); x = .044 * SIN(t); hoch = B.takt(t, (0, -.050), (.17, -.092), (.34, -.070), (.66, -.022)); stoss = lambda sp: B.takt(t - sp, (0, 0), (.17, 1), (.38, -.2), (.62, 0))
+    f = B.beine([(.60, (-.27, .15, 42)), (.74, (.06, .16, 16)), (.88, (.35, .10, -12))], .51, .36, 1.4, .030, x, zehen=36)
+    return {**RUHE, **FACKEL, "geradeaus": 1.0, "lage": (x, 0, hoch), "dreh": (4, -3 * SIN(t, -.01), -9 * c()), "bauch": (0, 3 * SIN(t, -.04), 6 * c(.02)), "brust": (0 + 2.5 * stoss(.03), 6 * SIN(t, -.06), 14 * c(.04)),
+            "hals": (-2, -2 * SIN(t, -.07), -4 * c(.05)), "kopf": (-5 + 2 * stoss(.06), -4 * SIN(t, -.09), -7 * c(.06)), "fussL": f(t, 1), "fussR": f(t + .5, -1), "armL": (4 - 30 * c(.05), 14, -6), "ellL": 40 - 15 * c(.11),
+            "armR": (14 + 7 * c(.06), 20, 0), "ellR": 62 + 4 * stoss(.07), "braue": 8}
 
 
-def traegt(f, **x): return lambda t: {**breit(f(t), FACKEL), **x}
+def traegt(f, **x): return lambda t: B.auch(breit(f(t), FACKEL), lambda h: {**h, **x})
 
 
 leicht0 = folge(25, (0, G(), ""),
@@ -188,16 +196,14 @@ TRIFFT = dict(super=38, leicht=7, nach=6, seite=11, hoch=10, tief=9, lauf=9, lne
 
 
 def landen(t):
-    T_ = breit(B.TIEF, FACKEL)
-    if t < .12: return weich(breit(B.fallen(0), FACKEL), T_, t / .12)
-    return T_ if t < .38 else weich(T_, {**RUHE, **stehen(0)}, (t - .38) / .62)
+    T_ = breit(B.TIEF, FACKEL); return T_ if t < .32 else {**T_, "mit": ({**RUHE, **stehen(0)}, 1 - B.sanft((t - .32) / .68))}
 
 
 _taumeln = B.taumeln
 def taumeln(t): return breit(_taumeln(t))
 
 
-ALLE = (("stehen", stehen, 84, True), ("gehen", gehen, 32, True), ("rennen", rennen, 24, True), ("absprung", lambda t: weich({**RUHE, **stehen(0)}, breit(B.HOCKE, FACKEL), t * 1.4), 5, False),
+ALLE = (("stehen", stehen, 84, True), ("gehen", gehen, 32, True), ("rennen", rennen, 24, True), ("absprung", lambda t: {**breit(B.HOCKE, FACKEL), "mit": ({**RUHE, **stehen(0)}, B.sanft(t * 1.4))}, 5, False),
         ("steigen", traegt(B.steigen), 12, True), ("gipfel", traegt(B.gipfel), 12, True), ("fallen", traegt(B.fallen), 14, True), ("landen", landen, 20, False),
         ("salto", lambda t: breit(B.salto(t)), 16, False), ("wenden", traegt(B.wenden), 4, True), ("haengen", B.haengen, 60, True), ("hochziehen", B.hochziehen, 17, False),
         ("taumeln", taumeln, 24, True), ("sieg", sieg, 60, True), *((n, f, d, False) for n, f, d in KAMPF + ABWEHR + SPEZIAL), *((n, f, d, True) for n, f, d in ABWEHR_KREIS))

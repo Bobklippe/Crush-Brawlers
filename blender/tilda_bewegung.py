@@ -244,49 +244,65 @@ SIN = lambda t, ph=0: math.sin(2 * math.pi * (t + ph))
 COS = lambda t, ph=0: math.cos(2 * math.pi * (t + ph))
 
 
+# Alle Gangarten: Bei t = 0 setzt der linke Fuß vorn auf. Dann ist die linke Hüfte vorn (dreh -) und die linke Schulter hinten (brust +).
+# Die Hüfte steht über dem Standbein und ist dort hoch (dreh, zweite Zahl -). Arme kommen später, Unterarm und Hand noch später.
+def beine(tab, stand, vorn, weg, spur, x=0, mass=1, heben=.085, zehen=42):
+    """Fußbahnen. `stand`: Anteil der Runde am Boden, `weg`: Meter je Runde wie `geht` und `rennt` in src/bild/figur.ts, sonst rutscht der Fuß.
+    `tab`: Schwungphase, `x`: seitlicher Versatz der Hüfte, damit der Standfuß liegen bleibt."""
+    v = weg / mass; p = lambda u, z, w: (u, (vorn - v * u, z, w))
+    punkte = [(0, (vorn, .02, -16)), p(.06, 0, 0), p(stand * .5, 0, 0), p(stand * .78, .012, 10), p(stand, heben, zehen), *tab]
+    return lambda q, s: (lambda k: (spur - s * x * mass * .5, k[0], max(k[1], 0), k[2]))(kurve(punkte, q))
+
+
+def takt(t, *tab):
+    """Kurve je Schritt, also zweimal in der Runde. 0 ist das Aufsetzen."""
+    return kurve(list(tab), 2 * t)
+
+
+def auch(h, f):
+    """`f` auch auf die beigemischte Haltung anwenden."""
+    n = f(h); return {**n, "mit": (f(h["mit"][0]), h["mit"][1])} if h.get("mit") else n
+
+
+def ausklang(h, st, z, n, ab=9):
+    """Gleitet am Ende in die Grundhaltung `st`. Den Anfang übernimmt die Trägheit im Spiel (src/bild/traegheit.ts)."""
+    return h if z <= n - ab else {**h, "mit": (st, 1 - sanft((z - n + ab) / ab))} if z < n else st
+
+
 def stehen(t):
-    a = SIN(t)
+    """Federt auf den Ballen, Gewicht hinten rechts, jederzeit bereit loszuspringen. Zwei Wippen je Runde, das zweite kleiner."""
+    f = lambda spaet=0: (.85 + .15 * SIN(t, .25)) * SIN(2 * t - spaet, .06 * SIN(2 * t - spaet)); w = lambda spaet=0: SIN(t, -spaet); a = f()
     blinz = max(0, 1 - abs(t - .62) * 26) + max(0, 1 - abs(t - .70) * 30)
     return {
-        "lage": (.012 * SIN(t, .1), .01, -.085 + .013 * a), "dreh": (9, 1.5 * SIN(t, .1), -14),
-        "bauch": (4 + 1.5 * a, 0, 4), "brust": (3 - 3 * a, 0, 6), "hals": (-4, 0, 3), "kopf": (-7 + 2.0 * SIN(t, -.12), 3, 6),
-        "fussL": (.085, .20, 0, 0), "fussR": (.085, -.22, 0, 6),
-        "armL": (38 + 3 * SIN(t, -.1), 22, 0), "ellL": 88 + 5 * a, "handL": (0, 0, -10),
-        "armR": (-14 + 3 * SIN(t, -.05), 26, 0), "ellR": 92 - 4 * a, "handR": (0, 0, -10),
+        "lage": (-.030 + .014 * w(), .015, -.080 + .017 * a), "dreh": (8 - 1.0 * a, 5 + 1.2 * w(), -16 + 1.5 * w(.05)),
+        "bauch": (4 + 1.2 * f(.03), -3 - .6 * w(.05), 4), "brust": (3 - 2.6 * f(.06), -5 - .8 * w(.08), 7), "hals": (-4, 1, 3), "kopf": (-6 + 1.8 * f(.13), 4 - 1.0 * w(.12), 6 + 2 * w(.2)),
+        "fussL": (.075, .20, 0, 2 + 3 * max(0, a)), "fussR": (.060, -.19, 0, 12 + 7 * a),
+        "armL": (34 + 3.5 * f(.10), 13 + 1.5 * f(.08), -8), "ellL": 84 + 6 * f(.16), "handL": (4 * f(.22), 0, -10),
+        "armR": (-10 + 3 * f(.12), 17 + 1.5 * f(.08), 0), "ellR": 82 - 5 * f(.18), "handR": (-4 * f(.24), 0, -10),
         "lid": 62 * min(blinz, 1), "braue": 6, "wehen": 0,
     }
 
 
 def rennen(t):
-    fuss = [(0, (.34, .015, -22)), (.10, (.14, 0, 0)), (.22, (-.22, .0, 14)), (.33, (-.50, .10, 52)), (.46, (-.60, .48, 98)),
-            (.62, (-.12, .62, 70)), (.78, (.40, .50, 10)), (.90, (.52, .22, -18))]
-    def bein(q):
-        y, z, zeh = kurve(fuss, q)
-        return (-.025, y, max(z, 0), zeh)
-    s = COS(t, -.02)
-    def arm(q):
-        c = COS(q, -.02)
-        return (-12 - 62 * c, 16 + 6 * c, -8), 96 - 26 * c
-    aL, eL = arm(t); aR, eR = arm(t + .5)
+    """Leicht und schnell: kurzer Bodenkontakt auf dem Ballen, lange Flugphase, Ellbogen dicht am Körper."""
+    c = lambda spaet=0: COS(t, -.02 - spaet); x = .010 * SIN(t, .02); hoch = takt(t, (0, -.02), (.26, -.13), (.55, -.02), (.80, .02)); nick = lambda ph: math.cos(4 * math.pi * (t - ph))
+    f = beine([(.37, (-.56, .30, 78)), (.50, (-.40, .56, 98)), (.64, (-.02, .60, 62)), (.78, (.42, .46, 6)), (.91, (.48, .17, -10))], .24, .34, 3.7, -.030, x, heben=.12, zehen=52)
     return {
-        "lage": (0, -.03, -.085 + .062 * math.cos(4 * math.pi * (t - .43))), "dreh": (19, 4 * SIN(t, .05), 15 * s),
-        "bauch": (7, 0, -9 * s), "brust": (7 + 2 * math.cos(4 * math.pi * t), 0, -22 * s), "hals": (-10, 0, 7 * s), "kopf": (-16 + 2 * math.cos(4 * math.pi * (t - .1)), 0, 9 * s),
-        "fussL": bein(t), "fussR": bein(t + .5), "armL": aL, "ellL": eL, "armR": aR, "ellR": eR,
-        "braue": 12, "mund": .12, "lid": 6,
+        "geradeaus": 1.0, "lage": (x, -.03, hoch), "dreh": (18 + 2 * nick(.14), -5 * SIN(t, .06), -14 * c()),
+        "bauch": (6, 2 * SIN(t, .04), 9 * c(.02)), "brust": (6 + 2.5 * nick(.18), 3 * SIN(t, .02), 22 * c(.04)), "hals": (-9, 0, -7 * c(.05)), "kopf": (-15 - 2.5 * nick(.22), 0, -9 * c(.06)),
+        "fussL": f(t, 1), "fussR": f(t + .5, -1), "armL": (-12 - 58 * c(.03), 10 + 5 * c(.03), -10), "ellL": 94 - 26 * c(.09), "armR": (-12 + 58 * c(.03), 10 - 5 * c(.03), -10), "ellR": 94 + 26 * c(.09),
+        "handL": (-8 * c(.15), 0, 0), "handR": (8 * c(.15), 0, 0), "braue": 12, "mund": .12, "lid": 6,
     }
 
 
 def gehen(t):
-    fuss = [(0, (.30, .015, -20)), (.10, (.20, 0, 0)), (.35, (-.10, 0, 4)), (.55, (-.32, .07, 38)), (.70, (-.16, .17, 40)), (.85, (.20, .11, 0))]
-    def bein(q):
-        y, z, zeh = kurve(fuss, q)
-        return (-.012, y, max(z, 0), zeh)
-    s = COS(t)
+    """Beschwingt: rollt über den Ballen ab und hebt sich bei jedem Schritt, Arme pendeln locker."""
+    c = lambda spaet=0: COS(t, -.01 - spaet); x = .016 * SIN(t); nick = lambda ph: math.cos(4 * math.pi * (t - ph)); hoch = takt(t, (0, -.050), (.16, -.075), (.55, -.012), (.82, -.028))
+    f = beine([(.60, (-.28, .17, 50)), (.74, (.08, .17, 22)), (.88, (.36, .09, -10))], .5, .36, 1.5, -.030, x, heben=.095, zehen=46)
     return {
-        "lage": (.012 * SIN(t), 0, -.045 + .020 * math.cos(4 * math.pi * (t - .32))), "dreh": (4, 4 * SIN(t), 9 * s),
-        "bauch": (2, -2 * SIN(t), -6 * s), "brust": (1, -2 * SIN(t), -12 * s), "hals": (-2, 0, 4 * s), "kopf": (-4 + 2 * math.cos(4 * math.pi * t), 0, 6 * s),
-        "fussL": bein(t), "fussR": bein(t + .5),
-        "armL": (4 - 32 * COS(t, -.04), 6, 0), "ellL": 34 - 16 * COS(t, -.08), "armR": (4 + 32 * COS(t, -.04), 6, 0), "ellR": 34 + 16 * COS(t, -.08),
+        "geradeaus": 1.0, "lage": (x, 0, hoch), "dreh": (4, -5 * SIN(t, -.01), -9 * c()),
+        "bauch": (2, 3 * SIN(t, -.03), 6 * c(.02)), "brust": (1 + 1.5 * nick(.12), 4 * SIN(t, -.05), 13 * c(.04)), "hals": (-2, 0, -4 * c(.05)), "kopf": (-4 - 2 * nick(.18), -2 * SIN(t, -.08), -6 * c(.06)),
+        "fussL": f(t, 1), "fussR": f(t + .5, -1), "armL": (4 - 34 * c(.05), 4, -6), "ellL": 36 - 18 * c(.11), "armR": (4 + 34 * c(.05), 4, -6), "ellR": 36 + 18 * c(.11), "handL": (-9 * c(.18), 0, 0), "handR": (9 * c(.18), 0, 0),
         "braue": 3,
     }
 
@@ -325,9 +341,8 @@ def fallen(t):
 
 
 def landen(t):
-    if t < .12: return weich(weich(RUHE, fallen(0), 1), {**RUHE, **TIEF}, t / .12)
-    if t < .34: return {**RUHE, **TIEF}
-    return weich({**RUHE, **TIEF}, {**RUHE, **stehen(0)}, (t - .34) / .66)
+    if t < .30: return {**RUHE, **TIEF}
+    return {**RUHE, **TIEF, "mit": ({**RUHE, **stehen(0)}, 1 - sanft((t - .30) / .70))}
 
 
 TIEF = {
@@ -380,7 +395,7 @@ def hochziehen(t):
 
 
 def absprung(t):
-    return weich({**RUHE, **stehen(0)}, {**RUHE, **HOCKE}, t * 1.6)
+    return {**RUHE, **HOCKE, "mit": ({**RUHE, **stehen(0)}, sanft(t * 1.6))}
 
 
 def salto(t):

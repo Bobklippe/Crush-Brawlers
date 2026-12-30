@@ -39,7 +39,7 @@ const pony = (s: string): WeichesTeil =>
 
 /** Mantelschoß: schweres Öltuch. Hängt glatt, bläht sich beim Fallen wie ein Rock. */
 const schoss = (s: string): WeichesTeil =>
-  ({ kette: [1, 2, 3, 4].map((i) => `mantel_${s}${i}`), schwer: 20, luft: 1.8, reibung: 4.5, feder: [80, 26, 11, 6], knick: 40, flattern: 0.45, dick: 0.03 });
+  ({ kette: [1, 2, 3, 4].map((i) => `mantel_${s}${i}`), schwer: 20, luft: 1.8, reibung: 4.5, feder: [80, 26, 11, 6], knick: 54, flattern: 0.45, dick: 0.03 });
 const haarkranz = (s: string): WeichesTeil =>
   ({ kette: [`haar_${s}1`, `haar_${s}2`], schwer: 9, luft: 1.8, reibung: 8, feder: [260, 80], knick: 48, flattern: 0.2, dick: 0 });
 
@@ -82,6 +82,8 @@ export const WEICH = {
       { knochen: 'huefte', ort: [0, 0.82, 0], r: 0.17 },
       { knochen: 'oberschenkelL', ort: [0.135, 0.66, 0], r: 0.17 },
       { knochen: 'oberschenkelR', ort: [-0.135, 0.66, 0], r: 0.17 },
+      { knochen: 'oberschenkelL', ort: [0.141, 0.54, 0.02], r: 0.17 },
+      { knochen: 'oberschenkelR', ort: [-0.141, 0.54, 0.02], r: 0.17 },
       { knochen: 'unterschenkelL', ort: [0.147, 0.46, 0], r: 0.165 },
       { knochen: 'unterschenkelR', ort: [-0.147, 0.46, 0], r: 0.165 },
     ],
