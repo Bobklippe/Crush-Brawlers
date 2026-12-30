@@ -247,20 +247,27 @@ export class LeuchtturmBild {
       stellen.push([s * 5.7, 1.2, 0, 0.25, 1.28], [s * 5.7, -2.5, 0, 0.2, 1.36], [s * 8.4, 3.4, 0, 1, 0.86], [s * 11.2, 3.2, s * 0.4, 0.8, 0.92], [s * 13.4, 0.4, s, 0.3, 1.5], [s * 13.6, -2.4, s, 0, 1.4]);
     }
     for (const [x, z, , g] of RIFFE.slice(0, 3)) stellen.push([x, z + 1.5 * g, 0, 0.6, 1.15 * g]);
-    const je = { niedrig: 9, mittel: 15, hoch: 26, sehrhoch: 34 }[stufe], n = stellen.length * je;
+    const je = { niedrig: 28, mittel: 80, hoch: 190, sehrhoch: 260 }[stufe], n = stellen.length * je;
     const ort = new Float32Array(n * 4), bahn = new Float32Array(n * 4);
     stellen.forEach(([x, z, rx, rz, w], s) => {
       for (let i = 0; i < je; i++) { const j = (s * je + i) * 4; ort.set([x + (Math.random() - 0.5) * 1.8, z + (Math.random() - 0.5) * 0.5, w, (s * 0.618) % 1], j); bahn.set([rx, rz, Math.random(), Math.random()], j); }
     });
     this.gruppe.add(schwarm(n, { aOrt: [ort, 4], aBahn: [bahn, 4] }, new ShaderMaterial({
       ...mischung, uniforms: this.meer,
-      vertexShader: `attribute vec4 aOrt,aBahn; varying vec2 vU; varying float vA,vS; varying vec3 vW; uniform float uZeit,uPegel,uWelle;
-        void main(){ vU=uv*2.-1.; float takt=uZeit*.235+aOrt.w, nr=floor(takt), t=fract(takt)*4.25-aBahn.z*.42; float wucht=aOrt.z*(.55+.45*fract(sin(nr*12.9+aOrt.w*78.)*4375.5));
+      vertexShader: `attribute vec4 aOrt,aBahn; varying vec2 vU; varying float vA,vS,vL,vF; varying vec3 vW; uniform float uZeit,uPegel,uWelle;
+        void main(){ vU=uv*2.-1.; float takt=uZeit*.235+aOrt.w, nr=floor(takt), t=fract(takt)*4.25-aBahn.z*.42; float los=fract(sin(nr*12.9+aOrt.w*78.)*4375.5), wucht=aOrt.z*(.55+.45*los);
+          // Etwa jede vierte Welle ist ein Kaventsmann. Nur in den Schluchten und außen, vor den Kämpfern bliebe er im Weg
+          wucht*=1.+.24*step(.72,los)*step(1.1,aOrt.z);
           float q=fract(aBahn.w*7.13), v=mix(4.2,9.6,aBahn.w)*wucht; vec3 p=vec3(aOrt.x+(q-.5)*2.6*t+aBahn.x*t*2.2*wucht, uPegel+.1+v*t-5.2*t*t, aOrt.y+aBahn.y*t*1.7*wucht);
-          float l=clamp(t/1.75,0.,1.); vA=step(0.,t)*step(t,1.75)*(1.-l)*smoothstep(0.,.08,t)*(1.-uWelle)*smoothstep(${(RUHE + 2.4).toFixed(1)},${(RUHE + 0.6).toFixed(1)},uPegel)*smoothstep(uPegel-.5,uPegel+.2,p.y);
-          vS=aBahn.w; vW=p; float gr=(q>.35?mix(.55,2.5,sqrt(l)):.11)*mix(.8,1.2,aBahn.z); vec4 e=viewMatrix*vec4(p,1.); float w=aBahn.z*6.3+t; e.xy+=mat2(cos(w),sin(w),-sin(w),cos(w))*position.xy*gr; gl_Position=projectionMatrix*e; }`,
-      fragmentShader: `varying vec2 vU; varying float vA,vS; varying vec3 vW; uniform sampler2D uPinsel; uniform vec3 uStrahl; ${STRAHL}
-        void main(){ if(vA<.01) discard; float n=texture2D(uPinsel,vU*.2+vS*3.).r, a=smoothstep(1.,.0,length(vU)+(n-.5)*1.3)*vA*(vS>.0?.62:1.); if(a<.01) discard;
+          float l=clamp(t/2.3,0.,1.); vL=l; vA=step(0.,t)*step(t,2.3)*smoothstep(1.,.55,l)*smoothstep(0.,.08,t)*(1.-uWelle)*smoothstep(${(RUHE + 2.4).toFixed(1)},${(RUHE + 0.6).toFixed(1)},uPegel)*smoothstep(uPegel-.5,uPegel+.2,p.y);
+          vS=aBahn.w; vW=p; float fein=step(.10,fract(aBahn.z*5.7)); vF=fein; vec4 e=viewMatrix*vec4(p,1.);
+          // Drei Viertel sind Tropfen, die Fäden ziehen, der Rest ist Nebel dazwischen
+          vec2 zug=vec2((q-.5)*2.6+aBahn.x*2.2*wucht,v-10.4*t); float eile=length(zug); zug/=eile+.001;
+          float w=aBahn.z*6.3+t, gr=mix(.7,2.5,sqrt(l))*mix(.8,1.2,aBahn.z);
+          e.xy+=fein>.5?zug*position.x*(.10+eile*.075)+vec2(-zug.y,zug.x)*position.y*mix(.05,.11,aBahn.w):mat2(cos(w),sin(w),-sin(w),cos(w))*position.xy*gr; gl_Position=projectionMatrix*e; }`,
+      fragmentShader: `varying vec2 vU; varying float vA,vS,vL,vF; varying vec3 vW; uniform sampler2D uPinsel; uniform vec3 uStrahl; ${STRAHL}
+        // Gischt verblasst nicht wie Rauch, sie reißt in Fetzen und Tropfen auf
+        void main(){ if(vA<.01) discard; float n=texture2D(uPinsel,vU*.23+vS*3.).r*.6+texture2D(uPinsel,vU*.71+vS*5.).r*.4, d=length(vU), a=vF>.5?smoothstep(1.,.1,d)*vA*.85:smoothstep(.0,.42,n-.30-vL*.30+(1.-d)*.62-.10)*smoothstep(1.,.2,d)*vA*.30; if(a<.01) discard;
           vec3 c=mix(vec3(.30,.44,.66),vec3(.80,1.02,1.35),smoothstep(.6,-.7,vU.x*.6-vU.y+(n-.5)))+vec3(2.2,1.3,.5)*strahl(vW); gl_FragColor=vec4(c*a,a); }`,
     }), 72));
   }
