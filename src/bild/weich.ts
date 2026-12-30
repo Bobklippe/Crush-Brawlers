@@ -29,7 +29,7 @@ export interface WeichesTeil {
   dick: number;
 }
 /** Kugeln am Körper, an denen Weiches abgleitet. Ort im Modell in Ruhehaltung (x, y hoch, z vorn). */
-export interface Koerperkugel { knochen: string; ort: readonly [number, number, number]; r: number }
+export interface Koerperkugel { knochen: string; ort: readonly [number, number, number]; r: number; /** Gilt nur mit diesem Rückenteil und nur für Halstuch und Zöpfe, damit sie auf dem Gepäck liegen. */ gepaeck?: string }
 export interface WeicheFigur { teile: readonly WeichesTeil[]; koerper: readonly Koerperkugel[] }
 
 const schal = (s: string, schwer: number): WeichesTeil =>
@@ -122,15 +122,28 @@ const SOJINAS_SKINS: readonly WeichesTeil[] = [
   ...['l', 'r'].map((s): WeichesTeil => ({ kette: [`vogel_${s}1`, `vogel_${s}2`], schwer: 3, luft: 1.2, reibung: 3.5, feder: [170, 120], knick: 38, flattern: 0.1, dick: 0 })),
   { kette: ['haenge1', 'haenge2'], schwer: 22, luft: 0.7, reibung: 4, feder: [30, 14], knick: 50, flattern: 0, dick: 0.06 },
 ];
+/** Nur Tildas Skins (blender/tilda_skins.py): zwei kurze Zöpfe, Seitenzopf, hoher Pferdeschwanz, Umhang, Ohrringe und was am Gürtel hängt. */
+const TILDAS_SKINS: readonly WeichesTeil[] = [
+  ...['L', 'R'].map((s): WeichesTeil => ({ kette: [1, 2, 3, 4].map((i) => `flechte${i}${s}`), schwer: 12, luft: 1.4, reibung: 5.5, feder: [170, 70, 26, 12], knick: 50, flattern: 0.1, dick: 0.03 })),
+  { kette: [1, 2, 3, 4, 5].map((i) => `seite${i}`), schwer: 13, luft: 1.2, reibung: 5.5, feder: [200, 80, 30, 14, 9], knick: 48, flattern: 0.08, dick: 0.045 },
+  { kette: [1, 2, 3, 4, 5].map((i) => `hoch${i}`), schwer: 9, luft: 1.9, reibung: 5, feder: [240, 70, 24, 10, 6], knick: 55, flattern: 0.25, dick: 0.05 },
+  ...['l', 'm', 'r'].map((s): WeichesTeil => ({ kette: [1, 2, 3].map((i) => `umhang_${s}${i}`), schwer: 10, luft: 2.3, reibung: 5, feder: [150, 60, 26], knick: 50, flattern: 0.35, dick: 0.05 })),
+  ...['L', 'R'].map((s): WeichesTeil => ({ kette: [`ohr1${s}`, `ohr2${s}`], schwer: 20, luft: 0.6, reibung: 3, feder: [10, 40], knick: 55, flattern: 0, dick: 0 })),
+  { kette: ['haenge1', 'haenge2'], schwer: 20, luft: 0.8, reibung: 4, feder: [30, 14], knick: 55, flattern: 0, dick: 0.02 },
+];
+/** Rucksack, Leiter, Umhang und Köcher: Buchstabe, Höhe, Abstand nach hinten, Radius. Dazu `w`, die breiten Waffen Ziegel und Kupferblech. */
+const TILDAS_GEPAECK: readonly Koerperkugel[] = [{ knochen: 'hammer', ort: [-0.09, 1.28, -0.07], r: 0.135, gepaeck: 'w' }, ...([['J', 1.24, -0.18, 0.16], ['J', 1.06, -0.18, 0.17], ['K', 1.26, -0.09, 0.17], ['K', 1.03, -0.09, 0.17], ['L', 1.24, -0.06, 0.185], ['L', 1.0, -0.1, 0.2], ['M', 1.22, -0.12, 0.17], ['M', 1.03, -0.12, 0.17]] as const)
+  .map(([gepaeck, hoch, hinten, r]) => ({ knochen: 'brust', ort: [0, hoch, hinten] as const, r, gepaeck }))];
 /** Alles Weiche, das dieses Modell wirklich hat. Skins bringen eigene Ketten mit. */
 export function weichFuer(art: keyof typeof WEICH, da: (knochen: string) => boolean): WeicheFigur {
   const w: WeicheFigur = WEICH[art];
-  return art === 'sojina' ? { ...w, teile: [...w.teile, ...SOJINAS_SKINS.filter((t) => t.kette.every(da))] } : w;
+  const skins = art === 'sojina' ? SOJINAS_SKINS : art === 'tilda' ? TILDAS_SKINS : [];
+  return skins.length ? { koerper: art === 'tilda' ? [...w.koerper, ...TILDAS_GEPAECK] : w.koerper, teile: [...w.teile, ...skins.filter((t) => t.kette.every(da))] } : w;
 }
 
 interface Glied { knochen: Bone; ruhe: Quaternion; laenge: number; p: Vector3; v: Vector3; q: Quaternion }
 interface Kette { teil: WeichesTeil; eltern: Object3D; glieder: Glied[]; ort: Vector3; ortAlt: Vector3; dreh: Quaternion; drehAlt: Quaternion; mitte: Vector3; wirbel: Vector3; mass: number; ph: number }
-interface Kugel { knochen: Bone; lokal: Vector3; r: number; ort: Vector3; alt: Vector3 }
+interface Kugel { gepaeck: string | undefined; knochen: Bone; lokal: Vector3; r: number; ort: Vector3; alt: Vector3 }
 
 const TAKT = 1 / 120;
 const HOCH = new Vector3(0, 1, 0);
@@ -143,6 +156,8 @@ export class Weiches {
   private neu = true;
   /** Unter einer Mütze liegt das Haar oben an, nur die Spitzen schwingen. Sonst stechen Locken durch den Stoff. */
   haube = false;
+  /** Buchstabe des Rückenteils, dazu `w` bei einer breiten Waffe, leer ohne Gepäck. */
+  gepaeck = '';
   /** Knoten, der die ganze Figur trägt, und sein Weg seit dem letzten Bild. */
   private readonly traeger: Object3D;
   private readonly stelle = new Vector3();
@@ -170,10 +185,10 @@ export class Weiches {
     oben.updateWorldMatrix(true, true);
     this.traeger = oben;
     const zurueck = new Matrix4().copy(oben.matrixWorld);
-    for (const { knochen: n, ort, r } of figur.koerper) {
+    for (const { knochen: n, ort, r, gepaeck } of figur.koerper) {
       const b = k(n);
       const lokal = new Vector3(...ort).applyMatrix4(zurueck).applyMatrix4(new Matrix4().copy(b.matrixWorld).invert());
-      this.kugeln.push({ knochen: b, lokal, r, ort: new Vector3(), alt: new Vector3() });
+      this.kugeln.push({ gepaeck, knochen: b, lokal, r, ort: new Vector3(), alt: new Vector3() });
     }
   }
 
@@ -225,6 +240,7 @@ export class Weiches {
       if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
       c.set(d.x, d.y, d.z).multiplyScalar(2 * takt).clampLength(0, 15);
       if (neu) k.wirbel.set(0, 0, 0); else k.wirbel.lerp(c, 1 - Math.exp(-zeitraum * 22));
+      const aufGepaeck = this.gepaeck !== '' && /^(schal|zopf|hoch)/.test(teil.kette[0]!);
       luftzug.copy(wind);
       druck.wehe(k.ort, luftzug);
       for (let j = 1; j <= (h > 0 ? n : 0); j++) {
@@ -258,6 +274,7 @@ export class Weiches {
           // Länge halten, nicht in den Körper, nicht zu stark knicken
           if (teil.dick > 0) {
             for (const o of this.kugeln) {
+              if (o.gepaeck && !(aufGepaeck && this.gepaeck.includes(o.gepaeck))) continue;
               c.lerpVectors(o.alt, o.ort, u);
               const weg = c.distanceTo(g.p), soll = (o.r + teil.dick) * mass;
               if (weg < soll && weg > 1e-5) g.p.sub(c).multiplyScalar(soll / weg).add(c);

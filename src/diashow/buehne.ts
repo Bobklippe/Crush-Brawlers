@@ -144,7 +144,7 @@ export class Buehne {
     this.sichtbar = wahlen.length;
     wahlen.forEach((w, i) => {
       const f = this.figur(i);
-      f.feld = felder[i]!; if (f.weiches) f.weiches.haube = !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && this.s.figur !== 'sojina';
+      f.feld = felder[i]!; if (f.weiches) { f.weiches.haube = !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && this.s.figur !== 'sojina'; f.weiches.gepaeck = (w.Ruecken && w.Ruecken !== 'A' ? w.Ruecken : '') + (this.s.figur === 'tilda' && (w.Waffe === 'J' || w.Waffe === 'K') ? 'w' : ''); }
       const idee = /^idee(\d)$/.exec(w.Farbe ?? '');
       (idee ? PALETTEN[this.s.figur]?.[Number(idee[1])] : this.s.figurweise?.farben[w.Farbe!])?.forEach((q, j) => f.plaetze[j]!.set(q));
       for (const n of f.netze) {

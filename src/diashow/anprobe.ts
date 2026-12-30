@@ -9,8 +9,11 @@ import { VORSCHLAEGE } from './vorschlaege';
  */
 const GEBAUT: Readonly<Record<Sammlung['figur'], Partial<Record<AbschnittId, readonly string[]>>>> = {
   tilda: {
-    haare: ['', '', '', 'Haare_D', ''], kopf: ['Kopfschmuck_B', 'Kopfschmuck_C', 'Kopfschmuck_D', '', ''], ober: ['', '', 'Oberteil_B', 'Oberteil_C', ''],
-    unter: ['', 'Unterteil_B', '', 'Unterteil_C', 'Unterteil_D'], schuhe: ['', 'Schuhe_B', 'Schuhe_C', 'Schuhe_D', ''], waffe: ['', '', 'Waffe_D', '', 'Waffe_B'],
+    gesicht: ['Gesicht_I', 'Gesicht_J', 'Gesicht_K', 'Gesicht_L', 'Gesicht_M'],
+    haare: ['Haare_I', 'Haare_J', 'Haare_K', 'Haare_D', 'Haare_L'], kopf: ['Kopfschmuck_B', 'Kopfschmuck_C', 'Kopfschmuck_D', 'Kopfschmuck_I', 'Kopfschmuck_J'],
+    ober: ['Oberteil_I', 'Oberteil_J', 'Oberteil_B', 'Oberteil_C', 'Oberteil_K'], unter: ['Unterteil_I', 'Unterteil_B', 'Unterteil_J', 'Unterteil_C', 'Unterteil_D'],
+    schuhe: ['Schuhe_I', 'Schuhe_B', 'Schuhe_C', 'Schuhe_D', 'Schuhe_J'], waffe: ['Waffe_I', 'Waffe_J', 'Waffe_D', 'Waffe_K', 'Waffe_B'],
+    ruecken: ['Ruecken_I', 'Ruecken_J', 'Ruecken_K', 'Ruecken_L', 'Ruecken_M'], extra: ['Extra_I', 'Extra_J', 'Extra_K', 'Extra_L', 'Extra_M'],
   },
   onno: {
     haare: ['', '', 'Bart_C', '', ''], kopf: ['Kopfschmuck_B', 'Kopfschmuck_C', 'Kopfschmuck_D', '', ''], ober: ['', 'Oberteil_B', 'Oberteil_C', 'Oberteil_D', ''],

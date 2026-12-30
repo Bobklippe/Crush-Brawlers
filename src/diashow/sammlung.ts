@@ -6,6 +6,10 @@ export interface Variante { buchstabe: string; name: string; text: string }
 export interface Teil { netz: string; name: string; varianten: Record<string, string>; /** Gehört nicht zum Kopf: Die Bilder der Köpfe zeigen dafür immer den Stand im Spiel, neue Stücke gibt es beim Mischen. */ kleid?: true }
 /** Kleidung und Zubehör, A ist immer der Stand im Spiel. */
 const kleid = (netz: string, name: string, ...neu: string[]): Teil => ({ netz, name, kleid: true, varianten: Object.fromEntries(['wie im Spiel', ...neu].map((x, i) => ['ABCDEFGH'[i]!, x])) });
+/** Einzelteile für Skins, Buchstaben ab I, aus blender/<figur>_skins.py. */
+const mitSkins = (t: Teil, ...skins: string[]): Teil => ({ ...t, varianten: { ...t.varianten, ...Object.fromEntries(skins.map((q, i) => ['IJKLM'[i]!, q])) } });
+/** Rücken und Accessoire gibt es im Spiel nicht, A heißt dort: nichts. */
+const zubehoer = (ruecken: string[], extra: string[]): Teil[] => ([['Ruecken', 'Rücken', ruecken], ['Extra', 'Accessoire', extra]] as const).map(([netz, name, l]) => mitSkins({ netz, name, kleid: true, varianten: { A: 'nichts, wie im Spiel' } }, ...l));
 /** Die acht Farbdesigns aus dem Spiel. */
 const FARBDESIGNS = kleid('Farbe', 'Farbe', 'zweites Design', 'Gelb', 'Grün', 'Violett', 'Pink', 'Türkis', 'Orange');
 /** Eine Bewegung mit Blickwinkel, Bildmitte, sichtbarer Höhe und Breite in Metern. */
@@ -18,7 +22,7 @@ export const JETZT = '0';
 export const TILDAS_KOPF: Sammlung = {
   figur: 'tilda', name: 'Tilda', beispiel: 'Augen etwas größer, Haare dunkler', kopf: 0, gross: 1,
   start: 'mischen',
-  gewaehlt: { Gesicht: 'E', Haare: 'E', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Farbe: 'A' },
+  gewaehlt: { Gesicht: 'E', Haare: 'E', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Ruecken: 'A', Extra: 'A', Farbe: 'A' },
   titel: 'Tilda',
   frage: 'Im Spiel: Kopf E, alles andere A',
   modell: 'modelle/koepfe.glb',
@@ -31,13 +35,14 @@ export const TILDAS_KOPF: Sammlung = {
     { buchstabe: JETZT, name: 'Erster Entwurf', text: 'Der alte Kopf zum Vergleich' },
   ],
   teile: [
-    { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'sanft', B: 'frech', C: 'elegant', D: 'entschlossen', E: 'elegant mit Zügen von D', [JETZT]: 'erster Entwurf' } },
-    { netz: 'Haare', name: 'Haare', varianten: { A: 'Mittelscheitel', B: 'wild', C: 'Flechtzopf', D: 'kinnlang', E: 'Flechtzopf mit Pony von B', [JETZT]: 'erster Entwurf' } },
-    kleid('Kopfschmuck', 'Mütze', 'rotes Kopftuch', 'Schiebermütze', 'Schweißerbrille'),
-    kleid('Oberteil', 'Oberteil', 'gelbe Regenjacke', 'Strickpullover', 'Zunftweste mit weitem Hemd'),
-    kleid('Unterteil', 'Unterteil', 'Latzhose', 'Kniebundhose mit Ringelstrümpfen', 'Arbeitshose mit Knieschonern'),
-    kleid('Schuhe', 'Schuhe', 'Schnürstiefel mit Stahlkappe', 'Fellstiefel', 'rote Leinenschuhe'),
-    kleid('Waffe', 'Werkzeug', 'Dachdeckerbeil', 'Kupferhammer mit Patina', 'Kletterhaken als Schwalbe'),
+    mitSkins({ netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'sanft', B: 'frech', C: 'elegant', D: 'entschlossen', E: 'elegant mit Zügen von D', [JETZT]: 'erster Entwurf' } }, 'Rußstreifen', 'Pflaster', 'viele Sommersprossen', 'Bernsteinaugen', 'Narbe in der Braue'),
+    mitSkins({ netz: 'Haare', name: 'Haare', varianten: { A: 'Mittelscheitel', B: 'wild', C: 'Flechtzopf', D: 'kinnlang', E: 'Flechtzopf mit Pony von B', [JETZT]: 'erster Entwurf' } }, 'zwei kurze Zöpfe', 'Dutt mit Bleistift', 'hoher Pferdeschwanz', 'Seitenzopf mit Seil'),
+    mitSkins(kleid('Kopfschmuck', 'Mütze', 'rotes Kopftuch', 'Schiebermütze', 'Schweißerbrille'), 'Schornsteinfegerhut', 'Lederhelm mit Ohrenklappen'),
+    mitSkins(kleid('Oberteil', 'Oberteil', 'gelbe Regenjacke', 'Strickpullover', 'Zunftweste mit weitem Hemd'), 'Lederweste mit Taschen', 'Zunfthemd', 'Zunftjacke'),
+    mitSkins(kleid('Unterteil', 'Unterteil', 'Latzhose', 'Kniebundhose mit Ringelstrümpfen', 'Arbeitshose mit Knieschonern'), 'Zunfthose mit Schlag', 'Cordhose mit Flicken'),
+    mitSkins(kleid('Schuhe', 'Schuhe', 'Schnürstiefel mit Stahlkappe', 'Fellstiefel', 'rote Leinenschuhe'), 'Kletterschuhe', 'Stiefel mit Steigeisen'),
+    mitSkins(kleid('Waffe', 'Werkzeug', 'Dachdeckerbeil', 'Kupferhammer mit Patina', 'Kletterhaken als Schwalbe'), 'Schieferhammer mit Holzgriff', 'Wurfziegel', 'Kupferblech'),
+    ...zubehoer(['Seil quer', 'Rucksack mit Ziegeln', 'Klappleiter', 'Umhang aus Segeltuch', 'Köcher mit Zirkel'], ['Schrauben als Ohrringe', 'Maßband', 'fingerlose Handschuhe', 'Dachkatze', 'Armband von Opa Onno']),
     FARBDESIGNS,
   ],
 };

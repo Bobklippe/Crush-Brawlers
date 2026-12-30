@@ -371,6 +371,7 @@ GRUND = {"Gesicht": "E", "Haare": "E", "Kopfschmuck": "A", "Oberteil": "A", "Unt
 
 def baue():
     """Die ganze Figur mit allen Köpfen und Teilen übereinander, dazu je Teil und Buchstabe die Punktbereiche."""
+    import tilda_skins          # erst hier, weil es selbst aus dieser Datei schöpft
     ort = {}
     def dazu(F):
         for b in koepfe.GESICHTER:
@@ -381,6 +382,10 @@ def baue():
                 a = len(F.p); f(F)
                 if t == "Schuhe": F.spiegeln(a, len(F.p))
                 ort[t, b] = [(a, len(F.p))]
+        for (t, b), f in tilda_skins.NEU.items():
+            a = len(F.p); f(F)
+            if t == "Schuhe": F.spiegeln(a, len(F.p))
+            ort[t, b] = [(a, len(F.p))]
     F = T.bauen(dazu)
     for t, st in trenne(F).items(): ort[t, "A" if t != "Koerper" else ""] = st
     ort["Gesicht", "0"], ort["Haare", "0"] = [F.marken["gesicht"]], [F.marken["haare"]]
