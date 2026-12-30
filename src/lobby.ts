@@ -1,6 +1,6 @@
 import { ARENA_WAHL, type ArenaName } from './regeln/arena';
 import { ANTWORT } from './rangliste';
-import { aendere, einstellungen, WAHL } from './einstellungen';
+import { aendere, einstellungen, WAHL, type Wahl } from './einstellungen';
 import { skinCode } from './skins';
 import { ANLEITUNGEN } from './anleitung';
 import { KLEIDER, SPIELERFARBEN } from './farben';
@@ -13,8 +13,9 @@ import { freunde } from './netz/freunde';
 import { meldungen } from './netz/meldungen';
 import { FASSUNG, type Spielraum } from './netz/spielraum';
 import type { ChatZeile, Mitglied } from './netz/verbindung';
+import { satz, Schnellfenster } from './schnellchat';
 import { beschrifte, text, type TextSchluessel } from './texte';
-import { bildnis, kopfbild } from './bildnisse';
+import { bildnis, ganzbild, kopfbild } from './bildnisse';
 
 const KRONE = '<svg viewBox="0 0 24 24"><path d="M3 18h18l1.5-11-5.5 4L12 4l-5 7-5.5-4z"/></svg>';
 const PLAETZE = 6;
@@ -49,6 +50,11 @@ export class Lobby {
   /** Welche Seite man gerade ansieht. Drückt der Anführer auf Weiter, gehen alle mit. */
   private seite: 'lobby' | 'kampf' | 'chat' = 'lobby';
   private readonly chat = new Chat((t) => this.raum?.sage({ art: '#chat', text: t }));
+  private readonly fenster = new Schnellfenster((s) => this.raum?.sage({ art: '#schnell', ...s }));
+  /** Was jemand gerade gesagt hat, steht kurz als Sprechblase an seiner Karte. */
+  private readonly blasen = new Map<number, { text: string; bis: number }>();
+  /** Jemand schlägt mir einen Crush vor. */
+  private vorschlag: { von: string; figur: Wahl } | null = null;
   private ungelesen = 0;
   private schritt = '';
   private readonly neuerFreund = el('form', 'neuerFreund');
@@ -74,7 +80,7 @@ export class Lobby {
   }
 
   zeige(r: Spielraum | null): void {
-    if (r !== this.raum) { this.seite = 'lobby'; this.schritt = ''; this.hinweisText = ''; freunde.antwort = null; this.chat.leere(); this.ungelesen = 0; }
+    if (r !== this.raum) { this.seite = 'lobby'; this.schritt = ''; this.hinweisText = ''; freunde.antwort = null; this.chat.leere(); this.ungelesen = 0; this.blasen.clear(); this.vorschlag = null; this.schliesse(); }
     this.raum = r;
     const s = r?.stand;
     if (s && s.schritt !== this.schritt) {
@@ -88,12 +94,20 @@ export class Lobby {
   /** Neue Nachrichten, oder `null`, wenn man zu schnell schreibt. */
   chatte(zeilen: readonly ChatZeile[] | null): void {
     if (!zeilen) return this.chat.zuSchnell();
-    const neu = this.chat.dazu(zeilen.map((z) => ({ ...z, name: nameVon(z.name, z.sitz), ich: z.sitz === this.raum?.stand?.ich }))), z = zeilen.at(-1);
+    const ich = this.raum?.stand?.ich, sagt = (z: ChatZeile) => z.schnell ? satz(z.schnell, z.schnell.an === undefined ? '' : nameVon(z.schnell.anName ?? null, z.schnell.an)) : z.text;
+    const neu = this.chat.dazu(zeilen.map((z) => ({ ...z, text: sagt(z), name: nameVon(z.name, z.sitz), ich: z.sitz === ich }))), z = zeilen.at(-1);
+    // Nur was gerade erst kommt, nicht der Verlauf beim Hereinkommen
+    if (z && zeilen.length === 1 && Math.abs(Date.now() - z.zeit) < 60_000) {
+      this.blasen.set(z.sitz, { text: sagt(z), bis: performance.now() + 6000 });
+      window.setTimeout(() => this.male(), 6100);
+      if (z.schnell?.was === 'crush' && z.schnell.an === ich && z.sitz !== ich) this.vorschlag = { von: nameVon(z.name, z.sitz), figur: z.schnell.figur! };
+      if (!neu) this.male();
+    }
     if (neu) ton.spiele('meldung', { laut: 0.6 });
     if (this.seite === 'chat' || !neu || !z) return;
     this.ungelesen += neu;
     // Wer gerade woanders ist, sieht die Nachricht kurz oben
-    if (zeilen.length === 1) this.hinweis(`${nameVon(z.name, z.sitz)}: ${z.text}`); else this.male();
+    if (zeilen.length === 1) this.hinweis(`${nameVon(z.name, z.sitz)}: ${sagt(z)}`); else this.male();
   }
 
   /** Kurze Meldung oben in der Lobby, zum Beispiel wer jetzt Anführer ist. */
@@ -135,6 +149,27 @@ export class Lobby {
     return true;
   }
 
+  /** Fenster zu, zum Beispiel weil der Kampf beginnt. */
+  schliesse(): void { this.fenster.schliesse(); }
+
+  private setzeCrush(f: Wahl): void {
+    aendere({ figuren: [f, einstellungen.figuren[1]] });
+    begruesse(f);
+    this.vorschlag = null;
+    this.raum?.sage({ art: '#setze', figur: f, kleid: einstellungen.kleid[f], skin: skinCode(f), bereit: false });
+  }
+
+  /** Karte angetippt: bei mir die Crush-Auswahl, bei anderen die Schnellnachrichten an sie. */
+  private tippe(m: Mitglied): void {
+    const s = this.raum!.stand!;
+    if (m.sitz === s.ich) this.fenster.crushes(text('sammlung'), m, (f) => this.setzeCrush(f), einstellungen.kleid);
+    else this.fenster.an(m, nameVon(m.name, m.sitz), s.modus === 'teams');
+  }
+  private blase(m: Mitglied): HTMLElement[] {
+    const b = this.blasen.get(m.sitz);
+    return b && b.bis > performance.now() ? [wort('span', 'blase', b.text)] : [];
+  }
+
   private get chef(): boolean { const s = this.raum?.stand; return !!s && s.chef === s.ich; }
   private unten(k: HTMLElement[]): HTMLElement { const d = el('div', 'unten'); d.append(...k); return d; }
 
@@ -143,15 +178,21 @@ export class Lobby {
     for (const [seite, t] of [['lobby', 'lobbyLeute'], ['kampf', 'lobbyKampf'], ['chat', 'chat']] as const) {
       const k = knopf('', t, `seite ${seite}`, () => { this.seite = seite; this.male(); });
       k.setAttribute('aria-selected', String(this.seite === seite));
-      if (seite === 'chat' && this.ungelesen) k.append(wort('b', 'zahl', String(this.ungelesen)));
+      // Die Zahl gehört nicht zum Text, sonst hält `fremdUebersetzt` sie für einen Übersetzer im Browser
+      if (seite === 'chat' && this.ungelesen) { delete k.dataset.text; k.replaceChildren(el('span', '', t), wort('b', 'zahl', String(this.ungelesen))); }
       reiter.append(k);
     }
-    kopf.append(reiter);
+    kopf.append(reiter, knopf('schnellknopf', 'schnellchat', 'schnellchat', () => this.fenster.alle()));
     if (s.krone === s.ich) {
       kopf.classList.add('fragt');
       const f = el('div', 'kronenfrage'), chef = s.leute.find((m) => m.sitz === s.chef);
       const p = wort('p', '', einsetzen(text('kroneFrage'), nameVon(chef?.name ?? null, s.chef)));
       f.append(p, knopf('ja', 'annehmen', 'krone ja', () => r.sage({ art: '#kroneAntwort', ja: true })), knopf('', 'ablehnen', 'krone nein', () => r.sage({ art: '#kroneAntwort', ja: false })));
+      kopf.append(f);
+    } else if (this.vorschlag && this.vorschlag.figur !== r.ich?.figur) {
+      const v = this.vorschlag, f = el('div', 'kronenfrage');
+      kopf.classList.add('fragt');
+      f.append(wort('p', '', einsetzen(text('crushFrage'), v.von, text(ANLEITUNGEN[v.figur].kurz))), knopf('ja', 'annehmen', 'crush ja', () => { this.setzeCrush(v.figur); this.male(); }), knopf('', 'ablehnen', 'crush nein', () => { this.vorschlag = null; this.male(); }));
       kopf.append(f);
     } else kopf.append(this.lage());
     return kopf;
@@ -187,17 +228,18 @@ export class Lobby {
   // ---- Seite „Leute“
 
   private leuteSeite(): HTMLElement[] {
-    const r = this.raum!, s = r.stand!, plaetze = el('div', 'plaetze8');
+    const r = this.raum!, s = r.stand!, plaetze = el('div', `plaetze8 leute${s.leute.length}`), rest = el('div', 'restplaetze');
     for (const m of s.leute) plaetze.append(this.platz(m));
     for (const name of s.geladen) {
       const p = el('div', 'platz geladen');
       p.append(wort('span', 'name', name), el('small', '', 'eingeladen'));
       if (konto.angemeldet) p.append(this.kreuz('ladeNicht', `nicht ${name}`, () => r.sage({ art: '#ladeNicht', name })));
-      plaetze.append(p);
+      rest.append(p);
     }
-    for (let i = s.leute.length + s.geladen.length; i < PLAETZE; i++) plaetze.append(el('div', 'platz frei', 'platzFrei'));
+    const frei = PLAETZE - s.leute.length - s.geladen.length;
+    if (frei > 0) rest.append(wort('div', 'platz frei', einsetzen(text(frei === 1 ? 'platzFrei' : 'plaetzeFrei'), String(frei))));
     const links = el('div', 'links'), k: HTMLElement[] = [];
-    links.append(plaetze);
+    links.append(plaetze, rest);
     k.push(this.chef
       ? knopf('kampflos', 'lobbyWeiter', 'weiter', () => { this.seite = 'kampf'; r.sage({ art: '#regeln', schritt: 'kampf' }); this.male(); })
       : knopf('kampflos', 'lobbyWeiter', 'weiter', () => { this.seite = 'kampf'; this.male(); }));
@@ -219,11 +261,17 @@ export class Lobby {
   }
 
   private platz(m: Mitglied): HTMLElement {
-    const r = this.raum!, s = r.stand!, p = el('div', `platz${m.da ? '' : ' weg'}${m.sitz === s.ich ? ' ich' : ''}`), bild = el('i');
-    bild.style.backgroundImage = bildnis(m.figur, m.kleid);
-    p.append(bild, schreibeName(el('span', 'name'), nameVon(m.name, m.sitz), m.clan));
-    p.append(el('small', '', m.sitz === s.chef ? 'anfuehrer' : m.sitz === s.krone ? 'kroneGefragt' : !m.da ? 'platzWeg' : m.kaempft && m.sitz !== s.ich ? 'platzKaempft' : m.sitz === s.ich ? 'du' : 'platzDa'));
-    p.append(el('small', 'spielt', ANLEITUNGEN[m.figur].kurz));
+    const r = this.raum!, s = r.stand!, p = el('div', `platz${m.da ? '' : ' weg'}${m.sitz === s.ich ? ' ich' : ''}`), bild = el('button', 'crushbild'), name = nameVon(m.name, m.sitz);
+    bild.type = 'button';
+    bild.dataset.merk = `crush ${m.sitz}`;
+    // Hinter dem Bild derselbe Verlauf wie im Bild, damit breite Karten keine Kante zeigen
+    bild.style.backgroundImage = `${ganzbild(m.figur, m.kleid)}, linear-gradient(#1a0371, #2f167d 33%, #37197d 55%, #321675 83%, #1c046d)`;
+    bild.setAttribute('aria-label', `${name}: ${text(m.sitz === s.ich ? 'sammlung' : 'schnellchat')}`);
+    bild.addEventListener('click', () => this.tippe(m));
+    p.append(schreibeName(el('span', 'name'), name, m.clan), bild, ...this.blase(m));
+    const fuss = el('span', 'fuss');
+    fuss.append(el('small', 'spielt', ANLEITUNGEN[m.figur].kurz), el('small', '', m.sitz === s.chef ? 'anfuehrer' : m.sitz === s.krone ? 'kroneGefragt' : !m.da ? 'platzWeg' : m.kaempft && m.sitz !== s.ich ? 'platzKaempft' : m.sitz === s.ich ? 'du' : 'platzDa'));
+    p.append(fuss);
     if (m.sitz === s.chef) p.insertAdjacentHTML('afterbegin', `<b class="krone">${KRONE}</b>`);
     if (this.chef && m.sitz !== s.ich) {
       const gib = el('button', 'gibKrone');
@@ -303,7 +351,7 @@ export class Lobby {
       k.append(el('i'), el('span', '', ANLEITUNGEN[f].kurz));
       k.querySelector('i')!.style.backgroundImage = bildnis(f, f === ich.figur ? ich.kleid : einstellungen.kleid[f]);
       k.setAttribute('aria-pressed', String(ich.figur === f));
-      k.addEventListener('click', () => { aendere({ figuren: [f, einstellungen.figuren[1]] }); begruesse(f); r.sage({ art: '#setze', figur: f, kleid: einstellungen.kleid[f], skin: skinCode(f), bereit: false }); });
+      k.addEventListener('click', () => this.setzeCrush(f));
       meine.append(k);
     }
     // Weiter zum nächsten Design der eigenen Figur
@@ -331,13 +379,17 @@ export class Lobby {
 
     const alle = el('div', 'kaempfer'), folge = [...s.leute].sort((a, b) => (s.modus === 'teams' ? a.team - b.team : 0) || a.nr - b.nr);
     folge.forEach((m, i) => {
-      const fertig = m.bereit || m.sitz === s.chef, c = el('div', `chip${fertig ? ' bereit' : ''}${m.da ? '' : ' weg'}`), b = el('i');
+      const fertig = m.bereit || m.sitz === s.chef, c = el('button', `chip${fertig ? ' bereit' : ''}${m.da ? '' : ' weg'}`), b = el('i');
+      c.type = 'button';
+      c.dataset.merk = `chip ${m.sitz}`;
+      c.addEventListener('click', () => this.tippe(m));
       c.style.setProperty('--f', SPIELERFARBEN[s.modus === 'teams' ? m.team : i]!);
       b.style.backgroundImage = bildnis(m.figur, m.kleid);
       c.append(b, schreibeName(el('span', 'name'), nameVon(m.name, m.sitz), m.clan));
       if (s.wertet && m.punkte) c.append(wort('small', '', String(m.punkte)));
       if (m.sitz === s.chef) c.insertAdjacentHTML('beforeend', `<b class="krone">${KRONE}</b>`);
       else c.append(wort('b', 'haken', fertig ? '✓' : '…'));
+      c.append(...this.blase(m));
       alle.append(c);
     });
 

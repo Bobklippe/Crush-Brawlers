@@ -1,6 +1,7 @@
 // Vermittlung für das Online-Spiel, läuft als Cloudflare Worker. Bis zu sechs Spieler mit demselben Link landen in derselben
 // Lobby. Der Raum führt nur die Lobby, das Spiel rechnen die Geräte. Zählt ein Kampf, meldet er das Ergebnis an `liste.js`.
 import { pruefeText } from './filter.js';
+import { pruefeSchnell } from './schnell.js';
 import { DurableObject } from 'cloudflare:workers';
 export { Liste } from './liste.js';
 
@@ -175,7 +176,7 @@ export class Raum extends DurableObject {
     const m = this.mitglied(a.sitz);
     if (!m) return;
     if (!n.art.startsWith('#')) return Number.isInteger(n.an) && this.sage(this.leitung(n.an), { ...n, von: a.sitz });
-    const tat = { '#setze': this.setze, '#regeln': this.regeln, '#krone': this.gibKrone, '#kroneAntwort': this.kroneAntwort, '#raus': this.wirfRaus, '#chat': this.chatte, '#lade': this.lade, '#ladeNicht': this.ladeNicht, '#start': this.start, '#ausstieg': this.ausstieg, '#ende': this.ende, '#zurueck': this.zurueck, '#tschuess': (x) => this.entferne(x) }[n.art];
+    const tat = { '#setze': this.setze, '#regeln': this.regeln, '#krone': this.gibKrone, '#kroneAntwort': this.kroneAntwort, '#raus': this.wirfRaus, '#chat': this.chatte, '#schnell': this.schnell, '#lade': this.lade, '#ladeNicht': this.ladeNicht, '#start': this.start, '#ausstieg': this.ausstieg, '#ende': this.ende, '#zurueck': this.zurueck, '#tschuess': (x) => this.entferne(x) }[n.art];
     await tat?.call(this, m, n);
   }
 
@@ -282,12 +283,20 @@ export class Raum extends DurableObject {
 
   /** Chat in der Lobby. Bleibt nur, solange jemand da ist. */
   async chatte(m, n) {
-    const text = pruefeText(n.text), jetzt = Date.now();
-    if (!text) return;
+    const text = pruefeText(n.text);
+    if (text) await this.schreibe(m, { text });
+  }
+  /** Schnellchat: feste Sätze, siehe `schnell.js`. */
+  async schnell(m, n) {
+    const schnell = pruefeSchnell(n, m.sitz, this.l.leute, FIGUREN, Date.now());
+    if (schnell) await this.schreibe(m, { text: '', schnell });
+  }
+  async schreibe(m, was) {
+    const jetzt = Date.now();
     m.sagte = (m.sagte ?? []).filter((z) => z > jetzt - 12_000);
     if (m.sagte.length >= 8) return this.sage(this.leitung(m.sitz), { art: 'chatZuSchnell' });
     m.sagte.push(jetzt);
-    const x = { nr: (this.l.chat?.at(-1)?.nr ?? 0) + 1, name: m.name, sitz: m.sitz, clan: m.clan ?? null, text, zeit: jetzt };
+    const x = { nr: (this.l.chat?.at(-1)?.nr ?? 0) + 1, name: m.name, sitz: m.sitz, clan: m.clan ?? null, ...was, zeit: jetzt };
     this.l.chat = [...(this.l.chat ?? []), x].slice(-60);
     this.anAlle({ art: 'chat', zeilen: [x] });
     await this.ctx.storage.put('lobby', this.l);

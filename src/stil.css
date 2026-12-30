@@ -633,3 +633,50 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .sammlung .skinwahl .skin[aria-pressed=true] { background: rgb(255 200 97 / 0.2); outline: 3px solid var(--gold); }
 @media (max-height: 480px) and (orientation: landscape) { .sammlung .skinwahl .skin { width: 66px; font-size: 13px; padding: 3px; } .sammlung .skinwahl .skin i { width: 40px; height: 40px; } }
 .arbeit summary { cursor: pointer; padding: 3px 0; min-height: 30px; list-style: none; } .arbeit summary::-webkit-details-marker { display: none; } .arbeit summary::after { content: '▾'; margin-left: 8px; color: #ffc95c; } .arbeit details[open] summary::after { content: '▴'; } .arbeit details p { margin: 0 0 8px; font-size: 17px; line-height: 1.35; opacity: .85; }
+
+/* Lobby: Jeder steht groß mit seinem Crush da, der Name darüber */
+.plaetze8 { grid-template-columns: repeat(3, 1fr); }
+.plaetze8.leute1, .plaetze8.leute2 { grid-template-columns: repeat(2, minmax(0, 210px)); } .plaetze8.leute4 { grid-template-columns: repeat(4, 1fr); }
+.plaetze8 .platz { display: block; padding: 0; min-height: 0; border-radius: 14px; background: none; }
+.raum .crushbild { display: block; width: 100%; height: 262px; min-height: 0; padding: 0; margin: 0; border-radius: 14px; background-color: #271573; background-position: center; background-size: auto 100%, 100% 100%; background-repeat: no-repeat; box-shadow: inset 0 0 0 2px rgb(138 111 192 / 0.5); }
+.leute5 .crushbild, .leute6 .crushbild { height: 168px; }
+.plaetze8 .platz .name, .plaetze8 .platz .fuss { position: absolute; left: 0; right: 0; z-index: 1; box-sizing: border-box; max-width: none; pointer-events: none; }
+.plaetze8 .platz .name { top: 0; justify-content: center; padding: 8px 40px 16px; border-radius: 14px 14px 0 0; background: linear-gradient(rgb(18 10 36 / 0.85), transparent); }
+.plaetze8 .platz .fuss { bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; padding: 18px 6px 7px; border-radius: 0 0 14px 14px; background: linear-gradient(transparent, rgb(18 10 36 / 0.9)); }
+.plaetze8 .platz .fuss .spielt { font-size: 18px; } .plaetze8 .platz .kreuz, .plaetze8 .platz .gibKrone { z-index: 2; }
+.raum .crushbild:focus-visible { outline: 3px solid var(--gold); } .plaetze8 .platz.ich { box-shadow: 0 0 0 3px var(--gold); }
+.plaetze8 .platz > .krone { top: 7px; left: 9px; z-index: 2; }
+.restplaetze { display: flex; flex-wrap: wrap; gap: 8px; } .restplaetze .platz { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 14px; } .restplaetze .platz.geladen { padding-right: 46px; }
+.blase { position: absolute; z-index: 3; left: 50%; bottom: 52px; transform: translateX(-50%); width: max-content; max-width: 94%; box-sizing: border-box; padding: 6px 11px; border-radius: 13px; background: var(--papier); color: #2a1740; font-size: 17px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; white-space: normal; box-shadow: 0 4px 12px rgb(10 4 24 / 0.5); pointer-events: none; animation: blase 0.22s ease-out; }
+.blase::after { content: ''; position: absolute; left: 50%; top: -7px; margin-left: -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: var(--papier); }
+@keyframes blase { from { transform: translateX(-50%) scale(0.7); opacity: 0; } }
+.raum .chip { position: relative; } .chip .blase { bottom: calc(100% + 4px); max-width: none; } .chip .blase::after { top: auto; bottom: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--papier); }
+.raum .schnellknopf { flex: none; background: #14877c; }
+
+/* Schnellchat und Crush-Auswahl */
+.schnellfenster { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(14 7 30 / 0.6); color: var(--papier); font-size: 18px; } .schnellfenster:not([open]) { display: none; } .schnellfenster::backdrop { background: transparent; }
+.schnellfenster .kasten { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 12px; box-sizing: border-box; width: max-content; min-width: min(420px, 74vw); max-width: min(760px, calc(100vw - 2 * 72px)); max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px; border-radius: 20px; background: linear-gradient(115deg, #3a2468, #211640); box-shadow: 0 24px 70px rgb(10 4 24 / 0.7); }
+.schnellfenster h3 { margin: 0; font-size: 24px; color: var(--gold); overflow-wrap: anywhere; }
+.schnellfenster .kasten button { min-height: 46px; padding: 6px 16px; border: 0; border-radius: 12px; background: #43306b; color: var(--papier); font: inherit; line-height: 1.15; cursor: pointer; } .schnellfenster .kasten button:hover, .schnellfenster .kasten button:focus-visible { background: #5a4190; outline: 0; }
+.schnellfenster .saetze { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; } .schnellfenster .saetze button:last-child:nth-child(odd) { grid-column: span 2; } .schnellfenster .weiter::after { content: ' ›'; color: var(--gold); }
+.schnellfenster form { display: flex; gap: 10px; align-items: center; } .schnellfenster label { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.schnellfenster input { width: 118px; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: inherit; border-radius: 10px; border: 2px solid #6d53a3; background: #1d1233; color: var(--papier); color-scheme: dark; user-select: text; -webkit-user-select: text; }
+.schnellfenster .kasten .ja, .schnellfenster .kasten .ja:hover, .schnellfenster .kasten .ja:focus-visible { background: var(--gold); color: #2a1740; } .schnellfenster .ja:disabled { opacity: 0.45; }
+.crushwahl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } .schnellfenster .crushwahl button { display: grid; gap: 3px; padding: 0 0 6px; overflow: hidden; } .crushwahl i { display: block; width: min(126px, 13vw); height: min(168px, 40vh); background: #2a1a63 center/cover; } .crushwahl button:disabled { opacity: 0.45; } .crushwahl [aria-pressed=true] { box-shadow: 0 0 0 4px var(--gold); }
+.crushwahl .zu { position: relative; filter: grayscale(1); } .crushwahl .zu::after { content: '?'; position: absolute; inset: 20% 0 auto; font-size: 60px; }
+@media (max-width: 620px) and (min-height: 481px) {
+  .plaetze8, .plaetze8.leute4 { grid-template-columns: repeat(2, 1fr); } .crushwahl { grid-template-columns: repeat(3, minmax(0, 1fr)); } .crushwahl i { width: 100%; height: 22vh; }
+  .schnellfenster .kasten { max-width: calc(100vw - 24px); min-width: calc(100vw - 24px); }
+}
+@media (max-height: 480px) {
+  .raum .crushbild { height: max(110px, calc(100vh - 182px)); } .raum .leute5 .crushbild, .raum .leute6 .crushbild { height: max(76px, calc(50vh - 94px)); }
+  .plaetze8 .platz .name { padding-top: 5px; font-size: 16px; } .plaetze8 .platz .fuss { padding: 14px 4px 4px; } .plaetze8 .platz .fuss .spielt { font-size: 16px; } .leute5 .fuss small:last-child, .leute6 .fuss small:last-child { display: none; } .blase { font-size: 15px; bottom: 34px; padding: 4px 9px; }
+  .restplaetze:not(:has(.geladen)) { display: none; } .restplaetze .platz { min-height: 28px; font-size: 14px; } .restplaetze .frei { display: none; }
+  .raum .kopf { gap: 6px 12px; } .raum .kopf .hinweis { flex: 1 1 90px; font-size: 15px; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .raum .reiterwahl button { padding: 4px 12px; }
+  .raum .schnellknopf { padding: 4px 11px; } .fragt .schnellknopf { display: none; }
+  .schnellfenster .kasten { gap: 8px; padding: 10px 16px; } .schnellfenster h3 { font-size: 20px; }
+}
+/* Antippen ändert nur den Rand, nie das Bild */
+.raum .crushbild:hover, .raum .crushbild:focus, .raum .crushbild:focus-visible, .raum .crushbild:active { background-size: auto 100%, 100% 100%; background-position: center; background-repeat: no-repeat; background-color: #271573; }
+.raum .kronenfrage p { flex: 1 1 150px; } .raum .kronenfrage { flex-wrap: nowrap; }
+@media (max-height: 480px) { .leute4 .platz .name { padding: 26px 4px 8px; font-size: 15px; } .raum .kronenfrage { flex: 1 1 200px; font-size: 16px; } }

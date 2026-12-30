@@ -28,7 +28,7 @@ const a = await oeffne(basis, PC), b = await oeffne(basis, HANDY, 'onno');
 await bild(a, 'titel_pc'); await bild(b, 'titel_handy');
 const A = `Anna${nr}`, B = `Ben${nr}`;
 pruefe('Konto am PC', await konto(a, A), await a.textContent('.konto')); pruefe('Konto am Handy', await konto(b, B), await b.textContent('.konto'));
-await bild(b, 'profil_handy'); await a.click('.rang .fuss .haupt'); await b.click('.rang .fuss .haupt');
+await bild(b, 'profil_handy'); await a.click('.rang .zurueckknopf'); await b.click('.rang .zurueckknopf');
 await a.click('.titel .online'); await a.waitForSelector('.plaetze8');
 await a.fill('.neuerFreund input', 'Niemand'); await a.keyboard.press('Enter'); pruefe('Unbekannter Name wird erklärt', await warte(a, () => document.querySelector('.antwort')?.dataset.text === 'freundUnbekannt'));
 await a.fill('.neuerFreund input', B); await a.keyboard.press('Enter');
@@ -84,7 +84,7 @@ if (gaeste.length) {
   for (const s of [b, ...gaeste]) await s.keyboard.up('KeyA');
 }
 for (const s of [a, b]) {
-  if (await s.evaluate(() => !!document.querySelector('.spielt'))) { await s.click('.rad'); await s.click('.menue .nurSpiel'); } else if (await s.evaluate(() => !!document.querySelector('.imRaum'))) await s.click('.raum .zurueck');
+  if (await s.evaluate(() => !!document.querySelector('.spielt'))) { await s.click('.rad'); await s.click('.menue .nurSpiel'); } else if (await s.evaluate(() => !!document.querySelector('.imRaum'))) { await s.click('.titel .zurueckknopf'); if (await s.evaluate(() => !!document.querySelector('.imRaum'))) await s.click('.titel .zurueckknopf'); };
   await s.waitForSelector('.titel .rangknopf', { state: 'visible' }); await s.click('.titel .rangknopf'); await s.waitForSelector('.plaetze li'); if (s === a) { await s.waitForTimeout(400); await bild(a, 'rangliste'); }
   await s.click('.konto .klein button:last-child'); await s.fill('.konto input[type=password]', 'nur zum Testen 1'); await s.click('.konto form .haupt');
   pruefe('Testkonto gelöscht', await warte(s, () => document.querySelector('.konto input[type=email]')));

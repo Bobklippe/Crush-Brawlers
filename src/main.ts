@@ -346,6 +346,7 @@ function zurLobby(): void {
 
 function starteOnline(s: Start, platz: number): void {
   if (!welt || platz < 0) return;
+  lobby.schliesse();
   neueRunde('online', s.startwert, s.figuren.length, s.figuren, { leben: s.leben, teams: s.teams, wind: !!s.wind, karte: s.karte });
   ich = platz;
   jetzt.kombosImmer = s.kombosImmer;

@@ -14,3 +14,4 @@
   (nur lokal) und bei Cloudflare (`wrangler secret`). Der öffentliche steht in `server/push.js` und `src/netz/adresse.ts`.
 - Prüfen: `tests/netz.test.ts`, `node werkzeuge/online.mjs <adresse> direkt|server|schlecht`, `lobby.mjs`, `clan.mjs`, `rangliste.mjs` und `meldung.mjs`.
   Testkonten danach löschen.
+- **Lobby-Karten und Schnellchat:** Karten in `platz` (`src/lobby.ts`), Bilder `src/bild/ganz-*.webp` aus `node werkzeuge/ganzbild.mjs` (nach jeder Änderung am Aussehen einer Figur neu erzeugen, wie `bildnis.mjs`). Schnellchat: Fenster und Sätze in `src/schnellchat.ts`, erlaubte Kennungen in `server/schnell.js`, Wortlaut `schnell_…` in `src/texte.ts`. Neuer Satz: alle drei Stellen, dann Server mit veröffentlichen. Es reist nur die Kennung, nie Text. Freischaltungen: Feld `frei` je Mitglied, fehlt es, hat er alle Crushes. Prüfen: `node werkzeuge/schnellchat.mjs` und `tests/schnellchat.test.ts`.
