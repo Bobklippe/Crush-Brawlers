@@ -128,20 +128,20 @@ export function baueArena(wurzel: Object3D, guete: number): ArenaBild {
     schritt(dt, zeit, lage = 0, richtung = 1) {
       // Bei Gefahr wirbelt der Wetterhahn herum und zeigt dann, wohin es gleich weht
       const ziel = lage ? (richtung > 0 ? 0 : Math.PI) + (lage === 2 ? 0.16 * Math.sin(zeit * 17) : 0.05 * Math.sin(zeit * 9)) : 0.35 * Math.sin(zeit * 0.31) + 0.12 * Math.sin(zeit * 1.7);
-      if (lage === 1 && hahnLage === 0) hahnDreh = 17 * richtung;
+      if (lage === 1 && hahnLage === 0) { hahnDreh = 17 * richtung; schar?.aufscheuchen(0, 3, 40); }
       hahnLage = lage;
       let fehlt = ziel - hahn.rotation.y;
       fehlt -= Math.round(fehlt / (2 * Math.PI)) * 2 * Math.PI;
       const h = Math.min(dt, 1 / 30);
       hahnDreh += (fehlt * (lage ? 60 : 9) - hahnDreh * (lage ? 3.4 : 4)) * h;
       hahn.rotation.y += hahnDreh * h;
-      schar?.schritt(dt, zeit);
+      schar?.schritt(dt, zeit, lage > 0);
     },
     aufscheuchen(x, y) { schar?.aufscheuchen(x, y); },
   };
 }
 
-export interface Schar { netz: InstancedMesh; schritt(dt: number, zeit: number): void; aufscheuchen(x: number, y: number): void }
+export interface Schar { netz: InstancedMesh; /** `weg`: Es stürmt, solange bleibt die Schar in der Luft. */ schritt(dt: number, zeit: number, weg?: boolean): void; aufscheuchen(x: number, y: number, weit?: number): void }
 
 /** Vögel: sitzen auf ihren Plätzen, erschrecken bei harten Treffern und kehren später zurück. Neun weitere kreisen in der Ferne. */
 export function vogelschar(geometrie: BufferGeometry, orte: readonly (readonly [number, number, number])[], guete: number, gross = 1): Schar {
@@ -156,11 +156,12 @@ export function vogelschar(geometrie: BufferGeometry, orte: readonly (readonly [
   const m = new Matrix4(), q = new Quaternion(), auf = new Vector3(0, 1, 0), vor = new Vector3(), eins = new Vector3(gross, gross, gross), weit = new Vector3(2.1, 2.1, 2.1).multiplyScalar(gross);
   return {
     netz: voegel,
-    schritt(dt, zeit) {
+    schritt(dt, zeit, weg = false) {
       V.forEach((b, i) => {
         let amp = 0;
         if (b.los >= 0) {
           b.los += dt;
+          if (weg && b.los > 8) b.los = 8;
           if (b.los < 0) return;
           const t = b.los;
           if (t < 9) {
@@ -199,9 +200,9 @@ export function vogelschar(geometrie: BufferGeometry, orte: readonly (readonly [
       voegel.instanceMatrix.needsUpdate = true;
       daten.needsUpdate = true;
     },
-    aufscheuchen(x, y) {
+    aufscheuchen(x, y, weite = 7.5) {
       V.forEach((b) => {
-        if (b.los < 0 && b.p.distanceTo(vor.set(x, y, 0)) < 7.5) {
+        if (b.los < 0 && b.p.distanceTo(vor.set(x, y, 0)) < weite) {
           b.los = Math.random() * 0.12;
           b.v.set((b.p.x - x) * 0.6 + (Math.random() - 0.5) * 2, 4 + Math.random() * 2, -1 - Math.random() * 2);
         }

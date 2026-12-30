@@ -11,6 +11,7 @@ import { FARBTON, LEUCHTFARBEN, REINFARBEN, verteileKleider } from '../farben';
 import { faerbeUm } from './kleidung';
 import { baueArena, type ArenaBild } from './arena';
 import { rauch, regne, sturm, Teilchensystem, treibgut } from './effekte';
+import { aufschlag, platsche } from './regen';
 import { Himmel, ladeWolken } from './himmel';
 import { druck } from './druck';
 import { EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten, stimmeEin } from './licht';
@@ -86,6 +87,7 @@ export class Welt {
   private boe = 0;
   private readonly blicke = Array.from({ length: 8 }, () => new Vector3());
   private sturm!: Group;
+  private platsch!: Group;
   private readonly mitte = new Vector3();
   private readonly wellen = [0, 1, 2].map(() => ({ ort: new Vector3(), alter: 9, kraft: 0 }));
   private readonly lichter = [0, 1, 2].map(() => ({ alter: 9, dauer: 1, kraft: 0 }));
@@ -158,8 +160,9 @@ export class Welt {
     this.szene.add(this.arena.gruppe);
     this.teilchen = new Teilchensystem(Math.max(...STUFEN.map((q) => GUETE[q].teilchen)));
     this.sturm = sturm(Math.max(...STUFEN.map((q) => GUETE[q].regen)));
+    this.platsch = aufschlag(Math.max(...STUFEN.map((q) => GUETE[q].regen)));
     const blaetter = treibgut(g.treibgut);
-    this.szene.add(this.teilchen.netz, blaetter, this.sturm);
+    this.szene.add(this.teilchen.netz, blaetter, this.sturm, this.platsch);
     this.etagen = new EtagenBild(g.schatten, this.teilchen);
     this.szene.add(this.etagen.gruppe);
     this.etagen.zeige(this.ort);
@@ -249,6 +252,7 @@ export class Welt {
     const g = GUETE[this.stufe];
     this.teilchen.grenze = g.teilchen;
     regne(this.sturm, g.regen);
+    platsche(this.platsch, g.regen);
     this.szene.traverse((o) => {
       const m = (o as Mesh).material;
       if (m instanceof ShaderMaterial && 'SCHATTEN' in m.defines && m.defines.SCHATTEN !== g.schatten) { m.defines.SCHATTEN = g.schatten; m.needsUpdate = true; }
@@ -662,6 +666,7 @@ export class Welt {
     n.value = Math.abs(s) > 0.3 ? Math.min(1, n.value + t * 0.75) : n.value < 0.01 ? 0 : n.value * Math.exp(-t / 11);
     gemeinsam.uWeg.value += t * (1.78 * (1 - Math.abs(s)) + s * 15);
     this.sturm.visible = Math.abs(s) > 0.16;
+    this.platsch.visible = this.ort === 'dachgarten' && (this.sturm.visible || n.value > 0.05);
     const jubelt = neu.kaempfer.some((k, i) => i < this.aktiv && k.lage === Lage.Sieg);
     const kampf = this.gestartet && this.aktiv > 1 && !jubelt ? 1 : 0;
     gemeinsam.uKampf.value = Math.abs(gemeinsam.uKampf.value - kampf) < 0.004 ? kampf : MathUtils.damp(gemeinsam.uKampf.value, kampf, 2.5, echt);
