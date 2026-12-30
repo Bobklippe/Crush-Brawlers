@@ -187,6 +187,20 @@ html, body {
 .stick.aktiv { opacity: 1; }
 .stick::before { content: ''; position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; background: rgb(29 18 51 / 0.34); border: 2.5px solid rgb(255 241 218 / 0.5); }
 .knauf { position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff6e6, #f0c890); box-shadow: 0 4px 0 #8a4a35, 0 8px 16px rgb(20 8 40 / 0.45); }
+.digikreuz { display: none; position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; transition: transform 0.06s; }
+.digikreuz svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.digikreuz .teller { fill: rgb(29 18 51 / 0.34); stroke: rgb(255 241 218 / 0.5); stroke-width: 2.5; }
+.digikreuz .form { fill: #f6dcb2; stroke: #8a4a35; stroke-width: 2.5; filter: drop-shadow(0 4px 0 #8a4a35); }
+.digikreuz .mulde { fill: #e0b27c; }
+.digikreuz [data-r] { fill: #8a4a35; }
+.digikreuz .bogen { fill: none; stroke: #ffd24a; stroke-width: 7; stroke-linecap: round; opacity: 0; filter: drop-shadow(0 0 6px #ff9a3c); }
+.digikreuz .bogen.an { opacity: 1; }
+.digikreuz [data-r]:nth-of-type(even) { fill: rgb(255 241 218 / 0.75); }
+.digikreuz [data-r].an { fill: #ff5a3c; filter: drop-shadow(0 0 5px #ffb347); }
+.digikreuz [data-r].an:nth-of-type(even) { fill: #ffd24a; }
+.digipad .digikreuz { display: block; }
+.digipad .knauf { display: none; }
+.digipad .stick::before { display: none; }
 .raute {
   position: absolute; width: calc(2 * (var(--weite) + var(--r))); height: calc(2 * (var(--weite) + var(--r)));
   right: calc(max(18px, env(safe-area-inset-right)) + 4px); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 2px);

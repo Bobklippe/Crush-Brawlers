@@ -15,3 +15,20 @@ export function deckt(x: number, y: number, tasten: readonly Punkt[], radius: nu
   const streifen = paar === vorsicht ? radius * 0.32 : radius * 0.5 + Math.min(radius * 0.25, Math.max(0, auflage - 30) * 0.25);
   return b.d - a.d < streifen ? paar : a.bit;
 }
+
+/** Die acht Richtungen des Digipads, von rechts gegen den Uhrzeigersinn, immer mit vollem Ausschlag. `y` zeigt nach oben. */
+export const RICHTUNGEN = [[100, 0], [100, 100], [0, 100], [-100, 100], [-100, 0], [-100, -100], [0, -100], [100, -100]] as const;
+
+/**
+ * Welche der acht Richtungen drückt der Daumen, der um `dx`, `dy` Bildpunkte neben der Mitte liegt? -1 heißt keine.
+ * Jede Richtung ist 45 Grad breit. `vorher` hält ein wenig fest, damit der Daumen an einer Grenze nicht flattert.
+ */
+export function richtung(dx: number, dy: number, vorher = -1): number {
+  if (Math.hypot(dx, dy) < (vorher < 0 ? 10 : 7)) return -1;
+  const winkel = (Math.atan2(-dy, dx) * 4) / Math.PI;   // In Achteln einer Umdrehung
+  if (vorher >= 0) {
+    const weg = Math.abs(((winkel - vorher + 12) % 8) - 4);
+    if (weg < 0.61) return vorher;   // Gut 27 statt 22,5 Grad
+  }
+  return (Math.round(winkel) + 8) % 8;
+}

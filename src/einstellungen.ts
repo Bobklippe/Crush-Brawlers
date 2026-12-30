@@ -13,7 +13,9 @@ export interface Einstellungen {
   knopfGroesse: number;
   knopfDeckkraft: number;
   gespiegelt: boolean;
-  /** Fester Platz des Touch-Sticks: 0 ganz außen und unten, 1 weit zur Mitte und nach oben. */
+  /** Digipad mit acht festen Richtungen statt des Sticks. */
+  digipad: boolean;
+  /** Fester Platz des Sticks oder Digipads: 0 ganz außen und unten, 1 weit zur Mitte und nach oben. */
   stickWeit: number;
   stickHoch: number;
   /** Sichtbarkeit der Schadensbalken über den Figuren, 0 blendet sie aus. */
@@ -41,7 +43,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, stickWeit: 0.25, stickHoch: 0.25, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, stickWeit: 0.25, stickHoch: 0.25, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -55,6 +57,7 @@ function lade(): Einstellungen {
       if (typeof r.wind === 'boolean') e.wind = r.wind;
       if (typeof r.bildrate === 'boolean') e.bildrate = r.bildrate;
       if (typeof r.gespiegelt === 'boolean') e.gespiegelt = r.gespiegelt;
+      if (typeof r.digipad === 'boolean') e.digipad = r.digipad;
       // Bis Fassung 1 wurde Deutsch ungefragt mitgespeichert, das war keine Wahl
       if (r.fassung === 2 && (r.sprache === 'de' || r.sprache === 'en')) e.sprache = r.sprache;
       e.gegner = STAERKEN.find((s) => s === r.gegner) ?? e.gegner;

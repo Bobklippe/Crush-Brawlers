@@ -98,6 +98,20 @@ async function handy() {
   pruefe('Danach ist das Menü wieder da', await s.evaluate(() => !document.querySelector('.probe')));
   await s.tap('.menue .haupt'); await s.waitForTimeout(1300);
   pruefe('Bildrate wird angezeigt', /^\d+ fps/.test(await s.textContent('.rate')), await s.textContent('.rate'));
+  // Digipad: acht Richtungen, der Daumen gleitet ohne Absetzen, kurzes Antippen zählt
+  await s.tap('.rad'); await s.waitForTimeout(200); await stelle('D-pad instead of stick'); await s.waitForTimeout(350);
+  pruefe('Digipad ersetzt den Stick', await s.evaluate(() => getComputedStyle(document.querySelector('.knauf')).display === 'none' && document.querySelector('.digikreuz').getBoundingClientRect().width > 100));
+  await s.screenshot({ path: 'pruefbilder/digipad_menue.png' }); await s.waitForTimeout(1200); await s.tap('.menue .haupt'); await s.waitForTimeout(500);
+  const an = () => s.evaluate(() => [...document.querySelectorAll('.digikreuz [data-r].an')].map((p) => p.dataset.r).join('+'));
+  const soll = ['0', '0+1+2', '2', '2+3+4', '4', '4+5+6', '6', '0+6+7'], ist = [];
+  await t('touchStart', [X, Y, 1]);
+  for (let i = 0; i < 8; i++) { await t('touchMove', [X + Math.cos(i * Math.PI / 4) * 45, Y - Math.sin(i * Math.PI / 4) * 45, 1]); ist.push(await an()); if (i === 1) await s.screenshot({ path: 'pruefbilder/digipad_schraeg.png' }); }
+  pruefe('Digipad: acht Richtungen ohne Absetzen', ist.join() === soll.join(), ist.join()); await t('touchEnd'); pruefe('Digipad: Loslassen löst alles', (await an()) === '');
+  await s.waitForFunction(() => window.figur().lage === 0 && window.figur().boden >= 0, null, { timeout: 6000 }).catch(() => {});
+  a = await f(s); const zu = a.x > 0 ? -1 : 1; await t('touchStart', [X + zu * 40, Y, 1]); await t('touchEnd'); await s.waitForTimeout(400); b = await f(s);
+  pruefe('Digipad: Antippen macht einen kleinen Schritt', (b.x - a.x) * zu > 0 && Math.abs(b.x - a.x) < 1500, b.x - a.x);
+  await t('touchStart', [X + zu * 40, Y - 40, 1]); await s.waitForTimeout(350); b = await f(s); pruefe('Digipad: schräg hoch rennt', b.lage === 2, `Lage ${b.lage}`); await t('touchEnd');
+  await s.tap('.rad'); await s.waitForTimeout(200); await stelle('D-pad instead of stick'); await s.waitForTimeout(1400); await s.tap('.menue .haupt'); await s.waitForTimeout(500);
   // Hochkant steht der Kampf still
   await t('touchStart', [X, Y, 1]); await t('touchMove', [X - 60, Y, 1]); await s.waitForTimeout(200);
   await s.setViewportSize({ width: 393, height: 851 }); pruefe('Hochkant kommt der Hinweis', await s.isVisible('.drehen'));

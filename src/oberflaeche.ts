@@ -693,11 +693,11 @@ export class Oberflaeche {
       beiQualitaet();
     });
     zeile('qualitaet', wahl);
-    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt' | 'bildrate' | 'wind') => {
+    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt' | 'digipad' | 'bildrate' | 'wind') => {
       const h = el('input');
       h.type = 'checkbox';
       h.checked = einstellungen[k];
-      h.addEventListener('change', () => { aendere({ [k]: h.checked }); if (k === 'gespiegelt') this.probe(h); });
+      h.addEventListener('change', () => { aendere({ [k]: h.checked }); if (k === 'gespiegelt' || k === 'digipad') this.probe(h); });
       zeile(s, h);
     };
     const regler = (s: TextSchluessel, k: 'knopfGroesse' | 'knopfDeckkraft' | 'stickWeit' | 'stickHoch' | 'balken' | 'musikLaut' | 'geraeuschLaut', min: number, max: number) => {
@@ -715,6 +715,7 @@ export class Oberflaeche {
     regler('balken', 'balken', 0, 1);
     regler('knopfGroesse', 'knopfGroesse', 0.9, 1.5);
     regler('knopfDeckkraft', 'knopfDeckkraft', 0.2, 1);
+    haken('digipad', 'digipad');
     regler('stickWeit', 'stickWeit', 0, 1);
     regler('stickHoch', 'stickHoch', 0, 1);
     haken('gespiegelt', 'gespiegelt');
