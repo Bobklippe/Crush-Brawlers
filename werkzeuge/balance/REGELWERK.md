@@ -59,6 +59,19 @@ Stärken und Schwächen bleiben: Ein Nahkämpfer wird nicht zum Fernkämpfer. Li
 - **Brawlhalla:** Zu starke Waffen bekommen mehr Risiko und Lücken zum Ausweichen, zu schwache bessere Anschlussschläge und mehr Lohn beim Treffen.
 - **Für uns:** erst die Figur finden, dann den einzelnen Angriff (`ursache.mjs <figur> 2000 einzeln`), dann ihn klein verändern, neu messen und selbst spielen. `gross` stellt nur `steckt` und `eifer` nach, also die letzten beiden Schritte. Seine Vorschläge deshalb nie übernehmen, bevor die Angriffe stimmen.
 
+## Vorgehen beim Ändern (nach gründlicher Recherche, 31.12.2026)
+
+1. **Tabelle jeder gegen jeden** ansehen, nicht nur den Schnitt ([Sirlin](https://www.sirlin.net/articles/balancing-multiplayer-games-part-3-fairness)).
+2. **Erst die klar zu Starken, dann die klar zu Schwachen,** dann den Rest zusammenrücken. Im Zweifel lieber Schwache stärken als Starke kürzen, aber darauf achten, dass nicht alles immer stärker wird ([Riot](https://www.leagueoflegends.com/en-us/news/dev/dev-balance-framework-update/)).
+3. **Getrennt nach Können:** zu stark ist, wer in einer Könnensstufe herausragt, zu schwach nur, wer in allen zurückliegt. Bei uns: Figur selbst auf leicht, mittel und schwer messen. „Figur selbst“ misst bisher nur schwer, das fehlt noch.
+4. **Den tragenden Angriff ändern,** je Figur nur eine Sache auf einmal. Vorher aufschreiben, was es bringen soll, nachher vergleichen.
+5. **Keine Sonderregel für ein einzelnes Duell** und kein Ausgleich über Computereifer, solange die Figur selbst schief ist.
+6. **Eigenart schärfen:** einen Schweren schwerer und langsamer, einen Leichten schneller und verletzlicher machen, nicht alle zur Mitte ([Fornace](https://fornace.medium.com/dan-fornaces-10-tips-for-making-a-fighting-game-e2c982da2396), nur als Auszug gelesen).
+7. **Frust zählt auch:** Wogegen man nichts tun kann, wird geändert, selbst wenn die Quote stimmt.
+8. **Mehrere Abende spielen,** bevor man urteilt. Der erste Eindruck nach einer Änderung täuscht oft.
+
+Computerkämpfe sind ein guter Hinweis, aber kein Ersatz für Menschen.
+
 ## Echte Kämpfe
 
 Der Server schreibt Online-Kämpfe mit, in denen alle ein Konto haben: Figuren, Arena, Plätze, Dauer und Punktzahlen, aber keine Namen. `echt` vergleicht die Siege mit dem, was die Punktzahlen erwarten ließen. Unter 100 Vergleichen je Figur ist das nur ein Hinweis. Was die drei beim Spielen sagen, zählt mehr.
