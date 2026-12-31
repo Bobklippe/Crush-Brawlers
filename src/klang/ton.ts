@@ -8,7 +8,7 @@ export type Kampfstueck = 'dach' | 'turm' | 'mond' | 'traeger' | 'burg';
 /** Länge der Schleife und Abstand der Schläge in Sekunden, passend zu den Skripten `klang/musik*.py`. `jubel`: eigene Belohnungsmelodie, nötig bei eigenem Tempo. */
 const ROCK = { laenge: (32 * 4 * 60) / 150, schlag: 60 / 150, jubel: 'belohnung' } as const;
 const STUECKE: Record<Kampfstueck, { laenge: number; schlag: number; jubel: string; /** Schläge der Belohnungsmelodie, sonst `JUBEL`. */ jubelSchlaege?: number }> = {
-  dach: { laenge: (40 * 4 * 60) / 176, schlag: 60 / 176, jubel: 'dach-belohnung' }, turm: { laenge: (48 * 2 * 60) / 112, schlag: 60 / 112, jubel: 'turm-belohnung' }, mond: { laenge: (48 * 3 * 60) / 208, schlag: 60 / 208, jubel: 'mond-belohnung', jubelSchlaege: 12 }, traeger: ROCK, burg: ROCK,
+  dach: { laenge: (40 * 4 * 60) / 176, schlag: 60 / 176, jubel: 'dach-belohnung' }, turm: { laenge: (48 * 2 * 60) / 112, schlag: 60 / 112, jubel: 'turm-belohnung' }, mond: { laenge: (48 * 3 * 60) / 208, schlag: 60 / 208, jubel: 'mond-belohnung', jubelSchlaege: 12 }, traeger: { laenge: (40 * 4 * 60) / 172, schlag: 60 / 172, jubel: 'traeger-belohnung' }, burg: ROCK,
 };
 const ALLE = Object.keys(STUECKE) as Kampfstueck[];
 /** Die Kampfmusik besteht aus Schichten. Takt und Grund laufen immer, die anderen kommen zwischen `von` und `bis` dazu. */
