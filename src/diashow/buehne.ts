@@ -274,7 +274,7 @@ export class Buehne {
       // Beim Rennen auf der Stelle kommt der Fahrtwind von vorn
       const fahrt = this.bewegung === 'rennen' ? 7 : 0;
       f.weiches?.schritt(dt, this.zeit, this.wind.set(-Math.sin(this.winkel) * fahrt + 0.4, 0, -Math.cos(this.winkel) * fahrt));
-      f.kette?.schritt(dt, 0, 0, 0.3);
+      f.kette?.schritt(dt, 0, () => 0, 0.3);
       const k = f.kamera, gr = this.s.gross;
       const ganz = z?.hoch ?? this.s.ganz ?? 2.5, mitte = z?.mitte ?? this.s.mitte ?? 1.02, voll = z?.breit ?? ganz * 0.6, hoch = ganz + (0.92 * gr - ganz) * t;      // sichtbare Höhe in Metern
       const breit = voll + (0.80 * gr - voll) * t;

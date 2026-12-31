@@ -121,7 +121,7 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
   },
   kai: {
     // Rudert im schweren Anzug wie eine Windmühle, die Beine stapfen in der Luft
-    zappelt: { tempo: 1.6, beine: 0.6, knie: 0.6, versatz: 0.5, hocke: 0.15, heben: 0.6, arme: 0.95, seit: 0.75, armversatz: 0.5, streckt: 1.2, windet: 0.3, baeumt: 0.05, schlaengelt: 0.05, kopf: 0.35, zerrt: 1.2 },
+    zappelt: { tempo: 1.6, beine: 0.6, knie: 0.6, versatz: 0.5, hocke: 0.15, heben: 0.6, arme: 0.95, seit: 0.75, armversatz: 0.5, streckt: 1.2, windet: 0.3, baeumt: 0.05, schlaengelt: 0.05, kopf: 0.35, zerrt: 1.2, schlaff: 0.45 },
     schlaege: BEEPBOBS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', null], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 8,
     waffe: { hammer: ['klinge', 1.28, 'klinge', 0.30], faust: ['muendung', 0.05, 'unterarmR', 0.10], fuss: ['fussR', 0.24, 'unterschenkelR', 0.06] },
     // Der Helm hat keinen Mund, die Augen zeigen die Stimmung
@@ -205,7 +205,6 @@ export class FigurBild {
   /** Die Waffe reagiert darauf, wie oft sie gerade im Einsatz ist. */
   readonly glut: Waffenglut;
   private straff = 0;
-  private bodenHoehe = -999;
   private readonly pa = new Vector3();
   private readonly pi = new Vector3();
   private blitz = 0;
@@ -272,7 +271,7 @@ export class FigurBild {
       return k;
     });
     figur.updateWorldMatrix(true, true);
-    this.griff = new Griffhaltung(knochen, (this.werte.bildHoehe ?? this.werte.hoehe) / 1000);
+    this.griff = new Griffhaltung(knochen, (this.werte.bildHoehe ?? this.werte.hoehe) / 1000, name === 'sojina' ? 'griff' : '');
     // Ein selbst gebauter Skin bringt eigene schwingende Teile mit, siehe skinmodell.ts
     this.weiches = new Weiches(knochen, skin ? weichFuer(name, (n) => knochen.has(n)) : WEICH[name]);
     if (skin) Object.assign(this.weiches, { haube: skin.haube, gepaeck: skin.gepaeck });
@@ -506,6 +505,14 @@ export class FigurBild {
   private readonly rest = new Vector3();
   private readonly zuletzt = new Vector3();
 
+  private fussHoehe = 0;
+  /** Oberste Fläche unter ihr an der Stelle `x`, in Metern. Neben der Kante geht es tief hinunter. */
+  private readonly bodenBei = (x: number): number => {
+    let h = -999;
+    for (const p of flaechen.jetzt) if (x * 1000 >= p.links && x * 1000 <= p.rechts && p.oben <= this.fussHoehe + 60) h = Math.max(h, hoeheBei(p, x * 1000) / 1000);
+    return h;
+  };
+
   /** Schwerelosigkeit, 0 bis 1: Dann legt sie sich in die Bewegung und wiegt sich. */
   schwebt = 0;
 
@@ -513,6 +520,7 @@ export class FigurBild {
   wehre(dt: number): void { this.griff.wehre(dt, this.gehaltenVon, this.aussehen.zappelt); }
 
   schritt(dt: number, zeit: number, alt: Kaempfer, neu: Kaempfer, a: number): void {
+    this.fussHoehe = neu.y;
     const altY = fussVon(alt), neuY = fussVon(neu), sprung = Math.abs(neu.x - alt.x) > 1500 || Math.abs(neuY - altY) > 1500;
     const u = sprung ? 1 : a;
     this.griff.zurueck();
@@ -731,7 +739,7 @@ export class FigurBild {
     // Tempoänderung im freien Flug, in m/s²: zieht beim Steigen auch an allem Weichen. Beim Fallen lässt der Zug nach, dann bläst der Fahrtwind es hoch
     const takt = SCHRITTE_PRO_SEKUNDE * (SPIELTEMPO / 100);
     const sog = neu.boden < 0 && neu.starre === 0 ? MathUtils.clamp((neu.vy - alt.vy) * 0.001 * takt * takt, -60, 0) : 0;
-    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenHoehe, gemeinsam.uWind.value + gemeinsam.uBoe.value * 9, sog);     // Eisen bleibt auch im Fallen schwer
+    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenBei, gemeinsam.uWind.value + gemeinsam.uBoe.value * 9, sog);     // Eisen bleibt auch im Fallen schwer
     if (schwingt) {
       const { aussen, innen } = this.waffe[waffe];
       const akt = this.akt[s[0]], ziel = akt.time;
@@ -766,7 +774,9 @@ export class FigurBild {
       pendle(altern);
     }
     this.griff.beuge(dt, this.packt, neu.blick);
-    if (g0) this.griff.zappel(g0, this.aussehen.zappelt, this.dreh.getWorldQuaternion(this.koerper));
+    if (g0) this.griff.zappel(g0, this.aussehen.zappelt, this.dreh.getWorldQuaternion(this.koerper), this.bodenBei);
+    // Umgehauen: schlaff auf dem Boden, bis sie sich wieder aufrappelt
+    else if (neu.lage === Lage.Liegen) this.griff.sinke(MathUtils.smoothstep(z, 2, 10) * (1 - MathUtils.smoothstep(z, KAMPF.liegen * 0.45, KAMPF.liegen * 0.7)) * 0.8 * (this.aussehen.zappelt.schlaff ?? 1), this.dreh.getWorldQuaternion(this.koerper), this.bodenBei);
     this.exo?.ziele(neu.starre > 0 ? 0 : dt, zeit, neu);
     this.exo?.glimme(neu.starre > 0 ? 0 : dt, zeit, neu);
     // Beim Abklopfen und Schnaufen geht der Körper mit
@@ -781,7 +791,7 @@ export class FigurBild {
       this.bogen.ruecke(this.qa.set(0, aussen[1], 0).applyMatrix4(aussen[0].matrixWorld).sub(this.pa), this.qi.set(0, innen[1], 0).applyMatrix4(innen[0].matrixWorld).sub(this.pi));
     }
     // Leichte Brise von links, der Fahrtwind kommt von selbst dazu
-    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)) + gemeinsam.uBoe.value * (8.5 + 2.5 * Math.sin(zeit * 9 + this.mitte.x)), 0, 0), sog * MathUtils.smoothstep(vy, -2, 3));
+    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)) + gemeinsam.uBoe.value * (8.5 + 2.5 * Math.sin(zeit * 9 + this.mitte.x)), 0, 0), sog * MathUtils.smoothstep(vy, -2, 3), this.bodenBei);
 
     // Die Laterne wirft immer einen warmen Schein, beim Aufladen einen großen
     if (this.lampe && dt > 0) {
@@ -875,7 +885,6 @@ export class FigurBild {
     for (const p of flaechen.jetzt) {
       if (x * 1000 >= p.links && x * 1000 <= p.rechts && p.oben <= neu.y + 60) { const h = hoeheBei(p, x * 1000) / 1000; if (h > boden) { boden = h; hang = p.profil ? Math.atan((hoeheBei(p, x * 1000 + 150) - hoeheBei(p, x * 1000 - 150)) / 300) : 0; } }
     }
-    this.bodenHoehe = boden;
     const hoch = y - boden;
     this.fleck.visible = hoch < 9;
     this.fleck.position.set(0, -hoch + 0.015, 0.02);

@@ -36,6 +36,10 @@ Neu dazu: Wer gehalten wird, wehrt sich auf seine eigene Art. Tilda strampelt wi
 4. Werdet ihr selbst gehalten, drückt schnell Angriff, um euch loszureißen.
 5. Haltet ihr jemanden und er zappelt immer wilder, werft schnell: Gleich ist er frei.
 
+### Alles hängt jetzt zur Erde
+
+Wird jemand waagerecht über den Kopf gehoben, hängen Haare, Zöpfe, Mäntel, Röcke, Onnos Laterne und Sojinas Schwert jetzt nach unten, wie in echt. Vorher standen sie zur Seite oder nach oben ab. Auch der Körper gibt nach: Arme und Beine sinken, der Rücken biegt sich leicht durch. Beepbob bleibt in seinem schweren Anzug steifer. Wer umgehauen am Boden liegt, liegt schlaffer da, und Haare und Stoff sinken auf den Boden. An der Kante hängen sie seitlich hinunter. Im Stehen, Rennen und Drehen schwingt alles wie bisher.
+
 ## Arenen
 
 ### Der Sturm auf dem Dachgarten ist schwächer

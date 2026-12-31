@@ -1,4 +1,4 @@
-import { MathUtils, Quaternion, Vector3, type Bone } from 'three';
+import { MathUtils, Matrix4, Quaternion, Vector3, type Bone } from 'three';
 import { Schlag } from '../regeln/angriffe';
 import { HEBEN, griffart, type Griffart } from '../regeln/heben';
 import { Lage, verbuendet, type Zustand } from '../regeln/spiel';
@@ -52,6 +52,8 @@ export interface Zappelart {
   kopf: number;
   /** Bewegt den ganzen Körper in den Händen. */
   zerrt: number;
+  /** So weit geben Arme, Beine und Rücken der Schwerkraft nach, wenn sie quer liegt. Ohne Angabe 1, steife Rüstung weniger. */
+  schlaff?: number;
 }
 
 /** Hier packt man jemanden: Kleine an der Mitte, Gleiche an der Hüfte, Große an den Beinen. */
@@ -122,6 +124,8 @@ export class Griffhaltung {
   private readonly brust: Bone;
   private readonly hals: Bone;
   private readonly kopf: Bone;
+  /** Lose Waffe in der Hand, hochgehoben hängt sie zur Erde. */
+  private readonly waffe: Bone | null;
   private readonly stand: { b: Bone; q: Quaternion; p: Vector3 }[];
   private gemerkt = false;
   private staerke = 0;
@@ -130,7 +134,8 @@ export class Griffhaltung {
   private readonly fuss: readonly [Vector3, Vector3] = [new Vector3(), new Vector3()];
 
   /** In Ruhehaltung aufrufen, die Weltmatrizen müssen stimmen. `scheitel`: sichtbare Höhe in Metern. */
-  constructor(knochen: ReadonlyMap<string, Bone>, scheitel: number) {
+  constructor(knochen: ReadonlyMap<string, Bone>, scheitel: number, waffe = '') {
+    this.waffe = knochen.get(waffe) ?? null;
     const k = (n: string) => { const b = knochen.get(n); if (!b) throw new Error(`Knochen fehlt: ${n}`); return b; };
     const glied = (a: string, b: string, c: string, s: string): Glied => ({ oben: k(a + s), unten: k(b + s), ende: k(c + s) });
     this.arme = [glied('oberarm', 'unterarm', 'hand', 'L'), glied('oberarm', 'unterarm', 'hand', 'R')];
@@ -139,7 +144,7 @@ export class Griffhaltung {
     const o = (b: Bone) => new Vector3().setFromMatrixPosition(b.matrixWorld), lang = (g: Glied) => o(g.oben).distanceTo(o(g.unten)) + o(g.unten).distanceTo(o(g.ende));
     const [arm] = this.arme, [bein] = this.beine;
     this.mass = { huefte: o(this.huefte).y, taille: o(this.bauch).y, brust: o(this.brust).y, knie: o(bein.unten).y, schulter: o(arm.oben).y, halb: Math.abs(o(arm.oben).x), arm: lang(arm), bein: lang(bein), scheitel };
-    this.stand = [this.huefte, this.bauch, this.brust, ...[...this.arme, ...this.beine].flatMap((g) => [g.oben, g.unten, g.ende])].map((b) => ({ b, q: new Quaternion(), p: new Vector3() }));
+    this.stand = [this.huefte, this.bauch, this.brust, ...[...this.arme, ...this.beine].flatMap((g) => [g.oben, g.unten, g.ende]), ...(this.waffe ? [this.waffe] : [])].map((b) => ({ b, q: new Quaternion(), p: new Vector3() }));
   }
 
   /** Ganz am Anfang jedes Bildes: Der Mixer schreibt unveränderte Werte nicht neu. */
@@ -148,12 +153,70 @@ export class Griffhaltung {
     this.gemerkt = false;
   }
 
+  private merke(): void {
+    if (this.waffe) this.amGuertel.copy(this.huefte.matrixWorld).invert().multiply(this.waffe.matrixWorld);
+    if (this.gemerkt) return;
+    for (const s of this.stand) { s.q.copy(s.b.quaternion); s.p.copy(s.b.position); }
+    this.gemerkt = true;
+  }
+
+  /**
+   * Quer in der Luft oder umgehauen am Boden: Arme und Beine sinken zur Erde, der Rücken biegt sich leicht durch.
+   * `boden`: Höhe der Fläche an einer Stelle. Nichts sinkt hindurch, neben der Kante hängt es herunter.
+   */
+  sinke(stark: number, koerper: Quaternion, boden: (x: number) => number): void {
+    if (stark < 0.01) return;
+    this.merke();
+    const quer = this.achsen.quer.set(1, 0, 0).applyQuaternion(koerper), M = this.mass, dick = M.halb * 0.35;
+    this.senke(this.bauch, this.brust, 0.08 * stark, boden, dick * 2);
+    this.senke(this.brust, this.hals, 0.15 * stark, boden, dick * 2);
+    this.senke(this.hals, this.kopf, 0.3 * stark, boden, dick * 2);
+    for (const g of this.beine) {
+      this.senke(g.oben, g.unten, 0.4 * stark, boden, dick);
+      this.senke(g.unten, g.ende, 0.5 * stark, boden, dick, quer);
+    }
+    for (const g of this.arme) {
+      this.senke(g.oben, g.unten, 1.25 * stark, boden, dick);
+      this.senke(g.unten, g.ende, 1.1 * stark, boden, dick * 0.7);
+    }
+    if (!this.waffe) return;
+    this.steckt();
+  }
+
+  /** Die Waffe steckt jetzt im Gürtel, im Skelett gehört sie aber zur Hand. Sie bleibt an der Hüfte, wenn der Arm fällt oder rudert. */
+  private steckt(): void {
+    const w = this.waffe!;
+    this.m.copy(w.parent!.matrixWorld).invert().multiply(this.huefte.matrixWorld).multiply(this.amGuertel).decompose(w.position, w.quaternion, w.scale);
+    w.updateMatrixWorld(true);
+  }
+  private readonly m = new Matrix4();
+  private readonly amGuertel = new Matrix4();
+
+  /** Dreht einen Knochen höchstens um `weit` so, dass sein Ende nach unten zeigt. `nur`: Das Knie beugt sich bloß um diese Achse. */
+  private senke(k: Bone, ende: Bone | null, weit: number, boden: (x: number) => number, dick: number, nur?: Vector3): void {
+    const { a, b, c, d } = this.t;
+    a.setFromMatrixPosition(k.matrixWorld);
+    if (ende) b.setFromMatrixPosition(ende.matrixWorld).sub(a); else b.set(0, 1, 0).transformDirection(k.matrixWorld);
+    const l = b.length();
+    d.set(b.z, 0, -b.x);        // Achse, um die es auf kürzestem Weg nach unten geht
+    if (l < 1e-4 || d.lengthSq() < 1e-6 * l * l) return;
+    d.normalize();
+    let w = Math.min(weit, Math.acos(MathUtils.clamp(-b.y / l, -1, 1)));
+    if (nur) { w *= Math.max(0, d.dot(nur)); d.copy(nur); }
+    for (let i = 0; i < 5; i++, w *= 0.6) {
+      c.copy(b).applyAxisAngle(d, w).add(a);
+      const h = boden(c.x) + dick;
+      if (c.y > h || c.y < h - 0.6) break;
+      if (i === 4) return;
+    }
+    this.drehe(k, d, w);
+  }
+
   /** Nach der Bewegung, vor dem Ausdruck: der Körper beugt sich und richtet sich auf. */
   beuge(dt: number, paar: Griffpaar | null, blick: number): void {
     this.staerke = MathUtils.damp(this.staerke, paar ? paar.haltung : 0, 26, dt);
     if (!paar && this.staerke < 0.01) { this.staerke = 0; return; }
-    for (const s of this.stand) { s.q.copy(s.b.quaternion); s.p.copy(s.b.position); }
-    this.gemerkt = true;
+    this.merke();
     if (this.staerke < 0.01) return;
     const { a, b, d, e } = this.t, M = this.mass;
     if (paar && !paar.wirft) this.tief = this.wieTief(paar) * (1 - MathUtils.smoothstep(paar.hebt, 0, 0.75));
@@ -205,7 +268,11 @@ export class Griffhaltung {
   }
 
   /** Nach der Bewegung für den Gehaltenen: strampeln, rudern, winden. `koerper` dreht von der Figur in die Welt. */
-  zappel(paar: Griffpaar, art: Zappelart, koerper: Quaternion): void {
+  zappel(paar: Griffpaar, art: Zappelart, koerper: Quaternion, boden: (x: number) => number): void {
+    this.merke();
+    // Grundhaltung unter dem Zappeln. Wer sich heftig wehrt, spannt sich an
+    const haengt = Math.abs(Math.sin(paar.winkel)) * glatt(paar.hebt, 0.2, 1) * (art.schlaff ?? 1) * (1 - 0.6 * Math.min(1, this.eifer));
+    this.sinke(haengt, koerper, boden);
     const s = this.zeigt * (1 + 0.25 * this.ruck), w = this.runde * Math.PI * 2, { quer, hoch, vorn } = this.achsen;
     quer.set(1, 0, 0).applyQuaternion(koerper); hoch.set(0, 1, 0).applyQuaternion(koerper); vorn.set(0, 0, 1).applyQuaternion(koerper);
     // Unten am Boden ist für die Beine noch kein Platz
@@ -232,6 +299,10 @@ export class Griffhaltung {
       this.drehe(g.oben, quer, (-art.heben + Math.sin(p) * art.arme) * s);
       this.drehe(g.oben, vorn, seite * (0.5 + 0.5 * Math.cos(p)) * art.seit * s);
     });
+    if (this.waffe) {
+      this.steckt();
+      this.senke(this.waffe, null, 0.9 * haengt, boden, 0.03);
+    }
   }
   private readonly achsen = { quer: new Vector3(), hoch: new Vector3(), vorn: new Vector3() };
 

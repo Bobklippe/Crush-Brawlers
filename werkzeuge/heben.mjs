@@ -1,4 +1,5 @@
-// Greifen, Heben und Werfen bei allen Größenunterschieden. Aufruf: node werkzeuge/heben.mjs [greifer,…|alle] [gehaltene,…|alle] [halten|wurf|zappeln] [adresse]
+// Greifen, Heben und Werfen bei allen Größenunterschieden. Aufruf: node werkzeuge/heben.mjs [greifer,…|alle] [gehaltene,…|alle] [halten|wurf|zappeln|liegen] [adresse]
+// liegen: der zweite liegt umgehauen da, erst mitten auf der Fläche, dann an der Kante (Haare, Stoff und Waffe sollen flach liegen oder herabhängen).
 // zappeln: oben ruhig gehalten, unten drückt der Gehaltene schnell zum Befreien.
 // Jede neue Figur hier gegen den kleinsten und den größten Crush prüfen. Bilder: pruefbilder/heben_<greifer>_<gehaltener>.png, von links nach rechts der Ablauf.
 import { starteBrowser } from './browser.mjs';
@@ -30,7 +31,20 @@ for (const a of liste(wer)) for (const b of liste(wen)) {
     ? [['x', 100], ['x', -100], ['y', 100], ['y', -100]].flatMap(([q, v]) => [6, 11, 20].map((n) => [...ab, [24, r], [n, { [q]: v }]]))
     : [5, 8, 11, 15, 18, 26].map((n) => [...ab, [n, r]]);
   if (was === 'zappeln') szenen.splice(0, 9, ...[[24, false], [24, true]].flatMap(([n, druck]) => [[...ab, [12, r], [n - 12, r, druck]], ...[1, 2, 3, 4, 5].map(() => [[4, r, druck]])]));
-  const bilder = []; for (const f of szenen) { await auf(f, f[0] !== ab[0]); bilder.push((await s.screenshot()).toString('base64')); }
+  if (was === 'liegen') szenen.splice(0, 9);
+  const bilder = [];
+  if (was === 'liegen') for (const kante of [false, true]) for (const n of [2, 6, 10, 14, 18, 23]) {
+    await s.evaluate(([kante, n]) => {
+      const p = window.pruefung, z = p.zustand(), [x, y] = z.kaempfer, f = z.plattformen?.[0] ?? { links: -9000, rechts: 9000 };
+      Object.assign(x, { x: -4000, vx: 0, partner: -1, lage: 0 });
+      const ort = kante ? f.rechts - 250 : 0;
+      if (n === 2) { Object.assign(y, { x: ort, y: 0, vx: 0, vy: 0, boden: 0, lage: 0, zeit: 0, blick: -1, partner: -1, starre: 0, schutz: 0, taumelt: false }); p.lauf(20); Object.assign(y, { lage: 12, zeit: 0 }); }
+      while (y.lage === 12 && y.zeit < n) p.lauf(1);
+      const v = p.welt.figuren[1].mitte.clone(); p.welt.fest = { auge: v.clone().set(ort / 1000, 1.3, 5.2), ziel: v.clone().set(ort / 1000, 0.5, 0) }; p.lauf(0);
+    }, [kante, n]);
+    bilder.push((await s.screenshot()).toString('base64'));
+  }
+  for (const f of szenen) { await auf(f, f[0] !== ab[0]); bilder.push((await s.screenshot()).toString('base64')); }
   const spalten = 6, z = Math.ceil(bilder.length / spalten);
   await s.setViewportSize({ width: B * spalten, height: H * z });
   await s.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${spalten},${B}px)">${bilder.map((x) => `<img src="data:image/png;base64,${x}" width="${B}" height="${H}">`).join('')}</body>`);

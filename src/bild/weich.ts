@@ -29,7 +29,7 @@ export interface WeichesTeil {
   dick: number;
 }
 /** Kugeln am Körper, an denen Weiches abgleitet. Ort im Modell in Ruhehaltung (x, y hoch, z vorn). */
-export interface Koerperkugel { knochen: string; ort: readonly [number, number, number]; r: number; /** Gilt nur mit diesem Rückenteil und nur für Halstuch und Zöpfe, damit sie auf dem Gepäck liegen. */ gepaeck?: string }
+export interface Koerperkugel { knochen: string; ort: readonly [number, number, number]; r: number; /** Gilt nur mit diesem Rückenteil und nur für Halstuch und Zöpfe, damit sie auf dem Gepäck liegen. */ gepaeck?: string; /** Zählt nur, wenn sie quer liegt oder hängt: Dann fällt Haar neben dem Gesicht herunter statt hindurch. */ liegt?: boolean }
 export interface WeicheFigur { teile: readonly WeichesTeil[]; koerper: readonly Koerperkugel[] }
 
 const schal = (s: string, schwer: number): WeichesTeil =>
@@ -78,6 +78,7 @@ export const WEICH = {
       haarkranz('l'), haarkranz('r'), haarkranz('h'),
     ],
     koerper: [
+      { knochen: 'kopf', ort: [0, 1.7, 0], r: 0.13, liegt: true },
       { knochen: 'brust', ort: [0, 1.28, 0.02], r: 0.19 },
       { knochen: 'huefte', ort: [0, 0.82, 0], r: 0.17 },
       { knochen: 'oberschenkelL', ort: [0.135, 0.66, 0], r: 0.17 },
@@ -92,6 +93,7 @@ export const WEICH = {
     teile: [...['vl', 'sl', 'hl', 'vr', 'sr', 'hr'].map(locken), ...['v', 'l', 'h', 'r'].map(hemdsaum)],
     koerper: [
       { knochen: 'huefte', ort: [0, 0.32, 0.005], r: 0.10 },
+      { knochen: 'kopf', ort: [0, 0.74, 0], r: 0.16, liegt: true },
       { knochen: 'oberschenkelL', ort: [0.055, 0.25, 0], r: 0.075 },
       { knochen: 'oberschenkelR', ort: [-0.055, 0.25, 0], r: 0.075 },
     ],
@@ -104,6 +106,7 @@ export const WEICH = {
     ],
     koerper: [
       { knochen: 'brust', ort: [0, 1.36, -0.01], r: 0.150 },
+      { knochen: 'kopf', ort: [0, 1.66, 0], r: 0.12, liegt: true },
       { knochen: 'bauch', ort: [0, 1.18, -0.01], r: 0.115 },
       { knochen: 'huefte', ort: [0, 0.98, -0.01], r: 0.150 },
       { knochen: 'oberschenkelL', ort: [0.095, 0.78, 0.01], r: 0.135 },
@@ -168,13 +171,18 @@ export function weichFuer(art: keyof typeof WEICH, da: (knochen: string) => bool
 }
 
 interface Glied { knochen: Bone; ruhe: Quaternion; laenge: number; p: Vector3; v: Vector3; q: Quaternion }
-interface Kette { teil: WeichesTeil; eltern: Object3D; glieder: Glied[]; ort: Vector3; ortAlt: Vector3; dreh: Quaternion; drehAlt: Quaternion; mitte: Vector3; wirbel: Vector3; mass: number; ph: number }
-interface Kugel { gepaeck: string | undefined; knochen: Bone; lokal: Vector3; r: number; ort: Vector3; alt: Vector3 }
+interface Kette { teil: WeichesTeil; eltern: Object3D; glieder: Glied[]; ort: Vector3; ortAlt: Vector3; dreh: Quaternion; drehAlt: Quaternion; mitte: Vector3; wirbel: Vector3; mass: number; ph: number; /** Oben in Ruhehaltung, vom Elternknochen aus. */ oben: Vector3; /** So weit liegt oder hängt der Körper quer, 0 bis 1. */ kippt: number; haengt: boolean }
+interface Kugel { liegt: boolean; gepaeck: string | undefined; knochen: Bone; lokal: Vector3; r: number; ort: Vector3; alt: Vector3 }
 
 const TAKT = 1 / 120;
 const HOCH = new Vector3(0, 1, 0);
 /** Zuschlag auf die Fliehkraft, weil die Reibung einen Teil schluckt. Klein halten: Bei langsamem Drehen soll alles hängen. */
 const FLIEH = 0.22;
+/** Liegt der Körper quer oder kopfüber, zieht die Erde stärker als die Form: Schwerkraft, Rest der Federkraft, größter Knick. */
+const LIEGT = { schwer: 34, feder: 0.1, knick: 1.5, ansatz: 2.5 };
+/** Was von selbst steht oder fliegt, hängt nie herunter. */
+const STEHT = /^(drohne|vogel_)/;
+export type Boden = (x: number) => number;
 
 export class Weiches {
   private readonly ketten: Kette[] = [];
@@ -204,7 +212,7 @@ export class Weiches {
       const glieder = kn.map((b, i): Glied => ({
         knochen: b, ruhe: b.quaternion.clone(), laenge: (kn[i + 1] ?? b).position.length(), p: new Vector3(), v: new Vector3(), q: new Quaternion(),
       }));
-      this.ketten.push({ teil, eltern: kn[0]!.parent!, glieder, ort: new Vector3(), ortAlt: new Vector3(), dreh: new Quaternion(), drehAlt: new Quaternion(), mitte: new Vector3(), wirbel: new Vector3(), mass: 1, ph: nr * 1.7 });
+      this.ketten.push({ teil, eltern: kn[0]!.parent!, glieder, ort: new Vector3(), ortAlt: new Vector3(), dreh: new Quaternion(), drehAlt: new Quaternion(), mitte: new Vector3(), wirbel: new Vector3(), mass: 1, ph: nr * 1.7, oben: new Vector3(), kippt: 0, haengt: !STEHT.test(teil.kette[0]!) });
     });
     // Modellraum: alles oberhalb des Skeletts zählt nicht mit
     let wurzel: Object3D = k(figur.koerper[0]!.knochen);
@@ -212,11 +220,12 @@ export class Weiches {
     const oben = wurzel.parent!;
     oben.updateWorldMatrix(true, true);
     this.traeger = oben;
+    for (const k of this.ketten) k.oben.copy(HOCH).transformDirection(oben.matrixWorld).applyQuaternion(k.eltern.getWorldQuaternion(new Quaternion()).invert());
     const zurueck = new Matrix4().copy(oben.matrixWorld);
-    for (const { knochen: n, ort, r, gepaeck } of figur.koerper) {
+    for (const { knochen: n, ort, r, gepaeck, liegt = false } of figur.koerper) {
       const b = k(n);
       const lokal = new Vector3(...ort).applyMatrix4(zurueck).applyMatrix4(new Matrix4().copy(b.matrixWorld).invert());
-      this.kugeln.push({ gepaeck, knochen: b, lokal, r, ort: new Vector3(), alt: new Vector3() });
+      this.kugeln.push({ liegt, gepaeck, knochen: b, lokal, r, ort: new Vector3(), alt: new Vector3() });
     }
   }
 
@@ -225,8 +234,9 @@ export class Weiches {
 
   /** Nach der Bewegung des Körpers aufrufen, wenn alle Weltmatrizen stimmen. `wind` in m/s.
    * `sog` (0 oder negativ, m/s²): So stark bremst die Schwerkraft des Spiels die Figur in der Luft. Sie ist viel stärker
-   * als die echte und muss auch am Stoff ziehen, sonst flöge beim Hochspringen alles nach oben. */
-  schritt(dt: number, zeit: number, wind: Vector3, sog = 0): void {
+   * als die echte und muss auch am Stoff ziehen, sonst flöge beim Hochspringen alles nach oben.
+   * `boden`: Höhe der Fläche an einer Stelle. Darauf bleibt liegen, was an einem liegenden Körper herabhängt. */
+  schritt(dt: number, zeit: number, wind: Vector3, sog = 0, boden?: Boden): void {
     const { a, b, c, s, q, r, d, w: luftzug, f: flieh } = this.t;
     for (const g of this.kugeln) {
       g.alt.copy(g.ort);
@@ -257,9 +267,13 @@ export class Weiches {
         k.ortAlt.copy(k.ort);
         k.drehAlt.copy(k.dreh);
       }
+      // Aufrecht bleibt alles beim Alten. Quer oder kopfüber gibt die Form nach und die Schwerkraft gewinnt, bei schnellen Saltos kaum
+      const quer = k.haengt ? MathUtils.smoothstep(Math.acos(MathUtils.clamp(b.copy(k.oben).applyQuaternion(k.dreh).y, -1, 1)), 0.7, 1.35) : 0;
+      k.kippt = neu ? quer : MathUtils.damp(k.kippt, quer, quer > k.kippt ? 14 : 30, zeitraum);
+      const kippt = k.kippt < 0.01 ? 0 : k.kippt, schwer = MathUtils.lerp(teil.schwer, Math.max(teil.schwer, LIEGT.schwer), kippt), weich = 1 - (1 - LIEGT.feder) * kippt;
       const reib = teil.reibung, takt = h > 0 ? 1 / (h * n) : 0;
       const kx = (k.ort.x - k.ortAlt.x) * takt, ky = (k.ort.y - k.ortAlt.y) * takt, kz = (k.ort.z - k.ortAlt.z) * takt;
-      const knick = MathUtils.degToRad(teil.knick), fest = this.haube && teil.kette[0]!.startsWith('haar_') ? 0.06 : 1, spitze = fest < 1 && teil.kette[0]!.startsWith('haar_v') ? 0.15 : 1;
+      const eng = MathUtils.degToRad(teil.knick), knick = MathUtils.lerp(eng, Math.max(eng, LIEGT.knick), kippt), fest = this.haube && teil.kette[0]!.startsWith('haar_') ? 0.06 : 1, spitze = fest < 1 && teil.kette[0]!.startsWith('haar_v') ? 0.15 : 1;
       // Wippen und Drehen des Körpers macht alles Weiche größtenteils mit, sonst schleudert jeder Schritt es hoch.
       // Nur die Fortbewegung der ganzen Figur (Laufen, Springen, Fallen) wirkt voll.
       const mit = this.t.m2.set(kx, ky, kz).addScaledVector(this.fahrt, -takt).multiplyScalar(0.65 * h);
@@ -288,34 +302,38 @@ export class Weiches {
           const f = teil.flattern, w = zeit - (n - j) * h;
           const stoss = Math.sin(w * 7.3 + k.ph - i * 1.2) + 0.6 * Math.sin(w * 11.9 + k.ph * 2 - i * 1.9);
           const fahrt = Math.min(1, 0.12 + g.v.length() * 0.10) * f * 9;
-          const luft = teil.luft * (1 + i * 0.12), feder = teil.feder[i] ?? 0;
+          const luft = teil.luft * (1 + i * 0.12), feder = (teil.feder[i] ?? 0) * weich;
           c.copy(a).addScaledVector(form, l).sub(g.p).multiplyScalar(feder);
           // Fliehkraft: von der Drehachse weg nach außen
           flieh.copy(g.p).sub(k.mitte);
           c.addScaledVector(flieh, FLIEH * k.wirbel.lengthSq()).addScaledVector(k.wirbel, -FLIEH * k.wirbel.dot(flieh));
           if (absteht > 0) c.addScaledVector(flieh, absteht * 24 / Math.max(flieh.length(), 0.01)).y += absteht * teil.schwer;
           c.x += (luftzug.x - g.v.x) * luft + (kx - g.v.x) * reib + stoss * fahrt * 0.35;
-          c.y += (luftzug.y - g.v.y) * luft + (ky - g.v.y) * reib - teil.schwer + sog + stoss * fahrt * 0.6;
+          c.y += (luftzug.y - g.v.y) * luft + (ky - g.v.y) * reib - schwer + sog + stoss * fahrt * 0.6;
           c.z += (luftzug.z - g.v.z) * luft + (kz - g.v.z) * reib + Math.cos(w * 5.7 + k.ph - i) * fahrt * 0.6;
           g.p.add(mit);
           s.copy(g.p);
           g.v.addScaledVector(c, h);
           g.p.addScaledVector(g.v, h);
           // Länge halten, nicht in den Körper, nicht zu stark knicken
-          if (teil.dick > 0) {
+          if (teil.dick > 0 || kippt > 0) {
             for (const o of this.kugeln) {
               if (o.gepaeck && !(aufGepaeck && this.gepaeck.includes(o.gepaeck))) continue;
               c.lerpVectors(o.alt, o.ort, u);
-              const weg = c.distanceTo(g.p), soll = (o.r + teil.dick) * mass;
+              const weg = c.distanceTo(g.p), soll = (o.r * (o.liegt || !teil.dick ? kippt : 1) + teil.dick) * mass;
               if (weg < soll && weg > 1e-5) g.p.sub(c).multiplyScalar(soll / weg).add(c);
             }
+          }
+          if (boden && kippt > 0) {
+            const tief = boden(g.p.x) + 0.015 + teil.dick * mass * 0.5 - g.p.y;
+            if (tief > 0 && tief < 0.3) g.p.y += tief;
           }
           c.copy(g.p).sub(a);
           if (c.lengthSq() < 1e-10) c.copy(form);
           c.normalize();
           const winkel = form.angleTo(c);
           d.setFromUnitVectors(form, c);
-          const grenze = knick * (i ? spitze : fest);
+          const grenze = i ? knick * spitze : MathUtils.lerp(knick, LIEGT.ansatz, kippt) * fest;
           if (winkel > grenze) {
             r.identity().slerp(d, grenze / winkel);
             d.copy(r);
