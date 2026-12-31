@@ -80,6 +80,12 @@ Die Runen auf Sojinas Klinge leuchten nicht nur, jetzt hört man sie auch. Mit j
 2. Fünfmal treffen, ohne lange Pause dazwischen.
 3. Beim fünften Treffer singt die Klinge auf.
 
+## Skins und Aussehen
+
+### Englische Namen für alle Skin-Teile
+
+Im englischen Spiel hatten die Teile im Skin-Editor nur Bilder. Jetzt steht unter jedem Teil auch sein Name, über 460 Stück für alle fünf Crushes.
+
 ## Menüs, Lobby und Online
 
 ### Abstimmen in der Lobby

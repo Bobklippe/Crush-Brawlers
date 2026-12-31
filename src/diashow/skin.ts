@@ -6,6 +6,7 @@ import { einstellungen } from '../einstellungen';
 import { stilVon, type Stilart } from '../bild/spurstil';
 import { gleicheAb, loescheSkin, PLAETZE, skinsVon, speichereSkin, trage, type EigenerSkin } from '../skins';
 import { grundbild, grundskinsVon, type Grundskin } from '../grundskins';
+import { TEILNAMEN } from './teilnamen';
 import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, mehrere, OHNE_NETZ, verdraengt, zerlege } from './anprobe';
 import { ohneWirkung, WIRKUNG, type Wirkungswahl } from './wirkung';
 import { ABSCHNITTE, alsText, leererSkin, ueberschrift, type Abschnitt, type Skin } from './abschnitte';
@@ -21,12 +22,13 @@ const HOECHSTENS = 1450;
 const EN = (): boolean => einstellungen.sprache === 'en';
 const T = (de: string, en: string): string => (EN() ? en : de);
 const sicher = (x: string): string => x.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-/** Kachel für ein Teil: im Deutschen mit Namen, im Englischen spricht das Bild. */
+/** Kachel für ein Teil mit Bild und Namen. */
 function kachel(figur: Sammlung['figur'], a: Abschnitt, g: readonly [string, string], daten: string, name: string, nr: number): string {
+  const zeigt = sicher(EN() ? TEILNAMEN[name] ?? `${a.en} ${nr}` : name);
   const stil = (OHNE_NETZ as readonly string[]).includes(g[0]) ? stilVon(figur, g[0] as Stilart, g[1]) : null;
   const ton = (c: { r: number; g: number; b: number }, m = Math.max(c.r, c.g, c.b)) => `rgb(${[c.r, c.g, c.b].map((x) => Math.round(Math.sqrt(x / m) * 255)).join(' ')})`;
   const bild = stil ? `<i class="${g[0]}" style="--a:${ton(stil.haupt)};--b:${ton(stil.zweite)}"></i>` : `<img src="${import.meta.env.BASE_URL}teile/${figur}/${g[0]}_${g[1]}.webp" alt="" loading="lazy" />`;
-  return `<button class="kachel" ${daten} title="${EN() ? '' : sicher(name)}" aria-label="${EN() ? `${a.en} ${nr}` : sicher(name)}">${bild}<span>${EN() ? '' : sicher(name)}</span></button>`;
+  return `<button class="kachel" ${daten} title="${zeigt}" aria-label="${zeigt}">${bild}<span>${zeigt}</span></button>`;
 }
 
 /** Manche Handytastaturen setzen die Schreibmarke nach dem Buchstaben an den Anfang, dann schriebe man rückwärts. Sie kommt zurück an ihre Stelle. */
