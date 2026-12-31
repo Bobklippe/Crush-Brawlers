@@ -61,6 +61,7 @@ try {
     pruefe(`${art}: Die Liste rollt in sich und bleibt niedrig`, await s.evaluate(() => { const u = document.querySelector('.arbeit ul'); return u.scrollHeight > u.clientHeight + 100 && u.clientHeight <= innerHeight * 0.45; }));
     await s.waitForTimeout(400); await s.screenshot({ path: `pruefbilder/arbeit_${art}_viele.png` });
     pruefe(`${art}: Schilder unterscheiden Fortschritt und Idee`, await s.evaluate(() => { const f = document.querySelector('.arbeit li.fortschritt .schild'), i = document.querySelector('.arbeit li.idee .schild'); return !!f && i?.textContent === 'I' && /^[FP]$/.test(f.textContent) && getComputedStyle(f).color !== getComputedStyle(i).color && document.querySelectorAll('.arbeit .schild').length === 32; }));
+    const hoch = await s.evaluate(() => ['.arbeit select', '.arbeit input', '.arbeit summary'].map((q) => document.querySelector(q).offsetHeight)); pruefe(`${art}: Suche und Sortierung sind nicht höher als eine Zeile`, hoch[0] <= hoch[2] && hoch[1] <= hoch[2], hoch);
     await s.selectOption('.arbeit select', 'dauer'); pruefe(`${art}: Nach Dauer steht der geschätzte Punkt oben`, await s.locator('.arbeit li').first().locator('.restzeit').count() === 1);
     await s.fill('.arbeit input', 'FUSSBALL'); pruefe(`${art}: Ohne Treffer steht das da`, await s.locator('.arbeit li.ohne').count() === 1);
     await s.fill('.arbeit input', /^de/.test(await s.evaluate(() => document.documentElement.lang)) ? 'FUßBALL' : 'NUMBER 17'); pruefe(`${art}: Suche findet einen Punkt`, await s.locator('.arbeit li:not(.ohne)').count() === 1);
