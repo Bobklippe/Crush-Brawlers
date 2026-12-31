@@ -14,6 +14,11 @@ describe('Liste unter „In Bearbeitung“', () => {
     expect(namen('', 'art')).toEqual(['Rain', 'Replay', 'Dog', 'Healer']);
     expect(namen('', 'dauer')).toEqual(['Rain', 'Replay', 'Dog', 'Healer']);
   });
+  it('sortiert auch andersherum, ohne Schätzung bleibt am Ende', () => {
+    expect(namen('', 'zeitab')).toEqual(['Replay', 'Rain', 'Healer', 'Dog']);
+    expect(namen('', 'artab')).toEqual(['Dog', 'Healer', 'Rain', 'Replay']);
+    expect(namen('', 'dauerab')).toEqual(['Replay', 'Rain', 'Dog', 'Healer']);
+  });
   it('sucht in Zeile und Langform der gezeigten Sprache, Groß und Klein egal', () => {
     expect(namen('RÜCK', 'zeit')).toEqual(['Replay']);
     expect(namen('team  heiler', 'zeit')).toEqual(['Healer']);

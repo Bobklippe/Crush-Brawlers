@@ -61,12 +61,18 @@ try {
     pruefe(`${art}: Die Liste rollt in sich und bleibt niedrig`, await s.evaluate(() => { const u = document.querySelector('.arbeit ul'); return u.scrollHeight > u.clientHeight + 100 && u.clientHeight <= innerHeight * 0.45; }));
     await s.waitForTimeout(400); await s.screenshot({ path: `pruefbilder/arbeit_${art}_viele.png` });
     pruefe(`${art}: Schilder unterscheiden Fortschritt und Idee`, await s.evaluate(() => { const f = document.querySelector('.arbeit li.fortschritt .schild'), i = document.querySelector('.arbeit li.idee .schild'); return !!f && i?.textContent === 'I' && /^[FP]$/.test(f.textContent) && getComputedStyle(f).color !== getComputedStyle(i).color && document.querySelectorAll('.arbeit .schild').length === 32; }));
-    const hoch = await s.evaluate(() => ['.arbeit select', '.arbeit input', '.arbeit summary'].map((q) => document.querySelector(q).offsetHeight)); pruefe(`${art}: Suche und Sortierung sind nicht höher als eine Zeile`, hoch[0] <= hoch[2] && hoch[1] <= hoch[2], hoch);
-    await s.selectOption('.arbeit select', 'dauer'); pruefe(`${art}: Nach Dauer steht der geschätzte Punkt oben`, await s.locator('.arbeit li').first().locator('.restzeit').count() === 1);
-    await s.fill('.arbeit input', 'FUSSBALL'); pruefe(`${art}: Ohne Treffer steht das da`, await s.locator('.arbeit li.ohne').count() === 1);
+    const klapp = () => s.locator('.arbeit .waehlt').click(), liste = s.locator('.arbeit .auswahlliste'), erste = () => s.locator('.arbeit li').first();
+    pruefe(`${art}: Sortieren steht flach rechts in der Überschrift, die Suche ist zu`, !(await liste.isVisible()) && await s.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), k = r('.arbeit .waehlt'), t = r('.arbeit b'), b = r('.arbeit'); return k.height <= 30 && k.top < t.bottom && k.bottom > t.top && b.right - k.right < 20; }));
+    await klapp(); pruefe(`${art}: Die Auswahl beginnt mit der Suche und passt ins Bild`, await s.evaluate(() => { const l = document.querySelector('.arbeit .auswahlliste'), r = l.getBoundingClientRect(); return l.firstElementChild.tagName === 'INPUT' && l.querySelectorAll('button').length === 6 && r.left >= 0 && r.bottom <= innerHeight; }));
+    await s.waitForTimeout(200); await s.screenshot({ path: `pruefbilder/arbeit_${art}_auswahl.png` });
+    await s.keyboard.press('Escape'); pruefe(`${art}: Escape schließt nur die Auswahl`, !(await liste.isVisible()) && await s.locator('.clanfenster').isVisible());
+    await klapp(); await s.locator('[data-ordnung=dauer]').click(); pruefe(`${art}: Nach Dauer steht der geschätzte Punkt oben, Auswahl zu`, await erste().locator('.restzeit').count() === 1 && !(await liste.isVisible()));
+    await klapp(); await s.locator('[data-ordnung=artab]').click(); pruefe(`${art}: Andersherum stehen Ideen oben`, await erste().evaluate((e) => e.classList.contains('idee')));
+    await klapp(); await s.fill('.arbeit input', 'FUSSBALL'); pruefe(`${art}: Ohne Treffer steht das da`, await s.locator('.arbeit li.ohne').count() === 1);
     await s.fill('.arbeit input', /^de/.test(await s.evaluate(() => document.documentElement.lang)) ? 'FUßBALL' : 'NUMBER 17'); pruefe(`${art}: Suche findet einen Punkt`, await s.locator('.arbeit li:not(.ohne)').count() === 1);
+    await s.locator('.arbeit b').click(); pruefe(`${art}: Daneben tippen schließt, der Knopf zeigt den Suchtext`, !(await liste.isVisible()) && /17|BALL/.test(await s.textContent('.arbeit .waehlt')));
     await ruf(punkte);
-    if (art === 'pc') { await ruf([]); await s.fill('.arbeit input', ''); await s.keyboard.press('Escape'); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .spalten'); await s.waitForSelector('.arbeit p'); pruefe('Ohne Punkte steht da, dass nichts in Arbeit ist', await s.locator('.arbeit li').count() === 0); await s.waitForTimeout(500); await s.screenshot({ path: 'pruefbilder/arbeit_leer.png' }); }
+    if (art === 'pc') { await ruf([]); await s.keyboard.press('Escape'); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .spalten'); await s.waitForSelector('.arbeit p'); pruefe('Ohne Punkte steht da, dass nichts in Arbeit ist', await s.locator('.arbeit li').count() === 0); await s.waitForTimeout(500); await s.screenshot({ path: 'pruefbilder/arbeit_leer.png' }); }
     await ctx.close();
   }
   await br.close();

@@ -38,7 +38,14 @@ export class ClanFenster {
     Object.assign(this.suche, { type: 'search', autocomplete: 'off', maxLength: 60, spellcheck: false });
     const neuGeordnet = () => { this.malePunkte(this.stand?.arbeit?.punkte ?? []); this.punkte.scrollTop = 0; };
     this.suche.addEventListener('input', neuGeordnet);
-    this.ordnung.addEventListener('change', neuGeordnet);
+    this.suche.addEventListener('keydown', (e) => { if (e.key === 'Enter') { this.klappe(false); this.ordnungKnopf.focus(); } });
+    this.ordnungKnopf.type = 'button';
+    this.ordnungKnopf.addEventListener('click', () => { this.klappe(!!this.ordnungListe.hidden); if (!this.ordnungListe.hidden && matchMedia('(pointer: fine)').matches) this.suche.focus(); });
+    this.ordnungListe.append(this.suche, ...ORDNUNGEN.map((o) => { const k = knopf('', `ordnung${o}`, () => { this.ordnung = o; this.klappe(false); neuGeordnet(); this.ordnungKnopf.focus(); }); k.dataset.ordnung = o; return k; }));
+    this.klappe(false);
+    this.fenster.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.ordnen')) this.klappe(false); });
+    // Escape schließt zuerst nur die Auswahl, nicht gleich den ganzen Bildschirm
+    this.fenster.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !this.ordnungListe.hidden) { e.preventDefault(); e.stopPropagation(); this.klappe(false); this.ordnungKnopf.focus(); } });
     this.name.spellcheck = false;
     this.name.maxLength = 48;
     freunde.horche(() => {
@@ -69,6 +76,7 @@ export class ClanFenster {
     this.meldung.textContent = '';
     freunde.antwort = null;
     this.suche.value = '';
+    this.klappe(false);
     freunde.ungelesen(0);
     this.male();
     void this.lade();
@@ -184,7 +192,9 @@ export class ClanFenster {
   /** Bleiben beim Neuzeichnen dieselben, damit Suchtext, Sortierung und Rollstand nicht zurückspringen. */
   private readonly punkte = el('ul');
   private readonly suche = el('input');
-  private readonly ordnung = el('select');
+  private ordnung: Ordnung = 'zeit';
+  private readonly ordnungKnopf = el('button', 'waehlt');
+  private readonly ordnungListe = el('div', 'auswahlliste');
 
   /** „In Bearbeitung“: Damit niemand etwas wünscht, das gerade umgebaut wird. Je Punkt eine Zeile, antippen zeigt mehr. */
   private arbeit(): HTMLElement[] {
@@ -193,21 +203,31 @@ export class ClanFenster {
     if (!a) return [];
     const kasten = el('div', 'arbeit'), wann = el('small');
     if (a.zeit) wann.textContent = einsetzen(text('arbeitStand'), new Date(a.zeit).toLocaleString(einstellungen.sprache, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
-    kasten.append(el('b', '', 'arbeitTitel'), wann);
+    const kopf = el('div', 'arbeitskopf'), oben = el('div', 'ordnen');
+    kopf.append(el('b', '', 'arbeitTitel'), wann);
+    kasten.append(kopf);
     if (!a.punkte.length) { kasten.append(el('p', '', 'arbeitNichts')); return [kasten]; }
-    const oben = el('div', 'ordnen'), gewaehlt = this.ordnung.value || 'zeit';
-    this.ordnung.replaceChildren(...ORDNUNGEN.map((o) => { const e = el('option', '', `ordnung${o}`); e.value = o; return e; }));
-    this.ordnung.value = gewaehlt;
-    this.ordnung.ariaLabel = text('arbeitOrdnung');
+    this.ordnungKnopf.title = text('arbeitOrdnung');
     this.suche.placeholder = this.suche.ariaLabel = text('arbeitSuche');
-    oben.append(this.ordnung, this.suche);
-    kasten.append(oben, this.punkte);
+    oben.append(this.ordnungKnopf, this.ordnungListe);
+    kopf.append(oben);
+    kasten.append(this.punkte);
     this.malePunkte(a.punkte);
     return [kasten];
   }
 
+  private klappe(auf: boolean): void {
+    this.ordnungListe.hidden = !auf;
+    this.ordnungKnopf.setAttribute('aria-expanded', String(auf));
+  }
+
   private malePunkte(alle: readonly Arbeitspunkt[]): void {
-    const liste = this.punkte, passende = ordne(alle, this.suche.value, this.ordnung.value as Ordnung, einstellungen.sprache);
+    const liste = this.punkte, passende = ordne(alle, this.suche.value, this.ordnung, einstellungen.sprache);
+    // Ist die Suche zugeklappt, sieht man am Knopf trotzdem, wonach gefiltert ist
+    const sucht = this.suche.value.trim();
+    this.ordnungKnopf.textContent = sucht ? `„${sucht}“` : text(`ordnung${this.ordnung}`);
+    this.ordnungKnopf.classList.toggle('sucht', !!sucht);
+    for (const k of this.ordnungListe.querySelectorAll('button')) k.setAttribute('aria-pressed', String(k.dataset.ordnung === this.ordnung));
     liste.replaceChildren();
     if (!passende.length) liste.append(el('li', 'ohne', 'arbeitOhneTreffer'));
     for (const p of passende) {
