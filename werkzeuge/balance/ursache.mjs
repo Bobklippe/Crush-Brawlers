@@ -1,10 +1,10 @@
 // Sucht, woher die Stärke einer Figur kommt: ändert je eine Eigenschaft und lässt sie mit denselben Startwerten gegen alle anderen antreten.
-//   node werkzeuge/balance/ursache.mjs adnaya [Kämpfe je Versuch] [nur Versuche mit diesem Wort, mehrere mit |]
+//   node werkzeuge/balance/ursache.mjs adnaya [Kämpfe je Versuch] [nur Versuche mit diesem Wort, mehrere mit | , oder „einzeln“ für jeden Angriff für sich]
 // Vorher einmal `balance.mjs plan` aufrufen, das bündelt den Rechenkern.
 import { cpus } from 'node:os';
 import { Worker } from 'node:worker_threads';
 const kern = new URL('../../.werkzeuge/balance/kern.mjs', import.meta.url).href, { daten } = await import(kern);
-const [f = 'adnaya', zahl = '1000', nur = ''] = process.argv.slice(2), D = daten(), F = Object.keys(D.figuren), A = Object.keys(D.arenen), d = D.figuren[f], k = d.koerper;
+let [f = 'adnaya', zahl = '1000', nur = ''] = process.argv.slice(2), D = daten(), F = Object.keys(D.figuren), A = Object.keys(D.arenen), d = D.figuren[f], k = d.koerper;
 const reihe = (n) => Object.keys(d).filter((x) => x.startsWith(n + ' ')).map((x) => d[x]), an = reihe('angriffe'), sp = reihe('spezial'), wu = reihe('wuerfe');
 const alle = (l, tu) => l.map((a) => ({ ...a, ...tu(a) }));
 const V = {
@@ -14,6 +14,17 @@ const V = {
   'ein Luftsprung weniger': k.luftspruenge > 1 ? { luftspruenge: k.luftspruenge - 1 } : null, 'halb so viel Heilung': sp[5]?.sturz?.heilt ? { spezial: sp.map((s, i) => (i === 5 ? { ...s, sturz: { ...s.sturz, heilt: s.sturz.heilt >> 1 } } : s)) } : null,
   'Höhe +200': { hoehe: k.hoehe + 200 }, 'Rauswurf 10 früher': { rauswurfAb: k.rauswurfAb - 10 }, 'Rauswurf 10 später': { rauswurfAb: k.rauswurfAb + 10 }, 'Würfe: Schaden -2': { wuerfe: alle(wu, (a) => ({ schaden: a.schaden - 2 })) },
 };
+// „einzeln“ als drittes Wort: jeden Angriff und jedes Spezial für sich schwächen. Fällt die Siegquote stark, trägt genau dieser Angriff die Figur.
+if (nur === 'einzeln') {
+  for (const n in V) if (n !== 'wie jetzt') delete V[n];
+  const { Schlag } = await import(new URL('../../src/regeln/angriffe.ts', import.meta.url).href), heisst = (nr) => Object.keys(Schlag).find((x) => Schlag[x] === nr) ?? `Nummer ${nr}`;
+  const einer = (feld, l, i, tu) => ({ [feld]: l.map((x, j) => (i === j ? { ...x, ...tu(x) } : x)) });
+  for (const [feld, l, ab] of [['angriffe', an, 0], ['spezial', sp, Schlag.SpezialStand]]) l.forEach((x, i) => {
+    if (x?.schaden > 0) V[`${heisst(ab + i)}: Schaden -25 %`] = einer(feld, l, i, (y) => ({ schaden: Math.max(1, Math.round(y.schaden * 0.75)) }));
+    if (x?.ende > 0) V[`${heisst(ab + i)}: Ende +6`] = einer(feld, l, i, (y) => ({ ende: y.ende + 6 }));
+  });
+  nur = '';
+}
 const andere = F.filter((x) => x !== f), Q = Array.from({ length: Number(zahl) }, (_, i) => ({ a: A[i % A.length], m: 'duell', w: i % 2 ? [f, andere[(i / 10 | 0) % andere.length]] : [andere[(i / 10 | 0) % andere.length], f], st: 'schwer', s: 1000 + i * 7919, gleich: true }));
 const K = Array.from({ length: Math.max(1, cpus().length - 1) }, () => new Worker(new URL('arbeiter.mjs', import.meta.url), { workerData: { kern } }));
 for (const [n, x] of Object.entries(V)) {
@@ -25,6 +36,6 @@ for (const [n, x] of Object.entries(V)) {
     const da = (m) => { m.aus.forEach((e, j) => { const q = Q[ab + j], ich = q.w.indexOf(f), p = e.p < 0 ? (offen++, 0.5) : e.p === ich ? 1 : 0, g = q.w[1 - ich]; sieg += p; (je[g] ??= []).push(p); }); los(); };
     w.on('message', da); los();
   })));
-  console.log(`${n.padEnd(24)} ${(100 * sieg / Q.length).toFixed(1)} % | ${Object.entries(je).sort().map(([g, l]) => `${g} ${(100 * l.reduce((a, b) => a + b, 0) / l.length).toFixed(0)}`).join(', ')} | ${offen} nicht fertig`);
+  console.log(`${n.padEnd(34)} ${(100 * sieg / Q.length).toFixed(1)} % | ${Object.entries(je).sort().map(([g, l]) => `${g} ${(100 * l.reduce((a, b) => a + b, 0) / l.length).toFixed(0)}`).join(', ')} | ${offen} nicht fertig`);
 }
 await Promise.all(K.map((w) => w.terminate()));

@@ -8,7 +8,7 @@ Ziel: das beste Ergebnis in kurzer Zeit und mit wenig Aufwand. Deshalb steht vor
 2. **Voranalyse:** `node werkzeuge/balance.mjs plan` vergleicht alle Werte mit dem zuletzt gemessenen Stand (`stand.json`) und sagt, wer gegen wen, wo, in welchen Modi antreten muss und wie lange das dauert.
 3. **Unfaires zuerst:** `unfair <figur>` bei neuer Figur und bei geänderten Angriffen. Das Spiel ist vor allem für mehrere Menschen da.
 4. **Messen:** `klein` führt den Plan aus. `gross` nur auf Ansage, gern über Nacht. Die Zahl dahinter sind die Stunden, die Stichprobe wächst mit.
-5. **Ursache suchen,** wenn eine Figur zu stark oder zu schwach ist: `node werkzeuge/balance/ursache.mjs <figur> 800` ändert je eine Eigenschaft und zeigt, welche wirklich zählt.
+5. **Ursache suchen,** wenn eine Figur zu stark oder zu schwach ist: `node werkzeuge/balance/ursache.mjs <figur> 800` ändert je eine Eigenschaft und zeigt, welche wirklich zählt. Mit `2000 einzeln` schwächt es jeden Angriff für sich (Geschosse haben ihren Schaden an anderer Stelle und fehlen dort).
 6. **Nachstellen** in der Reihenfolge unten, danach nur das Geänderte neu messen.
 7. **Merken:** Tests laufen lassen, dann `merke`. Danach meldet `plan` keine Änderung mehr.
 
@@ -51,6 +51,13 @@ Dafür sorgt im Spiel die Kettenregel (`KAMPF.ketteFrei` und folgende in `werte.
 4. **`eifer`** als letzter Schliff, betrifft nur Computer.
 
 Stärken und Schwächen bleiben: Ein Nahkämpfer wird nicht zum Fernkämpfer. Lieber die Schwäche deutlicher machen als die Stärke wegnehmen.
+
+## So machen es große Studios, und was wir daraus übernehmen
+
+- **Smash Bros.:** Ist ein Angriff zu stark oder zu schwach, wird unter anderem sein Anlauf Bild für Bild verändert. Ein Team wertet Kampfdaten aus. Ziel sind einzigartige, nicht gleiche Figuren. Zuletzt lagen online alle zwischen 47,18 und 51,43 %.
+- **League of Legends:** Siegquote und Sperrquote zeigen, wer auffällt, getrennt nach Können der Spieler. Die Zahl sagt nur, dass etwas nicht stimmt, nicht, was man ändern soll. Nach jeder Änderung wird geprüft, ob sie zu weit ging.
+- **Brawlhalla:** Zu starke Waffen bekommen mehr Risiko und Lücken zum Ausweichen, zu schwache bessere Anschlussschläge und mehr Lohn beim Treffen.
+- **Für uns:** erst die Figur finden, dann den einzelnen Angriff (`ursache.mjs <figur> 2000 einzeln`), dann ihn klein verändern, neu messen und selbst spielen. `gross` stellt nur `steckt` und `eifer` nach, also die letzten beiden Schritte. Seine Vorschläge deshalb nie übernehmen, bevor die Angriffe stimmen.
 
 ## Echte Kämpfe
 
