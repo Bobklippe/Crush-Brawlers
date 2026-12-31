@@ -2,6 +2,7 @@ import { Teil } from '../regeln/traeger';
 import type { Wahl } from '../einstellungen';
 import { Schlag, Wurfding } from '../regeln/angriffe';
 import { Lage, Phase, type Ereignis, type Zustand } from '../regeln/spiel';
+import { schwerelos } from '../regeln/traummond';
 import type { Klang } from './marken';
 import type { Ruf } from './stimmen';
 import { ton, type Art } from './ton';
@@ -309,6 +310,8 @@ export class Geschehen {
     });
     // Steht die Flut auf der Insel, toben die Trommeln wie die Brandung, egal wie voll die Balken sind
     if (kampf && z.flutLage === 2) eng = Math.max(eng, 0.9);
+    // Schwerelos summen die Kinder und die Klangstäbe hallen, auch wenn die Balken noch leer sind
+    if (kampf && schwerelos(z)) eng = Math.max(eng, 0.5);
     ton.hitze(z.phase === Phase.Kampf ? Math.min(1, eng) : 0);
   }
 }

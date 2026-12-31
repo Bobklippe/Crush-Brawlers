@@ -7,8 +7,8 @@ import { ADNAYA_RUFE, type Ruf } from './stimmen';
 export type Kampfstueck = 'dach' | 'turm' | 'mond' | 'traeger' | 'burg';
 /** Länge der Schleife und Abstand der Schläge in Sekunden, passend zu den Skripten `klang/musik*.py`. `jubel`: eigene Belohnungsmelodie, nötig bei eigenem Tempo. */
 const ROCK = { laenge: (32 * 4 * 60) / 150, schlag: 60 / 150, jubel: 'belohnung' } as const;
-const STUECKE: Record<Kampfstueck, { laenge: number; schlag: number; jubel: string }> = {
-  dach: { laenge: (40 * 4 * 60) / 176, schlag: 60 / 176, jubel: 'dach-belohnung' }, turm: { laenge: (48 * 2 * 60) / 112, schlag: 60 / 112, jubel: 'turm-belohnung' }, mond: ROCK, traeger: ROCK, burg: ROCK,
+const STUECKE: Record<Kampfstueck, { laenge: number; schlag: number; jubel: string; /** Schläge der Belohnungsmelodie, sonst `JUBEL`. */ jubelSchlaege?: number }> = {
+  dach: { laenge: (40 * 4 * 60) / 176, schlag: 60 / 176, jubel: 'dach-belohnung' }, turm: { laenge: (48 * 2 * 60) / 112, schlag: 60 / 112, jubel: 'turm-belohnung' }, mond: { laenge: (48 * 3 * 60) / 208, schlag: 60 / 208, jubel: 'mond-belohnung', jubelSchlaege: 12 }, traeger: ROCK, burg: ROCK,
 };
 const ALLE = Object.keys(STUECKE) as Kampfstueck[];
 /** Die Kampfmusik besteht aus Schichten. Takt und Grund laufen immer, die anderen kommen zwischen `von` und `bis` dazu. */
@@ -19,6 +19,8 @@ const JUBEL = 8;
 /** So viel spielt jedes Stück vor und nach der Schleife weiter. */
 const UEBERHANG = 0.15;
 const STIMMEN = 26;
+/** So hoch reicht die Musik in der Schwerelosigkeit in Hertz. Tiefer verschwinden Spieluhr und Glockenspiel. */
+const SCHWEBE_HOEHE = 3200;
 /** Abstimmung von Adnayas Stimme zu den übrigen Geräuschen. Untereinander gelten die Lautstärken aus der Zuordnung. */
 const STIMME_LAUT = 0.85;
 
@@ -35,6 +37,8 @@ class Ton {
   private musik!: GainNode;
   private leiser!: GainNode;
   private dumpf!: BiquadFilterNode;
+  /** Wie viel Musik in den Nachhall der Schwerelosigkeit geht. */
+  private echo!: GainNode;
   /** Lautstärke je Schicht, davor `harmonie` für alles, was Töne hat. */
   private readonly schichten: GainNode[] = [];
   private harmonie!: GainNode;
@@ -92,6 +96,14 @@ class Ton {
       this.dumpf.type = 'lowpass';
       this.dumpf.frequency.value = 20000;
       this.dumpf.connect(this.leiser).connect(this.musik).connect(presse);
+      // Nachhall der Schwerelosigkeit: ein Echo im Abstand von anderthalb Schlägen des Mondwalzers
+      const spaeter = ctx.createDelay(1), wieder = ctx.createGain();
+      this.echo = ctx.createGain();
+      this.echo.gain.value = 0;
+      spaeter.delayTime.value = 1.5 * STUECKE.mond.schlag;
+      wieder.gain.value = 0.5;
+      this.dumpf.connect(this.echo).connect(spaeter).connect(this.leiser);
+      spaeter.connect(wieder).connect(spaeter);
       this.regle();
       await Promise.all([
         this.hole('effekte').then((a) => { this.geraeusche = a; }),
@@ -335,7 +347,7 @@ class Ton {
     const ctx = this.ctx, l = this.laeuft, m = l && this.stuecke.get(STUECKE[l.was].jubel), SCHLAG = l ? STUECKE[l.was].schlag : 1;
     if (ctx && l && !m) void this.holeJubel(l.was).catch(() => undefined);
     if (!ctx || !m || !l || ctx.state !== 'running' || ctx.currentTime < this.jubelBis) return;
-    const wann = l.seit + Math.ceil((ctx.currentTime + 0.12 - l.seit) / SCHLAG) * SCHLAG, ende = wann + JUBEL * SCHLAG;
+    const wann = l.seit + Math.ceil((ctx.currentTime + 0.12 - l.seit) / SCHLAG) * SCHLAG, ende = wann + (STUECKE[l.was].jubelSchlaege ?? JUBEL) * SCHLAG;
     this.jubelBis = ende;
     const q = ctx.createBufferSource(), g = this.harmonie.gain;
     q.buffer = m.puffer;
@@ -346,11 +358,12 @@ class Ton {
   }
 
   private schwebt = false;
-  /** Schwerelosigkeit: Die Musik klingt weicher, wie unter einem Helm. */
+  /** Schwerelosigkeit: Die Musik klingt weicher, wie unter einem Helm, und hallt lange nach. */
   schwebe(an: boolean): void {
     if (!this.ctx || an === this.schwebt) return;
     this.schwebt = an;
-    if (!this.gedaempft) this.dumpf.frequency.setTargetAtTime(an ? 1900 : 20000, this.ctx.currentTime, an ? 0.5 : 0.05);
+    this.echo.gain.setTargetAtTime(an ? 0.42 : 0, this.ctx.currentTime, an ? 0.4 : 0.05);
+    if (!this.gedaempft) this.dumpf.frequency.setTargetAtTime(an ? SCHWEBE_HOEHE : 20000, this.ctx.currentTime, an ? 0.5 : 0.05);
   }
 
   /** Zeitlupe oder Pause: Die Musik klingt wie durch eine Wand. */
@@ -358,7 +371,7 @@ class Ton {
     if (!this.ctx || an === this.gedaempft) return;
     this.gedaempft = an;
     const t = this.ctx.currentTime;
-    this.dumpf.frequency.setTargetAtTime(an ? 420 : this.schwebt ? 1900 : 20000, t, an ? 0.03 : 0.12);
+    this.dumpf.frequency.setTargetAtTime(an ? 420 : this.schwebt ? SCHWEBE_HOEHE : 20000, t, an ? 0.03 : 0.12);
     this.leiser.gain.setTargetAtTime(an ? 0.6 : 1, t, 0.06);
   }
 

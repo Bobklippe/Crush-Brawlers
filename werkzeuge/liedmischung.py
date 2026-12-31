@@ -1,4 +1,5 @@
 """Mischt ein Arenalied so, wie es im Spiel klingt: ruhig, mittel, eng, dann Rauswurf. Aufruf: python werkzeuge/liedmischung.py turm 51.43 0.5357
+Der Traummond braucht noch die Schläge der Belohnung: mond 41.538 0.28846 12
 Ergibt pruefbilder/lieder/<name>-{ruhig,mittel,eng}.wav und <name>-hoerprobe.mp3 zum Verschicken (steigert sich über die Schleife, am Ende die Belohnung)."""
 import os
 import sys
@@ -11,6 +12,7 @@ import aud  # noqa: E402
 from baukasten import AUS, R, VORLAUF  # noqa: E402
 
 kurz, laenge, schlag = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+JUBEL = int(sys.argv[4]) if len(sys.argv) > 4 else 8    # Schläge der Belohnungsmelodie, wie `takte` in STUECKE
 ZIEL = os.path.abspath("pruefbilder/lieder")
 os.makedirs(ZIEL, exist_ok=True)
 
@@ -40,7 +42,7 @@ alles = S["takt"] + S["grund"]
 for s, ab in (("streicher", 0.12), ("gitarre", 0.3), ("wild", 0.62)):
     alles = alles + S[s] * np.clip((t - ab) / 0.05, 0, 1)[:, None]
 b = lies((v if os.path.exists(os.path.join(AUS, v + "belohnung.mp3")) else "") + "belohnung")
-ende = np.zeros((max(len(b), int(8 * schlag * R)), 2))
+ende = np.zeros((max(len(b), int(JUBEL * schlag * R)), 2))
 ende[:len(b)] += b
-ende[:int(8 * schlag * R)] += S["takt"][:int(8 * schlag * R)]
-raus(f"{kurz}-hoerprobe.mp3", np.concatenate([alles, ende, sum(S.values())[int(8 * schlag * R):int(24 * schlag * R)]]))
+ende[:int(JUBEL * schlag * R)] += S["takt"][:int(JUBEL * schlag * R)]
+raus(f"{kurz}-hoerprobe.mp3", np.concatenate([alles, ende, sum(S.values())[int(JUBEL * schlag * R):int(24 * schlag * R)]]))

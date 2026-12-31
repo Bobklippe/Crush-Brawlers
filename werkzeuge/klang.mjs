@@ -40,7 +40,7 @@ if (arena !== 'dachgarten') {
   await l.addInitScript((a) => localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ fassung: 2, arena: a })), arena);
   await l.route('**/klang/*.mp3', async (r) => { const n = r.request().url().match(/klang\/(.+)\.mp3/)[1]; await new Promise((x) => setTimeout(x, n.includes('-') ? 9000 : 5000)); zeit[n] = Date.now(); await r.continue(); });
   await l.goto(`${adresse}?beobachten`); await l.waitForSelector('.titel.bereit', { timeout: 60000 });
-  const da = await l.evaluate(() => window.ton()); pruefe('Menü erst mit Musik und Geräuschen', da.geraeusche && da.stuecke.includes('takt'), da);
+  const da = await l.evaluate(() => window.ton()); pruefe('Menü erst mit Musik und Geräuschen', da.geraeusche && da.stuecke.includes('dach-takt'), da);
   await l.mouse.click(900, 200); await l.evaluate(() => window.gruppe(2)); await l.waitForTimeout(1500);
   const steht = await l.evaluate(() => ({ phase: window.runde().phase, musik: window.ton().musik, stuecke: window.ton().stuecke.length, hinweis: document.body.innerText.includes('Loading music') }));
   pruefe('Runde wartet auf die Kampfmusik', steht.musik !== stueck && steht.hinweis && steht.phase === 0, steht);
