@@ -1,5 +1,6 @@
 // PC und Handy spielen über den Einladungslink gegeneinander. Aufruf: node werkzeuge/online.mjs <adresse> [direkt|server|schlecht] [zweite Figur] [arena]
 // Lokal vorher in `server/` starten: npx wrangler dev --port 8787
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/', weg = 'direkt'] = process.argv.slice(2);
 const br = await starteBrowser(true);

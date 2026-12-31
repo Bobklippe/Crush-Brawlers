@@ -1,5 +1,6 @@
 // Prüft das Diktieren in allen drei Seiten mit einer vorgelesenen Datei statt eines Mikrofons. Nur lokal (Seite 5173, Server 8787).
 // Aufruf: node werkzeuge/diktat.mjs <gesprochen.wav> <gesprochen.txt>. Verbraucht je Lauf ein paar Minuten vom Tageskontingent.
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -1,4 +1,5 @@
 // Prüft, dass die Figur bei jeder Bildschirmform immer im Bild bleibt, auch beim Fallen. Ausgenommen: Schwenk nach dem Wiedereinstieg und weit draußen, dort zeigt ein Schild die Richtung.
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const adresse = process.argv[2] ?? 'http://localhost:5173/';
 const br = await starteBrowser(false);

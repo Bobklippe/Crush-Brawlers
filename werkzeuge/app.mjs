@@ -1,4 +1,5 @@
 // Prüft die App: installierbar, startet ohne Netz, holt neue Fassungen. Braucht eine gebaute Fassung in docs/.
+import './knapp.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';

@@ -7,6 +7,7 @@
 // Sechstes Feld: „idee“ oder „umbau“ (ohne Angabe umbau). Siebtes: wann es dazukam, „2026-12-31 12:00“, ohne Angabe merkt sich der Server den ersten Zeitpunkt.
 // Sechstes Feld auch „news“ (rotes N). Achtes: PDF auf den Team-Server legen und verlinken, „Titel>Title>pfad/datei.pdf“, gleicher Dateiname behält den Link. Neuntes: „fest“ heftet einen NEUEN Punkt gleich an, danach entscheidet der Clan-Chef im Spiel.
 // Prüfen, nur lokal mit Bildern (nur quer, hochkant verlangt das Spiel das Drehen): SERVER=http://localhost:8788 node werkzeuge/arbeit.mjs pruefe, mit SPRACHE=de davor auf Deutsch
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';

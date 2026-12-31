@@ -1,5 +1,6 @@
 // Prüft Namen mit Sonderzeichen, Clans, Kürzel und beide Chats mit echten Browsern.
 // Aufruf: node werkzeuge/clan.mjs [adresse]. Die Testkonten werden am Ende gelöscht.
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/'] = process.argv.slice(2);
 const br = await starteBrowser(true), nr = String(Date.now() % 100000);

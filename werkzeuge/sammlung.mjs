@@ -1,4 +1,5 @@
 // Prüft Hauptbildschirm und Charaktersammlung: Figur wechseln, Design anziehen, mit dem Finger drehen, merken.
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const adresse = process.argv[2] ?? 'http://localhost:5173/';
 let fehler = 0;

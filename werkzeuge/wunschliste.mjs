@@ -1,5 +1,6 @@
 // Prüft die Wunschliste des Teams mit Chef, Mitglied und Fremdem. Nur lokal, online gehört der Name HenSoKai dem echten Clan.
 // Aufruf: node werkzeuge/wunschliste.mjs (Seite auf 5173, Server auf 8787). Die Testkonten werden am Ende gelöscht.
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { starteBrowser } from './browser.mjs';

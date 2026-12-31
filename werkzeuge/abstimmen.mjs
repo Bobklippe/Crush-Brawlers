@@ -1,5 +1,6 @@
 // Prüft das Abstimmen über Arena und Spielart: Gast macht die Lobby auf, ein zweiter stimmt ab, der Chef des Teams hat das letzte Wort. Bilder: pruefbilder/stimme_*.png
 // Nur lokal, Testkonten werden am Ende gelöscht. Aufruf: node werkzeuge/abstimmen.mjs. Seite auf 5173, Vermittlungsserver auf 8787.
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { starteBrowser } from './browser.mjs';
 const H = process.env.SEITE ?? 'http://localhost:5173/', S = 'http://localhost:8787', nr = Date.now() % 100000, PASS = 'probe-passwort';

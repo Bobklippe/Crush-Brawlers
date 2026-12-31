@@ -1,3 +1,4 @@
+import './knapp.mjs';
 // Prüft Konten, Wertung, Lobby, Freunde, Abbruch und Betrugsversuche am Server. Aufruf: node werkzeuge/rangliste.mjs [http://localhost:8787]
 // Nur lokal benutzen: Es entstehen Testkonten, die am Ende wieder gelöscht werden.
 const [server = 'http://localhost:8787'] = process.argv.slice(2);

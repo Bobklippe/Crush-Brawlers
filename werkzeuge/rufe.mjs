@@ -1,4 +1,5 @@
 // Prüft die Rufe beim Gepacktwerden im laufenden Spiel: Jeder Crush wird dreimal gepackt und gehalten, Schreck und lustiger Laut müssen kommen, je Figur die eigenen. Aufruf: node werkzeuge/rufe.mjs [adresse]
+import './knapp.mjs';
 import { readFileSync } from 'node:fs';
 import { starteBrowser } from './browser.mjs';
 const [adresse = process.env.SEITE ?? 'http://localhost:5173/'] = process.argv.slice(2), lies = (d) => readFileSync(`src/klang/${d}.ts`, 'utf8'), orte = [];

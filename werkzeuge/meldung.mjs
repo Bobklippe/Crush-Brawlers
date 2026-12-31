@@ -1,5 +1,6 @@
 // Prüft echte Meldungen: Ein Freund wird eingeladen, während sein Spiel zu ist. Geht über den Push-Dienst von Google.
 // Aufruf: node werkzeuge/meldung.mjs [adresse oder ordner einer gebauten Fassung]. Ohne Adresse wird `docs/` lokal gezeigt.
+import './knapp.mjs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';

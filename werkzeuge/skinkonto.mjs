@@ -1,5 +1,6 @@
 // Eigene Skins im Konto: ein Gerät speichert, ein neues Gerät mit demselben Konto hat sie, Löschen und Ändern kommen an, Fremde sehen nichts.
 // Nur lokal benutzen, die Testkonten werden am Ende gelöscht. Aufruf: SEITE=http://localhost:5173/ SERVER=http://localhost:8787 node werkzeuge/skinkonto.mjs
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const H = process.env.SEITE ?? 'http://localhost:5173/', S = process.env.SERVER ?? 'http://localhost:8787', nr = Date.now() % 100000, mail = `skin${nr}@example.org`, PASS = 'probe-passwort';
 if (!/localhost/.test(S)) throw new Error('Nur lokal prüfen');

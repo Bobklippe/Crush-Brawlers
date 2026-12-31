@@ -1,6 +1,7 @@
 // Prüft alle Werkzeuge hochkant, quer und am PC: Kein Knopf verdeckt oder abgeschnitten, der Griff zieht und klappt, Diktat und Wunschliste gehen auf.
 // Aufruf: node werkzeuge/werkbank.mjs [arena|figur|klang|liste] [hoch,quer,klein,kleinquer,pc] (Seite 5173, Server 8787).
 // Wer dabei weiterbauen will: npm run fertig, dann SEITE=http://localhost:4199/Crush-Brawlers/ davorsetzen. Bilder: pruefbilder/bank_*.png. Jedes neue Werkzeug hier eintragen.
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { starteBrowser } from './browser.mjs';
 const S = 'http://localhost:8787', H = process.env.SEITE ?? 'http://localhost:5173/', nur = process.argv[2] ?? '';

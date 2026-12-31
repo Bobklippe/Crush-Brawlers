@@ -6,6 +6,7 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 
 - Unten links ein Aufklappmenü mit allen Arenen oder Figuren und „Zum Spiel“ am Ende (`MENUE` und `amMenue` in `src/werkbank.ts`, Wunsch vom 30.12.2026: weniger Knöpfe, mehr Bild), rechts oben die Werkzeuge, dazu eine Leiste mit Griff zum Ziehen und Zuklappen: quer rechts, hochkant unten. Griff und Stil: `src/werkbank.ts`, `src/werkbank.css`.
 - Jedes Textfeld bekommt ein Mikrofon (`mitMikrofon`). Was jemand geschrieben hat, bleibt auf dem Gerät gespeichert, bis es abgeschickt ist.
+- **Prüfwerkzeuge melden nur Fehler und eine Schlusszeile** (`werkzeuge/knapp.mjs`). Jede Zeile sehen: `ALLES=1` davor. Neues Prüfwerkzeug: `import './knapp.mjs';` als erste Einfuhr.
 - **Immer hochkant und quer prüfen:** `node werkzeuge/werkbank.mjs [arena|figur|klang|liste]`, dauert lange, im Hintergrund starten und dabei keine Quelldateien ändern. Bilder in `pruefbilder/bank_*`. Neues Werkzeug dort eintragen.
 
 ## Charaktereditor (`diashow.html?figur=tilda|onno|adnaya|kai|sojina`)

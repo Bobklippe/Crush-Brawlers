@@ -1,5 +1,6 @@
 // Prüft Lobby-Karten und Schnellchat mit echten Browsern, ohne Konten: PC, Handy quer, Tablet, dazu Gäste. Bilder: pruefbilder/schnell_*.png
 // Aufruf: node werkzeuge/schnellchat.mjs [adresse]. Der Vermittlungsserver muss lokal auf 8787 laufen.
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const adresse = process.argv[2] ?? 'http://localhost:5173/', br = await starteBrowser(true);
 let fehler = 0;

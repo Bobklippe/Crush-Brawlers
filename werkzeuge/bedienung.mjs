@@ -1,4 +1,5 @@
 // Bedient das laufende Spiel wie ein Mensch: Tastatur, Controller und mehrere Finger. Aufruf: node werkzeuge/bedienung.mjs <adresse>
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const adresse = `${process.argv[2] ?? 'http://localhost:5173/'}?beobachten`;
 const br = await starteBrowser(false);

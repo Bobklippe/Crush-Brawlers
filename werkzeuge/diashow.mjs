@@ -1,4 +1,5 @@
 // Bedient den Charaktereditor und macht Bilder. Aufruf: node werkzeuge/diashow.mjs <adresse> [sojina|kai|adnaya|onno|tilda] [pc|quer|hoch]
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const adresse = process.argv[2] ?? 'http://localhost:5173/';
 const FORMATE = { pc: [1600, 900, false], quer: [844, 390, true], hoch: [390, 844, true] };

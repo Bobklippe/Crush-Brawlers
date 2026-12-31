@@ -1,5 +1,6 @@
 // Prüft Konten, Freundesliste, Einladung, Lobby, Anführerwechsel, Teams und Rangliste mit echten Browsern.
 // Aufruf: node werkzeuge/lobby.mjs [adresse] [gäste]. Die Testkonten werden am Ende gelöscht.
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/', mehr = '2'] = process.argv.slice(2);
 const br = await starteBrowser(true), nr = String(Date.now() % 100000);

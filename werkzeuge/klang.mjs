@@ -1,4 +1,5 @@
 // Prüft im echten Browser, ob Ton startet, Musik wechselt und im Kampf Klänge kommen. Aufruf: node werkzeuge/klang.mjs [adresse] [arena]
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/', arena = 'dachgarten'] = process.argv.slice(2), stueck = { dachgarten: 'dach', leuchtturm: 'turm', traummond: 'mond', traeger: 'traeger', burgruine: 'burg' }[arena];
 const br = await starteBrowser(true); let fehler = 0;
