@@ -12,6 +12,7 @@ from sojina_teile import *
 import sojina_teile as TEILE_
 from papakai import wende
 import tilda_bewegung as B
+import wuerfe
 import handgelenk
 from tilda_bewegung import RUHE, SIN, COS, folge, weich, rx, ry, rz, G as _G, FLUG as _F, WUT
 
@@ -244,12 +245,11 @@ KAMPF = (("leicht", leicht, 18), ("nach", nach, 22), ("seite", S(B.seite, 6, 4, 
          ("lneutral", S(B.lneutral, 6, 10, 8, 6, 10, 10, luft=True), 26), ("lvorn", S(B.lvorn, 7, 5, 13, 8, 5, 14, luft=True), 27), ("lhinten", lhinten, 27), ("lhoch", S(B.lhoch, 5, 6, 13, 6, 6, 14, luft=True), 26), ("ltief", ltief, 38),
          ("wseite", W(B.wseite, 13, 4, 24, 15, 4, 26), 45), ("whoch", W(B.whoch, 13, 6, 25, 14, 6, 26), 46), ("wtief", W(B.wtief, 11, 5, 24, 13, 5, 26), 44), ("getroffen", traegt(B.getroffen), 20), ("liegen", leer(B.liegen), 26))
 SPEZIAL = (("sturz", sturz, 44), ("super", super_, 53), ("sstand", sstand, 75), ("sseite", sseite, 48), ("shoch", shoch, 37), ("stief", stief, 50))
-wurf = lambda f, a, e, a1, e1: leer(zeit(f, (0, a, a + e), (0, a1, a1 + e1), luft=True))
 ABWEHR = (("rolle", leer(B.rolle), 31), ("ausweichen", traegt(B.ausweichen), 26), ("luftweichen", traegt(B.luftweichen), 44), ("greifen", leer(B.greifen), 34), ("stossen", leer(B.stossen), 12),
-          ("wurfvorn", wurf(B.wurfvorn, 13, 16, 14, 16), 30), ("wurfzurueck", wurf(B.wurfzurueck, 16, 17, 17, 17), 34), ("wurfhoch", wurf(B.wurfhoch, 14, 18, 15, 17), 32), ("wurftief", wurf(B.wurftief, 17, 16, 18, 14), 32))
+          *((n, (lambda f: lambda t: {**HAELT, **f(t)})(f), d) for n, f, d in wuerfe.fuer("sojina", folge, B.G, B.HALT, WUT, klinge=None)))
 ABWEHR_KREIS = (("schild", traegt(B.schild, klinge=(.55, -.25, .80), armR=(70, 0, 0), ellR=70), 60), ("halten", leer(B.halten), 40), ("gehalten", leer(B.gehalten), 18), ("benommen", leer(B.benommen), 54))
 TRIFFT = dict(super=28, leicht=5, nach=5, seite=7, hoch=6, tief=6, lauf=7, lneutral=9, lvorn=8, lhinten=8, lhoch=6, ltief=16, sturz=18, wseite=15, whoch=14, wtief=14, getroffen=2, liegen=3, sstand=50, sseite=12, shoch=12, stief=12,
-              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, wurfvorn=14, wurfzurueck=17, wurfhoch=15, wurftief=18)
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, **wuerfe.trifft("sojina"))
 _taumeln = B.taumeln
 ALLE = (("stehen", stehen, 96, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", lambda t: {**RUHE, **HAELT, **B.HOCKE, "klinge": (-.5, .7, .1), "mit": (ST, B.sanft(t * 1.5))}, 5, False),
         ("steigen", traegt(B.steigen, armR=(-10, 46, 0), ellR=20, klinge=(-.55, .30, -.70)), 12, True), ("gipfel", traegt(B.gipfel, klinge=(-.70, .20, .10)), 12, True), ("fallen", traegt(B.fallen), 14, True), ("landen", landen, 18, False), ("salto", leer(B.salto), 16, False),

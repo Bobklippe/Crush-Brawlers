@@ -2,6 +2,7 @@
 ihre kurzen Beine um. Sie tapst, hüpft und schreit. Zeiten wie ADNAYA_ANGRIFFE in src/regeln/angriffe.ts."""
 import math
 import tilda_bewegung as B
+import wuerfe
 from tilda_bewegung import RUHE, SIN, COS, folge, weich, kurve
 
 B.TIEFE, B.ABSTAND = .78, .23      # wie `kante` in werte.ts
@@ -256,7 +257,7 @@ def benommen(t): return {**B.benommen(t), "lage": (.12 * SIN(t), .06 * COS(t), -
 KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 25), ("hoch", hoch, 23), ("tief", tief, 21), ("lauf", lauf, 32), ("lneutral", kreisel, 25), ("lvorn", lvorn, 24), ("lhinten", lhinten, 25), ("lhoch", lhoch, 23), ("ltief", ltief, 30),
          ("wseite", wseite, 43), ("whoch", whoch, 45), ("wtief", wtief, 41), ("getroffen", getroffen, 20), ("liegen", liegen, 26))
 SPEZIAL = (("sturz", sturz, 66), ("super", super_, 71), ("sstand", sstand, 35), ("sseite", sseite, 57), ("shoch", shoch, 36), ("stief", stief, 50))
-ABWEHR = B.ABWEHR
+ABWEHR = B.ABWEHR[:-4] + wuerfe.fuer("adnaya", folge, G, B.HALT, B.WUT)
 ABWEHR_KREIS = (("schild", schild, 60), ("halten", B.halten, 40), ("gehalten", B.gehalten, 18), ("benommen", benommen, 54), ("zielen", zielen, 24))
 TRIFFT = {**B.TRIFFT, **dict(super=44, leicht=5, nach=5, seite=9, hoch=7, tief=6, lauf=9, lneutral=9, lvorn=9, lhinten=8, lhoch=7, ltief=16, sturz=24, wseite=17, whoch=16, wtief=14, sstand=14, sseite=13, shoch=13, stief=12, schild=2)}
 auf_klein = lambda l: tuple((n, (lambda f: lambda t: klein(f(t)))(f), *r) for n, f, *r in l)

@@ -174,6 +174,7 @@ export class Geschehen {
         case 'treffer': {
           const kraft = Math.min(1, e.wucht / 560);
           this.schuld[e.wer] = { von: e.von, wann: z.schritt };
+          if (e.angriff === Schlag.WurfVorn) { const n = figur(e.von); if (n === 'adnaya') spiele('schrei', { hoehe: streue(1.12), laut: 0.75 }); else if (n === 'kai') spiele('plasma', { hoehe: streue(1.12), laut: 0.75 }); }
           if (kraft > 0.2 && !e.raus) rufe(kraft > 0.6 ? 'auaschwer' : 'aua', RANG.schmerz);
           if (e.raus) { spiele('voll', { hoehe: 1 }); ton.ducke(0.25, 0.8); break; }
           spiele(kraft > 0.6 ? einer('schwer') : kraft > 0.3 ? einer('mittel') : einer('leicht'), { laut: 0.75 + kraft * 0.4, hoehe: streue(1.08 - Math.min(0.2, e.schaden * 0.012)) });

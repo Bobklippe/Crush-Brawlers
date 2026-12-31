@@ -3,6 +3,7 @@ import { Schlag } from '../regeln/angriffe';
 import { HEBEN, griffart, type Griffart } from '../regeln/heben';
 import { Lage, verbuendet, type Zustand } from '../regeln/spiel';
 import { GRIFF, type FigurWerte } from '../regeln/werte';
+import { WURFBILDER, liegtAn, wurfort, type Teil } from './wuerfe';
 
 /** Maße einer Figur in Ruhehaltung, in Metern. Kommen von selbst aus dem Skelett, auch bei neuen Figuren. */
 export interface Koerpermass { huefte: number; taille: number; brust: number; knie: number; schulter: number; halb: number; arm: number; bein: number; scheitel: number }
@@ -32,6 +33,10 @@ export interface Griffpaar {
   rest: number;
   /** So stark reißt der Gehaltene gerade am Haltenden, etwa -1 bis 1. */
   zerrt: number;
+  /** Kreis um den Werfenden, von oben gesehen gegen den Uhrzeiger. */
+  kreist?: number;
+  /** Beim Wurf: wie fest Hände und Füße gerade anliegen. */
+  liegt?: Record<Teil, number>;
 }
 
 /**
@@ -66,7 +71,7 @@ const KURZ = 0.35;
 const glatt = (x: number, a: number, b: number): number => MathUtils.smoothstep(x, a, b);
 
 /** Sucht zu jedem den, den er greift oder hält. `a` liegt zwischen zwei Schritten. */
-export function griffpaar(z: Zustand, alt: Zustand, a: number, wer: number, mass: readonly (Koerpermass | undefined)[], werte: readonly (FigurWerte | undefined)[]): { mit: number; paar: Griffpaar } | null {
+export function griffpaar(z: Zustand, alt: Zustand, a: number, wer: number, mass: readonly (Koerpermass | undefined)[], werte: readonly (FigurWerte | undefined)[], namen: readonly string[]): { mit: number; paar: Griffpaar } | null {
   const k = z.kaempfer[wer]!, ka = alt.kaempfer[wer] ?? k, wk = werte[wer], mk = mass[wer];
   if (!wk || !mk) return null;
   const kx = MathUtils.lerp(ka.x, k.x, a) / 1000, ky = MathUtils.lerp(ka.y, k.y, a) / 1000;
@@ -96,20 +101,26 @@ export function griffpaar(z: Zustand, alt: Zustand, a: number, wer: number, mass
   // Erst nah am eigenen Körper hoch, dann über den Kopf
   const vor = art === 'klein' ? hebt : glatt(hebt, 0.35, 1), auf = art === 'klein' ? hebt : glatt(hebt, 0, 0.9);
   let x = kx + k.blick * MathUtils.lerp(GRIFF.abstand / 1000, vorn, vor), y = ky + MathUtils.lerp(unten, hoch, auf);
-  const winkel = art === 'klein' ? 0 : -k.blick * 1.5 * glatt(hebt, 0.25, 1);
-  let fest = 1, haltung = 1;
+  let winkel = art === 'klein' ? 0 : -k.blick * 1.5 * glatt(hebt, 0.25, 1);
+  let haltung = 1, davor = art !== 'klein' && mk.arm < KURZ ? 0.2 * vor : 0, kreist = 0, griff = stelle;
+  let liegt: Griffpaar['liegt'];
   const wirft = k.lage === Lage.Werfen;
   if (wirft) {
-    const n = wk.wuerfe[k.angriff - Schlag.WurfVorn]?.anlauf ?? 14, t = Math.min(1, (k.zeit - 1 + a) / n), oa = alt.kaempfer[k.partner] ?? o, q = glatt(t, 0.12, 0.8);
-    // Zum Loslassen hin gilt die Bahn aus den Regeln
-    x = MathUtils.lerp(x, MathUtils.lerp(oa.x, o.x, a) / 1000 + Math.sin(winkel) * (mo.taille - stelle), q);
-    y = MathUtils.lerp(y, MathUtils.lerp(oa.y, o.y, a) / 1000 + stelle * (winkel ? 0.4 : 1), q);
-    // Bis kurz vor dem Loslassen nie weiter weg, als die Arme reichen
-    const sx = kx, sy = ky + mk.schulter * 0.92, weit = Math.hypot(x - sx, y - sy), reicht = (mk.arm * (mk.arm < KURZ ? 1.68 : 1.04) + dick * 0.8) * (1 + glatt(t, 0.7, 1) * 1.5);
-    if (weit > reicht) { x = sx + (x - sx) * reicht / weit; y = sy + (y - sy) * reicht / weit; }
-    fest = 1 - glatt(t, 0.8, 1); haltung = 1 - glatt(t, 0.05, 0.6);
+    const n = wk.wuerfe[k.angriff - Schlag.WurfVorn]?.anlauf ?? 14, t = Math.min(1, (k.zeit - 1 + a) / n), oa = alt.kaempfer[k.partner] ?? o, q = glatt(t, 0.9, 1);
+    const bild = (WURFBILDER[namen[wer]!] ?? WURFBILDER.tilda!)[k.angriff - Schlag.WurfVorn] ?? WURFBILDER.tilda![0];
+    const w = wurfort(bild, t, { vor: (x - kx) * k.blick, hoch: y - ky, kippt: -winkel * k.blick, kreist: 0, stelle }, mk, mo, dick);
+    winkel = -k.blick * w.kippt; griff = w.stelle; kreist = w.kreist;
+    x = kx + k.blick * w.vor * Math.cos(kreist); y = ky + w.hoch;
+    davor = davor * (1 - glatt(t, 0, 0.3)) - k.blick * w.vor * Math.sin(kreist);
+    // Zum Loslassen hin gilt der Ort aus den Regeln
+    const seite = Math.cos(kreist) < 0 ? -1 : 1;
+    x = MathUtils.lerp(x, MathUtils.lerp(oa.x, o.x, a) / 1000 + seite * Math.sin(winkel) * (mo.taille - griff), q);
+    y = MathUtils.lerp(y, MathUtils.lerp(oa.y, o.y, a) / 1000 + MathUtils.lerp(mo.taille * 0.6, griff, Math.max(0, Math.cos(winkel))), q);
+    const an = (n: Teil) => liegtAn(bild, n, t);
+    liegt = { haende: an('haende'), handL: an('handL'), handR: an('handR'), fuesse: an('fuesse'), fussR: an('fussR') };
+    haltung = 1 - glatt(t, 0, 0.28);
   }
-  return { mit: k.partner, paar: { art, hebt, x, y, stelle, winkel, dick, weit: mk.halb + 0.08, fest, wirft, haltung, davor: art !== 'klein' && mk.arm < KURZ ? 0.2 * vor : 0, boden: ky, rest: k.halteRest, zerrt: 0 } };
+  return { mit: k.partner, paar: { art, hebt, x, y, stelle: griff, winkel, dick, weit: mk.halb + 0.08, fest: 1, wirft, haltung, davor, boden: ky, rest: k.halteRest, zerrt: 0, kreist, ...(liegt && { liegt }) } };
 }
 
 interface Glied { oben: Bone; unten: Bone; ende: Bone }
@@ -319,19 +330,38 @@ export class Griffhaltung {
   /** Nach Ausdruck und Atmen: Hände an den Körper des anderen. */
   fasse(paar: Griffpaar | null, blick: number): void {
     if (!paar || paar.fest < 0.01) return;
-    const { ziel, pol } = this.t, quer = paar.art === 'klein' ? 0 : MathUtils.smoothstep(paar.hebt, 0.3, 0.9), M = this.mass;
-    const ax = Math.sin(-paar.winkel), ay = Math.cos(paar.winkel);
+    const l = paar.liegt, { ziel, pol } = this.t, M = this.mass;
+    // Beim Wurf zählt, wie er gerade liegt, beim Heben, wie hoch er schon ist
+    const quer = l ? Math.abs(Math.sin(paar.winkel)) : paar.art === 'klein' ? 0 : MathUtils.smoothstep(paar.hebt, 0.3, 0.9);
+    const ax = Math.sin(-paar.winkel), ay = Math.cos(paar.winkel), co = Math.cos(paar.kreist ?? 0), si = Math.sin(paar.kreist ?? 0);
+    const dreht = (v: Vector3) => v.set(v.x * co + v.z * si, v.y, v.z * co - v.x * si);
+    // Liegt er tief, drückt sie von oben, sonst trägt sie von unten
+    const unter = l && paar.y - paar.boden < M.schulter * 0.7 ? 1 : -1;
     this.arme.forEach((g, i) => {
-      const s = i === 0 ? 1 : -1;
+      const s = i === 0 ? 1 : -1, allein = l ? (i === 0 ? l.handL : l.handR) : 0, fest = l ? Math.max(l.haende, allein) : paar.fest;
+      if (fest < 0.01) return;
+      const eng = 1 - allein;
       // Unten von beiden Seiten um den Körper, oben nebeneinander von unten dagegen
-      const lx = 0, lz = -s * blick * paar.dick * 0.95;
-      const kx = Math.abs(ax) * s * paar.weit, ky = ay * s * paar.weit * Math.sign(ax || 1) - paar.dick * 0.75;
-      ziel.set(paar.x + MathUtils.lerp(lx, kx, quer), paar.y + MathUtils.lerp(0, ky, quer), MathUtils.lerp(lz, 0.04, quer) + paar.davor);
-      pol.set(MathUtils.lerp(-blick * 0.4, s, quer), MathUtils.lerp(-0.8, -0.1, quer), MathUtils.lerp(-s * blick * 0.8, -0.2, quer));
+      const lx = -blick * (1 - eng) * paar.dick, lz = -s * blick * paar.dick * 0.95 * eng;
+      const kx = Math.abs(ax) * s * paar.weit * eng, ky = ay * s * paar.weit * Math.sign(ax || 1) * eng + unter * paar.dick * 0.75;
+      dreht(ziel.set(MathUtils.lerp(lx, kx, quer), MathUtils.lerp(0, ky, quer), MathUtils.lerp(lz, 0.04, quer)));
+      ziel.x += paar.x; ziel.y += paar.y; ziel.z += paar.davor;
+      dreht(pol.set(MathUtils.lerp(-blick * 0.4, s, quer), MathUtils.lerp(-0.8, -0.1, quer), MathUtils.lerp(-s * blick * 0.8, -0.2, quer)));
       // Kurze Kinderarme dürfen sich etwas strecken
-      this.reiche(g, ziel, pol, paar.fest, M.arm < KURZ ? 1.65 : 1.16);
+      this.reiche(g, ziel, pol, fest, M.arm < KURZ ? 1.65 : 1.16);
+    });
+    if (!l) return;
+    this.beine.forEach((g, i) => {
+      const s = i === 0 ? 1 : -1, fest = Math.max(l.fuesse, i === 1 ? l.fussR : 0);
+      if (fest < 0.01) return;
+      ziel.set(paar.x + s * blick * 0.05, paar.y, paar.davor - (l.fuesse > 0.01 ? s * blick * Math.min(0.12, M.halb * 0.5) : 0));
+      // Der Fuß trifft auf der Seite, von der das Bein kommt
+      this.von.setFromMatrixPosition(g.oben.matrixWorld).sub(ziel).normalize();
+      ziel.addScaledVector(this.von, paar.dick * 0.8 + M.bein * 0.06);
+      this.reiche(g, ziel, pol.set(blick * 0.7, 0.7, 0), fest, 1.12);
     });
   }
+  private readonly von = new Vector3();
 
   private schiebe(k: Bone, welt: Vector3): void {
     const { a, c } = this.t, e = k.parent!;

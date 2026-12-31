@@ -623,7 +623,12 @@ export class Welt {
       if (!f) continue;
       f.ereignis(e, k);
       if (e.art === 'aufprall' && e.angriff === Schlag.SpezialSturz && f.name === 'onno') { this.gewalten.schlageEin(e.x / 1000, e.y / 1000); this.leuchte(e.x / 1000, e.y / 1000 + 1, BLITZLICHT, einstellungen.ruhig ? 1.4 : 4, 0.45); }
-      const s = this.spezial.ereignis(e, k, f.farbe);
+      let s = this.spezial.ereignis(e, k, f.farbe);
+      if (e.art === 'treffer' && e.angriff === Schlag.WurfVorn) {
+        // Adnaya schreit ihn weg, Beepbob drückt mit der Kanone ab
+        const wirft = this.figuren[e.von], kw = z.kaempfer[e.von], was = wirft?.name === 'adnaya' ? Wurfding.Schall : wirft?.name === 'kai' ? Wurfding.Plasma : -1;
+        if (wirft && kw && was >= 0) s = this.spezial.ereignis({ art: 'geworfen', wer: e.von, was }, kw, wirft.farbe) ?? s;
+      }
       if (s) {
         if (s.welle > 0) this.druckwelle(s.x, s.y, s.welle);
         if (s.licht) this.leuchte(s.x, s.y, s.licht, s.hell ?? 2, s.dauer ?? 0.35);
@@ -763,10 +768,10 @@ export class Welt {
       });
     });
     // Wer greift wen? Beide müssen es wissen, bevor sich einer bewegt
-    const dabei = this.figuren.slice(0, this.aktiv), masse = dabei.map((f) => f.griff.mass), wert = dabei.map((f) => f.werte);
+    const dabei = this.figuren.slice(0, this.aktiv), masse = dabei.map((f) => f.griff.mass), wert = dabei.map((f) => f.werte), namen = dabei.map((f) => f.name);
     for (const f of dabei) f.packt = f.gehaltenVon = null;
     dabei.forEach((f, i) => {
-      const g = neu.kaempfer[i] && griffpaar(neu, alt, a, i, masse, wert), k = neu.kaempfer[i];
+      const g = neu.kaempfer[i] && griffpaar(neu, alt, a, i, masse, wert, namen), k = neu.kaempfer[i];
       if (!g || !k) return;
       f.packt = g.paar;
       if (k.lage !== Lage.Greifen) dabei[g.mit]!.gehaltenVon = g.paar;

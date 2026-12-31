@@ -497,6 +497,8 @@ export class FigurBild {
   /** Setzt `Welt` vor jedem Bild: wen sie greift, und von wem sie gehalten wird. */
   packt: Griffpaar | null = null;
   gehaltenVon: Griffpaar | null = null;
+  /** Kreis um den, der mich gerade herumschleudert. */
+  private kreist = 0;
   readonly griff: Griffhaltung;
   private readonly koerper = new Quaternion();
   /** Quer in den Händen eines anderen, und der Rest vom Weg nach dem Loslassen. */
@@ -531,9 +533,18 @@ export class FigurBild {
     if (g0) {
       // In fremden Händen: Die Griffstelle liegt genau in den Händen, der Körper dreht sich darum
       this.quer = g0.winkel;
-      x = g0.x + Math.sin(g0.winkel) * g0.stelle;
+      this.kreist = g0.kreist ?? 0;
+      x = g0.x + Math.cos(this.kreist) * Math.sin(g0.winkel) * g0.stelle;
       y = g0.y - Math.cos(g0.winkel) * g0.stelle;
-    } else this.quer = MathUtils.damp(this.quer, 0, 15, dt);
+    } else {
+      if (this.wurdeGehalten) {
+        // Losgelassen: dieselbe Haltung ohne Kreis und ohne überzählige Umdrehungen ausdrücken
+        if (Math.cos(this.kreist) < 0) { this.quer = -this.quer; this.gier += Math.PI; }
+        this.kreist = 0; this.quer = Math.atan2(Math.sin(this.quer), Math.cos(this.quer)); this.gier = Math.atan2(Math.sin(this.gier), Math.cos(this.gier));
+      }
+      this.quer = MathUtils.damp(this.quer, 0, 15, dt);
+    }
+    this.gruppe.rotation.y = this.kreist;
     // Beim Packen und Loslassen gleitet sie hinüber, statt zu springen
     if (this.wurdeGehalten !== !!g0) { this.rest.set(this.zuletzt.x - x, this.zuletzt.y - y, 0); if (sprung || this.rest.length() > 2.6) this.rest.set(0, 0, 0); this.wurdeGehalten = !!g0; }
     this.rest.multiplyScalar(Math.exp(-dt * (neu.lage === Lage.Getroffen ? 24 : 16)));
@@ -548,7 +559,7 @@ export class FigurBild {
     }
     // Beim Einschlag zittert das Opfer, beim Aufladen die Kämpferin
     const zitter = neu.starre > 0 && neu.lage === Lage.Getroffen ? 0.055 : neu.laedt > 0 ? 0.006 + neu.ladung * 0.0004 : 0;
-    this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, this.vor + (g0?.davor ?? 0));
+    this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, this.vor + (g0 ? g0.davor - Math.sin(this.kreist) * Math.sin(g0.winkel) * g0.stelle : 0));
     this.salto += dt;
     this.lande += dt;
     this.stoss += dt;

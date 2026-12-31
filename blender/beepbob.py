@@ -9,6 +9,7 @@ import papakai_ausruestung as T
 import tilda
 from papakai_teile import *
 import tilda_bewegung as B
+import wuerfe
 import handgelenk
 from tilda_bewegung import RUHE, SIN, COS, folge, weich, rx, ry, rz
 
@@ -222,12 +223,11 @@ KAMPF = (("leicht", S(B.leicht, 4, 3, 9, 5, 3, 11), 19), ("nach", S(B.nach, 4, 4
          ("wseite", W(B.wseite, 13, 4, 24, 16, 4, 27, beide=1), 47), ("whoch", nach_oben(True, 16, 6, 28, True), 50), ("wtief", W(B.wtief, 11, 5, 24, 14, 5, 27, wie=links), 46),
          ("getroffen", traegt(B.getroffen), 20), ("liegen", leer(B.liegen), 26))
 SPEZIAL = (("sturz", sturz, 47), ("super", super_, 67), ("sstand", sstand, 38), ("sseite", S(B.sseite, 11, 14, 31, 10, 15, 28, klinge=(.4, .85, .2)), 53), ("shoch", shoch, 35), ("stief", stief, 51))
-wurf = lambda f, a, e, a1, e1: leer(zeit(f, (0, a, a + e), (0, a1, a1 + e1), luft=True))
 ABWEHR = (("rolle", leer(B.rolle), 31), ("ausweichen", traegt(B.ausweichen), 26), ("luftweichen", leer(B.luftweichen), 44), ("greifen", leer(B.greifen), 34), ("stossen", leer(B.stossen), 12),
-          ("wurfvorn", wurf(B.wurfvorn, 13, 16, 15, 17), 32), ("wurfzurueck", wurf(B.wurfzurueck, 16, 17, 17, 18), 35), ("wurfhoch", wurf(B.wurfhoch, 14, 18, 15, 17), 32), ("wurftief", wurf(B.wurftief, 17, 16, 18, 14), 32))
+          *((n, leer(f), d) for n, f, d in wuerfe.fuer("kai", folge, B.G, B.HALT, B.WUT, zielt=0.0, wohin=(0, -1, 0))))
 ABWEHR_KREIS = (("schild", leer(B.schild), 60), ("halten", leer(B.halten), 40), ("gehalten", leer(B.gehalten), 18), ("benommen", leer(B.benommen), 54))
 TRIFFT = dict(super=36, leicht=5, nach=5, seite=8, hoch=7, tief=6, lauf=8, lneutral=9, lvorn=9, lhinten=8, lhoch=7, ltief=17, sturz=18, wseite=16, whoch=16, wtief=15, getroffen=2, liegen=3, sstand=13, sseite=14, shoch=12, stief=12,
-              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, wurfvorn=15, wurfzurueck=17, wurfhoch=15, wurftief=18)
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, **wuerfe.trifft("kai"))
 _taumeln = B.taumeln
 ALLE = (("stehen", stehen, 84, True), ("gehen", gehen, 30, True), ("rennen", rennen, 22, True), ("absprung", lambda t: {**RUHE, **KRALLE, **B.HOCKE, "klinge": (.4, .8, .2), "mit": (ST, B.sanft(t * 1.5))}, 5, False),
         ("steigen", traegt(B.steigen, armL=(-30, 34, 0), ellL=30, armR=(150, 14, 0), ellR=22), 12, True), ("gipfel", traegt(B.gipfel), 12, True), ("fallen", traegt(B.fallen, armL=(70, 60, 0)), 14, True), ("landen", landen, 20, False), ("salto", leer(B.salto), 16, False),

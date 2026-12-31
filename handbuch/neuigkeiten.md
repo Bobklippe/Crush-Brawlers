@@ -36,6 +36,20 @@ Neu dazu: Wer gehalten wird, wehrt sich auf seine eigene Art. Tilda strampelt wi
 4. Werdet ihr selbst gehalten, drückt schnell Angriff, um euch loszureißen.
 5. Haltet ihr jemanden und er zappelt immer wilder, werft schnell: Gleich ist er frei.
 
+### 20 neue Würfe: Jeder Crush wirft auf seine eigene Art
+
+Bisher warfen alle gleich. Jetzt hat jeder Crush für jede Richtung einen eigenen Wurf. Weite und Schaden sind geblieben, nur das Ausholen dauert etwas länger.
+
+- **Tilda:** vorn mit einer Hand hochhalten und wegboxen, zurück eine Rolle rückwärts mit Fußtritt, hoch ein Salto-Tritt, runter mit dem Hammer auf den Kopf.
+- **Onno:** vorn ein Bauchstoß, zurück das Karussell an den Füßen, hoch ein Schlag mit der Laterne, runter springt er hoch und schmettert den Gegner im Hinsetzen auf den Boden.
+- **Adnaya:** vorn schreit sie den Gegner weg, zurück kippt sie einfach um, hoch lässt sie ihn auf ihren Füßen Trampolin hüpfen, runter hüpft sie mit dem Po auf ihn.
+- **Beepbob:** vorn setzt er die Plasmakanone an, zurück dreht sich sein Oberkörper wie ein Kran, hoch startet er wie eine Rakete, runter stampft er mit dem Stiefel.
+- **Sojina:** vorn eine Walzerdrehung, zurück ein Schulterwurf auf einem Knie, hoch dreht sie ihn auf einer Hand wie einen Kreisel, runter ein Fußfeger und dann der Schwertknauf.
+
+1. Nah herangehen, dann Schild und Angriff zusammen drücken.
+2. Kurz halten, dann eine Richtung drücken: nach vorn, zurück, hoch oder runter.
+3. Probiert bei jedem Crush alle vier Richtungen aus.
+
 ### Alles hängt jetzt zur Erde
 
 Wird jemand waagerecht über den Kopf gehoben, hängen Haare, Zöpfe, Mäntel, Röcke, Onnos Laterne und Sojinas Schwert jetzt nach unten, wie in echt. Vorher standen sie zur Seite oder nach oben ab. Auch der Körper gibt nach: Arme und Beine sinken, der Rücken biegt sich leicht durch. Beepbob bleibt in seinem schweren Anzug steifer. Wer umgehauen am Boden liegt, liegt schlaffer da, und Haare und Stoff sinken auf den Boden. An der Kante hängen sie seitlich hinunter. Im Stehen, Rennen und Drehen schwingt alles wie bisher.

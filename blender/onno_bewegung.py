@@ -2,6 +2,7 @@
 und die Laterne an der Kette fast immer in der rechten Hand. Hier ist die Kette gestreckt, im Spiel schwingt sie. Zeiten wie ONNO_ANGRIFFE in src/regeln/angriffe.ts."""
 import math
 import tilda_bewegung as B
+import wuerfe
 from tilda_bewegung import RUHE, SIN, COS, WUT, folge, weich
 
 AUSGEHOLT = 10
@@ -186,13 +187,11 @@ KAMPF = (("leicht", leicht0, 25), ("nach", nach, 26), ("seite", S(B.seite, 6, 4,
          ("wseite", W(B.wseite, 13, 4, 24, 20, 4, 30), 54), ("whoch", W(B.whoch, 13, 6, 25, 20, 6, 30), 56), ("wtief", W(B.wtief, 11, 5, 24, 18, 5, 30), 53),
          ("getroffen", traegt(B.getroffen), 20), ("liegen", traegt(B.liegen, hammer=0), 26))
 SPEZIAL = (("sturz", sturz, 52), ("super", super_, 111), ("sstand", sstand, 54), ("sseite", sseite, 61), ("shoch", shoch, 41), ("stief", stief, 34))
-wurf = lambda f, a, e, a1, e1: zeit(f, (0, a, a + e), (0, a1, a1 + e1))
 ABWEHR = (("rolle", lambda t: breit(B.rolle(t)), 31), ("ausweichen", traegt(B.ausweichen), 26), ("luftweichen", lambda t: breit(B.luftweichen(t)), 44), ("greifen", lambda t: breit(B.greifen(t)), 34),
-          ("stossen", lambda t: breit(B.stossen(t)), 12), ("wurfvorn", wurf(B.wurfvorn, 13, 16, 16, 18), 34), ("wurfzurueck", wurf(B.wurfzurueck, 16, 17, 19, 19), 38),
-          ("wurfhoch", wurf(B.wurfhoch, 14, 18, 17, 19), 36), ("wurftief", wurf(B.wurftief, 17, 16, 20, 18), 38))
+          ("stossen", lambda t: breit(B.stossen(t)), 12), *((n, (lambda f: lambda t: breit(f(t)))(f), d) for n, f, d in wuerfe.fuer("onno", folge, B.G, B.HALT, WUT)))
 ABWEHR_KREIS = (("schild", schild, 60), ("halten", lambda t: breit(B.halten(t)), 40), ("gehalten", lambda t: breit(B.gehalten(t)), 18), ("benommen", traegt(B.benommen, armR=(24, 20, 0), ellR=20), 54))
 TRIFFT = dict(super=38, leicht=7, nach=6, seite=11, hoch=10, tief=9, lauf=9, lneutral=11, lvorn=11, lhinten=10, lhoch=8, ltief=21, sturz=20, wseite=20, whoch=20, wtief=19, getroffen=2, liegen=3, sstand=18, sseite=18, shoch=14, stief=13,
-              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, wurfvorn=16, wurfzurueck=19, wurfhoch=17, wurftief=20)
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, **wuerfe.trifft("onno"))
 
 
 def landen(t):

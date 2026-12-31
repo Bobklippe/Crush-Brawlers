@@ -86,10 +86,10 @@ export interface Wurf {
 }
 /** Vorn, zurück, hoch, tief: in der Reihenfolge der Nummern ab WurfVorn. */
 export const TILDA_WUERFE: readonly Wurf[] = [
-  { anlauf: 13, ende: 16, schaden: 8, stoss: [86, 50], basis: 250, wachs: 105, bahn: [250, 250, 950, 350] },
-  { anlauf: 16, ende: 17, schaden: 9, stoss: [-84, 54], basis: 250, wachs: 125, bahn: [100, 1500, -950, 500] },
-  { anlauf: 14, ende: 18, schaden: 7, stoss: [6, 100], basis: 260, wachs: 110, bahn: [500, 0, 250, 1150], kombo: 50 },
-  { anlauf: 17, ende: 16, schaden: 6, stoss: [38, 92], basis: 215, wachs: 60, bahn: [500, 1500, 800, 0], kombo: 70 },
+  { anlauf: 22, ende: 16, schaden: 8, stoss: [86, 50], basis: 250, wachs: 105, bahn: [250, 250, 950, 350] },
+  { anlauf: 28, ende: 17, schaden: 9, stoss: [-84, 54], basis: 250, wachs: 125, bahn: [100, 1500, -950, 500] },
+  { anlauf: 24, ende: 18, schaden: 7, stoss: [6, 100], basis: 260, wachs: 110, bahn: [500, 0, 250, 1150], kombo: 50 },
+  { anlauf: 26, ende: 16, schaden: 6, stoss: [38, 92], basis: 215, wachs: 60, bahn: [500, 1500, 800, 0], kombo: 70 },
 ];
 
 export const ONNO_ANGRIFFE: readonly Angriff[] = [
@@ -110,10 +110,10 @@ export const ONNO_ANGRIFFE: readonly Angriff[] = [
 ];
 
 export const ONNO_WUERFE: readonly Wurf[] = [
-  { anlauf: 16, ende: 18, schaden: 11, stoss: [86, 50], basis: 260, wachs: 125, bahn: [250, 400, 1050, 500] },
-  { anlauf: 19, ende: 19, schaden: 12, stoss: [-84, 54], basis: 260, wachs: 145, bahn: [100, 1700, -1050, 600] },
-  { anlauf: 17, ende: 11, schaden: 8, stoss: [6, 100], basis: 360, wachs: 35, kombo: 30, bahn: [500, 0, 250, 1450] },
-  { anlauf: 20, ende: 7, schaden: 7, stoss: [38, 92], basis: 240, wachs: 35, kombo: 15, bahn: [500, 1700, 850, 0] },
+  { anlauf: 26, ende: 18, schaden: 11, stoss: [86, 50], basis: 260, wachs: 125, bahn: [250, 400, 1050, 500] },
+  { anlauf: 36, ende: 19, schaden: 12, stoss: [-84, 54], basis: 260, wachs: 145, bahn: [100, 1700, -1050, 600] },
+  { anlauf: 28, ende: 11, schaden: 8, stoss: [6, 100], basis: 360, wachs: 35, kombo: 30, bahn: [500, 0, 250, 1450] },
+  { anlauf: 30, ende: 7, schaden: 7, stoss: [38, 92], basis: 240, wachs: 35, kombo: 15, bahn: [500, 1700, 850, 0] },
 ];
 
 /** Spezialangriff. Die Paare sind erstes und letztes Einzelbild. Schaden 0 heißt: trifft nicht selbst. */
@@ -225,10 +225,10 @@ export const ADNAYA_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 12, aktiv: 5, ende: 24, schaden: 9, kasten: [-1550, 1550, 0, 700], stoss: [80, 60], basis: 185, wachs: 295, wucht: true, beidseitig: true },
 ];
 export const ADNAYA_WUERFE: readonly Wurf[] = [
-  { anlauf: 13, ende: 16, schaden: 7, stoss: [86, 50], basis: 250, wachs: 100, bahn: [250, 250, 900, 350] },
-  { anlauf: 16, ende: 17, schaden: 8, stoss: [-84, 54], basis: 250, wachs: 120, bahn: [100, 1200, -850, 400] },
-  { anlauf: 14, ende: 18, schaden: 6, stoss: [6, 100], basis: 260, wachs: 105, bahn: [450, 0, 200, 850], kombo: 50 },
-  { anlauf: 17, ende: 16, schaden: 5, stoss: [38, 92], basis: 215, wachs: 60, bahn: [450, 1200, 750, 0], kombo: 70 },
+  { anlauf: 26, ende: 16, schaden: 7, stoss: [86, 50], basis: 250, wachs: 100, bahn: [250, 250, 900, 350] },
+  { anlauf: 26, ende: 17, schaden: 8, stoss: [-84, 54], basis: 250, wachs: 120, bahn: [100, 1200, -850, 400] },
+  { anlauf: 36, ende: 18, schaden: 6, stoss: [6, 100], basis: 260, wachs: 105, bahn: [450, 0, 200, 850], kombo: 50 },
+  { anlauf: 30, ende: 16, schaden: 5, stoss: [38, 92], basis: 215, wachs: 60, bahn: [450, 1200, 750, 0], kombo: 70 },
 ];
 /** Schrei, Lachanfall, Mondsichel, Trotzanfall, Mondritt. */
 export const ADNAYA_SPEZIAL: readonly Spezial[] = [
@@ -261,10 +261,10 @@ export const KAI_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 14, aktiv: 5, ende: 27, schaden: 13, kasten: [-2000, 2850, 0, 1550], stoss: [80, 60], basis: 192, wachs: 300, wucht: true, beidseitig: true },
 ];
 export const KAI_WUERFE: readonly Wurf[] = [
-  { anlauf: 15, ende: 17, schaden: 9, stoss: [86, 50], basis: 255, wachs: 110, bahn: [250, 350, 1050, 450] },
-  { anlauf: 17, ende: 18, schaden: 10, stoss: [-84, 54], basis: 255, wachs: 130, bahn: [100, 1700, -1050, 600] },
-  { anlauf: 15, ende: 17, schaden: 7, stoss: [6, 100], basis: 270, wachs: 100, bahn: [500, 0, 250, 1400], kombo: 50 },
-  { anlauf: 18, ende: 14, schaden: 7, stoss: [38, 92], basis: 222, wachs: 55, bahn: [500, 1700, 850, 0], kombo: 60 },
+  { anlauf: 26, ende: 17, schaden: 9, stoss: [86, 50], basis: 255, wachs: 110, bahn: [250, 350, 1050, 450] },
+  { anlauf: 30, ende: 18, schaden: 10, stoss: [-84, 54], basis: 255, wachs: 130, bahn: [100, 1700, -1050, 600] },
+  { anlauf: 26, ende: 17, schaden: 7, stoss: [6, 100], basis: 270, wachs: 100, bahn: [500, 0, 250, 1400], kombo: 50 },
+  { anlauf: 28, ende: 14, schaden: 7, stoss: [38, 92], basis: 222, wachs: 55, bahn: [500, 1700, 850, 0], kombo: 60 },
 ];
 /** Plasmaschuss, Düsenrutscher, Raketenstart, Klingenwirbel, Dauerstrahl, Triebwerksstampfer. */
 export const KAI_SPEZIAL: readonly Spezial[] = [
@@ -297,10 +297,10 @@ export const SOJINA_ANGRIFFE: readonly Angriff[] = [
   { anlauf: 13, aktiv: 5, ende: 26, schaden: 12, kasten: [-1900, 1900, 0, 1200], stoss: [80, 60], basis: 191, wachs: 305, wucht: true, beidseitig: true },
 ];
 export const SOJINA_WUERFE: readonly Wurf[] = [
-  { anlauf: 14, ende: 16, schaden: 8, stoss: [86, 50], basis: 250, wachs: 105, bahn: [250, 350, 950, 450] },
-  { anlauf: 17, ende: 17, schaden: 9, stoss: [-84, 54], basis: 250, wachs: 125, bahn: [100, 1500, -950, 500] },
-  { anlauf: 15, ende: 17, schaden: 6, stoss: [6, 100], basis: 262, wachs: 100, bahn: [500, 0, 250, 1300], kombo: 50 },
-  { anlauf: 18, ende: 14, schaden: 6, stoss: [38, 92], basis: 218, wachs: 55, bahn: [500, 1600, 800, 0], kombo: 65 },
+  { anlauf: 26, ende: 16, schaden: 8, stoss: [86, 50], basis: 250, wachs: 105, bahn: [250, 350, 950, 450] },
+  { anlauf: 26, ende: 17, schaden: 9, stoss: [-84, 54], basis: 250, wachs: 125, bahn: [100, 1500, -950, 500] },
+  { anlauf: 30, ende: 17, schaden: 6, stoss: [6, 100], basis: 262, wachs: 100, bahn: [500, 0, 250, 1300], kombo: 50 },
+  { anlauf: 28, ende: 14, schaden: 6, stoss: [38, 92], basis: 218, wachs: 55, bahn: [500, 1600, 800, 0], kombo: 65 },
 ];
 /** Konterhaltung, Sturmstich, Aufwärtshieb, Schwertwirbel, Geisterritter, Kronenschlag. */
 export const SOJINA_SPEZIAL: readonly Spezial[] = [

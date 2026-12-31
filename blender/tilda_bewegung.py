@@ -8,6 +8,7 @@ import os
 import bpy
 from mathutils import Vector, Matrix, Quaternion
 import handgelenk
+import wuerfe
 from gemeinsam import studio, kamera, bild, bogen, Form, farbe
 
 BPS = 30
@@ -431,7 +432,7 @@ def folge(dauer, *tab):
         for (a, h0, _), (b, h1, art) in zip(tab, tab[1:]):
             if z <= b:
                 u = max(0, (z - a) / (b - a))
-                u = u ** 2.2 if art == "zu" else 1 - (1 - u) ** 2.4 if art == "aus" else u * u * (3 - 2 * u)
+                u = u if art == "lin" else u ** 2.2 if art == "zu" else 1 - (1 - u) ** 2.4 if art == "aus" else u * u * (3 - 2 * u)
                 h = {}
                 for k in h0:
                     x, y = h0[k], h1[k]
@@ -653,23 +654,6 @@ def benommen(t):
     }
 
 
-wurfvorn = folge(29, (0, HALT, ""),
-    (6, G(lage=(0, .14, -.26), dreh=(-6, 0, -56), brust=(-4, 0, -26), kopf=(-6, 0, 60), armL=(74, 0, 0), ellL=40, armR=(70, 30, 0), ellR=40, fussL=(.10, .26, 0, 0), fussR=(.10, -.34, 0, 8), braue=22, lid=10, mund=.2), "aus"),
-    (13, G(lage=(0, -.20, -.22), dreh=(30, 0, 40), brust=(12, 0, 26), kopf=(-20, 0, -44), armL=(70, 10, 0), ellL=10, armR=(112, 0, 0), ellR=4, fussL=(.10, .42, 0, 0), fussR=(.10, -.36, 0, 46), braue=24, lid=0, mund=.9), "zu"),
-    (18, G(lage=(0, -.20, -.22), dreh=(32, 0, 50), brust=(12, 0, 30), kopf=(-20, 0, -50), armL=(50, 20, 0), ellL=20, armR=(100, -6, 0), ellR=8, fussL=(.10, .42, 0, 0), fussR=(.10, -.36, 0, 46), **WUT), "aus"), (29, G(), ""))
-wurfzurueck = folge(33, (0, HALT, ""),
-    (5, G(lage=(0, .02, -.40), dreh=(30, 0, 0), kopf=(-24, 0, 0), armL=(70, 0, 0), ellL=50, armR=(70, 0, 0), ellR=50, fussL=(.12, .22, 0, 0), fussR=(.12, -.16, 0, 10), braue=22, lid=10), "aus"),
-    (10, G(lage=(0, .06, -.14), dreh=(-20, 0, 0), bauch=(-12, 0, 0), brust=(-14, 0, 0), kopf=(-10, 0, 0), armL=(168, 0, 0), ellL=10, armR=(168, 0, 0), ellR=10, fussL=(.12, .24, 0, 0), fussR=(.12, -.14, 0, 0), **WUT), "zu"),
-    (16, G(lage=(0, .16, -.34), dreh=(-50, 0, 0), bauch=(-20, 0, 0), brust=(-20, 0, 0), kopf=(-30, 0, 0), armL=(200, 6, 0), ellL=6, armR=(200, 6, 0), ellR=6, fussL=(.14, .30, 0, 0), fussR=(.14, -.06, 0, 0), braue=24, lid=0, mund=.9), ""),
-    (22, G(lage=(0, .16, -.34), dreh=(-46, 0, 0), bauch=(-20, 0, 0), brust=(-18, 0, 0), kopf=(-26, 0, 0), armL=(196, 20, 0), ellL=14, armR=(196, 20, 0), ellR=14, fussL=(.14, .30, 0, 0), fussR=(.14, -.06, 0, 0), **WUT), ""), (33, G(), ""))
-wurfhoch = folge(32, (0, HALT, ""),
-    (7, G(lage=(0, .02, -.48), dreh=(28, 0, 0), kopf=(-20, 0, 0), armL=(60, 0, 0), ellL=70, armR=(60, 0, 0), ellR=70, fussL=(.14, .18, 0, 0), fussR=(.14, -.16, 0, 10), braue=22, lid=12), "aus"),
-    (14, G(lage=(0, -.02, .04), dreh=(-6, 0, 0), brust=(-10, 0, 0), kopf=(-34, 0, 0), armL=(174, 4, 0), ellL=2, armR=(174, 4, 0), ellR=2, fussL=(.09, .12, 0, 28), fussR=(.09, -.12, 0, 34), braue=24, lid=0, mund=.9), "zu"),
-    (21, G(lage=(0, -.02, .03), dreh=(-8, 0, 0), brust=(-12, 0, 0), kopf=(-36, 0, 0), armL=(176, 14, 0), ellL=6, armR=(176, 14, 0), ellR=6, fussL=(.09, .12, 0, 24), fussR=(.09, -.12, 0, 30), **WUT), ""), (32, G(), ""))
-wurftief = folge(33, (0, HALT, ""),
-    (8, G(lage=(0, .02, -.02), dreh=(-10, 0, 0), brust=(-12, 0, 0), kopf=(-20, 0, 0), armL=(170, 4, 0), ellL=12, armR=(170, 4, 0), ellR=12, fussL=(.10, .22, 0, 10), fussR=(.10, -.18, 0, 24), **WUT), "aus"),
-    (17, G(lage=(0, -.08, -.44), dreh=(56, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armL=(66, 0, 0), ellL=4, armR=(66, 0, 0), ellR=4, fussL=(.14, .30, 0, 0), fussR=(.14, -.30, 0, 30), braue=24, lid=0, mund=.9), "zu"),
-    (23, G(lage=(0, -.08, -.44), dreh=(54, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armL=(60, 6, 0), ellL=8, armR=(60, 6, 0), ellR=8, fussL=(.14, .30, 0, 0), fussR=(.14, -.30, 0, 30), **WUT), ""), (33, G(), ""))
 # Spezialangriffe: Dachziegel, Schlittern, Seilhaken, Blech
 WIRFT = dict(fussL=(.10, .40, 0, 0), fussR=(.10, -.32, 0, 44))
 sstand = folge(34, (0, G(), ""),
@@ -706,7 +690,7 @@ sturz = folge(38, (0, FLUG(), ""),
 SPEZIAL = (("sturz", sturz, 38), ("super", super_, 49), ("sstand", sstand, 34), ("sseite", sseite, 56), ("shoch", shoch, 34), ("stief", stief, 33))
 
 ABWEHR = (("rolle", rolle, 31), ("ausweichen", ausweichen, 26), ("luftweichen", luftweichen, 44), ("greifen", greifen, 34), ("stossen", stossen, 12),
-          ("wurfvorn", wurfvorn, 29), ("wurfzurueck", wurfzurueck, 33), ("wurfhoch", wurfhoch, 32), ("wurftief", wurftief, 33))
+          *wuerfe.fuer("tilda", folge, G, HALT, WUT))
 ABWEHR_KREIS = (("schild", schild, 60), ("halten", halten, 40), ("gehalten", gehalten, 18), ("benommen", benommen, 54))
 
 KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 24), ("hoch", hoch, 23), ("tief", tief, 20), ("lauf", lauf, 30),
@@ -714,7 +698,7 @@ KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 24), ("hoc
          ("wseite", wseite, 41), ("whoch", whoch, 44), ("wtief", wtief, 40), ("getroffen", getroffen, 20), ("liegen", liegen, 26))
 # So viele Einzelbilder bis zum Treffer, für die Prüfbilder
 TRIFFT = dict(super=26, leicht=4, nach=4, seite=6, hoch=5, tief=4, lauf=6, lneutral=8, lvorn=7, lhinten=7, lhoch=5, ltief=15, wseite=13, whoch=13, wtief=12, getroffen=2, liegen=3,
-              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, sstand=11, sseite=12, shoch=10, stief=5, sturz=16, wurfvorn=13, wurfzurueck=16, wurfhoch=14, wurftief=17)
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, sstand=11, sseite=12, shoch=10, stief=5, sturz=16, **wuerfe.trifft("tilda"))
 
 ALLE = (("stehen", stehen, 72, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", absprung, 5, False),
         ("steigen", steigen, 12, True), ("gipfel", gipfel, 12, True), ("fallen", fallen, 14, True), ("landen", landen, 18, False),
