@@ -110,6 +110,7 @@ Der Chat wird nach großen Abschnitten geleert. Was nur im Chat steht, ist dann 
 
 ## Immer
 
+- Neue Crushes sind nicht automatisch Menschen: zuerst brainstormen, was für ein Wesen es sein soll (Tier, Gegenstand, Fantasiewesen, Ungewöhnliches), mindestens die Hälfte der Vorschläge nicht menschenähnlich.
 - Jede Figur hat eine Heimat-Arena, jede Arena eine eigene Gefahr, die sich ankündigt, und eigene Musik. Vor jeder neuen Arena oder Figur echte Vorbilder ansehen, erst grob zeigen, dann ausarbeiten.
 - Werkzeuge und Editoren sind alle gleich aufgebaut (`handbuch/werkzeuge.md`) und werden immer hochkant und quer geprüft: `node werkzeuge/werkbank.mjs`.
 - Jede Figur hat alle Abschnitte aus `src/diashow/abschnitte.ts`. Kommt einer dazu, dann bei allen. Je Abschnitt immer fünf Vorschläge im Stil des Skins, auch bei jedem weiteren Skin (`vorschlaege.ts`).
