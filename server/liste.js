@@ -422,12 +422,14 @@ export class Liste extends DurableObject {
   arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); return a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }; }
   setzeArbeit(punkte) {
     const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 160;
-    if (!Array.isArray(punkte) || punkte.length > 8 || !punkte.every((p) => satz(p?.de) && satz(p?.en))) return fehler('eingabe');
+    if (!Array.isArray(punkte) || punkte.length > 500 || !punkte.every((p) => satz(p?.de) && satz(p?.en))) return fehler('eingabe');
     // Geschätzte Dauer in Minuten. Steht derselbe Punkt mit derselben Schätzung schon da, läuft seine Uhr weiter
     const minuten = (n) => Number.isInteger(n) && n > 0 && n <= 100_000, alt = this.arbeit().punkte, jetzt = Date.now();
     if (!punkte.every((p) => p.dauer === undefined || (minuten(p.dauer?.von) && minuten(p.dauer.bis) && p.dauer.von <= p.dauer.bis))) return fehler('eingabe');
     const dauer = (p) => { const { von, bis, unklar, wartet } = p.dauer, a = alt.find((x) => x.de === p.de)?.dauer; return { von, bis, unklar: unklar === true, seit: wartet === true ? 0 : a?.seit && a.von === von && a.bis === bis ? a.seit : jetzt }; };
-    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en, mehrDe, mehrEn, ...p }) => ({ de, en, ...(p.dauer ? { dauer: dauer({ de, ...p }) } : {}), ...(typeof mehrDe === 'string' && typeof mehrEn === 'string' ? { mehrDe: mehrDe.slice(0, 3000), mehrEn: mehrEn.slice(0, 3000) } : {}) }))), jetzt);
+    // Wann ein Punkt dazukam, bleibt beim erneuten Setzen gleich
+    const kam = (p) => (Number.isInteger(p.kam) && p.kam > 0 && p.kam <= jetzt ? p.kam : alt.find((x) => x.de === p.de)?.kam ?? jetzt);
+    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en, mehrDe, mehrEn, ...p }) => ({ de, en, art: p.art === 'idee' ? 'idee' : 'umbau', kam: kam({ de, ...p }), ...(p.dauer ? { dauer: dauer({ de, ...p }) } : {}), ...(typeof mehrDe === 'string' && typeof mehrEn === 'string' ? { mehrDe: mehrDe.slice(0, 3000), mehrEn: mehrEn.slice(0, 3000) } : {}) }))), jetzt);
     return { status: 200, daten: this.arbeit() };
   }
 

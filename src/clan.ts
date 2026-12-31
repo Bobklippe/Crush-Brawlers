@@ -8,6 +8,7 @@ import { freunde } from './netz/freunde';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { istTeam } from './clan-name';
 import { text, type TextSchluessel } from './texte';
+import { ORDNUNGEN, ordne, type Arbeitspunkt, type Ordnung } from './arbeitsliste';
 import { restzeit, zeitsatz, type Dauer } from './restzeit';
 import { Wunschliste } from './wunschliste';
 import { zurueckKnopf } from './zurueck';
@@ -34,6 +35,10 @@ export class ClanFenster {
     this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
     setInterval(() => { if (this.fenster.open && !document.hidden) this.ticke(); }, 1000);
     this.name.autocomplete = 'off';
+    Object.assign(this.suche, { type: 'search', autocomplete: 'off', maxLength: 60, spellcheck: false });
+    const neuGeordnet = () => { this.malePunkte(this.stand?.arbeit?.punkte ?? []); this.punkte.scrollTop = 0; };
+    this.suche.addEventListener('input', neuGeordnet);
+    this.ordnung.addEventListener('change', neuGeordnet);
     this.name.spellcheck = false;
     this.name.maxLength = 48;
     freunde.horche(() => {
@@ -63,6 +68,7 @@ export class ClanFenster {
     this.bearbeitet = false;
     this.meldung.textContent = '';
     freunde.antwort = null;
+    this.suche.value = '';
     freunde.ungelesen(0);
     this.male();
     void this.lade();
@@ -87,11 +93,12 @@ export class ClanFenster {
   }
 
   private male(): void {
-    const tippt = [this.chat.ein, this.name].find((e) => e === document.activeElement), c = this.stand?.clan;
+    const tippt = [this.chat.ein, this.name, this.suche].find((e) => e === document.activeElement), c = this.stand?.clan, rollte = this.punkte.scrollTop;
     if (!konto.angemeldet) this.inhalt.replaceChildren(el('p', 'hilfe', 'clanOhneKonto'), knopf('haupt', 'kontoAnmelden', () => { this.fenster.close(); this.h.anmelden(); }));
     else if (!this.stand) this.inhalt.replaceChildren(el('p', 'hilfe', 'moment'), this.meldung);
     else if (c && !this.bearbeitet) this.inhalt.replaceChildren(...this.uebersicht());
     else this.inhalt.replaceChildren(...this.ladungen(), this.formular());
+    this.punkte.scrollTop = rollte;
     this.chat.richteAus();
     this.chat.ansEnde();
     tippt?.focus({ preventScroll: true });
@@ -161,7 +168,6 @@ export class ClanFenster {
 
   /** Welche Punkte gerade die Langform zeigen, damit sie beim Neuzeichnen offen bleiben. */
   private readonly ausgeklappt = new Set<string>();
-  /** „In Bearbeitung“: Damit niemand etwas wünscht, das gerade umgebaut wird. Je Punkt eine Zeile, antippen zeigt mehr. */
   /** Laufende Schätzungen im Fenster, jede Sekunde neu geschrieben. */
   private uhren: { ziel: HTMLElement; d: Dauer; lang: boolean }[] = [];
   private ticke(): void {
@@ -175,13 +181,36 @@ export class ClanFenster {
     return el;
   }
 
+  /** Bleiben beim Neuzeichnen dieselben, damit Suchtext, Sortierung und Rollstand nicht zurückspringen. */
+  private readonly punkte = el('ul');
+  private readonly suche = el('input');
+  private readonly ordnung = el('select');
+
+  /** „In Bearbeitung“: Damit niemand etwas wünscht, das gerade umgebaut wird. Je Punkt eine Zeile, antippen zeigt mehr. */
   private arbeit(): HTMLElement[] {
     const a = this.stand!.arbeit;
     // Fehlt nur bei einem älteren Server
     if (!a) return [];
-    const kasten = el('div', 'arbeit'), liste = el('ul'), wann = el('small');
+    const kasten = el('div', 'arbeit'), wann = el('small');
     if (a.zeit) wann.textContent = einsetzen(text('arbeitStand'), new Date(a.zeit).toLocaleString(einstellungen.sprache, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
-    for (const p of a.punkte) {
+    kasten.append(el('b', '', 'arbeitTitel'), wann);
+    if (!a.punkte.length) { kasten.append(el('p', '', 'arbeitNichts')); return [kasten]; }
+    const oben = el('div', 'ordnen'), gewaehlt = this.ordnung.value || 'zeit';
+    this.ordnung.replaceChildren(...ORDNUNGEN.map((o) => { const e = el('option', '', `ordnung${o}`); e.value = o; return e; }));
+    this.ordnung.value = gewaehlt;
+    this.ordnung.ariaLabel = text('arbeitOrdnung');
+    this.suche.placeholder = this.suche.ariaLabel = text('arbeitSuche');
+    oben.append(this.ordnung, this.suche);
+    kasten.append(oben, this.punkte);
+    this.malePunkte(a.punkte);
+    return [kasten];
+  }
+
+  private malePunkte(alle: readonly Arbeitspunkt[]): void {
+    const liste = this.punkte, passende = ordne(alle, this.suche.value, this.ordnung.value as Ordnung, einstellungen.sprache);
+    liste.replaceChildren();
+    if (!passende.length) liste.append(el('li', 'ohne', 'arbeitOhneTreffer'));
+    for (const p of passende) {
       const z = el('li'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
       if (lang) {
         const d = el('details'), s = el('summary'), t = el('p');
@@ -192,8 +221,6 @@ export class ClanFenster {
       } else { z.textContent = kurz; if (p.dauer) z.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); }
       liste.append(z);
     }
-    kasten.append(el('b', '', 'arbeitTitel'), wann, a.punkte.length ? liste : el('p', '', 'arbeitNichts'));
-    return [kasten];
   }
 
   private uebersicht(): HTMLElement[] {

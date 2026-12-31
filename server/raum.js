@@ -99,7 +99,7 @@ async function lies(anfrage, umgebung, url) {
   }
   if (url.pathname === '/arbeit') {
     if (anfrage.method !== 'POST') return Response.json(await liste.arbeit(), { headers: { 'Cache-Control': 'no-store' } });
-    if (!(Number(anfrage.headers.get('Content-Length') ?? NaN) <= 64000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
+    if (!(Number(anfrage.headers.get('Content-Length') ?? NaN) <= 1_000_000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
     const { status, daten } = await liste.setzeArbeit(await anfrage.json().catch(() => null));
     return Response.json(daten, { status });
   }

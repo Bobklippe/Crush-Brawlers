@@ -1,10 +1,11 @@
 // „In Bearbeitung“ im Clan-Fenster: zeigt dem Team, woran gerade gearbeitet wird. Wirkt sofort, ohne Veröffentlichung.
 // Lesen: node werkzeuge/arbeit.mjs   Leeren: node werkzeuge/arbeit.mjs leer
 // Bei Beginn jeder neuen Arbeit setzen, je Punkt eine Zeile: kurz|short|Langform zum Ausklappen|long form. Immer sagen, ob das Team solange weiterbauen kann.
-// Je Punkt Deutsch|Englisch, dazu gern beide Langformen, höchstens 8: node werkzeuge/arbeit.mjs "Dachgarten: neuer Regen|Rooftop garden: new rain" "…|…"
+// Je Punkt Deutsch|Englisch, dazu gern beide Langformen, beliebig viele (Schutzgrenze 500): node werkzeuge/arbeit.mjs "Dachgarten: neuer Regen|Rooftop garden: new rain" "…|…"
 // Lange Texte aus einer Datei, je Zeile ein Punkt, Langform bis 3000 Zeichen je Sprache: node werkzeuge/arbeit.mjs datei punkte.txt
 // Fünftes Feld: geschätzte Dauer, gehört an ALLES in Arbeit, nur nicht an Ideen. „10-20m“ zählt sofort herunter, „wartet 1-3h“ nennt nur die Dauer, ein ? am Ende heißt schwer einzuschätzen. Ändert sich die Schätzung, beginnt die Uhr neu.
-// Prüfen, nur lokal mit Bildern: SERVER=http://localhost:8788 node werkzeuge/arbeit.mjs pruefe
+// Sechstes Feld: „idee“ oder „umbau“ (ohne Angabe umbau). Siebtes: wann es dazukam, „2026-12-31 12:00“, ohne Angabe merkt sich der Server den ersten Zeitpunkt.
+// Prüfen, nur lokal mit Bildern (nur quer, hochkant verlangt das Spiel das Drehen): SERVER=http://localhost:8788 node werkzeuge/arbeit.mjs pruefe
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 const geheim = readFileSync(existsSync('server/.dev.vars') ? 'server/.dev.vars' : '../../server/.dev.vars', 'utf8').match(/POST_GEHEIM=(\w+)/)[1];
@@ -13,7 +14,8 @@ const S = process.env.SERVER ?? (pruefung ? 'http://localhost:8787' : 'https://r
 const ruf = async (d, schluessel = geheim) => { const r = await fetch(`${S}/arbeit`, { headers: { Authorization: `Bearer ${schluessel}` }, ...(d && { method: 'POST', body: JSON.stringify(d) }) }); return { status: r.status, daten: await r.json().catch(() => null) }; };
 if (!pruefung) {
   const schaetze = (t) => { if (!t) return {}; const m = t.match(/^(wartet )?(\d+)(?:-(\d+))?(m|h)(\?)?$/); if (!m) throw new Error(`Dauer nicht verstanden: ${t}`); const mal = m[4] === 'h' ? 60 : 1; return { dauer: { von: m[2] * mal, bis: (m[3] ?? m[2]) * mal, wartet: !!m[1], unklar: !!m[5] } }; };
-  const punkte = was === 'leer' ? [] : [was, ...rest].filter(Boolean).map((p) => { const [de, en, mehrDe, mehrEn, zeit] = p.split('|').map((t) => t.trim()); if (!de || !en || !mehrDe !== !mehrEn) throw new Error(`Deutsch|Englisch|Langform deutsch|Langform englisch: ${p}`); return { de, en, ...(mehrDe && { mehrDe, mehrEn }), ...schaetze(zeit) }; });
+  const herkunft = (art, kam) => { if (art && art !== 'idee' && art !== 'umbau') throw new Error(`Art nicht verstanden: ${art}`); const z = kam ? new Date(kam.replace(' ', 'T')).getTime() : 0; if (Number.isNaN(z)) throw new Error(`Zeitpunkt nicht verstanden: ${kam}`); return { art: art || 'umbau', ...(z && { kam: z }) }; };
+  const punkte = was === 'leer' ? [] : [was, ...rest].filter(Boolean).map((p) => { const [de, en, mehrDe, mehrEn, zeit, art, kam] = p.split('|').map((t) => t.trim()); if (!de || !en || !mehrDe !== !mehrEn) throw new Error(`Deutsch|Englisch|Langform deutsch|Langform englisch: ${p}`); return { de, en, ...(mehrDe && { mehrDe, mehrEn }), ...schaetze(zeit), ...herkunft(art, kam) }; });
   const { status, daten } = await ruf(was ? punkte : null);
   console.log(status, daten?.zeit ? new Date(daten.zeit).toLocaleString('de') : ''); for (const p of daten?.punkte ?? []) console.log('-', p.de, '|', p.en);
   process.exit(status === 200 ? 0 : 1);
@@ -40,6 +42,9 @@ try {
   pruefe('Kaputte Dauer wird abgelehnt', (await ruf([{ ...punkte[1], dauer: { von: 9, bis: 2 } }])).status === 400);
   pruefe('Das Team bekommt es', (await tu(chef, 'clan')).arbeit?.punkte.length === 2);
   pruefe('Andere Clans nicht', (await tu(fremd, 'clan')).arbeit === null);
+  const kam = (await ruf()).daten.punkte[1].kam; await ruf(punkte);
+  pruefe('Der Zeitpunkt bleibt beim erneuten Setzen', kam > 0 && (await ruf()).daten.punkte[1].kam === kam);
+  const viele = [...punkte, ...Array.from({ length: 30 }, (_, i) => ({ de: `Idee für später: Nummer ${i}`, en: `Idea for later: number ${i}`, mehrDe: 'x'.repeat(2900) + (i === 17 ? ' Fußball' : ''), mehrEn: 'y'.repeat(2900), art: 'idee' }))];
   const br = await starteBrowser(true);
   for (const [art, o] of [['quer', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['klein', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['pc', { viewport: { width: 1280, height: 720 } }]]) {
     const ctx = await br.newContext(o);
@@ -52,7 +57,14 @@ try {
     pruefe(`${art}: nichts ragt seitlich heraus`, await s.evaluate(() => { const f = document.querySelector('.clanfenster'); return f.scrollWidth <= f.clientWidth + 1; }));
     const vor = await s.textContent('.restzeit'); await s.waitForTimeout(2200); pruefe(`${art}: Der Countdown läuft`, /^(noch|left)/.test(vor) && vor !== await s.textContent('.restzeit'), vor); pruefe(`${art}: Langform erst eingeklappt`, !(await s.locator('.arbeit details p').first().isVisible())); await s.locator('.arbeit summary').click(); pruefe(`${art}: Langform klappt aus`, await s.locator('.arbeit details p').last().isVisible() && await s.locator('.zeitsatz').isVisible());
     await s.waitForTimeout(500); await s.screenshot({ path: `pruefbilder/arbeit_${art}.png` });
-    if (art === 'pc') { await ruf([]); await s.keyboard.press('Escape'); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .spalten'); await s.waitForSelector('.arbeit p'); pruefe('Ohne Punkte steht da, dass nichts in Arbeit ist', await s.locator('.arbeit li').count() === 0); await s.waitForTimeout(500); await s.screenshot({ path: 'pruefbilder/arbeit_leer.png' }); }
+    pruefe(`${art}: Viele Punkte setzen`, (await ruf(viele)).status === 200); await s.evaluate(() => document.querySelector('.clanfenster').close()); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForFunction(() => document.querySelectorAll('.arbeit li').length === 32, null, { timeout: 15000 });
+    pruefe(`${art}: Die Liste rollt in sich und bleibt niedrig`, await s.evaluate(() => { const u = document.querySelector('.arbeit ul'); return u.scrollHeight > u.clientHeight + 100 && u.clientHeight <= innerHeight * 0.45; }));
+    await s.waitForTimeout(400); await s.screenshot({ path: `pruefbilder/arbeit_${art}_viele.png` });
+    await s.selectOption('.arbeit select', 'dauer'); pruefe(`${art}: Nach Dauer steht der geschätzte Punkt oben`, await s.locator('.arbeit li').first().locator('.restzeit').count() === 1);
+    await s.fill('.arbeit input', 'FUSSBALL'); pruefe(`${art}: Ohne Treffer steht das da`, await s.locator('.arbeit li.ohne').count() === 1);
+    await s.fill('.arbeit input', /^de/.test(await s.evaluate(() => document.documentElement.lang)) ? 'FUßBALL' : 'NUMBER 17'); pruefe(`${art}: Suche findet einen Punkt`, await s.locator('.arbeit li:not(.ohne)').count() === 1);
+    await ruf(punkte);
+    if (art === 'pc') { await ruf([]); await s.fill('.arbeit input', ''); await s.keyboard.press('Escape'); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .spalten'); await s.waitForSelector('.arbeit p'); pruefe('Ohne Punkte steht da, dass nichts in Arbeit ist', await s.locator('.arbeit li').count() === 0); await s.waitForTimeout(500); await s.screenshot({ path: 'pruefbilder/arbeit_leer.png' }); }
     await ctx.close();
   }
   await br.close();

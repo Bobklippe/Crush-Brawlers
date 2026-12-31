@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { ordne, type Arbeitspunkt } from '../src/arbeitsliste';
+
+const P: Arbeitspunkt[] = [
+  { de: 'Heiler', en: 'Healer', mehrDe: 'Hilft dem Team', mehrEn: 'Helps the team', art: 'idee', kam: 1 },
+  { de: 'Rückblick', en: 'Replay', art: 'umbau', kam: 3, dauer: { von: 60, bis: 180, seit: 0 } },
+  { de: 'Regen', en: 'Rain', art: 'umbau', kam: 2, dauer: { von: 10, bis: 20, seit: 0 } },
+  { de: 'Hund', en: 'Dog', art: 'idee', kam: 0 },
+];
+const namen = (suche: string, o: Parameters<typeof ordne>[2], s: 'de' | 'en' = 'de') => ordne(P, suche, o, s).map((p) => p.en);
+describe('Liste unter „In Bearbeitung“', () => {
+  it('sortiert nach Zeitpunkt, Art und Dauer', () => {
+    expect(namen('', 'zeit')).toEqual(['Dog', 'Healer', 'Rain', 'Replay']);
+    expect(namen('', 'art')).toEqual(['Rain', 'Replay', 'Dog', 'Healer']);
+    expect(namen('', 'dauer')).toEqual(['Rain', 'Replay', 'Dog', 'Healer']);
+  });
+  it('sucht in Zeile und Langform der gezeigten Sprache, Groß und Klein egal', () => {
+    expect(namen('RÜCK', 'zeit')).toEqual(['Replay']);
+    expect(namen('team  heiler', 'zeit')).toEqual(['Healer']);
+    expect(namen('team heiler', 'zeit', 'en')).toEqual([]);
+  });
+});
