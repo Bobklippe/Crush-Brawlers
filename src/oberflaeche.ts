@@ -783,7 +783,11 @@ export class Oberflaeche {
     const raus = et('button', 'nurSpiel', 'zumTitel');
     raus.type = 'button';
     raus.addEventListener('click', () => { this.schliesse(); this.beiTitel(); });
-    fuss.append(raus);
+    // Bild und Name sucht man in den Optionen, sie stehen beim Konto neben der Rangliste
+    const profil = et('button', 'nurTitel', 'meinProfil');
+    profil.type = 'button';
+    profil.addEventListener('click', () => { this.schliesse(); this.oeffneRangliste(); });
+    fuss.append(raus, profil);
     if ('requestFullscreen' in document.documentElement) {
       const v = et('button', '', 'vollbild');
       v.type = 'button';

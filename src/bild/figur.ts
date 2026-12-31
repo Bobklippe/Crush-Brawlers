@@ -219,7 +219,10 @@ export class FigurBild {
   constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), reinfarbe: Color = farbe, skin: Trageweise | null = null) {
     this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) }, uSpieler: { value: reinfarbe } });
     const knochen = this.knochen, bild = AUSSEHEN[name];
-    if (bild.exo) this.material.defines.METALL = 1;
+    if (bild.exo) {
+      this.material.defines.METALL = 1;
+      Object.assign(this.material.uniforms, { uGlut: { value: 0 }, uLaufOrt: { value: new Vector3(0, 99, 0) }, uLaufRichtung: { value: new Vector3(0, 1, 0) } });
+    }
     this.aussehen = bild;
     this.werte = FIGUREN[name];
     figur.traverse((o) => {
@@ -227,6 +230,13 @@ export class FigurBild {
         o.material = this.material;
         o.frustumCulled = false;
         o.layers.set(EBENE_FIGUR);
+        // Wo der Lauf in Ruhehaltung sitzt: Dort glüht er
+        const lauf = bild.exo ? o.skeleton.bones.findIndex((b) => b.name === 'muendung') : -1;
+        if (lauf >= 0) {
+          const m = o.skeleton.boneInverses[lauf]!.clone().invert().premultiply(o.bindMatrixInverse), u = this.material.uniforms;
+          (u.uLaufOrt!.value as Vector3).setFromMatrixPosition(m);
+          (u.uLaufRichtung!.value as Vector3).set(0, 1, 0).transformDirection(m);
+        }
       }
       if ((o as Bone).isBone) knochen.set(o.name, o as Bone);
     });
@@ -243,7 +253,7 @@ export class FigurBild {
     // Ein selbst gebauter Skin bringt eigene schwingende Teile mit, siehe skinmodell.ts
     this.weiches = new Weiches(knochen, skin ? weichFuer(name, (n) => knochen.has(n)) : WEICH[name]);
     if (skin) Object.assign(this.weiches, { haube: skin.haube, gepaeck: skin.gepaeck });
-    this.exo = bild.exo ? new Exo(knochen, teilchen) : null;
+    this.exo = bild.exo ? new Exo(knochen, teilchen, this.material.uniforms.uGlut!) : null;
     this.ausdruck = new Ausdruck(knochen, figur, this.material, bild.mund);
     const k = (n: string) => kette(n)[0]!;
     const waffe = (w: Waffe) => { const [a, b, c, d] = bild.waffe[w]; return { aussen: [k(a), b] as [Bone, number], innen: [k(c), d] as [Bone, number] }; };

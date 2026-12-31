@@ -52,8 +52,14 @@ export interface FigurWerte {
   /** Zuschlag in Prozent, wenn man gegen die Flugrichtung lenkt. Hilft beim Zurückkommen zur Kante. */
   luftWende: number;
   luftBremse: number;
+  /** Halbe Breite der Füße: So weit steht und landet man auf Kanten. Damit wird auch getroffen, wenn `trefferHalb` fehlt. */
   halbeBreite: number;
+  /** Höhe der Trefferfläche. Kein Crush darf schwerer zu treffen sein, nur weil er klein ist: nie unter 1800 (Test in `adnaya.test.ts`). */
   hoehe: number;
+  /** Halbe Breite der Trefferfläche, wenn sie größer sein muss als die Füße. */
+  trefferHalb?: number;
+  /** So hoch ist die Figur wirklich zu sehen, wenn das kleiner ist als die Trefferfläche. */
+  bildHoehe?: number;
   /** An der Kante: Ruhelage der Füße unter der Ecke, Abstand der Mitte, und zwischen welchen Tiefen sie zugreift. */
   kante: { tiefe: number; abstand: number; oben: number; unten: number };
 }
@@ -146,7 +152,9 @@ export const FIGUREN = {
     luftWende: 110,
     luftBremse: 2,
     halbeBreite: 270,
-    hoehe: 1000,
+    trefferHalb: 340,
+    hoehe: 1800,
+    bildHoehe: 1000,
     kante: { tiefe: 780, abstand: 230, oben: 150, unten: 1750 },
   },
   /** Beepbob. Der Arbeitsname `kai` steckt noch in Dateinamen und gespeicherten Konten. */

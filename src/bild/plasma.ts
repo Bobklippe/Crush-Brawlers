@@ -76,6 +76,7 @@ export class Plasmabild {
     const t = this.teilchen, r = einstellungen.ruhig, x = k.x / 1000, y = k.y / 1000;
     if (e.art === 'geworfen') {
       if (e.was === Wurfding.Welle) return null;
+      if (e.was === Wurfding.Plasma) f?.exo?.schoss();
       const start = GESCHOSSE[e.was]!.start, m = f?.exo ? f.exo.muendung(this.p, 0.1) : this.p.set(x + k.blick * start[0] / 1000, y + start[1] / 1000, 0);
       (this.versatz[e.wer] ??= new Vector3()).set(m.x - (x + k.blick * start[0] / 1000), m.y - (y + start[1] / 1000), 0).clampLength(0, 0.9);
       const stark = 1.15 + k.ladung * 0.018;

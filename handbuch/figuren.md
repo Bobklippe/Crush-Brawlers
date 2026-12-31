@@ -56,3 +56,5 @@
 - Danach messen: `node werkzeuge/handgelenk.mjs`. Einzelne Bilder knapp über der Grenze sind im Schwung in Ordnung, Grundhaltung und Gang nicht.
 
 **Was man sieht, trifft auch:** Die Trefferfläche (`kasten`) jedes Waffenschlags reicht bis zur sichtbaren Spitze. Messen mit `node werkzeuge/klinge.mjs <figur>`, nach jedem neuen Angriff und jeder geänderten Bewegung. Beepbobs Strahl rundherum zeigt `node werkzeuge/strahl.mjs`.
+- **Trefferfläche:** `hoehe` und `trefferHalb` in `werte.ts` gelten nur fürs Getroffenwerden, `halbeBreite` für Kanten, `bildHoehe` für Kamera und Trefferblitz. Kein Crush unter 1800 hoch und 330 halb breit, auch wenn er kleiner aussieht (Adnaya): Klein sein darf nicht schützen. Test in `tests/adnaya.test.ts`.
+- **Heißes Rohr (Beepbob):** `HITZE` und `heiz` in `src/bild/exo.ts`. Fünf Plasmaschüsse hintereinander oder ein ganzer Super ergeben volle Glut, danach dampft es je nach Hitze. Nur Anzeige, keine Regel. Die Glut malt `uGlut` in `material.ts` ab der Mündung den Lauf hinauf, andere Skins mit anderem Lauf gehen von selbst. Prüfen: `node werkzeuge/heissesrohr.mjs`.

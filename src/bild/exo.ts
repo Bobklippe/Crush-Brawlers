@@ -10,6 +10,9 @@ export const TUERKIS = new Color(0.10, 2.3, 2.0), TUERKISHELL = new Color(1.5, 4
 const FEDERN = [['fa3', 64], ['fb3', 36], ['fc3', 8], ['fd3', -22]] as const;
 const HOCH = new Vector3(0, 1, 0), HINTEN = new Vector3(0, 0, -1), TIEFE = new Vector3(0, 0, 1);
 const GRAD = Math.PI / 180;
+const GLUTROT = new Color(3.4, 0.20, 0.04), DAMPF = new Color(0.80, 0.84, 0.92);
+/** Heißes Rohr: So viele Schüsse hintereinander bis zum Höchsten, so lange feuert der Super bis dorthin (Sekunden). Nach `pause` ohne Feuer gilt es als aufgehört: Es dampft und kühlt ab. */
+export const HITZE = { schuesse: 5, super: 2, pause: 0.85, kuehlt: 0.24 } as const;
 
 /** Ein Knochen, den nicht die Bewegung, sondern der Anzug selbst stellt. Gedreht wird um Achsen des Modells in Ruhehaltung. */
 class Gelenk {
@@ -31,6 +34,12 @@ export class Exo {
   private schub = 0;
   private schlag = 0;
   private takt = 0;
+  /** 0 kalt bis 1 rot glühend, dazu die Zeit seit dem letzten Feuern, was davon noch dampft und wie heiß es beim Aufhören war. */
+  private hitze = 0;
+  private zeigt = 0;
+  private still = 9;
+  private dampf = 0;
+  private dampfTakt = 0;
   private neigt = 0;
   private folgt = 0;
   private readonly zielt: { b: Bone; vor: Quaternion; an: boolean }[];
@@ -40,7 +49,7 @@ export class Exo {
   private readonly r = new Vector3();
 
   /** In Ruhehaltung übergeben, also bevor eine Bewegung läuft. */
-  constructor(knochen: ReadonlyMap<string, Bone>, private readonly teilchen: Teilchensystem) {
+  constructor(knochen: ReadonlyMap<string, Bone>, private readonly teilchen: Teilchensystem, private readonly glut: { value: number }) {
     const k = this.k = (n: string) => { const b = knochen.get(n); if (!b) throw new Error(`Knochen fehlt: ${n}`); return b; };
     for (const [s, q] of [['L', 1], ['R', -1]] as const) {
       this.wurzeln.push({ g: new Gelenk(k(`fluegel${s}`)), q });
@@ -103,10 +112,43 @@ export class Exo {
   /** Mündung der Kanone. */
   muendung(ziel: Vector3, weit = 0): Vector3 { return ziel.set(0, weit, 0).applyMatrix4(this.k('muendung').matrixWorld); }
 
+  /** Ein Plasmaschuss hat den Lauf verlassen. */
+  schoss(): void { this.hitze = Math.min(1, this.hitze + 1 / HITZE.schuesse); this.still = 0; this.dampf = 0; }
+
+  /** Heißgeschossenes Rohr: glüht beim Feuern an, dampft nach dem Aufhören, umso mehr, je heißer es war. */
+  private heiz(dt: number, k: Kaempfer): void {
+    const vorher = this.still;
+    this.still += dt;
+    if (k.strahlt) { this.hitze = Math.min(1, this.hitze + dt / HITZE.super); this.still = 0; this.dampf = 0; }
+    // Nach dem Strahl dampft es sofort, zwischen zwei Schüssen noch nicht
+    const pause = k.strahlRest > 0 || this.hitze > 0.98 ? 0.18 : HITZE.pause;
+    if (vorher < pause && this.still >= pause) this.dampf = this.hitze;
+    if (this.still > HITZE.pause * 1.5) this.hitze = Math.max(0, this.hitze - dt * HITZE.kuehlt);
+    this.zeigt += (this.hitze - this.zeigt) * (1 - Math.exp(-dt * 9));
+    this.glut.value = this.zeigt < 0.01 ? 0 : this.zeigt;
+    const t = this.teilchen, ruhig = einstellungen.ruhig;
+    if (this.zeigt > 0.05) {
+      this.muendung(this.p, -0.12);
+      t.neu({ x: this.p.x, y: this.p.y, z: this.p.z + 0.15, form: Form.Weich, g0: 0.5 + this.zeigt * 0.7, g1: 0.5 + this.zeigt * 0.7, dauer: 0.03, glut: 0.3 }, GLUTROT, 0.20 * this.zeigt);
+    }
+    if (this.dampf <= 0) return;
+    // Ein Schuss: ein Wölkchen. Voll heiß: dichter Dampf aus dem ganzen Lauf, gut drei Sekunden lang
+    const voll = this.dampf, lang = 0.6 + voll * 2.8, rest = 1 - (this.still - pause) / lang;
+    if (rest <= 0) { this.dampf = 0; return; }
+    this.dampfTakt -= dt * (4 + voll * 34) * (0.3 + 0.7 * rest) * (ruhig ? 0.6 : 1);
+    while (this.dampfTakt < 0) {
+      this.dampfTakt += 1;
+      this.muendung(this.p, -Math.random() * (0.05 + 0.42 * voll));
+      const g = 0.5 + voll * 0.6;
+      t.neu({ x: this.p.x + (Math.random() - 0.5) * 0.1, y: this.p.y + 0.04, z: this.p.z + 0.12, vx: Math.sin(this.still * 5) * 0.35 + (Math.random() - 0.5) * 0.4, vy: 1.3 + Math.random() * (0.6 + voll * 1.3), form: Math.random() < 0.45 ? Form.Staub : Form.Weich, zug: 0.7, g0: 0.10 * g, g1: (0.45 + Math.random() * 0.45) * g, dauer: 0.7 + voll * 0.6 + Math.random() * 0.4, vd: 1.2 }, DAMPF, (0.13 + voll * 0.09) * (0.4 + 0.6 * rest));
+    }
+  }
+
   /** Nach der Bewegung: Abgas, Licht an der Mündung, Glühen der Klinge. */
   glimme(dt: number, zeit: number, k: Kaempfer): void {
     if (dt <= 0) return;
     const t = this.teilchen, ruhig = einstellungen.ruhig;
+    this.heiz(dt, k);
     this.takt -= dt;
     const jetzt = this.takt <= 0;
     if (jetzt) this.takt = 0.018;
@@ -151,5 +193,5 @@ export class Exo {
   }
 
   /** Neu erschienen: Flügel sofort eingeklappt. */
-  ruhe(): void { this.auf = this.schub = 0; }
+  ruhe(): void { this.auf = this.schub = this.hitze = this.zeigt = this.dampf = this.glut.value = 0; this.still = 9; }
 }

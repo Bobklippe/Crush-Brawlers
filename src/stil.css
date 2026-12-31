@@ -175,7 +175,7 @@ html, body {
 .ende h2 { font: 400 min(15vh, 7.4vw)/0.95 'Bowlby One', Impact, sans-serif; max-width: 9em; transform: rotate(-3deg); transform-origin: left; color: var(--papier); paint-order: stroke fill; -webkit-text-stroke: 0.12em var(--nacht); filter: drop-shadow(0 0.07em 0 var(--f)); }
 .ende dl { display: grid; grid-template-columns: max-content max-content; gap: 2px 18px; margin-top: 1em; font-size: min(5vh, 22px); text-shadow: 0 2px 8px rgb(20 8 40 / 0.9); }
 .ende dd { color: var(--gold); text-align: right; }
-#spiel:not(.spielt) .nurSpiel { display: none; }
+#spiel:not(.spielt) .nurSpiel, #spiel.spielt .nurTitel { display: none; }
 
 @media (max-height: 480px) { .tafel .name { visibility: hidden; } .tafel .leben { right: auto; left: calc(clamp(52px, 7.4vw, 92px) + 8px); } }
 
@@ -680,3 +680,8 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .raum .crushbild:hover, .raum .crushbild:focus, .raum .crushbild:focus-visible, .raum .crushbild:active { background-size: auto 100%, 100% 100%; background-position: center; background-repeat: no-repeat; background-color: #271573; }
 .raum .kronenfrage p { flex: 1 1 150px; } .raum .kronenfrage { flex-wrap: nowrap; }
 @media (max-height: 480px) { .leute4 .platz .name { padding: 26px 4px 8px; font-size: 15px; } .raum .kronenfrage { flex: 1 1 200px; font-size: 16px; } }
+/* Reihen nie zusammendrücken, sonst schneidet die Skin-Reihe ihre Schrift ab: lieber etwas scrollen */
+.titel.sammelt .sammlung { grid-auto-rows: max-content; }
+@media (max-height: 480px) and (orientation: landscape) { .sammlung .skinwahl .skin i { width: 34px; height: 34px; } .sammlung .skinwahl .skin { line-height: 1.25; } .titel.sammelt .sammlung { gap: 5px; } }
+/* In den Menüs säße die Bildrate auf dem Zurück-Knopf und den Karten, rechts oben ist Platz */
+#spiel:not(.spielt) .rate { left: auto; right: calc(max(12px, env(safe-area-inset-right)) + 64px); }

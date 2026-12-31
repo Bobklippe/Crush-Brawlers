@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Schlag } from '../src/regeln/angriffe';
 import { DACHGARTEN } from '../src/regeln/arena';
 import { fussVon, kopiere, Lage, mondRadius, neuesSpiel, Phase, pruefsumme, rechneSchritt, reitet, Taste, type Eingabe, type Ereignis } from '../src/regeln/spiel';
-import { FIGUREN, MOND, SUPER } from '../src/regeln/werte';
+import { FIGUREN, MOND, SUPER, type FigurWerte } from '../src/regeln/werte';
 
 const W = [FIGUREN.adnaya, FIGUREN.tilda], nichts: Eingabe = { x: 0, y: 0, tasten: 0 };
 function runde(x0 = -3000, x1 = 1500) {
@@ -67,5 +67,27 @@ describe('Adnaya', () => {
     expect(pruefsumme(c)).toBe(p);
     c.kaempfer[0]!.zielX++;
     expect(pruefsumme(c)).not.toBe(p);
+  });
+});
+
+describe('Klein sein schützt nicht', () => {
+  it('jeder Crush ist mindestens so groß zu treffen wie Tilda', () => {
+    for (const [n, w] of Object.entries(FIGUREN) as [string, FigurWerte][]) { expect(w.hoehe, n).toBeGreaterThanOrEqual(1800); expect(w.trefferHalb ?? w.halbeBreite, n).toBeGreaterThanOrEqual(330); }
+  });
+  it('jeder Schlag am Boden, der Tilda trifft, trifft auch Adnaya', () => {
+    const trifft = (wer: keyof typeof FIGUREN, schlag: number, ziel: 'tilda' | 'adnaya', weit: number) => {
+      const W = [FIGUREN[wer], FIGUREN[ziel]], a = { ...DACHGARTEN, flach: true }, z = neuesSpiel(a, 7, 2, { wind: false }), n = { x: 0, y: 0, tasten: 0 };
+      while (z.phase !== Phase.Kampf) rechneSchritt(z, [n, n], a, W);
+      Object.assign(z.kaempfer[0]!, { x: 0, y: 0, vx: 0, vy: 0, boden: 0, blick: 1, lage: Lage.Angriff, angriff: schlag, zeit: 0, schutz: 0 });
+      Object.assign(z.kaempfer[1]!, { x: weit, y: 0, vx: 0, vy: 0, boden: 0, blick: -1, lage: Lage.Stehen, zeit: 0, schutz: 0 });
+      for (let i = 0; i < 40; i++) { rechneSchritt(z, [n, n], a, W); if (z.kaempfer[1]!.prozent > 0) return true; }
+      return false;
+    };
+    let geprueft = 0;
+    for (const wer of Object.keys(FIGUREN) as (keyof typeof FIGUREN)[]) for (let s = 0; s < FIGUREN[wer].angriffe.length; s++) for (const weit of [500, 1000, 1500, 2000, 2500]) {
+      if (!trifft(wer, s, 'tilda', weit)) continue;
+      geprueft++; expect(trifft(wer, s, 'adnaya', weit), `${wer} Schlag ${s} auf ${weit}`).toBe(true);
+    }
+    expect(geprueft).toBeGreaterThan(60);
   });
 });

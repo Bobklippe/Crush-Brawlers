@@ -3,7 +3,7 @@ import { kosinus, sinus } from './winkel';
 import { schwerelos } from './traummond';
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import { hoeheBei, type Arena } from './arena';
-import { blocke, fussVon, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Kaempfer, type Zustand, verbuendet } from './spiel';
+import { blocke, fussVon, halbVon, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Kaempfer, type Zustand, verbuendet } from './spiel';
 import { RITTER, STRAHL, type FigurWerte } from './werte';
 
 /** Neues Geschoss vor der Figur. Sind schon zu viele unterwegs, verschwindet das älteste. */
@@ -89,7 +89,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
     if (!weg && kampf && g.zeit > (a.scharfAb ?? 0)) z.kaempfer.forEach((o, auf) => {
       const w = werte[auf] ?? werte[0];
       if (weg || (a.durch && g.getroffen & (1 << auf)) || verbuendet(z, auf, g.wer) || !w || unverwundbar(o)) return;
-      if (!beruehrt(g, halb, o.x - w.halbeBreite, o.x + w.halbeBreite, fussVon(o), fussVon(o) + hoeheVon(o, w))) return;
+      if (!beruehrt(g, halb, o.x - halbVon(w), o.x + halbVon(w), fussVon(o), fussVon(o) + hoeheVon(o, w))) return;
       const schaden = (a.schaden * g.staerke / 100) | 0;
       const s = o.lage === Lage.Angriff ? spezialVon(o, w) : undefined;
       if (s?.spiegelt && !a.liegt && !a.fest && o.zeit >= s.spiegelt[0] && o.zeit <= s.spiegelt[1]) {
@@ -142,7 +142,7 @@ export function strahle(z: Zustand, werte: readonly FigurWerte[], arena: Arena, 
       let y = 0, drin = false;
       for (let d = 200; d <= STRAHL.start[0] + weite && !drin; d += 200) {
         y = k.y + STRAHL.start[1] + ((s * d / 1000) | 0);
-        drin = Math.abs(k.x + ((c * d / 1000) | 0) - o.x) <= w.halbeBreite + dickX && y + dickY >= unten && y - dickY <= oben;
+        drin = Math.abs(k.x + ((c * d / 1000) | 0) - o.x) <= halbVon(w) + dickX && y + dickY >= unten && y - dickY <= oben;
       }
       if (!drin) return;
       const abwehr = o.lage === Lage.Angriff ? spezialVon(o, w) : undefined;

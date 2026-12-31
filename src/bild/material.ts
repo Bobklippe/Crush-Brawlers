@@ -69,6 +69,9 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp sampler2DShadow;
 varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
+#ifdef METALL
+  uniform float uGlut; uniform vec3 uLaufOrt, uLaufRichtung;
+#endif
 uniform float uZeit, uBlitz, uBoe, uNass, uOrt, uGrau; uniform vec3 uStrahl, uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
 uniform sampler2D uPinsel;
 uniform float uTreffer;
@@ -404,6 +407,12 @@ void main() {
     #endif
     // Es verdrängt dort das übrige Licht, sonst würde Blau auf Gelb nur weiß
     c = mix(c, uSpieler * (0.34 + 0.40 * dot(basis, vec3(0.33))) + basis * 0.06, uKampf * schein * mix(0.55, 0.92, ao));
+  #endif
+  #ifdef METALL
+    // Heißgeschossen: Der Lauf glüht von der Mündung her, je heißer, desto weiter nach hinten
+    vec3 lo = vRuhe - uLaufOrt;
+    float ld = dot(lo, uLaufRichtung), heiss = uGlut * smoothstep(-0.16 - 0.72 * uGlut, -0.10 * uGlut, ld) * smoothstep(0.27, 0.19, length(lo - uLaufRichtung * ld));
+    c = mix(c, c * 0.30 + mix(vec3(0.85, 0.03, 0.01), vec3(3.0, 0.15, 0.03), heiss * heiss) * (0.9 + strich * 0.35), min(1.0, heiss * 1.35) * 0.95);
   #endif
   c = mix(c, vec3(4.0), uTreffer);
   #ifdef ART_FIGUR

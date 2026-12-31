@@ -611,7 +611,7 @@ function gewitter(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereign
   ereignisse.push({ art: 'blitz', wer: -1, was: 2, x: z.blitzX });
   z.kaempfer.forEach((o, auf) => {
     const w = werte[auf] ?? werte[0];
-    if (!w || unverwundbar(o) || o.y < -600 || Math.abs(o.x - z.blitzX) > BLITZ.halb + w.halbeBreite) return;
+    if (!w || unverwundbar(o) || o.y < -600 || Math.abs(o.x - z.blitzX) > BLITZ.halb + halbVon(w)) return;
     // Niemand hat ihn geworfen: `von` ist der Getroffene selbst
     const t: Hieb = { fern: true, von: auf, auf, a: BLITZ, schaden: BLITZ.schaden, richtung: o.x >= z.blitzX ? 1 : -1, angriff: Schlag.Blitz, x: o.x, y: o.y + 1000 };
     if (!blocke(o, o, t, ereignisse)) schleudere(z, t, w, arena, ereignisse);
@@ -663,7 +663,7 @@ function rammt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigniss
     z.kaempfer.forEach((o, auf) => {
       const w = werte[auf] ?? werte[0];
       if (!w || b.getroffen & (1 << auf) || o.leben <= 0 || o.gerissen || o.amEnde === 2 || unverwundbar(o)) return;
-      const dx = Math.max(0, Math.abs(o.x - b.x) - w.halbeBreite), dy = Math.max(0, o.y - b.y, b.y - o.y - hoeheVon(o, w));
+      const dx = Math.max(0, Math.abs(o.x - b.x) - halbVon(w)), dy = Math.max(0, o.y - b.y, b.y - o.y - hoeheVon(o, w));
       if (dx * dx + dy * dy > art.halb * art.halb) return;
       if (reitet(o)) {
         // Der Mond ist stärker als jedes Spielzeug: Er schleudert es zurück, jetzt trifft es die anderen
@@ -688,7 +688,7 @@ function ueberrollt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, erei
   z.kaempfer.forEach((o, auf) => {
     const w = werte[auf] ?? werte[0];
     if (!w || z.jaegerTraf & (1 << auf) || o.leben <= 0 || o.amEnde === 2 || unverwundbar(o)) return;
-    if (Math.abs(o.x - j.x) > JAEGER.halb + w.halbeBreite || o.y > j.y + JAEGER.hoch - 100 || o.y + hoeheVon(o, w) < j.y + 150) return;
+    if (Math.abs(o.x - j.x) > JAEGER.halb + halbVon(w) || o.y > j.y + JAEGER.hoch - 100 || o.y + hoeheVon(o, w) < j.y + 150) return;
     z.jaegerTraf |= 1 << auf;
     const h: Hieb = { fern: true, von: auf, auf, a: JAEGER_STOSS, schaden: t === Teil.Startet ? JAEGER.schadenStart : JAEGER.schadenLandung, richtung: flugrichtung(z), angriff: Schlag.Jaeger, x: o.x, y: o.y + 900 };
     if (!blocke(o, o, h, ereignisse)) schleudere(z, h, w, arena, ereignisse);
@@ -931,7 +931,7 @@ function spiegle(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigni
     z.kaempfer.forEach((o, auf) => {
       const wo = (werte[auf] ?? werte[0])!;
       if (verbuendet(z, auf, von) || k.spiegelTraf & (1 << auf) || unverwundbar(o)) return;
-      if (o.x + wo.halbeBreite < links || o.x - wo.halbeBreite > rechts || fussVon(o) + hoeheVon(o, wo) < g.y + a.kasten[2] || fussVon(o) > g.y + a.kasten[3]) return;
+      if (o.x + halbVon(wo) < links || o.x - halbVon(wo) > rechts || fussVon(o) + hoeheVon(o, wo) < g.y + a.kasten[2] || fussVon(o) > g.y + a.kasten[3]) return;
       k.spiegelTraf |= 1 << auf;
       const halb = (wert: number) => (wert * SPIEGEL.kraft / 100) | 0;
       const t: Hieb = { fern: true, von, auf, a: { stoss: a.stoss, basis: halb(a.basis), wachs: halb(a.wachs) }, schaden: Math.max(1, halb(a.schaden)), richtung: g.blick, angriff: Schlag.Spiegel, x: (g.x + o.x) >> 1, y: o.y + 900 };
@@ -1129,14 +1129,15 @@ function treffer(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereigni
       const bit = 1 << auf;
       if (verbuendet(z, auf, von) || (k.getroffen & bit) || unverwundbar(o)) return;
       const w = werte[auf] ?? werte[0];
-      if (!w || o.x + w.halbeBreite < links || o.x - w.halbeBreite > rechts || fussVon(o) + hoeheVon(o, w) < unten || fussVon(o) > oben) return;
+      if (!w || o.x + halbVon(w) < links || o.x - halbVon(w) > rechts || fussVon(o) + hoeheVon(o, w) < unten || fussVon(o) > oben) return;
       k.getroffen |= bit;
       const schaden = a.schaden + ((a.schaden * KAMPF.ladeBonus * k.ladung) / (100 * KAMPF.ladenHoechstens) | 0);
       const richtung = a.beidseitig ? (o.x === k.x ? k.blick : o.x > k.x ? 1 : -1) : k.blick;
       liste.push({
         fern: !!s?.folge, von, auf, a, schaden, richtung, angriff: k.angriff,
-        x: (Math.max(links, o.x - w.halbeBreite) + Math.min(rechts, o.x + w.halbeBreite)) >> 1,
-        y: (Math.max(unten, fussVon(o)) + Math.min(oben, fussVon(o) + w.hoehe)) >> 1,
+        x: (Math.max(links, o.x - halbVon(w)) + Math.min(rechts, o.x + halbVon(w))) >> 1,
+        // Der Treffer blitzt am sichtbaren Körper auf, nicht über einem kleinen Kopf
+        y: Math.min((Math.max(unten, fussVon(o)) + Math.min(oben, fussVon(o) + w.hoehe)) >> 1, fussVon(o) + (w.bildHoehe ?? w.hoehe) - 100),
       });
     });
   });
@@ -1292,6 +1293,8 @@ export function stuerzt(k: Kaempfer, w: FigurWerte): boolean {
   return !!a && k.zeit > a.anlauf && k.zeit <= a.anlauf + a.aktiv;
 }
 
+/** Halbe Breite, in der die Figur zu treffen ist. */
+export const halbVon = (w: FigurWerte): number => w.trefferHalb ?? w.halbeBreite;
 /** So hoch ist die Figur gerade zu treffen. */
 export function hoeheVon(k: Kaempfer, w: FigurWerte): number {
   const f = k.lage === Lage.Angriff ? spezialVon(k, w)?.flach : undefined;
@@ -1367,7 +1370,7 @@ function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
     alle.forEach((o, auf) => {
       const w = werte[auf] ?? werte[0];
       if (verbuendet(z, auf, von) || !w || o.boden !== k.boden || o.boden < 0 || o.griffSperre > 0 || o.partner >= 0 || unverwundbar(o) || reitet(o) || o.lage === Lage.Getroffen) return;
-      if (o.x + w.halbeBreite < links || o.x - w.halbeBreite > rechts || o.y + w.hoehe < k.y + unten || o.y > k.y + oben) return;
+      if (o.x + halbVon(w) < links || o.x - halbVon(w) > rechts || o.y + w.hoehe < k.y + unten || o.y > k.y + oben) return;
       paare.push([k, von, o, auf]);
     });
   });
@@ -1575,7 +1578,7 @@ function ritt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse
       // Wer schon oben auf Höhe der Reiterin ist, wird nicht überrollt: So kommt man an sie heran
       if (!ende && fuss > k.y + ((r * 3) >> 1)) return;
       // Nächster Punkt des Körpers zur Mitte des Mondes
-      const dx = begrenze(k.x, o.x - w.halbeBreite, o.x + w.halbeBreite) - k.x, dy = begrenze(mitte, fuss, fuss + hoeheVon(o, w)) - mitte;
+      const dx = begrenze(k.x, o.x - halbVon(w), o.x + halbVon(w)) - k.x, dy = begrenze(mitte, fuss, fuss + hoeheVon(o, w)) - mitte;
       if (dx * dx + dy * dy > weit * weit) return;
       k.getroffen |= 1 << auf;
       const t: Hieb = { fern: true, von, auf, a: hieb, schaden: (a.schaden * kraft / 100) | 0, richtung: ende ? (o.x >= k.x ? 1 : -1) : blick, angriff: Schlag.Super, x: k.x + dx, y: mitte + dy };

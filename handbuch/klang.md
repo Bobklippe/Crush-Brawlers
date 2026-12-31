@@ -4,7 +4,7 @@
   in `public/klang/`. `src/klang/marken.ts` schreibt das Skript selbst.
 - Nur eigene Kompositionen. Aufnahmen von Instrumenten und Geräuschen nur mit CC0-Lizenz, jede Quelle steht in `klang/QUELLEN.md`.
 - Kampfmusik besteht aus fünf gleich langen Spuren, die `src/klang/ton.ts` je nach vollstem Balken einblendet. Beim Rauswurf spielt nur das
-  Schlagzeug weiter, darüber die Belohnungsmelodie. Jede neue Arena bekommt ihr eigenes Stück nach demselben Aufbau.
+  Schlagzeug weiter, darüber die Belohnungsmelodie. Jede neue Arena bekommt ihr eigenes Stück nach demselben Aufbau, mit einer Klangwelt passend zum Thema der Arena (andere Instrumente und anderer Takt, nicht nur eine andere Melodie).
 - `src/klang/geschehen.ts` ordnet jedem Ereignis der Regeln einen Klang zu. Neue Figur, neuer Angriff: Klang mitdenken. Leichte Treffer
   kurz und hell, schwere dumpf und lang, auch auf Handylautsprechern hörbar. Prüfen mit `node werkzeuge/klang.mjs`. Verpasste Musikwechsel holt `halteNach` in `ton.ts` nach.
 - **Nie zu spät:** Geräusche und das Lied der Heimat-Arena laden neben den Modellen her, das Menü erscheint erst danach (höchstens 16 s Geduld). Fehlt beim Kampfbeginn noch etwas, wartet die Runde bis zu 8 s mit „Musik lädt …“ (`wartetAufTon` in `main.ts`), online warten die anderen von selbst mit. Lieder liegen gepackt bereit (`halteBereit`), ausgepackt ist immer nur eines, das spart Speicher.

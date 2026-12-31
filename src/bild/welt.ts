@@ -6,7 +6,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { einstellungen, type Stufe } from '../einstellungen';
 import { Lage, boe, Phase, verbuendet, type Ereignis, type Zustand, reitet } from '../regeln/spiel';
 import { Schlag, Wurfding } from '../regeln/angriffe';
-import { FIGUREN } from '../regeln/werte';
+import { FIGUREN, type FigurWerte } from '../regeln/werte';
 import { FARBTON, LEUCHTFARBEN, REINFARBEN, verteileKleider } from '../farben';
 import { faerbeUm } from './kleidung';
 import { skinCode } from '../skins';
@@ -42,6 +42,9 @@ const WEISS = new Color(5, 4.6, 3.8);
 const HELD_VORN = -0.42;
 /** Welche Arena zu welcher Figur gehört. Dort steht sie im Hauptmenü. */
 export const HEIMAT: Record<FigurName, ArenaName> = { tilda: 'dachgarten', onno: 'leuchtturm', adnaya: 'traummond', kai: 'traeger', sojina: 'burgruine' };
+
+/** So hoch sieht man die Figur, ihre Trefferfläche kann größer sein. */
+const sichtHoehe = (f: keyof typeof FIGUREN): number => { const w: FigurWerte = FIGUREN[f]; return w.bildHoehe ?? w.hoehe; };
 
 export class Welt {
   stufe: Stufe;
@@ -518,7 +521,7 @@ export class Welt {
     if (this.gestartet) return;
     const f = einstellungen.figuren[0], x = this.figuren[0]!.gruppe.position.x;
     this.besetze([f], [0], [einstellungen.kleid[f]], [skinCode(f)]);
-    const hoch = FIGUREN[f].hoehe / 1000;
+    const hoch = sichtHoehe(f) / 1000;
     this.teilchen.ring(new Vector3(x, hoch * 0.5, 0.3), new Color(4.2, 2.5, 0.8), 2.2 * hoch, 0.4);
     this.teilchen.staub(x, 0, 14, 1.1);
     // Umziehen dreht sie nicht: Sie bleibt so stehen, wie der Finger sie hingedreht hat
@@ -884,14 +887,14 @@ export class Welt {
   /** Von hier aus steht die eigene Figur groß rechts neben dem Menü. */
   private heldenblick(): { x: number; y: number; vorn: number } {
     const k = this.kamera, s = this.zeit, tan = Math.tan(MathUtils.degToRad(k.fov / 2)), o = this.figuren[0]!.gruppe.position;
-    const halb = FIGUREN[this.figuren[0]!.name].hoehe / 1000 * 1.12 / 1.14, vorn = Math.max(halb / tan, 3.4), sicht = vorn * tan;
+    const halb = sichtHoehe(this.figuren[0]!.name) / 1000 * 1.12 / 1.14, vorn = Math.max(halb / tan, 3.4), sicht = vorn * tan;
     return { x: o.x - (k.aspect > 1.2 ? 0.5 : 0) * sicht * k.aspect + Math.sin(s * 0.16) * 0.05, y: o.y + sicht * 0.56 + Math.sin(s * 0.21) * 0.03, vorn };
   }
 
   /** Hauptmenü: Figur und Arena sieht dieselbe Kamera, aber in zwei Bildern, damit nur die Arena dunkler wird. */
   private fuehreMenue(dt: number): void {
     const k = this.kamera, h = this.heldkamera, f = this.figuren[0]!;
-    this.misch = this.menuekamera.schritt(dt, this.zeit, k, this.ort, f.gruppe.position, FIGUREN[f.name].hoehe / 1000 * 0.98, einstellungen.ruhig);
+    this.misch = this.menuekamera.schritt(dt, this.zeit, k, this.ort, f.gruppe.position, sichtHoehe(f.name) / 1000 * 0.98, einstellungen.ruhig);
     h.position.copy(k.position); h.quaternion.copy(k.quaternion); h.fov = k.fov;
     h.updateProjectionMatrix();
   }
