@@ -75,7 +75,7 @@ for (const s of alle) pruefe('Kampf startet', await warte(s, () => window.netz()
 await a.waitForTimeout(3500); pruefe('Alle reden direkt miteinander', (await a.evaluate(() => window.netz().direkt)) === true); await bild(a, 'gruppe'); await bild(b, 'gruppe_handy');
 // Der Anführer geht mitten im Kampf
 if (gaeste.length) {
-  await a.click('.rad'); await a.click('.menue .nurSpiel');
+  await a.click('.rad'); await a.click('.pause .hauptmenue');
   pruefe('Kampf geht ohne ihn weiter', await warte(b, () => [...Array(window.netz().zahl).keys()].filter((i) => window.figur(i).leben === 0).length === 1)); await b.waitForTimeout(300); await bild(b, 'gegangen');
   const v = await b.evaluate(() => window.netz().schritt); await b.waitForTimeout(900); pruefe('Es stockt nicht', (await b.evaluate(() => window.netz().schritt)) > v + 25);
   pruefe('Neuer Anführer steht fest', (await stand(b)).chef === (await stand(b)).ich); pruefe('Niemand läuft auseinander', !(await Promise.all([b, ...gaeste].map((s) => s.evaluate(() => window.netz().auseinander)))).includes(true));
@@ -84,7 +84,7 @@ if (gaeste.length) {
   for (const s of [b, ...gaeste]) await s.keyboard.up('KeyA');
 }
 for (const s of [a, b]) {
-  if (await s.evaluate(() => !!document.querySelector('.spielt'))) { await s.click('.rad'); await s.click('.menue .nurSpiel'); } else if (await s.evaluate(() => !!document.querySelector('.imRaum'))) { await s.click('.titel .zurueckknopf'); if (await s.evaluate(() => !!document.querySelector('.imRaum'))) await s.click('.titel .zurueckknopf'); };
+  if (await s.evaluate(() => !!document.querySelector('.spielt'))) { await s.click('.rad'); await s.click('.pause .hauptmenue'); } else if (await s.evaluate(() => !!document.querySelector('.imRaum'))) { await s.click('.titel .zurueckknopf'); if (await s.evaluate(() => !!document.querySelector('.imRaum'))) await s.click('.titel .zurueckknopf'); };
   await s.waitForSelector('.titel .rangknopf', { state: 'visible' }); await s.click('.titel .rangknopf'); await s.waitForSelector('.plaetze li'); if (s === a) { await s.waitForTimeout(400); await bild(a, 'rangliste'); }
   await s.click('.konto .klein button:last-child'); await s.fill('.konto input[type=password]', 'nur zum Testen 1'); await s.click('.konto form .haupt');
   pruefe('Testkonto gelöscht', await warte(s, () => document.querySelector('.konto input[type=email]')));

@@ -83,6 +83,12 @@ export class Oberflaeche {
   private readonly start = el('p', 'start');
   private readonly balken = el('i');
   private readonly menue = el('dialog', 'menue');
+  /** Kleines Menü mitten im Kampf. Optionen und Angriffe gehen von hier aus auf und führen hierher zurück. */
+  private readonly pause = el('dialog', 'menue pause');
+  private zurPause = false;
+  private zeigeSeite: (n: number, einzeln: boolean) => void = () => {};
+  /** Denselben Kampf noch einmal von vorn, kommt aus `main.ts`. */
+  neuStarten: () => void = () => {};
   private readonly zuege = el('div', 'reiter');
   private readonly tastenWahl = el('select', 'geraet');
   private readonly werSpielt = el('span', 'wer');
@@ -162,11 +168,12 @@ export class Oberflaeche {
     rad.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
     rad.addEventListener('click', () => this.oeffne());
     this.baueMenue(beiQualitaet);
+    this.bauePause();
     this.baueLeiste();
     const pfeile = el('div', 'pfeile');
     pfeile.append(el('i'), el('i'), el('i'));
     this.boe.append(pfeile, et('span', '', 'boe'));
-    wurzel.append(this.titel, this.kampf, this.leiste, this.zaehler, this.ruf, this.boe, this.netz, this.ende, rad, this.menue, drehen);
+    wurzel.append(this.titel, this.kampf, this.leiste, this.zaehler, this.ruf, this.boe, this.netz, this.ende, rad, this.menue, this.pause, drehen);
     if (this.rang) wurzel.append(this.rang.fenster);
     if (this.clan) wurzel.append(this.clan.fenster);
     uebersetze();
@@ -174,7 +181,13 @@ export class Oberflaeche {
     // Pfeiltasten wandern durch die Knöpfe, Leertaste drückt
     addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return;
-      if (this.offen || !this.knoepfe().length || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.code === 'Escape' && this.kaempftGerade && !this.offen) {
+        // Ohne preventDefault schlösse derselbe Tastendruck das Fenster gleich wieder
+        e.preventDefault();
+        if (!e.repeat) this.oeffne();
+        return;
+      }
+      if ((this.offen && !this.pause.open) || (this.pause.open && e.code === 'Escape') || !this.knoepfe().length || e.ctrlKey || e.altKey || e.metaKey) return;
       const r = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(e.code) ? 1 : ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(e.code) ? -1 : 0;
       if (e.code === 'Escape' && this.schritt !== 'modus') this.zurueck();
       else if (r) this.wandere(r);
@@ -200,9 +213,13 @@ export class Oberflaeche {
   private knoepfe(): HTMLButtonElement[] {
     const w = this.wurzel.classList;
     if (!w.contains('bereit')) return [];
+    if (this.pause.open) return [...this.pause.querySelectorAll('button')].filter((b) => b.offsetParent !== null);
     const wo = !w.contains('spielt') ? ({ modus: this.wahl, staerke: this.staerke, figuren: this.besetzung, raum: this.raum, sammlung: this.sammlung.el })[this.schritt] : w.contains('geschafft') ? this.ende : null;
     return wo ? [...wo.querySelectorAll('button'), ...(wo === this.wahl ? this.held.querySelectorAll('button') : wo === this.ende ? [] : [this.zurueckknopf])].filter((b) => b.offsetParent !== null) : [];
   }
+  get pausiert(): boolean { return this.pause.open; }
+  /** Mitten im Kampf oder beim Üben, also weder Titel noch Siegerbild. */
+  private get kaempftGerade(): boolean { const w = this.wurzel.classList; return w.contains('spielt') && !w.contains('geschafft'); }
   get waehlt(): boolean { return this.knoepfe().length > 0; }
   private waehleErsten(): void { this.knoepfe()[0]?.focus({ preventScroll: true }); }
 
@@ -379,6 +396,7 @@ export class Oberflaeche {
   }
 
   zeigeTitel(): void {
+    this.beendePause();
     this.wind(0, 1);
     this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf', 'uebt', 'viele');
     this.rufe('');
@@ -543,6 +561,7 @@ export class Oberflaeche {
 
   /** Siegerbild mit Knöpfen. */
   geschafft(ueberschrift: TextSchluessel, farbe: string, zeilen: readonly (readonly [readonly TextSchluessel[] | string, string])[], modus: Modus, name = ''): void {
+    this.beendePause();
     const lang = [...name].length;
     this.netzHinweis(null);
     this.rufe('');
@@ -573,15 +592,39 @@ export class Oberflaeche {
     this.titel.classList.add('fehler');
   }
 
+  /** Im Kampf das Pausemenü, sonst gleich die Einstellungen. */
   oeffne(): void {
     if (this.offen) return;
     this.offen = true;
+    if (this.kaempftGerade) this.zeigePause();
+    else this.zeigeEinstellungen();
+  }
+
+  private zeigePause(): void {
+    const online = this.modus === 'online';
+    this.pause.classList.toggle('imNetz', online);
+    beschrifte(this.pause.querySelector('h2')!, online ? 'pauseOnline' : 'pause');
+    this.pause.showModal();
+  }
+
+  /** Kampf vorbei oder Titelbild: Nichts von der Pause darf darüber liegen bleiben. */
+  private beendePause(): void {
+    if (this.pause.open) this.pause.close();
+    if (this.zurPause) { this.zurPause = false; this.menue.close(); }
+  }
+
+  /** Ohne `seite` mit beiden Reitern, aus der Pause heraus nur die eine gewünschte Seite. */
+  private zeigeEinstellungen(seite?: 0 | 1): void {
+    this.zurPause = seite !== undefined;
+    this.zeigeSeite(seite ?? 0, seite !== undefined);
+    this.pause.close();
     this.tastenWahl.value = this.geraet === 'tastatur' && this.modus === 'zwei' && this.wurzel.classList.contains('spielt') ? 'links' : this.geraet;
     this.zeigeZuege();
     this.menue.showModal();
   }
 
   schliesse(): void { this.menue.close(); }
+  schliessePause(): void { this.pause.close(); }
 
   private probeEnde = 0;
   /** Beim Einstellen der Tasten wird das Menü kurz durchsichtig, damit man sie gleich sieht. */
@@ -690,6 +733,33 @@ export class Oberflaeche {
     }));
   }
 
+  private bauePause(): void {
+    const p = this.pause, knopf = (klasse: string, s: TextSchluessel, tu: () => void) => {
+      const k = et('button', klasse, s);
+      k.type = 'button';
+      k.addEventListener('click', tu);
+      return k;
+    };
+    const weiter = () => p.close(), wahl = el('div', 'pausewahl');
+    wahl.append(
+      knopf('haupt weiter', 'schliessen', weiter),
+      knopf('angriffe', 'reiterZuege', () => this.zeigeEinstellungen(1)),
+      knopf('optionen', 'einstellungen', () => this.zeigeEinstellungen(0)),
+      knopf('neustart', 'neuStarten', () => { p.close(); this.neuStarten(); }),
+      knopf('hauptmenue', 'hauptmenue', () => { p.close(); this.beiTitel(); }),
+    );
+    p.append(et('h2', '', 'pause'), et('p', 'hilfe', 'pauseLaeuft'), wahl, zurueckKnopf(weiter));
+    p.addEventListener('close', () => this.zugemacht());
+  }
+
+  /** Der Browser meldet das Schließen erst später, dann kann schon das nächste Fenster offen sein. */
+  private zugemacht(): void {
+    if (this.pause.open || this.menue.open) return;
+    this.offen = false;
+    // Sonst drückt die Leertaste im Kampf den Menüknopf, der den Fokus zurückbekommt
+    if (this.kaempftGerade) (document.activeElement as HTMLElement | null)?.blur();
+  }
+
   private baueMenue(beiQualitaet: () => void): void {
     const m = this.menue;
     const allgemein = el('div', 'reiter'), anleitung = el('div', 'reiter'), reiter = el('div', 'reiterwahl');
@@ -708,7 +778,16 @@ export class Oberflaeche {
     };
     reiter.append(...knoepfe);
     zeige(0);
-    m.append(et('h2', '', 'einstellungen'), reiter, allgemein, anleitung);
+    const kopf = et('h2', '', 'einstellungen');
+    let gezeigt = 0;
+    knoepfe.forEach((k, i) => k.addEventListener('click', () => { gezeigt = i; }));
+    this.zeigeSeite = (n, einzeln) => {
+      reiter.hidden = einzeln;
+      m.classList.toggle('nurZuege', einzeln && n === 1);
+      beschrifte(kopf, einzeln && n ? 'reiterZuege' : 'einstellungen');
+      zeige(einzeln ? n : gezeigt);
+    };
+    m.append(kopf, reiter, allgemein, anleitung);
     const zeile = (s: TextSchluessel, ...kinder: HTMLElement[]) => {
       const l = el('label', 'zeile');
       l.append(et('span', '', s), ...kinder);
@@ -777,26 +856,21 @@ export class Oberflaeche {
     fuer.append(this.werSpielt, this.tastenWahl);
     anleitung.append(fuer, this.zuege);
     const fuss = el('div', 'fuss');
-    const raus = et('button', 'nurSpiel', 'zumTitel');
-    raus.type = 'button';
-    raus.addEventListener('click', () => { this.schliesse(); this.beiTitel(); });
     // Bild und Name sucht man in den Optionen, sie stehen beim Konto neben der Rangliste
     const profil = et('button', 'nurTitel', 'meinProfil');
     profil.type = 'button';
     profil.addEventListener('click', () => { this.schliesse(); this.oeffneRangliste(); });
-    fuss.append(raus, profil);
+    fuss.append(profil);
     if ('requestFullscreen' in document.documentElement) {
       const v = et('button', '', 'vollbild');
       v.type = 'button';
       v.addEventListener('click', () => void vollbild(true));
       fuss.append(v);
     }
-    const zu = et('button', 'haupt nurSpiel', 'schliessen');
-    zu.type = 'button';
-    zu.addEventListener('click', () => this.schliesse());
-    fuss.append(zu);
     m.append(fuss, zurueckKnopf(() => this.schliesse()));
-    m.addEventListener('close', () => { this.offen = false; });
+    m.addEventListener('close', () => {
+      if (this.zurPause && this.kaempftGerade) { this.zurPause = false; this.zeigePause(); } else this.zugemacht();
+    });
   }
 }
 

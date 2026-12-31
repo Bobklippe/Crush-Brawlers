@@ -61,6 +61,7 @@ const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe()
 spielfeld.append(post.el);
 const touch = new TouchGamepad(spielfeld);
 oberflaeche.stickplatz = touch;
+oberflaeche.neuStarten = () => { if (modus !== 'online') starte(modus, true); };
 const ohneTouch = (geraet: 'tastatur' | 'controller') => () => { touch.zeige(false); oberflaeche.geraet = geraet; };
 const tastatur = new Tastatur(ohneTouch('tastatur'));
 const controller = new Controller(ohneTouch('controller'));
@@ -482,7 +483,8 @@ function bild(t: number): void {
   post.ruhe(laeuft && modus === 'online' && !endeGezeigt);
   welt.frei = touch.freierBereich();
   welt.ich = !laeuft || modus === 'zwei' ? -1 : modus === 'online' ? ich : 0;
-  if (oberflaeche.waehlt && !oberflaeche.offen) padMenue();
+  if (controller.start() && laeuft) { if (oberflaeche.pausiert) oberflaeche.schliessePause(); else if (!oberflaeche.waehlt) oberflaeche.oeffne(); }
+  if (oberflaeche.waehlt && (!oberflaeche.offen || oberflaeche.pausiert)) padMenue();
   const tempo = (SPIELTEMPO / 100) * (laeuft && modus === 'ueben' ? uebung.tempo / 100 : 1) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
   oberflaeche.bildrate(dt, () => { const i = welt!.info(); return `${text(i.stufe)} ${i.pixel.join('×')}`; });
   if (hochkant.matches && laeuft && modus !== 'online') atempause = 0.7;
@@ -551,8 +553,8 @@ function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[
   geschehen.neu();
 }
 
-function starte(m: Modus = 'ueben'): void {
-  if (!welt || (laeuft && !oberflaeche.waehlt)) return;
+function starte(m: Modus = 'ueben', vonVorn = false): void {
+  if (!welt || (laeuft && !vonVorn && !oberflaeche.waehlt)) return;
   const zuerst = !laeuft;
   neueRunde(m, (Date.now() & 0xfffff) + 1);
   laeuft = true;

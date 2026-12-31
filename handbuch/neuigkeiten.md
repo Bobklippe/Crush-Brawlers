@@ -42,6 +42,18 @@ Die Runen auf Sojinas Klinge leuchten nicht nur, jetzt hört man sie auch. Mit j
 2. Arena oder Spielart antippen. Noch einmal tippen nimmt die Stimme zurück.
 3. Ändert sich etwas, tippen alle noch einmal auf „Bereit“. Damit stimmt ihr zu, und der Kampf kann beginnen.
 
+### Eigenes Pausemenü im Kampf
+
+Drückt ihr im Kampf auf den Menüknopf, kommt jetzt ein kleines, übersichtliches Pausemenü statt der ganzen Einstellungen. Neu dabei: Ihr könnt den Kampf sofort neu starten.
+
+1. Im Kampf oben rechts auf den Menüknopf tippen. Am PC geht auch Escape, am Controller Start.
+2. „Weiterspielen“, „Moves und Kombos“, „Einstellungen“, „Neu starten“ oder „Hauptmenü“ wählen.
+3. Aus den Einstellungen und den Moves führt „Zurück“ wieder in die Pause.
+
+Online läuft der Kampf weiter, während das Menü offen ist. Deshalb gibt es dort kein „Neu starten“.
+
 ## Bitte testen
+
+- Pausemenü auf echten Handys: Trefft ihr alle Knöpfe gut, und fehlt euch etwas?
 
 - Abstimmen zu dritt oder mehr auf echten Handys: Ist klar, was gerade gilt und wer entscheidet?

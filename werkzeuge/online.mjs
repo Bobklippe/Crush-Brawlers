@@ -86,7 +86,7 @@ await a.click('.ende .haupt'); await b.click('.ende .haupt');
 pruefe('Beide wieder in der Lobby', await warte(a, () => window.netz().lobby.leute.every((m) => !m.kaempft)) && await warte(b, () => !!document.querySelector('.raum .kampflos')));
 await b.tap('.raum .kampflos'); await a.waitForSelector('.raum .kampflos:not(:disabled)'); await a.click('.raum .kampflos');
 pruefe('Revanche startet', await warte(a, () => window.netz().laeuft && window.netz().schritt > 30) && await warte(b, () => window.netz().laeuft && window.netz().schritt > 30));
-await b.click('.rad'); await b.click('.menue .nurSpiel');
+await b.click('.rad'); await b.click('.pause .hauptmenue');
 pruefe('Geht einer, gewinnt der andere', await warte(a, () => document.querySelector('.geschafft') !== null));
 pruefe('Raum steht nicht mehr in der Adresse', !(await b.evaluate(() => location.search.includes('raum'))));
 await br.close();
