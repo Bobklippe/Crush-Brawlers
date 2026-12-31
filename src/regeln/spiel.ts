@@ -2,8 +2,8 @@
  * Die Spielregeln. Reine Funktionen auf einem einfachen Zustand, nur ganze Zahlen,
  * kein Zugriff auf Bild, Uhr oder Browser. Gleiche Eingaben ergeben immer das gleiche Ergebnis.
  */
-import type { Arena } from './arena';
-import { hoeheBei, hofplatz, mondplatz, zerteilt } from './arena';
+import type { Arena, Plattform } from './arena';
+import { ARENEN, hoeheBei, hofplatz, mondplatz, zerteilt } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
 import { HEBEN, halteort } from './heben';
 import { bewegeGeschosse, lawine, ritte, wirf } from './geschosse';
@@ -2054,7 +2054,7 @@ function bewege(
   if (k.lage === Lage.Getroffen && k.amEnde === 2) {
     k.x += k.vx;
     k.y += k.vy;
-  } else verschiebe(k, wer, unten && !schwebt && k.lage !== Lage.Getroffen, arena, w, ereignisse, schub(k, z, w), k.lage === Lage.Rolle && k.boden >= 0 && rolltHinab(z, k, arena, w));
+  } else verschiebe(k, wer, unten && !schwebt && k.lage !== Lage.Getroffen, arena, w, ereignisse, schub(k, z, w), k.lage === Lage.Rolle && k.boden >= 0 && rolltHinab(k, arena, w));
   if (!schwebt) greife(k, wer, x, unten, arena, w, ereignisse, alle);
 
   const g = arena.grenze, versinkt = z.phase === Phase.Kampf && k.lage !== Lage.Erscheinen && k.amEnde !== 2 && nass(z, arena, k, FLUT.ertrinkt);
@@ -2415,27 +2415,56 @@ function schwebe(k: Kaempfer, x: number, y: number, tasten: number, w: FigurWert
   if (Math.abs(x) >= 40 && k.lage === Lage.Luft) k.blick = x > 0 ? 1 : -1;
 }
 
-/** Rollt er gleich über eine Kante, unter der ihn eine Fläche auffängt? Über einem Abgrund und bei Flut über dem Wasser nicht. */
-function rolltHinab(z: Zustand, k: Kaempfer, arena: Arena, w: FigurWerte): boolean {
-  const p = arena.plattformen[k.boden];
-  if (!p) return false;
+/** Der Weg im Fallen, wenn er über die Kante von `p` rollt: Ort, Höhe davor und danach, Schritt für Schritt. */
+function fallweg(p: Plattform, seite: number, frei: number, w: FigurWerte, unten: number): (readonly [x: number, davor: number, y: number])[] {
   // Neben einer Mauer fällt man eine halbe Breite weiter außen
-  let x = (k.weichtAus > 0 ? p.rechts : p.links) + (p.durchlaessig ? 0 : k.weichtAus * w.halbeBreite), y = p.oben, vy = 0, vx = AUSWEICHEN.fallTempo;
-  const frei = ausweichZeiten(k).dauer + AUSWEICHEN.fallLaenger - k.zeit;
-  for (let n = 1; y > arena.grenze.unten; n++) {
+  let x = (seite > 0 ? p.rechts : p.links) + (p.durchlaessig ? 0 : seite * w.halbeBreite), y = p.oben, vy = 0, vx: number = AUSWEICHEN.fallTempo;
+  const weg: [number, number, number][] = [];
+  for (let n = 1; y > unten; n++) {
     const davor = y;
     if (n > frei) vx = naehere(vx, 0, w.luftBremse);
-    x += k.weichtAus * vx;
+    x += seite * vx;
     y += vy = Math.max(vy - w.schwerkraft, -w.fallTempo);
-    for (const q of arena.plattformen) {
-      // Etwas Luft bis zur Ecke, und Bewegtes ist bis dahin weitergefahren. Auf fliegende Etagen ist kein Verlass, sie wenden und verschwinden
-      const fx = (q.fahrt?.x ?? 0) * n, luft = AUSWEICHEN.fallRand;
-      if (q === p || q.weg || q.hoch || x < q.links + fx + luft || x > q.rechts + fx - luft) continue;
-      const oben = hoeheBei(q, x) + (q.fahrt?.y ?? 0) * n;
-      if (davor >= oben && y <= oben) return z.flutLage === 0 || oben >= FLUT.hoch;
-    }
+    weg.push([x, davor, y]);
   }
-  return false;
+  return weg;
+}
+/** Wo die beweglichen Flächen einer Arena im Lauf der Zeit überall sind. Hängt nur von der Arena ab, nie vom Spielstand, sonst liefen Online-Geräte auseinander. */
+const BAHNEN = new Map<string, readonly (readonly [nr: number, links: number, rechts: number, oben: number])[]>();
+function bahnen(arena: Arena): readonly (readonly [nr: number, links: number, rechts: number, oben: number])[] {
+  const name = `${arena.name} ${!!arena.flach}`, da = BAHNEN.get(name);
+  if (da) return da;
+  const bau = { ...ARENEN[arena.name], flach: arena.flach }, z = neuesSpiel(bau, 1, 2), l: [number, number, number, number][] = [];
+  for (let t = 0; t < 2400; t += 20) {
+    z.schritt = t;
+    z.dreh = t % SCHEIBE.umlauf;
+    // Geister und der geparkte Jäger kommen nur zu bestimmten Zeiten der Runde, auf sie ist kein Verlass
+    stelle(bau, z).plattformen.forEach((q, nr) => { if (!q.weg && !q.geist && (q.hoch || q.scheibe || (q.fahrt && !q.griff))) l.push([nr, q.links, q.rechts, q.oben]); });
+  }
+  BAHNEN.set(name, l);
+  return l;
+}
+/**
+ * Rollt er gleich über eine Kante, unter der etwas kommt? Eine feste Fläche fängt ihn sicher auf. Fährt dort nur eine bewegliche vorbei,
+ * rollt er auch hinaus, wenn sie gerade weg ist: Den Moment muss man abpassen. Nur wo nie etwas kommt, hält die Rolle an der Kante.
+ */
+function rolltHinab(k: Kaempfer, arena: Arena, w: FigurWerte): boolean {
+  const p = arena.plattformen[k.boden], s = k.weichtAus;
+  // Erst kurz vor der Kante rechnen
+  if (!p || !s || (s > 0 ? p.rechts - k.x : k.x - p.links) > 1000) return false;
+  const luft = AUSWEICHEN.fallRand, weg = fallweg(p, s, ausweichZeiten(k).dauer + AUSWEICHEN.fallLaenger - k.zeit, w, arena.grenze.unten);
+  return weg.some(([x, davor, y], i) => arena.plattformen.some((q) => {
+    // Bewegtes ist bis dahin weitergefahren
+    const fx = (q.fahrt?.x ?? 0) * (i + 1), oben = hoeheBei(q, x) + (q.fahrt?.y ?? 0) * (i + 1);
+    return q !== p && !q.weg && x >= q.links + fx + luft && x <= q.rechts + fx - luft && davor >= oben && y <= oben;
+  }) || bahnen(arena).some(([nr, links, rechts, oben]) => nr !== k.boden && davor >= oben && y <= oben && x >= links + luft && x <= rechts - luft));
+}
+/** Für den Computer: Ist nach dieser Seite eine Kante in Rollweite, unter der nichts Festes liegt? Auch Wasser zählt nicht als fest. */
+export function kanteUngewiss(z: Zustand, k: Kaempfer, arena: Arena, w: FigurWerte, seite: number): boolean {
+  const p = arena.plattformen[k.boden];
+  if (!p || (seite > 0 ? p.rechts - k.x : k.x - p.links) > AUSWEICHEN.rollTempo * (AUSWEICHEN.rollBis - AUSWEICHEN.rollVon + 2)) return false;
+  return !fallweg(p, seite, AUSWEICHEN.fallLaenger, w, arena.grenze.unten).some(([x, davor, y]) => arena.plattformen.some((q) =>
+    q !== p && !q.weg && !q.fahrt && x >= q.links + 200 && x <= q.rechts - 200 && davor >= hoeheBei(q, x) && y <= hoeheBei(q, x) && (z.flutLage === 0 || q.oben >= FLUT.hoch)));
 }
 
 function verschiebe(

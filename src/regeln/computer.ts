@@ -10,7 +10,7 @@ import { giftstand, HAENDE, istNacht, Spuk, spukdauer, spukzeit, TAG, Teil as Bu
 import { GREIFER } from './greifer';
 import { ABLAUF, dauerVon, flugrichtung, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
 import { schwerelos } from './traummond';
-import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
+import { kanteUngewiss, boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
 import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, SUPER, type FigurWerte } from './werte';
 
 /** Wie gut der Gegner spielt. Alle Anteile in Prozent. */
@@ -425,6 +425,8 @@ export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaec
   let e = (k && z.phase === 1 ? flugweg(z, wer, bau, k, w, laune, KOENNEN[g?.stufe ?? 'mittel'].rueckkehr) : null) ?? ueberlege(z, wer, bau, laune, g, w, alle);
   // Wer beim Landen noch die Sprungtaste hält, muss erst loslassen, sonst springt er nie wieder ab
   if (zerteilt(bau) && k && e.tasten === Taste.Springen && k.letzteTasten & Taste.Springen && (k.lage === Lage.Stehen || k.lage === Lage.Gehen || k.lage === Lage.Rennen)) e = { ...e, tasten: 0 };
+  // Nicht über Kanten rollen, unter denen nur manchmal etwas vorbeifährt
+  if (k && k.boden >= 0 && k.lage === Lage.Schild && Math.abs(e.x) >= 50 && e.tasten & Taste.Schild && kanteUngewiss(z, k, stelle(bau, z), w, e.x > 0 ? 1 : -1)) e = { ...e, x: 0 };
   // Kurz bevor die Schwerkraft zurückkommt, hebt er nicht mehr ab
   if (schwerelos(z) && k && k.boden >= 0 && z.schwebeRest < 90 + KOENNEN[g?.stufe ?? 'mittel'].rueckkehr) e = { ...e, y: e.tasten & Taste.Angriff ? e.y : Math.min(e.y, 40), tasten: e.tasten & ~Taste.Springen };
   // Bei Flut nicht aus Versehen durch die Scheibe hinunter ins Wasser

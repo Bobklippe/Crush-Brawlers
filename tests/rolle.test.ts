@@ -54,18 +54,13 @@ describe('Rolle über Kanten', () => {
       expect(r.hinaus, was).toBe(false);
     }
   });
-  it('kostet auf keiner Fläche zu keiner Zeit ein Leben, auch bei Aufzügen, Drehscheibe und Etagen', () => {
-    let runter = 0;
-    for (const n of Object.keys(ARENEN) as ArenaName[]) {
-      const anzahl = stelle(ARENEN[n], neuesSpiel(ARENEN[n], 5, 2)).plattformen.length;
-      for (let nr = 0; nr < anzahl; nr++) for (const s of [-1, 1]) for (let t = 0; t < 1500; t += 137) {
-        const r = rolle(n, WER[(nr + t) % WER.length]!, nr, s, t);
-        // Manche Etage verschwindet unter den Füßen, das zählt nicht
-        if (!r?.rollte) continue;
-        runter++;
-        expect(r.hinaus || r.k.y < -4000, `${n} ${nr} ${s} ${t}`).toBe(false);
-      }
+  it('rollt auch hinaus, wo nur Bewegliches vorbeifährt: im richtigen Moment landet man, im falschen nicht', () => {
+    for (const [n, ecken] of [['traeger', [[0, 1], [0, -1], [1, 1], [2, -1]]], ['leuchtturm', [[1, 1], [2, -1]]]] as const) for (const wer of WER) for (const [nr, s] of ecken) {
+      let gut = 0, runter = 0;
+      for (let t = 0; t < 600; t += 25) { const r = rolle(n, wer, nr, s, t)!; if (r.verlaesst) runter++; if (r.verlaesst && !r.hinaus && r.k.boden >= 0) gut++; }
+      expect(runter, `${n} ${wer} ${nr} ${s}`).toBe(24);
+      expect(gut, `${n} ${wer} ${nr} ${s} landet`).toBeGreaterThan(0);
+      expect(gut, `${n} ${wer} ${nr} ${s} Risiko`).toBeLessThan(24);
     }
-    expect(runter).toBeGreaterThan(100);
   });
 });

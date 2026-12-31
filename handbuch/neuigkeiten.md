@@ -26,11 +26,12 @@ Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilder
 
 ### Von Kanten herunterrollen
 
-Die Ausweichrolle blieb bisher an jeder Kante stehen. Jetzt rollt ihr von höheren Ebenen einfach hinunter und landet darunter. Das gilt für alle Crushes in allen Arenen, auch auf Aufzügen, der Drehplattform und den fliegenden Ebenen. Nur wo unten ein Abgrund wartet, hält die Rolle weiter an der Kante. So kostet sie euch nie ein Leben.
+Die Ausweichrolle blieb bisher an jeder Kante stehen. Jetzt rollt ihr von höheren Ebenen einfach hinunter und landet darunter. Das gilt für alle Crushes in allen Arenen, auch auf Aufzügen, der Drehplattform und den fliegenden Ebenen. Fährt unter der Kante nur eine bewegliche Plattform vorbei, rollt ihr auch hinaus, selbst wenn sie gerade weg ist. Dann zählt der richtige Moment, sonst fallt ihr. Das gilt zum Beispiel an den Aufzugschächten vom Trägerschiff und am Leuchtturm, auch bei Flut. Nur wo nie etwas kommt, hält die Rolle an der Kante.
 
 1. Auf einer höheren Ebene nah an die Kante stellen.
 2. Schild halten und die Richtung zur Kante drücken.
 3. Der Crush rollt hinaus, fällt und landet unten. Gut, um einem Angreifer nach unten zu entkommen.
+4. Über einem Aufzugschacht erst rollen, wenn der Aufzug unten ankommt.
 
 ### Greifen und Hochheben sieht jetzt echt aus
 
