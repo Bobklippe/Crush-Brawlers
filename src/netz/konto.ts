@@ -16,7 +16,7 @@ export interface ClanStand {
   /** Woran gerade gearbeitet wird, nur für das Team. Ein älterer Server schickt es nicht. */
   arbeit?: { punkte: Arbeitspunkt[]; zeit: number } | null;
 }
-export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
+export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'hefte'; punkt: string; an: boolean } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
 export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nur in der Liste über alle Figuren. */ bild?: Spielerbild; punkte: number; siege: number; niederlagen: number }
 /** Gründe, aus denen der Server ablehnt. `netz` heißt: nicht erreichbar. */
 export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt' | 'nurTeam' | 'nurChef' | 'veraltet' | 'leer';
@@ -105,6 +105,8 @@ class Konto {
   /** Die Wunschliste des Teams. Ohne `t` nur nachsehen. */
   wuensche(t?: WunschTat): Promise<WunschStand> { return this.ruf('wunsch', t); }
   /** Ohne `t` nur nachsehen. */
+  /** Volle Adresse einer PDF auf dem Team-Server. */
+  blatt(pfad: string): string { return `${SERVER.replace(/^ws/, 'http')}/${pfad}`; }
   clan(t?: ClanTat): Promise<ClanStand> { return this.ruf('clan', t); }
   liste(figur: Wahl | 'alle'): Promise<{ zeilen: Zeile[]; spieler: number }> { return this.ruf('liste', { figur }); }
   suche(figur: Wahl, fassung: string, ende = false): Promise<{ raum?: string; suchen?: number }> { return this.ruf('suche', { figur, fassung, ende }); }

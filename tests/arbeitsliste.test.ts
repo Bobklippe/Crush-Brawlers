@@ -19,6 +19,11 @@ describe('Liste unter „In Bearbeitung“', () => {
     expect(namen('', 'artab')).toEqual(['Dog', 'Healer', 'Rain', 'Replay']);
     expect(namen('', 'dauerab')).toEqual(['Replay', 'Rain', 'Dog', 'Healer']);
   });
+  it('Angeheftetes steht bei jeder Ordnung oben, darunter gilt die Ordnung', () => {
+    const p = P.map((x) => ({ ...x, fest: x.en === 'Healer' || x.en === 'Replay' }));
+    expect(ordne(p, '', 'zeit', 'de').map((x) => x.en)).toEqual(['Healer', 'Replay', 'Dog', 'Rain']);
+    expect(ordne(p, '', 'zeitab', 'de').map((x) => x.en)).toEqual(['Replay', 'Healer', 'Rain', 'Dog']);
+  });
   it('sucht in Zeile und Langform der gezeigten Sprache, Groß und Klein egal', () => {
     expect(namen('RÜCK', 'zeit')).toEqual(['Replay']);
     expect(namen('team  heiler', 'zeit')).toEqual(['Healer']);

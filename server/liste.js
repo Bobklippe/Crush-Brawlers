@@ -3,6 +3,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { melde, pruefeAbo } from './push.js';
 import { pruefeText } from './filter.js';
 import { gleichform, istFirma, istGesperrt, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
+/** Pfad einer PDF, wie ihn `legeBlatt` vergibt. */
+const BLATT = /^blatt\/[A-Za-z0-9_-]{12,64}\/[\w-]{3,60}\.pdf$/;
 
 const FIGUREN = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'];
 const TAG = 86_400_000;
@@ -61,6 +63,7 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS post (nr INTEGER PRIMARY KEY AUTOINCREMENT, wer TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschbild (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschton (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS blatt (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS arbeit (nr INTEGER PRIMARY KEY, punkte TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS fassung (ton INTEGER PRIMARY KEY, clan TEXT NOT NULL, figur TEXT NOT NULL, zug TEXT NOT NULL, name TEXT NOT NULL, post INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, bild TEXT NOT NULL, zeit INTEGER NOT NULL, fassung INTEGER NOT NULL DEFAULT 0, frei INTEGER NOT NULL DEFAULT 0, hand TEXT NOT NULL DEFAULT '');
@@ -429,9 +432,22 @@ export class Liste extends DurableObject {
     const dauer = (p) => { const { von, bis, unklar, wartet } = p.dauer, a = alt.find((x) => x.de === p.de)?.dauer; return { von, bis, unklar: unklar === true, seit: wartet === true ? 0 : a?.seit && a.von === von && a.bis === bis ? a.seit : jetzt }; };
     // Wann ein Punkt dazukam, bleibt beim erneuten Setzen gleich
     const kam = (p) => (Number.isInteger(p.kam) && p.kam > 0 && p.kam <= jetzt ? p.kam : alt.find((x) => x.de === p.de)?.kam ?? jetzt);
-    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en, mehrDe, mehrEn, ...p }) => ({ de, en, art: p.art === 'idee' ? 'idee' : 'umbau', kam: kam({ de, ...p }), ...(p.dauer ? { dauer: dauer({ de, ...p }) } : {}), ...(typeof mehrDe === 'string' && typeof mehrEn === 'string' ? { mehrDe: mehrDe.slice(0, 3000), mehrEn: mehrEn.slice(0, 3000) } : {}) }))), jetzt);
+    // Was der Clan-Chef angeheftet oder gelöst hat, gilt weiter. `fest` heftet nur an, was neu dazukommt
+    const fest = (p) => { const a = alt.find((x) => x.de === p.de); return a ? a.fest === true : p.fest === true; };
+    const blatt = (b) => typeof b?.pfad === 'string' && BLATT.test(b.pfad) && satz(b.de) && satz(b.en);
+    if (!punkte.every((p) => p.blatt === undefined || blatt(p.blatt))) return fehler('eingabe');
+    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en, mehrDe, mehrEn, ...p }) => ({ de, en, art: ['idee', 'news'].includes(p.art) ? p.art : 'umbau', kam: kam({ de, ...p }), ...(fest({ de, ...p }) ? { fest: true } : {}), ...(p.blatt ? { blatt: { pfad: p.blatt.pfad, de: p.blatt.de, en: p.blatt.en } } : {}), ...(p.dauer ? { dauer: dauer({ de, ...p }) } : {}), ...(typeof mehrDe === 'string' && typeof mehrEn === 'string' ? { mehrDe: mehrDe.slice(0, 3000), mehrEn: mehrEn.slice(0, 3000) } : {}) }))), jetzt);
     return { status: 200, daten: this.arbeit() };
   }
+
+  /** Eine PDF fürs Team. Gleicher Name ersetzt den Inhalt, der Link bleibt. Ohne die zufällige Kennung findet sie niemand. */
+  legeBlatt(name, daten) {
+    if (!/^[\w-]{3,60}\.pdf$/.test(name) || new TextDecoder().decode(new Uint8Array(daten, 0, 5)) !== '%PDF-') return fehler('eingabe');
+    const id = this.eine('SELECT id FROM blatt WHERE name = ?', name)?.id ?? zufall(24);
+    this.sql.exec('INSERT OR REPLACE INTO blatt VALUES (?, ?, ?, ?)', id, name, daten, Date.now());
+    return { status: 200, daten: { pfad: `blatt/${id}/${name}` } };
+  }
+  blatt(id, name) { return this.eine('SELECT daten FROM blatt WHERE id = ? AND name = ?', id, name)?.daten ?? null; }
 
   /** Austreten. Geht der Chef, übernimmt, wer am längsten dabei ist. Ohne Mitglieder löst sich der Clan auf. */
   verlasseClan(wer) {
@@ -490,6 +506,14 @@ export class Liste extends DurableObject {
       if (k.tat === 'ja') this.sql.exec('INSERT INTO mitglied VALUES (?, ?, ?)', ich.id, k.id, Date.now());
       this.clanNeu(k.id, ich.id);
     } else if (k.tat === 'verlassen') this.verlasseClan(ich.id);
+    else if (k.tat === 'hefte') {
+      if (!chef || !istFirma(c.name)) return fehler('nurChef', 403);
+      const a = this.arbeit(), p = a.punkte.find((x) => x.de === k.punkt);
+      if (!p) return fehler('veraltet', 409);
+      if (k.an === true) p.fest = true; else delete p.fest;
+      this.sql.exec('UPDATE arbeit SET punkte = ? WHERE nr = 1', JSON.stringify(a.punkte));
+      this.clanNeu(c.id);
+    }
     else if (chef) {
       const er = this.sucheName(k.name), drin = er && this.eine('SELECT 1 AS da FROM mitglied WHERE wer = ? AND clan = ?', er.id, c.id);
       if (!er) return fehler('unbekannt', 404);

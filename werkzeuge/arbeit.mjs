@@ -5,17 +5,24 @@
 // Lange Texte aus einer Datei, je Zeile ein Punkt, Langform bis 3000 Zeichen je Sprache: node werkzeuge/arbeit.mjs datei punkte.txt
 // Fünftes Feld: geschätzte Dauer, gehört an ALLES in Arbeit, nur nicht an Ideen. „10-20m“ zählt sofort herunter, „wartet 1-3h“ nennt nur die Dauer, ein ? am Ende heißt schwer einzuschätzen. Ändert sich die Schätzung, beginnt die Uhr neu.
 // Sechstes Feld: „idee“ oder „umbau“ (ohne Angabe umbau). Siebtes: wann es dazukam, „2026-12-31 12:00“, ohne Angabe merkt sich der Server den ersten Zeitpunkt.
-// Prüfen, nur lokal mit Bildern (nur quer, hochkant verlangt das Spiel das Drehen): SERVER=http://localhost:8788 node werkzeuge/arbeit.mjs pruefe
+// Sechstes Feld auch „news“ (rotes N). Achtes: PDF auf den Team-Server legen und verlinken, „Titel>Title>pfad/datei.pdf“, gleicher Dateiname behält den Link. Neuntes: „fest“ heftet einen NEUEN Punkt gleich an, danach entscheidet der Clan-Chef im Spiel.
+// Prüfen, nur lokal mit Bildern (nur quer, hochkant verlangt das Spiel das Drehen): SERVER=http://localhost:8788 node werkzeuge/arbeit.mjs pruefe, mit SPRACHE=de davor auf Deutsch
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 const geheim = readFileSync(existsSync('server/.dev.vars') ? 'server/.dev.vars' : '../../server/.dev.vars', 'utf8').match(/POST_GEHEIM=(\w+)/)[1];
 const roh = process.argv.slice(2), [was, ...rest] = roh[0] === 'datei' ? readFileSync(roh[1], 'utf8').split(/\r?\n/).filter((z) => z.trim()) : roh, pruefung = was === 'pruefe';
 const S = process.env.SERVER ?? (pruefung ? 'http://localhost:8787' : 'https://raum.crush-brawlers.workers.dev');
 const ruf = async (d, schluessel = geheim) => { const r = await fetch(`${S}/arbeit`, { headers: { Authorization: `Bearer ${schluessel}` }, ...(d && { method: 'POST', body: JSON.stringify(d) }) }); return { status: r.status, daten: await r.json().catch(() => null) }; };
+async function legeBlatt(name, daten) { const r = await fetch(`${S}/blatt?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { Authorization: `Bearer ${geheim}` }, body: daten }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(`PDF abgelehnt: ${r.status} ${JSON.stringify(d)}`); return d.pfad; }
 if (!pruefung) {
   const schaetze = (t) => { if (!t) return {}; const m = t.match(/^(wartet )?(\d+)(?:-(\d+))?(m|h)(\?)?$/); if (!m) throw new Error(`Dauer nicht verstanden: ${t}`); const mal = m[4] === 'h' ? 60 : 1; return { dauer: { von: m[2] * mal, bis: (m[3] ?? m[2]) * mal, wartet: !!m[1], unklar: !!m[5] } }; };
-  const herkunft = (art, kam) => { if (art && art !== 'idee' && art !== 'umbau') throw new Error(`Art nicht verstanden: ${art}`); const z = kam ? new Date(kam.replace(' ', 'T')).getTime() : 0; if (Number.isNaN(z)) throw new Error(`Zeitpunkt nicht verstanden: ${kam}`); return { art: art || 'umbau', ...(z && { kam: z }) }; };
-  const punkte = was === 'leer' ? [] : [was, ...rest].filter(Boolean).map((p) => { const [de, en, mehrDe, mehrEn, zeit, art, kam] = p.split('|').map((t) => t.trim()); if (!de || !en || !mehrDe !== !mehrEn) throw new Error(`Deutsch|Englisch|Langform deutsch|Langform englisch: ${p}`); return { de, en, ...(mehrDe && { mehrDe, mehrEn }), ...schaetze(zeit), ...herkunft(art, kam) }; });
+  const herkunft = (art, kam) => { if (art && !['idee', 'umbau', 'news'].includes(art)) throw new Error(`Art nicht verstanden: ${art}`); const z = kam ? new Date(kam.replace(' ', 'T')).getTime() : 0; if (Number.isNaN(z)) throw new Error(`Zeitpunkt nicht verstanden: ${kam}`); return { art: art || 'umbau', ...(z && { kam: z }) }; };
+  const punkte = was === 'leer' ? [] : [was, ...rest].filter(Boolean).map((p) => { const [de, en, mehrDe, mehrEn, zeit, art, kam, pdf, fest] = p.split('|').map((t) => t.trim()); if (!de || !en || !mehrDe !== !mehrEn) throw new Error(`Deutsch|Englisch|Langform deutsch|Langform englisch: ${p}`); return { de, en, ...(mehrDe && { mehrDe, mehrEn }), ...schaetze(zeit), ...herkunft(art, kam), ...(pdf && { pdf }), ...(fest === 'fest' && { fest: true }) }; });
+  for (const p of punkte) if (p.pdf) {
+    const [de, en, pfad] = p.pdf.split('>').map((t) => t.trim()); delete p.pdf;
+    p.blatt = { de, en, pfad: await legeBlatt(basename(pfad), readFileSync(pfad)) }; console.log(`${S}/${p.blatt.pfad}`);
+  }
   const { status, daten } = await ruf(was ? punkte : null);
   console.log(status, daten?.zeit ? new Date(daten.zeit).toLocaleString('de') : ''); for (const p of daten?.punkte ?? []) console.log('-', p.de, '|', p.en);
   process.exit(status === 200 ? 0 : 1);
@@ -33,7 +40,7 @@ try {
   const c = await tu(chef, 'clan', { tat: 'neu', name: 'HenSoKai', kuerzel: 'HSK', farbe: 1, schrift: 0 });
   if (!c.clan) throw new Error(`Clan HenSoKai gibt es lokal schon: ${JSON.stringify(c)}`);
   await tu(fremd, 'clan', { tat: 'neu', name: `Andere ${nr}`, kuerzel: `A${nr.slice(-2)}`, farbe: 1, schrift: 0 });
-  const punkte = [{ de: 'Dachgarten, Leuchtturm, Traummond und Trägerschiff: neue Fassungen kommen, bitte noch keine Wünsche dazu', en: 'Rooftop, lighthouse, dream moon and carrier: new versions coming, please hold your wishes' }, { de: 'Kampf-Rückblick: eigene Kämpfe noch einmal ansehen', en: 'Fight replay: watch your own fights again', mehrDe: 'Jeder Kampf wird gespeichert. Du kannst ihn anhalten, langsamer ansehen und teilen.', mehrEn: 'Every fight is saved. You can pause it, slow it down and share it.', dauer: { von: 10, bis: 20 } }];
+  const punkte = [{ de: 'Henji: Junge, der mit Fußbällen schießt, kommt als erster von allen neuen Crushes ins Spiel', en: 'Henji: boy who shoots footballs, the first of all new Crushes to join the game', art: 'idee' }, { de: 'Kampf-Rückblick: eigene Kämpfe noch einmal ansehen', en: 'Fight replay: watch your own fights again', mehrDe: 'Jeder Kampf wird gespeichert. Du kannst ihn anhalten, langsamer ansehen und teilen.', mehrEn: 'Every fight is saved. You can pause it, slow it down and share it.', dauer: { von: 10, bis: 20 } }];
   pruefe('Falscher Schlüssel wird abgelehnt', (await ruf(punkte, 'x'.repeat(40))).status === 403);
   pruefe('Kaputte Punkte werden abgelehnt', (await ruf([{ de: 'nur deutsch' }])).status === 400 && (await ruf({})).status === 400);
   pruefe('Setzen klappt', (await ruf(punkte)).status === 200);
@@ -44,13 +51,25 @@ try {
   pruefe('Andere Clans nicht', (await tu(fremd, 'clan')).arbeit === null);
   const kam = (await ruf()).daten.punkte[1].kam; await ruf(punkte);
   pruefe('Der Zeitpunkt bleibt beim erneuten Setzen', kam > 0 && (await ruf()).daten.punkte[1].kam === kam);
+  const pfad = await legeBlatt('Pruefung.pdf', Buffer.from(`%PDF-1.4\n${' '.repeat(200)}`)), offen = await fetch(`${S}/${pfad}`);
+  pruefe('Die PDF öffnet sich ohne Anmeldung über ihren Link', offen.status === 200 && offen.headers.get('Content-Type') === 'application/pdf');
+  pruefe('Mit falscher Kennung nicht', (await fetch(`${S}/blatt/${'x'.repeat(24)}/Pruefung.pdf`)).status === 404);
+  pruefe('Gleicher Name behält den Link', await legeBlatt('Pruefung.pdf', Buffer.from(`%PDF-1.4\n${'  '.repeat(200)}`)) === pfad);
+  pruefe('Fremde Links werden abgelehnt', (await ruf([{ ...punkte[1], blatt: { de: 'a', en: 'a', pfad: 'https://boese.example/x.pdf' } }])).status === 400);
+  const news = { de: 'Newsletter vom 31. Dezember', en: 'Newsletter of December 31', mehrDe: 'Alles Neue mit Bildern und Anleitungen.', mehrEn: 'Everything new with pictures and guides.', art: 'news', kam: Date.now() - 1000, blatt: { de: 'Newsletter öffnen', en: 'Open the newsletter', pfad } };
+  await ruf([...punkte, news]);
+  pruefe('Andere Clans dürfen nicht anheften', !!(await tu(fremd, 'clan', { tat: 'hefte', punkt: news.de, an: true })).fehler);
+  await tu(chef, 'clan', { tat: 'hefte', punkt: news.de, an: true }); await ruf([...punkte, news]);
+  pruefe('Angeheftet bleibt beim erneuten Setzen', (await ruf()).daten.punkte[2].fest === true);
+  await tu(chef, 'clan', { tat: 'hefte', punkt: news.de, an: false }); await ruf([...punkte, { ...news, fest: true }]);
+  pruefe('Gelöst bleibt gelöst', !(await ruf()).daten.punkte[2].fest); await ruf(punkte);
   const viele = [...punkte, ...Array.from({ length: 30 }, (_, i) => ({ de: `Idee für später: Nummer ${i}`, en: `Idea for later: number ${i}`, mehrDe: 'x'.repeat(2900) + (i === 17 ? ' Fußball' : ''), mehrEn: 'y'.repeat(2900), art: 'idee' }))];
   const br = await starteBrowser(true);
   for (const [art, o] of [['quer', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['klein', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['pc', { viewport: { width: 1280, height: 720 } }]]) {
     const ctx = await br.newContext(o);
     if (S !== 'http://localhost:8787') await ctx.route('http://localhost:8787/**', (r) => r.continue({ url: r.request().url().replace('http://localhost:8787', S) }));
     const s = await ctx.newPage(); s.on('pageerror', (e) => pruefe(`${art}: kein Absturz`, false, e.message));
-    await s.addInitScript((z) => localStorage.setItem('crush-brawlers-konto', JSON.stringify({ zeichen: z, mail: 'pruefung@example.com' })), chef.zeichen);
+    await s.addInitScript(([z, sprache]) => { localStorage.setItem('crush-brawlers-konto', JSON.stringify({ zeichen: z, mail: 'pruefung@example.com' })); if (sprache) localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ fassung: 2, sprache })); }, [chef.zeichen, process.env.SPRACHE]);
     await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 120000 });
     await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .arbeit li', { timeout: 15000 });
     pruefe(`${art}: beide Punkte sichtbar`, await s.locator('.arbeit li').count() === 2);
@@ -71,6 +90,11 @@ try {
     await klapp(); await s.fill('.arbeit input', 'FUSSBALL'); pruefe(`${art}: Ohne Treffer steht das da`, await s.locator('.arbeit li.ohne').count() === 1);
     await s.fill('.arbeit input', /^de/.test(await s.evaluate(() => document.documentElement.lang)) ? 'FUßBALL' : 'NUMBER 17'); pruefe(`${art}: Suche findet einen Punkt`, await s.locator('.arbeit li:not(.ohne)').count() === 1);
     await s.locator('.arbeit b').click(); pruefe(`${art}: Daneben tippen schließt, der Knopf zeigt den Suchtext`, !(await liste.isVisible()) && /17|BALL/.test(await s.textContent('.arbeit .waehlt')));
+    await ruf([...punkte, news]); await s.evaluate(() => document.querySelector('.clanfenster').close()); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.arbeit li.news');
+    const n = s.locator('.arbeit li.news'); await n.locator('summary').click(); await n.locator('.hefter').click(); await s.waitForSelector('.arbeit .hefter[aria-pressed=true]');
+    pruefe(`${art}: Angeheftet steht es bei jeder Ordnung oben, der Link stimmt`, await erste().evaluate((e) => e.classList.contains('news')) && (await n.locator('a.blatt').getAttribute('href')).endsWith(pfad));
+    await s.evaluate(() => { document.querySelector('.arbeit ul').scrollTop = 0; }); await s.waitForTimeout(300); await s.screenshot({ path: `pruefbilder/arbeit_${art}_news.png` });
+    await n.locator('.hefter').click(); await s.waitForSelector('.arbeit li.news .hefter[aria-pressed=false]'); pruefe(`${art}: Nochmal drücken löst es`, await s.locator('.arbeit .nadel.fest').count() === 0);
     await ruf(punkte);
     if (art === 'pc') { await ruf([]); await s.keyboard.press('Escape'); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .spalten'); await s.waitForSelector('.arbeit p'); pruefe('Ohne Punkte steht da, dass nichts in Arbeit ist', await s.locator('.arbeit li').count() === 0); await s.waitForTimeout(500); await s.screenshot({ path: 'pruefbilder/arbeit_leer.png' }); }
     await ctx.close();

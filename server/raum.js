@@ -17,7 +17,13 @@ export default {
     const url = new URL(anfrage.url), herkunft = anfrage.headers.get('Origin') ?? '';
     const erlaubt = HERKUNFT.some((h) => h.test(herkunft));
     const raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1], weg = /^\/konto\/([a-z]{2,6})$/.exec(url.pathname)?.[1];
-    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton' || url.pathname === '/fassung' || url.pathname === '/arbeit' || url.pathname === '/antwort') return lies(anfrage, umgebung, url);
+    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton' || url.pathname === '/fassung' || url.pathname === '/arbeit' || url.pathname === '/blatt' || url.pathname === '/antwort') return lies(anfrage, umgebung, url);
+    // Öffnet sich in einem eigenen Fenster ohne Anmeldung, deshalb schützt die lange zufällige Kennung im Link
+    const blatt = /^\/blatt\/([\w-]{12,64})\/([\w-]{3,60}\.pdf)$/.exec(url.pathname);
+    if (blatt && anfrage.method === 'GET') {
+      const b = await umgebung.LISTE.get(umgebung.LISTE.idFromName('alle')).blatt(blatt[1], blatt[2]);
+      return b ? new Response(b, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${blatt[2]}"`, 'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' } }) : new Response('Fehlt', { status: 404 });
+    }
     if (raum) {
       if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
       if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
@@ -95,6 +101,12 @@ async function lies(anfrage, umgebung, url) {
   if (url.pathname === '/antwort') {
     if (anfrage.method !== 'POST' || !(Number(anfrage.headers.get('Content-Length') ?? NaN) <= 8000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
     const { status, daten } = await liste.beantworte(await anfrage.json().catch(() => null));
+    return Response.json(daten, { status });
+  }
+  if (url.pathname === '/blatt') {
+    const lang = Number(anfrage.headers.get('Content-Length') ?? NaN);
+    if (anfrage.method !== 'POST' || !(lang > 100 && lang <= 1_900_000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
+    const { status, daten } = await liste.legeBlatt(url.searchParams.get('name') ?? '', await anfrage.arrayBuffer());
     return Response.json(daten, { status });
   }
   if (url.pathname === '/arbeit') {

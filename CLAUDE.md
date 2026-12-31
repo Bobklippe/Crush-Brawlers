@@ -14,6 +14,7 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 | `handbuch/klang.md` | Musik, Geräusche |
 | `handbuch/online.md` | Server, Lobby, Rangliste, Chat, Netz |
 | `handbuch/werkzeuge.md` | Charaktereditor, Arena-Editor, Prüf- und Hilfswerkzeuge, Sichern, Wiederherstellen |
+| `handbuch/neuigkeiten.md` | nach jeder sichtbaren Änderung ergänzen, und bevor ein Newsletter entsteht |
 | `werkzeuge/balance/REGELWERK.md` | vor jedem Balancing |
 | `.werkzeuge/analyse.txt` (nur lokal, Textfassung der großen Spielanalyse, 100 Seiten) | bei jedem neuen Wunsch zu Regeln, Kampf, Figuren oder Modi: nach Stichworten durchsuchen, nie ganz lesen. Nachschlagewerk, keine Vorlage zum Nachbauen |
 
@@ -48,6 +49,7 @@ Der Chat wird nach großen Abschnitten geleert. Was nur im Chat steht, ist dann 
 
 - **Neue Arena oder Figur:** Steckbrief in den Notizen (`arena-…`, `figur-…`), beide Übersichtstabellen, `handbuch/`, `werkzeuge/balance/tabelle.json`.
 - **Änderung an Bestehendem:** dieselben Stellen anpassen, Überholtes ersetzen statt anhängen.
+- **Jede sichtbare Änderung:** sofort fertig formuliert in `handbuch/neuigkeiten.md` unter „Nächste Ausgabe“, bei allem Bedienbaren mit „So geht’s“ (Tasten, Kombos, Schritte). Daraus wird der Newsletter fürs Team.
 - **Lob, Kritik, Entscheidung der drei:** sofort in `geschmack` oder den passenden Steckbrief.
 - **Neuer Aspekt oder neues Werkzeug braucht mehr Angaben:** neue Spalte oder neuen Abschnitt in der vorhandenen Datei anlegen und für alle bestehenden Arenen und Figuren nachtragen.
 - **Werkzeug neu oder erweitert, Entwurf oder Auswahl im Charaktereditor:** `handbuch/werkzeuge.md` und Steckbrief der Figur. Entwürfe als Skript und Modell behalten.

@@ -15,6 +15,15 @@ import { zurueckKnopf } from './zurueck';
 
 export { istTeam } from './clan-name';
 
+/** Eine Pinnnadel, kein P: Das P steht im Englischen schon für „Progress“. */
+function nadel(): SVGSVGElement {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), w = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'nadel'); s.setAttribute('aria-hidden', 'true');
+  w.setAttribute('d', 'M7 2h10v2.5l-1.5 1V11l3.5 3.5V17h-6v4.5L12 23l-1-1.5V17H5v-2.5L8.5 11V5.5L7 4.5z');
+  s.append(w);
+  return s;
+}
+
 /** Der Clan-Bildschirm: Mitglieder, Chat, Einladungen, und für den Chef die Einstellungen. */
 export class ClanFenster {
   readonly fenster = el('dialog', 'menue rang clanfenster');
@@ -225,13 +234,13 @@ export class ClanFenster {
     const liste = this.punkte, passende = ordne(alle, this.suche.value, this.ordnung, einstellungen.sprache);
     // Ist die Suche zugeklappt, sieht man am Knopf trotzdem, wonach gefiltert ist
     const sucht = this.suche.value.trim();
-    this.ordnungKnopf.textContent = sucht ? `„${sucht}“` : text(`ordnung${this.ordnung}`);
+    this.ordnungKnopf.textContent = `${text('arbeitOrdnung')}: ${sucht ? `„${sucht}“` : text(`ordnung${this.ordnung}`).replace(': ', ', ')}`;
     this.ordnungKnopf.classList.toggle('sucht', !!sucht);
     for (const k of this.ordnungListe.querySelectorAll('button')) k.setAttribute('aria-pressed', String(k.dataset.ordnung === this.ordnung));
     liste.replaceChildren();
     if (!passende.length) liste.append(el('li', 'ohne', 'arbeitOhneTreffer'));
     for (const p of passende) {
-      const art: TextSchluessel = p.art === 'idee' ? 'arbeitIdee' : 'arbeitFortschritt', klasse = p.art === 'idee' ? 'idee' : 'fortschritt', z = el('li', klasse), schild = el('span', 'schild'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
+      const [art, klasse]: [TextSchluessel, string] = p.art === 'idee' ? ['arbeitIdee', 'idee'] : p.art === 'news' ? ['arbeitNews', 'news'] : ['arbeitFortschritt', 'fortschritt'], z = el('li', klasse), schild = el('span', 'schild'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
       // Das Schild sitzt an der Stelle des Aufzählungspunkts, das ganze Wort steht erst ausgeklappt da
       schild.textContent = text(art).charAt(0); schild.title = text(art); schild.setAttribute('role', 'img'); schild.setAttribute('aria-label', text(art));
       if (lang) {
@@ -239,6 +248,18 @@ export class ClanFenster {
         s.textContent = kurz; t.textContent = lang; d.open = this.ausgeklappt.has(p.de);
         d.addEventListener('toggle', () => { if (d.open) this.ausgeklappt.add(p.de); else this.ausgeklappt.delete(p.de); });
         if (p.dauer) { s.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); d.append(s, el('p', 'artwort', art), this.uhr(el('p', 'zeitsatz'), p.dauer, true), t); } else d.append(s, el('p', 'artwort', art), t);
+        if (p.blatt) {
+          const l = el('a', 'blatt');
+          l.href = konto.blatt(p.blatt.pfad); l.target = '_blank'; l.rel = 'noopener'; l.textContent = p.blatt[einstellungen.sprache];
+          t.after(l);
+        }
+        if (this.stand?.clan?.chef) {
+          const h = knopf('hefter', p.fest ? 'arbeitLoesen' : 'arbeitHeften', () => void this.tu({ tat: 'hefte', punkt: p.de, an: !p.fest }));
+          // Nur das Zeichen ist zu sehen, der Name steht für Vorleser und beim Zeigen da
+          h.title = h.ariaLabel = text(p.fest ? 'arbeitLoesen' : 'arbeitHeften'); h.replaceChildren(nadel()); h.setAttribute('aria-pressed', String(!!p.fest));
+          d.append(h);
+        }
+        if (p.fest) { const n = nadel(); n.setAttribute('class', 'nadel fest'); s.prepend(n); }
         z.append(d);
       } else { z.textContent = kurz; if (p.dauer) z.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); }
       z.prepend(schild);
