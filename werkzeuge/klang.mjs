@@ -1,6 +1,6 @@
 // Prüft im echten Browser, ob Ton startet, Musik wechselt und im Kampf Klänge kommen. Aufruf: node werkzeuge/klang.mjs [adresse] [arena]
 import { starteBrowser } from './browser.mjs';
-const [adresse = 'http://localhost:5173/', arena = 'dachgarten'] = process.argv.slice(2), stueck = { dachgarten: 'kampf', leuchtturm: 'turm', traummond: 'mond', traeger: 'traeger', burgruine: 'burg' }[arena];
+const [adresse = 'http://localhost:5173/', arena = 'dachgarten'] = process.argv.slice(2), stueck = { dachgarten: 'dach', leuchtturm: 'turm', traummond: 'mond', traeger: 'traeger', burgruine: 'burg' }[arena];
 const br = await starteBrowser(true); let fehler = 0;
 const pruefe = (n, ok, m = '') => { console.log(ok ? 'ok    ' : 'FEHLER', n, ok ? '' : JSON.stringify(m)); if (!ok) fehler++; };
 const s = await (await br.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
@@ -16,9 +16,9 @@ await s.addInitScript(([a, m]) => { window.__stueck = m; localStorage.setItem('c
 await s.goto(`${adresse}?beobachten`); await s.waitForSelector('.titel.bereit', { timeout: 60000 });
 pruefe('Alle Dateien geladen', await warte(() => window.ton().stuecke.length === 6, 30000), await ton());
 console.log('       Versatz durch MP3:', (await ton()).versatz, 's');
-await s.mouse.click(900, 200); pruefe('Nach dem ersten Klick läuft das Lied der Heimat', await warte(() => window.ton().musik === 'kampf' && window.__pegel > 0.01), await ton());
+await s.mouse.click(900, 200); pruefe('Nach dem ersten Klick läuft das Lied der Heimat', await warte(() => window.ton().musik === 'dach' && window.__pegel > 0.01), await ton());
 await s.evaluate(() => { window.__n = {}; window.gruppe(2); });
-pruefe('Kampfmusik mit allen fünf Spuren', await warte(() => window.ton().musik === window.__stueck && (window.__n.schleife === 5 || window.__stueck === 'kampf')), await ton());
+pruefe('Kampfmusik mit allen fünf Spuren', await warte(() => window.ton().musik === window.__stueck && (window.__n.schleife === 5 || window.__stueck === 'dach')), await ton());
 await s.waitForTimeout(3500);
 for (let i = 0; i < 26; i++) { await s.keyboard.press(['KeyJ', 'KeyK', 'Space', 'KeyJ'][i % 4]); await s.waitForTimeout(260); if (i % 6 === 0) { await s.keyboard.down('KeyD'); await s.waitForTimeout(350); await s.keyboard.up('KeyD'); } }
 const n = await s.evaluate(() => Object.keys(window.__n).length); pruefe('Viele verschiedene Klänge im Kampf', n > 12, n); console.log('       Verschiedene Klänge:', n, 'lauteste Spitze:', (await s.evaluate(() => window.__max)).toFixed(2));

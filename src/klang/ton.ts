@@ -3,17 +3,17 @@ import { ZUEGE } from './zuege';
 import { MARKEN, VORLAUF, type Klang } from './marken';
 import { ADNAYA_RUFE, type Ruf } from './stimmen';
 
-/** `kampf` gehört zum Dachgarten, `turm` zum Leuchtturm, `mond` zum Traummond, `traeger` zum Trägerschiff, `burg` zur Burgruine. */
-export type Kampfstueck = 'kampf' | 'turm' | 'mond' | 'traeger' | 'burg';
+/** `dach` gehört zum Dachgarten, `turm` zum Leuchtturm, `mond` zum Traummond, `traeger` zum Trägerschiff, `burg` zur Burgruine. */
+export type Kampfstueck = 'dach' | 'turm' | 'mond' | 'traeger' | 'burg';
 /** Länge der Schleife und Abstand der Schläge in Sekunden, passend zu den Skripten `klang/musik*.py`. `jubel`: eigene Belohnungsmelodie, nötig bei eigenem Tempo. */
 const ROCK = { laenge: (32 * 4 * 60) / 150, schlag: 60 / 150, jubel: 'belohnung' } as const;
 const STUECKE: Record<Kampfstueck, { laenge: number; schlag: number; jubel: string }> = {
-  kampf: ROCK, turm: { laenge: (48 * 2 * 60) / 112, schlag: 60 / 112, jubel: 'turm-belohnung' }, mond: ROCK, traeger: ROCK, burg: ROCK,
+  dach: { laenge: (40 * 4 * 60) / 176, schlag: 60 / 176, jubel: 'dach-belohnung' }, turm: { laenge: (48 * 2 * 60) / 112, schlag: 60 / 112, jubel: 'turm-belohnung' }, mond: ROCK, traeger: ROCK, burg: ROCK,
 };
 const ALLE = Object.keys(STUECKE) as Kampfstueck[];
 /** Die Kampfmusik besteht aus Schichten. Takt und Grund laufen immer, die anderen kommen zwischen `von` und `bis` dazu. */
 const SCHICHTEN = [{ n: 'takt', von: -1, bis: 0 }, { n: 'grund', von: -1, bis: 0 }, { n: 'streicher', von: 0.1, bis: 0.35 }, { n: 'gitarre', von: 0.38, bis: 0.62 }, { n: 'wild', von: 0.68, bis: 0.92 }] as const;
-const datei = (was: Kampfstueck, schicht: string) => (was !== 'kampf' ? `${was}-${schicht}` : schicht);
+const datei = (was: Kampfstueck, schicht: string) => `${was}-${schicht}`;
 /** Schläge, die alles außer dem Schlagzeug schweigt, solange die Belohnungsmelodie spielt. */
 const JUBEL = 8;
 /** So viel spielt jedes Stück vor und nach der Schleife weiter. */
@@ -69,7 +69,7 @@ class Ton {
    * Lädt neben den Modellen her, was das Hauptmenü braucht: Geräusche und das Lied `was` der Arena, die dort zu sehen ist. `vorne` meldet, wenn beides da ist (oder es
    * keinen Ton gibt), vorher erscheint das Menü nicht. Danach kommen Belohnungsmelodie und Adnayas Stimme.
    */
-  async lade(was: Kampfstueck = 'kampf', vorne: () => void = () => {}): Promise<void> {
+  async lade(was: Kampfstueck = 'dach', vorne: () => void = () => {}): Promise<void> {
     try {
       const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
       const presse = ctx.createDynamicsCompressor();

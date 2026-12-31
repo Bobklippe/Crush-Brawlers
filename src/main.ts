@@ -153,11 +153,11 @@ function geschieht(liste: readonly Ereignis[], z: Zustand): void {
   if (laeuft) geschehen.hoere(liste, z, wieFigur);
 }
 
-const STUECKE: Record<ArenaName, Kampfstueck> = { dachgarten: 'kampf', leuchtturm: 'turm', traummond: 'mond', traeger: 'traeger', burgruine: 'burg' };
+const STUECKE: Record<ArenaName, Kampfstueck> = { dachgarten: 'dach', leuchtturm: 'turm', traummond: 'mond', traeger: 'traeger', burgruine: 'burg' };
 /** Holt Bild und Musik der nächsten Arena, solange noch niemand kämpft. */
 function bereiteArena(ort: ArenaName): void {
   welt?.bereite(ort);
-  void ton.halteBereit(STUECKE[ort] ?? 'kampf');
+  void ton.halteBereit(STUECKE[ort] ?? 'dach');
 }
 /** So lange wartet eine Runde höchstens auf ihre Klänge, danach beginnt sie ohne. Online wirft die Lobby erst nach 15 Sekunden jemanden hinaus. */
 const TONGEDULD = 8000;

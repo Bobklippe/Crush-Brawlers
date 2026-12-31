@@ -17,10 +17,12 @@ QUELLEN = {
                   r"Strings/(Violin|Viola|Cello) Section/(Spic|spic)/.*_v2_|Strings/Violin Section/susVib/.*_v2|Strings/Cello Section/susvib/.*_v3|"
                   r"Brass/(F Horn|Tenor Trombone|Trumpet)/(sus|stac)/.*_v[23]_|Timpani/Timpani\d_Hit_v4|Timpani[13]_Roll_v5|giant/(mallet|sticks)/.*_f+_|"
                   r"clash/crash_hit_f+_loose|susp/susp_hit_softmall_roll2_cresc|Gong/.*|"
-                  r"Solo Violin/(Arco Vib/.*_f|spic/.*_v2_)|Solo Contrabass/Pizz/.*_v[13]_|Tuba/(sus|stac)/.*_v2_"),
-    # Volkstümliches: Mundharmonika (daraus wird das Akkordeon), Klatschen, Rahmentrommel, Schellen, Amboss
+                  r"Solo Violin/(Arco Vib/.*_f|spic/.*_v2_)|Solo Contrabass/Pizz/.*_v[13]_|Tuba/(sus|stac)/.*_v2_|"
+                  r"Woodwinds/Clarinet/(stac|susLong)/.*_v[23]_|Woodwinds/Bassoon/stac/.*_v2_|Strings/Violin Section/Pizz/.*_v2_|Strings/Cello Section/pizzT/.*_v2_"),
+    # Volkstümliches: Mundharmonika (daraus wird das Akkordeon), Klatschen, Rahmentrommel, Schellen, Amboss, Strumstick (gezupft wie eine kleine Gitarre), Holzblock, Xylofon
     "volk": ("sgossner/VCSL", "7f9e4b50cf48d03092cbcb8091c77bc67cd81409",
-             r"Super64/Sustains/(Normal|Accented)/|Struck Idiophones/Claps/|Frame Drum/|Tambourine 1/|Hand Bells|/Anvil/"),
+             r"Super64/Sustains/(Normal|Accented)/|Struck Idiophones/Claps/|Frame Drum/|Tambourine 1/|Hand Bells|/Anvil/|"
+             r"Strumstick/Finger/.*_vl[23]_|Woodblock/|Xylophone/Medium Mallets/.*_ff_"),
     "schlagzeug": ("sfzinstruments/karoryfer.big-rusty-drums", "f07ce00df34a46b6b08375be56fe116cf15782bc",
                    T + r"(kick_24/kick/(kick|oh)/k_vl(8|9|10|11)_|snare_14/rimshot/(top|oh)/.*_vl[456]_|snare_14/center/(top|oh)/.*_vl[2-9]_|hihat_14/cl/cl/.*_vl[246]_|"
                        r"hihat_14/ho/cl/.*_vl[34]_|(crash_17/cr|china_18/cn)/oh/.*_vl[45]_|ride_22/(bl|rd)/oh/.*_vl[468]_|tom_(14|15|18)/[^/]+/(cl|top|oh)/t1[458]_(vl|s_vl|c_vl|center_vl|sn_vl)[4-9]_)"),
