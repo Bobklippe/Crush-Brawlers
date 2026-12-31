@@ -8,6 +8,7 @@ import { freunde } from './netz/freunde';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { istTeam } from './clan-name';
 import { text, type TextSchluessel } from './texte';
+import { restzeit, zeitsatz, type Dauer } from './restzeit';
 import { Wunschliste } from './wunschliste';
 import { zurueckKnopf } from './zurueck';
 
@@ -31,6 +32,7 @@ export class ClanFenster {
   constructor(private readonly h: { offen(an: boolean): void; anmelden(): void; geaendert(): void }) {
     this.fenster.append(el('h2', '', 'clan'), this.inhalt, this.wunschliste.fenster, this.ideen.fenster, zurueckKnopf(() => { if (this.bearbeitet) { this.bearbeitet = false; this.male(); } else this.fenster.close(); }));
     this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
+    setInterval(() => { if (this.fenster.open && !document.hidden) this.ticke(); }, 1000);
     this.name.autocomplete = 'off';
     this.name.spellcheck = false;
     this.name.maxLength = 48;
@@ -160,6 +162,19 @@ export class ClanFenster {
   /** Welche Punkte gerade die Langform zeigen, damit sie beim Neuzeichnen offen bleiben. */
   private readonly ausgeklappt = new Set<string>();
   /** „In Bearbeitung“: Damit niemand etwas wünscht, das gerade umgebaut wird. Je Punkt eine Zeile, antippen zeigt mehr. */
+  /** Laufende Schätzungen im Fenster, jede Sekunde neu geschrieben. */
+  private uhren: { ziel: HTMLElement; d: Dauer; lang: boolean }[] = [];
+  private ticke(): void {
+    const s = einstellungen.sprache, jetzt = Date.now();
+    this.uhren = this.uhren.filter((u) => u.ziel.isConnected);
+    for (const { ziel, d, lang } of this.uhren) { const t = (lang ? zeitsatz : restzeit)(d, s, jetzt); if (ziel.textContent !== t) ziel.textContent = t; }
+  }
+  private uhr(el: HTMLElement, d: Dauer, lang: boolean): HTMLElement {
+    el.textContent = (lang ? zeitsatz : restzeit)(d, einstellungen.sprache, Date.now());
+    this.uhren.push({ ziel: el, d, lang });
+    return el;
+  }
+
   private arbeit(): HTMLElement[] {
     const a = this.stand!.arbeit;
     // Fehlt nur bei einem älteren Server
@@ -172,8 +187,9 @@ export class ClanFenster {
         const d = el('details'), s = el('summary'), t = el('p');
         s.textContent = kurz; t.textContent = lang; d.open = this.ausgeklappt.has(p.de);
         d.addEventListener('toggle', () => { if (d.open) this.ausgeklappt.add(p.de); else this.ausgeklappt.delete(p.de); });
-        d.append(s, t); z.append(d);
-      } else z.textContent = kurz;
+        if (p.dauer) { s.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); d.append(s, this.uhr(el('p', 'zeitsatz'), p.dauer, true), t); } else d.append(s, t);
+        z.append(d);
+      } else { z.textContent = kurz; if (p.dauer) z.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); }
       liste.append(z);
     }
     kasten.append(el('b', '', 'arbeitTitel'), wann, a.punkte.length ? liste : el('p', '', 'arbeitNichts'));

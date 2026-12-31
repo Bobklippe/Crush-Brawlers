@@ -36,6 +36,12 @@ Gelernt werden Methoden und Prinzipien. Figuren, Namen, Musik und Bilder anderer
 In den Notizen stehen zwei Tabellen: Komplexität der Arenen (Punkte, Reihenfolge für die spätere Kampagne) und Übersicht der Figuren (Nahkampf bis Fernkampf, Rolle, Stärke, Schwäche).
 Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und mit den anderen verglichen. Beim Überarbeiten behält jede Arena ihr Komplexitätsniveau.
 
+## Zwischenrufe und Clear
+
+- Was der Nutzer mitten in der Arbeit einwirft, kommt sofort in den Puffer (Abschnitt „Puffer“ in der Notiz `uebergabe`), damit es ein `/clear` übersteht. Es muss nicht als Nächstes dran sein, aber es wird irgendwann erledigt, nie vergessen. Die Reihenfolge wählt Claude, bei knappem Kontingent das Billigste zuerst.
+- Immer von selbst sagen, wenn ein `/clear` sinnvoll ist. Vorher Übergabe schreiben und sichern.
+- Alles, was in Arbeit ist, bekommt im Kasten „In Bearbeitung“ eine geschätzte Dauer (`werkzeuge/arbeit.mjs`, fünftes Feld). Ideen bekommen keine.
+
 ## Dateien mitpflegen, ohne dass es jemand sagen muss
 
 Der Chat wird nach großen Abschnitten geleert. Was nur im Chat steht, ist dann weg. Deshalb gehört das zu jeder Arbeit und ist erst mit ihr fertig:

@@ -1,3 +1,4 @@
+import type { Dauer } from '../restzeit';
 import type { Wahl } from '../einstellungen';
 import type { Kuerzel } from '../namen';
 import type { EigenerSkin } from '../skins';
@@ -13,7 +14,7 @@ export interface ClanStand {
   clan: (Kuerzel & { name: string; chef: boolean; leute: { name: string; bild: Spielerbild; chef: boolean; da: boolean }[]; geladen: string[] }) | null;
   ladungen: ClanLadung[]; chat: ClanZeile[];
   /** Woran gerade gearbeitet wird, nur für das Team. Ein älterer Server schickt es nicht. */
-  arbeit?: { punkte: { de: string; en: string; mehrDe?: string; mehrEn?: string }[]; zeit: number } | null;
+  arbeit?: { punkte: { de: string; en: string; mehrDe?: string; mehrEn?: string; dauer?: Dauer }[]; zeit: number } | null;
 }
 export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
 export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nur in der Liste über alle Figuren. */ bild?: Spielerbild; punkte: number; siege: number; niederlagen: number }
