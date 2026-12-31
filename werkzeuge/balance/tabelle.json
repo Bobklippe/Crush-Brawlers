@@ -8,7 +8,7 @@
     "sojina": { "name": "Sojina", "heimat": "burgruine", "fern": 10, "wucht": 60, "tempo": 55, "luft": 35, "abwehr": 95 }
   },
   "arenen": {
-    "dachgarten": { "name": "Dachgarten", "abgrund": 15, "bewegt": 15, "schaden": 25, "schub": 60, "hoehe": 40, "dateien": [] },
+    "dachgarten": { "name": "Dachgarten", "abgrund": 15, "bewegt": 15, "schaden": 25, "schub": 48, "hoehe": 40, "dateien": [] },
     "leuchtturm": { "name": "Leuchtturm", "abgrund": 55, "bewegt": 90, "schaden": 45, "schub": 40, "hoehe": 55, "dateien": ["leuchtturm.ts"] },
     "traummond": { "name": "Traummond", "abgrund": 85, "bewegt": 45, "schaden": 45, "schub": 50, "hoehe": 75, "dateien": ["traummond.ts"] },
     "traeger": { "name": "Trägerschiff", "abgrund": 40, "bewegt": 50, "schaden": 75, "schub": 90, "hoehe": 50, "dateien": ["traeger.ts"] },

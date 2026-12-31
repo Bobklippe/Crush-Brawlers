@@ -309,9 +309,9 @@ export const WIND = {
   /** So lange schwillt die Böe an und ab. */
   rampe: 28,
   /** Schub je Schritt bei Gewicht 100: am Boden, geduckt hinter dem Schild, in der Luft und für Geworfenes. */
-  boden: 60,
-  schild: 24,
-  luft: 138,
+  boden: 48,
+  schild: 19,
+  luft: 110,
   /** Noch Leichtere trägt es nicht weiter als jemanden mit diesem Gewicht. */
   leichteste: 100,
 } as const;

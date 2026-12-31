@@ -22,6 +22,12 @@ Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilder
 
 # Nächste Ausgabe
 
+## Arenen
+
+### Der Sturm auf dem Dachgarten ist schwächer
+
+Der Sturm schiebt euch jetzt rund 20 Prozent weniger, in der Luft, am Boden und hinter dem Schild. Wer hinausgeweht wird, hat wieder eine bessere Chance, sich zu retten. Dauer, Warnung und Blitze sind gleich geblieben.
+
 ## Musik und Klang
 
 ### Sojinas Klinge summt
