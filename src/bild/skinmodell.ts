@@ -5,7 +5,7 @@
  */
 import { Bone, BufferAttribute, BufferGeometry, Color, Matrix4, Skeleton, SkinnedMesh, Vector3, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ausCode, traegt, trageweise, type Trageweise } from '../diashow/anprobe';
+import { ausCode, trageweise, zeigt, type Trageweise } from '../diashow/anprobe';
 import { PALETTEN } from '../diashow/farbideen';
 import { SAMMLUNGEN, type Sammlung } from '../diashow/sammlung';
 import { FARBTON } from '../farben';
@@ -36,7 +36,7 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
       b.name = o.name; b.position.copy(o.position); b.quaternion.copy(o.quaternion); b.scale.copy(o.scale);
       eltern.add(b); b.updateMatrixWorld(true); knochen.set(b.name, b);
     }
-    if (o instanceof SkinnedMesh) { const t = netze.find((n) => o.name.startsWith(`${n}_`)); if (!t || traegt(wahl, t, o.name.slice(t.length + 1))) teile.push(o); }
+    if (o instanceof SkinnedMesh && zeigt(s.figur, wahl, netze, o.name)) teile.push(o);
   });
 
   const palette = (/^idee(\d)$/.exec(wahl.Farbe ?? '') ? PALETTEN[name]?.[Number(wahl.Farbe![4])] : s.figurweise?.farben[wahl.Farbe!])?.map((c) => new Color(c));
@@ -45,8 +45,8 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
   const ort = new Float32Array(punkte * 3), normal = new Float32Array(punkte * 3), uv = new Float32Array(punkte * 2), farbe = new Float32Array(punkte * 3), haut = new Uint16Array(punkte * 4), gewicht = new Float32Array(punkte * 4), index = new Uint32Array(ecken);
   const m = new Matrix4(), v = new Vector3();
   let p0 = 0, e0 = 0;
-  /** Leuchtbogen und Plasmakugel hat nur die Vorführung im Editor, im Kampf malt das Spiel seine eigenen. */
-  const nurSchau = (t: SkinnedMesh, i: number) => /^(bogen|kugel)$/.test(t.skeleton.bones[t.geometry.getAttribute('skinIndex').getComponent(i, 0)]?.name ?? '');
+  /** Leuchtbogen, Mündungslicht und Plasmakugel hat nur die Vorführung im Editor, im Kampf malt das Spiel seine eigenen. */
+  const nurSchau = (t: SkinnedMesh, i: number) => /^(bogen|kugel|muendung)$/.test(t.skeleton.bones[t.geometry.getAttribute('skinIndex').getComponent(i, 0)]?.name ?? '');
   for (const t of teile) {
     // Zum Färben ein eigenes Netz, die Vorlage bleibt unberührt
     const n = new SkinnedMesh(t.geometry); n.name = t.name; n.skeleton = t.skeleton;
@@ -54,7 +54,8 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
     const g = n.geometry, P = t.geometry.getAttribute('position'), N = t.geometry.getAttribute('normal'), U = t.geometry.getAttribute('uv'), F = g.getAttribute('color'), H = t.geometry.getAttribute('skinIndex'), G = t.geometry.getAttribute('skinWeight');
     // Die Punkte sind platzsparend gepackt, die Umrechnung steckt in den Bindematrizen
     m.multiplyMatrices(t.skeleton.bones[0]!.matrixWorld, t.skeleton.boneInverses[0]!);
-    const wo = t.skeleton.bones.map((b) => platz.get(b.name) ?? 0);
+    // Im Kampf klappen alle Flügel über dieselben Federknochen (`FEDERN` in exo.ts), die anderen Klappweisen gibt es nur im Editor
+    const wo = t.skeleton.bones.map((b) => platz.get(b.name.replace(/^(f[a-d])[12]([LR])$/, (_, f: string, q: string) => `${f}3${q}`)) ?? 0);
     for (let i = 0; i < P.count; i++) {
       const j = p0 + i;
       v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(ort, j * 3);

@@ -14,7 +14,7 @@ import { GUETE, schaetze } from '../bild/qualitaet';
 import { druck } from '../bild/druck';
 import { AUSSEHEN } from '../bild/figur';
 import { streiche } from '../bild/anstrich';
-import { traegt, trageweise } from './anprobe';
+import { trageweise, zeigt } from './anprobe';
 import { Kette } from '../bild/kette';
 import { weichFuer, Weiches } from '../bild/weich';
 import { ohneWirkung, randlicht, Wirkung, type Wirkungswahl } from './wirkung';
@@ -112,7 +112,7 @@ export class Buehne {
     const knochen = new Map<string, Bone>();
     innen.traverse((o) => { if ((o as Bone).isBone) knochen.set(o.name, o as Bone); });
     const art = this.s.figur, ganz = this.s.figurweise;
-    const weiches = art === 'kai' ? null : new Weiches(knochen, weichFuer(art, (n) => knochen.has(n)));
+    const weiches = new Weiches(knochen, weichFuer(art, (n) => knochen.has(n)));
     const kt = art === 'kai' || art === 'sojina' ? undefined : AUSSEHEN[art].kette, k = (n: string) => knochen.get(n)!;
     const kette = kt ? new Kette(kt.glieder.map(k), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), gruppe) : null;
     const mixer = new AnimationMixer(innen);
@@ -149,8 +149,7 @@ export class Buehne {
       const idee = /^idee(\d)$/.exec(w.Farbe ?? '');
       (idee ? PALETTEN[this.s.figur]?.[Number(idee[1])] : this.s.figurweise?.farben[w.Farbe!])?.forEach((q, j) => f.plaetze[j]!.set(q));
       for (const n of f.netze) {
-        const teil = this.teile.find((t) => n.name.startsWith(`${t}_`));
-        n.visible = !teil || traegt(w, teil, n.name.slice(teil.length + 1));
+        n.visible = zeigt(this.s.figur, w, this.teile, n.name);
         if (n.visible && !this.s.figurweise && w.Farbe) this.faerbe(n as SkinnedMesh, w.Farbe);
       }
     });

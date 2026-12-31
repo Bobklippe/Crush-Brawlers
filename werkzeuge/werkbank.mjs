@@ -15,7 +15,7 @@ const versteckt = (s) => s.evaluate(() => {
   for (const k of wurzel.querySelectorAll('button, a[href], select, textarea, input')) {
     if (!k.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || k.matches('.streifen *, .feld')) continue;
     const q = k.getBoundingClientRect(); if (!q.width) continue;
-    let drin = true, klebt = false; for (let e = k.parentElement; e; e = e.parentElement) { const st = getComputedStyle(e); if (st.position === 'sticky') klebt = true; if (/auto|scroll/.test(st.overflowY) && e.scrollHeight > e.clientHeight + 1) { const r = e.getBoundingClientRect(); if (!klebt && (q.top < r.top || q.bottom > r.bottom - (r.height > 230 ? 70 : 0))) drin = false; } }
+    let drin = true, klebt = false; for (let e = k.parentElement; e; e = e.parentElement) { const st = getComputedStyle(e); if (st.position === 'sticky') klebt = true; if (/auto|scroll/.test(st.overflowY) && e.scrollHeight > e.clientHeight + 1) { const r = e.getBoundingClientRect(); if (!klebt && (q.top < r.top || q.bottom > r.bottom - (r.height > 230 ? 70 : 0))) drin = false; } if (/auto|scroll/.test(st.overflowX) && e.scrollWidth > e.clientWidth + 1) { const r = e.getBoundingClientRect(); if (q.left < r.left - 1 || q.right > r.right + 1) drin = false; } }
     const y = q.top + q.height / 2, name = (k.textContent || k.getAttribute('aria-label') || k.className).trim().slice(0, 22);
     if (!drin) continue;
     if (q.left < -1 || q.right > innerWidth + 1 || q.top < -1 || q.bottom > innerHeight + 1) { aus.push(`${name} ragt hinaus`); continue; }
@@ -25,7 +25,9 @@ const versteckt = (s) => s.evaluate(() => {
 });
 const br = await starteBrowser(true, false, ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']);
 try {
-  await ruf(ich.zeichen, 'clan', { tat: 'neu', name: 'HenSoKai', kuerzel: 'HSK', farbe: 1, schrift: 0 });
+  const team = await ruf(ich.zeichen, 'clan', { tat: 'neu', name: 'HenSoKai', kuerzel: 'HSK', farbe: 1, schrift: 0 });
+  // Ein abgebrochener Lauf lässt seinen Clan auf dem lokalen Testserver liegen, dann schlägt danach alles mit dem Team fehl
+  if (team.fehler) throw new Error(`Team-Clan geht nicht (${team.fehler}): Auf dem lokalen Server liegt noch ein HenSoKai aus einem abgebrochenen Lauf`);
   await ruf(ich.zeichen, 'post', { text: 'Ein Wunsch zum Prüfen', art: 'allgemein' });
   for (const [g, [width, height]] of Object.entries(GROESSEN)) {
     if (process.argv[3] && !process.argv[3].split(',').includes(g)) continue;

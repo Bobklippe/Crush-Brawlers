@@ -6,7 +6,7 @@ import { einstellungen } from '../einstellungen';
 import { stilVon, type Stilart } from '../bild/spurstil';
 import { gleicheAb, loescheSkin, PLAETZE, skinsVon, speichereSkin, trage, type EigenerSkin } from '../skins';
 import { grundbild, grundskinsVon, type Grundskin } from '../grundskins';
-import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, mehrere, OHNE_NETZ, zerlege } from './anprobe';
+import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, mehrere, OHNE_NETZ, verdraengt, zerlege } from './anprobe';
 import { ohneWirkung, WIRKUNG, type Wirkungswahl } from './wirkung';
 import { ABSCHNITTE, alsText, leererSkin, ueberschrift, type Abschnitt, type Skin } from './abschnitte';
 
@@ -261,8 +261,9 @@ export class SkinEditor {
   /** Ein Vorschlag an oder ab. Kopfschmuck, Rücken und Accessoires sammeln sich, sonst ersetzt er die vorige Auswahl. */
   private waehleIdee(id: Abschnitt['id'], nr: number): void {
     const feld = this.feld(id), z = zerlege(this.s, id, feld.value), viele = mehrere(this.s, id), an = z.ideen.includes(nr);
-    const da = an ? z.ideen.filter((x) => x !== nr) : [...(viele ? z.ideen : []), nr];
-    this.schreib(feld, [...da.map((x) => ideen(this.art, id)[x]!), ...(viele ? z.teile.map((x) => x.text) : []), z.rest]);
+    const netz = (x: number) => gebaut(this.art, id, x)?.[0] ?? '', neu = netz(nr);
+    const da = an ? z.ideen.filter((x) => x !== nr) : [...(viele ? z.ideen.filter((x) => !neu || !verdraengt(netz(x), neu)) : []), nr];
+    this.schreib(feld, [...da.map((x) => ideen(this.art, id)[x]!), ...(viele ? z.teile.filter((x) => an || !verdraengt(x.teil.netz, neu)).map((x) => x.text) : []), z.rest]);
   }
   private feld(id: string): HTMLTextAreaElement { return this.el.querySelector<HTMLTextAreaElement>(`textarea[data-feld=${id}]`)!; }
   private schreib(feld: HTMLTextAreaElement, teile: string[]): void {
@@ -272,8 +273,8 @@ export class SkinEditor {
   /** Ein Teil aus der Dia-Show an- oder ausziehen. Haare und Bart dürfen zusammen sein, sonst je Netz nur eines, außer bei `mehrere`. */
   private setzeEin(id: Abschnitt['id'], nr: number): void {
     const f = fertige(this.s, id)[nr]!, feld = this.feld(id), z = zerlege(this.s, id, feld.value), an = z.teile.some((x) => x.text === f.text), viele = mehrere(this.s, id);
-    const teile = [...z.teile.filter((x) => (viele ? x.text !== f.text : x.teil.netz !== f.teil.netz)), ...(an ? [] : [f])].map((x) => x.text);
-    this.schreib(feld, [...(viele ? z.ideen.map((x) => ideen(this.art, id)[x]!) : []), ...teile, z.rest]);
+    const teile = [...z.teile.filter((x) => x.text !== f.text && (viele ? !verdraengt(x.teil.netz, f.teil.netz) : x.teil.netz !== f.teil.netz)), ...(an ? [] : [f])].map((x) => x.text);
+    this.schreib(feld, [...(viele ? z.ideen.filter((x) => an || !verdraengt(gebaut(this.art, id, x)?.[0] ?? '', f.teil.netz)).map((x) => ideen(this.art, id)[x]!) : []), ...teile, z.rest]);
   }
   private zeigWahl(w: Wirkungswahl): void { for (const k of this.el.querySelectorAll<HTMLElement>('[data-fx]')) k.setAttribute('aria-pressed', String(w[k.dataset.fx!] === k.dataset.wert)); }
 

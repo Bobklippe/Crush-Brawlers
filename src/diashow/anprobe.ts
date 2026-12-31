@@ -30,7 +30,11 @@ const GEBAUT: Readonly<Record<Sammlung['figur'], Partial<Record<AbschnittId, rea
     ruecken: ['Ruecken_I', 'Ruecken_J', 'Ruecken_K', 'Ruecken_L', 'Ruecken_M'], extra: ['Extra_I', 'Extra_J', 'Extra_K', 'Extra_L', 'Extra_M'],
   },
   kai: {
-    kopf: ['', 'Helm_H', '', '', ''], ober: ['', '', '', 'Oberteil_F', ''], waffe: ['Kanone_C', 'Schwert_B', '', 'Schwert_I', ''], ruecken: ['Fluegel_F', 'Fluegel_C', '', '', ''],
+    gesicht: ['Gesicht_I', 'Gesicht_J', 'Gesicht_K', 'Gesicht_L', 'Gesicht_M'],
+    haare: ['Haare_I', 'Haare_J', 'Haare_K', 'Haare_L', 'Haare_M'], kopf: ['Helm_L', 'Helm_H', 'Helm_M', 'Helm_N', 'Helm_O'],
+    ober: ['Oberteil_L', 'Oberteil_M', 'Oberteil_N', 'Oberteil_F', 'Oberteil_O'], unter: ['Unterteil_L', 'Unterteil_M', 'Unterteil_N', 'Unterteil_O', 'Unterteil_P'],
+    schuhe: ['Schuhe_L', 'Schuhe_M', 'Schuhe_N', 'Schuhe_O', 'Schuhe_P'], waffe: ['Kanone_C', 'Schwert_B', 'Kanone_L', 'Schwert_I', 'Kanone_M'],
+    ruecken: ['Fluegel_F', 'Fluegel_C', 'Fluegel_L', 'Ruecken_I', 'Ruecken_J'], extra: ['Extra_I', 'Extra_J', 'Extra_K', 'Extra_L', 'Extra_M'],
   },
   sojina: {
     gesicht: ['Gesicht_I', 'Gesicht_J', 'Gesicht_K', 'Gesicht_L', 'Gesicht_M'],
@@ -56,9 +60,23 @@ export const OHNE_NETZ = ['Spur', 'Wurf', 'Strahl'] as const;
 /** Davon trägt man beliebig viele zugleich. Im Code stehen ihre Buchstaben hintereinander: `Extra_IK`. Frisur, Hose und Ähnliches gibt es nur einmal. */
 const MEHRFACH: readonly string[] = ['Kopfschmuck', 'Krone', 'Ruecken', 'Extra'];
 /** Darf man in diesem Abschnitt mehrere Teile zugleich wählen? */
-export const mehrere = (s: Sammlung, id: AbschnittId): boolean => { const da = ABSCHNITTE.find((a) => a.id === id)!.netze.filter((n) => s.teile.some((t) => t.netz === n)); return da.length > 0 && da.every((n) => MEHRFACH.includes(n)); };
+export const mehrere = (s: Sammlung, id: AbschnittId): boolean => { const da = ABSCHNITTE.find((a) => a.id === id)!.netze.filter((n) => s.teile.some((t) => t.netz === n)); return da.some((n) => MEHRFACH.includes(n)); };
+/** Zwei Paar Flügel gehen nicht zugleich, Flügel mit Tank und Drohne schon. */
+export const verdraengt = (a: string, b: string): boolean => a === b && !MEHRFACH.includes(a);
 /** Trägt die Figur dieses Stück? */
 export const traegt = (w: Record<string, string>, netz: string, b: string): boolean => w[netz] === b || (MEHRFACH.includes(netz) && b.length === 1 && !!w[netz]?.includes(b));
+/** Ist dieses Netz des Modells zu sehen? Beepbobs Gesichter stecken in jedem Helm: Mit einem neuen Gesicht kommt der vorn offene Helm, Bart und Haare zeigen immer den Mann darin, mit Haaren liegt der Helm im Nacken. */
+export function zeigt(figur: Sammlung['figur'], w: Record<string, string>, netze: readonly string[], name: string): boolean {
+  const i = name.indexOf('_'), netz = name.slice(0, i), b = name.slice(i + 1);
+  if (figur === 'kai') {
+    const gesicht = w.Haare === 'I' || w.Haare === 'L' ? 'I' : w.Gesicht ?? 'A', frei = w.Haare === 'L';
+    if (netz === 'Helm') return gesicht === 'A' && w.Helm === b;
+    if (netz === 'Helmoffen') return gesicht !== 'A' && !frei && w.Helm === b;
+    if (netz === 'Klappe') return gesicht === b && !frei;
+    if (netz === 'Gesicht') return gesicht === b;
+  }
+  return !netze.includes(netz) || traegt(w, netz, b);
+}
 /** Legt ein Stück an. Was mehrfach geht, kommt dazu, alles andere wird getauscht. */
 function legeAn(w: Record<string, string>, alt: Record<string, string>, netz: string, b: string): void {
   w[netz] = MEHRFACH.includes(netz) && w[netz] !== alt[netz] && w[netz] ? [...new Set(w[netz] + b)].sort().join('') : b;

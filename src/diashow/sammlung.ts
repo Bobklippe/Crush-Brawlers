@@ -104,13 +104,13 @@ export const ADNAYAS_KOPF: Sammlung = {
 
 /** Die neueste Sammlung steht vorn und ist voreingestellt. Andere über `?figur=tilda`. */
 const zug = (id: string, name: string, blick: number, mitte: number, hoch: number, breit: number): Zug => ({ id, name, blick, mitte, hoch, breit });
-const KAIS = (n: string[]): Record<string, string> => Object.fromEntries(n.map((x, i) => ['ABCDEFGHIJK'[i]!, x]));
+const KAIS = (n: string[]): Record<string, string> => Object.fromEntries(n.map((x, i) => ['ABCDEFGHIJKLMNOP'[i]!, x]));
 
 export const PAPA_KAI: Sammlung = {
   figur: 'kai', name: 'Beepbob', beispiel: 'Helm von B, aber mit Visier, Kanone dicker', kopf: 0.56, gross: 1.25,
   titel: 'Beepbob',
   frage: 'Welcher Anzug passt zu Beepbob?',
-  gewaehlt: { Helm: 'K', Oberteil: 'K', Unterteil: 'K', Schuhe: 'K', Fluegel: 'K', Kanone: 'K', Schwert: 'K', Farbe: 'K' },
+  gewaehlt: { Gesicht: 'A', Haare: 'A', Helm: 'K', Oberteil: 'K', Unterteil: 'K', Schuhe: 'K', Fluegel: 'K', Kanone: 'K', Schwert: 'K', Ruecken: 'A', Extra: 'A', Farbe: 'K' },
   modell: 'modelle/entwuerfe-kai.glb',
   figurweise: {
     zuege: [zug('stehen', 'Stehen', 0, 1.24, 2.75, 1.75), zug('rennen', 'Rennen', 0.75, 1.2, 2.75, 1.9), zug('schuss', 'Schuss', 1.0, 1.24, 2.9, 2.5), zug('schwert', 'Schwert', 0.55, 1.32, 3.2, 2.7), zug('flug', 'Fliegen', 0.1, 1.55, 3.3, 2.5), zug('feger', 'Feger', 0.85, 0.95, 2.6, 2.3)],
@@ -143,13 +143,16 @@ export const PAPA_KAI: Sammlung = {
     { buchstabe: 'J', name: 'Astronaut', text: 'Glaskugel mit Leuchtgesicht, schwebende Lichtfedern, Ringkanone, Ringklinge' },
   ],
   teile: [
-    { netz: 'Helm', name: 'Helm', varianten: KAIS(['Strahlenkranz', 'Raubvogel', 'Taucherglocke', 'Rennfahrer', 'Kristallkamm', 'Halbmond', 'Falke mit Sonne', 'zwei Linsen', 'Käfer', 'Glaskugel', 'wie B']) },
-    { netz: 'Oberteil', name: 'Oberteil', varianten: KAIS(['klassisch', 'spitz und schlank', 'wuchtig', 'schnittig', 'Kristallschultern', 'Lamellen', 'Prunkkragen', 'geflickt', 'Panzer eines Käfers', 'glatt und rund', 'wie A']) },
-    { netz: 'Unterteil', name: 'Unterteil', varianten: KAIS(['klassisch', 'Schienen mit Dorn', 'wuchtige Klötze', 'schlank', 'gerippte Schienen', 'mit Bronzegürtel', 'langer Schurz', 'mit Werkzeugtasche', 'schlank ohne Schurz', 'glatt und rund', 'wie A']) },
-    { netz: 'Schuhe', name: 'Stiefel', varianten: KAIS(['kantig', 'mit sechs Ecken', 'breit und schwer', 'weich gerundet', 'geschliffen', 'gepanzert', 'schmal', 'grob', 'Käferfüße', 'rund', 'wie A']) },
-    { netz: 'Fluegel', name: 'Flügel', varianten: KAIS(['Schwan', 'Rabe', 'Triebwerke', 'Jet', 'Kristall', 'Fächer', 'Falke', 'Sonnensegel', 'Libelle', 'Lichtfedern', 'wie D']) },
-    { netz: 'Kanone', name: 'Kanone', varianten: KAIS(['Zwillingsschiene', 'Klaue', 'Drehkanone', 'Triebwerk', 'Prisma', 'Drachenmaul', 'Sonnenscheibe', 'Spulen', 'Stachel', 'Ringe', 'wie D']) },
+    mitSkins({ netz: 'Gesicht', name: 'Gesicht', kleid: true, varianten: { A: 'wie der Helm' } }, 'Visier hochgeklappt', 'schmaler Leuchtstreifen', 'zwei Kameraaugen', 'Kampfspuren', 'Anzeigen im Glas'),
+    mitSkins({ netz: 'Haare', name: 'Haare', kleid: true, varianten: { A: 'nichts, wie im Spiel' } }, 'kurzer grauer Bart', 'Kabelzopf', 'Kühlrippenkamm', 'zerzauste Haare, Helm im Nacken', 'Glasfasern'),
+    { netz: 'Helm', name: 'Helm', varianten: KAIS(['Strahlenkranz', 'Raubvogel', 'Taucherglocke', 'Rennfahrer', 'Kristallkamm', 'Halbmond', 'Falke mit Sonne', 'zwei Linsen', 'Käfer', 'Glaskugel', 'wie B', 'schwer mit Kinnschutz', 'Stirnkamm aus Stahl', 'Flieger mit Atemmaske', 'Ritterhelm mit Sehschlitz']) },
+    { netz: 'Oberteil', name: 'Oberteil', varianten: KAIS(['klassisch', 'spitz und schlank', 'wuchtig', 'schnittig', 'Kristallschultern', 'Lamellen', 'Prunkkragen', 'geflickt', 'Panzer eines Käfers', 'glatt und rund', 'wie A', 'mit Reaktor', 'breite Nietenschultern', 'offener Rahmen', 'verkratzt und geschweißt']) },
+    { netz: 'Unterteil', name: 'Unterteil', varianten: KAIS(['klassisch', 'Schienen mit Dorn', 'wuchtige Klötze', 'schlank', 'gerippte Schienen', 'mit Bronzegürtel', 'langer Schurz', 'mit Werkzeugtasche', 'schlank ohne Schurz', 'glatt und rund', 'wie A', 'Hydraulik', 'schwarzes Gewebe', 'Lamellenschurz', 'Werkzeugfächer', 'Zahnradknie']) },
+    { netz: 'Schuhe', name: 'Stiefel', varianten: KAIS(['kantig', 'mit sechs Ecken', 'breit und schwer', 'weich gerundet', 'geschliffen', 'gepanzert', 'schmal', 'grob', 'Käferfüße', 'rund', 'wie A', 'Magnetstiefel', 'drei Düsen', 'Krallenfüße', 'Federstahl', 'Kettenlaufwerk']) },
+    { netz: 'Fluegel', name: 'Flügel', varianten: KAIS(['Schwan', 'Rabe', 'Triebwerke', 'Jet', 'Kristall', 'Fächer', 'Falke', 'Sonnensegel', 'Libelle', 'Lichtfedern', 'wie D', 'überlappende Klingen']) },
+    { netz: 'Kanone', name: 'Kanone', varianten: KAIS(['Zwillingsschiene', 'Klaue', 'Drehkanone', 'Triebwerk', 'Prisma', 'Drachenmaul', 'Sonnenscheibe', 'Spulen', 'Stachel', 'Ringe', 'wie D', 'klappt beim Laden auf', 'gebürsteter Stahl']) },
     { netz: 'Schwert', name: 'Schwert', varianten: KAIS(['Engelsklinge', 'gezackte Sichel', 'Hackbeil', 'Florett', 'Splitter', 'gebogen', 'Sichelschwert', 'Leuchtröhre', 'doppelt', 'Ringklinge', 'großes Hackbeil']) },
+    ...zubehoer(['Rückentank', 'Begleitdrohne'], ['Werkzeugarm', 'Anzeige am Handgelenk', 'Gürtel mit Energiezellen', 'Adnayas Zeichen', 'Scheinwerfer']),
     { netz: 'Farbe', name: 'Farbe', varianten: KAIS(['Titan und Schwarz', 'ganz schwarz', 'Gusseisen', 'Chrom', 'Blaustahl', 'Schwarz und Bronze', 'dunkles Titan', 'gebrauchter Stahl', 'schwarzgrün', 'helles Titan', 'wie C']) },
   ],
 };

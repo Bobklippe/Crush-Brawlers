@@ -114,8 +114,12 @@ export const WEICH = {
       { knochen: 'unterschenkelR', ort: [-0.104, 0.32, 0], r: 0.10 },
     ],
   },
-  /** Alles aus Metall, nichts hängt. Die Kugel gibt nur den Anker. */
-  kai: { teile: [], koerper: [{ knochen: 'huefte', ort: [0, 1.16, 0], r: 0.2 }] },
+  /** Alles aus Metall. Weiches bringen nur seine Skins mit, die Kugeln halten es vom Panzer ab. */
+  kai: { teile: [], koerper: [
+    { knochen: 'huefte', ort: [0, 1.13, 0], r: 0.13 }, { knochen: 'brust', ort: [0, 1.62, -0.12], r: 0.2 }, { knochen: 'brust', ort: [0, 1.82, -0.06], r: 0.12 }, { knochen: 'kopf', ort: [0, 2.07, -0.01], r: 0.135 },
+    { knochen: 'oberschenkelL', ort: [0.165, 0.98, 0], r: 0.115 }, { knochen: 'oberschenkelR', ort: [-0.165, 0.98, 0], r: 0.115 },
+    { knochen: 'oberschenkelL', ort: [0.17, 0.84, 0], r: 0.115 }, { knochen: 'oberschenkelR', ort: [-0.17, 0.84, 0], r: 0.115 },
+  ] },
 } satisfies Record<string, WeicheFigur>;
 
 /** Knochen, die nur Sojinas Skins haben (blender/sojina_skins.py): Mantel, Flügel des Helmvogels und was am Gürtel hängt. */
@@ -146,13 +150,20 @@ const ADNAYAS_SKINS: readonly WeichesTeil[] = [
   { kette: ['schnuller1', 'schnuller2'], schwer: 20, luft: 0.7, reibung: 4, feder: [30, 14], knick: 55, flattern: 0, dick: 0.02 },
   ...['l', 'r'].map((s): WeichesTeil => ({ kette: [`hase_${s}1`, `hase_${s}2`], schwer: 5, luft: 1.6, reibung: 4, feder: [210, 90], knick: 45, flattern: 0.15, dick: 0 })),
 ];
+/** Nur Beepbobs Skins (blender/papakai_skins.py): Kabelzopf, Glasfasern, Lamellenschurz und die Drohne, die ihm federnd nachschwebt. */
+const KAIS_SKINS: readonly WeichesTeil[] = [
+  { kette: [1, 2, 3, 4].map((i) => `kabel${i}`), schwer: 18, luft: 0.9, reibung: 5, feder: [150, 55, 22, 12], knick: 52, flattern: 0.04, dick: 0.045 },
+  { kette: [1, 2, 3].map((i) => `faser${i}`), schwer: 8, luft: 1.6, reibung: 4.5, feder: [190, 80, 32], knick: 55, flattern: 0.15, dick: 0.05 },
+  ...['vl', 'vr', 'sl', 'sr', 'hl', 'hr'].map((s): WeichesTeil => ({ kette: [1, 2, 3].map((i) => `schurz_${s}${i}`), schwer: 20, luft: 0.7, reibung: 6, feder: [70, 30, 16], knick: 42, flattern: 0, dick: 0.012 })),
+  { kette: ['drohne1', 'drohne2'], schwer: 0, luft: 0.7, reibung: 2.2, feder: [70, 60], knick: 34, flattern: 0.12, dick: 0 },
+];
 /** Rucksack, Leiter, Umhang und Köcher: Buchstabe, Höhe, Abstand nach hinten, Radius. Dazu `w`, die breiten Waffen Ziegel und Kupferblech. */
 const TILDAS_GEPAECK: readonly Koerperkugel[] = [{ knochen: 'hammer', ort: [-0.09, 1.28, -0.07], r: 0.135, gepaeck: 'w' }, ...([['J', 1.24, -0.18, 0.16], ['J', 1.06, -0.18, 0.17], ['K', 1.26, -0.09, 0.17], ['K', 1.03, -0.09, 0.17], ['L', 1.24, -0.06, 0.185], ['L', 1.0, -0.1, 0.2], ['M', 1.22, -0.12, 0.17], ['M', 1.03, -0.12, 0.17]] as const)
   .map(([gepaeck, hoch, hinten, r]) => ({ knochen: 'brust', ort: [0, hoch, hinten] as const, r, gepaeck }))];
 /** Alles Weiche, das dieses Modell wirklich hat. Skins bringen eigene Ketten mit. */
 export function weichFuer(art: keyof typeof WEICH, da: (knochen: string) => boolean): WeicheFigur {
   const w: WeicheFigur = WEICH[art];
-  const skins = art === 'sojina' ? SOJINAS_SKINS : art === 'tilda' ? TILDAS_SKINS : art === 'onno' ? ONNOS_SKINS : art === 'adnaya' ? ADNAYAS_SKINS : [];
+  const skins = art === 'sojina' ? SOJINAS_SKINS : art === 'tilda' ? TILDAS_SKINS : art === 'onno' ? ONNOS_SKINS : art === 'adnaya' ? ADNAYAS_SKINS : art === 'kai' ? KAIS_SKINS : [];
   return skins.length ? { koerper: art === 'tilda' ? [...w.koerper, ...TILDAS_GEPAECK] : w.koerper, teile: [...w.teile, ...skins.filter((t) => t.kette.every(da))] } : w;
 }
 

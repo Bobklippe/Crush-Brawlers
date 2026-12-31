@@ -39,6 +39,9 @@ export class Exo {
   private neigt = 0;
   private folgt = 0;
   private readonly zielt: { b: Bone; vor: Quaternion; an: boolean }[];
+  /** Nur mit der Klappkanone (blender/papakai_skins.py): Panzerblätter, die sich beim Laden öffnen. */
+  private readonly klappen: { g: Gelenk; achse: Vector3 }[] = [];
+  private klafft = 0;
   private readonly a = new Quaternion();
   private readonly c = new Quaternion();
   private readonly p = new Vector3();
@@ -53,6 +56,11 @@ export class Exo {
     }
     this.zielt = ['brust', 'oberarmR'].map((n) => ({ b: k(n), vor: new Quaternion(), an: false }));
     this.duesen = [k('dueseL'), k('dueseR')];
+    const m = k('muendung'), lauf = new Vector3(0, 1, 0).transformDirection(m.matrixWorld), mitte = new Vector3().setFromMatrixPosition(m.matrixWorld);
+    for (let i = 1; knochen.has(`klappe${i}R`); i++) {
+      const b = k(`klappe${i}R`), aus = new Vector3().setFromMatrixPosition(b.matrixWorld).sub(mitte);
+      this.klappen.push({ g: new Gelenk(b), achse: lauf.clone().cross(aus.addScaledVector(lauf, -aus.dot(lauf))).normalize() });
+    }
   }
 
   /** Nach der Bewegung: Oberkörper und Arm folgen dem Dauerstrahl. Nächstes Bild nimmt `stelle` die Drehung zurück. */
@@ -100,6 +108,11 @@ export class Exo {
       this.a.setFromAxisAngle(HINTEN, q * (w - (w > 20 ? 84 : -86)) * (1 - u) * GRAD);
       g.dreh(this.a);
       g.b.scale.setScalar(u > 0.02 ? 0.52 + 0.48 * u : 0.001);
+    }
+    if (this.klappen.length) {
+      const offen = k.strahlt || (an && (k.angriff === Schlag.Super || (k.angriff === Schlag.SpezialStand && k.zeit < 24)));
+      this.klafft += ((offen ? 1 : 0) - this.klafft) * (1 - Math.exp(-dt * (offen ? 26 : 9)));
+      for (const { g, achse } of this.klappen) g.dreh(this.a.setFromAxisAngle(achse, 30 * GRAD * this.klafft));
     }
     const flacker = 0.88 + 0.12 * Math.sin(zeit * 61) + 0.08 * Math.sin(zeit * 97);
     this.duesen.forEach((d) => d.scale.set(Math.max(0.001, Math.min(1, this.schub) * 0.9), Math.max(0.001, this.schub * flacker * 1.15), Math.max(0.001, Math.min(1, this.schub) * 0.9)));

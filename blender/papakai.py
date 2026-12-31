@@ -4,6 +4,7 @@ Aufruf mit dem Python von Blender: python blender/papakai.py export
 Arme und Beine werden aus Zielpunkten für Hände und Füße gerechnet, das Schwert aus einer Richtung.
 """
 import papakai_ausruestung as T
+import papakai_skins as PS
 import tilda
 from papakai_teile import *
 
@@ -73,6 +74,10 @@ def rechne(p):
     else: M["kugel"] = (EINS, M["muendung"][1]); S["kugel"] = (.001,) * 3
     if "hieb" in p: w, g, dick = p["hieb"]; M["bogen"] = (kreis(*w), M["brust"][1] - Z * .05); S["bogen"] = (max(g, .001), max(g, .001), dick)
     else: M["bogen"] = (EINS, RUHE["bogen"]); S["bogen"] = (.001,) * 3
+    auf = min(1, p.get("blitz", 0) * 2.2)      # Klappkanone: die Blätter öffnen sich beim Laden
+    for i, a in enumerate(PS.KLAPPEN): haenge(f"klappe{i + 1}.R", M["unterarm.R"][0] @ Matrix.Rotation(math.radians(30 * auf), 3, UNTERARM.cross(PS.strahl(a))))
+    for n in GELENKE:
+        if n not in M: haenge(n, M[GELENKE[n][2]][0])
     return M, S
 
 
@@ -180,15 +185,15 @@ def feger():
 def stueck(w):
     """Zu welchem Kleidungsstück ein Punkt gehört, abzulesen an seinem Knochen. Jede Platte hängt an genau einem."""
     k = max(w, key=w.get).split(".")[0]
-    return "Schuhe" if k in ("fuss", "duese") else "Unterteil" if k in ("huefte", "oberschenkel", "unterschenkel") else "Oberteil"
+    return "Schuhe" if k in ("fuss", "duese") else "Unterteil" if k in ("huefte", "oberschenkel", "unterschenkel") or k.startswith("schurz") else "Oberteil"
 
 
-def anzugteile(b):
+def anzugteile(b, F=None, welche=("Oberteil", "Unterteil", "Schuhe")):
     """Der Anzug in Ober-, Unterteil und Stiefeln, die Verschattung noch am ganzen Anzug gemessen."""
-    F = T.baue("Anzug", b); me = bpy.data.meshes.new("Probe"); me.from_pydata(F.p, [], F.f); me.update()
+    F = F or T.baue("Anzug", b); me = bpy.data.meshes.new("Probe"); me.from_pydata(F.p, [], F.f); me.update()
     ao = list(verschattung(F.p, me, F.f, .22, 32, None, 0.0)); bpy.data.meshes.remove(me); art = [stueck(w) for w in F.w]
     assert all(len({art[i] for i in f}) == 1 for f in F.f), "eine Fläche gehört zu zwei Teilen"
-    for t in ("Oberteil", "Unterteil", "Schuhe"):
+    for t in welche:
         N, neu = Form(), {}
         for i in range(len(F.p)):
             if art[i] == t: neu[i] = len(N.p); N.p.append(F.p[i]); N.c.append(F.c[i]); N.m.append(F.m[i]); N.w.append(F.w[i])
@@ -204,6 +209,12 @@ def export(nur=None):
             F = T.baue(t, b)
             if t == "Schwert": bogen(F, 1.80 if b == "K" else 1.62)
             netze.append(F.netz(f"{t}_{b}", kante=34, schatten=.22, strahlen=32))
+    if not nur:
+        for (t, b) in PS.NEU:
+            if t in ("Oberteil", "Unterteil", "Schuhe"): netze += anzugteile(b, PS.hole(t, b), (t,))
+            else: netze.append(PS.hole(t, b).netz(f"{t}_{b}", kante=60 if (t, b) in (("Gesicht", "I"), ("Haare", "I"), ("Haare", "L")) else 34, schatten=.16 if t in ("Gesicht", "Haare", "Klappe") else .22, strahlen=32))
+        netze.append(T.baue("Fluegel", "L").netz("Fluegel_L", kante=34, schatten=.22, strahlen=32))
+        for b in (*T.BUCHSTABEN, *(b for t, b in PS.NEU if t == "Helm")): netze.append(PS.offen(PS.hole("Helm", b)).netz(f"Helmoffen_{b}", kante=34, schatten=.22, strahlen=32))
     tilda.GELENKE = GELENKE; ar = tilda.skelett(netze[0]); ar.name = "PapaKai"
     for ob in netze[1:]: ob.parent = ar; ob.modifiers.new("Skelett", "ARMATURE").object = ar
     for f in (stehen, rennen, schuss, schwert, flug, feger): aktion(ar, f.__name__, f())

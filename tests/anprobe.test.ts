@@ -5,7 +5,7 @@ import { STILE, stilVon } from '../src/bild/spurstil';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ABSCHNITTE, alsText, ausText, leererSkin } from '../src/diashow/abschnitte';
-import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, mehrere, traegt, zerlege } from '../src/diashow/anprobe';
+import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, mehrere, traegt, zeigt, zerlege } from '../src/diashow/anprobe';
 import { PALETTEN, ZWEIFARBIG } from '../src/diashow/farbideen';
 import { SAMMLUNGEN } from '../src/diashow/sammlung';
 import { VORSCHLAEGE, ideen } from '../src/diashow/vorschlaege';
@@ -53,10 +53,11 @@ describe('eigene Skins', () => {
   it('trägt mehrere Accessoires zugleich, aber nur eine Hose', () => {
     for (const s of SAMMLUNGEN) {
       if (!mehrere(s, 'extra')) continue;
-      const w = { ...anprobe(s, leererSkin()), Extra: 'IKM', Ruecken: 'JL' }, code = alsCode(s, w), t = alsTeile(s, w);
-      expect(code).toBe('Ruecken_JL.Extra_IKM');
+      const r = s.figur === 'kai' ? 'IJ' : 'JL';      // Beepbob hat nur zwei Rückenteile, dazu Flügel
+      const w = { ...anprobe(s, leererSkin()), Extra: 'IKM', Ruecken: r }, code = alsCode(s, w), t = alsTeile(s, w);
+      expect(code).toBe(`Ruecken_${r}.Extra_IKM`);
       expect(ausCode(s, code)).toEqual(w);
-      expect(ausCode(s, 'Extra_MZKIIA.Ruecken_LJ')).toEqual(w);
+      expect(ausCode(s, `Extra_MZKIIA.Ruecken_${[...r].reverse().join('')}`)).toEqual(w);
       expect(anprobe(s, { ...leererSkin(), teile: t })).toEqual(w);
       const z = zerlege(s, 'extra', `${t.extra!}, mit Glitzer`);
       expect(z.ideen).toEqual([0, 2, 4]); expect(z.rest).toBe('mit Glitzer');
@@ -64,6 +65,13 @@ describe('eigene Skins', () => {
       expect(mehrere(s, 'unter')).toBe(false); expect(ausCode(s, 'Unterteil_IJ')).toEqual(anprobe(s, leererSkin()));
     }
     expect(SAMMLUNGEN.filter((s) => mehrere(s, 'extra')).length).toBeGreaterThan(2);
+  });
+  it('zeigt bei jedem Helm und Gesicht von Beepbob genau einen Kopf', () => {
+    const s = SAMMLUNGEN.find((x) => x.figur === 'kai')!, n = [...netze(s.modell)], teile = s.teile.map((t) => t.netz), v = (t: string) => Object.keys(s.teile.find((x) => x.netz === t)!.varianten);
+    for (const Helm of v('Helm')) for (const Gesicht of v('Gesicht')) for (const Haare of v('Haare')) {
+      const da = n.filter((x) => /^(Helm|Helmoffen|Gesicht|Klappe)_/.test(x) && zeigt('kai', { Helm, Gesicht, Haare }, teile, x)).sort().join();
+      expect(da).toBe(Haare === 'L' ? 'Gesicht_I' : Haare === 'I' || Gesicht === 'I' ? `Gesicht_I,Helmoffen_${Helm},Klappe_I` : Gesicht === 'A' ? `Helm_${Helm}` : `Gesicht_${Gesicht},Helmoffen_${Helm}`);
+    }
   });
   it('fremder Unsinn im Code lässt die Figur, wie sie ist', () => {
     for (const s of SAMMLUNGEN) for (const x of ['', 'Bart', 'Gibtsnicht_A', 'Gesicht_ZZ', 'Farbe_idee9', 'Gesicht_constructor', 'Spur_idee7', 'Wurf_B', '...__proto___A']) expect(ausCode(s, x)).toEqual(anprobe(s, leererSkin()));
