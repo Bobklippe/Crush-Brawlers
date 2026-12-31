@@ -1,8 +1,9 @@
 // Balancing mit Voranalyse. Regelwerk: werkzeuge/balance/REGELWERK.md
 //   node werkzeuge/balance.mjs plan              was hat sich geändert, wer muss gegen wen, wo, in welchen Modi, und wie lange dauert das
 //   node werkzeuge/balance.mjs klein             führt genau diesen Plan aus (Minuten)
+//   node werkzeuge/balance.mjs selbst [kämpfe]   nur messen: jede Figur selbst, menschenähnlich gespielt, getrennt nach Können, mit Tabelle jeder gegen jeden
 //   node werkzeuge/balance.mjs unfair [figur]    sucht Endlos-Kombos und sture Maschen, gegen die man sich kaum wehren kann
-//   node werkzeuge/balance.mjs gross [stunden]   Stichproben über alles, stellt Werte selbst nach, prüft die Vorschläge mit neuen Kämpfen (über Nacht)
+//   node werkzeuge/balance.mjs gross [stunden]   Stichproben über alles, schlägt Computereifer und Gruppenwerte vor (ändert nichts), prüft die Vorschläge mit neuen Kämpfen (über Nacht)
 //   node werkzeuge/balance.mjs uebernimm         schreibt die bestätigten Vorschläge in werte.ts
 //   node werkzeuge/balance.mjs merke             merkt sich den jetzigen Stand als gemessen
 //   node werkzeuge/balance.mjs echt              Zusatzsignal: echte Online-Kämpfe
@@ -50,7 +51,7 @@ function ziehe(l, n, gleich) {
   for (let i = 0; i < n; i++) {
     const m = l.modi.includes('duell') && (!ohne.length || zufall() < 0.5) ? 'duell' : reihe(modi, ohne), zahl = MODI[m].length, ich = l.wer[i % l.wer.length];
     let topf = mische(l.gegen.filter((x) => x !== ich)); while (topf.length < zahl - 1) topf = topf.concat(mische([...new Set([...l.gegen, ich])]));
-    aus.push({ a: reihe(orte, l.wo), m, w: mische([ich, ...topf.slice(0, zahl - 1)]), st: gleich ? 'schwer' : STUFEN[Math.floor(zufall() * 3)], s: 1 + Math.floor(zufall() * 9e8), gleich });
+    aus.push({ a: reihe(orte, l.wo), m, w: mische([ich, ...topf.slice(0, zahl - 1)]), st: STUFEN[Math.floor(zufall() * 3)], s: 1 + Math.floor(zufall() * 9e8), gleich });
   }
   return aus;
 }
@@ -65,12 +66,27 @@ async function miss(l, gleich) {
 
 // ---------------------------------------------------------------- Kurzer Bericht
 const Z = [];
-function bericht(titel, E, wer) {
+function bericht(titel, E, wer, nachKoennen = false) {
   const s = modell(E), wo = [...new Set(E.map((e) => e.a))], modi = [...new Set(E.map((e) => e.m))], offen = E.filter((e) => e.p < 0);
   Z.push(`${titel}: ${E.length} Kämpfe`);
   for (const f of wer) {
     const q = s(f), teil = [...(wo.length > 1 ? wo : []), ...(modi.length > 1 ? modi : [])].map((o) => ({ o, ...s(f, o) })).filter((x) => Math.abs(x.p - 50) > BAND.ort).sort((x, y) => Math.abs(y.p - 50) - Math.abs(x.p - 50)).slice(0, 4);
     Z.push(`  ${name(f).padEnd(8)} ${q.p.toFixed(0)} % ±${q.b.toFixed(0)} ${urteil(q, BAND.gut)}${teil.length ? ' | ' + teil.map((x) => `${name(x.o)} ${x.p.toFixed(0)} ±${x.b.toFixed(0)}`).join(', ') : ''}`);
+  }
+  if (nachKoennen) {
+    // Zu stark ist, wer in einer Könnensstufe herausragt, zu schwach nur, wer in allen zurückliegt
+    const je = STUFEN.map((x) => modell(E.filter((e) => e.st === x)));
+    Z.push(`  Nach Können (${STUFEN.join(', ')}):`);
+    for (const f of wer) {
+      const q = je.map((x) => x(f)), hoch = q.some((x) => x.p - 50 - x.b > BAND.gut), tief = q.every((x) => 50 - x.p > BAND.gut) && q.some((x) => 50 - x.p - x.b > BAND.gut);
+      Z.push(`    ${name(f).padEnd(8)} ${q.map((x) => `${x.p.toFixed(0)} ±${x.b.toFixed(0)}`.padEnd(8)).join(' ')}${hoch ? ' ZU STARK' : tief ? ' ZU SCHWACH' : ''}`);
+    }
+    // Jeder gegen jeden, aus Sicht der Zeile
+    const P = paare(E), da = F.filter((f) => P.some((x) => x.f === f || x.g === f));
+    if (P.length > 2) {
+      Z.push(`  Jeder gegen jeden, nur Duelle (Zeile gegen Spalte): ${da.map((f) => name(f).slice(0, 7).padStart(7)).join(' ')}`);
+      for (const f of da) Z.push(`    ${name(f).padEnd(49)}${da.map((g) => { const x = P.find((y) => (y.f === f && y.g === g) || (y.f === g && y.g === f)); return (x ? (x.f === f ? x.p : 100 - x.p).toFixed(0) : '-').padStart(7); }).join(' ')}`);
+    }
   }
   const schief = paare(E).filter((x) => (wer.includes(x.f) || wer.includes(x.g)) && Math.abs(x.p - 50) > BAND.paar && Math.abs(x.p - 50) - x.b > BAND.gut).sort((x, y) => Math.abs(y.p - 50) - Math.abs(x.p - 50));
   if (schief.length) Z.push(`  Schiefe Duelle: ${schief.slice(0, 6).map((x) => `${name(x.f)} gegen ${name(x.g)} ${x.p.toFixed(0)}:${(100 - x.p).toFixed(0)}`).join(', ')}`);
@@ -135,15 +151,24 @@ else if (befehl === 'plan' || befehl === 'klein') {
   for (const l of p.laeufe) Z.push(`  Plan „${l.fall}“: geprüft ${l.wer.map(name).join(', ')} | gegen ${l.gegen.map(name).join(', ')} | in ${l.wo.map(name).join(', ')} | ${l.modi.join(', ')} | ${l.mindestens * 2} bis ${l.hoechstens * 2} Kämpfe, höchstens etwa ${dauer(l.hoechstens * 2)}`);
   if (befehl === 'klein' && p.laeufe.length) {
     starte(); setze({});
-    for (const l of p.laeufe) { bericht(`FIGUR SELBST (Computer überall gleich angriffslustig, „schwer“), ${l.fall}`, await miss(l, true), l.wer); bericht(`IM SPIEL gegen Computer, ${l.fall}`, await miss(l, false), l.wer); }
+    for (const l of p.laeufe) { bericht(`FIGUR SELBST (gespielt wie von Menschen, alle Könnensstufen), ${l.fall}`, await miss(l, true), l.wer, true); bericht(`IM SPIEL gegen Computer, ${l.fall}`, await miss(l, false), l.wer); }
   }
+  sage();
+} else if (befehl === 'selbst') {
+  starte(); setze({}); bericht('FIGUREN SELBST (gespielt wie von Menschen, alle Könnensstufen)', await spiele(ziehe({ wer: F, gegen: F, wo: A, modi: M }, Number(wert) || 12000, true)), F, true);
+  // Gegenprobe: Die menschlichen Fehler sind geschätzt. Dreht sich die Rangfolge ohne sie oder mit doppelt so vielen, ist das Urteil über diese Figur unsicher
+  Z.push('GEGENPROBE (geschätzte menschliche Fehler: keine, wie angenommen, doppelt so viele)');
+  const G = [];
+  for (const prozent of [0, 100, 200]) { setze({ annahmen: { prozent } }); G.push(modell(await spiele(ziehe({ wer: F, gegen: F, wo: A, modi: M }, (Number(wert) || 12000) >> 2, true)))); }
+  setze({});
+  for (const f of F) { const q = G.map((s) => s(f)), seite = q.map((x) => (x.p - 50 - x.b > 0 ? 1 : x.p - 50 + x.b < 0 ? -1 : 0)); Z.push(`  ${name(f).padEnd(8)} ${q.map((x) => `${x.p.toFixed(0)} ±${x.b.toFixed(0)}`.padEnd(8)).join(' ')} ${seite.includes(1) && seite.includes(-1) ? 'KIPPT, dem Urteil nicht trauen' : Math.max(...q.map((x) => x.p)) - Math.min(...q.map((x) => x.p)) > 8 ? 'schwankt' : 'stabil'}`); }
   sage();
 } else if (befehl === 'unfair') {
   starte(); await unfair(wert ? [wert] : F); sage();
 } else if (befehl === 'gross') {
   const stunden = Number(wert) || 7, ende = Date.now() + stunden * 3600e3, l = { wer: F, gegen: F, wo: A, modi: M }, rest = () => (ende - Date.now()) / 3600e3, portion = Math.max(F.length * A.length * 120, 3000, Math.floor(stunden * 3600e3 / uhr.ms / 14)); // 13 Portionen in der ganzen Zeit, eine Reserve
   starte(); setze({});
-  bericht('FIGUREN SELBST (Computer überall gleich angriffslustig, „schwer“)', await spiele(ziehe(l, portion, true)), F);
+  bericht('FIGUREN SELBST (gespielt wie von Menschen, alle Könnensstufen)', await spiele(ziehe(l, portion, true)), F, true);
   let X = {}, E = await spiele(ziehe(l, portion, false)); const start = E; let best = { X, f: fehler(E) }; bericht('IM SPIEL, vorher', E, F);
   for (let r = 0; r < 8 && rest() > 0.3 * stunden; r++) {
     X = stelle(E, X, r < 3 ? 1 : 0.6); setze(X); E = await spiele(ziehe(l, portion, false)); const f = fehler(E); if (f < best.f) best = { X, f };
@@ -152,7 +177,7 @@ else if (befehl === 'plan' || befehl === 'klein') {
   // Der beste Vorschlag muss sich mit ganz neuen Kämpfen gegen den alten Stand beweisen
   setze({}); const alt = fehler([...start, ...await spiele(ziehe(l, portion, false))]); setze(best.X); const P = await spiele(ziehe(l, portion * 2, false)), neu = fehler(P), besser = neu < alt - 0.2;
   bericht('IM SPIEL, nachher (neue Kämpfe)', P, F);
-  Z.push(`Gesamtfehler vorher ${alt.toFixed(1)}, nachher ${neu.toFixed(1)}: ${besser ? 'Vorschläge bestätigt, übernehmen mit „uebernimm“' : 'keine klare Verbesserung, alles bleibt'}`);
+  Z.push(`Gesamtfehler vorher ${alt.toFixed(1)}, nachher ${neu.toFixed(1)}: ${besser ? 'Vorschläge bestätigt. Übernehmen mit „uebernimm“ erst, wenn die Angriffe stimmen' : 'keine klare Verbesserung, alles bleibt'}`);
   writeFileSync(datei(ORDNER + 'vorschlag.json'), JSON.stringify(besser ? best.X : {})); sage();
 } else if (befehl === 'uebernimm') {
   const V = lies(ORDNER + 'vorschlag.json', {}); let t = readFileSync(datei('src/regeln/werte.ts'), 'utf8'), n = 0;

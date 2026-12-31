@@ -4,7 +4,7 @@
  */
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import { zerteilt, type Arena, type Plattform } from './arena';
-import { Antwort, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
+import { Antwort, gegnerVon, Masche, wurf, type Gedaechtnis, type Staerke } from './lernen';
 import { FLUT, rettung, SCHEIBE, stelle } from './leuchtturm';
 import { giftstand, HAENDE, istNacht, Spuk, spukdauer, spukzeit, TAG, Teil as Burgteil, zyklus } from './burg';
 import { GREIFER } from './greifer';
@@ -435,8 +435,7 @@ export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaec
 function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda, alle?: readonly FigurWerte[]): Eingabe {
   const k = z.kaempfer[wer];
   if (!k || z.phase !== 1) return KEINE_EINGABE;
-  let ziel = null;
-  for (const o of z.kaempfer) if (z.teams[z.kaempfer.indexOf(o)] !== z.teams[wer] && o.leben > 0 && (!ziel || Math.abs(o.x - k.x) < Math.abs(ziel.x - k.x))) ziel = o;
+  const ziel = gegnerVon(z, wer, g?.ziel);
   const arena = stelle(bau, z), hier = zerteilt(arena) ? insel(arena, k, z) : 0, haupt = arena.plattformen[hier];
   if (!ziel || !haupt) return KEINE_EINGABE;
   const mitte = (haupt.links + haupt.rechts) / 2 | 0;
