@@ -139,13 +139,20 @@ const ONNOS_SKINS: readonly WeichesTeil[] = [
   { kette: ['haenge1', 'haenge2'], schwer: 20, luft: 0.6, reibung: 4, feder: [30, 14], knick: 55, flattern: 0, dick: 0.03 },
   { kette: ['anhang1', 'anhang2'], schwer: 20, luft: 0.6, reibung: 4, feder: [26, 14], knick: 55, flattern: 0, dick: 0.03 },
 ];
+/** Nur Adnayas Skins (blender/adnaya_skins.py): Schmusedecke, Teddy an der Hand, Schnuller am Hemd, Hasenohren. */
+const ADNAYAS_SKINS: readonly WeichesTeil[] = [
+  ...['l', 'm', 'r'].map((s): WeichesTeil => ({ kette: [1, 2, 3].map((i) => `umhang_${s}${i}`), schwer: 9, luft: 2.4, reibung: 5, feder: [170, 70, 30], knick: 50, flattern: 0.35, dick: 0.02 })),
+  { kette: ['teddy1', 'teddy2'], schwer: 18, luft: 0.9, reibung: 3.5, feder: [18, 60], knick: 65, flattern: 0, dick: 0.04 },
+  { kette: ['schnuller1', 'schnuller2'], schwer: 20, luft: 0.7, reibung: 4, feder: [30, 14], knick: 55, flattern: 0, dick: 0.02 },
+  ...['l', 'r'].map((s): WeichesTeil => ({ kette: [`hase_${s}1`, `hase_${s}2`], schwer: 5, luft: 1.6, reibung: 4, feder: [210, 90], knick: 45, flattern: 0.15, dick: 0 })),
+];
 /** Rucksack, Leiter, Umhang und Köcher: Buchstabe, Höhe, Abstand nach hinten, Radius. Dazu `w`, die breiten Waffen Ziegel und Kupferblech. */
 const TILDAS_GEPAECK: readonly Koerperkugel[] = [{ knochen: 'hammer', ort: [-0.09, 1.28, -0.07], r: 0.135, gepaeck: 'w' }, ...([['J', 1.24, -0.18, 0.16], ['J', 1.06, -0.18, 0.17], ['K', 1.26, -0.09, 0.17], ['K', 1.03, -0.09, 0.17], ['L', 1.24, -0.06, 0.185], ['L', 1.0, -0.1, 0.2], ['M', 1.22, -0.12, 0.17], ['M', 1.03, -0.12, 0.17]] as const)
   .map(([gepaeck, hoch, hinten, r]) => ({ knochen: 'brust', ort: [0, hoch, hinten] as const, r, gepaeck }))];
 /** Alles Weiche, das dieses Modell wirklich hat. Skins bringen eigene Ketten mit. */
 export function weichFuer(art: keyof typeof WEICH, da: (knochen: string) => boolean): WeicheFigur {
   const w: WeicheFigur = WEICH[art];
-  const skins = art === 'sojina' ? SOJINAS_SKINS : art === 'tilda' ? TILDAS_SKINS : art === 'onno' ? ONNOS_SKINS : [];
+  const skins = art === 'sojina' ? SOJINAS_SKINS : art === 'tilda' ? TILDAS_SKINS : art === 'onno' ? ONNOS_SKINS : art === 'adnaya' ? ADNAYAS_SKINS : [];
   return skins.length ? { koerper: art === 'tilda' ? [...w.koerper, ...TILDAS_GEPAECK] : w.koerper, teile: [...w.teile, ...skins.filter((t) => t.kette.every(da))] } : w;
 }
 

@@ -23,8 +23,11 @@ const GEBAUT: Readonly<Record<Sammlung['figur'], Partial<Record<AbschnittId, rea
     ruecken: ['Ruecken_I', 'Ruecken_J', 'Ruecken_K', 'Ruecken_L', 'Ruecken_M'], extra: ['Extra_I', 'Extra_J', 'Extra_K', 'Extra_L', 'Extra_M'],
   },
   adnaya: {
-    haare: ['Haare_C', '', '', '', ''], kopf: ['Kopfschmuck_B', 'Kopfschmuck_C', 'Kopfschmuck_D', '', ''], ober: ['', 'Oberteil_B', 'Oberteil_C', 'Oberteil_D', ''],
-    unter: ['Unterteil_B', 'Unterteil_C', 'Unterteil_D', '', ''], schuhe: ['Schuhe_B', '', '', 'Schuhe_C', 'Schuhe_D'], waffe: ['Waffe_B', 'Waffe_C', 'Waffe_D', '', ''],
+    gesicht: ['Gesicht_I', 'Gesicht_J', 'Gesicht_K', 'Gesicht_L', 'Gesicht_M'],
+    haare: ['Haare_C', 'Haare_I', 'Haare_J', 'Haare_K', 'Haare_L'], kopf: ['Kopfschmuck_B', 'Kopfschmuck_C', 'Kopfschmuck_D', 'Kopfschmuck_I', 'Kopfschmuck_J'],
+    ober: ['Oberteil_I', 'Oberteil_B', 'Oberteil_C', 'Oberteil_D', 'Oberteil_J'], unter: ['Unterteil_B', 'Unterteil_C', 'Unterteil_D', 'Unterteil_I', 'Unterteil_J'],
+    schuhe: ['Schuhe_B', 'Schuhe_I', 'Schuhe_J', 'Schuhe_C', 'Schuhe_D'], waffe: ['Waffe_B', 'Waffe_C', 'Waffe_D', 'Waffe_I', 'Waffe_J'],
+    ruecken: ['Ruecken_I', 'Ruecken_J', 'Ruecken_K', 'Ruecken_L', 'Ruecken_M'], extra: ['Extra_I', 'Extra_J', 'Extra_K', 'Extra_L', 'Extra_M'],
   },
   kai: {
     kopf: ['', 'Helm_H', '', '', ''], ober: ['', '', '', 'Oberteil_F', ''], waffe: ['Kanone_C', 'Schwert_B', '', 'Schwert_I', ''], ruecken: ['Fluegel_F', 'Fluegel_C', '', '', ''],
