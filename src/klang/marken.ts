@@ -150,5 +150,7 @@ export const MARKEN = {
   adlerschrei: [285.3920, 2.9500],
   dornen: [288.4020, 0.2500],
   sieg: [288.7120, 4.6000],
+  runensummen: [293.3720, 1.6000],
+  klingensang: [295.0320, 3.0000],
 } as const;
 export type Klang = keyof typeof MARKEN;

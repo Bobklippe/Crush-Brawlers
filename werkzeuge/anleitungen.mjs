@@ -109,9 +109,9 @@ try {
   if (dran('skin')) {
     let s = await seite(); await s.goto(`${H}/diashow.html?figur=sojina&bauen`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(1500);
     await s.fill('[data-feld=name]', 'Eiskönigin'); await s.fill('[data-feld=thema]', 'Herrscherin über einen gefrorenen See'); await s.waitForTimeout(300);
-    await schritt(s, 'Name und Thema', '(A) Gib deinem Skin einen Namen. (B) Beschreib die Idee in einem Satz. Daran richten sich später alle Teile.', ['[data-feld=name]', '[data-feld=thema]']);
+    await schritt(s, 'Name und Thema', 'Gib deinem Skin ganz oben einen Namen. Beschreib dann ganz unten die Idee in einem Satz. Daran richten sich später alle Teile.', ['[data-feld=thema]']);
     await s.locator('details[data-id=waffe] summary').click(); await s.waitForTimeout(700); await s.locator('[data-idee=waffe]').nth(1).click(); await s.waitForTimeout(300);
-    await schritt(s, 'Vorschlag aussuchen', '(A) Tippe einen Abschnitt an, hier die Waffe. (B) Oben stehen fertige Teile als Bilder, darunter Ideen, die noch gebaut werden. Einmal antippen genügt.', ['details[data-id=waffe] summary', 'details[data-id=waffe] .wahl']);
+    await schritt(s, 'Vorschlag aussuchen', 'Tippe einen Abschnitt an, hier die Waffe. Oben stehen fertige Teile als Bilder, darunter Ideen, die noch gebaut werden. Einmal antippen genügt.', ['details[data-id=waffe] .wahl']);
     await s.locator('details[data-id=ober] summary').click(); await s.waitForTimeout(700); await s.fill('[data-feld=ober]', 'Mantel aus Schneefell mit silbernen Knöpfen'); await s.waitForTimeout(300);
     await schritt(s, 'Oder eigene Ideen', '(A) Schreib ins Feld, wie das Teil aussehen soll. (B) Oder sprich es ein. (C) Häng ein Bild als Vorlage an, auch eine Zeichnung.', ['[data-feld=ober]', 'details[data-id=ober] .mikro', 'details[data-id=ober] :is(.bildknopf, .foto, button[aria-label*="Bild"], button[title*="Bild"])']);
     await s.locator('details[data-id=treffer] summary').click(); await s.waitForTimeout(700); await s.locator('.skin [data-fx=treffer][data-wert=C]').click(); await s.waitForTimeout(900);

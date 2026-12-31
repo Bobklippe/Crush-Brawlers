@@ -184,7 +184,7 @@ function toene(dt: number, steht: boolean): void {
   if (laeuft && !steht && arena.dreht) geschehen.meer(dt);
   if (laeuft && !steht && arena.burg) geschehen.burg(dt, istNacht(jetzt));
   if (laeuft && !steht && arena.mond) geschehen.mond(dt);
-  if (laeuft && !steht) geschehen.begleite(jetzt, (i) => werte[i]!.rauswurfAb, wieFigur, kampf, dt * SPIELTEMPO / 100);
+  if (laeuft && !steht) geschehen.begleite(jetzt, (i) => werte[i]!.rauswurfAb, wieFigur, kampf, dt * SPIELTEMPO / 100, (i) => welt?.waffenglut(i) ?? 0);
 }
 
 /** Treffer spürt man am Handy auch in der Hand, eigene Schmerzen stärker als ausgeteilte. */

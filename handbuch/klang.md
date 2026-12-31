@@ -13,3 +13,4 @@
   kurz und hell, schwere dumpf und lang, auch auf Handylautsprechern hörbar. Prüfen mit `node werkzeuge/klang.mjs`. Verpasste Musikwechsel holt `halteNach` in `ton.ts` nach.
 - **Nie zu spät:** Geräusche und das Lied der Heimat-Arena laden neben den Modellen her, das Menü erscheint erst danach (höchstens 16 s Geduld). Fehlt beim Kampfbeginn noch etwas, wartet die Runde bis zu 8 s mit „Musik lädt …“ (`wartetAufTon` in `main.ts`), online warten die anderen von selbst mit. Lieder liegen gepackt bereit (`halteBereit`), ausgepackt ist immer nur eines, das spart Speicher.
 - Im Menü spielt das Lied der gezeigten Arena in ruhiger Fassung (`MENUEHITZE`).
+- **Mitwachsende Klänge** (Vorbild Sojinas Summen): Stücke mit weichem Anfang und Ende, die sich überlappen, mehrere leicht verstimmte Stimmen, wenig über 1500 Hz, sonst ermüdet das Ohr. Neue Klänge ans Ende von `effekte.py` setzen, dann bleiben alle anderen unverändert. Prüfen: `node werkzeuge/summen.mjs`.

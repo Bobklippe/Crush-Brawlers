@@ -964,6 +964,8 @@ export class Welt {
   }
 
   /** Die erste Figur, für Prüfbilder. */
+  /** Wie stark die Waffe gerade leuchtet, 0 bis 1. Der Ton richtet sich danach. */
+  waffenglut(i: number): number { return this.figuren[i]?.glut.hitze.zeigt ?? 0; }
   get tilda(): FigurBild { return this.figuren[0]!; }
   get himmelbild(): Himmel { return this.himmel; }
   get zeichner(): WebGLRenderer { return this.r; }

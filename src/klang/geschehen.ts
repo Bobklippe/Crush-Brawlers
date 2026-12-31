@@ -53,6 +53,9 @@ export class Geschehen {
   /** So lange steht sie schon still, dann brabbelt sie vor sich hin. */
   private readonly ruhe: number[] = [];
   private readonly brummt: number[] = [];
+  /** Sojinas Runen: Zeit bis zum nächsten Stück Summen, und ob die Klinge schon aufgesungen hat. */
+  private readonly summt: number[] = [];
+  private readonly sang: boolean[] = [];
   private readonly mund: ({ stopp: () => void; rang: number; bis: number } | undefined)[] = [];
   /** Wer wen zuletzt getroffen hat und wann. */
   private readonly schuld: ({ von: number; wann: number } | undefined)[] = [];
@@ -74,7 +77,7 @@ export class Geschehen {
     this.laden.forEach((f) => f?.());
     this.mund.forEach((m) => m?.stopp());
     this.mund.length = this.schuld.length = 0;
-    this.weg.length = this.voll.length = this.laden.length = this.ruhe.length = 0;
+    this.weg.length = this.voll.length = this.laden.length = this.ruhe.length = this.summt.length = this.sang.length = 0;
     ton.hitze(0);
   }
 
@@ -287,8 +290,8 @@ export class Geschehen {
     spiele(onno && a >= Schlag.Seite ? einer('kette') : einer('schwung'), { hoehe: streue(onno ? 0.85 : 1), laut: 0.9 });
   }
 
-  /** Je Bild: Schritte, abgebrochenes Aufladen, voller Balken und wie heiß es hergeht. */
-  begleite(z: Zustand, ab: (i: number) => number, figur: (i: number) => Wahl, kampf: boolean, dt: number): void {
+  /** Je Bild: Schritte, abgebrochenes Aufladen, voller Balken und wie heiß es hergeht. `glut`: wie stark die Waffe leuchtet, 0 bis 1. */
+  begleite(z: Zustand, ab: (i: number) => number, figur: (i: number) => Wahl, kampf: boolean, dt: number, glut: (i: number) => number = () => 0): void {
     let eng = 0;
     z.kaempfer.forEach((k, i) => {
       if (figur(i) === 'adnaya') void ton.holeStimme();
@@ -302,6 +305,14 @@ export class Geschehen {
       const feuert = strahlt(k, FIGUREN[figur(i)]);
       this.brummt[i] = feuert ? (this.brummt[i] ?? 0) - dt : 0;
       if (feuert && this.brummt[i]! <= 0) { this.brummt[i] = 0.3; ton.spiele('strahl', { ort: k.x / 19000 }); }
+      // Man hört, was man sieht: Je heller die Runen auf Sojinas Klinge, desto höher und voller summen sie
+      if (figur(i) === 'sojina') {
+        const g = k.lage === Lage.Besiegt ? 0 : glut(i);
+        this.summt[i] = g > 0.1 ? (this.summt[i] ?? 0) - dt : 0;
+        if (g > 0.1 && this.summt[i]! <= 0) { this.summt[i] = 0.7; ton.spiele('runensummen', { ort: k.x / 19000, hoehe: 0.84 + g * 0.28, laut: 0.10 + g * 0.32 }); }
+        if (g > 0.95 && !this.sang[i]) { this.sang[i] = true; ton.spiele('klingensang', { ort: k.x / 19000, laut: 0.7 }); }
+        else if (g < 0.7) this.sang[i] = false;
+      }
       this.ruhe[i] = k.lage === Lage.Stehen ? (this.ruhe[i] ?? 0) + dt : 0;
       if (this.ruhe[i]! > 3.2 && figur(i) === 'adnaya') { this.ruhe[i] = -2 - Math.random() * 4; this.rufe(i, 'stehen', RANG.brabbeln, k.x); }
       if (this.laden[i] && !(k.lage === Lage.Angriff && k.laedt > 0)) { this.laden[i]!(); this.laden[i] = null; }

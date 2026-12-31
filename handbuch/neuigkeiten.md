@@ -21,3 +21,13 @@ Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilder
 3. `node werkzeuge/neuigkeiten.mjs leeren` fängt eine neue Ausgabe an. Alte Ausgaben stehen in der Git-Historie.
 
 # Nächste Ausgabe
+
+## Musik und Klang
+
+### Sojinas Klinge summt
+
+Die Runen auf Sojinas Klinge leuchten nicht nur, jetzt hört man sie auch. Mit jedem Treffer summt die Klinge etwas höher und voller. Leuchten alle Runen, singt sie einmal kurz auf. Macht Sojina Pause, wird sie wieder still. Das ist nur Stimmung und macht sie nicht stärker.
+
+1. Sojina auswählen und einen Kampf starten.
+2. Fünfmal treffen, ohne lange Pause dazwischen.
+3. Beim fünften Treffer singt die Klinge auf.
