@@ -211,14 +211,17 @@ export class ClanFenster {
     liste.replaceChildren();
     if (!passende.length) liste.append(el('li', 'ohne', 'arbeitOhneTreffer'));
     for (const p of passende) {
-      const z = el('li'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
+      const art: TextSchluessel = p.art === 'idee' ? 'arbeitIdee' : 'arbeitFortschritt', klasse = p.art === 'idee' ? 'idee' : 'fortschritt', z = el('li', klasse), schild = el('span', 'schild'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
+      // Das Schild sitzt an der Stelle des Aufzählungspunkts, das ganze Wort steht erst ausgeklappt da
+      schild.textContent = text(art).charAt(0); schild.title = text(art); schild.setAttribute('role', 'img'); schild.setAttribute('aria-label', text(art));
       if (lang) {
         const d = el('details'), s = el('summary'), t = el('p');
         s.textContent = kurz; t.textContent = lang; d.open = this.ausgeklappt.has(p.de);
         d.addEventListener('toggle', () => { if (d.open) this.ausgeklappt.add(p.de); else this.ausgeklappt.delete(p.de); });
-        if (p.dauer) { s.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); d.append(s, this.uhr(el('p', 'zeitsatz'), p.dauer, true), t); } else d.append(s, t);
+        if (p.dauer) { s.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); d.append(s, el('p', 'artwort', art), this.uhr(el('p', 'zeitsatz'), p.dauer, true), t); } else d.append(s, el('p', 'artwort', art), t);
         z.append(d);
       } else { z.textContent = kurz; if (p.dauer) z.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); }
+      z.prepend(schild);
       liste.append(z);
     }
   }
