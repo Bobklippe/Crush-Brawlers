@@ -379,6 +379,8 @@ export class Liste extends DurableObject {
 
   /** Ab wann ein neuer Name geht. 0 heißt: jederzeit. */
   namensperre(s) { return NAMENSPERRE && s.umbenannt && !this.imTeam(s.id) ? s.umbenannt + NAMENSPERRE : 0; }
+  /** Der Chef des Firmen-Clans hat in jeder Lobby das letzte Wort. Chefs anderer Clans nicht, den Namen gibt es nur einmal. */
+  istTeamchef(wer) { return this.sql.exec('SELECT name FROM clan WHERE chef = ?', wer).toArray().some((c) => istFirma(c.name)); }
   /** Wer im Clan der Firma ist, entwickelt mit und darf seinen Namen jederzeit ändern. Hinein kommt nur, wen der Chef einlädt. */
   imTeam(wer) { const c = this.eine('SELECT c.name FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', wer); return !!c && istFirma(c.name); }
   /** Was andere davon sehen. */
@@ -581,7 +583,7 @@ export class Liste extends DurableObject {
   /** Vom Raum: Wer ist das? */
   async ausweis(zeichen) {
     const s = await this.wer(zeichen);
-    return s && { id: s.id, name: s.name, clan: this.clanVon(s.id), werte: this.werteVon(s.id) };
+    return s && { id: s.id, name: s.name, clan: this.clanVon(s.id), werte: this.werteVon(s.id), teamchef: this.istTeamchef(s.id) };
   }
 
   /** Vom Raum: Ein Kampf ist entschieden. `leute`: { id, figur, platz, gruppe }. Gibt je Person alte und neue Punktzahl zurück. */

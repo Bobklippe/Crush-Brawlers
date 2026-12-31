@@ -31,3 +31,17 @@ Die Runen auf Sojinas Klinge leuchten nicht nur, jetzt hört man sie auch. Mit j
 1. Sojina auswählen und einen Kampf starten.
 2. Fünfmal treffen, ohne lange Pause dazwischen.
 3. Beim fünften Treffer singt die Klinge auf.
+
+## Menüs, Lobby und Online
+
+### Abstimmen in der Lobby
+
+Über Arena und Spielart könnt ihr jetzt gemeinsam abstimmen. Jeder darf vorschlagen, was er möchte, und alle sehen, wer wofür ist. Das letzte Wort hat, wer die Lobby aufgemacht hat. Ist der Chef vom Team dabei, entscheidet immer er.
+
+1. In der Lobby auf „Kampf“ und dann auf „Abstimmen“ tippen.
+2. Arena oder Spielart antippen. Noch einmal tippen nimmt die Stimme zurück.
+3. Ändert sich etwas, tippen alle noch einmal auf „Bereit“. Damit stimmt ihr zu, und der Kampf kann beginnen.
+
+## Bitte testen
+
+- Abstimmen zu dritt oder mehr auf echten Handys: Ist klar, was gerade gilt und wer entscheidet?

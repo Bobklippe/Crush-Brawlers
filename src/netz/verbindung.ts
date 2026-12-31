@@ -3,12 +3,15 @@ import type { Kuerzel } from '../namen';
 import { SERVER } from './adresse';
 
 export type Spielart = 'alle' | 'teams';
+/** Wofür jemand stimmt, siehe `server/abstimmung.js`. */
+export interface Stimme { karte?: string; modus?: Spielart }
 /** Jemand in der Lobby. `sitz` ist sein Platz am Server, `nr` zählt alle, die je hereinkamen. */
-export interface Mitglied { sitz: number; nr: number; name: string | null; clan: Kuerzel | null; punkte: number; figur: Wahl; kleid: number; bereit: boolean; team: 0 | 1 | 2; da: boolean; kaempft: boolean; fassung: string; /** Freigeschaltete Crushes, kommt mit der Kampagne. Fehlt es, hat er alle. */ frei?: Wahl[] }
+export interface Mitglied { sitz: number; nr: number; name: string | null; clan: Kuerzel | null; punkte: number; figur: Wahl; kleid: number; bereit: boolean; team: 0 | 1 | 2; da: boolean; kaempft: boolean; fassung: string; stimme?: Stimme; /** Freigeschaltete Crushes, kommt mit der Kampagne. Fehlt es, hat er alle. */ frei?: Wahl[] }
 /** Stand der Lobby. Den führt allein der Server, damit alle dasselbe sehen. */
 export interface LobbyStand {
   art: 'lobby'; ich: number; chef: number; krone: number; schritt: 'lobby' | 'kampf'; modus: Spielart; leben: number; karte: string; wind: number;
   wertet: boolean; geladen: string[]; laeuft: boolean; leute: Mitglied[];
+  /** Sitz mit dem letzten Wort, und was er schon entschieden hat. */ wort?: number; fest?: { karte?: boolean; modus?: boolean };
 }
 export interface Start {
   art: 'start'; startwert: number; runde: number; figuren: Wahl[]; kleider?: number[]; skins?: string[]; sitze: number[]; namen: (string | null)[]; clans: (Kuerzel | null)[]; teams: number[];
@@ -23,11 +26,13 @@ export type VomServer =
   | { art: 'ausstieg'; kampf: number; wer: number; ab: number; letzte: [number, number, number][] }
   | { art: 'gewertet'; kampf: number; punkte: ([number, number] | null)[]; abbruch: boolean }
   | { art: 'hinweis'; was: 'kroneNein' | 'absage' | 'neuerChef'; name: string | null; sitz: number }
+  | { art: 'hinweis'; was: 'stimme' | 'entschieden'; wert: string; name: string | null; sitz: number }
   | { art: 'chat'; zeilen: ChatZeile[] } | { art: 'chatZuSchnell' };
 export type AnServer =
   | { art: '#hallo'; zeichen: string; fassung: string; figur: Wahl; kleid: number; skin: string; kampf: number; schnell: boolean }
   | { art: '#setze'; figur?: Wahl; kleid?: number; skin?: string; team?: 0 | 1 | 2; bereit?: boolean }
   | { art: '#regeln'; schritt?: 'lobby' | 'kampf'; modus?: Spielart; leben?: number; karte?: string; wind?: number }
+  | ({ art: '#stimme' } & Stimme)
   | { art: '#krone' | '#raus'; sitz: number }
   | { art: '#kroneAntwort'; ja: boolean }
   | { art: '#lade' | '#ladeNicht'; name: string }

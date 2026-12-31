@@ -14,6 +14,7 @@ import { meldungen } from './netz/meldungen';
 import { FASSUNG, type Spielraum } from './netz/spielraum';
 import type { ChatZeile, Mitglied } from './netz/verbindung';
 import { satz, Schnellfenster } from './schnellchat';
+import { Abstimmfenster } from './abstimmung';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import { bildnis, ganzbild, kopfbild } from './bildnisse';
 
@@ -42,6 +43,8 @@ function knopf(klasse: string, s: TextSchluessel, merk: string, tu: () => void):
 export const nameVon = (name: string | null, sitz: number): string => name ?? `${text('gast')} ${sitz + 1}`;
 
 export const ARENATEXT: Record<ArenaName, TextSchluessel> = { dachgarten: 'karteDachgarten', leuchtturm: 'karteLeuchtturm', traummond: 'karteTraummond', traeger: 'karteTraeger', burgruine: 'karteBurgruine' };
+/** Eine Arena oder Spielart, über die abgestimmt wird, in Worten. */
+export const wertText = (w: string): string => text(w === 'alle' ? 'modusAlle' : w === 'teams' ? 'modusTeams' : ARENATEXT[w as ArenaName]);
 
 /** Lobby mit zwei Seiten: „Leute“ zum Einladen und „Kampf“ für Regeln, Figuren und Start. */
 export class Lobby {
@@ -51,6 +54,7 @@ export class Lobby {
   private seite: 'lobby' | 'kampf' | 'chat' = 'lobby';
   private readonly chat = new Chat((t) => this.raum?.sage({ art: '#chat', text: t }));
   private readonly fenster = new Schnellfenster((s) => this.raum?.sage({ art: '#schnell', ...s }));
+  private readonly wahlfenster = new Abstimmfenster((n) => this.raum?.sage({ art: '#stimme', ...n }), () => this.raum?.stand ?? null);
   /** Was jemand gerade gesagt hat, steht kurz als Sprechblase an seiner Karte. */
   private readonly blasen = new Map<number, { text: string; bis: number }>();
   /** Jemand schlägt mir einen Crush vor. */
@@ -125,6 +129,7 @@ export class Lobby {
     const aktiv = document.activeElement as HTMLElement | null, drin = !!aktiv && this.el.contains(aktiv), merk = aktiv?.dataset.merk;
     const rollte = this.el.querySelector('.freunde')?.scrollTop ?? 0;
     const s = r.stand;
+    if (r.zu) this.wahlfenster.schliesse(); else this.wahlfenster.frisch();
     if (r.zu || !s) this.el.replaceChildren(el('p', 'hinweis', r.zu === 'voll' ? 'raumVoll' : r.zu ? (r.zu === 'raus' ? 'raumRaus' : 'raumErsetzt') : 'raumSucht'));
     else if (this.seite === 'chat') {
       this.ungelesen = 0;
@@ -150,7 +155,7 @@ export class Lobby {
   }
 
   /** Fenster zu, zum Beispiel weil der Kampf beginnt. */
-  schliesse(): void { this.fenster.schliesse(); }
+  schliesse(): void { this.fenster.schliesse(); this.wahlfenster.schliesse(); }
 
   private setzeCrush(f: Wahl): void {
     aendere({ figuren: [f, einstellungen.figuren[1]] });
@@ -338,9 +343,17 @@ export class Lobby {
     const regeln = el('div', 'regeln');
     const gruppe = (titel: TextSchluessel, ...k: HTMLElement[]) => { const g = el('div', 'gruppe'), w = el('div', 'wahl'); w.append(...k); g.append(el('span', '', titel), w); regeln.append(g); };
     const wahl = (k: HTMLButtonElement, an: boolean) => { k.setAttribute('aria-pressed', String(an)); k.disabled = !chef; return k; };
-    gruppe('regelModus', ...(['alle', 'teams'] as const).map((m) => wahl(knopf('', m === 'alle' ? 'modusAlle' : 'modusTeams', `modus ${m}`, () => r.sage({ art: '#regeln', modus: m })), s.modus === m)));
+    // Arena und Spielart darf jeder antippen: Entweder gilt es sofort, oder es zählt als Stimme
+    const stimmbar = (k: HTMLButtonElement, feld: 'karte' | 'modus', w: string) => {
+      const n = s.leute.filter((m) => m.stimme?.[feld] === w).length;
+      k.setAttribute('aria-pressed', String(s[feld] === w));
+      k.classList.toggle('meineStimme', ich.stimme?.[feld] === w);
+      if (n) { delete k.dataset.text; k.replaceChildren(document.createTextNode(wertText(w)), wort('b', 'stimmen', String(n))); }
+      return k;
+    };
+    gruppe('regelModus', ...(['alle', 'teams'] as const).map((m) => stimmbar(knopf('', m === 'alle' ? 'modusAlle' : 'modusTeams', `modus ${m}`, () => r.sage({ art: '#stimme', modus: m })), 'modus', m)));
     gruppe('regelLeben', ...[1, 2, 3, 4, 5].map((n) => { const k = wort('button', '', String(n)); k.type = 'button'; k.dataset.merk = `leben ${n}`; k.addEventListener('click', () => r.sage({ art: '#regeln', leben: n })); return wahl(k, s.leben === n); }));
-    gruppe('regelKarte', ...ARENA_WAHL.map((a) => wahl(knopf('', ARENATEXT[a], `karte ${a}`, () => r.sage({ art: '#regeln', karte: a })), s.karte === a)));
+    gruppe('regelKarte', ...ARENA_WAHL.map((a) => stimmbar(knopf('', ARENATEXT[a], `karte ${a}`, () => r.sage({ art: '#stimme', karte: a })), 'karte', a)));
     gruppe('windKurz', ...[1, 0].map((n) => wahl(knopf('', s.karte === 'traummond' ? (n ? 'mitSchwebe' : 'ohneSchwebe') : s.karte === 'traeger' || s.karte === 'burgruine' ? (n ? 'mitGefahr' : 'ohneGefahr') : s.karte === 'leuchtturm' ? (n ? 'mitFlut' : 'ohneFlut') : n ? 'mitWind' : 'ohneWind', `wind ${n}`, () => r.sage({ art: '#regeln', wind: n })), s.wind === n)));
 
     const meine = el('div', 'meine');
@@ -398,7 +411,7 @@ export class Lobby {
       : knopf('kampflos', ich.bereit ? 'dochNicht' : 'bereit', 'los', () => { if (!ich.bereit) this.h.vollbild(); r.sage({ art: '#setze', bereit: !ich.bereit }); });
     los.disabled = chef ? !this.kannLos() : s.leute.length < 2;
     const seite: HTMLElement[] = [regeln, meine, alle];
-    seite.push(this.unten([los, knopf('', 'lobbyEinladen', 'zurLobby', () => { this.seite = 'lobby'; this.male(); })]));
+    seite.push(this.unten([los, knopf('abstimmknopf', 'abstimmen', 'abstimmen', () => this.wahlfenster.auf()), knopf('', 'lobbyEinladen', 'zurLobby', () => { this.seite = 'lobby'; this.male(); })]));
     return seite;
   }
 }

@@ -662,6 +662,14 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .raum .chip { position: relative; } .chip .blase { bottom: calc(100% + 4px); max-width: none; } .chip .blase::after { top: auto; bottom: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--papier); }
 .raum .schnellknopf { flex: none; background: #14877c; }
 
+/* Abstimmen über Arena und Spielart: Fenster wie beim Schnellchat, Stimmen als kleine Köpfe */
+.raum .abstimmknopf { background: #14877c; } .raum .regeln .meineStimme { box-shadow: inset 0 0 0 2px var(--gold); }
+.stimmen { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--gold); color: #2a1740; font-size: 14px; line-height: 20px; }
+.schnellfenster.abstimmung p { margin: 0; line-height: 1.25; } .abstimmung .kasten { width: min(620px, calc(100vw - 24px)); } .abstimmung .saetze.drei { grid-template-columns: repeat(3, 1fr); } .schnellfenster.abstimmung .saetze button:last-child:nth-child(odd) { grid-column: auto; }
+.schnellfenster.abstimmung .saetze button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 8px; min-height: 58px; } .schnellfenster.abstimmung button[aria-current=true] { background: #8a5fd0; } .abstimmung button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--gold); }
+.abstimmung small { padding: 0 8px; border-radius: 9px; background: rgb(20 10 40 / 0.45); font-size: 14px; line-height: 20px; } .abstimmung .koepfe { display: flex; } .abstimmung .koepfe i { width: 28px; height: 28px; margin-left: -6px; border: 2px solid var(--gold); border-radius: 50%; background: center 20%/cover; } .abstimmung .koepfe i:first-child { margin-left: 0; }
+@media (max-height: 480px) { .abstimmung .kasten { width: calc(100vw - 144px); } .schnellfenster.abstimmung .saetze button { min-height: 50px; padding: 4px 8px; } .schnellfenster.abstimmung p { font-size: 16px; } }
+
 /* Schnellchat und Crush-Auswahl */
 .schnellfenster { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(14 7 30 / 0.6); color: var(--papier); font-size: 18px; } .schnellfenster:not([open]) { display: none; } .schnellfenster::backdrop { background: transparent; }
 .schnellfenster .kasten { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 12px; box-sizing: border-box; width: max-content; min-width: min(420px, 74vw); max-width: min(760px, calc(100vw - 2 * 72px)); max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px; border-radius: 20px; background: linear-gradient(115deg, #3a2468, #211640); box-shadow: 0 24px 70px rgb(10 4 24 / 0.7); }

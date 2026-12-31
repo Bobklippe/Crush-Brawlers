@@ -2,6 +2,7 @@
 // Lobby. Der Raum führt nur die Lobby, das Spiel rechnen die Geräte. Zählt ein Kampf, meldet er das Ergebnis an `liste.js`.
 import { pruefeText } from './filter.js';
 import { pruefeSchnell } from './schnell.js';
+import { neueAbstimmung, stimme, stimmtZu, wort } from './abstimmung.js';
 import { DurableObject } from 'cloudflare:workers';
 export { Liste } from './liste.js';
 
@@ -119,7 +120,7 @@ async function lies(anfrage, umgebung, url) {
   return Response.json(await (url.pathname === '/kaempfe' ? liste.kaempfe() : liste.briefe(Number(url.searchParams.get('nach')) || 0)), { headers: { 'Cache-Control': 'no-store' } });
 }
 
-const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', chat: [], modus: 'alle', leben: 3, karte: 'dachgarten', wind: 1, kampf: null, nr: 0, runde: 0 });
+const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', chat: [], modus: 'alle', leben: 3, karte: 'dachgarten', wind: 1, kampf: null, nr: 0, runde: 0, fest: {} });
 
 /**
  * Eine Lobby. Was mit # beginnt, ist für den Server, alles andere geht mit `an` an einen einzelnen Mitspieler.
@@ -152,11 +153,13 @@ export class Raum extends DurableObject {
   /** Speichert und zeigt allen den neuen Stand. */
   async neuerStand() {
     const l = this.l;
+    // Geht der mit dem letzten Wort, darf der Anführer wieder alles
+    if (wort(l) === l.chef) l.fest = {};
     await this.ctx.storage.put({ lobby: l, code: this.code });
     const n = {
-      art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, wertet: this.wertet(),
+      art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, wertet: this.wertet(), wort: wort(l), fest: l.fest ?? {},
       geladen: l.geladen.map((g) => g.name), laeuft: l.leute.some((m) => m.kaempft),
-      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, kleid: m.kleid ?? 0, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung })),
+      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, kleid: m.kleid ?? 0, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung, stimme: m.stimme ?? {} })),
     };
     for (const m of l.leute) this.sage(this.leitung(m.sitz), { ...n, ich: m.sitz });
     await this.wecke();
@@ -188,7 +191,7 @@ export class Raum extends DurableObject {
     const m = this.mitglied(a.sitz);
     if (!m) return;
     if (!n.art.startsWith('#')) return Number.isInteger(n.an) && this.sage(this.leitung(n.an), { ...n, von: a.sitz });
-    const tat = { '#setze': this.setze, '#regeln': this.regeln, '#krone': this.gibKrone, '#kroneAntwort': this.kroneAntwort, '#raus': this.wirfRaus, '#chat': this.chatte, '#schnell': this.schnell, '#lade': this.lade, '#ladeNicht': this.ladeNicht, '#start': this.start, '#ausstieg': this.ausstieg, '#ende': this.ende, '#zurueck': this.zurueck, '#tschuess': (x) => this.entferne(x) }[n.art];
+    const tat = { '#setze': this.setze, '#regeln': this.regeln, '#stimme': this.stimme, '#krone': this.gibKrone, '#kroneAntwort': this.kroneAntwort, '#raus': this.wirfRaus, '#chat': this.chatte, '#schnell': this.schnell, '#lade': this.lade, '#ladeNicht': this.ladeNicht, '#start': this.start, '#ausstieg': this.ausstieg, '#ende': this.ende, '#zurueck': this.zurueck, '#tschuess': (x) => this.entferne(x) }[n.art];
     await tat?.call(this, m, n);
   }
 
@@ -224,7 +227,7 @@ export class Raum extends DurableObject {
       if (l.chef < 0) l.chef = sitz;
     }
     w.serializeAttachment({ ich: a.ich, sitz: m.sitz });
-    Object.assign(m, { da: true, seit: 0, wer: s?.id ?? null, name: s?.name ?? null, clan: s?.clan ?? null, werte: s?.werte ?? null, fassung: String(n.fassung ?? '').slice(0, 60) });
+    Object.assign(m, { da: true, seit: 0, wer: s?.id ?? null, name: s?.name ?? null, clan: s?.clan ?? null, werte: s?.werte ?? null, oberster: !!s?.teamchef, fassung: String(n.fassung ?? '').slice(0, 60) });
     if (FIGUREN.includes(n.figur)) m.figur = n.figur;
     if (Number.isInteger(n.kleid) && n.kleid >= 0 && n.kleid < 8) m.kleid = n.kleid;
     // Welche Teile ein selbst gebauter Skin hat. Was es nicht gibt, übergehen die Geräte
@@ -250,7 +253,7 @@ export class Raum extends DurableObject {
     // Welche Teile ein selbst gebauter Skin hat. Was es nicht gibt, übergehen die Geräte
     if (typeof n.skin === 'string' && /^[A-Za-z0-9_.]{0,240}$/.test(n.skin)) m.skin = n.skin;
     if ([0, 1, 2].includes(n.team)) m.team = n.team;
-    if (typeof n.bereit === 'boolean') m.bereit = n.bereit;
+    if (typeof n.bereit === 'boolean') { m.bereit = n.bereit; if (n.bereit) stimmtZu(this.l, m); }
     await this.neuerStand();
   }
   async zurueck(m) {
@@ -259,16 +262,21 @@ export class Raum extends DurableObject {
     await this.neuerStand();
   }
 
+  /** Arena oder Spielart angetippt. Ob das gilt oder nur eine Stimme ist, steht in `abstimmung.js`. */
+  async stimme(m, n) {
+    const meldungen = stimme(this.l, m, n);
+    await this.neuerStand();
+    for (const x of meldungen) for (const o of this.l.leute) if (o !== m) this.sage(this.leitung(o.sitz), { art: 'hinweis', ...x, name: m.name, sitz: m.sitz });
+  }
+
   /** Ab hier: nur der Anführer. */
   async regeln(m, n) {
     const l = this.l;
     if (m.sitz !== l.chef) return;
     if (['lobby', 'kampf'].includes(n.schritt)) l.schritt = n.schritt;
-    if (['alle', 'teams'].includes(n.modus)) l.modus = n.modus;
     if (Number.isInteger(n.leben) && n.leben >= 1 && n.leben <= 5) l.leben = n.leben;
-    if (['dachgarten', 'leuchtturm', 'traummond', 'traeger', 'burgruine'].includes(n.karte)) l.karte = n.karte;
     if (n.wind === 0 || n.wind === 1) l.wind = n.wind;
-    await this.neuerStand();
+    await this.stimme(m, n);
   }
   async gibKrone(m, n) {
     if (m.sitz !== this.l.chef) return;
@@ -352,6 +360,7 @@ export class Raum extends DurableObject {
     };
     l.kampf = { id, seit: Date.now(), sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x, i) => (auf.findIndex((y) => y.wer === x.wer) === i ? x.wer : null)), figur: start.figuren, gruppe: start.teams, sagt: auf.map(() => null) } : null };
     for (const x of l.leute) { x.bereit = false; x.kaempft = true; }
+    neueAbstimmung(l);
     this.anAlle(start);
     await this.neuerStand();
   }
@@ -411,7 +420,7 @@ export class Raum extends DurableObject {
     const r = await this.liste.gewertet(wer.map((i) => ({ id: w.wer[i], figur: w.figur[i], platz: platz(i), gruppe: w.gruppe[i] })));
     if (!r) return;
     // Fürs Balancing zählen nur Kämpfe, in denen alle ein Konto haben: Nur dann weiß man, wie gut sie sind
-    if (r.every(Boolean) && wer.length === w.wer.length) await this.liste.merkeKampf({ karte: this.l.karte, dauer: Math.round((Date.now() - (k.seit ?? Date.now())) / 1000), abbruch, leben: this.l.leben, figur: w.figur, gruppe: w.gruppe, platz: w.wer.map((_, i) => platz(i)), punkte: r.map((x) => x[0]) }).catch(() => undefined);   // die Wertung geht vor
+    if (r.every(Boolean) && wer.length === w.wer.length) await this.liste.merkeKampf({ karte: k.start.karte, dauer: Math.round((Date.now() - (k.seit ?? Date.now())) / 1000), abbruch, leben: k.start.leben, figur: w.figur, gruppe: w.gruppe, platz: w.wer.map((_, i) => platz(i)), punkte: r.map((x) => x[0]) }).catch(() => undefined);   // die Wertung geht vor
     const punkte = w.wer.map(() => null);
     wer.forEach((i, n) => { punkte[i] = r[n]; });
     for (const m of this.l.leute) { const p = m.wer ? w.wer.indexOf(m.wer) : -1; if (punkte[p] && m.werte?.[w.figur[p]]) m.werte[w.figur[p]].punkte = punkte[p][1]; }

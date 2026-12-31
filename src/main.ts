@@ -23,7 +23,7 @@ import { SERVER } from './netz/adresse';
 import { Gleichlauf } from './netz/gleichlauf';
 import { freunde } from './netz/freunde';
 import { Spielraum, type Start } from './netz/spielraum';
-import { Lobby, nameVon, Post } from './lobby';
+import { Lobby, nameVon, wertText, Post } from './lobby';
 import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
 import { GREIFER } from './regeln/greifer';
@@ -323,7 +323,7 @@ function betrete(code: string, schnell = false): void {
       if (gleich?.scheide(x)) { meldung = einsetzen(text('gegangen'), namen[x.wer]!); meldungBis = performance.now() + 3500; }
     },
     chat: (z) => lobby.chatte(z),
-    hinweis: (n) => lobby.hinweis(einsetzen(text(({ kroneNein: 'kroneAbgelehnt', absage: 'absageVon', neuerChef: 'neuerAnfuehrer' } as const)[n.was]), nameVon(n.name, n.sitz))),
+    hinweis: (n) => lobby.hinweis(einsetzen(text(({ kroneNein: 'kroneAbgelehnt', absage: 'absageVon', neuerChef: 'neuerAnfuehrer', stimme: 'stimmtFuer', entschieden: raum?.stand?.chef === raum?.stand?.ich ? 'hatBestimmt' : 'hatEntschieden' } as const)[n.was]), nameVon(n.name, n.sitz), 'wert' in n ? wertText(n.wert) : '')),
   });
   zeigeLobby();
 }
