@@ -24,6 +24,14 @@ Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilder
 
 ## Angriffe und Fähigkeiten
 
+### Von Kanten herunterrollen
+
+Die Ausweichrolle blieb bisher an jeder Kante stehen. Jetzt rollt ihr von höheren Ebenen einfach hinunter und landet darunter. Das gilt für alle Crushes in allen Arenen, auch auf Aufzügen, der Drehplattform und den fliegenden Ebenen. Nur wo unten ein Abgrund wartet, hält die Rolle weiter an der Kante. So kostet sie euch nie ein Leben.
+
+1. Auf einer höheren Ebene nah an die Kante stellen.
+2. Schild halten und die Richtung zur Kante drücken.
+3. Der Crush rollt hinaus, fällt und landet unten. Gut, um einem Angreifer nach unten zu entkommen.
+
 ### Greifen und Hochheben sieht jetzt echt aus
 
 Greift ihr jemanden, fassen die Hände wirklich dort an, wo der andere steht. Vorher griff zum Beispiel Beepbob bei Adnaya in die Luft. Jetzt bückt er sich tief, packt sie in der Mitte, steht auf und hält sie mit gestreckten Armen vor sich. Alle anderen werden waagerecht über den Kopf gehoben. Auch Adnaya kann das: Sie packt Große an den Beinen, stemmt sie hoch und hält sie oben in der Mitte. Würfe beginnen oben, treffen aber genauso weit und stark wie vorher.

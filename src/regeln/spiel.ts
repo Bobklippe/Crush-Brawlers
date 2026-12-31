@@ -1958,6 +1958,11 @@ function bewege(
       k.betaeubt = 0;
       wechsle(k, Lage.Stehen);
     }
+  } else if (rollt(k) && k.boden < 0) {
+    // Über die Kante gerollt: Er rollt im Fallen zu Ende, lenken geht erst danach
+    k.vx = k.weichtAus * AUSWEICHEN.fallTempo;
+    if (!schwebt) k.vy = Math.max(k.vy - w.schwerkraft, -w.fallTempo);
+    if (schwebt || k.zeit >= ausweichZeiten(k).dauer + AUSWEICHEN.fallLaenger) wechsle(k, Lage.Luft);
   } else if (rollt(k)) {
     const rollend = k.lage === Lage.Rolle && k.zeit >= AUSWEICHEN.rollVon && k.zeit < AUSWEICHEN.rollBis;
     k.vx = rollend ? k.weichtAus * AUSWEICHEN.rollTempo : naehere(k.vx, 0, 40);
@@ -2049,7 +2054,7 @@ function bewege(
   if (k.lage === Lage.Getroffen && k.amEnde === 2) {
     k.x += k.vx;
     k.y += k.vy;
-  } else verschiebe(k, wer, unten && !schwebt && k.lage !== Lage.Getroffen, arena, w, ereignisse, schub(k, z, w));
+  } else verschiebe(k, wer, unten && !schwebt && k.lage !== Lage.Getroffen, arena, w, ereignisse, schub(k, z, w), k.lage === Lage.Rolle && k.boden >= 0 && rolltHinab(z, k, arena, w));
   if (!schwebt) greife(k, wer, x, unten, arena, w, ereignisse, alle);
 
   const g = arena.grenze, versinkt = z.phase === Phase.Kampf && k.lage !== Lage.Erscheinen && k.amEnde !== 2 && nass(z, arena, k, FLUT.ertrinkt);
@@ -2410,8 +2415,31 @@ function schwebe(k: Kaempfer, x: number, y: number, tasten: number, w: FigurWert
   if (Math.abs(x) >= 40 && k.lage === Lage.Luft) k.blick = x > 0 ? 1 : -1;
 }
 
+/** Rollt er gleich über eine Kante, unter der ihn eine Fläche auffängt? Über einem Abgrund und bei Flut über dem Wasser nicht. */
+function rolltHinab(z: Zustand, k: Kaempfer, arena: Arena, w: FigurWerte): boolean {
+  const p = arena.plattformen[k.boden];
+  if (!p) return false;
+  // Neben einer Mauer fällt man eine halbe Breite weiter außen
+  let x = (k.weichtAus > 0 ? p.rechts : p.links) + (p.durchlaessig ? 0 : k.weichtAus * w.halbeBreite), y = p.oben, vy = 0, vx = AUSWEICHEN.fallTempo;
+  const frei = ausweichZeiten(k).dauer + AUSWEICHEN.fallLaenger - k.zeit;
+  for (let n = 1; y > arena.grenze.unten; n++) {
+    const davor = y;
+    if (n > frei) vx = naehere(vx, 0, w.luftBremse);
+    x += k.weichtAus * vx;
+    y += vy = Math.max(vy - w.schwerkraft, -w.fallTempo);
+    for (const q of arena.plattformen) {
+      // Etwas Luft bis zur Ecke, und Bewegtes ist bis dahin weitergefahren. Auf fliegende Etagen ist kein Verlass, sie wenden und verschwinden
+      const fx = (q.fahrt?.x ?? 0) * n, luft = AUSWEICHEN.fallRand;
+      if (q === p || q.weg || q.hoch || x < q.links + fx + luft || x > q.rechts + fx - luft) continue;
+      const oben = hoeheBei(q, x) + (q.fahrt?.y ?? 0) * n;
+      if (davor >= oben && y <= oben) return z.flutLage === 0 || oben >= FLUT.hoch;
+    }
+  }
+  return false;
+}
+
 function verschiebe(
-  k: Kaempfer, wer: number, untenGehalten: boolean, arena: Arena, w: FigurWerte, ereignisse: Ereignis[], wind = 0,
+  k: Kaempfer, wer: number, untenGehalten: boolean, arena: Arena, w: FigurWerte, ereignisse: Ereignis[], wind = 0, hinab = false,
 ): void {
   const altX = k.x;
   const altY = k.y;
@@ -2430,7 +2458,7 @@ function verschiebe(
       if (i >= 0) { k.boden = i; k.y = arena.plattformen[i]!.oben; return; }
     }
     // Beim Zuschlagen und Liegen rutscht man nicht über die Kante, der Mond rollt darüber hinweg
-    if (p && !reitet(k) && (k.lage === Lage.Angriff || k.lage === Lage.Liegen || (k.lage >= Lage.Schild && k.lage !== Lage.LuftAusweichen))) {
+    if (p && !reitet(k) && !hinab && (k.lage === Lage.Angriff || k.lage === Lage.Liegen || (k.lage >= Lage.Schild && k.lage !== Lage.LuftAusweichen))) {
       k.x = begrenze(k.x, p.links, p.rechts);
       k.vx = 0;
       return;
@@ -2438,6 +2466,13 @@ function verschiebe(
     k.boden = -1;
     k.vy = 0;
     if (k.lage === Lage.Getroffen) return;
+    if (hinab && p) {
+      k.x = k.weichtAus > 0 ? p.rechts : p.links;
+      // Nicht gleich wieder an derselben Kante festhalten
+      k.vx = k.weichtAus * AUSWEICHEN.fallTempo;
+      k.kanteSperre = KANTE.sperre;
+      return;
+    }
     // Wer mitten im Absprung über die Kante rutscht, springt trotzdem.
     if (k.lage === Lage.Absprung) k.sprungVorgemerkt = 2;
     if (!reitet(k)) wechsle(k, Lage.Luft);

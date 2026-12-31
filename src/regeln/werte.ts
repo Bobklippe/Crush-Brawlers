@@ -444,6 +444,11 @@ export const AUSWEICHEN = {
   rollVon: 3,
   rollBis: 23,
   rollTempo: 158,
+  /** Über die Kante gerollt: So langsam geht es zur Seite, und so viel länger lenkt man nicht. So landet man dicht unter der Kante. */
+  fallTempo: 24,
+  fallLaenger: 12,
+  /** So viel Fläche muss bis zur nächsten Ecke noch da sein, sonst hält die Rolle an der Kante. */
+  fallRand: 60,
   luftTempo: 205,
   landung: 11,
   /** Jede Wiederholung dauert länger und schützt später. Nach dieser Pause ist man wieder frisch. */

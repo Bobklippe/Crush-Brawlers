@@ -111,7 +111,7 @@ describe('Ausweichen', () => {
     k.lauf(1, schild);
     expect(k.a.lage).toBe(Lage.Luft);
   });
-  it('rollt nie über die Kante', () => {
+  it('rollt nie in den Abgrund', () => {
     const k = kampf();
     k.a.x = -8800;
     k.lauf(3, schild);

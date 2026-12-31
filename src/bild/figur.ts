@@ -646,7 +646,7 @@ export class FigurBild {
     } else if (neu.lage === Lage.Schild || neu.lage === Lage.Benommen || neu.lage === Lage.Gehalten) {
       w[neu.lage === Lage.Schild ? 'schild' : neu.lage === Lage.Benommen ? 'benommen' : 'gehalten'] = 1;
       tempo = neu.lage === Lage.Benommen ? 12 : 45;
-    } else if (neu.lage === Lage.Rolle || neu.lage === Lage.Ausweichen || neu.lage === Lage.LuftAusweichen) {
+    } else if ((neu.lage === Lage.Rolle && (neu.boden >= 0 || z < ausweichZeiten(neu).dauer)) || neu.lage === Lage.Ausweichen || neu.lage === Lage.LuftAusweichen) {
       const n = neu.lage === Lage.Rolle ? 'rolle' : neu.lage === Lage.Ausweichen ? 'ausweichen' : 'luftweichen';
       const t = Math.min(z / ausweichZeiten(neu).dauer, 0.995);
       w[n] = 1;
