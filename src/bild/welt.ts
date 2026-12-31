@@ -632,6 +632,7 @@ export class Welt {
         const x = e.x / 1000, y = e.y / 1000, kraft = Math.min(1, e.wucht / 560);
         const von = e.angriff === Schlag.Blitz ? BLITZLICHT : this.figuren[e.von]?.farbe ?? f.farbe;
         if (e.angriff < Schlag.SpezialStand) this.figuren[e.von]?.trifft(kraft);
+        if (e.angriff !== Schlag.Blitz) this.figuren[e.von]?.glut.treffer();
         const gross = e.angriff !== Schlag.Blitz;      // Beim Blitz macht schon der Einschlag das ganze Licht
         this.teilchen.einschlag(x, y, gross ? kraft : 0.2, e.stossX, e.stossY, von, einstellungen.ruhig);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.03 + kraft * 0.30);

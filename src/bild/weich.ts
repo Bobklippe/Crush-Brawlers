@@ -164,6 +164,8 @@ export class Weiches {
   private neu = true;
   /** Unter einer Mütze liegt das Haar oben an, nur die Spitzen schwingen. Sonst stechen Locken durch den Stoff. */
   haube = false;
+  /** Adnaya hat laut geschrien: So weit stehen die Haare vom Kopf ab, 0 bis 1. */
+  straeubt = 0;
   /** Buchstabe des Rückenteils, dazu `w` bei einer breiten Waffe, leer ohne Gepäck. */
   gepaeck = '';
   /** Knoten, der die ganze Figur trägt, und sein Weg seit dem letzten Bild. */
@@ -249,6 +251,7 @@ export class Weiches {
       c.set(d.x, d.y, d.z).multiplyScalar(2 * takt).clampLength(0, 15);
       if (neu) k.wirbel.set(0, 0, 0); else k.wirbel.lerp(c, 1 - Math.exp(-zeitraum * 22));
       const aufGepaeck = this.gepaeck !== '' && /^(schal|zopf|hoch)/.test(teil.kette[0]!);
+      const absteht = teil.kette[0]!.startsWith('haar_') && !this.haube ? this.straeubt : 0;
       luftzug.copy(wind);
       druck.wehe(k.ort, luftzug);
       for (let j = 1; j <= (h > 0 ? n : 0); j++) {
@@ -272,6 +275,7 @@ export class Weiches {
           // Fliehkraft: von der Drehachse weg nach außen
           flieh.copy(g.p).sub(k.mitte);
           c.addScaledVector(flieh, FLIEH * k.wirbel.lengthSq()).addScaledVector(k.wirbel, -FLIEH * k.wirbel.dot(flieh));
+          if (absteht > 0) c.addScaledVector(flieh, absteht * 24 / Math.max(flieh.length(), 0.01)).y += absteht * teil.schwer;
           c.x += (luftzug.x - g.v.x) * luft + (kx - g.v.x) * reib + stoss * fahrt * 0.35;
           c.y += (luftzug.y - g.v.y) * luft + (ky - g.v.y) * reib - teil.schwer + sog + stoss * fahrt * 0.6;
           c.z += (luftzug.z - g.v.z) * luft + (kz - g.v.z) * reib + Math.cos(w * 5.7 + k.ph - i) * fahrt * 0.6;

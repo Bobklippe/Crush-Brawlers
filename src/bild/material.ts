@@ -12,6 +12,9 @@ uniform vec3 uPlaetze[FARBPLAETZE];
 #endif
 #include <common>
 #include <skinning_pars_vertex>
+#ifdef WAFFE
+  uniform mat4 uWaffeM; uniform vec2 uWaffenkn; varying vec4 vWaffe;
+#endif
 void main() {
   vFarbe = color.rgb;
   #ifdef FARBPLAETZE
@@ -21,6 +24,14 @@ void main() {
   #endif
   vWerte = vec2(uv.x, 1.0 - uv.y);
   vRuhe = position;
+  #ifdef WAFFE
+    // Ort im Raum des Waffenknochens und wie fest der Punkt an der Waffe hängt
+    #ifdef USE_SKINNING
+      vWaffe = vec4((uWaffeM * vec4(position, 1.0)).xyz, dot(skinWeight, step(uWaffenkn.x - 0.5, skinIndex) * step(skinIndex, vec4(uWaffenkn.y + 0.5))));
+    #else
+      vWaffe = vec4(0.0);
+    #endif
+  #endif
   vFenster = fract(dot(color.rgb, vec3(391.7, 723.1, 1187.9)));
   vDaten = vec4(0.0);
   vec3 objectNormal = normal;
@@ -71,6 +82,9 @@ precision highp sampler2DShadow;
 varying vec3 vFarbe; varying vec3 vN; varying vec3 vWelt; varying vec2 vWerte; varying vec3 vRuhe; varying vec4 vDaten; varying float vFenster;
 #ifdef METALL
   uniform float uGlut; uniform vec3 uLaufOrt, uLaufRichtung;
+#endif
+#ifdef WAFFE
+  uniform vec3 uWaffe; varying vec4 vWaffe;
 #endif
 uniform float uZeit, uBlitz, uBoe, uNass, uOrt, uGrau; uniform vec3 uStrahl, uSonne, uSonneHimmel, uSonnenfarbe, uHimmelslicht, uBodenlicht, uRand, uDunstWarm, uDunstKalt;
 uniform sampler2D uPinsel;
@@ -413,6 +427,57 @@ void main() {
     vec3 lo = vRuhe - uLaufOrt;
     float ld = dot(lo, uLaufRichtung), heiss = uGlut * smoothstep(-0.16 - 0.72 * uGlut, -0.10 * uGlut, ld) * smoothstep(0.27, 0.19, length(lo - uLaufRichtung * ld));
     c = mix(c, c * 0.30 + mix(vec3(0.85, 0.03, 0.01), vec3(3.0, 0.15, 0.03), heiss * heiss) * (0.9 + strich * 0.35), min(1.0, heiss * 1.35) * 0.95);
+  #endif
+  #ifdef WAFFE
+    // Waffen reagieren auf das Gespielte, siehe waffenglut.ts. uWaffe: Wert, Ausklingen, Schein nach dem Super
+    if (vWaffe.w > 0.5 && uWaffe.x + uWaffe.z > 0.0) {
+      vec3 wo = vWaffe.xyz; float h = uWaffe.x;
+      #if WAFFE == 1
+        // Laterne: Das Licht wird von Gelb tief glutrot, das Glas rußt, das Eisen glüht mit und die Hitze kriecht die Kette hinauf
+        if (mat > 0.75) {
+          float russ = smoothstep(0.075, 0.0, wo.y - 0.15 + strich * 0.06) + smoothstep(0.255, 0.33, wo.y + strich * 0.06);
+          c = mix(c, mix(vec3(2.7, 0.85, 0.08), vec3(1.9, 0.045, 0.01), h) * (0.92 + 0.08 * sin(uZeit * 17.0)), min(1.0, h * 1.5)) * (1.0 - 0.80 * h * clamp(russ, 0.0, 1.0));
+        } else {
+          float nah = smoothstep(-0.10 - 0.34 * h, 0.06, wo.y) * h, glueht = nah * smoothstep(0.25, 0.95, h + strich * 0.5) * (wo.y < 0.05 ? 1.0 : 0.78);
+          c = mix(c, c * 0.12 + mix(vec3(0.70, 0.04, 0.01), vec3(1.7, 0.10, 0.02), glueht) * (0.9 + strich * 0.4), glueht);
+        }
+      #elif WAFFE == 2
+        // Klinge: zwei geflochtene Bänder wachsen von der Parierstange zur Spitze
+        if (wo.y > 0.10) {
+          float s = wo.y * 46.0, schmal = 0.021 * smoothstep(1.08, 0.80, wo.y), z1 = sin(s) * schmal, z2 = -z1, d = min(abs(wo.z - z1), abs(wo.z - z2));
+          float d3 = abs(length(vec2((fract(wo.y * 7.32) - 0.5) * 0.1366, wo.z)) - 0.013), fein = fwidth(wo.z) + 0.0022;
+          float band = max(smoothstep(fein * 1.5, fein * 0.4, d), 0.7 * smoothstep(fein * 1.3, fein * 0.3, d3));
+          float voll = smoothstep(0.0, 0.05, 0.10 + h * 1.02 - wo.y), kopf = exp(-pow((wo.y - 0.08 - h * 0.98) * 16.0, 2.0)) * step(h, 0.97);
+          float loest = smoothstep(uWaffe.y * 1.3 - 0.15, uWaffe.y * 1.3 + 0.15, h1(floor(vec3(wo.y * 90.0, wo.z * 260.0, 1.0))) + 0.15);
+          float summt = 1.0 + 0.22 * step(0.92, h) * sin(uZeit * 38.0 - wo.y * 24.0);
+          c += (vec3(3.2, 1.45, 0.16) * band * 1.1 - c * (0.42 - 0.42 * band)) * voll * loest * summt * smoothstep(0.0, 0.12, h) + vec3(3.0, 2.0, 0.8) * kopf * h * 0.8;
+          c = mix(c, vec3(0.50, 0.85, 1.15) * (0.75 + strich) + c * 0.35, 0.55 * uWaffe.z);
+        } else if (mat > 0.75) c *= 1.0 + h * (1.4 + 0.8 * sin(uZeit * 9.0));
+      #elif WAFFE == 3
+        // Hammer: blanke Kratzer, Ziegelstaub legt sich darauf, zuletzt glühen die Kanten der Schlagflächen matt orange
+        if (mat > 0.25 && wo.y > 0.42) {
+          float kratz = smoothstep(0.93, 0.99, sin(wo.z * 210.0 + wo.y * 95.0 + strich * 9.0)) * step(0.45, h1(floor(vec3(wo * 24.0))));
+          c += vec3(0.95, 0.85, 0.75) * kratz * min(1.0, h * 1.6) * 1.1;
+          float staub = smoothstep(0.36, 0.72, h) * (1.0 - 0.9 * uWaffe.y) * smoothstep(-0.30, 0.05, strich + N.y * 0.12);
+          c = mix(c, vec3(0.62, 0.13, 0.06) * (0.45 + 0.75 * licht + strich * 0.6), staub * 0.92);
+          float kante = smoothstep(0.030, 0.085, abs(wo.x + 0.025)), heiss = smoothstep(0.62, 1.0, h) * kante;
+          c = mix(c, c * 0.3 + vec3(2.0, 0.30, 0.03) * (0.85 + strich * 0.6), heiss * 0.85);
+        }
+      #elif WAFFE == 4
+        // Backen und Ohren: nur auf Haut, Haare und Stoff sind dunkler oder bunter
+        if (mat < 0.25 && vFarbe.r > 0.55 && vFarbe.g > 0.22 && vFarbe.b > 0.10) {
+          vec3 seite = vec3(abs(wo.x), wo.yz), b = (seite - vec3(0.098, 0.088, 0.125)) / vec3(0.052, 0.040, 0.075), o = (seite - vec3(0.175, 0.115, -0.015)) / vec3(0.045, 0.065, 0.06);
+          float rot = clamp(exp(-dot(b, b)) * 1.15 + exp(-dot(o, o)) * 1.2, 0.0, 1.0) + 0.16 * smoothstep(0.24, 0.05, wo.y);
+          c = mix(c, c * vec3(1.18, 0.30, 0.28), min(0.95, rot * h * 1.15));
+        }
+      #elif WAFFE == 5
+        // Laserklinge: flackert mit jedem Hieb heller bis fast weiß, beim Abkühlen knistert sie stückweise zurück
+        float flacker = 0.86 + 0.14 * sin(uZeit * 63.0 + wo.y * 9.0) * sin(uZeit * 41.0);
+        float knistert = uWaffe.y > 0.0 ? mix(1.0, step(0.38, h1(floor(vec3(wo.y * 13.0, uZeit * 16.0, 2.0)))), min(1.0, uWaffe.y * 2.0)) : 1.0;
+        if (mat > 0.75) c = mix(c, vec3(3.3, 3.9, 4.0) * flacker, 0.94 * h * h * knistert) * (1.0 + 0.5 * h * flacker);
+        else c += c * vec3(0.7, 1.5, 1.5) * h * h * flacker * knistert * smoothstep(0.10, -0.02, wo.z);
+      #endif
+    }
   #endif
   c = mix(c, vec3(4.0), uTreffer);
   #ifdef ART_FIGUR

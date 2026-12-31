@@ -79,7 +79,7 @@ export class Geschehen {
   hoere(liste: readonly Ereignis[], z: Zustand, figur: (i: number) => Wahl): void {
     for (const e of liste) {
       const k = z.kaempfer[e.wer];
-      if (e.art === 'kampf') { ton.spiele('los'); ton.ducke(0.3, 0.5); continue; }
+      if (e.art === 'kampf') { ton.spiele('los', { laut: 0.35 }); ton.ducke(0.3, 0.5); continue; }
       if (e.art === 'vorbei') { ton.spiele('vorbei'); continue; }
       if (e.art === 'wind') {
         if (e.was) ton.spiele(e.was === 1 ? 'boewarnung' : 'boe', { ort: e.richtung * -0.35 });

@@ -87,7 +87,7 @@ export class Spezialbild {
   private zeigeEreignis(e: Ereignis, k: Kaempfer, farbe: Color): { x: number; y: number; welle: number; ruck: number; /** Lichtblitz: Farbe, Stärke, Dauer. */ licht?: Color; hell?: number; dauer?: number } | null {
     if (e.art === 'heilung') return this.stampfer.heile(k.x / 1000, k.y / 1000);
     if (e.art === 'aufprall' || e.art === 'auftauchen') return this.stampfer.ereignis(e, this.wer.get(k)?.name ?? '', farbe);
-    if (e.art === 'mond' || e.art === 'mondritt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was === Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe);
+    if (e.art === 'mond' || e.art === 'mondritt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was === Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe, this.wer.get(k)?.glut.hitze.zeigt);
     if (e.art === 'konter' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Ritter) || (e.art === 'hub' && this.wer.get(k)?.name === 'sojina')) return this.ritter.ereignis(e, k);
     if (e.art === 'strahl' || e.art === 'flug' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Plasma) || (e.art === 'hub' && this.wer.get(k)?.name === 'kai')) return this.plasma.ereignis(e, k, this.wer.get(k));
     const t = this.teilchen, r = einstellungen.ruhig, x = k.x / 1000, y = k.y / 1000;

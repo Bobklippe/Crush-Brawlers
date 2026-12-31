@@ -22,6 +22,7 @@ import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
 import { Schildblase } from './schildblase';
 import { WEICH, weichFuer, Weiches } from './weich';
+import { Waffenglut } from './waffenglut';
 import type { Trageweise } from '../diashow/anprobe';
 
 const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden', 'haengen', 'hochziehen',
@@ -121,7 +122,7 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
     rennt: 3.9, geht: 1.6, breite: 0.92, kopf: 1.22, mitte: 1.02, gross: 1.08, mund: { y: 1.503, z: 0.155, neigt: 0.4, breit: 0.030, hoch: 0.034 }, weg: 0.76,
   },
 };
-const LAMPE = new Color(3.4, 1.9, 0.7);
+const LAMPE = new Color(3.4, 1.9, 0.7), LAMPE_ROT = new Color(3.2, 0.42, 0.07);
 const WUERFE = ['wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief'] as const;
 const GOLD = new Color(4.2, 2.1, 0.7);
 const SCHWEIF = new Color(1.0, 0.72, 0.62);
@@ -185,8 +186,11 @@ export class FigurBild {
   readonly werte: FigurWerte;
   private readonly knochen = new Map<string, Bone>();
   private readonly lampe: [Bone, number] | null;
+  private readonly lampenton = new Color();
   private readonly kette: Kette | null;
   readonly exo: Exo | null;
+  /** Die Waffe reagiert darauf, wie oft sie gerade im Einsatz ist. */
+  readonly glut: Waffenglut;
   private straff = 0;
   private bodenHoehe = -999;
   private readonly pa = new Vector3();
@@ -219,6 +223,9 @@ export class FigurBild {
   constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), reinfarbe: Color = farbe, skin: Trageweise | null = null) {
     this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) }, uSpieler: { value: reinfarbe } });
     const knochen = this.knochen, bild = AUSSEHEN[name];
+    this.glut = new Waffenglut(name, teilchen, (n, weit, ziel) => this.ort(n, weit, ziel));
+    this.material.defines.WAFFE = this.glut.art.art;
+    Object.assign(this.material.uniforms, this.glut.uniforms);
     if (bild.exo) {
       this.material.defines.METALL = 1;
       Object.assign(this.material.uniforms, { uGlut: { value: 0 }, uLaufOrt: { value: new Vector3(0, 99, 0) }, uLaufRichtung: { value: new Vector3(0, 1, 0) } });
@@ -230,6 +237,7 @@ export class FigurBild {
         o.material = this.material;
         o.frustumCulled = false;
         o.layers.set(EBENE_FIGUR);
+        this.glut.miss(o);
         // Wo der Lauf in Ruhehaltung sitzt: Dort glüht er
         const lauf = bild.exo ? o.skeleton.bones.findIndex((b) => b.name === 'muendung') : -1;
         if (lauf >= 0) {
@@ -369,6 +377,7 @@ export class FigurBild {
         this.traeg.loslassen();
         this.kette?.loslassen();
         this.exo?.ruhe();
+        this.glut.ruhe();
         t.neu({ x, y: 8.6, z: -0.1, form: Form.Saeule, dreh: 0, streck: 0.24, g0: 9, g1: 10, dauer: 0.95, glut: 1 }, this.farbe, 0.8);
         t.funken(x, 6.4, 22, GOLD, 5);
         this.bogen.leere();
@@ -376,6 +385,8 @@ export class FigurBild {
       case 'schlag':
         this.salto = 9;
         this.lande = 9;
+        this.glut.schlag((this.aussehen.schlaege[e.angriff] ?? this.aussehen.spezial[e.angriff - Schlag.SpezialStand])?.[1] === 'hammer');
+        if (this.name === 'onno' && e.angriff === Schlag.SpezialStand) this.glut.zaehle();
         if (e.angriff >= Schlag.WuchtSeite && e.angriff <= Schlag.WuchtTief) {
           t.staub(x, y, 10, 1.1);
           this.stauchV = 3;
@@ -715,6 +726,9 @@ export class FigurBild {
     }
     this.exo?.ziele(neu.starre > 0 ? 0 : dt, zeit, neu);
     this.exo?.glimme(neu.starre > 0 ? 0 : dt, zeit, neu);
+    // Beim Abklopfen und Schnaufen geht der Körper mit
+    this.stauchV -= this.glut.schritt(altern, zeit, neu, !!schwingt, this.spurstil) * 1.5;
+    if (this.name === 'adnaya') this.weiches.straeubt = this.glut.hitze.zeigt;
     this.zeigeAusdruck(dt, zeit, neu, vx, vy, hieb ? hieb.anlauf + hieb.aktiv : 0);
     if (schwingt && altern > 0) {
       // Atmen und Vorbeugen kommen erst nach der Bewegung dazu und nehmen die Waffe mit
@@ -729,7 +743,7 @@ export class FigurBild {
     if (this.lampe && dt > 0) {
       const p = this.pa.set(0, this.lampe[1], 0).applyMatrix4(this.lampe[0].matrixWorld);
       const g = 1.15 + 0.07 * Math.sin(zeit * 13) + neu.ladung * (neu.laedt > 0 ? 0.03 : 0) + (neu.lage === Lage.Angriff && neu.angriff === Schlag.SpezialStand ? Math.min(z, 18) * 0.07 : 0);
-      this.teilchen.neu({ x: p.x, y: p.y, z: p.z + 0.12, form: Form.Weich, g0: g, g1: g, dauer: 0.03, glut: 1 }, LAMPE, 0.30);
+      this.teilchen.neu({ x: p.x, y: p.y, z: p.z + 0.12, form: Form.Weich, g0: g, g1: g, dauer: 0.03, glut: 1 }, this.lampenton.copy(LAMPE).lerp(LAMPE_ROT, this.glut.hitze.zeigt), 0.30 - 0.10 * this.glut.hitze.zeigt);
     }
 
     const gr = this.aussehen.gross;
