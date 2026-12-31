@@ -5,9 +5,12 @@ import { ADNAYA_RUFE, type Ruf } from './stimmen';
 
 /** `kampf` gehört zum Dachgarten, `turm` zum Leuchtturm, `mond` zum Traummond, `traeger` zum Trägerschiff, `burg` zur Burgruine. */
 export type Kampfstueck = 'kampf' | 'turm' | 'mond' | 'traeger' | 'burg';
-/** Länge der Schleifen in Sekunden, passend zu Tempo und Takten in `klang/musik.py`. */
-const LAENGE = { kampf: (32 * 4 * 60) / 150, turm: (32 * 4 * 60) / 150, mond: (32 * 4 * 60) / 150, traeger: (32 * 4 * 60) / 150, burg: (32 * 4 * 60) / 150 } as const;
-const SCHLAG = 60 / 150;
+/** Länge der Schleife und Abstand der Schläge in Sekunden, passend zu den Skripten `klang/musik*.py`. `jubel`: eigene Belohnungsmelodie, nötig bei eigenem Tempo. */
+const ROCK = { laenge: (32 * 4 * 60) / 150, schlag: 60 / 150, jubel: 'belohnung' } as const;
+const STUECKE: Record<Kampfstueck, { laenge: number; schlag: number; jubel: string }> = {
+  kampf: ROCK, turm: { laenge: (48 * 2 * 60) / 112, schlag: 60 / 112, jubel: 'turm-belohnung' }, mond: ROCK, traeger: ROCK, burg: ROCK,
+};
+const ALLE = Object.keys(STUECKE) as Kampfstueck[];
 /** Die Kampfmusik besteht aus Schichten. Takt und Grund laufen immer, die anderen kommen zwischen `von` und `bis` dazu. */
 const SCHICHTEN = [{ n: 'takt', von: -1, bis: 0 }, { n: 'grund', von: -1, bis: 0 }, { n: 'streicher', von: 0.1, bis: 0.35 }, { n: 'gitarre', von: 0.38, bis: 0.62 }, { n: 'wild', von: 0.68, bis: 0.92 }] as const;
 const datei = (was: Kampfstueck, schicht: string) => (was !== 'kampf' ? `${was}-${schicht}` : schicht);
@@ -97,7 +100,7 @@ class Ton {
       ]);
       vorne();
       this.beginne();
-      this.stuecke.set('belohnung', await this.hole('belohnung'));
+      await this.holeJubel(this.will ?? was);
       this.vorneFertig = true;
       if (this.stimmeGewollt || einstellungen.figuren.includes('adnaya')) await this.holeStimme();
     } catch (e) {
@@ -162,17 +165,21 @@ class Ton {
     try {
       const neu: [string, Aufnahme][] = [], hol = async (n: string) => { neu.push([n, await this.hole(n, this.sparsam)]); };
       // Reicht der Speicher nicht für alles zugleich, eines nach dem anderen, und die alten zuerst weg
-      if (this.sparsam) { for (const alt of ['kampf', 'turm', 'mond', 'traeger', 'burg'] as const) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n)); for (const s of SCHICHTEN) await hol(datei(was, s.n)); }
+      if (this.sparsam) { for (const alt of ALLE) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n)); for (const s of SCHICHTEN) await hol(datei(was, s.n)); }
       else await Promise.all(SCHICHTEN.map((s) => hol(datei(was, s.n))));
       if (this.holt !== was) return;
-      for (const alt of ['kampf', 'turm', 'mond', 'traeger', 'burg'] as const) if (alt !== was) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n));
+      for (const alt of ALLE) if (alt !== was) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n));
       for (const [n, a] of neu) this.stuecke.set(n, a);
       this.beginne();
+      if (this.vorneFertig) void this.holeJubel(was).catch(() => undefined);
     } catch { if (this.holt === was) this.holt = null; }
   }
 
+  /** Die Belohnungsmelodie ist klein, einmal geholte bleiben da. Sie kommt nach dem Lied, damit sie nichts aufhält. */
+  private async holeJubel(was: Kampfstueck): Promise<void> { const n = STUECKE[was].jubel; if (!this.stuecke.has(n)) this.stuecke.set(n, await this.hole(n)); }
+
   private async hole(name: string, klein = false): Promise<Aufnahme> {
-    const spielt = name === 'effekte' || name === 'zuege' || name === 'belohnung' || name.startsWith('stimme'), a = await this.gepackt(name);
+    const spielt = name === 'effekte' || name === 'zuege' || name.endsWith('belohnung') || name.startsWith('stimme'), a = await this.gepackt(name);
     // Musik kommt wieder, der Rest wird nur einmal gebraucht. Das Auspacken verbraucht die Daten, deshalb eine Kopie
     if (spielt) this.pakete.delete(name);
     const puffer = await (klein ? new OfflineAudioContext(2, 1, 24000) : this.ctx!).decodeAudioData(spielt ? a : a.slice(0));
@@ -297,7 +304,7 @@ class Ton {
       q.buffer = s.puffer;
       q.loop = true;
       q.loopStart = s.ab + UEBERHANG;
-      q.loopEnd = q.loopStart + LAENGE[was];
+      q.loopEnd = q.loopStart + STUECKE[was].laenge;
       const regler = ctx.createGain();
       regler.gain.value = this.anteil(i);
       this.schichten.push(regler);
@@ -325,7 +332,8 @@ class Ton {
 
   /** Rauswurf: Auf dem nächsten Schlag setzt alles außer dem Schlagzeug aus, und die Belohnungsmelodie erklingt. */
   belohne(): void {
-    const ctx = this.ctx, l = this.laeuft, m = this.stuecke.get('belohnung');
+    const ctx = this.ctx, l = this.laeuft, m = l && this.stuecke.get(STUECKE[l.was].jubel), SCHLAG = l ? STUECKE[l.was].schlag : 1;
+    if (ctx && l && !m) void this.holeJubel(l.was).catch(() => undefined);
     if (!ctx || !m || !l || ctx.state !== 'running' || ctx.currentTime < this.jubelBis) return;
     const wann = l.seit + Math.ceil((ctx.currentTime + 0.12 - l.seit) / SCHLAG) * SCHLAG, ende = wann + JUBEL * SCHLAG;
     this.jubelBis = ende;

@@ -6,3 +6,5 @@
 - Folgt noch: Symbol und Animation für das Symbol.
 
 Der Vorspann steht in `src/vorspann.ts`, der Film selbst in `index.html`. Browser erlauben Ton erst nach einer Berührung, deshalb kommt davor bei Bedarf ein schwarzer Schirm mit „Tap to start“.
+
+`symbol/`: Entwürfe fürs App-Symbol aus eigenen Figuren und Arenen. Erst `node marke/symbol/vorlagen.mjs`, dann `node marke/symbol/entwuerfe.mjs [nummern]`, Ergebnis in `pruefbilder/symbol/`.

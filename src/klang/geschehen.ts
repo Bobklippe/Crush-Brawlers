@@ -307,6 +307,8 @@ export class Geschehen {
       this.voll[i] = voll;
       if (kampf && k.leben > 0) eng = Math.max(eng, Math.min(1, k.prozent / ab(i)) + (k.leben === 1 ? 0.2 : 0));
     });
+    // Steht die Flut auf der Insel, toben die Trommeln wie die Brandung, egal wie voll die Balken sind
+    if (kampf && z.flutLage === 2) eng = Math.max(eng, 0.9);
     ton.hitze(z.phase === Phase.Kampf ? Math.min(1, eng) : 0);
   }
 }
