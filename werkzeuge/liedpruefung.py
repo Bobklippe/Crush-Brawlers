@@ -36,7 +36,7 @@ for q in (m, sys.modules.get("musik")):
             t = [n for n in sorted(i.toene) if 28 <= n <= 88]
             print(f"{name:10}", " ".join(f"{n}:{grundton(i.spiele(n, 0.6)) - n:+.1f}" for n in t[::max(1, len(t) // 7)]))
 spuren = {}
-for s in ("takt", "grund", "streicher", "gitarre", "wild"):
+for s in ("takt", "grund", "streicher", "gitarre", "wild") + (("nacht",) if os.path.exists(os.path.join(AUS, f"{kurz}-nacht.mp3")) else ()):
     x = aud.Sound.file(os.path.abspath(os.path.join(AUS, f"{kurz}-{s}.mp3" if kurz != "kampf" else f"{s}.mp3"))).data()
     ab = int(np.argmax(np.abs(x[:int(.085 * R), 0]))) + int(.23 * R)
     spuren[s] = x[ab:].mean(1)

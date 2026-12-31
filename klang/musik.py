@@ -1,8 +1,8 @@
-"""Gemeinsame Bausteine für alle Lieder (Band, Instrumente, Verstärker) und die Belohnungsmelodie für Stücke im Tempo 150.
-Aufruf: python klang/hole.py (einmal), dann python klang/musik.py. Die Lieder selbst stehen in klang/musik_<arena>.py.
+"""Gemeinsame Bausteine für alle Lieder (Band, Instrumente, Verstärker).
+Vorher einmal python klang/hole.py. Die Lieder selbst stehen in klang/musik_<arena>.py, dort steht auch die eigene Belohnungsmelodie jeder Arena.
 
 Jedes Kampflied besteht aus fünf Spuren, die gleichzeitig laufen. Das Spiel blendet sie ein, je enger es wird:
-takt und grund immer, dann streicher, gitarre und zuletzt wild. belohnung.mp3 erklingt beim Rauswurf über dem Takt allein."""
+takt und grund immer, dann streicher, gitarre und zuletzt wild. <arena>-belohnung.mp3 erklingt beim Rauswurf über dem Takt allein."""
 import os
 import sys
 
@@ -10,7 +10,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
 from aufnahmen import Instrument, lade, suche  # noqa: E402
-from baukasten import R, band, hall, mit_marke, norm, saettige, schreibe, zufall  # noqa: E402
+from baukasten import R, band, hall, mit_marke, norm, saettige, zufall  # noqa: E402
 
 TEMPO, TAKTE = 150, 32
 TON = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
@@ -196,38 +196,8 @@ def lage(a, tiefste):
     return aus
 
 
-def belohnung():
-    """Zwei Takte Triumph in E-Dur. Darunter läuft nur das Schlagzeug weiter, deshalb passt es an jeder Stelle."""
-    s = 60 / TEMPO
-    b = Band(4, TEMPO)
-    for t, n, d in ((0, "B4", 0.5), (0.5, "E5", 0.5), (1, "G#5", 0.5), (1.5, "A5", 1), (2.5, "G#5", 0.5), (3, "B5", 3)):
-        n = note(n)
-        kurz = d <= 0.5
-        for v, laut in ((0, 0.6), (-12, 0.5)):
-            b.leg(norm(TRPKURZ.spiele(n + v, d * s, 0.08)) if kurz else lang(TRP, n + v, d * s, 0.015, 0.4), t, laut, 0.2, 0.4, 0.002)  # noqa: F821
-        b.leg(lang(VLLANG, n, d * s, 0.02, 0.4), t, 0.4, -0.3, 0.4, 0.002)  # noqa: F821
-    for t, g, toene, d in ((0, "E2", ("B3", "E4", "G#4"), 1.4), (1.5, "A2", ("A3", "C#4", "E4"), 0.95), (2.5, "B2", ("B3", "D#4", "F#4"), 0.45), (3, "E2", ("B3", "E4", "G#4"), 3)):
-        for seite in (-1, 1):
-            b.leg(kraftakkord(note(g), d * s, 7 + seite), t, 0.34, 0.8 * seite, 0.15, 0.008)
-        b.leg(bass(note(g) - 12 if note(g) - 12 >= 28 else note(g), d * s), t, 0.5, 0, 0.05, 0.002)
-        for k, n in enumerate(toene):
-            b.leg(lang(HORN, note(n), d * s, 0.02, 0.3), t, 0.36, 0.3 * (k - 1), 0.4, 0.002)  # noqa: F821
-        b.leg(einer(RIESE), t, 0.6, 0, 0.3, 0.002)  # noqa: F821
-    b.leg(KRACH[0], 0, 0.35, 0.2, 0.2, 0.002)  # noqa: F821
-    b.leg(KRACH[1], 3, 0.55, -0.2, 0.2, 0.002)  # noqa: F821
-    x = b.mische(-15, 1.6, 40, 0.35, 0.2)
-    x = x[:int(3.9 * R)]    # danach setzen die anderen Spuren wieder ein
-    n = int(1.2 * R)
-    x[-n:] *= np.linspace(1, 0, n)[:, None] ** 1.5
-    return x
-
-
 def im_kreis(x):
     """Vorn und hinten ein Stück weiterspielen, damit der Sprung zurück nicht zu hören ist."""
     n = int(0.15 * R)
     return mit_marke(np.concatenate([x[-n:], x, x[:n]]))
 
-
-if __name__ == "__main__":
-    baue()
-    schreibe("belohnung.mp3", mit_marke(belohnung()), 128000)

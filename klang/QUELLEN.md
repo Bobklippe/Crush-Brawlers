@@ -6,7 +6,7 @@ Alle stehen laut ihren Anbietern unter CC0 1.0 (gemeinfrei): auch gewerblich nut
 | Kurzname | Inhalt | Urheber | Bezogen von |
 | --- | --- | --- | --- |
 | orchester | VSCO 2 Community Edition | Versilian Studios | github.com/sgossner/VSCO-2-CE |
-| volk | VCSL (Mundharmonika, Klatschen, Rahmentrommel, Schellen, Amboss, Strumstick, Holzblock, Xylofon, Glockenspiel, Klangstäbe, Okarina, Blockflöte, Ratsche, Marschtrommel, Rassel, Triangel, Schlittenglocken, Peitsche, Große Trommel) | Versilian Studios | github.com/sgossner/VCSL |
+| volk | VCSL (Mundharmonika, Klatschen, Rahmentrommel, Schellen, Amboss, Strumstick, Holzblock, Xylofon, Glockenspiel, Klangstäbe, Okarina, Blockflöten, Harfe, Ratsche, Marschtrommel, Rassel, Triangel, Schlittenglocken, Peitsche, Große Trommel) | Versilian Studios | github.com/sgossner/VCSL |
 | schlagzeug | Big Rusty Drums | Karoryfer Samples | github.com/sfzinstruments/karoryfer.big-rusty-drums |
 | gitarre | Black And Green Guitars | Karoryfer Samples | github.com/sfzinstruments/karoryfer.black-and-green-guitars |
 | bass | Growlybass | Karoryfer Samples | github.com/sfzinstruments/karoryfer.growlybass |

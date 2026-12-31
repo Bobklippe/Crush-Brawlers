@@ -18,7 +18,7 @@ pruefe('Alle Dateien geladen', await warte(() => window.ton().stuecke.length ===
 console.log('       Versatz durch MP3:', (await ton()).versatz, 's');
 await s.mouse.click(900, 200); pruefe('Nach dem ersten Klick läuft das Lied der Heimat', await warte(() => window.ton().musik === 'dach' && window.__pegel > 0.01), await ton());
 await s.evaluate(() => { window.__n = {}; window.gruppe(2); });
-pruefe('Kampfmusik mit allen fünf Spuren', await warte(() => window.ton().musik === window.__stueck && (window.__n.schleife === 5 || window.__stueck === 'dach')), await ton());
+pruefe('Kampfmusik mit allen fünf Spuren', await warte(() => window.ton().musik === window.__stueck && (window.__n.schleife === (window.__stueck === 'burg' ? 6 : 5) || window.__stueck === 'dach')), await ton());
 await s.waitForTimeout(3500);
 for (let i = 0; i < 26; i++) { await s.keyboard.press(['KeyJ', 'KeyK', 'Space', 'KeyJ'][i % 4]); await s.waitForTimeout(260); if (i % 6 === 0) { await s.keyboard.down('KeyD'); await s.waitForTimeout(350); await s.keyboard.up('KeyD'); } }
 const n = await s.evaluate(() => Object.keys(window.__n).length); pruefe('Viele verschiedene Klänge im Kampf', n > 12, n); console.log('       Verschiedene Klänge:', n, 'lauteste Spitze:', (await s.evaluate(() => window.__max)).toFixed(2));
@@ -34,6 +34,14 @@ console.log('       Leben davor:', await s.evaluate(() => [0, 1].map((i) => wind
 for (let i = 0; i < 12 && !(await s.evaluate(() => window.ton().jubel)); i++) { await s.evaluate(() => window.stelle(1, { x: 90000, prozent: 100 })); await s.waitForTimeout(250); }
 pruefe('Belohnungsmelodie beim Rauswurf', await warte(() => window.ton().jubel, 3000), await ton());
 await s.waitForTimeout(1200); console.log('       Pegel dabei:', (await s.evaluate(() => window.__pegel)).toFixed(2)); pruefe('Danach geht die Musik weiter', await warte(() => !window.ton().jubel && window.ton().musik === window.__stueck, 6000), await ton());
+// Burgruine: Der Frauenchor singt nur nachts
+if (stueck === 'burg') {
+  await s.evaluate(() => window.gruppe(2)); await s.waitForFunction(() => window.runde().phase === 1, null, { timeout: 15000 });
+  const chor = () => s.evaluate(() => window.ton().schichten[5]), tags = await chor();
+  await s.evaluate(() => { window.uhr(3300); }); await s.waitForTimeout(4500); const nachts = await chor();
+  await s.evaluate(() => { window.uhr(300); }); await s.waitForTimeout(6000); const morgens = await chor();
+  pruefe('Frauenchor nur bei Nacht', tags < 0.05 && nachts > 0.8 && morgens < 0.1, [tags, nachts, morgens]);
+}
 // Langsames Netz: Menü und Runde warten auf ihre Klänge. Am Dachgarten, Tildas Heimat, läuft das Lied schon im Menü
 if (arena !== 'dachgarten') {
   const l = await (await br.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), zeit = {};

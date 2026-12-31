@@ -5,14 +5,15 @@ import { ADNAYA_RUFE, type Ruf } from './stimmen';
 
 /** `dach` gehört zum Dachgarten, `turm` zum Leuchtturm, `mond` zum Traummond, `traeger` zum Trägerschiff, `burg` zur Burgruine. */
 export type Kampfstueck = 'dach' | 'turm' | 'mond' | 'traeger' | 'burg';
-/** Länge der Schleife und Abstand der Schläge in Sekunden, passend zu den Skripten `klang/musik*.py`. `jubel`: eigene Belohnungsmelodie, nötig bei eigenem Tempo. */
-const ROCK = { laenge: (32 * 4 * 60) / 150, schlag: 60 / 150, jubel: 'belohnung' } as const;
-const STUECKE: Record<Kampfstueck, { laenge: number; schlag: number; jubel: string; /** Schläge der Belohnungsmelodie, sonst `JUBEL`. */ jubelSchlaege?: number }> = {
-  dach: { laenge: (40 * 4 * 60) / 176, schlag: 60 / 176, jubel: 'dach-belohnung' }, turm: { laenge: (48 * 2 * 60) / 112, schlag: 60 / 112, jubel: 'turm-belohnung' }, mond: { laenge: (48 * 3 * 60) / 208, schlag: 60 / 208, jubel: 'mond-belohnung', jubelSchlaege: 12 }, traeger: { laenge: (40 * 4 * 60) / 172, schlag: 60 / 172, jubel: 'traeger-belohnung' }, burg: ROCK,
+/** Länge der Schleife und Abstand der Schläge in Sekunden, passend zu den Skripten `klang/musik_<arena>.py`. `jubel`: eigene Belohnungsmelodie. */
+const STUECKE: Record<Kampfstueck, { laenge: number; schlag: number; jubel: string; /** Schläge der Belohnungsmelodie, sonst `JUBEL`. */ jubelSchlaege?: number; /** Hat eine sechste Spur, die nur nachts spielt. */ nacht?: true }> = {
+  dach: { laenge: (40 * 4 * 60) / 176, schlag: 60 / 176, jubel: 'dach-belohnung' }, turm: { laenge: (48 * 2 * 60) / 112, schlag: 60 / 112, jubel: 'turm-belohnung' }, mond: { laenge: (48 * 3 * 60) / 208, schlag: 60 / 208, jubel: 'mond-belohnung', jubelSchlaege: 12 }, traeger: { laenge: (40 * 4 * 60) / 172, schlag: 60 / 172, jubel: 'traeger-belohnung' }, burg: { laenge: (40 * 3 * 60) / 138, schlag: 60 / 138, jubel: 'burg-belohnung', jubelSchlaege: 6, nacht: true },
 };
 const ALLE = Object.keys(STUECKE) as Kampfstueck[];
 /** Die Kampfmusik besteht aus Schichten. Takt und Grund laufen immer, die anderen kommen zwischen `von` und `bis` dazu. */
 const SCHICHTEN = [{ n: 'takt', von: -1, bis: 0 }, { n: 'grund', von: -1, bis: 0 }, { n: 'streicher', von: 0.1, bis: 0.35 }, { n: 'gitarre', von: 0.38, bis: 0.62 }, { n: 'wild', von: 0.68, bis: 0.92 }] as const;
+/** Alle Spuren eines Stücks, die Nachtspur steht immer hinten. */
+const spuren = (was: Kampfstueck): readonly string[] => [...SCHICHTEN.map((s) => s.n), ...(STUECKE[was].nacht ? ['nacht'] : [])];
 const datei = (was: Kampfstueck, schicht: string) => `${was}-${schicht}`;
 /** Schläge, die alles außer dem Schlagzeug schweigt, solange die Belohnungsmelodie spielt. */
 const JUBEL = 8;
@@ -127,7 +128,7 @@ class Ton {
    * Speicher, deshalb bleibt immer nur eines ausgepackt.
    */
   async halteBereit(was: Kampfstueck): Promise<void> {
-    if (this.ctx && !this.kaputt) await Promise.all(SCHICHTEN.map((s) => this.gepackt(datei(was, s.n)).catch(() => undefined)));
+    if (this.ctx && !this.kaputt) await Promise.all(spuren(was).map((n) => this.gepackt(datei(was, n)).catch(() => undefined)));
   }
   private readonly pakete = new Map<string, Promise<ArrayBuffer>>();
   private gepackt(name: string): Promise<ArrayBuffer> {
@@ -163,7 +164,7 @@ class Ton {
 
   /** Nach einem Fehlversuch: Aufnahmen mit halber Feinheit, sie brauchen halb so viel Speicher. */
   private sparsam = false;
-  private da(was: Kampfstueck): boolean { return SCHICHTEN.every((s) => this.stuecke.has(datei(was, s.n))); }
+  private da(was: Kampfstueck): boolean { return spuren(was).every((n) => this.stuecke.has(datei(was, n))); }
 
   private holt: Kampfstueck | null = null;
   private lauf: Promise<void> = Promise.resolve();
@@ -177,10 +178,10 @@ class Ton {
     try {
       const neu: [string, Aufnahme][] = [], hol = async (n: string) => { neu.push([n, await this.hole(n, this.sparsam)]); };
       // Reicht der Speicher nicht für alles zugleich, eines nach dem anderen, und die alten zuerst weg
-      if (this.sparsam) { for (const alt of ALLE) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n)); for (const s of SCHICHTEN) await hol(datei(was, s.n)); }
-      else await Promise.all(SCHICHTEN.map((s) => hol(datei(was, s.n))));
+      if (this.sparsam) { for (const alt of ALLE) for (const n of spuren(alt)) this.stuecke.delete(datei(alt, n)); for (const n of spuren(was)) await hol(datei(was, n)); }
+      else await Promise.all(spuren(was).map((n) => hol(datei(was, n))));
       if (this.holt !== was) return;
-      for (const alt of ALLE) if (alt !== was) for (const s of SCHICHTEN) this.stuecke.delete(datei(alt, s.n));
+      for (const alt of ALLE) if (alt !== was) for (const n of spuren(alt)) this.stuecke.delete(datei(alt, n));
       for (const [n, a] of neu) this.stuecke.set(n, a);
       this.beginne();
       if (this.vorneFertig) void this.holeJubel(was).catch(() => undefined);
@@ -311,7 +312,7 @@ class Ton {
     this.harmonie = ctx.createGain();
     this.harmonie.connect(laut);
     const seit = t + 0.05;
-    const quellen = SCHICHTEN.map((s) => s.n).map((n, i) => {
+    const quellen = spuren(was).map((n, i) => {
       const s = this.stuecke.get(datei(was, n))!, q = ctx.createBufferSource();
       q.buffer = s.puffer;
       q.loop = true;
@@ -330,7 +331,9 @@ class Ton {
 
   /** Wie laut Schicht `i` beim jetzigen Stand ist, 0 bis 1. */
   private anteil(i: number): number {
-    const s = SCHICHTEN[i]!, x = Math.max(0, Math.min(1, (this.hitzig - s.von) / (s.bis - s.von)));
+    const s = SCHICHTEN[i];
+    if (!s) return this.dunkel ? 1 : 0;
+    const x = Math.max(0, Math.min(1, (this.hitzig - s.von) / (s.bis - s.von)));
     return x * x * (3 - 2 * x);
   }
 
@@ -355,6 +358,14 @@ class Ton {
     q.start(wann, m.ab);
     g.setTargetAtTime(0, wann - 0.05, 0.02);
     g.setTargetAtTime(1, ende - 0.05, 0.06);
+  }
+
+  private dunkel = false;
+  /** Nacht über der Burgruine: Der Frauenchor kommt langsam dazu und verklingt am Morgen. */
+  nacht(an: boolean): void {
+    if (!this.ctx || an === this.dunkel) return;
+    this.dunkel = an;
+    this.schichten[SCHICHTEN.length]?.gain.setTargetAtTime(an ? 1 : 0, this.ctx.currentTime, 1.2);
   }
 
   private schwebt = false;

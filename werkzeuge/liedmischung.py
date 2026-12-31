@@ -41,6 +41,10 @@ t = np.arange(n) / n
 alles = S["takt"] + S["grund"]
 for s, ab in (("streicher", 0.12), ("gitarre", 0.3), ("wild", 0.62)):
     alles = alles + S[s] * np.clip((t - ab) / 0.05, 0, 1)[:, None]
+if os.path.exists(os.path.join(AUS, v + "nacht.mp3")):    # Burgruine: eigene Hörprobe für die Nacht
+    x = lies(v + "nacht")[int(.15 * R):][:n]
+    raus(f"{kurz}-nacht.wav", S["takt"] + S["grund"] + S["streicher"] + x)
+    raus(f"{kurz}-nacht-hoerprobe.mp3", (S["takt"] + S["grund"] + S["streicher"] + x + S["gitarre"] * np.clip((t - 0.5) / 0.05, 0, 1)[:, None])[:int(48 * schlag * R)])
 b = lies((v if os.path.exists(os.path.join(AUS, v + "belohnung.mp3")) else "") + "belohnung")
 ende = np.zeros((max(len(b), int(JUBEL * schlag * R)), 2))
 ende[:len(b)] += b
