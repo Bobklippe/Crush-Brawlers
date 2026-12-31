@@ -18,9 +18,9 @@ const THEMEN: readonly (readonly [string, string, RegExp])[] = [
 const FUELLT = /^(?:(?:und|also|ja|hallo|hey|hi|ok(?:ay)?|bitte|ähm?|so|dann|außerdem|zum beispiel|generell|please|and|well)\b[\s,.:!–-]*|(?:ich (?:wünsche mir|möchte|will|hätte gern(?:e)?|fände es (?:gut|cool|schön)|finde)|wir (?:wünschen uns|möchten|wollen|brauchen)|es wäre (?:gut|cool|schön|toll)|kannst du(?: bitte)?|könntest du(?: bitte)?|was noch fehlt,? ist|i (?:want|wish|would like)|we (?:want|need)|can you|could you)\b[\s,]*(?:(?:dass|wenn|ob|that|if|to)\b\s*)?)/i;
 
 /** Ohne eigene Zusammenfassung: der Anfang des ersten Satzes, ohne Anlauf und höchstens `laenge` Zeichen. */
-export function kuerze(text: string, sprache: Sprache, laenge = 64): Kurz {
+export function kuerze(text: string, sprache: Sprache, laenge = 64, idee = false): Kurz {
   const glatt = text.replace(/\[Bild \d+\]/g, ' ').replace(/\s+/g, ' ').trim();
-  let wort = sprache === 'de' ? 'Wunsch' : 'Wish', meist = 0;
+  let wort = sprache === 'de' ? (idee ? 'Idee' : 'Wunsch') : idee ? 'Idea' : 'Wish', meist = 0;
   for (const [de, en, r] of THEMEN) { const n = glatt.match(r)?.length ?? 0; if (n > meist) { meist = n; wort = sprache === 'de' ? de : en; } }
   let s = glatt;
   for (let i = 0; i < 6; i++) { const k = s.replace(FUELLT, ''); if (k === s || k.length < 8) break; s = k; }
@@ -31,7 +31,7 @@ export function kuerze(text: string, sprache: Sprache, laenge = 64): Kurz {
 }
 
 /** `kurz` schreibt Claude beim Antworten, je Sprache `Stichwort|Zusammenfassung`. */
-export function kurzfassung(w: { text: string; kurz?: { de: string; en: string } | null }, sprache: Sprache): Kurz {
+export function kurzfassung(w: { text: string; art?: string; kurz?: { de: string; en: string } | null }, sprache: Sprache): Kurz {
   const [wort, satz] = w.kurz?.[sprache]?.split('|') ?? [];
-  return wort && satz ? { wort: wort.trim(), satz: satz.trim() } : kuerze(w.text, sprache);
+  return wort && satz ? { wort: wort.trim(), satz: satz.trim() } : kuerze(w.text, sprache, undefined, w.art === 'idee');
 }

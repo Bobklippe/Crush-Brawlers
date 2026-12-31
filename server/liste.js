@@ -214,7 +214,7 @@ export class Liste extends DurableObject {
     if (this.eine('SELECT COUNT(*) AS n FROM wunsch WHERE clan = ? AND frei = 0', clan).n >= 200) return fehler('zuoft', 429);
     // Die letzte Zeile eines Arena-Wunsches beschreibt das Bild. Sie bleibt für sich, damit niemand sie beim Ändern beschädigt
     const i = text.lastIndexOf('\n#{'), bild = i > 0 ? text.slice(i + 1) : '';
-    const art = bild ? (k.art === 'klang' ? 'klang' : 'arena') : k.art === 'allgemein' || k.art === 'skin' ? k.art : 'figur';
+    const art = bild ? (k.art === 'klang' ? 'klang' : 'arena') : ['allgemein', 'skin', 'idee'].includes(k.art) ? k.art : 'figur';
     this.sql.exec('INSERT INTO wunsch (clan, wer, text, bild, zeit, art) VALUES (?, ?, ?, ?, ?, ?)', clan, ich.id, bild ? text.slice(0, i) : text, bild, Date.now(), art);
     return { status: 200, daten: {} };
   }
@@ -267,7 +267,7 @@ export class Liste extends DurableObject {
     if (!this.sql.exec('SELECT text FROM post').toArray().some((p) => ANHANG[art].steht(p.text, nr))) return null;
     return this.eine(`SELECT daten FROM ${ANHANG[art].tafel} WHERE nr = ?`, nr)?.daten ?? null;
   }
-  /** Die Wunschliste: Alle im Team sehen alles, jeder ändert seine eigenen Wünsche, der Chef alle. Freigeben kann nur der Chef. */
+  /** Die Wunschliste, mit der Art `idee` auch die Ideenliste: Alle im Team sehen alles, jeder ändert seine eigenen Wünsche, der Chef alle. Freigeben kann nur der Chef. */
   wunsch(ich, k) {
     if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
     const c = this.eine('SELECT c.id, c.chef FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', ich.id), chef = c.chef === ich.id;
@@ -295,10 +295,10 @@ export class Liste extends DurableObject {
         const jetzt = Date.now(), hand = text === w.text && k.zeile === undefined ? w.hand : ich.id;
         this.sql.exec('UPDATE wunsch SET bild = ?, text = ?, hand = ?, fassung = fassung + 1, frei = ? WHERE nr = ?', w.bild, text, hand, k.tat === 'frei' ? jetzt : 0, w.nr);
         if (k.tat === 'frei') {
-          this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : text, jetzt);
+          this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : w.art === 'idee' ? `Idee für später: ${text}` : text, jetzt);
           this.sql.exec('UPDATE wunsch SET post = (SELECT MAX(nr) FROM post) WHERE nr = ?', w.nr);
           this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
-          this.sql.exec('DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 ORDER BY frei DESC LIMIT 60)', c.id);
+          this.sql.exec("DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND (art = 'idee') = ?2 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 AND (art = 'idee') = ?2 ORDER BY frei DESC LIMIT 60)", c.id, w.art === 'idee' ? 1 : 0);
         }
       } else return fehler('eingabe');
     }
@@ -423,7 +423,7 @@ export class Liste extends DurableObject {
   setzeArbeit(punkte) {
     const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 160;
     if (!Array.isArray(punkte) || punkte.length > 8 || !punkte.every((p) => satz(p?.de) && satz(p?.en))) return fehler('eingabe');
-    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en, mehrDe, mehrEn }) => ({ de, en, ...(typeof mehrDe === 'string' && typeof mehrEn === 'string' ? { mehrDe: mehrDe.slice(0, 700), mehrEn: mehrEn.slice(0, 700) } : {}) }))), Date.now());
+    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en, mehrDe, mehrEn }) => ({ de, en, ...(typeof mehrDe === 'string' && typeof mehrEn === 'string' ? { mehrDe: mehrDe.slice(0, 3000), mehrEn: mehrEn.slice(0, 3000) } : {}) }))), Date.now());
     return { status: 200, daten: this.arbeit() };
   }
 

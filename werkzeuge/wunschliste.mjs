@@ -64,6 +64,20 @@ try {
   pruefe('Zweimal freigeben geht nicht', (await ruf(chef, 'wunsch', { ...mit(a, 'frei'), fassung: 1 })).fehler === 'veraltet');
   await handy.locator('.wunschliste article.frei .taten button').first().click(); pruefe('Ansehen öffnet die Arena', await handy.waitForSelector('.bereit .ortwahl', { timeout: 60000 }).then(() => true, () => false));
   await handy.selectOption('.ortwahl', 'spiel'); await handy.waitForSelector('.titel.bereit', { timeout: 60000 });
+  // Ideenliste: eigenes Fenster, dieselben Rechte, getrennt von den Wünschen
+  for (const [x, n] of [[handy, 'handy'], [pc, 'pc']]) {
+    await x.goto(H); await x.waitForSelector('.titel.bereit', { timeout: 60000 }); await x.click('.titel .clanknopf'); await x.click('.editoren button:nth-child(2)'); await x.waitForSelector('dialog.wunschliste[open]');
+    const f = x.locator('dialog.wunschliste[open]');
+    if (n === 'handy') { await f.locator('.neu textarea').fill('Henne als Figur'); await f.locator('.neu .haupt').click(); }
+    await f.locator('.zeile1').first().click(); await x.waitForTimeout(400); await x.screenshot({ path: `pruefbilder/ideen_${n}.png` }); if (n === 'handy') { await x.setViewportSize({ width: 390, height: 844 }); await x.waitForTimeout(400); await x.screenshot({ path: 'pruefbilder/ideen_hoch.png' }); pruefe('Ideen: hochkant ragt nichts heraus', await f.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)); await x.setViewportSize({ width: 740, height: 340 }); }
+    pruefe(`Ideen: nur die Idee, keine Reiter, Freigabe nur beim Chef (${n})`, await f.locator('article').count() === 1 && !(await f.locator('.reiterwahl').isVisible()) && await f.locator('.ja').count() === (n === 'pc' ? 1 : 0));
+    pruefe(`Ideen: nichts ragt heraus (${n})`, await f.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+  }
+  const idee = (await ruf(max, 'wunsch')).wuensche.find((w) => w.art === 'idee');
+  pruefe('Idee ist noch nicht bei Claude', !(await post()).some((q) => q.text.startsWith('Idee für später')));
+  pruefe('Mitglied gibt keine Idee frei', (await ruf(max, 'wunsch', mit(idee, 'frei'))).fehler === 'nurChef');
+  await pc.locator('dialog.wunschliste[open] .ja').click(); await pc.waitForSelector('dialog.wunschliste[open] article.frei');
+  pruefe('Freigegebene Idee kommt als Idee an', (await post()).at(-1).text === 'Idee für später: Henne als Figur');
   await br.close();
 } finally { for (const k of [chef, max, fremd]) pruefe('Testkonto gelöscht', (await ruf(k, 'weg', { geheim: k.geheim })).status === 200); }
 process.exit(fehler ? 1 : 0);

@@ -20,6 +20,7 @@ export class ClanFenster {
   private readonly meldung = el('p', 'meldung');
   private readonly chat = new Chat((t) => freunde.sageClan(t));
   private readonly wunschliste = new Wunschliste();
+  private readonly ideen = new Wunschliste('idee');
   private readonly name = el('input');
   private stand: ClanStand | null = null;
   private bearbeitet = false;
@@ -28,7 +29,7 @@ export class ClanFenster {
   private bekannte = '';
 
   constructor(private readonly h: { offen(an: boolean): void; anmelden(): void; geaendert(): void }) {
-    this.fenster.append(el('h2', '', 'clan'), this.inhalt, this.wunschliste.fenster, zurueckKnopf(() => { if (this.bearbeitet) { this.bearbeitet = false; this.male(); } else this.fenster.close(); }));
+    this.fenster.append(el('h2', '', 'clan'), this.inhalt, this.wunschliste.fenster, this.ideen.fenster, zurueckKnopf(() => { if (this.bearbeitet) { this.bearbeitet = false; this.male(); } else this.fenster.close(); }));
     this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
     this.name.autocomplete = 'off';
     this.name.spellcheck = false;
@@ -213,7 +214,7 @@ export class ClanFenster {
     if (istTeam(c.name)) {
       // Im selben Fenster, sonst fehlt in der App die Anmeldung
       const w = el('div', 'editoren');
-      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }));
+      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'ideen', () => this.ideen.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }));
       titel.append(w);
       return [titel, ...this.arbeit(), spalten];
     }

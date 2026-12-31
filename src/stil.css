@@ -254,7 +254,7 @@ html, body {
 .menue .schalter { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 50px; margin: 10px 0 8px; text-align: left; border: 2px solid #6d53a3; background: none; }
 .schalter i { flex: none; width: 50px; height: 28px; border-radius: 14px; background: radial-gradient(circle at 14px 50%, var(--papier) 9px, transparent 10px) #6d53a3; }
 .menue .schalter[aria-checked=true] { border-color: var(--gold); } .schalter[aria-checked=true] i { background: radial-gradient(circle at 36px 50%, var(--nacht) 9px, transparent 10px) var(--gold); }
-.reiterwahl { display: flex; gap: 8px; margin-bottom: 8px; }
+.reiterwahl { display: flex; gap: 8px; margin-bottom: 8px; } .reiterwahl[hidden] { display: none; }
 .menue .reiterwahl button { flex: 1; padding: 0 8px; }
 .menue .reiterwahl [aria-selected=true], .raum .reiterwahl [aria-selected=true] { background: var(--papier); color: var(--nacht); }
 .menue .wer { font-size: 23px; line-height: 1.2; margin-top: 6px; }

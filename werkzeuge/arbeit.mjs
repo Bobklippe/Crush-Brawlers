@@ -2,11 +2,12 @@
 // Lesen: node werkzeuge/arbeit.mjs   Leeren: node werkzeuge/arbeit.mjs leer
 // Bei Beginn jeder neuen Arbeit setzen, je Punkt eine Zeile: kurz|short|Langform zum Ausklappen|long form. Immer sagen, ob das Team solange weiterbauen kann.
 // Je Punkt Deutsch|Englisch, dazu gern beide Langformen, höchstens 8: node werkzeuge/arbeit.mjs "Dachgarten: neuer Regen|Rooftop garden: new rain" "…|…"
+// Lange Texte aus einer Datei, je Zeile ein Punkt, Langform bis 3000 Zeichen je Sprache: node werkzeuge/arbeit.mjs datei punkte.txt
 // Prüfen, nur lokal mit Bildern: SERVER=http://localhost:8788 node werkzeuge/arbeit.mjs pruefe
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 const geheim = readFileSync(existsSync('server/.dev.vars') ? 'server/.dev.vars' : '../../server/.dev.vars', 'utf8').match(/POST_GEHEIM=(\w+)/)[1];
-const [was, ...rest] = process.argv.slice(2), pruefung = was === 'pruefe';
+const roh = process.argv.slice(2), [was, ...rest] = roh[0] === 'datei' ? readFileSync(roh[1], 'utf8').split(/\r?\n/).filter((z) => z.trim()) : roh, pruefung = was === 'pruefe';
 const S = process.env.SERVER ?? (pruefung ? 'http://localhost:8787' : 'https://raum.crush-brawlers.workers.dev');
 const ruf = async (d, schluessel = geheim) => { const r = await fetch(`${S}/arbeit`, { headers: { Authorization: `Bearer ${schluessel}` }, ...(d && { method: 'POST', body: JSON.stringify(d) }) }); return { status: r.status, daten: await r.json().catch(() => null) }; };
 if (!pruefung) {
