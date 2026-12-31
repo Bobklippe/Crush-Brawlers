@@ -15,7 +15,8 @@
   "icons": [
     { "src": "symbol-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "symbol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "symbol-rund-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "symbol-rund-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [{ "name": "Design slideshow", "url": "diashow.html" }]
 }

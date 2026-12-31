@@ -51,6 +51,7 @@ export class Liste extends DurableObject {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS kampf (nr INTEGER PRIMARY KEY AUTOINCREMENT, woche INTEGER NOT NULL, karte TEXT NOT NULL, dauer INTEGER NOT NULL, abbruch INTEGER NOT NULL, wer TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS umbau (n INTEGER PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS skin (wer TEXT NOT NULL, id TEXT NOT NULL, figur TEXT NOT NULL, zeit INTEGER NOT NULL, daten TEXT NOT NULL, PRIMARY KEY (wer, id));
       CREATE TABLE IF NOT EXISTS clan (id TEXT PRIMARY KEY, name TEXT NOT NULL, form TEXT UNIQUE NOT NULL, kuerzel TEXT NOT NULL, kform TEXT UNIQUE NOT NULL, farbe INTEGER NOT NULL, schrift INTEGER NOT NULL, chef TEXT NOT NULL, stand INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS mitglied (wer TEXT PRIMARY KEY, clan TEXT NOT NULL, seit INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS mitgliedClan ON mitglied (clan);
@@ -160,8 +161,47 @@ export class Liste extends DurableObject {
     if (weg === 'wbild') return this.zeigAnhang('bild', ich, k);
     if (weg === 'wton') return this.zeigAnhang('ton', ich, k);
     if (weg === 'klang') return this.fassungen(ich, k);
+    if (weg === 'skins') return this.skinstand(ich, k);
+    if (weg === 'skin') return this.legeSkin(ich, k.skin);
     if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
     return fehler('unbekannt', 404);
+  }
+
+  /**
+   * Eigene Skins liegen auch im Konto. Das Gerät schickt, was es hat (`stand`: Nummer und Zeit), und erfährt, was ihm fehlt und was es
+   * hochladen soll. Die neuere Fassung gilt. Gelöschte bleiben als leere Zeile stehen, sonst brächte ein anderes Gerät sie zurück.
+   */
+  skinstand(ich, k) {
+    if (!this.darf(`skins ${ich.id}`, 200, 600_000)) return fehler('zuoft', 429);
+    const hier = new Map((Array.isArray(k.stand) ? k.stand : []).filter((s) => Array.isArray(s) && typeof s[0] === 'string' && Number.isSafeInteger(s[1])).slice(0, 2000));
+    const da = new Map(), holen = [], weg = [];
+    let lang = 0, mehr = false;
+    for (const r of this.sql.exec('SELECT id, zeit, LENGTH(daten) AS lang FROM skin WHERE wer = ? ORDER BY zeit DESC', ich.id).toArray()) {
+      da.set(r.id, r.zeit);
+      if ((hier.get(r.id) ?? -1) >= r.zeit) continue;
+      if (!r.lang) { if (hier.has(r.id)) weg.push([r.id, r.zeit]); }
+      else if (lang && lang + r.lang > 1_500_000) mehr = true;
+      else { lang += r.lang; holen.push(r.id); }
+    }
+    const neu = holen.map((id) => JSON.parse(this.eine('SELECT daten FROM skin WHERE wer = ? AND id = ?', ich.id, id).daten));
+    return { status: 200, daten: { neu, weg, mehr, fehlt: [...hier].filter(([id, zeit]) => (da.get(id) ?? -1) < zeit).map(([id]) => id) } };
+  }
+  legeSkin(ich, s) {
+    const kurz = (t, n) => typeof t === 'string' && t.length <= n;
+    if (!s || !/^[\w-]{1,40}$/.test(s.id) || !FIGUREN.includes(s.figur) || !Number.isSafeInteger(s.zeit) || s.zeit < 0) return fehler('eingabe');
+    let daten = '';
+    if (!s.weg) {
+      if (!kurz(s.name, 200) || !kurz(s.thema, 3000) || !kurz(s.nach, 500) || !/^[A-Za-z0-9_.]{0,2000}$/.test(s.code) || !kurz(s.bild, 200_000) || !/^(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]*)?$/.test(s.bild)) return fehler('eingabe');
+      if (!s.teile || typeof s.teile !== 'object' || Object.entries(s.teile).some(([a, t]) => !/^\w{1,30}$/.test(a) || !kurz(t, 2000))) return fehler('eingabe');
+      daten = JSON.stringify({ id: s.id, figur: s.figur, name: s.name, thema: s.thema, nach: s.nach, teile: s.teile, code: s.code, bild: s.bild, zeit: s.zeit });
+    }
+    if (!this.darf(`skin ${ich.id}`, 400, 600_000)) return fehler('zuoft', 429);
+    const alt = this.eine('SELECT zeit FROM skin WHERE wer = ? AND id = ?', ich.id, s.id);
+    if (alt && alt.zeit >= s.zeit) return { status: 200, daten: {} };
+    // Zehn Plätze je Figur prüft das Gerät. Hier ist Luft, falls zwei Geräte zusammenkommen, die beide schon voll waren
+    if (!alt && this.eine("SELECT COUNT(*) AS n FROM skin WHERE wer = ? AND figur = ? AND (daten != '' OR ?)", ich.id, s.figur, s.weg ? 1 : 0).n >= (s.weg ? 1000 : this.imTeam(ich.id) ? 300 : 40)) return fehler('zuoft', 429);
+    this.sql.exec('INSERT INTO skin VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (wer, id) DO UPDATE SET zeit = ?4, daten = ?5', ich.id, s.id, s.figur, s.zeit, daten);
+    return { status: 200, daten: {} };
   }
 
   /** Wünsche aus den Editoren kommen erst in die gemeinsame Liste des Teams. In den Briefkasten der Werkstatt (`post`) gelangt nur, was der Clan-Chef freigibt. */
@@ -468,7 +508,7 @@ export class Liste extends DurableObject {
     this.verlasseClan(ich.id);
     this.sql.exec('DELETE FROM clanladung WHERE an = ?1 OR von = ?1', ich.id);
     this.sql.exec('DELETE FROM clanchat WHERE wer = ?', ich.id);
-    for (const t of ['sitzung', 'wert', 'suche', 'abo', 'wunsch', 'post']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);
+    for (const t of ['skin', 'sitzung', 'wert', 'suche', 'abo', 'wunsch', 'post']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);
     this.sql.exec('DELETE FROM duell WHERE paar LIKE ?', `%${ich.id}%`);
     const freunde = this.sql.exec('SELECT a, b FROM freund WHERE a = ?1 OR b = ?1', ich.id).toArray().map((f) => (f.a === ich.id ? f.b : f.a));
     this.sql.exec('DELETE FROM freund WHERE a = ?1 OR b = ?1', ich.id);

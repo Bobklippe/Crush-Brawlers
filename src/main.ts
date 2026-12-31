@@ -12,7 +12,7 @@ import { denke } from './regeln/computer';
 import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { beiAenderung, WAHL, einstellungen, STAERKEN, type Wahl } from './einstellungen';
-import { skinCode } from './skins';
+import { gleicheAb, skinCode } from './skins';
 import { kamAusEditor } from './sammlung';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
@@ -663,7 +663,7 @@ async function los(): Promise<void> {
     const c = typeof e.data?.raum === 'string' ? e.data.raum : null;
     if (SERVER && istRaum(c) && raum?.code !== c) { zumTitel(); betrete(c); }
   });
-  if (konto.angemeldet) void konto.lade().catch(() => undefined);
+  if (konto.angemeldet) { void konto.lade().catch(() => undefined); void gleicheAb(); }
   const code = frage.get('raum');
   if (SERVER && istRaum(code)) betrete(code);
 }

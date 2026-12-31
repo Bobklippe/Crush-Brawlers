@@ -1,4 +1,5 @@
 // 20 Entwürfe fürs App-Symbol, aus den Vorlagen von vorlagen.mjs zusammengesetzt. Aufruf: node marke/symbol/entwuerfe.mjs [nummern]
+// Einbauen: node marke/symbol/entwuerfe.mjs 11 einbau (schreibt public/symbol-*.png, dazu eine engere Fassung für runde Android-Symbole).
 // Ergebnis: pruefbilder/symbol/entwurf_<nr>.png (1024) und uebersicht.jpg. Neue Fassung: einfach eine Zeile in ENTWUERFE dazuschreiben.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { starteBrowser } from '../../werkzeuge/browser.mjs';
@@ -27,7 +28,7 @@ const ENTWUERFE = [
   { name: 'Schwarz auf Neon', arena: null, sonne: 1, rahmen: NEON, art: 'dunkel', f: duo(['sojina_a', 385, 885, 760], ['onno_b', 690, 885, 560, 1]) },
   { name: 'Schwarz auf Gold', arena: null, sonne: 2, rahmen: [G], art: 'dunkel', f: duo(['kai_a', 385, 890, 790], ['tilda_c', 690, 870, 500, 1]) },
 ];
-const nur = process.argv[2]?.split(',').map(Number), O = 'pruefbilder/symbol/', namen = [...new Set(ENTWUERFE.flatMap((e) => e.f.map((q) => q[0])))], arenen = [...new Set(ENTWUERFE.map((e) => e.arena).filter(Boolean))];
+const nur = process.argv[2]?.split(',').map(Number), einbau = process.argv[3] === 'einbau', O = 'pruefbilder/symbol/', namen = [...new Set(ENTWUERFE.flatMap((e) => e.f.map((q) => q[0])))], arenen = [...new Set(ENTWUERFE.map((e) => e.arena).filter(Boolean))];
 const br = await starteBrowser(true), s = await (await br.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
 await s.setContent('<body>');
 await s.evaluate(async ([fig, ar]) => {
@@ -41,10 +42,7 @@ await s.evaluate(async ([fig, ar]) => {
   }
   for (const [n, b] of ar) window.A[n] = await lade(b, 'jpeg');
 }, [namen.map((n) => [n, readFileSync(`${O}${n}.png`, 'base64')]), arenen.map((n) => [n, readFileSync(`${O}arena_${n}.jpg`, 'base64')])]);
-const fertig = [];
-for (const [nr, e] of ENTWUERFE.entries()) {
-  if (nur && !nur.includes(nr + 1)) continue;
-  const b = await s.evaluate((e) => {
+const male = (e) => s.evaluate((e) => {
     const S = 1024, neu = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; }, c = neu(), x = c.getContext('2d'), X = 512, Y = 540, R = 428, T = '#35e6f2', M = '#ff3fd0', gelb = e.rahmen.length === 1;
     const sechs = (g, r, mx = X, my = Y, rund = r * .09) => { const p = [...Array(6)].map((_, i) => [mx + r * Math.sin(i * Math.PI / 3), my - r * Math.cos(i * Math.PI / 3)]); g.beginPath(); g.moveTo((p[5][0] + p[0][0]) / 2, (p[5][1] + p[0][1]) / 2); for (let i = 0; i < 6; i++) g.arcTo(p[i][0], p[i][1], p[(i + 1) % 6][0], p[(i + 1) % 6][1], rund); g.closePath(); };
     const verlauf = (g, farben, a = [0, 120], z = [S, 960]) => { const v = g.createLinearGradient(...a, ...z); farben.forEach((f, i) => v.addColorStop(farben.length > 1 ? i / (farben.length - 1) : 0, f)); return v; };
@@ -53,6 +51,8 @@ for (const [nr, e] of ENTWUERFE.entries()) {
     let z = 7; const zuf = () => (z = z * 16807 % 2147483647) / 2147483647, w = 74;
     for (let r = -1; r < 11; r++) for (let q = -1; q < 9; q++) { const mx = q * w * 1.732 + (r % 2 ? w * .866 : 0), my = r * w * 1.5; sechs(x, w * .94, mx, my); const h = zuf(); x.fillStyle = `rgba(${gelb ? '120,130,170' : '130,90,230'},${.03 + h * .13})`; x.fill(); if (h > .8) { x.lineWidth = 4; x.lineCap = 'round'; x.strokeStyle = gelb ? 'rgba(255,240,190,.5)' : h > .9 ? 'rgba(53,230,242,.6)' : 'rgba(255,63,208,.6)'; x.beginPath(); x.moveTo(mx - w * .6, my - w * .45); x.lineTo(mx, my - w * .8); x.lineTo(mx + w * .6, my - w * .45); x.stroke(); } }
     const schein = x.createRadialGradient(X, Y, R * .6, X, Y, R * 1.55); schein.addColorStop(0, gelb ? 'rgba(255,190,20,.75)' : 'rgba(150,60,255,.8)'); schein.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = schein; x.fillRect(0, 0, S, S);
+    // Runde Android-Symbole schneiden bis auf den inneren Kreis (80 %) ab: alles Wichtige enger, die Waben bleiben bis zum Rand
+    if (e.eng) { x.translate(512, 512); x.scale(e.eng, e.eng); x.translate(-505, -530); }
     // Inneres des Sechsecks
     x.save(); sechs(x, R); x.clip();
     if (e.arena) {
@@ -89,8 +89,21 @@ for (const [nr, e] of ENTWUERFE.entries()) {
       h.globalCompositeOperation = 'source-over'; h.clearRect(0, 0, S, S); h.filter = 'grayscale(1) contrast(1.5) brightness(1.5)'; h.drawImage(k, 0, 0); x.save(); x.globalCompositeOperation = 'multiply'; x.globalAlpha = e.art === 'weiss' ? .1 : .22; x.drawImage(maske, 0, 0); x.restore();
     });
     return c.toDataURL('image/png').split(',')[1];
-  }, e);
+}, e);
+const fertig = [];
+for (const [nr, e] of ENTWUERFE.entries()) {
+  if (nur && !nur.includes(nr + 1)) continue;
+  const b = await male(e);
   writeFileSync(`${O}entwurf_${nr + 1}.png`, Buffer.from(b, 'base64')); fertig.push([nr + 1, e.name, b]);
+}
+if (einbau) {
+  const klein = (b, n, rund = 0) => s.evaluate(async ([b, n, rund]) => {
+    let q = new Image(); q.src = `data:image/png;base64,${b}`; await q.decode(); let w = 1024;
+    while (w > n) { w = Math.max(n, w / 2); const c = document.createElement('canvas'); c.width = c.height = w; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; if (rund && w === n) { x.beginPath(); x.roundRect(0, 0, n, n, n * rund); x.clip(); } x.drawImage(q, 0, 0, w, w); q = c; }
+    return q.toDataURL('image/png').split(',')[1];
+  }, [b, n, rund]);
+  const e = ENTWUERFE[nur[0] - 1], eng = await male({ ...e, eng: .7 });
+  for (const [datei, b, n, rund] of [['180', fertig[0][2], 180], ['192', fertig[0][2], 192], ['512', fertig[0][2], 512], ['64', fertig[0][2], 64, .2], ['rund-192', eng, 192], ['rund-512', eng, 512]]) writeFileSync(`public/symbol-${datei}.png`, Buffer.from(await klein(b, n, rund), 'base64'));
 }
 // Übersicht: groß und daneben so klein wie auf dem Handy
 const sp = Math.min(5, fertig.length); await s.setViewportSize({ width: sp * 330, height: Math.ceil(fertig.length / sp) * 372 });

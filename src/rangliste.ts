@@ -1,6 +1,7 @@
 import { einstellungen, WAHL, type Wahl } from './einstellungen';
 import { ANLEITUNGEN } from './anleitung';
 import { Ablehnung, konto, type Grund, type Zeile } from './netz/konto';
+import { gibSkinsFrei, gleicheAb } from './skins';
 import { einsetzen, schreibeName } from './namen';
 import { FASSUNG } from './netz/spielraum';
 import { beschrifte, text, type TextSchluessel } from './texte';
@@ -178,7 +179,7 @@ export class Rangliste {
     this.beende();
     const f = el('form', 'unterseite'), p = this.feld('passwort', 'password', 'current-password'), ja = el('button', 'haupt', 'kontoLoeschen');
     f.append(el('p', 'hilfe', 'loeschFrage'), p.zeile, this.meldung, ja);
-    this.sende(f, ja, () => konto.loesche(p.ein.value));
+    this.sende(f, ja, async () => { const wer = konto.kennung; await konto.loesche(p.ein.value); await gibSkinsFrei(wer); });
     this.konto.replaceChildren(f);
     p.ein.focus();
   }
@@ -210,6 +211,7 @@ export class Rangliste {
       if (neu && pass.ein.value.length < 8) halt('passwort', pass.ein);
       if (!pass.ein.value) halt('falsch', pass.ein);
       await konto.anmelden(mail.ein.value, pass.ein.value, neu ? name.ein.value : undefined, neu ? { figur: einstellungen.figuren[0], kleid: einstellungen.kleid[einstellungen.figuren[0]] } : undefined);
+      void gleicheAb();
     });
     return [wahl, f];
   }

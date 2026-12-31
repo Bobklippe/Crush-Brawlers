@@ -1,5 +1,6 @@
 import type { Wahl } from '../einstellungen';
 import type { Kuerzel } from '../namen';
+import type { EigenerSkin } from '../skins';
 import { SERVER } from './adresse';
 
 export interface Wert { punkte: number; siege: number; niederlagen: number }
@@ -52,6 +53,8 @@ class Konto {
     } catch { /* kein Speicher: nur bis zum Schließen angemeldet */ }
   }
   get angemeldet(): boolean { return this.zeichen !== ''; }
+  /** Unterscheidet auf einem gemeinsam benutzten Gerät, wem ein Skin gehört. Leer heißt: niemand angemeldet. */
+  get kennung(): string { if (!this.angemeldet) return ''; let h = 2166136261; for (const c of this.mail) h = Math.imul(h ^ c.codePointAt(0)!, 16777619); return (h >>> 0).toString(36); }
 
   private async ruf<T>(weg: string, k: object | Blob = {}, frist = 12_000): Promise<T> {
     let r: Response;
@@ -95,6 +98,9 @@ class Konto {
     const { daten } = await this.ruf<{ daten: string }>(`w${art}`, { nr }, 30_000);
     return new Blob([Uint8Array.from(atob(daten), (c) => c.charCodeAt(0))], { type: art === 'bild' ? 'image/jpeg' : 'audio/wav' });
   }
+  /** Eigene Skins im Konto: was fehlt hier, was fehlt dort? Siehe `skins.ts`. */
+  skinstand(stand: [string, number][]): Promise<{ neu: EigenerSkin[]; weg: [string, number][]; mehr: boolean; fehlt: string[] }> { return this.ruf('skins', { stand }, 30_000); }
+  async legeSkin(skin: EigenerSkin): Promise<void> { await this.ruf('skin', { skin }, 30_000); }
   /** Die Wunschliste des Teams. Ohne `t` nur nachsehen. */
   wuensche(t?: WunschTat): Promise<WunschStand> { return this.ruf('wunsch', t); }
   /** Ohne `t` nur nachsehen. */

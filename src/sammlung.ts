@@ -58,6 +58,8 @@ export class Sammlung {
     designs.append(el('span', '', 'design'), ...this.designs);
     los.type = 'button';
     los.addEventListener('click', fertig);
+    // Aus dem Konto sind Skins angekommen
+    window.addEventListener('skins-neu', () => void this.maleSkins(einstellungen.figuren[0]));
     this.el.append(reihe, this.name, this.stil, werte, this.skins, designs);
     this.male();
   }

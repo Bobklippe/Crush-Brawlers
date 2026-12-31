@@ -43,7 +43,7 @@ export default {
       return Response.json(daten, { status, headers: kopf });
     }
     let k = {};
-    try { const t = await anfrage.text(); if (t.length < 6000) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
+    try { const t = await anfrage.text(); if (t.length < (weg.startsWith('skin') ? 300_000 : 6000)) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
     // Die Netzadresse nur als Prüfwert, sie dient allein der Bremse gegen Durchprobieren
     const ort = anfrage.headers.get('CF-Connecting-IP') ?? '';       // setzt online immer Cloudflare selbst
     const netz = ['127.0.0.1', '::1'].includes(ort) ? 'lokal' : [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`netz ${ort}`)))].slice(0, 8).join('.');

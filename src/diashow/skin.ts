@@ -4,7 +4,7 @@ import type { Sammlung } from './sammlung';
 import { ideen } from './vorschlaege';
 import { einstellungen } from '../einstellungen';
 import { stilVon, type Stilart } from '../bild/spurstil';
-import { loescheSkin, PLAETZE, skinsVon, speichereSkin, trage, type EigenerSkin } from '../skins';
+import { gleicheAb, loescheSkin, PLAETZE, skinsVon, speichereSkin, trage, type EigenerSkin } from '../skins';
 import { grundbild, grundskinsVon, type Grundskin } from '../grundskins';
 import { alsCode, alsTeile, anprobe, ausCode, fertige, gebaut, mehrere, OHNE_NETZ, zerlege } from './anprobe';
 import { ohneWirkung, WIRKUNG, type Wirkungswahl } from './wirkung';
@@ -68,6 +68,8 @@ export class SkinEditor {
     this.el.className = 'skin';
     this.male();
     void this.holeListe().then(() => this.beginne());
+    window.addEventListener('skins-neu', () => { if (this.el.isConnected) void this.holeListe(); });
+    void gleicheAb();
     this.el.addEventListener('input', (e) => this.nimm(e.target as HTMLInputElement));
     this.el.addEventListener('click', (e) => {
       const q = (e.target as HTMLElement).closest<HTMLElement>('[data-fx]');
@@ -208,7 +210,13 @@ export class SkinEditor {
     this.offen = s.id;
     this.merke();
     await this.holeListe();
-    this.melde(T(`„${name}“ ist gespeichert.`, `“${name}” is saved.`) + (this.team ? '' : ` ${this.liste.length}/${PLAETZE}`));
+    const voll = this.team ? '' : ` ${this.liste.length}/${PLAETZE}`, gut = T(`„${name}“ ist gespeichert.`, `“${name}” is saved.`) + voll;
+    if (!konto.angemeldet) this.melde(`${gut} ${T('Nur auf diesem Gerät. Melde dich im Spiel an, dann ist er überall da.', 'Only on this device. Sign in to the game to have it everywhere.')}`);
+    else {
+      this.melde(gut);
+      // Die Meldung ergänzt sich, sobald er im Konto liegt. Inzwischen darf schon etwas anderes dort stehen
+      void gleicheAb().then((da) => { if (this.el.querySelector('.skinmeldung')?.textContent === gut) this.melde(`${gut} ${da ? T('Auch in deinem Konto.', 'Also in your account.') : T('Noch nicht in deinem Konto, das holt das Spiel beim nächsten Start nach.', 'Not in your account yet, the game will retry on the next start.')}`); });
+    }
     return true;
   }
   private async zieheAn(): Promise<void> {
@@ -223,6 +231,7 @@ export class SkinEditor {
     const s = this.liste.find((x) => x.id === this.offen);
     if (!s || !confirm(T(`„${s.name}“ wirklich löschen?`, `Really delete “${s.name}”?`))) return;
     await loescheSkin(s);
+    void gleicheAb();
     this.lade(null);
     await this.holeListe();
     this.melde(T(`„${s.name}“ ist gelöscht.`, `“${s.name}” is deleted.`));
