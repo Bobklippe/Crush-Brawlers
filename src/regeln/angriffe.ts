@@ -146,7 +146,7 @@ export interface Spezial extends Angriff {
   gebaut?: number;
   /** Lässt nach dem Anlauf Ziegel und zuletzt einen Schornstein vom Himmel fallen. */
   lawine?: number;
-  /** Schaltet den Dauerstrahl frei: Nach dem Anlauf feuert er von selbst, bis die Energie leer ist. */
+  /** Beepbobs Plasmastrahl. Trifft wie Onnos Leuchtfeuer über `folge`, hier geht es nur um Bild und Klang. */
   strahl?: true;
   /** Schickt beim Aufprall dieses Geschoss nach beiden Seiten über den Boden. */
   wellen?: number;
@@ -273,7 +273,8 @@ export const KAI_SPEZIAL: readonly Spezial[] = [
   { anlauf: 9, aktiv: 9, ende: 17, schaden: 7, kasten: [-650, 650, -900, 900], stoss: [55, 84], basis: 180, wachs: 110, beidseitig: true, landung: 17, hub: [10, 372, 95] },
   { anlauf: 10, aktiv: 19, ende: 22, schaden: 6, kasten: [-1900, 2300, 500, 1900], stoss: [76, 65], basis: 185, wachs: 125, beidseitig: true, landung: 12,
     folge: { alle: 6, schaden: 2, stoss: [12, 60], basis: 60, wachs: 0 } },
-  { anlauf: 26, aktiv: 1, ende: 1, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 4, panzer: [0, 25, 99], strahl: true },
+  { anlauf: 26, aktiv: 90, ende: 31, schaden: 10, kasten: [300, 40000, 250, 1850], stoss: [84, 54], basis: 230, wachs: 215, landung: 14, panzer: [0, 117, 99], steht: 116, gebaut: 10, strahl: true,
+    folge: { alle: 10, schaden: 3, stoss: [97, 12], basis: 50, wachs: 0 } },
   { anlauf: 13, aktiv: 6, ende: 28, schaden: 4, kasten: [-500, 550, -450, 900], stoss: [10, -99], basis: 90, wachs: 30, beidseitig: true, wellen: Wurfding.Welle,
     sturz: { tempo: 440, aufprall: { schaden: 7, kasten: [-900, 900, -100, 1300], stoss: [25, 97], basis: 180, wachs: 135 } } },
 ];

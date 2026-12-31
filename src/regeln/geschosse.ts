@@ -1,10 +1,9 @@
 /** Alles, was fliegt oder liegt: Dachziegel, Lichtstoß und Laternenfalle. */
-import { kosinus, sinus } from './winkel';
 import { schwerelos } from './traummond';
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import { hoeheBei, type Arena } from './arena';
-import { blocke, fussVon, halbVon, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Kaempfer, type Zustand, verbuendet } from './spiel';
-import { RITTER, STRAHL, type FigurWerte } from './werte';
+import { blocke, fussVon, halbVon, hoeheVon, schleudere, spezialVon, unverwundbar, Lage, type Ereignis, type Geschoss, type Hieb, type Zustand, verbuendet } from './spiel';
+import { RITTER, type FigurWerte } from './werte';
 
 /** Neues Geschoss vor der Figur. Sind schon zu viele unterwegs, verschwindet das älteste. */
 export function wirf(z: Zustand, wer: number, art: number, ereignisse: Ereignis[], blick = z.kaempfer[wer]?.blick ?? 1): void {
@@ -115,41 +114,3 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
   z.geschosse = bleiben;
 }
 
-/** So weit reicht der Dauerstrahl ab der Mündung. Hauswand und Boden halten ihn auf. */
-export function strahlWeite(k: Kaempfer, arena: Arena): number {
-  const c = kosinus(k.strahlWinkel), s = sinus(k.strahlWinkel);
-  for (let d = 0; d < STRAHL.weite; d += 200) {
-    const x = k.x + ((c * (STRAHL.start[0] + d) / 1000) | 0), y = k.y + STRAHL.start[1] + ((s * (STRAHL.start[0] + d) / 1000) | 0);
-    for (const p of arena.plattformen) if (!p.weg && !p.durchlaessig && x > p.links && x < p.rechts && y < hoeheBei(p, x)) return d;
-  }
-  return STRAHL.weite;
-}
-
-/** Beepbobs Dauerstrahl trifft alle, die darin stehen, immer wieder. */
-export function strahle(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse: Ereignis[]): void {
-  z.kaempfer.forEach((k, wer) => {
-    if (!k.strahlt || k.starre > 0 || k.strahlEnergie % STRAHL.takt) return;
-    const weite = strahlWeite(k, arena), c = kosinus(k.strahlWinkel), s = sinus(k.strahlWinkel);
-    // Halbe Dicke, je nach Neigung auf Breite und Höhe verteilt
-    const dickX = (STRAHL.halb * Math.abs(s) / 1000) | 0, dickY = (STRAHL.halb * Math.abs(c) / 1000) | 0;
-    // Er schiebt dahin, wohin er zeigt. Nach unten drückt er niemanden, sonst wäre er am Abgrund zu hart
-    const a = { ...STRAHL, stoss: [(STRAHL.stoss[0] * Math.abs(c) / 1000) | 0, Math.max(10, STRAHL.stoss[1] + ((60 * s / 1000) | 0))] as const };
-    z.kaempfer.forEach((o, auf) => {
-      const w = werte[auf] ?? werte[0];
-      if (!w || verbuendet(z, auf, wer) || unverwundbar(o)) return;
-      // Auch wer schon vor der Mündung am Lauf klebt, wird erfasst
-      const unten = fussVon(o), oben = unten + hoeheVon(o, w);
-      let y = 0, drin = false;
-      for (let d = 200; d <= STRAHL.start[0] + weite && !drin; d += 200) {
-        y = k.y + STRAHL.start[1] + ((s * d / 1000) | 0);
-        drin = Math.abs(k.x + ((c * d / 1000) | 0) - o.x) <= halbVon(w) + dickX && y + dickY >= unten && y - dickY <= oben;
-      }
-      if (!drin) return;
-      const abwehr = o.lage === Lage.Angriff ? spezialVon(o, w) : undefined;
-      // Tildas Blech lenkt den Strahl ab, solange sie es hochhält
-      if (abwehr?.spiegelt && o.zeit >= abwehr.spiegelt[0] && o.zeit <= abwehr.spiegelt[1]) { ereignisse.push({ art: 'gespiegelt', wer: auf, x: o.x - k.blick * 300, y }); return; }
-      const t: Hieb = { fern: true, von: wer, auf, a, schaden: STRAHL.schaden, richtung: k.blick, angriff: Schlag.Super, x: o.x, y };
-      if (!blocke(o, k, t, ereignisse)) schleudere(z, t, w, arena, ereignisse);
-    });
-  });
-}

@@ -1,5 +1,4 @@
 import { AdditiveBlending, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry } from 'three';
-import type { Arena } from '../regeln/arena';
 import { einstellungen } from '../einstellungen';
 import { GESCHOSSE, Schlag, Wurfding } from '../regeln/angriffe';
 import { Lage, type Ereignis, type Kaempfer, type Zustand } from '../regeln/spiel';
@@ -199,12 +198,12 @@ export class Spezialbild {
     z.kaempfer.forEach((k, i) => { const f = figuren[i]; if (f) this.wer.set(k, f); });
   }
 
-  schritt(dt: number, zeit: number, z: Zustand, a: number, figuren: readonly FigurBild[], arena: Arena): void {
+  schritt(dt: number, zeit: number, z: Zustand, a: number, figuren: readonly FigurBild[]): void {
     const zahl = [0, 0, 0, 0, 0], t = this.teilchen;
     let bei = 0;
     this.schall.schritt(dt, z, a, figuren);
     this.stampfer.schritt(dt, zeit, z, a, figuren);
-    this.plasma.schritt(dt, zeit, z, a, figuren, arena);
+    this.plasma.schritt(dt, zeit, z, a, figuren);
     this.ritter.schritt(dt, zeit, z, a, figuren);
     for (const g of z.geschosse) {
       const art = GESCHOSSE[g.art], reihe = this.vorrat[g.art];

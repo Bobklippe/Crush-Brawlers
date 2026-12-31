@@ -394,8 +394,6 @@ function zeigeStand(): void {
   const voll = (i: number) => (jetzt.kaempfer[i]?.super ?? 0) >= SUPER.voll, meins = voll(modus === 'online' ? ich : 0);
   tastatur.superBereit = [meins, modus === 'zwei' ? voll(1) : meins];
   touch.setzeSuper(meins);
-  const strahler = jetzt.kaempfer[modus === 'online' ? ich : 0];
-  touch.setzeStrahl(!!strahler && strahler.strahlRest > 0 && !strahler.strahlt && strahler.boden < 0);
   if (arena.dreht) oberflaeche.wind(jetzt.flutLage === 2 && jetzt.flutRest < 200 ? 0 : jetzt.flutLage, jetzt.flutRichtung, 'flut');
   else if (arena.mond) {
     const s = jetzt.schwebeLage, endet = s === 2 && jetzt.schwebeRest <= SCHWEBEN.zurueck;

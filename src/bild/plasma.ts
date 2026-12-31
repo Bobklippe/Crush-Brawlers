@@ -1,10 +1,7 @@
 import { AdditiveBlending, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { einstellungen } from '../einstellungen';
 import { GESCHOSSE, Schlag, Wurfding } from '../regeln/angriffe';
-import type { Arena } from '../regeln/arena';
-import { strahlWeite } from '../regeln/geschosse';
-import { STRAHL } from '../regeln/werte';
-import { Lage, type Ereignis, type Kaempfer, type Zustand } from '../regeln/spiel';
+import { Lage, strahlt, type Ereignis, type Kaempfer, type Zustand } from '../regeln/spiel';
 import { Form, type Teilchensystem } from './effekte';
 import { TUERKIS, TUERKISHELL } from './exo';
 import type { FigurBild } from './figur';
@@ -12,6 +9,8 @@ import { EBENE_WEICH } from './licht';
 import { toene } from './spurstil';
 
 type Wucht = { x: number; y: number; welle: number; ruck: number; licht?: Color; hell?: number; dauer?: number };
+/** So lang ist der Strahl im Bild, weit über jeden Bildrand hinaus. */
+const LANG = 40;
 const TON = new Color(0.02, 0.95, 0.84), KERN = new Color(2.6, 5, 4.7), RAUCH = new Color(0.16, 0.20, 0.23);
 
 /** Der Dauerstrahl: weißer Kern, türkise Hülle, durch die Wirbel nach vorn jagen, und flackernde Ränder. `uv.x` läuft in Metern. */
@@ -39,7 +38,7 @@ const strahlstoff = () => new ShaderMaterial({
 export class Plasmabild {
   readonly gruppe = new Group();
   private readonly bolzen: Mesh[] = [];
-  private readonly strahlen: { m: Mesh; s: ShaderMaterial; kraft: number; lang: number; w: number }[] = [];
+  private readonly strahlen: { m: Mesh; s: ShaderMaterial; kraft: number }[] = [];
   private readonly blatt = new PlaneGeometry(1, 1).translate(0.5, 0, 0);
   /** So weit lag die echte Mündung beim Abschuss neben dem Punkt aus den Regeln. */
   private readonly versatz: Vector3[] = [];
@@ -66,7 +65,7 @@ export class Plasmabild {
     m.renderOrder = 77;
     m.visible = m.frustumCulled = false;
     this.gruppe.add(m);
-    return { m, s, kraft: 0, lang: 1, w: 0 };
+    return { m, s, kraft: 0 };
   }
   private ring(x: number, y: number, g: number, dauer: number, f: Color, a = 0.85, streck = 1, dreh = 0): void {
     this.teilchen.neu({ x, y, z: 0.45, form: Form.Ring, dreh, streck, g0: g * 0.2, g1: g, dauer, glut: 0.9 }, f, a);
@@ -93,7 +92,6 @@ export class Plasmabild {
     if (e.art === 'strahl') {
       const m = f?.exo ? f.exo.muendung(this.p, 0.1) : this.p.set(x + k.blick * 1.2, y + 1.4, 0);
       if (e.was === 'ende') { for (let i = 0; i < 6; i++) t.neu({ x: m.x, y: m.y, z: 0.1, vx: (Math.random() - 0.5) * 1.6, vy: 1 + Math.random() * 1.5, form: Form.Staub, zug: 2, g0: 0.2, g1: 0.8, dauer: 0.7, vd: 1 }, RAUCH, 0.45); return null; }
-      if (e.was === 'bereit') { this.ring(m.x, m.y, 2.4, 0.3, TUERKIS, 0.8); return { x: m.x, y: m.y, welle: 0.012, ruck: 0.08, licht: TUERKIS, hell: 1, dauer: 0.3 }; }
       this.ring(m.x, m.y, 3.2, 0.24, TUERKIS, 0.9, 0.42);
       if (!r) t.neu({ x: m.x, y: m.y, z: 0.5, form: Form.Weich, g0: 3.2, g1: 1.6, dauer: 0.12, glut: 1 }, TUERKISHELL, 0.5);
       return { x: m.x, y: m.y, welle: 0.03, ruck: 0.24, licht: TUERKIS, hell: 2, dauer: 0.5 };
@@ -119,7 +117,7 @@ export class Plasmabild {
     return null;
   }
 
-  schritt(dt: number, zeit: number, z: Zustand, a: number, figuren: readonly FigurBild[], arena: Arena): void {
+  schritt(dt: number, zeit: number, z: Zustand, a: number, figuren: readonly FigurBild[]): void {
     const t = this.teilchen;
     let nb = 0;
     for (const g of z.geschosse) {
@@ -153,32 +151,27 @@ export class Plasmabild {
     z.kaempfer.forEach((k, i) => {
       const f = figuren[i];
       let s = this.strahlen[i];
-      if (!f?.exo || (!k.strahlt && !(s && s.kraft > 0))) { if (s) s.m.visible = false; return; }
+      const feuert = !!f?.exo && strahlt(k, f.werte);
+      if (!f?.exo || (!feuert && !(s && s.kraft > 0))) { if (s) s.m.visible = false; return; }
       s = this.strahlen[i] ??= this.strahl();
-      s.kraft = Math.max(0, Math.min(1, s.kraft + (k.strahlt ? dt * 11 : -dt * 9)));
+      s.kraft = Math.max(0, Math.min(1, s.kraft + (feuert ? dt * 11 : -dt * 9)));
       s.m.visible = s.kraft > 0.01;
-      const m = f.exo.muendung(this.p, 0.06), soll = k.strahlWinkel * Math.PI / 180, ruhig = einstellungen.ruhig;
-      // Schwenkt sichtbar herum, auf kürzestem Weg. Beim Einsetzen steht er sofort richtig
-      if (k.strahlt) s.w = s.kraft < 0.25 ? soll : s.w + Math.atan2(Math.sin(soll - s.w), Math.cos(soll - s.w)) * (1 - Math.exp(-dt * 34));
-      const w = s.w, rx = Math.cos(w), ry = Math.sin(w), weite = strahlWeite(k, arena) / 1000;
-      if (k.strahlt) s.lang = Math.max(0.6, (k.x / 1000 - m.x) * rx + ((k.y + STRAHL.start[1]) / 1000 - m.y) * ry + STRAHL.start[0] / 1000 + weite);
+      const m = f.exo.muendung(this.p, 0.06), ruhig = einstellungen.ruhig, rx = k.blick;
       s.m.position.set(m.x, m.y, 0.25);
-      s.m.rotation.z = w;
-      // Setzt er ein, schießt er in einem Wimpernschlag bis ans Ende
-      const lang = s.lang * (k.strahlt ? Math.min(1, s.kraft * 1.6) : 1);
-      s.m.scale.set(lang, 2.6, 1);
+      s.m.rotation.z = rx > 0 ? 0 : Math.PI;
+      // Setzt er ein, schießt er in einem Wimpernschlag bis ans Ende. So dick wie die Trefferfläche
+      const lang = LANG * (feuert ? Math.min(1, s.kraft * 1.6) : 1);
+      s.m.scale.set(lang, 4.4, 1);
       toene(f.superstil, TON, s.s.uniforms.uTon!.value as Color);
       s.s.uniforms.uZeit!.value = zeit; s.s.uniforms.uLang!.value = lang; s.s.uniforms.uKraft!.value = s.kraft * (0.94 + 0.06 * Math.sin(zeit * 53));
-      if (dt <= 0 || !k.strahlt) return;
+      if (dt <= 0 || !feuert) return;
       t.stil = f.superstil;
-      t.neu({ x: m.x + rx * 0.15, y: m.y + ry * 0.15, z: 0.5, form: Form.Weich, g0: 2.3, g1: 2.2, dauer: 0.03, glut: 1 }, TUERKIS, ruhig ? 0.3 : 0.5);
-      t.neu({ x: m.x + rx * 0.1, y: m.y + ry * 0.1, z: 0.55, form: Form.Weich, g0: 0.95, g1: 0.9, dauer: 0.03, glut: 1 }, KERN, 0.8);
-      const d = Math.random() * lang;
-      t.neu({ x: m.x + rx * d, y: m.y + ry * d, z: 0.35, vx: rx * 14 - ry * (Math.random() - 0.5) * 7, vy: ry * 14 + (Math.random() - 0.5) * 7, form: Form.Funke, streck: 9, zug: 3, g0: 0.11, g1: 0.02, dauer: 0.24, glut: 1 }, Math.random() < 0.5 ? TUERKIS : TUERKISHELL, 0.9);
+      t.neu({ x: m.x + rx * 0.15, y: m.y, z: 0.5, form: Form.Weich, g0: 3.4, g1: 3.2, dauer: 0.03, glut: 1 }, TUERKIS, ruhig ? 0.3 : 0.5);
+      t.neu({ x: m.x + rx * 0.1, y: m.y, z: 0.55, form: Form.Weich, g0: 1.4, g1: 1.3, dauer: 0.03, glut: 1 }, KERN, 0.8);
+      for (let j = 0; j < (ruhig ? 1 : 4); j++) t.neu({ x: m.x + rx * Math.random() * 13, y: m.y + (Math.random() - 0.5) * 1.4, z: 0.35, vx: rx * (15 + Math.random() * 14), vy: (Math.random() - 0.5) * 4, form: Form.Funke, streck: 11, zug: 1, g0: 0.11, g1: 0.02, dauer: 0.28, glut: 1 }, j % 2 ? TUERKIS : TUERKISHELL, 0.9);
       // Abgas fegt nach hinten aus der Kanone und über den Boden
-      t.neu({ x: m.x - rx * 0.9, y: m.y - ry * 0.9 + 0.1, z: -0.2, vx: -rx * (3 + Math.random() * 3), vy: 0.6 + Math.random(), form: Form.Staub, zug: 3, g0: 0.2, g1: 0.8, dauer: 0.4, vd: 2 }, RAUCH, 0.35);
+      t.neu({ x: m.x - rx * 0.9, y: m.y + 0.1, z: -0.2, vx: -rx * (3 + Math.random() * 3), vy: 0.6 + Math.random(), form: Form.Staub, zug: 3, g0: 0.2, g1: 0.8, dauer: 0.4, vd: 2 }, RAUCH, 0.35);
       if (k.boden >= 0) t.neu({ x: k.x / 1000 + k.blick * 0.3, y: k.y / 1000 + 0.05, z: 0.4, vx: k.blick * (2 + Math.random() * 2), vy: 1 + Math.random() * 1.6, form: Form.Funke, streck: 6, zug: 2, g0: 0.08, g1: 0.02, dauer: 0.25, glut: 1 }, TUERKISHELL, 0.8);
-      if (lang < STRAHL.weite / 1000 - 1) t.neu({ x: m.x + rx * lang, y: m.y + ry * lang, z: 0.4, vx: -rx * 5 * Math.random(), vy: 2 + Math.random() * 6, form: Form.Funke, streck: 7, zug: 2, g0: 0.13, g1: 0.02, dauer: 0.3, glut: 1 }, TUERKISHELL, 1);
     });
 
     t.stil = null;

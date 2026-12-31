@@ -11,7 +11,7 @@ import { GREIFER } from './greifer';
 import { ABLAUF, dauerVon, flugrichtung, imSchatten, jaeger, neigung, sonnenstand, Teil, teilVon } from './traeger';
 import { schwerelos } from './traummond';
 import { boe, KEINE_EINGABE, Lage, Taste, type Eingabe, type Kaempfer, type Zustand, fussVon, mondRadius, reitet, unverwundbar } from './spiel';
-import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, STRAHL, SUPER, type FigurWerte } from './werte';
+import { BLITZ, FIGUREN, GRIFF, KAMPF, SCHILD, SUPER, type FigurWerte } from './werte';
 
 /** Wie gut der Gegner spielt. Alle Anteile in Prozent. */
 interface Koennen {
@@ -419,15 +419,6 @@ function flugweg(z: Zustand, wer: number, bau: Arena, k: Kaempfer, w: FigurWerte
   return { x: hin > k.x ? 100 : -100, y: k.y < ziel.oben + 250 ? 100 : 0, tasten: Taste.Springen };
 }
 
-function strahlweg(k: Kaempfer, haupt: Plattform, ziel: Kaempfer, weit: number, dx: number, dy: number, arena: Arena, sicher: boolean): Eingabe {
-  const boden = arena.plattformen.some((p) => !p.weg && k.x > p.links && k.x < p.rechts && p.oben <= k.y + 100 && p.oben > k.y - 1500);
-  // Von der Schulter auf die Körpermitte des anderen
-  const hoch = dy + 900 - STRAHL.start[1], laengs = Math.max(weit, Math.abs(hoch), 1);
-  const an = boden && !sicher && ziel.lage !== Lage.Schild && laengs > 500 && laengs < 9500 && Math.abs(k.x) < Math.abs(haupt.rechts) + 6000;
-  if (k.lage !== Lage.Angriff) return { x: Math.sign(dx) * (an ? 45 : 100), y: 0, tasten: an ? Taste.Spezial : 0 };
-  return { x: (dx * 100 / laengs) | 0, y: (hoch * 100 / laengs) | 0, tasten: 0 };
-}
-
 /** `laune` ist der Startwert der Runde, damit sich nicht jede gleich spielt. `alle` sind die Werte aller Kämpfer: Damit erkennt er, was der andere gerade tut. */
 export function denke(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtnis, w: FigurWerte = FIGUREN.tilda, alle?: readonly FigurWerte[]): Eingabe {
   const k = z.kaempfer[wer];
@@ -510,8 +501,6 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
       const y = k.zielGross < kann.mond - 4 ? 100 : k.zielGross > kann.mond + 4 ? -100 : 0;
       return { x: amRand ? -seite * 100 : fehlt > 0 ? 100 : -100, y, tasten: lohnt ? frisch(Taste.Angriff) : dy > r * 2 && weit < 2600 && k.boden >= 0 ? frisch(Taste.Springen) : 0 };
     }
-    // Dauerstrahl: nur noch zielen, er feuert von selbst
-    if (k.angriff === Schlag.Super && w.spezial[4]?.strahl) return strahlweg(k, haupt, ziel, weit, dx, dy + ((wurf((z.schritt >> 4) + laune, wer + 260, 201) - 100) * weit * kann.daneben / 200000 | 0), arena, unverwundbar(ziel));
     // Schrei: je weiter weg der andere ist, desto tiefer der Atemzug
     if (k.angriff === Schlag.SpezialStand && w.spezial[0]?.halten) return { x: 0, y: 0, tasten: weit > 2600 && k.ladung < ruhig * 45 / 100 ? Taste.Spezial : 0 };
     // Im Schweben weiterschießen und zuschlagen
@@ -557,10 +546,6 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
 
   const unangreifbar = ziel.schutz > 20 || ziel.versteckt > 0 || ziel.lage === Lage.Erscheinen || ziel.lage === Lage.Liegen;
   // Superangriff, wenn der andere davor steht und sich nicht schon schützt
-  if (k.strahlRest > 0 && k.lage !== Lage.Schild && k.hilflos === 0) {
-    const e = strahlweg(k, haupt, ziel, weit, dx, dy, arena, unverwundbar(ziel));
-    if (e.tasten) return e;
-  }
   if (k.super >= SUPER.voll && k.boden >= 0 && !unangreifbar && ziel.amEnde < 2 && ziel.lage !== Lage.Schild && ziel.lage !== Lage.Haengen && weit > 900 && weit < 7500 && dy > -1200 && dy < 1900
     && wurf((z.schritt / 14 | 0) + laune, wer + 170, 100) < kann.super) return { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Spezial) };
   const stuermt = ziel.lage === Lage.Angriff && ziel.angriff === Schlag.SpezialSeite;

@@ -1,7 +1,8 @@
 import { Teil } from '../regeln/traeger';
 import type { Wahl } from '../einstellungen';
 import { Schlag, Wurfding } from '../regeln/angriffe';
-import { Lage, Phase, type Ereignis, type Zustand } from '../regeln/spiel';
+import { Lage, Phase, strahlt, type Ereignis, type Zustand } from '../regeln/spiel';
+import { FIGUREN } from '../regeln/werte';
 import { schwerelos } from '../regeln/traummond';
 import type { Klang } from './marken';
 import type { Ruf } from './stimmen';
@@ -189,7 +190,7 @@ export class Geschehen {
         case 'flug': spiele('schub', { hoehe: streue(1.05), laut: 0.6 }); break;
         case 'strahl':
           if (e.was === 'an') { spiele('sonnenschuss', { hoehe: streue(1.05), laut: 0.75 }); ton.ducke(0.5, 0.5); }
-          else spiele('griff', { hoehe: e.was === 'bereit' ? 0.7 : 0.55, laut: 0.8 });
+          else spiele('griff', { hoehe: 0.55, laut: 0.8 });
           break;
         case 'geworfen':
           if (e.was === Wurfding.Ritter) { spiele('geisterritt', { hoehe: 1 }); ton.ducke(0.35, 2); }
@@ -298,8 +299,9 @@ export class Geschehen {
         if (!ton.spieleZug(figur(i), 'schritt', { ort: k.x / 19000 })) ton.spiele(einer('schritt'), { ort: k.x / 19000, laut: k.lage === Lage.Rennen ? 0.9 : 0.45, hoehe: streue(figur(i) === 'onno' ? 0.72 : KOERPER[figur(i)].hoehe, 0.1) });
       }
       // Der Dauerstrahl brummt in Stücken, die ineinander übergehen. Endet der Strahl, klingt er sofort aus
-      this.brummt[i] = k.strahlt ? (this.brummt[i] ?? 0) - dt : 0;
-      if (k.strahlt && this.brummt[i]! <= 0) { this.brummt[i] = 0.3; ton.spiele('strahl', { ort: k.x / 19000, hoehe: 1 + Math.sin(k.strahlWinkel * Math.PI / 180) * 0.06 }); }
+      const feuert = strahlt(k, FIGUREN[figur(i)]);
+      this.brummt[i] = feuert ? (this.brummt[i] ?? 0) - dt : 0;
+      if (feuert && this.brummt[i]! <= 0) { this.brummt[i] = 0.3; ton.spiele('strahl', { ort: k.x / 19000 }); }
       this.ruhe[i] = k.lage === Lage.Stehen ? (this.ruhe[i] ?? 0) + dt : 0;
       if (this.ruhe[i]! > 3.2 && figur(i) === 'adnaya') { this.ruhe[i] = -2 - Math.random() * 4; this.rufe(i, 'stehen', RANG.brabbeln, k.x); }
       if (this.laden[i] && !(k.lage === Lage.Angriff && k.laedt > 0)) { this.laden[i]!(); this.laden[i] = null; }

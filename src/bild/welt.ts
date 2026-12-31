@@ -765,7 +765,7 @@ export class Welt {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });
     if (this.ohneFiguren) { for (const f of this.figuren) f.gruppe.visible = false; for (const s of this.spiegel) if (s) s.bild.gruppe.visible = false; }
-    this.spezial.schritt(t, this.zeit, neu, a, this.figuren, gestellt);
+    this.spezial.schritt(t, this.zeit, neu, a, this.figuren);
     // Solange das Dach herunterkommt, wird es düster und die Erde bebt
     if (neu.geschosse.some((g) => g.art === Wurfding.Hagel || g.art === Wurfding.Schornstein)) {
       this.dunkel = Math.max(this.dunkel, einstellungen.ruhig ? 0.12 : 0.36);

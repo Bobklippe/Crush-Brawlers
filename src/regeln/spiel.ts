@@ -2,18 +2,17 @@
  * Die Spielregeln. Reine Funktionen auf einem einfachen Zustand, nur ganze Zahlen,
  * kein Zugriff auf Bild, Uhr oder Browser. Gleiche Eingaben ergeben immer das gleiche Ergebnis.
  */
-import { kosinus, richtungVon, schwenke } from './winkel';
 import type { Arena } from './arena';
 import { hoeheBei, hofplatz, mondplatz, zerteilt } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
-import { bewegeGeschosse, lawine, ritte, strahle, wirf } from './geschosse';
+import { bewegeGeschosse, lawine, ritte, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
 import { BESESSEN, BLUMEN, BLUMENORTE, dreheUhr, dunkel, GIFT, giftstand, GLOCKE, HAENDE, imMondschein, istNacht, MONDSCHEIN, nachtlaenge, nachtzeit, ROSEN, SPIEGEL, Spuk, spukdauer, spukzeit, TAG, Teil as Burgteil } from './burg';
 import { angriffsdauer, GREIFER, krallenort, pauseVon, stehtFest, tagReicht, traegtVon } from './greifer';
 import { lang, ruhe } from './gefahr';
 import { ABLAUF, imSchatten, flugrichtung, JAEGER, JAEGER_STOSS, jaeger, neigung, ROLLEN, schalte, SONNE, sonnenstand, Teil, teilVon } from './traeger';
 import { ABSTURZ_STOSS, BROCKEN, BROCKEN_STOSS, schwebezeit, SCHWEBEN, schwerelos, treibe, ueberGrund } from './traummond';
-import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, KONTER, MOND, SCHILD, STRAHL, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
+import { AUFPRALL_DAUER, AUSWEICHEN, BLITZ, BODEN, UMDREHEN, EINGABE, ERSCHEINEN_DAUER, GRIFF, KAMPF, KANTE, KONTER, MOND, SCHILD, STURZ_ENDE, SUPER, TAUCHEN, TROST, WIND, type FigurWerte } from './werte';
 
 export const Taste = {
   Springen: 1,
@@ -173,13 +172,8 @@ export interface Kaempfer {
   /** Beepbob: verbrauchte Flugenergie in Schritten, und 1, solange die Düsen gerade brennen. */
   flugWeg: number;
   fliegt: number;
-  /** Dauerstrahl: Rest an Energie, wie lange er noch bereit ist, Steigung in Hundertsteln, und 1, solange er gerade feuert. */
-  strahlEnergie: number;
-  strahlRest: number;
-  strahlWinkel: number;
   /** Über 0, solange die Konterhaltung einen Schlag abfängt. */
   wartet: number;
-  strahlt: number;
   /** Burgruine: so lange halten ihn Geisterhände noch fest, und wie lange er schon im Giftnebel steht. */
   fessel: number;
   giftig: number;
@@ -330,7 +324,7 @@ export type Ereignis =
   /** Düsen gezündet, die Flügel klappen aus. */
   | { art: 'flug'; wer: number }
   /** Dauerstrahl: Kanone aufgeklappt, Strahl setzt ein, Kanone klappt zu. */
-  | { art: 'strahl'; wer: number; was: 'bereit' | 'an' | 'ende' }
+  | { art: 'strahl'; wer: number; was: 'an' | 'ende' }
   /** Stampfer schlägt auf. */
   | { art: 'aufprall'; wer: number; angriff: number; x: number; y: number }
   | { art: 'auftauchen'; wer: number; x: number; y: number }
@@ -433,11 +427,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     hitze: 0,
     flugWeg: 0,
     fliegt: 0,
-    strahlEnergie: 0,
-    strahlRest: 0,
-    strahlWinkel: 0,
     wartet: 0,
-    strahlt: 0,
     fessel: 0,
     giftig: 0,
     spiegelTraf: 0,
@@ -544,7 +534,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
     nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.kette); nimm(k.kettenSchlag); nimm(k.kettenZeit); nimm(k.gebannt);
-    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.restSchaden); nimm(k.hitze); nimm(k.fessel); nimm(k.giftig); nimm(k.spiegelTraf); nimm(k.flugWeg); nimm(k.fliegt); nimm(k.strahlEnergie); nimm(k.strahlRest); nimm(k.strahlWinkel); nimm(k.wartet); nimm(k.strahlt);
+    nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.restSchaden); nimm(k.hitze); nimm(k.fessel); nimm(k.giftig); nimm(k.spiegelTraf); nimm(k.flugWeg); nimm(k.fliegt); nimm(k.wartet);
   }
   for (const g of z.geschosse) {
     nimm(g.art); nimm(g.wer); nimm(g.x); nimm(g.y); nimm(g.vx); nimm(g.vy); nimm(g.zeit); nimm(g.staerke); nimm(g.liegt); nimm(g.gross); nimm(g.getroffen);
@@ -1018,7 +1008,6 @@ export function rechneSchritt(
     const danach = z.phase === Phase.Vorbei && k.lage === Lage.Haengen ? HOCH : KEINE_EINGABE;
     if (w) bewege(k, wer, (frei && eingaben[wer]) || danach, arena, w, ereignisse, z.kaempfer, z);
   });
-  if (z.phase === Phase.Kampf) strahle(z, werte, arena, ereignisse);
   if (z.geschosse.length) bewegeGeschosse(z, werte, arena, ereignisse, frei);
   ritt(z, werte, arena, ereignisse, frei);
   if (z.kaempfer.length > 1) {
@@ -1241,7 +1230,7 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
   o.starre = starre;
   o.seiteFrei = 1;
   o.hilflos = 0;
-  o.fliegt = o.strahlt = 0;
+  o.fliegt = 0;
   o.spezialVorgemerkt = 0;
   o.kante = -1;
   o.angriff = -1;
@@ -1280,6 +1269,12 @@ export function schleudere(z: Zustand, t: Hieb, w: FigurWerte, arena: Arena, ere
 /** Werte des laufenden Spezialangriffs. */
 export function spezialVon(k: Kaempfer, w: FigurWerte): Spezial | undefined {
   return k.angriff >= Schlag.SpezialStand ? w.spezial[k.angriff - Schlag.SpezialStand] : undefined;
+}
+
+/** Feuert Beepbob gerade seinen Plasmastrahl? */
+export function strahlt(k: Kaempfer, w: FigurWerte): boolean {
+  const s = k.lage === Lage.Angriff ? spezialVon(k, w) : undefined;
+  return !!s?.strahl && k.zeit > s.anlauf && k.zeit <= s.anlauf + s.aktiv;
 }
 
 /** Der Stampfer, der gerade läuft. */
@@ -1588,48 +1583,6 @@ function ritt(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignisse
   });
 }
 
-/** Dauerstrahl: feuert von selbst, bis die Energie leer ist. Beepbob steht dabei fest, ohne Rückstoß. Springen hebt ihn ab, gehalten schwebt er feuernd. */
-function feuere(k: Kaempfer, wer: number, x: number, y: number, tasten: number, strahlte: number, flog: number, anlauf: number, w: FigurWerte, ereignisse: Ereignis[]): void {
-  if (k.zeit < anlauf) {
-    // Beim ersten Mal steht er still, bis die Kanone aufgeklappt ist
-    if (k.strahlRest === 0) k.vx = k.vy = 0;
-    return;
-  }
-  if (k.strahlRest === 0 && k.zeit === anlauf && k.strahlEnergie === 0) {
-    k.strahlRest = STRAHL.dauer;
-    k.strahlEnergie = STRAHL.energie;
-    ereignisse.push({ art: 'strahl', wer, was: 'bereit' });
-  }
-  if (k.strahlEnergie <= 0 || k.strahlRest === 0) {
-    k.angriff = -1;
-    wechsle(k, k.boden >= 0 ? Lage.Stehen : Lage.Luft);
-    return;
-  }
-  k.zeit = anlauf;
-  k.strahlt = 1;
-  k.strahlEnergie--;
-  if (!strahlte) ereignisse.push({ art: 'strahl', wer, was: 'an' });
-  // Erst geradeaus, dann immer dahin, wohin der Stick zeigt. Losgelassen bleibt er, wo er ist
-  if (!strahlte) k.strahlWinkel = k.blick > 0 ? 0 : 180;
-  if (Math.abs(x) >= 30 || Math.abs(y) >= 30) k.strahlWinkel = schwenke(k.strahlWinkel, richtungVon(x, y), STRAHL.schwenk);
-  // Dreht sich mit, aber nicht schon beim Zittern um die Senkrechte
-  const quer = kosinus(k.strahlWinkel);
-  if (Math.abs(quer) > 100) k.blick = quer > 0 ? 1 : -1;
-  k.schnellfall = 0;
-  k.vx = naehere(k.vx, 0, STRAHL.schub);
-  if (k.boden >= 0 && k.sprungVorgemerkt > 0) {
-    k.sprungVorgemerkt = 0;
-    k.boden = -1;
-    k.vy = w.sprungKraft;
-    ereignisse.push({ art: 'sprung', wer });
-  }
-  if (k.boden < 0) {
-    k.vy = naehere(k.vy, STRAHL.sinkt, STRAHL.schub);
-    // Mit gehaltener Sprungtaste hält er sich beim Feuern in der Luft, solange der Treibstoff reicht
-    duese(k, wer, 0, 0, tasten, flog, w, ereignisse);
-  }
-}
-
 /** Bewegung, Wurf und Hub während eines Spezialangriffs. */
 function fuehreSpezial(k: Kaempfer, wer: number, x: number, y: number, neu: number, w: FigurWerte, z: Zustand, ereignisse: Ereignis[]): void {
   const s = spezialVon(k, w);
@@ -1642,6 +1595,8 @@ function fuehreSpezial(k: Kaempfer, wer: number, x: number, y: number, neu: numb
   if (s.ritter && k.zeit === s.anlauf + 1) ritte(z, wer, s.ritter, ereignisse);
   if (s.lawine && k.zeit === s.anlauf + 1) lawine(z, wer, s.lawine, ereignisse);
   if (s.steht && k.zeit <= s.steht) k.vx = k.vy = 0;
+  if (s.strahl && k.zeit === s.anlauf + 1) ereignisse.push({ art: 'strahl', wer, was: 'an' });
+  if (s.strahl && k.zeit === s.anlauf + s.aktiv + 1) ereignisse.push({ art: 'strahl', wer, was: 'ende' });
   if (s.hub) {
     // Holt kurz in der Luft Schwung
     if (k.zeit < s.hub[0] && k.boden < 0) k.vy = Math.max(k.vy, -45);
@@ -1779,7 +1734,7 @@ function bewege(
 ): void {
   // Eingaben von außen nie ungeprüft übernehmen: immer ganz und begrenzt.
   let x = begrenze(roh.x | 0, -100, 100);
-  const y = begrenze(roh.y | 0, -100, 100), zielX = x;
+  const y = begrenze(roh.y | 0, -100, 100);
   if (x > -EINGABE.tot && x < EINGABE.tot) x = 0;
   const tasten = roh.tasten | 0;
   const neu = tasten & ~k.letzteTasten;
@@ -1815,12 +1770,8 @@ function bewege(
   }
   if (k.lage === Lage.Getroffen && k.betaeubt > 0) k.kettenZeit = KAMPF.kettePause;
   else if (k.kettenZeit > 0 && --k.kettenZeit === 0) { k.kette = 0; k.kettenSchlag = -1; }
-  const flog = k.fliegt, strahlte = k.strahlt;
-  k.fliegt = k.strahlt = 0;
-  if (k.strahlRest > 0 && (--k.strahlRest === 0 || k.strahlEnergie <= 0)) {
-    k.strahlRest = k.strahlEnergie = 0;
-    ereignisse.push({ art: 'strahl', wer, was: 'ende' });
-  }
+  const flog = k.fliegt;
+  k.fliegt = 0;
   k.zeit = Math.min(k.zeit + 1, 1_000_000);
   if (k.superVorgemerkt > 0) k.superVorgemerkt--;
   if (k.schutz > 0) k.schutz--;
@@ -1932,20 +1883,11 @@ function bewege(
     if (k.lage === Lage.LuftAusweichen) k.luftAusweichenFrei = 1;
     if (Math.abs(x) >= 40) k.blick = x > 0 ? 1 : -1;
     k.super = k.superVorgemerkt = k.schildVorgemerkt = k.sprungVorgemerkt = 0;
-    k.schnellfall = k.strahlRest = k.strahlEnergie = 0;
+    k.schnellfall = 0;
     schlage(k, wer, Schlag.Super, ereignisse);
   }
   // Springen und Schlag im selben Augenblick gedrückt (auch mit einem Daumen): erst abspringen, der Schlag folgt in der Luft
   const erstSpringen = k.boden >= 0 && k.sprungVorgemerkt > 0 && !(tasten & Taste.Schild) && (k.sprungVorgemerkt === k.angriffVorgemerkt || k.sprungVorgemerkt === k.spezialVorgemerkt);
-  // Dauerstrahl unterbrochen (Treffer, Landung): Am Boden feuert er von selbst weiter. In der Luft nur mit gehaltener Spezialtaste, sonst käme er nicht mehr zurück. Nur frisch mit hoch in der Luft bleibt sie der rettende Raketenstart, im Flug mit gehaltener Sprungtaste dagegen nicht
-  const raketenstart = k.boden < 0 && !(tasten & Taste.Springen) && k.spezialVorgemerkt > 0 && sy >= EINGABE.runterAb;
-  if (k.strahlRest > 0 && bereit && !erstSpringen && !raketenstart && k.lage !== Lage.Angriff && (k.boden >= 0 || (tasten & Taste.Spezial)) && !(tasten & Taste.Schild)) {
-    if (Math.abs(sx) >= 40) k.blick = sx > 0 ? 1 : -1;
-    k.angriff = Schlag.Super;
-    k.angriffVorgemerkt = k.spezialVorgemerkt = k.sprungVorgemerkt = k.getroffen = k.laedt = k.ladung = k.schnellfall = 0;
-    wechsle(k, Lage.Angriff);
-    k.zeit = w.spezial[4]!.anlauf - STRAHL.bereit;
-  }
   const spezial = bereit && !erstSpringen && k.lage !== Lage.Angriff && k.spezialVorgemerkt > 0 ? waehleSpezial(k, sx, sy) : -1;
   // Angriff und Schild fast gleichzeitig: Aus dem Schlag wird noch ein Griff
   if (k.boden >= 0 && k.lage === Lage.Angriff && k.laedt === 0 && k.zeit <= 3 && k.angriff <= Schlag.Lauf && (neu & Taste.Schild)) packe(k, wer, 0, ereignisse);
@@ -2038,7 +1980,6 @@ function bewege(
     }
     if (k.lage === Lage.Angriff) {
       fuehreSpezial(k, wer, x, y, neu, w, z, ereignisse);
-      if (spezialVon(k, w)?.strahl) feuere(k, wer, zielX, y, tasten, strahlte, flog, spezialVon(k, w)!.anlauf, w, ereignisse);
     }
   } else if (k.lage === Lage.Getroffen && k.amEnde === 2) {
     // Fliegt geradeaus hinaus: kein Lenken, keine Schwerkraft, keine Landung

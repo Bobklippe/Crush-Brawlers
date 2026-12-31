@@ -107,9 +107,6 @@ export class TouchGamepad {
     this.stern.classList.toggle('an', bereit);
   }
 
-  /** Beepbobs Dauerstrahl wurde in der Luft unterbrochen: Die Spezialtaste pulsiert türkis, gehalten feuert er weiter. */
-  setzeStrahl(bereit: boolean): void { this.el.classList.toggle('strahlbereit', bereit); }
-
   /** In den Drachenkrallen: Die Angriffstaste blinkt schnell, damit man weiß, was zu tun ist. */
   setzeKralle(an: boolean): void { this.el.classList.toggle('kralle', an); }
 

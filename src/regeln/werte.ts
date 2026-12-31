@@ -353,16 +353,6 @@ export const MOND = {
 /** Superleiste. Sie füllt sich mit jedem Prozent, das man austeilt oder einsteckt, und bleibt nach einem Rauswurf erhalten. */
 export const SUPER = { voll: 1000, teiltAus: 10, stecktEin: 6, /** Sofort dazu für einen perfekten Block. */ perfekt: 120 } as const;
 
-/**
- * Beepbobs Dauerstrahl. Er feuert von selbst, `energie` Schritte lang. `dauer`: So lange bleibt der Rest erhalten, wenn ihn ein Treffer unterbricht.
- * Er trifft alle `takt` Schritte. Er zielt rundherum dahin, wohin der Stick zeigt, und schwenkt höchstens `schwenk` Grad je Schritt. `start`: Abstand der Mündung von der Schulter und Höhe der Schulter. Er hat keinen Rückstoß: Beepbob bremst ab und steht, in der Luft sinkt er nur langsam.
- */
-export const STRAHL = {
-  energie: 126, dauer: 480, takt: 8, schaden: 2, stoss: [92, 38], basis: 60, wachs: 17,
-  start: [1200, 1400], halb: 400, weite: 11000, schwenk: 24, bereit: 4,
-  schub: 26, sinkt: -30,
-} as const;
-
 export const KAMPF = {
   leben: 3,
   /** Vorlauf mit „3, 2, 1“. */

@@ -1,7 +1,7 @@
 import { AddEquation, Color, CustomBlending, DoubleSide, Group, Mesh, OneFactor, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import { einstellungen } from '../einstellungen';
 import { Schlag } from '../regeln/angriffe';
-import { Lage, spezialVon, type Zustand } from '../regeln/spiel';
+import { Lage, spezialVon, strahlt, type Zustand } from '../regeln/spiel';
 import { BLITZ } from '../regeln/werte';
 import { Form, type Teilchensystem } from './effekte';
 import type { FigurBild } from './figur';
@@ -104,7 +104,9 @@ export class Gewalten {
       const s = spezialVon(k, f.werte), zz = k.zeit - 1 + a;
       if (!s) return;
       if (zz < s.anlauf + 4 && !s.reitet) dunkel = Math.max(dunkel, (einstellungen.ruhig ? 0.2 : 0.62) * Math.min(1, Math.max(0, zz) / 7));
-      if (s.folge) { this.teilchen.stil = f.superstil; dunkel = Math.max(dunkel, this.leuchtfeuer(dt, i, k.x / 1000, k.y / 1000, k.blick, k.boden >= 0, zz, s.anlauf, s.aktiv, f)); this.teilchen.stil = null; }
+      // Beepbobs Plasmastrahl zeichnet `plasma.ts`, hier wird es dabei nur dunkler
+      if (s.strahl) { if (strahlt(k, f.werte)) dunkel = Math.max(dunkel, einstellungen.ruhig ? 0.12 : 0.42); }
+      else if (s.folge) { this.teilchen.stil = f.superstil; dunkel = Math.max(dunkel, this.leuchtfeuer(dt, i, k.x / 1000, k.y / 1000, k.blick, k.boden >= 0, zz, s.anlauf, s.aktiv, f)); this.teilchen.stil = null; }
     });
     return dunkel;
   }
