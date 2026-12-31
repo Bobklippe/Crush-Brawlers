@@ -22,6 +22,17 @@ Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilder
 
 # Nächste Ausgabe
 
+## Angriffe und Fähigkeiten
+
+### Greifen und Hochheben sieht jetzt echt aus
+
+Greift ihr jemanden, fassen die Hände wirklich dort an, wo der andere steht. Vorher griff zum Beispiel Beepbob bei Adnaya in die Luft. Jetzt bückt er sich tief, packt sie in der Mitte, steht auf und hält sie mit gestreckten Armen vor sich. Alle anderen werden waagerecht über den Kopf gehoben. Auch Adnaya kann das: Sie packt Große an den Beinen, stemmt sie hoch und hält sie oben in der Mitte. Würfe beginnen oben, treffen aber genauso weit und stark wie vorher.
+
+1. Nah herangehen, dann Schild und Angriff zusammen drücken.
+2. Festhalten: Mit Angriff stößt ihr zu.
+3. Eine Richtung drücken, um zu werfen: nach vorn, zurück, hoch oder runter.
+4. Werdet ihr selbst gehalten, drückt schnell Angriff, um euch loszureißen.
+
 ## Arenen
 
 ### Der Sturm auf dem Dachgarten ist schwächer
@@ -60,6 +71,7 @@ Online läuft der Kampf weiter, während das Menü offen ist. Deshalb gibt es do
 
 ## Bitte testen
 
+- Greifen und Hochheben mit verschiedenen Crushes: Sieht es bei jedem Größenunterschied gut aus?
 - Pausemenü auf echten Handys: Trefft ihr alle Knöpfe gut, und fehlt euch etwas?
 
 - Abstimmen zu dritt oder mehr auf echten Handys: Ist klar, was gerade gilt und wer entscheidet?

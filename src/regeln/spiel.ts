@@ -5,6 +5,7 @@
 import type { Arena } from './arena';
 import { hoeheBei, hofplatz, mondplatz, zerteilt } from './arena';
 import { Schlag, type Angriff, type Spezial, type Sturz } from './angriffe';
+import { HEBEN, halteort } from './heben';
 import { bewegeGeschosse, lawine, ritte, wirf } from './geschosse';
 import { FLUT, gezeiten, rettung, SCHEIBE, stelle, wasserstand } from './leuchtturm';
 import { BESESSEN, BLUMEN, BLUMENORTE, dreheUhr, dunkel, GIFT, giftstand, GLOCKE, HAENDE, imMondschein, istNacht, MONDSCHEIN, nachtlaenge, nachtzeit, ROSEN, SPIEGEL, Spuk, spukdauer, spukzeit, TAG, Teil as Burgteil } from './burg';
@@ -131,6 +132,8 @@ export interface Kaempfer {
   /** Wen man festhält oder wer einen festhält, sonst -1. */
   partner: number;
   halteRest: number;
+  /** Wie weit der Greifende den anderen schon hochgehoben hat, siehe heben.ts. */
+  gehoben: number;
   stossPause: number;
   griffSperre: number;
   letzteRichtung: number;
@@ -406,6 +409,7 @@ export function neuerKaempfer(arena: Arena): Kaempfer {
     muedeZeit: 0,
     partner: -1,
     halteRest: 0,
+    gehoben: 0,
     stossPause: 0,
     griffSperre: 0,
     letzteRichtung: 0,
@@ -533,7 +537,7 @@ export function pruefsumme(z: Zustand): number {
     nimm(k.prozent); nimm(k.leben); nimm(k.ausSeit); nimm(k.angriff); nimm(k.angriffVorgemerkt); nimm(k.gehalten); nimm(k.laedt); nimm(k.ladung);
     nimm(k.getroffen); nimm(k.starre); nimm(k.betaeubt); nimm(k.taumelt); nimm(k.schutz); nimm(k.amEnde);
     nimm(k.schild); nimm(k.schildVorgemerkt); nimm(k.stickFrei); nimm(k.weichtAus); nimm(k.luftAusweichenFrei); nimm(k.muede); nimm(k.muedeZeit);
-    nimm(k.partner); nimm(k.halteRest); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.kette); nimm(k.kettenSchlag); nimm(k.kettenZeit); nimm(k.gebannt);
+    nimm(k.partner); nimm(k.halteRest); nimm(k.gehoben); nimm(k.stossPause); nimm(k.griffSperre); nimm(k.letzteRichtung); nimm(k.kantenGriffe); nimm(k.serie); nimm(k.kette); nimm(k.kettenSchlag); nimm(k.kettenZeit); nimm(k.gebannt);
     nimm(k.spezialVorgemerkt); nimm(k.merkX); nimm(k.merkY); nimm(k.seiteFrei); nimm(k.hilflos); nimm(k.super); nimm(k.superVorgemerkt); nimm(k.zielX); nimm(k.zielGross); nimm(k.zielRest); nimm(k.versteckt); nimm(k.trost); nimm(k.gerissen); nimm(k.restSchaden); nimm(k.hitze); nimm(k.fessel); nimm(k.giftig); nimm(k.spiegelTraf); nimm(k.flugWeg); nimm(k.fliegt); nimm(k.wartet);
   }
   for (const g of z.geschosse) {
@@ -1050,7 +1054,7 @@ function fahreMit(z: Zustand, arena: Arena): void {
   for (const k of z.kaempfer) {
     const p = arena.plattformen[k.boden];
     // Auch wer geschoben oder gehalten wird, bleibt mit den Füßen auf dem Hügel
-    if (p?.profil) k.y = hoeheBei(p, k.x);
+    if (p?.profil && !(k.lage === Lage.Gehalten && k.partner >= 0)) k.y = hoeheBei(p, k.x);
     if (p?.weg) {
       loese(k, z.kaempfer);
       k.boden = -1;
@@ -1351,6 +1355,9 @@ function loese(k: Kaempfer, alle: readonly Kaempfer[]): void {
   k.partner = -1;
   if (!o) return;
   o.partner = -1;
+  // Wer hochgehoben war, fällt von dort oben herunter
+  for (const [q, h] of [[k, o], [o, k]] as const) if (q.lage === Lage.Gehalten && h.gehoben > 0) { q.boden = -1; q.vy = 0; }
+  k.gehoben = o.gehoben = 0;
   if (o.lage === Lage.Gehalten || o.lage === Lage.Halten) wechsle(o, o.boden >= 0 ? Lage.Stehen : Lage.Luft);
 }
 
@@ -1384,6 +1391,7 @@ function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
     k.vx = o.vx = o.vy = 0;
     k.halteRest = Math.min(GRIFF.haltenGrund + ((o.prozent * GRIFF.haltenJeProzent) / 100 | 0), GRIFF.haltenHoechstens);
     k.stossPause = GRIFF.stossPause;
+    k.gehoben = 0;
     k.angriffVorgemerkt = 0;
     o.angriff = -1;
     o.laedt = o.ladung = o.betaeubt = 0;
@@ -1402,9 +1410,15 @@ function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
     if (k.lage === Lage.Halten) {
       // Beide bleiben auf der Fläche
       k.x = begrenze(k.x, p.links + (k.blick < 0 ? GRIFF.abstand : 0), p.rechts - (k.blick > 0 ? GRIFF.abstand : 0));
-      o.x = k.x + k.blick * GRIFF.abstand;
-      o.y = k.y;
+      k.gehoben = begrenze(k.zeit - HEBEN.packt, 0, HEBEN.schritte);
+      const wo = halteort((werte[von] ?? werte[0])!, (werte[k.partner] ?? werte[0])!, k.gehoben, GRIFF.abstand);
+      o.x = k.x + k.blick * wo.vorn;
+      o.y = k.y + wo.hoch;
       if (k.halteRest > 0) return;
+      // Losgerissen landet er vor dem anderen auf den Füßen
+      o.x = k.x + k.blick * GRIFF.abstand;
+      o.y = p.profil ? hoeheBei(p, o.x) : k.y;
+      k.gehoben = 0;
       loese(k, alle);
       for (const q of [k, o]) {
         q.griffSperre = GRIFF.sperre;
@@ -1420,12 +1434,16 @@ function griffe(z: Zustand, werte: readonly FigurWerte[], arena: Arena, ereignis
     // Bahn durch drei Punkte, damit man den Schwung sieht
     const n = w.anlauf, t = Math.min(k.zeit, n), halb = n * n;
     const a = (n - t) * (n - 2 * t), b = 4 * t * (n - t), c = t * (2 * t - n);
+    // Los geht es dort, wo er gerade gehalten wird. Das Ende der Bahn ist immer gleich, davon hängt der Flug ab
+    const wo = halteort((werte[von] ?? werte[0])!, (werte[k.partner] ?? werte[0])!, k.gehoben, GRIFF.abstand);
+    const mitte = Math.max(w.bahn[1], k.angriff === Schlag.WurfTief ? wo.hoch : k.angriff === Schlag.WurfHoch ? wo.hoch - 700 : (wo.hoch + w.bahn[3]) >> 1);
     o.boden = -1;
-    o.x = k.x + k.blick * (((GRIFF.abstand * a + w.bahn[0] * b + w.bahn[2] * c) / halb) | 0);
-    o.y = k.y + Math.max(0, ((w.bahn[1] * b + w.bahn[3] * c) / halb) | 0);
+    o.x = k.x + k.blick * (((wo.vorn * a + w.bahn[0] * b + w.bahn[2] * c) / halb) | 0);
+    o.y = k.y + Math.max(0, ((wo.hoch * a + mitte * b + w.bahn[3] * c) / halb) | 0);
     if (k.zeit < n) return;
     const auf = k.partner;
     k.partner = o.partner = -1;
+    k.gehoben = 0;
     o.griffSperre = GRIFF.sperre;
     schleudere(z, { von, auf, a: w, schaden: w.schaden, richtung: k.blick, angriff: k.angriff, x: o.x, y: o.y + 900 }, (werte[auf] ?? werte[0])!, arena, ereignisse);
   });
@@ -2405,7 +2423,7 @@ function verschiebe(
     // Über die Kante schiebt die Böe niemanden, der auf den Füßen steht
     // Bei Schräglage dagegen rutscht man auch hinunter, außer hinter dem Schild
     if (p && wind && k.x >= p.links && k.x <= p.rechts) k.x = arena.schiff && k.lage !== Lage.Schild ? k.x + wind : begrenze(k.x + wind, p.links, p.rechts);
-    if (p && k.x >= p.links && k.x <= p.rechts) { if (p.profil) k.y = hoeheBei(p, k.x); return; }
+    if (p && k.x >= p.links && k.x <= p.rechts) { if (p.profil && !(k.lage === Lage.Gehalten && k.partner >= 0)) k.y = hoeheBei(p, k.x); return; }
     // Steht der Aufzug auf Deckhöhe, läuft man einfach darüber
     if (p && (arena.schiff || arena.burg)) {
       const i = arena.plattformen.findIndex((q) => q !== p && !q.weg && Math.abs(q.oben - k.y) <= 60 && k.x >= q.links && k.x <= q.rechts);

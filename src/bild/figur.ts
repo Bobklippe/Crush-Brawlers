@@ -15,6 +15,7 @@ import { einstellungen } from '../einstellungen';
 import { Exo } from './exo';
 import { Ausdruck, MIENE, type Miene, type MundOrt } from './ausdruck';
 import { Form, type Teilchensystem } from './effekte';
+import { Griffhaltung, type Griffpaar } from './griff';
 import { Kette } from './kette';
 import { Klingenbogen } from './klingenbogen';
 import { stilVon, type Stil } from './spurstil';
@@ -258,6 +259,8 @@ export class FigurBild {
       if (!k) throw new Error(`Knochen fehlt: ${x}`);
       return k;
     });
+    figur.updateWorldMatrix(true, true);
+    this.griff = new Griffhaltung(knochen, (this.werte.bildHoehe ?? this.werte.hoehe) / 1000);
     // Ein selbst gebauter Skin bringt eigene schwingende Teile mit, siehe skinmodell.ts
     this.weiches = new Weiches(knochen, skin ? weichFuer(name, (n) => knochen.has(n)) : WEICH[name]);
     if (skin) Object.assign(this.weiches, { haube: skin.haube, gepaeck: skin.gepaeck });
@@ -480,15 +483,38 @@ export class FigurBild {
     this.ausdruck.schritt(k.starre > 0 ? dt * 0.35 : dt, zeit, L === Lage.Getroffen ? 0 : dv * k.blick, this.schau, folgt, muede, m, L === Lage.Haengen || L === Lage.Hochziehen ? 0.3 : 1);
   }
 
+  /** Setzt `Welt` vor jedem Bild: wen sie greift, und von wem sie gehalten wird. */
+  packt: Griffpaar | null = null;
+  gehaltenVon: Griffpaar | null = null;
+  readonly griff: Griffhaltung;
+  /** Quer in den Händen eines anderen, und der Rest vom Weg nach dem Loslassen. */
+  private quer = 0;
+  private wurdeGehalten = false;
+  private readonly rest = new Vector3();
+  private readonly zuletzt = new Vector3();
+
   /** Schwerelosigkeit, 0 bis 1: Dann legt sie sich in die Bewegung und wiegt sich. */
   schwebt = 0;
 
   schritt(dt: number, zeit: number, alt: Kaempfer, neu: Kaempfer, a: number): void {
     const altY = fussVon(alt), neuY = fussVon(neu), sprung = Math.abs(neu.x - alt.x) > 1500 || Math.abs(neuY - altY) > 1500;
     const u = sprung ? 1 : a;
-    const x = MathUtils.lerp(alt.x, neu.x, u) / 1000;
+    this.griff.zurueck();
+    let x = MathUtils.lerp(alt.x, neu.x, u) / 1000;
     // Beim Mondritt steht sie oben auf dem Mond
-    const y = MathUtils.lerp(altY, neuY, u) / 1000;
+    let y = MathUtils.lerp(altY, neuY, u) / 1000;
+    const g0 = this.gehaltenVon;
+    if (g0) {
+      // In fremden Händen: Die Griffstelle liegt genau in den Händen, der Körper dreht sich darum
+      this.quer = g0.winkel;
+      x = g0.x + Math.sin(g0.winkel) * g0.stelle;
+      y = g0.y - Math.cos(g0.winkel) * g0.stelle;
+    } else this.quer = MathUtils.damp(this.quer, 0, 15, dt);
+    // Beim Packen und Loslassen gleitet sie hinüber, statt zu springen
+    if (this.wurdeGehalten !== !!g0) { this.rest.set(this.zuletzt.x - x, this.zuletzt.y - y, 0); if (sprung || this.rest.length() > 2.6) this.rest.set(0, 0, 0); this.wurdeGehalten = !!g0; }
+    this.rest.multiplyScalar(Math.exp(-dt * (neu.lage === Lage.Getroffen ? 24 : 16)));
+    x += this.rest.x; y += this.rest.y;
+    this.zuletzt.set(x, y, 0);
     const vx = neu.vx * 0.06, vy = neu.vy * 0.06;   // Meter pro Sekunde
     this.da = neu.lage !== Lage.Besiegt;
     this.gruppe.visible = this.da && neu.versteckt === 0;
@@ -498,7 +524,7 @@ export class FigurBild {
     }
     // Beim Einschlag zittert das Opfer, beim Aufladen die Kämpferin
     const zitter = neu.starre > 0 && neu.lage === Lage.Getroffen ? 0.055 : neu.laedt > 0 ? 0.006 + neu.ladung * 0.0004 : 0;
-    this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, this.vor);
+    this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, this.vor + (g0?.davor ?? 0));
     this.salto += dt;
     this.lande += dt;
     this.stoss += dt;
@@ -508,11 +534,9 @@ export class FigurBild {
     // An der Kante dreht sie sich fast ganz zur Wand
     const amRand = neu.lage === Lage.Haengen || neu.lage === Lage.Hochziehen;
     if (this.fest !== null) this.gier = this.fest;
-    else this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? (this.exo && neu.lage === Lage.Angriff && (neu.angriff === Schlag.SpezialStand || neu.angriff === Schlag.Super) ? Math.PI / 2 : 1.34) : neu.lage === Lage.Sieg ? 0.5 : 1.12) * (amRand ? 1 : this.aussehen.weg ?? 1) - this.gier) * (1 - Math.exp(-dt * 20));
+    else this.gier += (neu.blick * (this.packt && !this.packt.wirft && this.packt.art !== 'klein' && this.packt.hebt > 0.3 ? 0.55 : g0 && g0.winkel !== 0 ? 0.95 : amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? (this.exo && neu.lage === Lage.Angriff && (neu.angriff === Schlag.SpezialStand || neu.angriff === Schlag.Super) ? Math.PI / 2 : 1.34) : neu.lage === Lage.Sieg ? 0.5 : 1.12) * (amRand ? 1 : this.aussehen.weg ?? 1) - this.gier) * (1 - Math.exp(-dt * 20));
     this.dreh.rotation.y = this.gier;
-    // Über dem Kopf der Werferin liegt man quer
-    const quert = neu.lage === Lage.Gehalten && neu.boden < 0 && neu.partner >= 0;
-    this.dreh.rotation.z = quert ? MathUtils.damp(this.dreh.rotation.z, neu.blick * 1.25, 13, dt) : MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) + this.schwebt * (Math.sin(zeit * 0.9 + x) * 0.13 - MathUtils.clamp(vx * 0.05, -0.4, 0.4)) : 0, this.schwebt > 0.3 ? 4 : 9, dt);
+    this.dreh.rotation.z = MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !g0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) + this.schwebt * (Math.sin(zeit * 0.9 + x) * 0.13 - MathUtils.clamp(vx * 0.05, -0.4, 0.4)) : 0, this.schwebt > 0.3 ? 4 : 9, dt);
 
     // Federndes Stauchen und Strecken
     const ziel = amRand ? 1 : neu.lage === Lage.Absprung ? 0.90 : neu.boden < 0 ? 1 + Math.min(0.10, Math.abs(vy) * 0.0055) : 1;
@@ -535,6 +559,7 @@ export class FigurBild {
       this.kipp.rotation.z = -this.lehnt * neu.blick;
       this.gruppe.position.x += this.lehnt * neu.blick * 0.42;
     }
+    this.kipp.rotation.z += this.quer;
     // Vor dem großen Schrei bläst sie sich auf
     const luftig = this.aussehen.ruft && neu.lage === Lage.Angriff && neu.ladung > 0 && (neu.laedt > 0 || (neu.angriff === Schlag.SpezialStand && neu.zeit < 9)) ? Math.min(44, neu.ladung) * 0.0042 : 0;
     const quer = 1 / Math.sqrt(this.staucht) + luftig;
@@ -724,12 +749,14 @@ export class FigurBild {
       this.gruppe.updateMatrixWorld(true);
       pendle(altern);
     }
+    this.griff.beuge(dt, this.packt, neu.blick);
     this.exo?.ziele(neu.starre > 0 ? 0 : dt, zeit, neu);
     this.exo?.glimme(neu.starre > 0 ? 0 : dt, zeit, neu);
     // Beim Abklopfen und Schnaufen geht der Körper mit
     this.stauchV -= this.glut.schritt(altern, zeit, neu, !!schwingt, this.spurstil) * 1.5;
     if (this.name === 'adnaya') this.weiches.straeubt = this.glut.hitze.zeigt;
     this.zeigeAusdruck(dt, zeit, neu, vx, vy, hieb ? hieb.anlauf + hieb.aktiv : 0);
+    this.griff.fasse(this.packt, neu.blick);
     if (schwingt && altern > 0) {
       // Atmen und Vorbeugen kommen erst nach der Bewegung dazu und nehmen die Waffe mit
       const { aussen, innen } = this.waffe[waffe];
@@ -813,7 +840,7 @@ export class FigurBild {
       this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.6, y: y + 1.9 * gr + Math.random() * 0.4, z: -0.2, vy: -3, vx: 0.001, form: Form.Funke, streck: 9, g0: 0.10, g1: 0.02, dauer: 0.24, glut: 0.9 }, this.farbe, 0.7);
     }
     this.letztX = x;
-    this.mitte.set(x, y + this.aussehen.mitte, 0);
+    this.mitte.set(x - Math.sin(this.quer) * this.aussehen.mitte, y + Math.cos(this.quer) * this.aussehen.mitte, 0);
 
     const erscheint = neu.lage === Lage.Erscheinen;
     const zeitE = erscheint ? 1 - Math.min(1, neu.zeit / 32) : 0;

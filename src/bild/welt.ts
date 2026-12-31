@@ -23,6 +23,7 @@ import { machLeichter } from './leichter';
 import { GUETE, schaetze, sinke, steige, STUFEN, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
+import { griffpaar } from './griff';
 import { LeuchtturmBild } from './leuchtturm';
 import { BurgBild } from './burgruine';
 import { krallentiefe, Drachenschau, type Drachenlaut, type Szene as Drachenszene } from './drache';
@@ -760,6 +761,15 @@ export class Welt {
         const d = f.mitte.distanceTo(o.mitte);
         if (d < nah) { nah = d; f.schau = this.blicke[i]!.copy(o.mitte); f.schau.y += 0.55; }
       });
+    });
+    // Wer greift wen? Beide müssen es wissen, bevor sich einer bewegt
+    const dabei = this.figuren.slice(0, this.aktiv), masse = dabei.map((f) => f.griff.mass), wert = dabei.map((f) => f.werte);
+    for (const f of dabei) f.packt = f.gehaltenVon = null;
+    dabei.forEach((f, i) => {
+      const g = neu.kaempfer[i] && griffpaar(neu, alt, a, i, masse, wert), k = neu.kaempfer[i];
+      if (!g || !k) return;
+      f.packt = g.paar;
+      if (k.lage !== Lage.Greifen) dabei[g.mit]!.gehaltenVon = g.paar;
     });
     neu.kaempfer.forEach((kn, i) => {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);

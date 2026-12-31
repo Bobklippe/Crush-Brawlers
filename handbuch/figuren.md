@@ -21,6 +21,8 @@
 ## Kampf und Bild
 
 - Jede Figur hat einen Superangriff, der zu ihrem Stil passt: fünfter Eintrag in ihren Spezialangriffen, Bewegung `super` in Blender, eigener Klang. Auslösen mit Schild und Spezial.
+- Greifen, Heben und Werfen richten sich nach der sichtbaren Größe (`bildHoehe ?? hoehe`), für alle Figuren gleich: Regeln in `src/regeln/heben.ts` (bis 70 % der eigenen Größe vor der Brust halten, sonst waagerecht über dem Kopf), Bücken und Hände in `src/bild/griff.ts`. Kleine packen Große unten an den Beinen, oben hält jeder an der Körpermitte.
+  **Pflicht für jede neue Figur:** `bildHoehe` eintragen, wenn sie kleiner aussieht als ihre Trefferfläche, die üblichen Knochen für Arme, Beine, `huefte`, `bauch`, `brust`, `hals` haben und mit dem kleinsten und dem größten Crush in beide Richtungen prüfen: `node werkzeuge/heben.mjs <greifer> <gehaltene> [halten|wurf]`. Wesen ohne Arme oder Beine brauchen dort eine eigene Lösung.
 - Jede Figur hat zwei Stampfer (in der Luft runter und Angriff oder Spezial): Feld `sturz` in `angriffe.ts`, Ablauf `fuehreSturz` in `spiel.ts`, Bewegungen `ltief` und `sturz`, Bild in `src/bild/stampfer.ts`, Tests in `tests/stampfer.test.ts`.
 - Umdrehen geht mitten im Schlag (`drehe` in `spiel.ts`, Grenzen in `UMDREHEN`): Ausholen dreht mit, Ausklingen bricht ab. Vorgemerkte Schläge merken sich die Richtung vom Druck.
 - Im Kampf erkennt man jede Figur an weichem Licht von hinten in ihrer Spielerfarbe (`uSpieler` in `material.ts`, `REINFARBEN`), einer gemalten Farbspur bei Tempo
