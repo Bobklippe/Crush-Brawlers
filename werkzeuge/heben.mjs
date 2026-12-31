@@ -1,4 +1,5 @@
-// Greifen, Heben und Werfen bei allen Größenunterschieden. Aufruf: node werkzeuge/heben.mjs [greifer,…|alle] [gehaltene,…|alle] [halten|wurf] [adresse]
+// Greifen, Heben und Werfen bei allen Größenunterschieden. Aufruf: node werkzeuge/heben.mjs [greifer,…|alle] [gehaltene,…|alle] [halten|wurf|zappeln] [adresse]
+// zappeln: oben ruhig gehalten, unten drückt der Gehaltene schnell zum Befreien.
 // Jede neue Figur hier gegen den kleinsten und den größten Crush prüfen. Bilder: pruefbilder/heben_<greifer>_<gehaltener>.png, von links nach rechts der Ablauf.
 import { starteBrowser } from './browser.mjs';
 const ALLE = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'], [wer = 'alle', wen = 'alle', was = 'halten', adresse = process.env.SEITE ?? 'http://localhost:5173/'] = process.argv.slice(2);
@@ -16,22 +17,23 @@ for (const a of liste(wer)) for (const b of liste(wen)) {
     const c = document.createElement('style'); c.textContent = 'body * { visibility: hidden !important } canvas { visibility: visible !important }'; document.head.append(c);
     document.querySelectorAll('.ruf, .tafel, .rad').forEach((e) => { e.style.visibility = 'hidden'; });
   });
-  const auf = async (folge) => s.evaluate((folge) => {
+  const auf = async (folge, weiter = false) => s.evaluate(([folge, weiter]) => {
     const p = window.pruefung, [x, y] = p.zustand().kaempfer;
-    for (const [k, r] of [[x, 1], [y, -1]]) Object.assign(k, { x: r * -420, y: 0, vx: 0, vy: 0, boden: 0, lage: 0, zeit: 0, blick: r, partner: -1, griffSperre: 0, prozent: 60, starre: 0, schutz: 0, gehoben: 0 });
+    if (!weiter) for (const [k, r] of [[x, 1], [y, -1]]) Object.assign(k, { x: r * -420, y: 0, vx: 0, vy: 0, boden: 0, lage: 0, zeit: 0, blick: r, partner: -1, griffSperre: 0, prozent: 60, starre: 0, schutz: 0, gehoben: 0 });
     p.welt.fest = { auge: { x: 0.2, y: 1.7, z: 8.4 }, ziel: { x: 0.2, y: 1.55, z: 0 } };
     const v = p.welt.figuren[0].mitte.clone(); p.welt.fest.auge = v.clone().set(0.1, 1.75, 6.6); p.welt.fest.ziel = v.clone().set(0.1, 1.45, 0);
-    folge.forEach(([n, e = {}]) => { for (let i = 0; i < n; i++) p.lauf(1, e, true, {}); });
+    folge.forEach(([n, e = {}, druck]) => { for (let i = 0; i < n; i++) p.lauf(1, e, true, druck && i % 6 === 0 ? { tasten: 2 } : {}); });
     return [p.zustand().kaempfer[0].lage, p.zustand().kaempfer[0].gehoben];
-  }, folge);
+  }, [folge, weiter]);
   const G = { tasten: 10 }, ab = [[1, G]], r = {};
   const szenen = was === 'wurf'
     ? [['x', 100], ['x', -100], ['y', 100], ['y', -100]].flatMap(([q, v]) => [6, 11, 20].map((n) => [...ab, [24, r], [n, { [q]: v }]]))
     : [5, 8, 11, 15, 18, 26].map((n) => [...ab, [n, r]]);
-  const bilder = []; for (const f of szenen) { await auf(f); bilder.push((await s.screenshot()).toString('base64')); }
+  if (was === 'zappeln') szenen.splice(0, 9, ...[[24, false], [24, true]].flatMap(([n, druck]) => [[...ab, [12, r], [n - 12, r, druck]], ...[1, 2, 3, 4, 5].map(() => [[4, r, druck]])]));
+  const bilder = []; for (const f of szenen) { await auf(f, f[0] !== ab[0]); bilder.push((await s.screenshot()).toString('base64')); }
   const spalten = 6, z = Math.ceil(bilder.length / spalten);
   await s.setViewportSize({ width: B * spalten, height: H * z });
   await s.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${spalten},${B}px)">${bilder.map((x) => `<img src="data:image/png;base64,${x}" width="${B}" height="${H}">`).join('')}</body>`);
-  await s.screenshot({ path: `pruefbilder/heben_${was === 'wurf' ? 'wurf_' : ''}${a}_${b}.png` }); await s.close();
+  await s.screenshot({ path: `pruefbilder/heben_${was === 'halten' ? '' : `${was}_`}${a}_${b}.png` }); await s.close();
 }
 await br.close();

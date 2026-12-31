@@ -1,6 +1,6 @@
 import { Traegheit } from './traegheit';
 import {
-  AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3,
+  AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SkinnedMesh, Vector3,
   type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
 } from 'three';
 import { Farbspur } from './farbspur';
@@ -15,7 +15,7 @@ import { einstellungen } from '../einstellungen';
 import { Exo } from './exo';
 import { Ausdruck, MIENE, type Miene, type MundOrt } from './ausdruck';
 import { Form, type Teilchensystem } from './effekte';
-import { Griffhaltung, type Griffpaar } from './griff';
+import { Griffhaltung, type Griffpaar, type Zappelart } from './griff';
 import { Kette } from './kette';
 import { Klingenbogen } from './klingenbogen';
 import { stilVon, type Stil } from './spurstil';
@@ -86,6 +86,8 @@ interface Aussehen {
   ruft?: boolean;
   /** So weit dreht sie sich vom Betrachter weg, 1 ist normal. */
   weg?: number;
+  /** So wehrt sie sich, wenn jemand sie festhält. */
+  zappelt: Zappelart;
   mund: MundOrt;
   /** Schweres an einer Kette: Glieder von der Hand nach außen, Länge und Radius des Gewichts, Kugeln am Körper. */
   kette?: { glieder: readonly string[]; ende: number; dick: number; koerper: readonly (readonly [string, number])[] };
@@ -96,28 +98,38 @@ interface Aussehen {
 }
 export const AUSSEHEN: Record<FigurName, Aussehen> = {
   tilda: {
+    // Strampelt wie auf dem Fahrrad und trommelt mit den Fäusten
+    zappelt: { tempo: 2.5, beine: 0.85, knie: 1.3, versatz: 0.5, hocke: 0.35, heben: 0.3, arme: 0.6, seit: 0.15, armversatz: 0.5, streckt: 0.5, windet: 0.2, baeumt: 0.12, schlaengelt: 0.1, kopf: 0.3, zerrt: 0.8 },
     schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['hammer', 0.68, 'hammer', 0.20], faust: ['handR', 0.16, 'unterarmR', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
     rennt: 3.7, geht: 1.5, breite: 0.86, kopf: 1.1, mitte: 0.95, gross: 1, mund: { y: 1.503, z: 0.170, neigt: 0.45, breit: 0.031, hoch: 0.036 },
   },
   onno: {
+    // Bäumt sich schwer auf, beide Beine zugleich, und rudert mit den Armen
+    zappelt: { tempo: 1.35, beine: 0.55, knie: 0.7, versatz: 0.08, hocke: 0.1, heben: 0.5, arme: 0.7, seit: 0.8, armversatz: 0.12, streckt: 0.9, windet: 0.15, baeumt: 0.5, schlaengelt: 0.1, kopf: 0.15, zerrt: 1.3 },
     schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null], ['super', null], ['sturz', 'hammer']], ausgeholt: 10,
     waffe: { hammer: ['kette6', 0.32, 'kette2', 0], faust: ['handL', 0.18, 'unterarmL', 0.02], fuss: ['fussR', 0.19, 'unterschenkelR', 0.04] },
     rennt: 3.1, geht: 1.4, breite: 1.06, kopf: 1.3, mitte: 0.95, gross: 1, mund: { y: 1.588, z: 0.226, neigt: 0.1, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
     kette: { glieder: [1, 2, 3, 4, 5, 6].map((i) => `kette${i}`), ende: 0.36, dick: 0.13, koerper: [['oberschenkelL', 0.15], ['oberschenkelR', 0.15], ['bauch', 0.24], ['brust', 0.25], ['kopf', 0.22]] },
   },
   adnaya: {
+    // Trotzanfall: winzige schnelle Tritte, Arme hoch, Kopfschütteln
+    zappelt: { tempo: 3.1, beine: 1.05, knie: 0.9, versatz: 0.5, hocke: 0.5, heben: 1.9, arme: 0.7, seit: 1.1, armversatz: 0.5, streckt: 1.3, windet: 0.25, baeumt: 0.1, schlaengelt: 0.12, kopf: 0.55, zerrt: 0.7 },
     schlaege: ADNAYAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', null], ['shoch', null], ['stief', null], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['handR', 0.08, 'unterarmR', 0], faust: ['handR', 0.08, 'unterarmR', 0], fuss: ['fussR', 0.10, 'unterschenkelR', 0] },
     rennt: 1.9, geht: 0.72, breite: 0.70, kopf: 0.60, mitte: 0.52, gross: 0.56, mund: { y: 0.613, z: 0.150, neigt: 0.35, breit: 0.026, hoch: 0.040 }, ruft: true, weg: 0.74,
   },
   kai: {
+    // Rudert im schweren Anzug wie eine Windmühle, die Beine stapfen in der Luft
+    zappelt: { tempo: 1.6, beine: 0.6, knie: 0.6, versatz: 0.5, hocke: 0.15, heben: 0.6, arme: 0.95, seit: 0.75, armversatz: 0.5, streckt: 1.2, windet: 0.3, baeumt: 0.05, schlaengelt: 0.05, kopf: 0.35, zerrt: 1.2 },
     schlaege: BEEPBOBS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', null], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 8,
     waffe: { hammer: ['klinge', 1.28, 'klinge', 0.30], faust: ['muendung', 0.05, 'unterarmR', 0.10], fuss: ['fussR', 0.24, 'unterschenkelR', 0.06] },
     // Der Helm hat keinen Mund, die Augen zeigen die Stimmung
     rennt: 4.2, geht: 2, breite: 1.12, kopf: 1.46, mitte: 1.12, gross: 1.22, mund: { y: 1.98, z: 0.12, neigt: 0, breit: 0, hoch: 0 }, exo: true,
   },
   sojina: {
+    // Windet sich geschmeidig wie ein Fisch, Beine eng zusammen
+    zappelt: { tempo: 1.8, beine: 0.75, knie: 1, versatz: 0.12, hocke: 0.05, heben: 0.2, arme: 0.55, seit: 0.4, armversatz: 0.3, streckt: 0.6, windet: 0.9, baeumt: 0.5, schlaengelt: 0.4, kopf: 0.25, zerrt: 1 },
     schlaege: SOJINAS_SCHLAEGE, spezial: [['sstand', 'hammer'], ['sseite', null], ['shoch', 'hammer'], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['griff', 1.0, 'griff', 0.30], faust: ['handL', 0.16, 'unterarmL', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
     rennt: 3.9, geht: 1.6, breite: 0.92, kopf: 1.22, mitte: 1.02, gross: 1.08, mund: { y: 1.503, z: 0.155, neigt: 0.4, breit: 0.030, hoch: 0.034 }, weg: 0.76,
@@ -469,7 +481,7 @@ export class FigurBild {
     else if (L === Lage.Schild && this.aussehen.ruft) m = MIENE.zugekniffen;
     else if (L === Lage.Angriff && this.aussehen.ruft) m = k.laedt > 0 || (k.angriff === Schlag.SpezialStand && k.zeit < 10) ? MIENE.luftholen : k.zielRest > 0 ? MIENE.lachen : k.zeit <= ende + 4 || k.zeit < 16 ? (k.angriff === Schlag.SpezialSeite || k.angriff === Schlag.SpezialHoch ? MIENE.lachen : MIENE.schrei) : null;
     else if (L === Lage.Angriff) m = k.laedt > 0 ? MIENE.anstrengung : k.zeit <= ende + 4 ? ((k.angriff >= Schlag.WuchtSeite && k.angriff <= Schlag.WuchtTief) || k.angriff === Schlag.Super ? MIENE.schrei : MIENE.anstrengung) : null;
-    else if (L === Lage.Gehalten) m = MIENE.schreck;
+    else if (L === Lage.Gehalten) m = this.griff.eifer > 0.4 ? MIENE.anstrengung : MIENE.schreck;
     else if (L === Lage.Liegen) m = MIENE.schmerz;
     else if (L === Lage.Sieg || this.jubel > 0) m = MIENE.freude;
     else if (L === Lage.Haengen || L === Lage.Hochziehen || L === Lage.Halten) m = MIENE.anstrengung;
@@ -487,6 +499,7 @@ export class FigurBild {
   packt: Griffpaar | null = null;
   gehaltenVon: Griffpaar | null = null;
   readonly griff: Griffhaltung;
+  private readonly koerper = new Quaternion();
   /** Quer in den Händen eines anderen, und der Rest vom Weg nach dem Loslassen. */
   private quer = 0;
   private wurdeGehalten = false;
@@ -495,6 +508,9 @@ export class FigurBild {
 
   /** Schwerelosigkeit, 0 bis 1: Dann legt sie sich in die Bewegung und wiegt sich. */
   schwebt = 0;
+
+  /** Vor allen `schritt`: Der Gehaltene reißt an den Händen, der Haltende spürt es. */
+  wehre(dt: number): void { this.griff.wehre(dt, this.gehaltenVon, this.aussehen.zappelt); }
 
   schritt(dt: number, zeit: number, alt: Kaempfer, neu: Kaempfer, a: number): void {
     const altY = fussVon(alt), neuY = fussVon(neu), sprung = Math.abs(neu.x - alt.x) > 1500 || Math.abs(neuY - altY) > 1500;
@@ -750,6 +766,7 @@ export class FigurBild {
       pendle(altern);
     }
     this.griff.beuge(dt, this.packt, neu.blick);
+    if (g0) this.griff.zappel(g0, this.aussehen.zappelt, this.dreh.getWorldQuaternion(this.koerper));
     this.exo?.ziele(neu.starre > 0 ? 0 : dt, zeit, neu);
     this.exo?.glimme(neu.starre > 0 ? 0 : dt, zeit, neu);
     // Beim Abklopfen und Schnaufen geht der Körper mit

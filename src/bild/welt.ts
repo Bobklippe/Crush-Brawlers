@@ -771,6 +771,7 @@ export class Welt {
       f.packt = g.paar;
       if (k.lage !== Lage.Greifen) dabei[g.mit]!.gehaltenVon = g.paar;
     });
+    for (const f of dabei) f.wehre(t);
     neu.kaempfer.forEach((kn, i) => {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });

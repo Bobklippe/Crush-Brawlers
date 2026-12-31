@@ -28,6 +28,30 @@ export interface Griffpaar {
   /** So weit liegt der andere vor der Kampfebene. */
   davor: number;
   boden: number;
+  /** Haltezeit, die noch bleibt. Sie sinkt schneller, wenn sich der Gehaltene wehrt. */
+  rest: number;
+  /** So stark reißt der Gehaltene gerade am Haltenden, etwa -1 bis 1. */
+  zerrt: number;
+}
+
+/**
+ * So wehrt sich eine Figur, wenn sie festgehalten wird. Winkel im Bogenmaß bei vollem Einsatz.
+ * Jede Figur bekommt ihre eigene Art (`zappelt` in `AUSSEHEN`), daran soll man sie erkennen.
+ */
+export interface Zappelart {
+  /** Runden je Sekunde bei vollem Einsatz. */
+  tempo: number;
+  /** Ausschlag der Beine, Beugen der Knie, und um wie viele Runden das rechte Bein nachläuft (0 beide zugleich, 0.5 im Wechsel). */
+  beine: number; knie: number; versatz: number;
+  /** Beide Beine angezogen (vorn, positiv) oder nach hinten gestreckt. */
+  hocke: number;
+  /** Arme: angehoben, Ausschlag vor und zurück, Ausschlag zur Seite (beides zusammen rudert), Versatz, gestreckte Ellbogen. */
+  heben: number; arme: number; seit: number; armversatz: number; streckt: number;
+  /** Rumpf: um die eigene Achse gedreht, durchgebogen, zur Seite. */
+  windet: number; baeumt: number; schlaengelt: number;
+  kopf: number;
+  /** Bewegt den ganzen Körper in den Händen. */
+  zerrt: number;
 }
 
 /** Hier packt man jemanden: Kleine an der Mitte, Gleiche an der Hüfte, Große an den Beinen. */
@@ -56,7 +80,7 @@ export function griffpaar(z: Zustand, alt: Zustand, a: number, wer: number, mass
     if (!o || !mo || !wo) return null;
     const art = griffart(wk, wo), stelle = griffstelle(art, mo), zeit = k.zeit - 1 + a;
     const fest = glatt(zeit, 0, GRIFF.anlauf) * (1 - glatt(zeit, GRIFF.anlauf + GRIFF.aktiv + 3, GRIFF.anlauf + GRIFF.aktiv + 14));
-    return { mit, paar: { art, hebt: 0, x: kx + k.blick * Math.min(nah / 1000, GRIFF.abstand / 1000 + 0.12), y: ky + stelle, stelle, winkel: 0, dick: mo.halb * 0.8, weit: 0.2, fest, wirft: false, haltung: fest, davor: 0, boden: ky } };
+    return { mit, paar: { art, hebt: 0, x: kx + k.blick * Math.min(nah / 1000, GRIFF.abstand / 1000 + 0.12), y: ky + stelle, stelle, winkel: 0, dick: mo.halb * 0.8, weit: 0.2, fest, wirft: false, haltung: fest, davor: 0, boden: ky, rest: 0, zerrt: 0 } };
   }
   if (k.lage !== Lage.Halten && k.lage !== Lage.Werfen) return null;
   const o = z.kaempfer[k.partner], mo = mass[k.partner], wo = werte[k.partner];
@@ -83,7 +107,7 @@ export function griffpaar(z: Zustand, alt: Zustand, a: number, wer: number, mass
     if (weit > reicht) { x = sx + (x - sx) * reicht / weit; y = sy + (y - sy) * reicht / weit; }
     fest = 1 - glatt(t, 0.8, 1); haltung = 1 - glatt(t, 0.05, 0.6);
   }
-  return { mit: k.partner, paar: { art, hebt, x, y, stelle, winkel, dick, weit: mk.halb + 0.08, fest, wirft, haltung, davor: art !== 'klein' && mk.arm < KURZ ? 0.2 * vor : 0, boden: ky } };
+  return { mit: k.partner, paar: { art, hebt, x, y, stelle, winkel, dick, weit: mk.halb + 0.08, fest, wirft, haltung, davor: art !== 'klein' && mk.arm < KURZ ? 0.2 * vor : 0, boden: ky, rest: k.halteRest, zerrt: 0 } };
 }
 
 interface Glied { oben: Bone; unten: Bone; ende: Bone }
@@ -97,6 +121,7 @@ export class Griffhaltung {
   private readonly bauch: Bone;
   private readonly brust: Bone;
   private readonly hals: Bone;
+  private readonly kopf: Bone;
   private readonly stand: { b: Bone; q: Quaternion; p: Vector3 }[];
   private gemerkt = false;
   private staerke = 0;
@@ -110,7 +135,7 @@ export class Griffhaltung {
     const glied = (a: string, b: string, c: string, s: string): Glied => ({ oben: k(a + s), unten: k(b + s), ende: k(c + s) });
     this.arme = [glied('oberarm', 'unterarm', 'hand', 'L'), glied('oberarm', 'unterarm', 'hand', 'R')];
     this.beine = [glied('oberschenkel', 'unterschenkel', 'fuss', 'L'), glied('oberschenkel', 'unterschenkel', 'fuss', 'R')];
-    this.huefte = k('huefte'); this.bauch = k('bauch'); this.brust = k('brust'); this.hals = k('hals');
+    this.huefte = k('huefte'); this.bauch = k('bauch'); this.brust = k('brust'); this.hals = k('hals'); this.kopf = k('kopf');
     const o = (b: Bone) => new Vector3().setFromMatrixPosition(b.matrixWorld), lang = (g: Glied) => o(g.oben).distanceTo(o(g.unten)) + o(g.unten).distanceTo(o(g.ende));
     const [arm] = this.arme, [bein] = this.beine;
     this.mass = { huefte: o(this.huefte).y, taille: o(this.bauch).y, brust: o(this.brust).y, knie: o(bein.unten).y, schulter: o(arm.oben).y, halb: Math.abs(o(arm.oben).x), arm: lang(arm), bein: lang(bein), scheitel };
@@ -140,7 +165,7 @@ export class Griffhaltung {
     // Rumpf: Neigung zwischen Hüfte und Hals, oben ganz leicht zurückgelehnt
     a.setFromMatrixPosition(this.huefte.matrixWorld); b.setFromMatrixPosition(this.hals.matrixWorld).sub(a);
     const jetzt = Math.atan2(b.x * blick, b.y), soll = MathUtils.lerp(Math.max(0.12, tief * 1.25), paar?.art === 'klein' ? -0.10 : -0.04, hebt);
-    const dreh = (soll - jetzt) * s;
+    const dreh = (soll - jetzt + (paar?.zerrt ?? 0) * 0.13) * s;
     // Hüfte: beim Bücken tiefer und nach hinten, oben mit gestreckten Beinen
     const [f0, f1] = this.fuss, unten = Math.min(f0.y, f1.y), breit = Math.max(Math.hypot(f0.x - a.x, f0.z - a.z), Math.hypot(f1.x - a.x, f1.z - a.z));
     const gestreckt = unten + a.y - b.setFromMatrixPosition(this.beine[0].oben.matrixWorld).y + Math.sqrt(Math.max(0.01, (M.bein * 0.995) ** 2 - breit * breit));
@@ -152,6 +177,63 @@ export class Griffhaltung {
     this.huefte.updateMatrixWorld(true);
     this.beine.forEach((g, i) => this.reiche(g, this.fuss[i]!, this.t.pol.set(blick, 0.1, 0), 1, 1));
   }
+
+  /** Wie heftig sie sich wehrt, 0 bis 1. Jeder Druck zum Befreien facht es an, von selbst lässt es nach. */
+  eifer = 0;
+  private zeigt = 0;
+  private ruck = 0;
+  private runde = 0;
+  private restAlt = -1;
+
+  /** Vor jedem Bild für den Gehaltenen: Er reißt am Haltenden, beide bewegen sich mit. */
+  wehre(dt: number, paar: Griffpaar | null, art: Zappelart): void {
+    if (!paar) { this.eifer = this.zeigt = this.ruck = 0; this.restAlt = -1; return; }
+    // Ohne Gegenwehr sinkt die Zeit um eins je Schritt, jeder Druck kostet auf einmal viel mehr
+    const druck = this.restAlt < 0 || paar.wirft ? 0 : Math.max(0, Math.floor((this.restAlt - paar.rest) / GRIFF.strampeln));
+    this.restAlt = paar.rest;
+    if (druck > 0) { this.eifer = Math.min(1, this.eifer + 0.3 * druck); this.ruck = 1; }
+    this.eifer *= Math.exp(-dt * 2); this.ruck *= Math.exp(-dt * 9);
+    // Kurz vor dem Losreißen wird es immer heftiger, daran sieht der Haltende, dass er werfen muss
+    const gleich = paar.wirft ? 0 : 1 - glatt(paar.rest, 2, 26);
+    this.zeigt = MathUtils.damp(this.zeigt, paar.wirft ? 0.25 : Math.min(1.15, 0.36 + 0.7 * this.eifer + 0.3 * gleich), 16, dt);
+    this.runde += dt * art.tempo * (0.5 + 0.5 * this.zeigt);
+    const w = this.runde * Math.PI * 2, stark = this.zeigt * this.zeigt * art.zerrt * paar.fest * (paar.wirft ? 0 : 1) * (paar.art === 'gross' ? 1.5 : paar.art === 'klein' ? 0.8 : 1);
+    paar.zerrt = Math.sin(w) * stark + this.ruck * 0.5 * art.zerrt * Math.sign(Math.sin(w) || 1);
+    paar.x += paar.zerrt * 0.06;
+    paar.y += Math.sin(w * 2 + 0.6) * 0.022 * stark * paar.hebt;
+    paar.winkel += Math.sin(w + 1.1) * 0.10 * stark * (0.3 + 0.7 * paar.hebt);
+  }
+
+  /** Nach der Bewegung für den Gehaltenen: strampeln, rudern, winden. `koerper` dreht von der Figur in die Welt. */
+  zappel(paar: Griffpaar, art: Zappelart, koerper: Quaternion): void {
+    const s = this.zeigt * (1 + 0.25 * this.ruck), w = this.runde * Math.PI * 2, { quer, hoch, vorn } = this.achsen;
+    quer.set(1, 0, 0).applyQuaternion(koerper); hoch.set(0, 1, 0).applyQuaternion(koerper); vorn.set(0, 0, 1).applyQuaternion(koerper);
+    // Unten am Boden ist für die Beine noch kein Platz
+    const frei = s * (0.35 + 0.65 * paar.hebt);
+    // Die Welle läuft vom Becken zum Kopf, jedes Stück kommt etwas später
+    const rumpf = [[this.bauch, 0.45, 0.4], [this.brust, 0.55, 0.9], [this.hals, 0.2, 1.4]] as const;
+    for (const [k, teil, spaeter] of rumpf) {
+      const a = Math.sin(w - spaeter);
+      this.drehe(k, hoch, a * art.windet * teil * s);
+      this.drehe(k, quer, -Math.sin(w - spaeter + 0.8) * art.baeumt * teil * s);
+      this.drehe(k, vorn, a * art.schlaengelt * teil * s);
+    }
+    this.drehe(this.kopf, hoch, Math.sin(w - 1.9) * art.kopf * s);
+    this.beine.forEach((g, i) => {
+      const p = w - i * art.versatz * Math.PI * 2, tritt = Math.sin(p) + 0.18 * Math.sin(p * 2);
+      this.drehe(g.oben, quer, (-tritt * art.beine - art.hocke) * frei);
+      // Das Knie streckt sich beim Zutreten und beugt sich beim Zurückholen
+      this.drehe(g.unten, quer, (0.5 - 0.5 * Math.cos(p - 0.5)) * art.knie * frei + Math.max(0, art.hocke) * 1.3 * frei);
+      this.drehe(g.ende, quer, Math.sin(p - 1.2) * 0.3 * frei);
+    });
+    this.arme.forEach((g, i) => {
+      const seite = i === 0 ? 1 : -1, p = w + 0.7 - i * art.armversatz * Math.PI * 2;
+      this.drehe(g.unten, quer, art.streckt * s);
+      this.drehe(g.oben, quer, (-art.heben + Math.sin(p) * art.arme) * s);
+      this.drehe(g.oben, vorn, seite * (0.5 + 0.5 * Math.cos(p)) * art.seit * s);
+    });
+  }
+  private readonly achsen = { quer: new Vector3(), hoch: new Vector3(), vorn: new Vector3() };
 
   /** So weit muss sie sich bücken, damit die Hände bis zur Griffstelle reichen. */
   private wieTief(p: Griffpaar): number {

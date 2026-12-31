@@ -28,10 +28,13 @@ Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilder
 
 Greift ihr jemanden, fassen die Hände wirklich dort an, wo der andere steht. Vorher griff zum Beispiel Beepbob bei Adnaya in die Luft. Jetzt bückt er sich tief, packt sie in der Mitte, steht auf und hält sie mit gestreckten Armen vor sich. Alle anderen werden waagerecht über den Kopf gehoben. Auch Adnaya kann das: Sie packt Große an den Beinen, stemmt sie hoch und hält sie oben in der Mitte. Würfe beginnen oben, treffen aber genauso weit und stark wie vorher.
 
+Neu dazu: Wer gehalten wird, wehrt sich auf seine eigene Art. Tilda strampelt wie auf dem Fahrrad, Onno bäumt sich schwer auf, Adnaya bekommt einen Trotzanfall, Beepbob rudert mit der Kanone, Sojina windet sich wie ein Fisch. Je schneller ihr zum Befreien drückt, desto heftiger wird es, und der andere wackelt mit.
+
 1. Nah herangehen, dann Schild und Angriff zusammen drücken.
 2. Festhalten: Mit Angriff stößt ihr zu.
 3. Eine Richtung drücken, um zu werfen: nach vorn, zurück, hoch oder runter.
 4. Werdet ihr selbst gehalten, drückt schnell Angriff, um euch loszureißen.
+5. Haltet ihr jemanden und er zappelt immer wilder, werft schnell: Gleich ist er frei.
 
 ## Arenen
 
