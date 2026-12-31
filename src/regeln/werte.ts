@@ -444,8 +444,10 @@ export const AUSWEICHEN = {
   rollVon: 3,
   rollBis: 23,
   rollTempo: 158,
-  /** Über die Kante gerollt: So langsam geht es zur Seite, und so viel länger lenkt man nicht. So landet man dicht unter der Kante. */
+  /** Über die Kante gerollt: So langsam geht es zur Seite, und nach so vielen Schritten im Fallen lenkt und springt man wieder, um sich retten zu können.
+   * Wer nur den Stick weiter nach außen hält, fällt bis `fallLaenger` nach der Rolle gerollt, sonst segelt er am Boden vorbei. */
   fallTempo: 24,
+  fallFrei: 8,
   fallLaenger: 12,
   /** So viel Fläche muss bis zur nächsten Ecke noch da sein, sonst hält die Rolle an der Kante. */
   fallRand: 60,

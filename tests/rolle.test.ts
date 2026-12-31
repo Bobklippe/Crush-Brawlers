@@ -63,4 +63,30 @@ describe('Rolle über Kanten', () => {
       expect(gut, `${n} ${wer} ${nr} ${s} Risiko`).toBeLessThan(24);
     }
   });
+  it('lässt sich nach einem verpassten Aufzug retten: zurücklenken, springen, Spezial nach oben', () => {
+    const arena = ARENEN.traeger, tot: string[] = [];
+    for (const wer of WER) {
+      let versuche = 0, gerettet = 0;
+      for (let start = 0; start < 580; start += 40) {
+        const W = [FIGUREN[wer], FIGUREN.tilda], z = neuesSpiel(arena, 5, 2, { wind: false }), k = z.kaempfer[0]!;
+        z.phase = Phase.Kampf;
+        const schritt = (e: Eingabe) => { z.kaempfer[1]!.schutz = 99; return rechneSchritt(z, [e, still], arena, W).some((q) => q.art === 'hinaus' && q.wer === 0); };
+        for (let i = 0; i < start; i++) schritt(still);
+        const p = stelle(arena, z).plattformen[0]!;
+        Object.assign(k, { x: p.rechts - 900, y: 0, vx: 0, vy: 0, boden: 0, kante: -1, angriff: -1, lage: Lage.Stehen, zeit: 0 });
+        for (let i = 0; i < 3; i++) schritt(schild);
+        let frei = 0, hinaus = false, oben = false;
+        for (let i = 0; i < 260 && !hinaus && !oben; i++) {
+          frei = k.boden < 0 && k.lage !== Lage.Rolle ? frei + 1 : 0;
+          const e: Eingabe = i < 4 ? { x: 100, y: 0, tasten: Taste.Schild } : !frei ? still : frei < 3 ? { x: -100, y: 0, tasten: 0 } : frei < 28 ? { x: -100, y: 0, tasten: Taste.Springen } : { x: -60, y: 100, tasten: i % 8 < 4 ? Taste.Spezial : 0 };
+          hinaus = schritt(e);
+          oben = i > 25 && (k.boden >= 0 || k.kante >= 0);
+        }
+        versuche++;
+        if (oben) gerettet++;
+      }
+      if (gerettet < versuche * 0.8) tot.push(`${wer} ${gerettet}/${versuche}`);
+    }
+    expect(tot).toEqual([]);
+  });
 });

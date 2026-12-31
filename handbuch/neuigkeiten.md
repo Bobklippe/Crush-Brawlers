@@ -32,6 +32,7 @@ Die Ausweichrolle blieb bisher an jeder Kante stehen. Jetzt rollt ihr von höher
 2. Schild halten und die Richtung zur Kante drücken.
 3. Der Crush rollt hinaus, fällt und landet unten. Gut, um einem Angreifer nach unten zu entkommen.
 4. Über einem Aufzugschacht erst rollen, wenn der Aufzug unten ankommt.
+5. Verpasst? Ihr könnt fast sofort wieder lenken: zurück zur Kante drücken, springen, dann Spezial nach oben.
 
 ### Greifen und Hochheben sieht jetzt echt aus
 

@@ -1959,10 +1959,11 @@ function bewege(
       wechsle(k, Lage.Stehen);
     }
   } else if (rollt(k) && k.boden < 0) {
-    // Über die Kante gerollt: Er rollt im Fallen zu Ende, lenken geht erst danach
+    // Über die Kante gerollt: Ein kurzes Stück fällt er noch gerollt, dann lenkt er wieder
     k.vx = k.weichtAus * AUSWEICHEN.fallTempo;
     if (!schwebt) k.vy = Math.max(k.vy - w.schwerkraft, -w.fallTempo);
-    if (schwebt || k.zeit >= ausweichZeiten(k).dauer + AUSWEICHEN.fallLaenger) wechsle(k, Lage.Luft);
+    const lenkt = x * k.weichtAus <= 0 || (neu & ~Taste.Touch) !== 0 || k.sprungVorgemerkt > 0 || k.zeit >= ausweichZeiten(k).dauer + AUSWEICHEN.fallLaenger;
+    if (schwebt || (lenkt && -k.vy >= Math.min(w.schwerkraft * AUSWEICHEN.fallFrei, w.fallTempo))) wechsle(k, Lage.Luft);
   } else if (rollt(k)) {
     const rollend = k.lage === Lage.Rolle && k.zeit >= AUSWEICHEN.rollVon && k.zeit < AUSWEICHEN.rollBis;
     k.vx = rollend ? k.weichtAus * AUSWEICHEN.rollTempo : naehere(k.vx, 0, 40);
@@ -2416,13 +2417,13 @@ function schwebe(k: Kaempfer, x: number, y: number, tasten: number, w: FigurWert
 }
 
 /** Der Weg im Fallen, wenn er über die Kante von `p` rollt: Ort, Höhe davor und danach, Schritt für Schritt. */
-function fallweg(p: Plattform, seite: number, frei: number, w: FigurWerte, unten: number): (readonly [x: number, davor: number, y: number])[] {
+function fallweg(p: Plattform, seite: number, w: FigurWerte, unten: number): (readonly [x: number, davor: number, y: number])[] {
   // Neben einer Mauer fällt man eine halbe Breite weiter außen
   let x = (seite > 0 ? p.rechts : p.links) + (p.durchlaessig ? 0 : seite * w.halbeBreite), y = p.oben, vy = 0, vx: number = AUSWEICHEN.fallTempo;
   const weg: [number, number, number][] = [];
   for (let n = 1; y > unten; n++) {
     const davor = y;
-    if (n > frei) vx = naehere(vx, 0, w.luftBremse);
+    if (n > AUSWEICHEN.fallFrei) vx = naehere(vx, 0, w.luftBremse);
     x += seite * vx;
     y += vy = Math.max(vy - w.schwerkraft, -w.fallTempo);
     weg.push([x, davor, y]);
@@ -2452,7 +2453,7 @@ function rolltHinab(k: Kaempfer, arena: Arena, w: FigurWerte): boolean {
   const p = arena.plattformen[k.boden], s = k.weichtAus;
   // Erst kurz vor der Kante rechnen
   if (!p || !s || (s > 0 ? p.rechts - k.x : k.x - p.links) > 1000) return false;
-  const luft = AUSWEICHEN.fallRand, weg = fallweg(p, s, ausweichZeiten(k).dauer + AUSWEICHEN.fallLaenger - k.zeit, w, arena.grenze.unten);
+  const luft = AUSWEICHEN.fallRand, weg = fallweg(p, s, w, arena.grenze.unten);
   return weg.some(([x, davor, y], i) => arena.plattformen.some((q) => {
     // Bewegtes ist bis dahin weitergefahren
     const fx = (q.fahrt?.x ?? 0) * (i + 1), oben = hoeheBei(q, x) + (q.fahrt?.y ?? 0) * (i + 1);
@@ -2463,7 +2464,7 @@ function rolltHinab(k: Kaempfer, arena: Arena, w: FigurWerte): boolean {
 export function kanteUngewiss(z: Zustand, k: Kaempfer, arena: Arena, w: FigurWerte, seite: number): boolean {
   const p = arena.plattformen[k.boden];
   if (!p || (seite > 0 ? p.rechts - k.x : k.x - p.links) > AUSWEICHEN.rollTempo * (AUSWEICHEN.rollBis - AUSWEICHEN.rollVon + 2)) return false;
-  return !fallweg(p, seite, AUSWEICHEN.fallLaenger, w, arena.grenze.unten).some(([x, davor, y]) => arena.plattformen.some((q) =>
+  return !fallweg(p, seite, w, arena.grenze.unten).some(([x, davor, y]) => arena.plattformen.some((q) =>
     q !== p && !q.weg && !q.fahrt && x >= q.links + 200 && x <= q.rechts - 200 && davor >= hoeheBei(q, x) && y <= hoeheBei(q, x) && (z.flutLage === 0 || q.oben >= FLUT.hoch)));
 }
 
