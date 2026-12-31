@@ -545,8 +545,8 @@ def main():
             pruefe(f, liste, hoerer)
             continue
         if not a.packe:
-            auf = [dict(pfad=os.path.join(ROH, f, b, f"{i}.wav"), text=f"{v['text']}. {buch['anhang']}", nackt=v["text"], dauer=e["dauer"], lauf=time.time_ns() if a.neu else 0)
-                   for b, e in liste.items() if not a.bewegung or b == a.bewegung for i, v in enumerate(e["vorschlaege"])]
+            auf = [dict(pfad=os.path.join(ROH, f, b, f"{i}.wav"), text=f"{v['text']}. {e.get('anhang', buch['anhang'])}", nackt=v["text"], dauer=v.get("dauer", e["dauer"]), lauf=time.time_ns() if a.neu else 0)
+                   for b, e in liste.items() if not a.bewegung or b == a.bewegung for i, v in enumerate(e["vorschlaege"]) if "stimme" not in v]     # die spricht klang/rufstimme.py
             auf = [x for x in auf if a.neu or not os.path.exists(x["pfad"])]
             stand = [time.time()]
 

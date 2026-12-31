@@ -1,5 +1,5 @@
 {
- "_hinweis": "Reihenfolge je Bewegung: nüchtern bis übertrieben. `dauer` ist die längste Länge im Spiel in Sekunden. `anhang` hängt an jedem Text. Adnaya fehlt mit Absicht, sie hat echte Aufnahmen.",
+ "_hinweis": "Reihenfolge je Bewegung: nüchtern bis übertrieben. `dauer` ist die längste Länge im Spiel in Sekunden. `anhang` hängt an jedem Text, eine Bewegung und ein Vorschlag dürfen `anhang` und `dauer` selbst setzen. Adnaya fehlt mit Absicht, sie hat echte Aufnahmen.",
  "anhang": "Isolated single game sound effect, close-up, dry, no music, no voice.",
  "figuren": {
   "tilda": {
@@ -321,6 +321,17 @@
      { "name": "Fallender Wusch", "text": "long falling whoosh going down in pitch" },
      { "name": "Knall und weg", "text": "sharp explosion of air followed by a long distant whoosh" },
      { "name": "Kometenflug", "text": "huge blast launch, roaring fly-away into the far distance" }
+    ]
+   },
+   "gepackt": {
+    "dauer": 1.0,
+    "anhang": "Isolated single short vocal exclamation by one person, close-up, dry, no words, no speech, no music, no background noise.",
+    "vorschlaege": [
+     { "name": "Schreck, Ah", "dauer": 0.6, "text": "young woman startled yelp", "stimme": {"wer": "bella", "sagt": "Ah!", "tempo": 0.72, "hoehe": 1.18, "bogen": [1, 1.35, 1.05]} },
+     { "name": "Schreck, Whoa", "dauer": 0.65, "text": "young woman surprised whoa", "stimme": {"wer": "bella", "sagt": "Whoa!", "tempo": 0.72, "hoehe": 1.18, "bogen": [0.9, 1.2, 1.35]} },
+     { "name": "Schreck, Hey", "dauer": 0.6, "text": "young woman shouting hey, startled", "stimme": {"wer": "bella", "sagt": "Hey!", "tempo": 0.72, "hoehe": 1.18, "bogen": [0.95, 1.3, 1.1]} },
+     { "name": "Lustig, au au au", "dauer": 1.0, "text": "young woman comic whining ow ow ow, cartoon", "stimme": {"wer": "bella", "sagt": "Ow ow ow!", "tempo": 0.95, "hoehe": 1.2, "bogen": [1, 1.2, 1, 1.25, 1], "zittern": 0.05} },
+     { "name": "Lustig, kichert", "dauer": 1.0, "text": "young woman giggling he he he, cartoon", "stimme": {"wer": "bella", "sagt": "He he he he!", "tempo": 0.95, "hoehe": 1.15, "bogen": [1, 1.15, 1.05, 1.25], "zittern": 0.04} }
     ]
    }
   },
@@ -644,6 +655,17 @@
      { "name": "Kanonenschuss", "text": "cannon shot followed by a long distant whoosh" },
      { "name": "Schiff explodiert", "text": "huge explosion launch, roaring fly-away with echoing boom" }
     ]
+   },
+   "gepackt": {
+    "dauer": 1.0,
+    "anhang": "Isolated single short vocal exclamation by one person, close-up, dry, no words, no speech, no music, no background noise.",
+    "vorschlaege": [
+     { "name": "Schreck, Whoa", "dauer": 0.6, "text": "old man startled deep whoa", "stimme": {"wer": "santa", "sagt": "Whoa!", "tempo": 1.1, "hoehe": 0.74, "bogen": [0.95, 1.2, 0.85]} },
+     { "name": "Schreck, Ho ho", "dauer": 0.8, "text": "big old man surprised deep ho ho", "stimme": {"wer": "santa", "sagt": "Ho ho!", "tempo": 1.2, "hoehe": 0.74, "bogen": [1.2, 1, 0.9]} },
+     { "name": "Schreck, Huh", "dauer": 0.6, "text": "gruff old man surprised huh", "stimme": {"wer": "santa", "sagt": "Huh!", "tempo": 1.1, "hoehe": 0.74, "bogen": [0.9, 1.15, 1]} },
+     { "name": "Lustig, brabbelt", "dauer": 1.1, "text": "grumpy old man comic mumbling gibberish, cartoon", "stimme": {"wer": "santa", "sagt": "Grumble rumble rum!", "tempo": 1.3, "hoehe": 0.74, "bogen": [1, 0.85, 1.1, 0.85, 0.95], "zittern": 0.06} },
+     { "name": "Lustig, blubbert", "dauer": 1.0, "text": "old man comic blubbering gibberish, cartoon", "stimme": {"wer": "santa", "sagt": "Blubber blubber blubber!", "tempo": 1.3, "hoehe": 0.74, "bogen": [1.1, 0.9, 1.1, 0.9], "zittern": 0.06} }
+    ]
    }
   },
   "kai": {
@@ -966,6 +988,17 @@
      { "name": "Hülle bricht", "text": "metal hull bursting, then long distant whoosh" },
      { "name": "Rettungskapsel", "text": "escape pod explosive launch, roaring away with deep echo" }
     ]
+   },
+   "gepackt": {
+    "dauer": 1.0,
+    "anhang": "Isolated single short vocal exclamation by one person, close-up, dry, no words, no speech, no music, no background noise.",
+    "vorschlaege": [
+     { "name": "Schreck im Helm", "dauer": 0.5, "text": "man startled shout inside a helmet, muffled radio voice, short" },
+     { "name": "Schreck, Funk", "dauer": 0.65, "text": "man surprised whoa through a robot voice speaker", "stimme": {"wer": "fenrir", "sagt": "Whoa!", "tempo": 1.05, "hoehe": 0.92, "bogen": [0.95, 1.2, 1], "helm": true} },
+     { "name": "Schreck, Anzug", "dauer": 0.5, "text": "deep robot startled vocal grunt, short synthetic voice" },
+     { "name": "Lustig, Roboter", "dauer": 1.0, "text": "funny confused robot voice babbling, low warbling vocoder, cartoon" },
+     { "name": "Lustig, Kurzschluss", "dauer": 1.1, "text": "comic robot voice malfunction, deep wobbling groan sliding down" }
+    ]
    }
   },
   "sojina": {
@@ -1287,6 +1320,17 @@
      { "name": "Klinge wirbelt davon", "text": "sword spinning away through the air, fading swishes" },
      { "name": "Rüstung fliegt", "text": "armor clatter launched away, long distant whoosh" },
      { "name": "Königlicher Abgang", "text": "huge blast, roaring fly-away with distant thunder and horn" }
+    ]
+   },
+   "gepackt": {
+    "dauer": 1.0,
+    "anhang": "Isolated single short vocal exclamation by one person, close-up, dry, no words, no speech, no music, no background noise.",
+    "vorschlaege": [
+     { "name": "Schreck, Ha", "dauer": 0.6, "text": "woman startled short shout, firm voice", "stimme": {"wer": "isabella", "sagt": "Ha!", "tempo": 1.05, "hoehe": 1.05, "bogen": [1, 1.25, 1.05]} },
+     { "name": "Schreck, Oh", "dauer": 0.65, "text": "noble woman offended surprised oh", "stimme": {"wer": "isabella", "sagt": "Oh!", "tempo": 1.05, "hoehe": 1.08, "bogen": [0.95, 1.3, 1.15]} },
+     { "name": "Schreck, Hey", "dauer": 0.6, "text": "woman indignant shout hey", "stimme": {"wer": "isabella", "sagt": "Hey!", "tempo": 1.05, "hoehe": 1.05, "bogen": [1.05, 1.3, 0.95]} },
+     { "name": "Lustig, empört", "dauer": 1.0, "text": "noble woman comic outraged huffing, cartoon", "stimme": {"wer": "isabella", "sagt": "Pah pah pah!", "tempo": 1.2, "hoehe": 1.08, "bogen": [1, 1.2, 1, 1.3]} },
+     { "name": "Lustig, schimpft", "dauer": 1.0, "text": "noble woman comic angry nah nah nah, cartoon", "stimme": {"wer": "isabella", "sagt": "Nah nah nah!", "tempo": 1.2, "hoehe": 1.08, "bogen": [1.1, 1, 1.25, 1], "zittern": 0.05} }
     ]
    }
   }

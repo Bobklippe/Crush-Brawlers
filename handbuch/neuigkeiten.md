@@ -30,6 +30,8 @@ Greift ihr jemanden, fassen die Hände wirklich dort an, wo der andere steht. Vo
 
 Neu dazu: Wer gehalten wird, wehrt sich auf seine eigene Art. Tilda strampelt wie auf dem Fahrrad, Onno bäumt sich schwer auf, Adnaya bekommt einen Trotzanfall, Beepbob rudert mit der Kanone, Sojina windet sich wie ein Fisch. Je schneller ihr zum Befreien drückt, desto heftiger wird es, und der andere wackelt mit.
 
+Und jetzt hört man es auch: Wer gepackt wird, ruft kurz vor Schreck. Hängt er länger oben, kommen lustige Laute dazu, bei jedem Crush andere. Adnaya ruft nur mit ihren echten Aufnahmen. Im Klang-Editor heißt das „Gepackt werden, Ruf“, dort liegen je Crush fünf Vorschläge.
+
 1. Nah herangehen, dann Schild und Angriff zusammen drücken.
 2. Festhalten: Mit Angriff stößt ihr zu.
 3. Eine Richtung drücken, um zu werfen: nach vorn, zurück, hoch oder runter.
@@ -92,6 +94,7 @@ Online läuft der Kampf weiter, während das Menü offen ist. Deshalb gibt es do
 
 ## Bitte testen
 
+- Rufe beim Gepacktwerden: Passen die Stimmen zu Tilda, Onno, Beepbob und Sojina, und sind sie laut genug?
 - Greifen und Hochheben mit verschiedenen Crushes: Sieht es bei jedem Größenunterschied gut aus?
 - Pausemenü auf echten Handys: Trefft ihr alle Knöpfe gut, und fehlt euch etwas?
 

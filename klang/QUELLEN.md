@@ -21,6 +21,10 @@ Alle stehen laut ihren Anbietern unter CC0 1.0 (gemeinfrei): auch gewerblich nut
 - Stimmen berechnet mit dem Sprachmodell Kokoro-82M (Apache-2.0), ausgeführt lokal mit sherpa-onnx (Apache-2.0). Bearbeitet mit eigenen Skripten.
 - Musik und Geräusche ohne Stimme: aus dem eigenen Logofilm getrennt mit UVR-MDX-NET.
 
+## Rufe beim Gepacktwerden
+
+`stimme-rufe.mp3` und die Bewegung `gepackt` in den Klangvorschlägen: Stimmen berechnet mit Kokoro-82M (Apache-2.0) über sherpa-onnx (Apache-2.0), verbogen mit `klang/rufstimme.py`. Beepbobs übrige Laute mit MOSS-SoundEffect v2.0 (Apache-2.0).
+
 ## Adnayas Stimme
 
 `stimme-adnaya.mp3`: eigene Aufnahmen von HenSoKai Studio. Nicht frei verwendbar, alle Rechte vorbehalten.

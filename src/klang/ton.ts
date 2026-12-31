@@ -1,6 +1,7 @@
 import { beiAenderung, einstellungen } from '../einstellungen';
 import { ZUEGE } from './zuege';
 import { MARKEN, VORLAUF, type Klang } from './marken';
+import { FIGURENRUFE, type Packruf } from './rufe';
 import { ADNAYA_RUFE, type Ruf } from './stimmen';
 
 /** `dach` gehört zum Dachgarten, `turm` zum Leuchtturm, `mond` zum Traummond, `traeger` zum Trägerschiff, `burg` zur Burgruine. */
@@ -46,6 +47,8 @@ class Ton {
   private jubelBis = 0;
   private geraeusche: Aufnahme | null = null;
   private stimme: Aufnahme | null = null;
+  /** Rufe der anderen Figuren, wenn sie gepackt werden. */
+  private packrufe: Aufnahme | null = null;
   private readonly stuecke = new Map<string, Aufnahme>();
   private laeuft: { was: Kampfstueck; laut: GainNode; quellen: AudioBufferSourceNode[]; seit: number } | null = null;
   private will: Kampfstueck | null = null;
@@ -115,6 +118,7 @@ class Ton {
       this.beginne();
       await this.holeJubel(this.will ?? was);
       this.vorneFertig = true;
+      void this.hole('stimme-rufe').then((a) => { this.packrufe = a; }, () => undefined);
       if (this.stimmeGewollt || einstellungen.figuren.includes('adnaya')) await this.holeStimme();
     } catch (e) {
       console.warn('Ton nicht verfügbar', e);
@@ -237,11 +241,19 @@ class Ton {
 
   /** Adnayas Stimme. Gibt es mehrere Töne für denselben Anlass, wechseln sie sich ab. Dazu, wie lange er dauert. */
   rufe(name: Ruf, a: Art = {}): { stopp: () => void; dauer: number } {
-    const l: readonly (readonly [number, number, number])[] = ADNAYA_RUFE[name], i = ((this.dran.get(name) ?? -1) + 1) % l.length, [ab, dauer, laut] = l[i]!;
-    this.dran.set(name, i);
-    return { stopp: this.gib(`ruf-${name}`, this.stimme, [ab, dauer], { ...a, laut: (a.laut ?? 1) * laut * STIMME_LAUT }), dauer: dauer + (a.nach ?? 0) };
+    return this.naechster(`ruf-${name}`, ADNAYA_RUFE[name], this.stimme, a);
   }
-  private readonly dran = new Map<Ruf, number>();
+  /** Ruf einer anderen Figur, wenn sie gepackt wird. Auch hier kommt nie zweimal hintereinander derselbe. */
+  rufeGepackt(figur: string, art: Packruf, a: Art = {}): { stopp: () => void; dauer: number } {
+    const l = FIGURENRUFE[figur]?.[art];
+    return l?.length ? this.naechster(`ruf-${figur}-${art}`, l, this.packrufe, a) : { stopp: () => {}, dauer: 0 };
+  }
+  private naechster(name: string, l: readonly (readonly [number, number, number])[], aus: Aufnahme | null, a: Art): { stopp: () => void; dauer: number } {
+    const i = ((this.dran.get(name) ?? -1) + 1) % l.length, [ab, dauer, laut] = l[i]!;
+    this.dran.set(name, i);
+    return { stopp: this.gib(name, aus, [ab, dauer], { ...a, laut: (a.laut ?? 1) * laut * STIMME_LAUT }), dauer: dauer + (a.nach ?? 0) };
+  }
+  private readonly dran = new Map<string, number>();
 
   private vorneFertig = false;
   private stimmeGewollt = false;
@@ -397,7 +409,7 @@ class Ton {
 
   /** Nur zum Prüfen. */
   info(): object {
-    return { zustand: this.ctx?.state, geraeusche: !!this.geraeusche, stimme: !!this.stimme, versatz: this.geraeusche && +(this.geraeusche.ab - VORLAUF).toFixed(4), stuecke: [...this.stuecke.keys()], musik: this.laeuft?.was ?? null, hitze: this.hitzig, schichten: this.schichten.map((g) => +g.gain.value.toFixed(2)), jubel: !!this.ctx && this.ctx.currentTime < this.jubelBis, gedaempft: this.gedaempft, stimmen: this.stimmen };
+    return { zustand: this.ctx?.state, geraeusche: !!this.geraeusche, stimme: !!this.stimme, packrufe: !!this.packrufe, versatz: this.geraeusche && +(this.geraeusche.ab - VORLAUF).toFixed(4), stuecke: [...this.stuecke.keys()], musik: this.laeuft?.was ?? null, hitze: this.hitzig, schichten: this.schichten.map((g) => +g.gain.value.toFixed(2)), jubel: !!this.ctx && this.ctx.currentTime < this.jubelBis, gedaempft: this.gedaempft, stimmen: this.stimmen };
   }
 }
 

@@ -24,6 +24,8 @@ for (let i = 0; i < 26; i++) { await s.keyboard.press(['KeyJ', 'KeyK', 'Space', 
 const n = await s.evaluate(() => Object.keys(window.__n).length); pruefe('Viele verschiedene Klänge im Kampf', n > 12, n); console.log('       Verschiedene Klänge:', n, 'lauteste Spitze:', (await s.evaluate(() => window.__max)).toFixed(2));
 pruefe('Nichts übersteuert', await s.evaluate(() => window.__max) < 1.0, await s.evaluate(() => window.__max));
 pruefe('Keine Stimme bleibt hängen', await s.evaluate(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await new Promise((r) => setTimeout(r, 3500)); return window.ton().stimmen; }) < 8, await ton());
+// Escape hat das Pausemenü geöffnet, noch einmal schließt es
+await s.keyboard.press('Escape');
 // Die Musik wächst mit dem Balken, und beim Rauswurf kommt die Belohnungsmelodie
 await s.evaluate(() => window.gruppe(2)); await s.waitForFunction(() => window.runde().phase === 1, null, { timeout: 15000 });
 const stand = async (p) => { for (let i = 0; i < 12; i++) { await s.evaluate((q) => { for (const j of [0, 1]) window.stelle(j, { prozent: q, x: (j ? 1 : -1) * ({ kampf: 6000, turm: 2000, mond: 3300, traeger: 3000, burg: 3000 })[window.__stueck], vx: 0, ...(window.__stueck === 'mond' ? { y: 900, vy: 0 } : {}) }); }, p); await s.waitForTimeout(250); } return (await ton()).schichten; };
