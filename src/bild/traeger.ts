@@ -167,14 +167,15 @@ export class TraegerBild {
     if (this.moebliert || !teile.has('deck')) return;
     this.moebliert = true;
     const G = this.gruppe, stoff = gemaelde('fest', this.guete), karg = this.stufe === 'niedrig';
-    const kopf = 'varying vec3 vF; varying vec3 vP; attribute vec3 color; void main(){ vF=color; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }';
-    const licht = (haupt: string) => new ShaderMaterial({ uniforms: this.lampen, vertexShader: kopf, side: DoubleSide, fragmentShader: `varying vec3 vF; varying vec3 vP; uniform float uZeit,uAlarm,uRuhig;
+    const kopf = 'varying vec3 vF; varying vec3 vP; flat varying vec3 vZelle; attribute vec3 color; void main(){ vF=color; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vZelle=floor(w.xyz*3.+.37); gl_Position=projectionMatrix*viewMatrix*w; }';
+    const licht = (haupt: string) => new ShaderMaterial({ uniforms: this.lampen, vertexShader: kopf, side: DoubleSide, fragmentShader: `varying vec3 vF; varying vec3 vP; flat varying vec3 vZelle; uniform float uZeit,uAlarm,uRuhig;
       float zufall(vec3 p){ return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55); } void main(){ vec3 c; ${haupt} gl_FragColor=vec4(c,1.); }` });
-    // Jedes Lämpchen blinkt in seinem eigenen Takt, die roten Warnlichter atmen alle gemeinsam
-    const blinkt = licht(`float w=zufall(floor(vP*3.)), an=smoothstep(.35,.65,fract(uZeit*(.25+w*.9)+w*7.)); an=mix(an,.7,uRuhig); float rot=step(.8,vF.r)*step(vF.g,.12);
+    // Der Takt gilt je Dreieck (`flat`), je Bildpunkt gewürfelt würden Lämpchen auf einer Zellgrenze rauschen. Jedes Lämpchen blinkt in seinem eigenen Takt, die roten Warnlichter atmen alle gemeinsam
+    const blinkt = licht(`float w=zufall(vZelle), an=smoothstep(.35,.65,fract(uZeit*(.25+w*.9)+w*7.)); an=mix(an,.7,uRuhig); float rot=step(.8,vF.r)*step(vF.g,.12);
       an=mix(an,.25+.75*pow(.5+.5*sin(uZeit*2.6),3.),rot*(1.-uRuhig)); c=vF*(.25+2.3*an); c=mix(c,vec3(3.2,.5,.12)*(.4+.6*an),uAlarm*.55*(1.-rot));`);
     const fliesst = licht('float s=fract((vP.x*sign(vP.x)+vP.y*.8+vP.z)*.42+uZeit*.7); c=mix(vF,vec3(1.1,.22,.05),uAlarm)*(.55+2.6*smoothstep(.0,.35,s)*smoothstep(.6,.35,s));');
-    const schirm = licht(`float z=vP.y*26.+vP.x*2., t=floor(uZeit*2.); float an=vF.r>.5?.62+.2*zufall(floor(vP*1.7)+floor(uZeit*.2)):step(.35,zufall(vec3(floor(vP.x*16.),floor(vP.z*22.),t*.3)))*.7+.25+.35*smoothstep(.9,1.,fract(vP.z*2.+uZeit*.4));
+    // Zeilen laufen nach Höhe und Tiefe zugleich (`q`): Nur nach der Tiefe lägen senkrechte Schirme auf einer Zellgrenze und rauschten
+    const schirm = licht(`float z=vP.y*26.+vP.x*2., q=vP.y-vP.z, t=floor(uZeit*2.); float an=vF.r>.5?.62+.2*zufall(floor(vP*1.7+.37)+floor(uZeit*.2)):step(.35,zufall(vec3(floor(vP.x*16.),floor(q*12.),t*.3)))*.7+.25+.35*smoothstep(.9,1.,fract(q*1.1-uZeit*.4));
       c=mix(vF,vec3(1.3,.3,.08),vF.r>.5?0.:uAlarm)*an*(vF.r>.5?1.25:1.7)*(.9+.1*sin(z*3.));`);
     const teil = (name: string, wo: Group, x = 0, y = 0, z = 0, m: ShaderMaterial = stoff, weich = true): Mesh => {
       const n = new Mesh(teile.get(name)!, m);

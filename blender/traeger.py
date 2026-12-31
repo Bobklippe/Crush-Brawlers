@@ -75,13 +75,13 @@ def platten(F, x0, x1, y0, y1, z, tief=.10, c=STAHL, art=1.0, gross=1.3):
     farb = ton(misch(c, R.choice((HELL, DUNKEL, STAHL, PANZER)), R.uniform(0, .45)))
     if w < .16 and b > .35 and h > .28:       # Lüftungsgitter, manchmal glüht es dahinter
         F.k(x0 + g, x1 - g, y0 + g, y1 - g, z - .02, z + .02, SCHWARZ, MATT, 0); n = max(3, int(h / .10))
-        if R.random() < .35: F.k(x0 + .06, x1 - .06, y0 + .05, y1 - .05, z + .02, z + .03, ORANGE, LICHT, 0)
+        if R.random() < .35: F.k(x0 + .06, x1 - .06, y0 + .05, y1 - .05, z + .02, z + .034, ORANGE, LICHT, 0)
         for i in range(n):
             y = y0 + g + (h - 2 * g) * (i + .5) / n; F.k(x0 + .03, x1 - .03, y - .022, y + .022, z, z + d + .03, STAHL, GLANZ, 0)
     elif w < .30 and b > .3 and h > .22:      # Knopffeld
         F.k(x0 + g, x1 - g, y0 + g, y1 - g, z, z + d, DUNKEL, GLANZ, .02); nx, ny = min(7, int(b / .11)), min(4, int(h / .11))
         grund = R.choice((TUERKIS, TUERKIS, EISBLAU, WARM)); schirm_ = b > .6 and h > .35     # Anzeige links, Tasten rechts, eine Farbe je Feld
-        if schirm_: SCHIRM.k(x0 + .07, x0 + b * .52, y0 + .08, y1 - .08, z + d, z + d + .012, TUERKIS, LICHT, 0)
+        if schirm_: SCHIRM.k(x0 + .07, x0 + b * .52, y0 + .08, y1 - .08, z + d, z + d + .045, TUERKIS, LICHT, 0)   # dünner flackert es nach dem Packen
         for i in range(nx):
             for j in range(ny):
                 if (schirm_ and i < nx * .58) or R.random() < .30: continue
@@ -94,7 +94,7 @@ def platten(F, x0, x1, y0, y1, z, tief=.10, c=STAHL, art=1.0, gross=1.3):
         F.k(x0 + g, x1 - g, y0 + g, y1 - g, z - .02, z + d, farb, GLANZ if R.random() < .4 else MATT, .03)
         if R.random() < .4 and b > .4 and h > .3: F.k(mx - b * .28, mx + b * .28, my - h * .26, my + h * .26, z + d, z + d + .025, ton(farb), MATT, .012)
         if R.random() < .3: led(x0 + .09, y1 - .09, z + d + .01, None, .05, True)
-        if R.random() < .12 and b > .5: F.k(x0 + .08, x1 - .08, y0 + .06, y0 + .10, z + d, z + d + .012, ORANGE, MATT, 0)
+        if R.random() < .12 and b > .5: F.k(x0 + .08, x1 - .08, y0 + .06, y0 + .10, z + d, z + d + .035, ORANGE, MATT, 0)
 
 
 def strom(p, d=.035): STROM.schlauch([O(*q) for q in p], d, TUERKIS, 6, LICHT)
@@ -127,6 +127,9 @@ def pult(F, x, z, b=1.0):
     for j in range(3): F.eck(auf(.68, .92, .45 + j * .17, .54 + j * .17), R.choice(KNOEPFE), LICHT)
 
 
+MARKE = .018   # Höhe aufgemalter Linien. Beim Packen wird auf 4 mm gerundet, dünner aufgetragen flackern sie (werkzeuge/deckungsgleich.mjs)
+
+
 def deckteil(F, a, b):
     m = (a + b) / 2; nx = round((b - a) / 1.2); dx = (b - a) / nx; dz = 9.05 / 8
     F.k(a + .02, b - .02, -.30, -.035, -7.5, 1.80, SCHWARZ, MATT, 0)
@@ -139,14 +142,14 @@ def deckteil(F, a, b):
                 for q in (.07, dx - .07): F.eck([(x0 + q - .018, .004, z0 + .05), (x0 + q + .018, .004, z0 + .05), (x0 + q + .018, .004, z0 + .086), (x0 + q - .018, .004, z0 + .086)], HELL)
     for z in (-3.05, 1.18):             # eingelassene Lichtleisten der Startbahn
         F.k(a + .45, b - .45, -.01, .006, z - .05, z + .05, SCHWARZ, MATT, 0); x = a + .55
-        while x < b - .9: F.k(x, x + .42, .0, .010, z - .022, z + .022, TUERKIS, LICHT, 0); x += .72
+        while x < b - .9: F.k(x, x + .42, .0, MARKE, z - .022, z + .022, TUERKIS, LICHT, 0); x += .72
     x = a + .55
     while x < b - .9: F.k(x, x + .55, 0, .005, -1.62, -1.52, PANZER, MATT, 0); x += 1.1
     for s, x in ((1, a), (-1, b)):      # Schachtkanten: schwarz-gelb schraffiert, mit Leitlicht
         F.k(min(x, x + s * .34), max(x, x + s * .34), 0, .006, -7.2, 1.45, SCHWARZ, MATT, 0)
         for i in range(17):
-            z = -7.1 + i * .5; F.eck([(x + s * .03, .009, z), (x + s * .31, .009, z + .16), (x + s * .31, .009, z + .38), (x + s * .03, .009, z + .22)], GELB)
-        F.k(x + s * .39 - .02, x + s * .39 + .02, 0, .010, -7.1, 1.4, ORANGE, LICHT, 0)
+            z = -7.1 + i * .5; F.eck([(x + s * .03, MARKE, z), (x + s * .31, MARKE, z + .16), (x + s * .31, MARKE, z + .38), (x + s * .03, MARKE, z + .22)], GELB)
+        F.k(x + s * .39 - .02, x + s * .39 + .02, 0, MARKE, -7.1, 1.4, ORANGE, LICHT, 0)
     # Vorderkante: gerundeter Stoßfänger, Lichtleiste in einer Nut, Schraffur nur an den Ecken
     F.k(a, b, -.34, 0, 1.55, 1.90, misch(PANZER, STAHL, .45), GLANZ, .05); F.k(a + .05, b - .05, -.46, -.34, 1.5, 1.76, SCHWARZ, MATT, 0); F.k(a + .1, b - .1, -.42, -.385, 1.76, 1.775, TUERKIS, LICHT, 0)
     x = a + .95
@@ -230,7 +233,7 @@ def lift():
         for j in range(4): x0, z0 = -h + 2 * h * i / 3, -4.3 + 1.45 * j; F.k(x0 + .012, x0 + 2 * h / 3 - .012, -.09, 0, z0 + .012, z0 + 1.45 - .012, ton(misch(STAHL, HELL, .25)), MATT, .012)
     F.k(-h, h, -.20, -.01, 1.5, 1.68, PANZER, GLANZ, .03); F.k(-h + .05, h - .05, -.34, -.09, -4.3, 1.5, DUNKEL, MATT, .02); F.k(-h + .1, h - .1, -.30, -.26, 1.5, 1.52, TUERKIS, LICHT, 0)
     schraffur(F, -h, 1, -.17, -.04, 1.688, 12, .205)
-    for s in (-1, 1): F.k(s * (h - .10) - .02, s * (h - .10) + .02, 0, .010, -4.1, 1.35, ORANGE, LICHT, 0); F.k(s * 1.12 - .16, s * 1.12 + .16, -.5, .1, -4.6, -4.25, HELL, GLANZ, .04)
+    for s in (-1, 1): F.k(s * (h - .10) - .02, s * (h - .10) + .02, 0, MARKE, -4.1, 1.35, ORANGE, LICHT, 0); F.k(s * 1.12 - .16, s * 1.12 + .16, -.5, .1, -4.6, -4.25, HELL, GLANZ, .04)
     for z in (-2.6, .2): F.r([(-1.0, -.38, z), (1.0, -.38, z)], .07, HELL); F.kreis((0, -.36, z), .3, .05, KUPFER, GLANZ, "y", 18)
     F.kreis((0, .004, -1.0), .62, .016, PANZER, MATT, "y", 24, 4)
     return F

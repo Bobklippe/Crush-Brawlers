@@ -107,3 +107,10 @@ Einmalige Hilfsskripte bleiben in `.werkzeuge/`. Wird eines ein zweites Mal gebr
 - **Zurück-Knopf:** Jedes Menü und jedes Fenster bekommt `zurueckKnopf` aus `src/zurueck.ts` als letztes Kind. Er sitzt immer oben links am Bildschirm, auf kleinen Bildschirmen nur als Pfeil (`--rueck` hält den Platz frei). Unterseiten gehen erst einen Schritt zurück. Prüfen: `node werkzeuge/zurueck.mjs`. In den Editoren setzt ihn `amMenue` (`src/werkbank.ts`) von selbst.
 - **Spiel verlassen:** `src/verlassen.ts`. Browser erlauben das Schließen nur bei installierten Apps, sonst kommt ein Abschiedsbild und das Spiel ruht.
 - **Wunschliste:** Jeder Wunsch ist eingeklappt eine Zeile aus Stichwort und Kurzfassung. Bei jedem neuen freigegebenen Wunsch als Erstes die Kurzfassung setzen: `node werkzeuge/antwort.mjs <Postnummer> kurz "Stichwort|Kurzfassung" "Keyword|summary"`. Ohne sie bildet `src/wunschkurz.ts` selbst eine.
+
+## Flackernde Lichter und Linien
+
+- `node werkzeuge/deckungsgleich.mjs [modell,…]` findet in Sekunden Flächen verschiedener Farbe, die im gepackten Modell genau aufeinanderliegen. `y-` sind Unterseiten, meist unsichtbar. Nach jedem Export einer Arena laufen lassen. Beim Packen wird auf etwa 4 mm gerundet: Aufgemaltes liegt mindestens 10 mm über seinem Grund.
+- `node werkzeuge/flackern.mjs [arena|alle] [menue,kampf] [stufe]` misst im laufenden Spiel, welche Bildpunkte hin und her springen. Bilder `pruefbilder/flackern_*`: rechts orange. Einzelne Flecken an Vögeln, Laub, Ketten, Sternen und fahrenden Schiffen sind echte Bewegung.
+- Zufall in Grafikprogrammen nie je Bildpunkt aus `floor(Ort)` würfeln, wenn eine Fläche genau auf einer Zellgrenze liegen kann: Sie rauscht dann. Zelle je Dreieck (`flat varying`) oder nach einer Richtung, die sich über die Fläche ändert.
+- Verdeckt Boden eine Figur, wird er nur dort weich durchsichtig (`uFrei` in `leuchtturm.ts`), nie ein Netz.
