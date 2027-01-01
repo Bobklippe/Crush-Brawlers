@@ -88,6 +88,13 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 - Der Kampf wird aus den Regeln nachgerechnet. Haben sich Regeln oder Werte seit dem Wunsch geändert, verläuft er anders, dann hilft nur der Text. Arena und Gefahren bleiben gleich.
 - **Neue Arena:** `ZYKLUS`, `NAMEN` und `lage` in `band.ts` ergänzen, dazu `ORTSNAMEN` in `main.ts`.
 
+## Kampf-Rückblick (`arena.html?rueckblick`)
+
+- Zeigt die letzten zwölf Kämpfe dieses Geräts (gegen den Computer, zu zweit, online, nicht das Üben) im Arena-Editor: anhalten, Zeitlupe, Bild für Bild, zu Rauswürfen und Supern springen, einkreisen und als Wunsch abschicken. Knopf im Clan-Fenster und nach dem Kampf, nur für das Team.
+- Gespeichert werden nur Startwert, Einstellungen, Skins und Tasten (`src/mitschnitt.ts`), die Regeln rechnen den Kampf nach. Eine Prüfsumme merkt, wenn sich die Regeln seitdem geändert haben, dann steht ein Hinweis da. Ändert sich der Aufbau der Datei, `entpacke` mit anpassen.
+- **Post lesen:** Der Wunsch beginnt mit „Kampf-Wunsch“, in der Zeile ab `#{` steht `"r":5`. `post.mjs` legt den Kampf nach `.werkzeuge/wunschkaempfe/5.kampf` (einzeln: `node .werkzeuge/post.mjs kampf 5`), `arenawunsch.mjs` zeigt ihn genau an der Stelle.
+- Prüfen: `node werkzeuge/rueckblick.mjs`, danach `werkbank.mjs rueckblick`, dazu `tests/mitschnitt.test.ts`.
+
 ## Weitere Werkzeuge
 
 | Werkzeug | Zweck |
@@ -95,7 +102,7 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 | `werkzeuge/balance.mjs` | Balance messen, siehe `werkzeuge/balance/REGELWERK.md` |
 | `werkzeuge/arbeit.mjs ["Deutsch\|Englisch" …] [leer]` | Kasten „In Bearbeitung“ im Clan-Fenster, nur für das Team. **Zu Beginn und am Ende jeder Arbeit an Arena, Figur oder Editor setzen**, wirkt sofort ohne Veröffentlichung. Das sechste Feld (`idee` oder `umbau`) ergibt das kleine Schild vor der Zeile (F gold, I hellblau), deshalb nie „Idee für später“ in die Zeile schreiben, sondern in wenigen Worten, worum es geht. Beliebig viele Punkte, das Team sortiert nach Zeitpunkt, Art, Dauer und sucht (`src/arbeitsliste.ts`). Felder: kurz, short, lang, long, Dauer, `idee` oder `umbau`, Zeitpunkt; am besten aus einer Datei: `datei <Pfad>`. Ohne Angabe lesen, `pruefe` testet lokal mit Bildern Dritte Art `news` (rotes N). Achtes Feld: PDF, „Titel>Title>pfad/datei.pdf“, liegt auf dem Team-Server (`/blatt`, Tafel `blatt`), der Link ist nicht zu erraten, aber ohne Anmeldung offen: nichts Privates hinein. Neuntes: `fest` heftet einen neuen Punkt an. Danach heftet und löst nur der Clan-Chef im Spiel (`hefte` in `server/liste.js`), das bleibt beim erneuten Setzen erhalten, solange die deutsche Zeile gleich bleibt. |
 | `werkzeuge/neuigkeiten.mjs [leeren]` | Newsletter als PDF aus `handbuch/neuigkeiten.md`, Regeln stehen dort. |
-| `werkzeuge/anleitungen.mjs [arena,figur,skin,klang,liste]` | bebilderte Anleitungen für alle Editoren zum Verschicken, nach `.werkzeuge/anleitungen/`. Führt jeden Schritt wirklich aus. Nach jeder Änderung an einem Editor neu laufen lassen und ansehen |
+| `werkzeuge/anleitungen.mjs [arena,rueckblick,figur,skin,klang,liste]` | bebilderte Anleitungen für alle Editoren zum Verschicken, nach `.werkzeuge/anleitungen/`. Führt jeden Schritt wirklich aus. Nach jeder Änderung an einem Editor neu laufen lassen und ansehen |
 | `werkzeuge/balance/ursache.mjs <figur> [Kämpfe] [Wort oder einzeln]` | woher kommt die Stärke einer Figur: ändert je eine Eigenschaft und misst neu, mit `einzeln` jeden Angriff und jedes Geschoss für sich. Vorher `balance.mjs plan`, das bündelt den Rechenkern |
 | `werkzeuge/balance/probe.mjs <pakete.json> [Kämpfe] [Wort]` | vergleicht ganze Änderungspakete für mehrere Figuren zugleich, Duelle und Gruppen, ohne das Spiel zu ändern. `SAAT=2` nimmt andere Kämpfe, `STUFEN=sehrleicht` andere Stufen, `STUR="kai:LuftNeutral 2600 vor"` misst eine sture Masche. Vorher `balance.mjs plan` |
 | `werkzeuge/tempo.mjs`, `kosten.mjs` | Bilder pro Sekunde, Aufwand der Bildteile |

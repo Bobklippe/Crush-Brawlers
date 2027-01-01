@@ -55,7 +55,7 @@ schau.innerHTML = `
   <section class="zeit" aria-label="Zeit">
     <div class="balken"><div class="streifen"></div><input type="range" min="0" step="1" value="0" aria-label="Zeitpunkt" /></div>
     <div class="reihe">${MENUE('Arena', ARENA_WAHL.map((o) => [o, name(o)]))}<button data-tu="spielen" class="haupt"></button>
-      <button data-tu="langsam">Zeitlupe</button><button data-tu="kampf">Kämpfen lassen</button><select class="sprung" aria-label="Zu einer Gefahr springen"></select><span class="uhr"></span></div>
+      <button data-tu="langsam">Zeitlupe</button><button data-tu="kampf">Kämpfen lassen</button><select class="sprung" aria-label="Zu einer Gefahr springen"></select><span class="schritt"><button data-tu="zurueck" title="Ein Bild zurück" aria-label="Ein Bild zurück">◀</button><button data-tu="vor" title="Ein Bild vor" aria-label="Ein Bild vor">▶</button></span><span class="uhr"></span></div>
   </section>
   <aside>${GRIFF}<div class="innen">
     <div><h2>Kämpfer</h2><div class="figuren neu">${WAHL.map((f) => `<button data-neu="${f}" style="background-image:${bildnis(f).replace(/"/g, '&quot;')}" title="${ANZEIGE[f]} hereinsetzen" aria-label="${ANZEIGE[f]} hereinsetzen"></button>`).join('')}</div>
@@ -448,8 +448,8 @@ const TUN: Record<string, () => void> = {
     maleKnoepfe();
   },
   // Nur noch über die Pfeiltasten am PC
-  zurueck: () => { beendeKampf(); laeuft = false; springe(stelle - 2); maleKnoepfe(); },
-  vor: () => { beendeKampf(); laeuft = false; springe(stelle + 2); maleKnoepfe(); },
+  zurueck: () => { beendeKampf(); laeuft = false; springe(stelle - (band.film ? 1 : 2)); maleKnoepfe(); },
+  vor: () => { beendeKampf(); laeuft = false; springe(stelle + (band.film ? 1 : 2)); maleKnoepfe(); },
   langsam: () => { langsam = !langsam; maleKnoepfe(); },
   kampf: () => {
     if (kampf) { beendeKampf(); return; }

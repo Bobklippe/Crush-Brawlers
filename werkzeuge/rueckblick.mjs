@@ -39,6 +39,7 @@ try {
     pruefe(`${art}: genau wie gespielt`, t.film?.stimmt === true && t.laenge > 300, t);
     await s.click('[data-tu=spielen]');
     await s.locator('input[type=range]').fill(String(Math.floor(t.laenge * 0.7))); await s.waitForTimeout(3500);
+    const vorher = (await stand(s)).stelle; await s.click('[data-tu=vor]'); await s.click('[data-tu=vor]'); await s.click('[data-tu=zurueck]'); t = await stand(s); pruefe(`${art}: Bild für Bild vor und zurück`, t.stelle === vorher + 1 && !t.laeuft, t); await s.waitForTimeout(1500);
     await s.screenshot({ path: `pruefbilder/rueckblick_${art}.png` });
     await s.click('[data-tu=kreisen]'); const b = await s.locator('#bild').boundingBox(); await s.mouse.click(b.x + b.width / 2, b.y + b.height * 0.55);
     await s.waitForSelector('.wunsch textarea'); await s.locator('.wunsch textarea').first().fill('Hier war ich schutzlos'); await s.waitForTimeout(600);

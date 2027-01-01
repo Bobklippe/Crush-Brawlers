@@ -1,10 +1,11 @@
 // Prüft alle Werkzeuge hochkant, quer und am PC: Kein Knopf verdeckt oder abgeschnitten, der Griff zieht und klappt, Diktat und Wunschliste gehen auf.
-// Aufruf: node werkzeuge/werkbank.mjs [arena|figur|klang|liste] [hoch,quer,klein,kleinquer,pc] (Seite 5173, Server 8787).
+// Aufruf: node werkzeuge/werkbank.mjs [arena|rueckblick|figur|klang|liste] [hoch,quer,klein,kleinquer,pc] (Seite 5173, Server 8787, anders mit SEITE und SERVER). Für `rueckblick` vorher `rueckblick.mjs`, das legt den Kampf ab.
 // Wer dabei weiterbauen will: npm run fertig, dann SEITE=http://localhost:4199/Crush-Brawlers/ davorsetzen. Bilder: pruefbilder/bank_*.png. Jedes neue Werkzeug hier eintragen.
 import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { starteBrowser } from './browser.mjs';
-const S = 'http://localhost:8787', H = process.env.SEITE ?? 'http://localhost:5173/', nur = process.argv[2] ?? '';
+const S = process.env.SERVER ?? 'http://localhost:8787', H = process.env.SEITE ?? 'http://localhost:5173/', nur = process.argv[2] ?? '';
 let fehler = 0;
 const pruefe = (n, ok, m = '') => { if (!ok) fehler++; console.log(ok ? 'ok    ' : 'FEHLER', n, ok ? '' : m); };
 const ruf = async (z, weg, d) => (await fetch(`${S}/konto/${weg}`, { method: 'POST', headers: { Origin: new URL(H).origin, Authorization: `Bearer ${z}` }, body: JSON.stringify(d ?? {}) })).json();
@@ -58,6 +59,11 @@ try {
       await s.locator('.wunsch .mikro').click(); await s.waitForSelector('.diktat .haupt:enabled'); await sieh(s, 'arena_diktat'); await s.click('.diktat button:not(.haupt)');
       await s.click('[data-tu=senden]'); pruefe(`${g} arena: Wunsch kommt in die Liste`, await s.waitForFunction(() => /in der Wunschliste/.test(document.querySelector('.melde').textContent), null, { timeout: 8000 }).then(() => true, () => false));
       await s.selectOption('.ortwahl', 'spiel'); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); pruefe(`${g} arena: Zum Spiel`, true); await s.context().close();
+    }
+    if ((!nur || nur === 'rueckblick') && existsSync('pruefbilder/rueckblick.kampf')) {
+      s = await neu(); await s.addInitScript((k) => { window.kampfdatei = k; }, readFileSync('pruefbilder/rueckblick.kampf').toString('base64'));
+      await s.goto(`${H}arena.html${readFileSync('pruefbilder/rueckblick_wunsch.txt', 'utf8').replace(/^#(.*)$/s, (_, j) => `#${encodeURIComponent(j)}`)}`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(3000); await s.locator('.wunsch').scrollIntoViewIfNeeded(); await sieh(s, 'rueckblick');
+      pruefe(`${g} rueckblick: Kampf offen`, await s.locator('.schritt').isVisible() && !(await s.locator('[data-tu=kampf]').isVisible())); await s.context().close();
     }
     if (!nur || nur === 'figur') for (const f of handy && g !== 'hoch' && g !== 'quer' ? ['sojina'] : ['sojina', 'kai', 'adnaya', 'onno', 'tilda']) {
       s = await neu(); await s.goto(`${H}diashow.html?figur=${f}`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(1200); await sieh(s, `figur_${f}`);

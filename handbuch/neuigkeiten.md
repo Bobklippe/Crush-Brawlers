@@ -50,6 +50,17 @@ Ihr könnt jetzt selbst Musik für die Arenen bauen, am Handy und am PC, auch oh
 8. Für eine bestimmte Stelle unten auf den Zeitbalken tippen und den Wunsch dazu schreiben. Ziehen wiederholt einen Bereich.
 9. Namen eingeben und „Speichern“ oder „An den Chef“. Unter „Lieder“ seht ihr, was gerade bei wem liegt. Der Clan-Chef kann alles anhören, ändern, zurückgeben oder an Claude schicken.
 
+### Neu: der Kampf-Rückblick
+
+Ihr könnt eure letzten zwölf Kämpfe noch einmal ansehen, mit euren Skins und genau so, wie ihr gespielt habt. Fällt euch etwas auf, etwa ein unfairer Treffer, zeigt ihr einfach die Stelle. Das Üben wird nicht aufgezeichnet.
+
+1. Kämpfen, gegen den Computer, zu zweit oder online. Am Ende auf „Kampf-Rückblick“ tippen. Später geht es auch im Hauptmenü über „Clan“ und „Kampf-Rückblick“.
+2. Der letzte Kampf läuft von selbst los. Unten links wählt ihr einen anderen.
+3. „Anhalten“ und „Zeitlupe“ antippen, oder den Punkt auf dem Zeitbalken ziehen. Die Pfeile gehen ein einzelnes Bild zurück oder vor, am PC auch die Pfeiltasten.
+4. „Springe zu“ bringt euch direkt zu jedem Rauswurf und jedem Super.
+5. „Einkreisen“ antippen, einen Kreis um die Stelle ziehen und dazu schreiben oder sprechen, was euch stört.
+6. „In die Wunschliste legen“: Der Kampf geht mit, und alle im Clan sehen genau diesen Moment.
+
 ### Neu: das grüne Feld „Jetzt gerade“
 
 Im Clan-Fenster steht jetzt ganz oben, was in diesem Moment am Spiel passiert: was gerade besprochen wird, ob gearbeitet wird oder eine Antwort fehlt, und wie lange es ungefähr noch dauert.
@@ -76,5 +87,6 @@ Alle Ideen für später stehen jetzt zusammen im Fenster „Ideen“, auf Deutsc
 
 ## Bitte testen
 
+- Kampf-Rückblick: Läuft er auf eurem Handy flüssig, auch nach einem Kampf online? Findet ihr die Stelle schnell?
 - Musik-Editor: Welche Melodie und welche Musikrichtung passen am besten zur Burgruine? Klappt das Vorsummen auf eurem Handy?
 - Balance: Fühlt sich ein Crush noch zu stark oder zu schwach an, und mit welchem Angriff?
