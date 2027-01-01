@@ -7,10 +7,11 @@ export const REINFARBEN = [[4.2, 0.02, 0.12], [0.04, 0.75, 3.2], [2.6, 1.7, 0.02
 /** So viele Designs hat jede Figur: das eigene, ein zweites von Hand abgestimmtes und sechs in einem dieser Farbtöne. */
 export const FARBTON = [0, 0.575, 0.125, 0.33, 0.76, 0.91, 0.48, 0.065] as const;
 export const KLEIDER = FARBTON.length;
-/** Jeder trägt sein gewähltes Design. Hat es schon jemand mit derselben Figur an, bekommt der Spätere das nächste freie. */
-export function verteileKleider(figuren: readonly string[], wunsch: readonly (number | undefined)[]): number[] {
+/** Jeder trägt sein gewähltes Design. Hat schon jemand dieselbe Figur mit demselben Skin in dieser Farbe an, bekommt der Spätere die nächste freie. */
+export function verteileKleider(figuren: readonly string[], wunsch: readonly (number | undefined)[], skins: readonly (string | undefined)[] = []): number[] {
   const an = new Set<string>();
-  return figuren.map((f, i) => {
+  return figuren.map((g, i) => {
+    const f = `${g} ${skins[i] ?? ''}`;
     let k = (wunsch[i] ?? 0) % KLEIDER;
     for (let n = 0; n < KLEIDER && an.has(`${f} ${k}`); n++) k = (k + 1) % KLEIDER;
     an.add(`${f} ${k}`);

@@ -213,6 +213,36 @@ export class Nachbearbeitung {
     this.male(this.schluss, null);
   }
 
+  /** Zeichnet neben den Bildschirm, mit Leuchten und Farbstimmung wie im Spiel, und gibt die Bildpunkte zurück. */
+  foto(welt: Scene, kamera: PerspectiveCamera, b: number, h: number): Promise<Uint8Array> {
+    const r = this.r, art = { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false } as const;
+    const bild = new WebGLRenderTarget(b, h, { ...art, depthBuffer: true, samples: 4 }), aus = new WebGLRenderTarget(b, h, { depthBuffer: false });
+    const glanz = [2, 3, 4].map((n) => new WebGLRenderTarget(Math.max(2, b >> n), Math.max(2, h >> n), art)), u = this.schluss.uniforms;
+    const vorher = Object.entries(u).map(([n, x]) => [n, x.value instanceof Vector2 ? x.value.clone() : x.value] as const), einschlag = this.einschlag.z;
+    const setze = (m: ShaderMaterial, t: WebGLRenderTarget, f = 1) => { m.uniforms.t!.value = t.texture; (m.uniforms.px?.value as Vector2 | undefined)?.set(f / t.width, f / t.height); };
+    r.setRenderTarget(bild);
+    r.clear();
+    r.render(welt, kamera);
+    setze(this.hell, bild);
+    this.male(this.hell, glanz[0]!);
+    for (const i of [1, 2]) { setze(this.runter, glanz[i - 1]!); this.male(this.runter, glanz[i]!); }
+    for (const i of [2, 1]) { setze(this.hoch, glanz[i]!, 0.5); this.male(this.hoch, glanz[i - 1]!, true); }
+    const wellen = this.wellen.map((w) => w.w);
+    this.wellen.forEach((w) => { w.w = 0; });
+    this.einschlag.z = 0;
+    for (const n of ['scharf', 'mitStrahl', 'zeit', 'dunkel', 'nacht', 'boe']) u[n]!.value = 0;
+    (u.aus!.value as Vector2).set(b / h, 1);
+    u.t!.value = bild.texture;
+    u.g!.value = u.s!.value = glanz[0]!.texture;
+    this.male(this.schluss, aus);
+    for (const [n, x] of vorher) if (x instanceof Vector2) (u[n]!.value as Vector2).copy(x); else u[n]!.value = x;
+    this.wellen.forEach((w, i) => { w.w = wellen[i]!; });
+    this.einschlag.z = einschlag;
+    r.setRenderTarget(null);
+    const punkte = new Uint8Array(b * h * 4);
+    return r.readRenderTargetPixelsAsync(aus, 0, 0, b, h, punkte).then(() => punkte).finally(() => { for (const t of [bild, aus, ...glanz]) t.dispose(); });
+  }
+
   private weg(): void {
     [this.szene, this.strahl, ...this.stufen].forEach((t) => t?.dispose());
     this.szene = this.strahl = null;

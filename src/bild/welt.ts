@@ -10,6 +10,7 @@ import { FIGUREN, type FigurWerte } from '../regeln/werte';
 import { FARBTON, LEUCHTFARBEN, REINFARBEN, verteileKleider } from '../farben';
 import { faerbeUm } from './kleidung';
 import { skinCode } from '../skins';
+import { Atelier, type Fotoart } from './atelier';
 import { baueArena, type ArenaBild } from './arena';
 import { rauch, regne, sturm, Teilchensystem, treibgut } from './effekte';
 import { aufschlag, platsche } from './regen';
@@ -79,6 +80,8 @@ export class Welt {
   private readonly skinmodelle = new Map<FigurName, Object3D | null>();
   private skinwerk?: typeof import('./skinmodell');
   private skinlader!: GLTFLoader;
+  private readonly skinladung = new Map<FigurName, Promise<void>>();
+  private atelier: Atelier | null = null;
   /** Fertig, wenn alle Figuren da sind. */
   nachgeladen: Promise<void> = Promise.resolve();
   private spezial!: Spezialbild;
@@ -222,7 +225,7 @@ export class Welt {
     // Nicht mehr gebrauchte Figuren wegräumen, sonst wächst der Speicher mit jeder neuen Aufstellung
     if (this.gebaut.size > 14) for (const [s, f] of this.gebaut) { this.szene.remove(f.gruppe); f.raeumeAuf(); this.gebaut.delete(s); }
     this.gewaehlt = { wahl, farben, wunsch, skins };
-    const kleider = verteileKleider(wahl, wunsch);
+    const kleider = verteileKleider(wahl, wunsch, skins);
     this.figuren = wahl.map((soll, i) => {
       const name = this.vorlagen[soll] ? soll : 'tilda';
       const code = name === soll ? skins[i] ?? '' : '', modell = code ? this.skinmodelle.get(name) : null;
@@ -244,7 +247,24 @@ export class Welt {
   }
 
   /** Bis die Teile da sind, steht die Figur im normalen Look da. */
-  private async holeSkins(name: FigurName): Promise<void> {
+  private holeSkins(name: FigurName): Promise<void> {
+    let p = this.skinladung.get(name);
+    if (!p) this.skinladung.set(name, p = this.ladeSkins(name).finally(() => this.skinladung.delete(name)));
+    return p;
+  }
+  /** Bild einer Figur mit Skin und Farbe für die Menüs. Während eines Kampfes wartet es, damit nichts stockt. */
+  async foto(name: FigurName, kleid: number, code: string, art: Fotoart): Promise<string> {
+    if (!this.vorlagen[name]) await this.nachgeladen;
+    if (code && !this.skinmodelle.get(name)) await this.holeSkins(name);
+    while (this.gestartet) await new Promise((r) => setTimeout(r, 1000));
+    const v = this.vorlagen[name], modell = this.skinmodelle.get(name);
+    if (!v || (code && !modell)) return '';
+    const figur = clone(v.scene), skin = code ? this.skinwerk!.zieheAn(figur, modell!, name, code, kleid) : null;
+    if (kleid && !skin) faerbeUm(figur, name, kleid, FARBTON[kleid]!);
+    this.atelier ??= new Atelier(this.r, this.nach);
+    return this.atelier.mache(new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[0]), new Color(...REINFARBEN[0]), skin), art, code ? 1.17 : 1);
+  }
+  private async ladeSkins(name: FigurName): Promise<void> {
     this.skinmodelle.set(name, null);
     try {
       this.skinwerk ??= await import('./skinmodell');

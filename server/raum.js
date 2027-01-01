@@ -165,7 +165,7 @@ export class Raum extends DurableObject {
     const n = {
       art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, wertet: this.wertet(), wort: wort(l), fest: l.fest ?? {},
       geladen: l.geladen.map((g) => g.name), laeuft: l.leute.some((m) => m.kaempft),
-      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, kleid: m.kleid ?? 0, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung, stimme: m.stimme ?? {} })),
+      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, kleid: m.kleid ?? 0, skin: m.skin ?? '', bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung, stimme: m.stimme ?? {} })),
     };
     for (const m of l.leute) this.sage(this.leitung(m.sitz), { ...n, ich: m.sitz });
     await this.wecke();

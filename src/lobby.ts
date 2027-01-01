@@ -2,8 +2,9 @@ import { ARENA_WAHL, type ArenaName } from './regeln/arena';
 import { ANTWORT } from './rangliste';
 import { aendere, einstellungen, WAHL, type Wahl } from './einstellungen';
 import { skinCode } from './skins';
+import { hinterlege } from './skinfoto';
 import { ANLEITUNGEN } from './anleitung';
-import { KLEIDER, SPIELERFARBEN } from './farben';
+import { SPIELERFARBEN } from './farben';
 import { Chat } from './chat';
 import { begruesse } from './klang/geschehen';
 import { ton } from './klang/ton';
@@ -16,7 +17,7 @@ import type { ChatZeile, Mitglied } from './netz/verbindung';
 import { satz, Schnellfenster } from './schnellchat';
 import { Abstimmfenster } from './abstimmung';
 import { beschrifte, text, type TextSchluessel } from './texte';
-import { bildnis, ganzbild, kopfbild } from './bildnisse';
+import { kopfbild } from './bildnisse';
 
 const KRONE = '<svg viewBox="0 0 24 24"><path d="M3 18h18l1.5-11-5.5 4L12 4l-5 7-5.5-4z"/></svg>';
 const PLAETZE = 6;
@@ -67,7 +68,7 @@ export class Lobby {
   private hinweisText = '';
   private hinweisUhr = 0;
 
-  constructor(private readonly h: { verlasse(): void; anmelden(): void; vollbild(): void }) {
+  constructor(private readonly h: { verlasse(): void; anmelden(): void; vollbild(): void; umkleide(): void }) {
     Object.assign(this.name, { type: 'text', autocomplete: 'off', maxLength: 48, enterKeyHint: 'send' });
     this.name.spellcheck = false;
     this.name.dataset.platzhalter = 'freundName';
@@ -158,16 +159,30 @@ export class Lobby {
   schliesse(): void { this.fenster.schliesse(); this.wahlfenster.schliesse(); }
 
   private setzeCrush(f: Wahl): void {
-    aendere({ figuren: [f, einstellungen.figuren[1]] });
-    begruesse(f);
     this.vorschlag = null;
-    this.raum?.sage({ art: '#setze', figur: f, kleid: einstellungen.kleid[f], skin: skinCode(f), bereit: false });
+    begruesse(f);
+    aendere({ figuren: [f, einstellungen.figuren[1]] });
+    this.zieheUm();
+  }
+  private umzug = 0;
+  /** Crush, Skin oder Farbe haben gewechselt: Die anderen sehen es gleich. Wer sich durch die Farben tippt, schickt nur die letzte. */
+  zieheUm(): void {
+    clearTimeout(this.umzug);
+    this.umzug = window.setTimeout(() => {
+      const f = einstellungen.figuren[0], ich = this.raum?.ich, kleid = einstellungen.kleid[f], skin = skinCode(f);
+      if (ich && (ich.figur !== f || ich.kleid !== kleid || (ich.skin ?? '') !== skin)) this.raum!.sage({ art: '#setze', figur: f, kleid, skin, bereit: false });
+    }, 200);
+  }
+  /** Öffnet die Sammlung mit der drehbaren Figur. Wer sich umzieht, ist so lange nicht bereit. */
+  private umkleide(): void {
+    if (this.raum?.ich?.bereit) this.raum.sage({ art: '#setze', bereit: false });
+    this.h.umkleide();
   }
 
-  /** Karte angetippt: bei mir die Crush-Auswahl, bei anderen die Schnellnachrichten an sie. */
+  /** Karte angetippt: bei mir die Umkleide, bei anderen die Schnellnachrichten an sie. */
   private tippe(m: Mitglied): void {
     const s = this.raum!.stand!;
-    if (m.sitz === s.ich) this.fenster.crushes(text('sammlung'), m, (f) => this.setzeCrush(f), einstellungen.kleid);
+    if (m.sitz === s.ich) this.umkleide();
     else this.fenster.an(m, nameVon(m.name, m.sitz), s.modus === 'teams');
   }
   private blase(m: Mitglied): HTMLElement[] {
@@ -270,12 +285,13 @@ export class Lobby {
     bild.type = 'button';
     bild.dataset.merk = `crush ${m.sitz}`;
     // Hinter dem Bild derselbe Verlauf wie im Bild, damit breite Karten keine Kante zeigen
-    bild.style.backgroundImage = `${ganzbild(m.figur, m.kleid)}, linear-gradient(#1a0371, #2f167d 33%, #37197d 55%, #321675 83%, #1c046d)`;
-    bild.setAttribute('aria-label', `${name}: ${text(m.sitz === s.ich ? 'sammlung' : 'schnellchat')}`);
+    hinterlege(bild, m.figur, m.kleid, m.skin, 'ganz', ', linear-gradient(#1a0371, #2f167d 33%, #37197d 55%, #321675 83%, #1c046d)');
+    bild.setAttribute('aria-label', `${name}: ${text(m.sitz === s.ich ? 'umziehen' : 'schnellchat')}`);
     bild.addEventListener('click', () => this.tippe(m));
     p.append(schreibeName(el('span', 'name'), name, m.clan), bild, ...this.blase(m));
     const fuss = el('span', 'fuss');
     fuss.append(el('small', 'spielt', ANLEITUNGEN[m.figur].kurz), el('small', '', m.sitz === s.chef ? 'anfuehrer' : m.sitz === s.krone ? 'kroneGefragt' : !m.da ? 'platzWeg' : m.kaempft && m.sitz !== s.ich ? 'platzKaempft' : m.sitz === s.ich ? 'du' : 'platzDa'));
+    if (m.sitz === s.ich) fuss.prepend(el('span', 'umziehen', 'umziehen'));
     p.append(fuss);
     if (m.sitz === s.chef) p.insertAdjacentHTML('afterbegin', `<b class="krone">${KRONE}</b>`);
     if (this.chef && m.sitz !== s.ich) {
@@ -362,22 +378,12 @@ export class Lobby {
       k.type = 'button';
       k.dataset.merk = `figur ${f}`;
       k.append(el('i'), el('span', '', ANLEITUNGEN[f].kurz));
-      k.querySelector('i')!.style.backgroundImage = bildnis(f, f === ich.figur ? ich.kleid : einstellungen.kleid[f]);
+      hinterlege(k.querySelector('i')!, f, f === ich.figur ? ich.kleid : einstellungen.kleid[f], f === ich.figur ? ich.skin : '');
       k.setAttribute('aria-pressed', String(ich.figur === f));
       k.addEventListener('click', () => this.setzeCrush(f));
       meine.append(k);
     }
-    // Weiter zum nächsten Design der eigenen Figur
-    const design = el('button', 'designWeiter');
-    design.type = 'button';
-    design.dataset.merk = 'design';
-    design.addEventListener('click', () => {
-      const n = ((ich.kleid ?? 0) + 1) % KLEIDER;
-      aendere({ kleid: { ...einstellungen.kleid, [ich.figur]: n } });
-      r.sage({ art: '#setze', kleid: n, bereit: false });
-    });
-    design.append(el('span', '', 'design'), wort('b', '', `${(ich.kleid ?? 0) + 1}/${KLEIDER}`));
-    meine.append(design);
+    meine.append(knopf('umziehknopf', 'umziehen', 'umziehen', () => this.umkleide()));
     if (s.modus === 'teams') {
       const t = el('div', 'teamwahl');
       for (const n of [0, 1, 2] as const) {
@@ -397,7 +403,7 @@ export class Lobby {
       c.dataset.merk = `chip ${m.sitz}`;
       c.addEventListener('click', () => this.tippe(m));
       c.style.setProperty('--f', SPIELERFARBEN[s.modus === 'teams' ? m.team : i]!);
-      b.style.backgroundImage = bildnis(m.figur, m.kleid);
+      hinterlege(b, m.figur, m.kleid, m.skin);
       c.append(b, schreibeName(el('span', 'name'), nameVon(m.name, m.sitz), m.clan));
       if (s.wertet && m.punkte) c.append(wort('small', '', String(m.punkte)));
       if (m.sitz === s.chef) c.insertAdjacentHTML('beforeend', `<b class="krone">${KRONE}</b>`);

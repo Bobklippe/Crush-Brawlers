@@ -85,7 +85,7 @@ const netzeVon = (s: Sammlung): string[] => [...s.teile.map((t) => t.netz), ...O
 export function trageweise(figur: Sammlung['figur'], w: Record<string, string>): Trageweise {
   return { spur: w.Spur, wurf: w.Wurf, strahl: w.Strahl, haube: !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && figur !== 'sojina', gepaeck: (w.Ruecken && w.Ruecken !== 'A' ? w.Ruecken : '') + (figur === 'tilda' && (w.Waffe === 'J' || w.Waffe === 'K') ? 'w' : '') };
 }
-const stand = (s: Sammlung): Record<string, string> => ({ ...(s.gewaehlt ?? Object.fromEntries(s.teile.map((t) => [t.netz, 'A']))), Spur: 'A', Wurf: 'A', Strahl: 'A' });
+export const stand = (s: Sammlung): Record<string, string> => ({ ...(s.gewaehlt ?? Object.fromEntries(s.teile.map((t) => [t.netz, 'A']))), Spur: 'A', Wurf: 'A', Strahl: 'A' });
 /** Kurzform für `skins.ts`: nur was anders ist als im Spiel. */
 export function alsCode(s: Sammlung, w: Record<string, string>): string {
   const alt = stand(s);

@@ -34,6 +34,24 @@ Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagie
 - **Tilda:** Laufangriff und Luftangriff nach unten sind stärker.
 - **Sojina:** Schlag nach oben in der Luft und der letzte Geisterritter sind etwas schwächer.
 
+## Skins und Aussehen
+
+### Skin und Farbe wählen, auch in der Lobby
+
+Eure selbst gebauten Skins sind jetzt überall zu sehen: in der Sammlung, auf den Karten in der Lobby, neben den Namen und unten im Kampf. Jeder sieht auch die Skins der anderen. Zu jedem Skin gibt es acht Farben, und die Kreise zeigen gleich, wie er darin aussieht.
+
+So geht’s in der Lobby:
+
+1. Auf die eigene Karte tippen, oder auf der Seite „Kampf“ auf „Skin und Farbe“.
+2. Oben den Crush wählen, darunter den Skin und die Farbe. Die Figur daneben lässt sich mit dem Finger drehen.
+3. „Fertig“ tippen. Die anderen sehen euch sofort neu angezogen. Danach wieder auf „Bereit“ tippen.
+
+So geht’s ohne Lobby: Im Hauptmenü auf „Crush wechseln“ tippen.
+
+- Tragen zwei dieselbe Figur mit demselben Skin in derselben Farbe, bekommt der Zweite von selbst die nächste Farbe. Mit verschiedenen Skins behält jeder seine.
+- Skins ändern nur das Aussehen, nie die Stärke.
+- Neue Skins baut ihr wie bisher mit „Umbauen“ in der Sammlung. In der Lobby fehlt dieser Knopf, weil ihr sie sonst verlassen würdet.
+
 ## Werkzeuge fürs Team
 
 ### Neu: der Musik-Editor

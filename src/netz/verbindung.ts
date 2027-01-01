@@ -6,7 +6,7 @@ export type Spielart = 'alle' | 'teams';
 /** Wofür jemand stimmt, siehe `server/abstimmung.js`. */
 export interface Stimme { karte?: string; modus?: Spielart }
 /** Jemand in der Lobby. `sitz` ist sein Platz am Server, `nr` zählt alle, die je hereinkamen. */
-export interface Mitglied { sitz: number; nr: number; name: string | null; clan: Kuerzel | null; punkte: number; figur: Wahl; kleid: number; bereit: boolean; team: 0 | 1 | 2; da: boolean; kaempft: boolean; fassung: string; stimme?: Stimme; /** Freigeschaltete Crushes, kommt mit der Kampagne. Fehlt es, hat er alle. */ frei?: Wahl[] }
+export interface Mitglied { sitz: number; nr: number; name: string | null; clan: Kuerzel | null; punkte: number; figur: Wahl; kleid: number; skin?: string; bereit: boolean; team: 0 | 1 | 2; da: boolean; kaempft: boolean; fassung: string; stimme?: Stimme; /** Freigeschaltete Crushes, kommt mit der Kampagne. Fehlt es, hat er alle. */ frei?: Wahl[] }
 /** Stand der Lobby. Den führt allein der Server, damit alle dasselbe sehen. */
 export interface LobbyStand {
   art: 'lobby'; ich: number; chef: number; krone: number; schritt: 'lobby' | 'kampf'; modus: Spielart; leben: number; karte: string; wind: number;

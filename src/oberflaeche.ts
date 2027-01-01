@@ -13,7 +13,8 @@ import { Rangliste } from './rangliste';
 import { bildnis } from './bildnisse';
 import { SPIELERFARBEN, verteileKleider } from './farben';
 import { Sammlung } from './sammlung';
-import { skinbild } from './skins';
+import { skinbild, skinCode } from './skins';
+import { hinterlege } from './skinfoto';
 import { SCHAEDEN, TEMPI, VERHALTEN, type Uebung } from './regeln/uebung';
 import { beschrifte, fremdUebersetzt, text, uebersetze, type TextSchluessel } from './texte';
 import { verlasse } from './verlassen';
@@ -59,7 +60,9 @@ export class Oberflaeche {
   /** Die eigene Figur auf dem Titelbild: ziehen dreht sie, der Knopf führt zur Sammlung. */
   private readonly held = el('div', 'held');
   private readonly heldName = el('b');
-  private readonly sammlung = new Sammlung(() => this.zeige('modus'));
+  private readonly sammlung = new Sammlung(() => this.zurueck());
+  /** Die Sammlung wurde aus der Lobby geöffnet, dorthin geht es auch zurück. */
+  private umkleide = false;
   private readonly zurueckknopf = zurueckKnopf(() => this.zurueck());
   private naechster: Modus = 'ueben';
   private readonly kampf = el('div', 'kampf');
@@ -225,8 +228,12 @@ export class Oberflaeche {
 
   /** Vor dem Kampf gegen den Computer: Wie stark soll er sein? */
   zeigeSammlung(): void { this.zeige('sammlung'); }
+  /** Skin und Farbe wählen, ohne die Lobby zu verlassen. */
+  zeigeUmkleide(): void { this.umkleide = true; this.zeige('sammlung'); }
   private zeige(s: 'modus' | 'staerke' | 'figuren' | 'raum' | 'sammlung'): void {
     this.schritt = s;
+    if (s !== 'sammlung') this.umkleide = false;
+    this.sammlung.el.classList.toggle('umkleide', this.umkleide);
     this.titel.classList.toggle('waehlt', s === 'staerke');
     this.titel.classList.toggle('besetzt', s === 'figuren');
     this.titel.classList.toggle('imRaum', s === 'raum');
@@ -239,7 +246,7 @@ export class Oberflaeche {
     else this.waehleErsten();
   }
   /** Lobby aufschlagen, falls sie nicht schon zu sehen ist. */
-  zeigeRaum(): void { if (this.schritt !== 'raum') this.zeige('raum'); }
+  zeigeRaum(zu = false): void { if (this.schritt !== 'raum' && (zu || !this.umkleide)) this.zeige('raum'); }
   oeffneClan(): void { this.clan?.oeffne(); }
   oeffneRangliste(): void { this.rang?.oeffne(); }
 
@@ -257,7 +264,7 @@ export class Oberflaeche {
     if (s !== this.boe.className) this.boe.className = s;
   }
 
-  private zurueck(): void { if (this.schritt === 'raum') { if (this.online.seiteZurueck()) return; this.online.verlasse(); } this.zeige(this.schritt === 'figuren' && this.naechster === 'computer' ? 'staerke' : 'modus'); }
+  private zurueck(): void { if (this.umkleide) { this.zeige('raum'); return; } if (this.schritt === 'raum') { if (this.online.seiteZurueck()) return; this.online.verlasse(); } this.zeige(this.schritt === 'figuren' && this.naechster === 'computer' ? 'staerke' : 'modus'); }
 
   private waehleFiguren(m: Modus): void {
     this.naechster = m;
@@ -336,7 +343,8 @@ export class Oberflaeche {
     this.karten.forEach((s, i) => s.forEach((k, n) => {
       const f = WAHL[n]!;
       k.setAttribute('aria-pressed', String(einstellungen.figuren[i] === f));
-      k.querySelector('i')!.style.backgroundImage = bildnis(f, i ? verteileKleider([einstellungen.figuren[0], f], [einstellungen.kleid[einstellungen.figuren[0]]])[1] : einstellungen.kleid[f]);
+      k.querySelector('i')!.style.backgroundImage = bildnis(f, i ? verteileKleider([einstellungen.figuren[0], f], [einstellungen.kleid[einstellungen.figuren[0]]], [skinCode(einstellungen.figuren[0])])[1] : einstellungen.kleid[f]);
+      if (!i) hinterlege(k.querySelector('i')!, f, einstellungen.kleid[f], f === einstellungen.figuren[0] ? skinCode(f) : '');
     }));
   }
 
@@ -352,8 +360,9 @@ export class Oberflaeche {
   }
 
   /** `namen` sind online die Namen aller Kämpfer, `teams` ihre Farben. */
-  spielt(modus: Modus, figuren: readonly Wahl[] = einstellungen.figuren, ich = 0, online: { namen: readonly string[]; clans: readonly (Kuerzel | null)[]; farben: readonly number[]; leben: number; kleider: readonly number[] } | null = null): void {
-    const kleider = verteileKleider(figuren, online?.kleider ?? [einstellungen.kleid[figuren[0]!]]);
+  spielt(modus: Modus, figuren: readonly Wahl[] = einstellungen.figuren, ich = 0, online: { namen: readonly string[]; clans: readonly (Kuerzel | null)[]; farben: readonly number[]; leben: number; kleider: readonly number[]; skins?: readonly string[] } | null = null): void {
+    const kleider = verteileKleider(figuren, online?.kleider ?? [einstellungen.kleid[figuren[0]!]], online?.skins ?? [skinCode(figuren[0]!)]);
+    if (this.umkleide) this.zeige('modus');
     this.modus = modus;
     this.zahl = figuren.length;
     this.paar = figuren;
@@ -386,11 +395,11 @@ export class Oberflaeche {
       t.leben.innerHTML = HERZ.repeat(online?.leben ?? 3);
       t.prozent = t.stand = -1;
       const kopf = t.el.querySelector<HTMLElement>('.bildnis')!;
-      kopf.style.backgroundImage = bildnis(f, kleider[i]);
+      // In der Zwei-Spieler-Runde trägt nur der erste seinen Skin. Ein Bild, das noch fehlt, entsteht erst nach dem Kampf
+      const code = online ? online.skins?.[i] : i ? '' : skinCode(f), traegt = i === ich && code && !kleider[i] ? einstellungen.skin[f]?.id : undefined;
+      hinterlege(kopf, f, kleider[i], code);
       const normal = kopf.style.backgroundImage;
-      // Das Bild des eigenen Skins liegt nur auf diesem Gerät
-      const traegt = i === ich && modus !== 'zwei' ? einstellungen.skin[f]?.id : undefined;
-      if (traegt) void skinbild(f, traegt).then((b) => { if (b && kopf.style.backgroundImage === normal) kopf.style.backgroundImage = `url(${b})`; });
+      if (traegt) void skinbild(f, traegt).then((b) => { if (b && kopf.style.backgroundImage === normal) hinterlege(kopf, f, 0, code, 'kopf', '', b); });
     });
     this.rufe('');
   }

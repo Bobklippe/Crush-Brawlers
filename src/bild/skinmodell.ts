@@ -5,7 +5,7 @@
  */
 import { Bone, BufferAttribute, BufferGeometry, Color, Matrix4, Skeleton, SkinnedMesh, Vector3, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ausCode, trageweise, zeigt, type Trageweise } from '../diashow/anprobe';
+import { ausCode, stand, trageweise, zeigt, type Trageweise } from '../diashow/anprobe';
 import { PALETTEN } from '../diashow/farbideen';
 import { SAMMLUNGEN, type Sammlung } from '../diashow/sammlung';
 import { FARBTON } from '../farben';
@@ -39,6 +39,9 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
     if (o instanceof SkinnedMesh && zeigt(s.figur, wahl, netze, o.name)) teile.push(o);
   });
 
+  // Die acht Farben des Spiels setzen auf dem gewohnten Anstrich auf. Auf einem Farbvorschlag fänden sie den Stoff nicht, und alle acht sähen gleich aus
+  const weinrot = name === 'sojina' && wahl.Farbe === 'idee1' && art === 1;
+  if (art && s.figurweise && /^idee/.test(wahl.Farbe ?? '')) wahl.Farbe = stand(s).Farbe!;
   const palette = (/^idee(\d)$/.exec(wahl.Farbe ?? '') ? PALETTEN[name]?.[Number(wahl.Farbe![4])] : s.figurweise?.farben[wahl.Farbe!])?.map((c) => new Color(c));
   const namen = [...knochen.keys()], platz = new Map(namen.map((n, i) => [n, i]));
   const punkte = teile.reduce((a, t) => a + t.geometry.getAttribute('position').count, 0), ecken = teile.reduce((a, t) => a + t.geometry.index!.count, 0);
@@ -77,7 +80,8 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
   netz.name = eigene[0]?.name ?? 'Skin'; netz.userData.eigen = true;
   (eigene[0]?.parent ?? figur).add(netz);
   netz.bind(new Skeleton(alle, alle.map((b) => b.matrixWorld.clone().invert())), new Matrix4());
-  if (palette && art) { faerbeUm(netz, name, art, FARBTON[art]); g.dispose(); }
+  // Ihr zweites Design ist selbst weinrot, ein weinroter Skin trägt dort deshalb das gewohnte Blaugrün
+  if (palette && art && !weinrot) { faerbeUm(netz, name, art, FARBTON[art]); g.dispose(); }
   for (const e of eigene) e.removeFromParent();
   return trageweise(name, wahl);
 }

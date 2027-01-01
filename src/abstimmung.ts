@@ -1,4 +1,4 @@
-import { bildnis } from './bildnisse';
+import { hinterlege } from './skinfoto';
 import { ARENATEXT, nameVon, wertText } from './lobby';
 import { einsetzen } from './namen';
 import type { LobbyStand, Spielart, Stimme } from './netz/verbindung';
@@ -55,7 +55,7 @@ export class Abstimmfenster {
         const koepfe = document.createElement('span');
         koepfe.className = 'koepfe';
         koepfe.title = fuer.map((m) => nameVon(m.name, m.sitz)).join(', ');
-        for (const m of fuer) { const i = document.createElement('i'); i.style.backgroundImage = bildnis(m.figur, m.kleid); koepfe.append(i); }
+        for (const m of fuer) { const i = document.createElement('i'); hinterlege(i, m.figur, m.kleid, m.skin); koepfe.append(i); }
         k.append(koepfe);
       }
       k.addEventListener('click', () => this.sende(feld === 'karte' ? { karte: w } : { modus: w as Spielart }));

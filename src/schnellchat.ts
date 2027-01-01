@@ -124,7 +124,7 @@ export class Schnellfenster {
   }
 
   /** Alle Crushes zur Wahl, erst antippen, dann OK. Was der Spieler noch nicht hat, ist grau mit Fragezeichen. */
-  crushes(titel: string, m: Mitglied, tu: (f: Wahl) => void, kleider?: Record<Wahl, number>): void {
+  crushes(titel: string, m: Mitglied, tu: (f: Wahl) => void): void {
     let gewaehlt: Wahl | null = null;
     this.auf(() => {
       const d = document.createElement('div'), ok = this.knopf(text('ok'), () => { if (gewaehlt) { tu(gewaehlt); this.schliesse(); } }, 'ja');
@@ -132,7 +132,7 @@ export class Schnellfenster {
       ok.disabled = !gewaehlt;
       const karten = WAHL.map((f) => {
         const k = this.knopf('', () => { gewaehlt = f; ok.disabled = false; karten.forEach((x, i) => x.setAttribute('aria-pressed', String(WAHL[i] === f))); }), i = document.createElement('i');
-        i.style.backgroundImage = ganzbild(f, f === m.figur ? m.kleid : kleider?.[f]);
+        i.style.backgroundImage = ganzbild(f, f === m.figur ? m.kleid : 0);
         k.append(i, beschrifte(document.createElement('span'), ANLEITUNGEN[f].kurz));
         k.disabled = f === m.figur || !hat(m, f);
         if (!hat(m, f)) k.classList.add('zu');

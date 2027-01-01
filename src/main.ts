@@ -14,6 +14,7 @@ import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { beiAenderung, WAHL, einstellungen, STAERKEN, type Wahl } from './einstellungen';
 import { gleicheAb, skinCode } from './skins';
 import { kamAusEditor } from './sammlung';
+import { fotografiere } from './skinfoto';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
 import { ton, type Kampfstueck } from './klang/ton';
@@ -46,7 +47,7 @@ const vorspann = new Vorspann(spielfeld);
 let welt: Welt | null = null;
 /** Spiel verlassen, aber das Fenster durfte nicht zugehen: Nichts rechnet oder klingt mehr. */
 let ruht = false;
-const lobby = new Lobby({ verlasse: zumTitel, anmelden: () => oberflaeche.oeffneRangliste(), vollbild: vollbildBeiFinger });
+const lobby = new Lobby({ verlasse: zumTitel, anmelden: () => oberflaeche.oeffneRangliste(), vollbild: vollbildBeiFinger, umkleide: () => oberflaeche.zeigeUmkleide() });
 const post = new Post({ beitreten: (code) => { zumTitel(); betrete(code); }, clan: () => oberflaeche.oeffneClan() });
 const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe(), starte, zumTitel, {
   drehe: (weg, dt) => welt?.dreheHeld(weg, dt),
@@ -319,7 +320,7 @@ function zeigeLobby(): void {
   lobby.zeige(r);
   if (r.stand?.karte && !laeuft) bereiteArena(r.stand.karte as ArenaName);
   if (r.stand?.leute.some((m) => m.fassung !== r.ich?.fassung) && !laeuft) void pruefeFassung(() => !laeuft);
-  if (laeuft) { if (endeGezeigt && modus === 'online' && r.punkte) oberflaeche.zeigePunkte(r.punkte); } else oberflaeche.zeigeRaum();
+  if (laeuft) { if (endeGezeigt && modus === 'online' && r.punkte) oberflaeche.zeigePunkte(r.punkte); } else oberflaeche.zeigeRaum(!!r.zu);
 }
 
 function merkeRaum(code: string | null): void {
@@ -374,7 +375,7 @@ function starteOnline(s: Start, platz: number): void {
   laeuft = true;
   namen = s.namen.map((n, i) => nameVon(n, s.sitze[i]!));
   const farben = s.modus === 'teams' ? s.teams : s.figuren.map((_, i) => i);
-  oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben, kleider: s.kleider ?? [] });
+  oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben, kleider: s.kleider ?? [], skins: s.skins ?? [] });
   welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? [], s.skins ?? []);
   schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...s.figuren], namen: [...namen], farben: [...farben], kleider: s.figuren.map((_, i) => s.kleider?.[i] ?? 0), skins: s.figuren.map((_, i) => s.skins?.[i] ?? ''), start: s.startwert, regeln: { leben: s.leben, teams: [...s.teams], wind: !!s.wind } });
   gleich.fest = schreibeMit;
@@ -615,6 +616,7 @@ beiAenderung(() => {
   if (!laeuft && !raum) bereiteArena(einstellungen.arena);
   if (heldWar === heldIst()) return;
   heldWar = heldIst();
+  if (!laeuft) lobby.zieheUm();
   if (laeuft || !welt) return;
   werte = [FIGUREN[einstellungen.figuren[0]]];
   welt.zeigeHeld();
@@ -630,6 +632,7 @@ async function los(): Promise<void> {
   await w.lade((t) => { modelle = t; balken(); });
   await Promise.race([tonDa, new Promise((r) => setTimeout(r, TONGEDULD * 2))]);
   welt = w;
+  fotografiere((f, kleid, code, art) => w.foto(f, kleid, code, art));
   w.beiKulisse = () => { if (!laeuft) titelwelt(); };
   titelwelt();
   w.drachenlaut = (was, laut) => { if (laeuft) ton.spiele(was, { laut: laut * 0.8 }); };
