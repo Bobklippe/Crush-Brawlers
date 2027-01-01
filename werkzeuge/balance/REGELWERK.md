@@ -89,6 +89,14 @@ Stärken und Schwächen bleiben: Ein Nahkämpfer wird nicht zum Fernkämpfer. Li
 
 Computerkämpfe sind ein guter Hinweis, aber kein Ersatz für Menschen.
 
+## Herantasten mit Paketen (bewährt am 01.01.2027)
+
+1. Aus `ursache.mjs … einzeln` je Figur die tragenden Angriffe nehmen und daraus zwei Pakete für **alle** Figuren zugleich schnüren, sanft und kräftig. Wird der Stärkste schwächer, steigen die anderen von selbst, einzeln ändert man leicht zu viel.
+2. `probe.mjs` mit 4.000 Kämpfen je Paket, dann 7.000, dann 10.000, jedes Mal mit anderer `SAAT`. Zum Schluss 14.000 für die Bestätigung.
+3. `steckt` zuerst bei allen auf 100 setzen und erst am Ende neu einstellen. Alte Werte stammen vom gewöhnlichen Computer und können das Problem verschlimmern: Beepbob steckte in Gruppen bis zu 14 % weniger ein, obwohl er der Stärkste war.
+4. Nach jeder Änderung an Anlauf oder Ende die Tests laufen lassen, Kombos aus der Anleitung gehen schnell kaputt.
+5. Gegen sture Wiederholung hilft ein längerer Anlauf, ein längeres Ende oder eine längere Landung kaum.
+
 ## Echte Kämpfe
 
 Der Server schreibt Online-Kämpfe mit, in denen alle ein Konto haben: Figuren, Arena, Plätze, Dauer und Punktzahlen, aber keine Namen. `echt` vergleicht die Siege mit dem, was die Punktzahlen erwarten ließen. Unter 100 Vergleichen je Figur ist das nur ein Hinweis. Was die drei beim Spielen sagen, zählt mehr.

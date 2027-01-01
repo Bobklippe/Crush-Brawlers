@@ -81,6 +81,7 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 | `werkzeuge/neuigkeiten.mjs [leeren]` | Newsletter als PDF aus `handbuch/neuigkeiten.md`, Regeln stehen dort. |
 | `werkzeuge/anleitungen.mjs [arena,figur,skin,klang,liste]` | bebilderte Anleitungen für alle Editoren zum Verschicken, nach `.werkzeuge/anleitungen/`. Führt jeden Schritt wirklich aus. Nach jeder Änderung an einem Editor neu laufen lassen und ansehen |
 | `werkzeuge/balance/ursache.mjs <figur> [Kämpfe] [Wort oder einzeln]` | woher kommt die Stärke einer Figur: ändert je eine Eigenschaft und misst neu, mit `einzeln` jeden Angriff und jedes Geschoss für sich. Vorher `balance.mjs plan`, das bündelt den Rechenkern |
+| `werkzeuge/balance/probe.mjs <pakete.json> [Kämpfe] [Wort]` | vergleicht ganze Änderungspakete für mehrere Figuren zugleich, Duelle und Gruppen, ohne das Spiel zu ändern. `SAAT=2` nimmt andere Kämpfe, `STUFEN=sehrleicht` andere Stufen, `STUR="kai:LuftNeutral 2600 vor"` misst eine sture Masche. Vorher `balance.mjs plan` |
 | `werkzeuge/tempo.mjs`, `kosten.mjs` | Bilder pro Sekunde, Aufwand der Bildteile |
 | `werkzeuge/rechenzeit.mjs` | Welche Funktionen den Prozessor je Bild am meisten kosten, geht auch bei belegter Grafikkarte |
 | `werkzeuge/<arena oder figur>.mjs`, `szenen.mjs`, `etagen.mjs` | Prüfbilder aus dem laufenden Spiel |

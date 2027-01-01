@@ -21,3 +21,19 @@ Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilder
 3. `node werkzeuge/neuigkeiten.mjs leeren` fängt eine neue Ausgabe an. Alte Ausgaben stehen in der Git-Historie.
 
 # Nächste Ausgabe
+
+## Angriffe und Fähigkeiten
+
+### Alle fünf Crushes sind jetzt etwa gleich stark
+
+Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagieren und Fehler machen. Vorher gewann Beepbob viel zu oft und Adnaya viel zu selten. Jetzt liegen alle nah beieinander, im Duell und in Gruppen.
+
+- **Beepbob:** Seitenangriff, Schlag nach oben, drei Luftangriffe und Super machen weniger Schaden. Zwei schnelle Schläge brauchen etwas länger. Seine Reichweite bleibt.
+- **Onno:** Seitenangriff schwächer und langsamer. Angriff nach unten, Stampfer mit Spezial und Super etwas schwächer.
+- **Adnaya:** Sieben Angriffe machen mehr Schaden, vor allem der Luftangriff nach unten.
+- **Tilda:** Laufangriff und Luftangriff nach unten sind stärker.
+- **Sojina:** Schlag nach oben in der Luft und der letzte Geisterritter sind etwas schwächer.
+
+## Bitte testen
+
+- Balance: Fühlt sich ein Crush noch zu stark oder zu schwach an, und mit welchem Angriff?
