@@ -44,6 +44,14 @@ Im Clan-Fenster steht jetzt ganz oben, was in diesem Moment am Spiel passiert: w
 2. Das grüne Feld antippen: Es zeigt mehr dazu und die letzten Schritte mit Uhrzeit.
 3. Fenster offen lassen: Neues erscheint von selbst, spätestens nach etwa 15 Sekunden.
 
+### Ideen an einem Ort, „In Bearbeitung“ zum Ausklappen
+
+Alle Ideen für später stehen jetzt zusammen im Fenster „Ideen“, auf Deutsch und Englisch. „In Bearbeitung“ zeigt nur noch Neuigkeiten und was gebaut wird, kurz in Stichworten.
+
+1. Im Hauptmenü auf „Clan“ tippen.
+2. Oben auf „Ideen“ tippen und eine Zeile antippen: Darunter steht die ganze Idee.
+3. Unter „In Bearbeitung“ auf „Fortschritt“ tippen: Dann klappen alle Punkte aus.
+
 ## Bitte testen
 
 - Balance: Fühlt sich ein Crush noch zu stark oder zu schwach an, und mit welchem Angriff?

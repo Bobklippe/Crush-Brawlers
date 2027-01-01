@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ordne, vorWieLange, type Arbeitspunkt } from '../src/arbeitsliste';
+import { gruppiere, ordne, stichwort, vorWieLange, type Arbeitspunkt } from '../src/arbeitsliste';
 
 const P: Arbeitspunkt[] = [
   { de: 'Heiler', en: 'Healer', mehrDe: 'Hilft dem Team', mehrEn: 'Helps the team', art: 'idee', kam: 1 },
@@ -36,5 +36,19 @@ describe('Feld „Jetzt gerade“', () => {
     const m = 60_000;
     expect([0, 59_000, 5 * m, 125 * m, 50 * 60 * m].map((t) => vorWieLange(0, 'de', t))).toEqual(['gerade eben', 'gerade eben', 'vor 5 Minuten', 'vor 2 Stunden', 'vor 2 Tagen']);
     expect(vorWieLange(10, 'en', 0)).toBe('just now');
+  });
+});
+
+describe('Überzeilen', () => {
+  const alle: Arbeitspunkt[] = [...P, { de: 'Newsletter', en: 'Newsletter', art: 'news' }];
+  it('trennt Fortschritt und Ideen, News stehen frei', () => {
+    const g = gruppiere(ordne(alle, '', 'zeit', 'de'), 'zeit');
+    expect(g.frei.map((p) => p.de)).toEqual(['Newsletter']);
+    expect(g.gruppen.map((x) => [x.art, x.punkte.map((p) => p.de)])).toEqual([['umbau', ['Regen', 'Rückblick']], ['idee', ['Hund', 'Heiler']]]);
+    expect(gruppiere(alle, 'artab').gruppen[0]!.art).toBe('idee');
+    expect(gruppiere([P[0]!], 'zeit').gruppen).toHaveLength(1);
+  });
+  it('kürzt auf ein Stichwort', () => {
+    expect(['Neu: 20 eigene Würfe', 'Henji: Junge, der schießt', 'Heiler'].map(stichwort)).toEqual(['20 eigene Würfe', 'Henji', 'Heiler']);
   });
 });

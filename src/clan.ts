@@ -8,7 +8,7 @@ import { freunde } from './netz/freunde';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { istTeam } from './clan-name';
 import { text, type TextSchluessel } from './texte';
-import { ORDNUNGEN, ordne, vorWieLange, type Arbeitspunkt, type Ordnung } from './arbeitsliste';
+import { gruppiere, ORDNUNGEN, ordne, stichwort, vorWieLange, type Arbeitspunkt, type Ordnung } from './arbeitsliste';
 import { restzeit, zeitsatz, type Dauer } from './restzeit';
 import { Wunschliste } from './wunschliste';
 import { zurueckKnopf } from './zurueck';
@@ -283,34 +283,51 @@ export class ClanFenster {
     this.ordnungKnopf.textContent = `${text('arbeitOrdnung')}: ${sucht ? `„${sucht}“` : text(`ordnung${this.ordnung}`).replace(': ', ', ')}`;
     this.ordnungKnopf.classList.toggle('sucht', !!sucht);
     for (const k of this.ordnungListe.querySelectorAll('button')) k.setAttribute('aria-pressed', String(k.dataset.ordnung === this.ordnung));
+    // Ideen stehen im eigenen Fenster. Ohne sie gibt es nichts andersherum zu ordnen
+    this.ordnungListe.querySelector<HTMLElement>('[data-ordnung=artab]')!.hidden = !alle.some((p) => p.art === 'idee');
     liste.replaceChildren();
     if (!passende.length) liste.append(el('li', 'ohne', 'arbeitOhneTreffer'));
-    for (const p of passende) {
-      const [art, klasse]: [TextSchluessel, string] = p.art === 'idee' ? ['arbeitIdee', 'idee'] : p.art === 'news' ? ['arbeitNews', 'news'] : ['arbeitFortschritt', 'fortschritt'], z = el('li', klasse), schild = el('span', 'schild'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
-      // Das Schild sitzt an der Stelle des Aufzählungspunkts, das ganze Wort steht erst ausgeklappt da
-      schild.textContent = text(art).charAt(0); schild.title = text(art); schild.setAttribute('role', 'img'); schild.setAttribute('aria-label', text(art));
-      if (lang) {
-        const d = el('details'), s = el('summary'), t = el('p');
-        s.textContent = kurz; t.textContent = lang; d.open = this.ausgeklappt.has(p.de);
-        d.addEventListener('toggle', () => { if (d.open) this.ausgeklappt.add(p.de); else this.ausgeklappt.delete(p.de); });
-        if (p.dauer) { s.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); d.append(s, el('p', 'artwort', art), this.uhr(el('p', 'zeitsatz'), p.dauer, true), t); } else d.append(s, el('p', 'artwort', art), t);
-        if (p.blatt) {
-          const l = el('a', 'blatt');
-          l.href = konto.blatt(p.blatt.pfad); l.target = '_blank'; l.rel = 'noopener'; l.textContent = p.blatt[einstellungen.sprache];
-          t.after(l);
-        }
-        if (this.stand?.clan?.chef) {
-          const h = knopf('hefter', p.fest ? 'arbeitLoesen' : 'arbeitHeften', () => void this.tu({ tat: 'hefte', punkt: p.de, an: !p.fest }));
-          // Nur das Zeichen ist zu sehen, der Name steht für Vorleser und beim Zeigen da
-          h.title = h.ariaLabel = text(p.fest ? 'arbeitLoesen' : 'arbeitHeften'); h.replaceChildren(nadel()); h.setAttribute('aria-pressed', String(!!p.fest));
-          d.append(h);
-        }
-        if (p.fest) { const n = nadel(); n.setAttribute('class', 'nadel fest'); s.prepend(n); }
-        z.append(d);
-      } else { z.textContent = kurz; if (p.dauer) z.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); }
-      z.prepend(schild);
-      liste.append(z);
+    const { frei, gruppen } = gruppiere(passende, this.ordnung);
+    liste.append(...frei.map((p) => this.punktzeile(p)));
+    for (const g of gruppen) {
+      const z = el('li', `gruppe ${g.art === 'idee' ? 'idee' : 'fortschritt'}`), d = el('details'), s = el('summary'), titel = el('strong', '', g.art === 'idee' ? 'arbeitIdeen' : 'arbeitFortschritt'), worte = el('span', 'stichworte'), innen = el('ul');
+      titel.textContent += ` (${g.punkte.length})`;
+      worte.textContent = g.punkte.map((p) => stichwort(p[einstellungen.sprache])).join(' · ');
+      // Wer sucht, will die Treffer sehen
+      d.open = !!sucht || this.gruppeOffen.has(g.art);
+      d.addEventListener('toggle', () => { if (this.suche.value.trim()) return; if (d.open) this.gruppeOffen.add(g.art); else this.gruppeOffen.delete(g.art); });
+      innen.append(...g.punkte.map((p) => this.punktzeile(p)));
+      s.append(titel, worte); d.append(s, innen); z.append(d); liste.append(z);
     }
+  }
+
+  private readonly gruppeOffen = new Set<string>();
+  /** Ein einzelner Punkt, eingeklappt eine Zeile, angetippt die Langform. */
+  private punktzeile(p: Arbeitspunkt): HTMLElement {
+    const [art, klasse]: [TextSchluessel, string] = p.art === 'idee' ? ['arbeitIdee', 'idee'] : p.art === 'news' ? ['arbeitNews', 'news'] : ['arbeitFortschritt', 'fortschritt'], z = el('li', klasse), schild = el('span', 'schild'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
+    // Das Schild sitzt an der Stelle des Aufzählungspunkts, das ganze Wort steht erst ausgeklappt da
+    schild.textContent = text(art).charAt(0); schild.title = text(art); schild.setAttribute('role', 'img'); schild.setAttribute('aria-label', text(art));
+    if (lang) {
+      const d = el('details'), s = el('summary'), t = el('p');
+      s.textContent = kurz; t.textContent = lang; d.open = this.ausgeklappt.has(p.de);
+      d.addEventListener('toggle', () => { if (d.open) this.ausgeklappt.add(p.de); else this.ausgeklappt.delete(p.de); });
+      if (p.dauer) { s.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); d.append(s, el('p', 'artwort', art), this.uhr(el('p', 'zeitsatz'), p.dauer, true), t); } else d.append(s, el('p', 'artwort', art), t);
+      if (p.blatt) {
+        const l = el('a', 'blatt');
+        l.href = konto.blatt(p.blatt.pfad); l.target = '_blank'; l.rel = 'noopener'; l.textContent = p.blatt[einstellungen.sprache];
+        t.after(l);
+      }
+      if (this.stand?.clan?.chef) {
+        const h = knopf('hefter', p.fest ? 'arbeitLoesen' : 'arbeitHeften', () => void this.tu({ tat: 'hefte', punkt: p.de, an: !p.fest }));
+        // Nur das Zeichen ist zu sehen, der Name steht für Vorleser und beim Zeigen da
+        h.title = h.ariaLabel = text(p.fest ? 'arbeitLoesen' : 'arbeitHeften'); h.replaceChildren(nadel()); h.setAttribute('aria-pressed', String(!!p.fest));
+        d.append(h);
+      }
+      if (p.fest) { const n = nadel(); n.setAttribute('class', 'nadel fest'); s.prepend(n); }
+      z.append(d);
+    } else { z.textContent = kurz; if (p.dauer) z.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); }
+    z.prepend(schild);
+    return z;
   }
 
   private uebersicht(): HTMLElement[] {

@@ -79,6 +79,22 @@ try {
   pruefe('Mitglied gibt keine Idee frei', (await ruf(max, 'wunsch', mit(idee, 'frei'))).fehler === 'nurChef');
   await pc.locator('dialog.wunschliste[open] .ja').click(); await pc.waitForSelector('dialog.wunschliste[open] article.frei');
   pruefe('Freigegebene Idee kommt als Idee an', (await post()).at(-1).text === 'Idee für später: Henne als Figur');
+  // Claudes eigene Ideen: schon freigegeben, in beiden Sprachen, Spielerideen bleiben unberührt
+  const lege = async (d, z = schluessel) => { const r = await fetch(`${S}/ideen`, { method: 'POST', headers: { Authorization: `Bearer ${z}` }, body: JSON.stringify(d) }); return { status: r.status, d: await r.json().catch(() => null) }; };
+  const I = (i, o) => ({ de: `Henji|Fußbälle ${i}`, en: `Henji|Footballs ${i}`, mehrDe: `Langform ${i}`, mehrEn: `Long form ${i}`, kam: 1_700_000_000_000 + i, ...o }), viele = Array.from({ length: 70 }, (_, i) => I(i));
+  pruefe('Claudes Ideen: nur mit Schlüssel, Kaputtes und Leeres wird abgelehnt', (await lege(viele, 'x'.repeat(40))).status === 403 && (await lege([I(1, { en: 'ohne Strich' })])).status === 400 && (await lege([])).status === 400 && (await lege([I(1), I(1)])).status === 400);
+  const vorherPost = (await post()).length, e1 = await lege(viele), e2 = await lege(viele.slice(0, 2).map((p) => ({ ...p, mehrDe: 'Neuer Text' })));
+  pruefe('Claudes Ideen: mehr als 60 bleiben, Abgleich behält die Nummer und streicht Fehlendes', e1.d.length === 70 && e2.d.length === 2 && e2.d.every((x) => x.text === 'Neuer Text' && e1.d.some((y) => y.nr === x.nr && y.de === x.de)), e2);
+  const sieht = (await ruf(max, 'wunsch')).wuensche.filter((w) => w.art === 'idee');
+  pruefe('Claudes Ideen stehen beim Team neben denen der Spieler, kein Brief an Claude', sieht.length === 3 && sieht.filter((w) => w.name === 'Claude' && w.en && w.frei).length === 2 && (await post()).length === vorherPost, sieht);
+  await ruf(chef, 'wunsch', { tat: 'fertig', nr: e2.d[0].nr }); pruefe('Der Haken bleibt beim Abgleich', (await lege(viele.slice(0, 2))).d.find((x) => x.nr === e2.d[0].nr).fertig > 0);
+  await ruf(chef, 'wunsch', { tat: 'offen', nr: e2.d[0].nr });
+  for (const [sprache, soll] of [['de', 'Langform 1'], ['en', 'Long form 1']]) {
+    await pc.addInitScript((s) => localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ fassung: 2, qualitaet: 'niedrig', sprache: s })), sprache);
+    await pc.goto(H); await pc.waitForSelector('.titel.bereit', { timeout: 60000 }); await pc.click('.titel .clanknopf'); await pc.click('.editoren button:nth-child(2)');
+    const z = pc.locator('dialog.wunschliste[open] article', { hasText: sprache === 'de' ? 'Fußbälle 1' : 'Footballs 1' }); await z.locator('.zeile1').click();
+    pruefe(`Claudes Idee steht in der Sprache ${sprache} da`, (await z.locator('p').first().textContent()) === soll); await pc.waitForTimeout(300); await pc.screenshot({ path: `pruefbilder/ideen_claude_${sprache}.png` });
+  }
   await br.close();
 } finally { for (const k of [chef, max, fremd]) pruefe('Testkonto gelöscht', (await ruf(k, 'weg', { geheim: k.geheim })).status === 200); }
 process.exit(fehler ? 1 : 0);

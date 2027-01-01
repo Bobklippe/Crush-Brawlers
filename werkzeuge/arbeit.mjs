@@ -10,7 +10,7 @@
 // Grünes Feld „Jetzt gerade“, bei JEDER Nachricht des Nutzers und jedem Schritt: node werkzeuge/arbeit.mjs jetzt laeuft|wartet|pause "Deutsch|English[|Langform|long form[|Dauer]]", leeren: jetzt leer. Die vorige Meldung rutscht von selbst in den Verlauf.
 import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 const geheim = readFileSync(existsSync('server/.dev.vars') ? 'server/.dev.vars' : '../../server/.dev.vars', 'utf8').match(/POST_GEHEIM=(\w+)/)[1];
 const roh = process.argv.slice(2), [was, ...rest] = roh[0] === 'datei' ? readFileSync(roh[1], 'utf8').split(/\r?\n/).filter((z) => z.trim()) : roh, pruefung = was === 'pruefe';
@@ -23,6 +23,8 @@ if (!pruefung) {
     const [de, en, mehrDe, mehrEn, zeit] = (rest[1] ?? '').split('|').map((t) => t.trim()), leer = rest[0] === 'leer';
     if (!leer && (!['laeuft', 'wartet', 'pause'].includes(rest[0]) || !de || !en || !mehrDe !== !mehrEn)) throw new Error('jetzt laeuft|wartet|pause "Deutsch|English[|Langform|long form[|Dauer]]"');
     const { status, daten } = await ruf({ jetzt: leer ? null : { lage: rest[0], de, en, ...(mehrDe && { mehrDe, mehrEn }), ...schaetze(zeit) } });
+    // Merkzettel für den Regelwächter (.werkzeuge/waechter.mjs, nur lokal)
+    if (status === 200 && !/localhost/.test(S) && existsSync('.werkzeuge')) writeFileSync('.werkzeuge/status_jetzt.json', JSON.stringify({ zeit: Date.now(), lage: rest[0] }));
     console.log(status, daten?.jetzt ? `${daten.jetzt.lage}: ${daten.jetzt.de}` : JSON.stringify(daten?.fehler ?? 'leer'));
     process.exit(status === 200 ? 0 : 1);
   }
@@ -85,18 +87,21 @@ try {
     await s.addInitScript(([z, sprache]) => { localStorage.setItem('crush-brawlers-konto', JSON.stringify({ zeichen: z, mail: 'pruefung@example.com' })); if (sprache) localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ fassung: 2, sprache })); }, [chef.zeichen, process.env.SPRACHE]);
     await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 120000 });
     await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .arbeit li', { timeout: 15000 });
-    pruefe(`${art}: beide Punkte sichtbar`, await s.locator('.arbeit li').count() === 2);
+    pruefe(`${art}: Zwei Überzeilen, eingeklappt mit Stichworten`, await s.locator('.arbeit li.gruppe').count() === 2 && !(await s.locator('.arbeit li.gruppe li').first().isVisible()) && /Henji/.test(await s.locator('.arbeit li.gruppe.idee .stichworte').innerText()));
+    await s.screenshot({ path: `pruefbilder/arbeit_${art}_gruppen.png` });
+    const klappe = async () => { await s.evaluate(() => document.querySelectorAll('.arbeit li.gruppe > details:not([open]) > summary').forEach((e) => e.click())); await s.waitForTimeout(100); };
+    await klappe(); pruefe(`${art}: beide Punkte sichtbar`, await s.locator('.arbeit li.gruppe li').count() === 2 && await s.locator('.arbeit li.gruppe li').last().isVisible());
     pruefe(`${art}: Das grüne Feld steht über der Liste`, await s.evaluate(() => { const j = document.querySelector('.jetzt'), a = document.querySelector('.arbeit'); return j.getBoundingClientRect().bottom <= a.getBoundingClientRect().top && getComputedStyle(j.querySelector('b')).color === 'rgb(99, 224, 138)'; }));
     await s.locator('.jetzt summary').click(); await s.waitForTimeout(300); await s.screenshot({ path: `pruefbilder/jetzt_${art}.png` }); await s.locator('.jetzt summary').click();
     await ruf(J({ de: `Neu ${art}`, en: `New ${art}` })); pruefe(`${art}: Neues erscheint von selbst`, await s.waitForFunction((t) => document.querySelector('.jetztzeile').textContent.includes(t), art, { timeout: 20000 }).then(() => true, () => false)); await ruf({ jetzt: j });
     pruefe(`${art}: nichts ragt seitlich heraus`, await s.evaluate(() => { const f = document.querySelector('.clanfenster'); return f.scrollWidth <= f.clientWidth + 1; }));
-    const vor = await s.textContent('.restzeit'); await s.waitForTimeout(2200); pruefe(`${art}: Der Countdown läuft`, /^(noch|left)/.test(vor) && vor !== await s.textContent('.restzeit'), vor); pruefe(`${art}: Langform erst eingeklappt`, !(await s.locator('.arbeit details p').first().isVisible())); await s.locator('.arbeit summary').click(); pruefe(`${art}: Langform klappt aus`, await s.locator('.arbeit details p').last().isVisible() && await s.locator('.zeitsatz').isVisible());
+    const vor = await s.textContent('.restzeit'); await s.waitForTimeout(2200); pruefe(`${art}: Der Countdown läuft`, /^(noch|left)/.test(vor) && vor !== await s.textContent('.restzeit'), vor); pruefe(`${art}: Langform erst eingeklappt`, !(await s.locator('.arbeit li li details p').first().isVisible())); await s.locator('.arbeit li li summary').click(); pruefe(`${art}: Langform klappt aus`, await s.locator('.arbeit details p').last().isVisible() && await s.locator('.zeitsatz').isVisible());
     await s.waitForTimeout(500); await s.screenshot({ path: `pruefbilder/arbeit_${art}.png` });
-    pruefe(`${art}: Viele Punkte setzen`, (await ruf(viele)).status === 200); await s.evaluate(() => document.querySelector('.clanfenster').close()); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForFunction(() => document.querySelectorAll('.arbeit li').length === 32, null, { timeout: 15000 });
+    pruefe(`${art}: Viele Punkte setzen`, (await ruf(viele)).status === 200); await s.evaluate(() => document.querySelector('.clanfenster').close()); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForFunction(() => document.querySelectorAll('.arbeit li li').length === 32, null, { timeout: 15000 });
     pruefe(`${art}: Die Liste rollt in sich und bleibt niedrig`, await s.evaluate(() => { const u = document.querySelector('.arbeit ul'); return u.scrollHeight > u.clientHeight + 100 && u.clientHeight <= innerHeight * 0.45; }));
     await s.waitForTimeout(400); await s.screenshot({ path: `pruefbilder/arbeit_${art}_viele.png` });
-    pruefe(`${art}: Schilder unterscheiden Fortschritt und Idee`, await s.evaluate(() => { const f = document.querySelector('.arbeit li.fortschritt .schild'), i = document.querySelector('.arbeit li.idee .schild'); return !!f && i?.textContent === 'I' && /^[FP]$/.test(f.textContent) && getComputedStyle(f).color !== getComputedStyle(i).color && document.querySelectorAll('.arbeit .schild').length === 32; }));
-    const klapp = () => s.locator('.arbeit .waehlt').click(), liste = s.locator('.arbeit .auswahlliste'), erste = () => s.locator('.arbeit li').first();
+    pruefe(`${art}: Schilder unterscheiden Fortschritt und Idee`, await s.evaluate(() => { const f = document.querySelector('.arbeit li li.fortschritt .schild'), i = document.querySelector('.arbeit li li.idee .schild'); return !!f && i?.textContent === 'I' && /^[FP]$/.test(f.textContent) && getComputedStyle(f).color !== getComputedStyle(i).color && document.querySelectorAll('.arbeit .schild').length === 32; }));
+    const klapp = () => s.locator('.arbeit .waehlt').click(), liste = s.locator('.arbeit .auswahlliste'), erste = () => s.locator('.arbeit li:not(.gruppe)').first();
     pruefe(`${art}: Sortieren steht flach rechts in der Überschrift, die Suche ist zu`, !(await liste.isVisible()) && await s.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), k = r('.arbeit .waehlt'), t = r('.arbeit b'), b = r('.arbeit'); return k.height <= 30 && k.top < t.bottom && k.bottom > t.top && b.right - k.right < 20; }));
     await klapp(); pruefe(`${art}: Die Auswahl beginnt mit der Suche und passt ins Bild`, await s.evaluate(() => { const l = document.querySelector('.arbeit .auswahlliste'), r = l.getBoundingClientRect(); return l.firstElementChild.tagName === 'INPUT' && l.querySelectorAll('button').length === 6 && r.left >= 0 && r.bottom <= innerHeight; }));
     await s.waitForTimeout(200); await s.screenshot({ path: `pruefbilder/arbeit_${art}_auswahl.png` });
@@ -104,7 +109,7 @@ try {
     await klapp(); await s.locator('[data-ordnung=dauer]').click(); pruefe(`${art}: Nach Dauer steht der geschätzte Punkt oben, Auswahl zu`, await erste().locator('.restzeit').count() === 1 && !(await liste.isVisible()));
     await klapp(); await s.locator('[data-ordnung=artab]').click(); pruefe(`${art}: Andersherum stehen Ideen oben`, await erste().evaluate((e) => e.classList.contains('idee')));
     await klapp(); await s.fill('.arbeit input', 'FUSSBALL'); pruefe(`${art}: Ohne Treffer steht das da`, await s.locator('.arbeit li.ohne').count() === 1);
-    await s.fill('.arbeit input', /^de/.test(await s.evaluate(() => document.documentElement.lang)) ? 'FUßBALL' : 'NUMBER 17'); pruefe(`${art}: Suche findet einen Punkt`, await s.locator('.arbeit li:not(.ohne)').count() === 1);
+    await s.fill('.arbeit input', /^de/.test(await s.evaluate(() => document.documentElement.lang)) ? 'FUßBALL' : 'NUMBER 17'); pruefe(`${art}: Suche findet einen Punkt`, await s.locator('.arbeit li li').count() === 1 && await s.locator('.arbeit li li').isVisible());
     await s.locator('.arbeit b').click(); pruefe(`${art}: Daneben tippen schließt, der Knopf zeigt den Suchtext`, !(await liste.isVisible()) && /17|BALL/.test(await s.textContent('.arbeit .waehlt')));
     await ruf([...punkte, news]); await s.evaluate(() => document.querySelector('.clanfenster').close()); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.arbeit li.news');
     const n = s.locator('.arbeit li.news'); await n.locator('summary').click(); await n.locator('.hefter').click(); await s.waitForSelector('.arbeit .hefter[aria-pressed=true]');

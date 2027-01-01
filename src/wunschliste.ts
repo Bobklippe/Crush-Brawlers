@@ -172,7 +172,7 @@ export class Wunschliste {
       if (chef) taten.append(knopf('ja', WORTE[this.was].gib, () => void this.tu({ tat: 'frei', nr: w.nr, fassung: w.fassung, text: feld.value })));
     } else {
       const p = el('p');
-      p.textContent = w.text;
+      p.textContent = (einstellungen.sprache === 'en' && w.en) || w.text;
       k.append(p, bilderreihe(w.text));
     }
     if (w.fertig) kopf.append(el('span', 'haken', 'wunschFertig'));
