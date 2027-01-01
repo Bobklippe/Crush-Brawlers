@@ -7,7 +7,7 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 - Unten links ein Aufklappmenü mit allen Arenen oder Figuren und „Zum Spiel“ am Ende (`MENUE` und `amMenue` in `src/werkbank.ts`, Wunsch vom 30.12.2026: weniger Knöpfe, mehr Bild), rechts oben die Werkzeuge, dazu eine Leiste mit Griff zum Ziehen und Zuklappen: quer rechts, hochkant unten. Griff und Stil: `src/werkbank.ts`, `src/werkbank.css`.
 - Jedes Textfeld bekommt ein Mikrofon (`mitMikrofon`). Was jemand geschrieben hat, bleibt auf dem Gerät gespeichert, bis es abgeschickt ist.
 - **Prüfwerkzeuge melden nur Fehler und eine Schlusszeile** (`werkzeuge/knapp.mjs`). Jede Zeile sehen: `ALLES=1` davor. Neues Prüfwerkzeug: `import './knapp.mjs';` als erste Einfuhr.
-- **Immer hochkant und quer prüfen:** `node werkzeuge/werkbank.mjs [arena|figur|klang|liste]`, dauert lange, im Hintergrund starten und dabei keine Quelldateien ändern. Bilder in `pruefbilder/bank_*`. Neues Werkzeug dort eintragen.
+- **Immer hochkant und quer prüfen:** `node werkzeuge/werkbank.mjs [arena|figur|klang|liste]`, dauert lange, im Hintergrund starten und dabei keine Quelldateien ändern. Bilder in `pruefbilder/bank_*`. Neues Werkzeug dort eintragen. Der Musik-Editor hat ein eigenes: `node werkzeuge/musikeditor.mjs`.
 
 ## Charaktereditor (`diashow.html?figur=tilda|onno|adnaya|kai|sojina`)
 
@@ -44,7 +44,13 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 
 **Wunschliste:** Wünsche aus beiden Editoren landen in einer gemeinsamen Liste im Clan-Fenster (`src/wunschliste.ts`, `wunsch` in `server/liste.js`). Alle im Clan HenSoKai sehen alles, jeder ändert und löscht seine eigenen, der Clan-Chef alle. Nur der Chef gibt frei, erst dann kommt ein Wunsch in den Briefkasten, den `post.mjs` abholt. Der Server prüft das, auch dass der Chef den neuesten Text gesehen hat. Prüfen mit `node werkzeuge/wunschliste.mjs` (nur lokal). Drei Reiter: Allgemein (Wunsch direkt in der Liste schreiben, kommt als „Allgemeiner Wunsch: …“ an), Arenen, Figuren.
 
-**Ideen:** Der Knopf daneben öffnet dieselbe Liste noch einmal mit der Art `idee` (`new Wunschliste('idee')`), gleiche Rechte. Freigegebenes kommt als „Idee für später: …“ an: mit Absender auf die Geistesblitzliste schreiben und im Kasten „In Bearbeitung“ melden, NICHT bauen.
+**Ideen:** Der Knopf daneben öffnet dieselbe Liste noch einmal mit der Art `idee` (`new Wunschliste('idee')`), gleiche Rechte. Freigegebenes kommt als „Idee für später: …“ an: mit Absender auf die Geistesblitzliste schreiben, NICHT bauen. In der Liste steht sie schon.
+
+**Claudes Ideen (seit 01.01.2027):** Ideen aus Gesprächen stehen nur noch im Fenster „Ideen“, nicht mehr unter „In Bearbeitung“. Quelle ist `.werkzeuge/ideen.txt`, je Zeile `Stichwort: kurz|Keyword: short|Langform|long form|2026-12-31 01:00`. Abgleichen mit `node werkzeuge/ideen.mjs datei .werkzeuge/ideen.txt`, ohne Angaben liest es die Liste. Die Datei ist immer die ganze Liste: Was fehlt, verschwindet im Spiel. Ideen der Spieler bleiben unberührt und gehören nicht in die Datei. Wird eine Idee gebaut, zieht sie nach `.werkzeuge/arbeit_punkte.txt` um. Am Server `setzeIdeen` in `liste.js`, geprüft von `werkzeuge/wunschliste.mjs`.
+
+**Jetzt gerade (seit 01.01.2027):** grünes Feld über „In Bearbeitung“, zeigt fast sofort, was gerade besprochen wird und läuft, ausgeklappt die Langform und die letzten zwölf Schritte mit Uhrzeit. Setzen mit `node werkzeuge/arbeit.mjs jetzt laeuft|wartet|pause "Deutsch|English|Langform|long form|10-20m"`, leeren mit `jetzt leer`. Wann: Pflichtregel in `CLAUDE.md`. Ein offenes Clan-Fenster holt alle 15 Sekunden Neues (`frischeAuf` in `src/clan.ts`), am Server `setzeJetzt` in `liste.js`.
+
+**Newsletter (seit 01.01.2027):** eigenes rotes Feld zwischen „Jetzt gerade“ und „In Bearbeitung“, zum Auf- und Zuklappen (`maleBrief` in `src/clan.ts`). Hinein kommt jede Zeile der Art `news` aus `.werkzeuge/arbeit_punkte.txt`, der neueste zuerst.
 
 **Antworten:** Unter jedem freigegebenen Wunsch stehen Claudes Meldungen untereinander, sichtbar für das ganze Team. **Zu jeder Post melden, wenn die Arbeit beginnt, bei wichtigen Zwischenständen und wenn sie online ist (dann mit `fertig`):** `node werkzeuge/antwort.mjs <Postnummer> "Deutsch" "English" [fertig]`, wirkt sofort. Den Haken „Erledigt“ setzen und nehmen auch Verfasser und Clan-Chef von Hand, solche Wünsche stehen in einem eigenen Bereich. Kurz und in einfachen Worten: was gebaut ist, wo man es findet, was noch fehlt.
 
@@ -64,6 +70,16 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 - **Berichtigen vor der Freigabe:** Verfasser und Clan-Chef öffnen einen Klang-Wunsch aus der Liste und ändern Auswahl, Schnitt, Lautstärke und Text.
 - **Ins Spiel:** freigegebenen Wunsch mit `python klang/zuteilen.py '<Zeile ab #{>'` einbauen. Schreibt `klang/zuteilung.json`, `public/klang/zuege.mp3`, `src/klang/zuege.ts`. Im Kampf wählt `spieleZug` (`src/klang/ton.ts`) zufällig, bei schneller Wiederholung sicher den anderen, mit leicht wechselnder Tonhöhe.
 
+## Musik-Editor (`musik.html`, nur Clan HenSoKai)
+
+- Ein Arenalied aus zehn Zeilen (Melodie bis Belohnung) und drei Abschnitten (Belauern, Schlagabtausch, Finale). 17 Musikrichtungen, bis zu drei gemischt. **Umschalten und Mischen rechnet das Gerät, ohne Claude und ohne Server.** Ins Netz gehen nur die Klangdateien und was jemand speichert oder abschickt. Das muss so bleiben, `werkzeuge/musikeditor.mjs` prüft es.
+- Code in `src/musikschau/`: `genres.ts` (Musikrichtungen, Spielweisen, Instrumente), `melodien.ts`, `satz.ts` (rechnet Takte aus, kennt keinen Ton), `spieler.ts` (spielt, `rechne` schreibt ohne Lautsprecher), `effekte.ts`, `wunsch.ts` (führt einfache Sätze sofort aus), `summen.ts` (Vorsummen wird zu Noten), `main.ts` (Bedienung).
+- **Neues Instrument:** in `klang/toene.py` eintragen und packen (`public/musiktoene/`, `toene.json`), dann in `INSTRUMENTE`. **Neue Musikrichtung:** Eintrag in `GENRES`, danach messen. **Neue Arena:** Melodie in `melodien.ts`, `ARENEN` in `main.ts`. Bisher nur die Burgruine.
+- **Eingang** (`src/eingang.ts`, `server/eingang.js`), gedacht für alle Editoren: Entwurf, Wartet auf Chef, Zurück an Ersteller (mit Grund), Bei Claude, Fertig, dazu alle Fassungen. Nach „An Claude“ bleibt eine Minute zum Zurückholen, erst dann kommt die Post.
+- **Post lesen:** beginnt mit „Musik-Editor“, die Zeile ab `#` enthält das ganze Lied, bei Stellenwünschen Zeile, Takt und Schlag, `t` ist die Nummer einer Tonaufnahme. Aufnahmen sind nur Vorlage und kommen nie ins Spiel oder Repository.
+- **Noch offen:** Ein freigegebenes Lied ins Spiel bringen (mit `rechne` als Tonspuren ausgeben).
+- **Prüfen:** `node werkzeuge/musikeditor.mjs` (PC, hochkant, quer, Bilder in `pruefbilder/musik_*`), mit `klang` dazu Lautheit und Melodie in allen Mischungen, mit `eingang` der Weg durch beide Konten (`SERVER=…` mit eigenem Testserver). `node werkzeuge/eingang.mjs` prüft den Server allein.
+
 ## Arena-Editor (`arena.html?arena=dachgarten|leuchtturm|traummond|traeger|burgruine`)
 
 - Zeigt jede Arena in 3D mit Zeitbalken über einen ganzen Zyklus der Gefahren, vor und zurück. Bis zu acht Kämpfer hereinsetzen und kämpfen lassen, jederzeit anhalten. Einkreisen oder antippen ergibt je Stelle ein Textfeld, Abschicken geht wie beim Charaktereditor (Clan HenSoKai).
@@ -81,6 +97,7 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 | `werkzeuge/neuigkeiten.mjs [leeren]` | Newsletter als PDF aus `handbuch/neuigkeiten.md`, Regeln stehen dort. |
 | `werkzeuge/anleitungen.mjs [arena,figur,skin,klang,liste]` | bebilderte Anleitungen für alle Editoren zum Verschicken, nach `.werkzeuge/anleitungen/`. Führt jeden Schritt wirklich aus. Nach jeder Änderung an einem Editor neu laufen lassen und ansehen |
 | `werkzeuge/balance/ursache.mjs <figur> [Kämpfe] [Wort oder einzeln]` | woher kommt die Stärke einer Figur: ändert je eine Eigenschaft und misst neu, mit `einzeln` jeden Angriff und jedes Geschoss für sich. Vorher `balance.mjs plan`, das bündelt den Rechenkern |
+| `werkzeuge/balance/probe.mjs <pakete.json> [Kämpfe] [Wort]` | vergleicht ganze Änderungspakete für mehrere Figuren zugleich, Duelle und Gruppen, ohne das Spiel zu ändern. `SAAT=2` nimmt andere Kämpfe, `STUFEN=sehrleicht` andere Stufen, `STUR="kai:LuftNeutral 2600 vor"` misst eine sture Masche. Vorher `balance.mjs plan` |
 | `werkzeuge/tempo.mjs`, `kosten.mjs` | Bilder pro Sekunde, Aufwand der Bildteile |
 | `werkzeuge/rechenzeit.mjs` | Welche Funktionen den Prozessor je Bild am meisten kosten, geht auch bei belegter Grafikkarte |
 | `werkzeuge/<arena oder figur>.mjs`, `szenen.mjs`, `etagen.mjs` | Prüfbilder aus dem laufenden Spiel |

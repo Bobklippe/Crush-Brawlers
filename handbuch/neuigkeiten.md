@@ -1,6 +1,6 @@
 # Newsletter fürs Team
 
-Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilderte PDF für die Entwickler, zum Verschicken und zum Öffnen im Spiel (rotes N im Kasten „In Bearbeitung“).
+Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilderte PDF für die Entwickler, zum Verschicken und zum Öffnen im Spiel (eigenes Feld „Newsletter“ im Clan-Fenster).
 
 ## Regeln
 
@@ -24,94 +24,57 @@ Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilder
 
 ## Angriffe und Fähigkeiten
 
-### Von Kanten herunterrollen
+### Alle fünf Crushes sind jetzt etwa gleich stark
 
-Die Ausweichrolle blieb bisher an jeder Kante stehen. Jetzt rollt ihr von höheren Ebenen einfach hinunter und landet darunter. Das gilt für alle Crushes in allen Arenen, auch auf Aufzügen, der Drehplattform und den fliegenden Ebenen. Fährt unter der Kante nur eine bewegliche Plattform vorbei, rollt ihr auch hinaus, selbst wenn sie gerade weg ist. Dann zählt der richtige Moment, sonst fallt ihr. Das gilt zum Beispiel an den Aufzugschächten vom Trägerschiff und am Leuchtturm, auch bei Flut. Nur wo nie etwas kommt, hält die Rolle an der Kante.
+Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagieren und Fehler machen. Vorher gewann Beepbob viel zu oft und Adnaya viel zu selten. Jetzt liegen alle nah beieinander, im Duell und in Gruppen.
 
-1. Auf einer höheren Ebene nah an die Kante stellen.
-2. Schild halten und die Richtung zur Kante drücken.
-3. Der Crush rollt hinaus, fällt und landet unten. Gut, um einem Angreifer nach unten zu entkommen.
-4. Über einem Aufzugschacht erst rollen, wenn der Aufzug unten ankommt.
-5. Verpasst? Ihr könnt fast sofort wieder lenken: zurück zur Kante drücken, springen, dann Spezial nach oben.
+- **Beepbob:** Seitenangriff, Schlag nach oben, drei Luftangriffe und Super machen weniger Schaden. Zwei schnelle Schläge brauchen etwas länger. Seine Reichweite bleibt.
+- **Onno:** Seitenangriff schwächer und langsamer. Angriff nach unten, Stampfer mit Spezial und Super etwas schwächer.
+- **Adnaya:** Sieben Angriffe machen mehr Schaden, vor allem der Luftangriff nach unten.
+- **Tilda:** Laufangriff und Luftangriff nach unten sind stärker.
+- **Sojina:** Schlag nach oben in der Luft und der letzte Geisterritter sind etwas schwächer.
 
-### Greifen und Hochheben sieht jetzt echt aus
+## Werkzeuge fürs Team
 
-Greift ihr jemanden, fassen die Hände wirklich dort an, wo der andere steht. Vorher griff zum Beispiel Beepbob bei Adnaya in die Luft. Jetzt bückt er sich tief, packt sie in der Mitte, steht auf und hält sie mit gestreckten Armen vor sich. Alle anderen werden waagerecht über den Kopf gehoben. Auch Adnaya kann das: Sie packt Große an den Beinen, stemmt sie hoch und hält sie oben in der Mitte. Würfe beginnen oben, treffen aber genauso weit und stark wie vorher.
+### Neu: der Musik-Editor
 
-Neu dazu: Wer gehalten wird, wehrt sich auf seine eigene Art. Tilda strampelt wie auf dem Fahrrad, Onno bäumt sich schwer auf, Adnaya bekommt einen Trotzanfall, Beepbob rudert mit der Kanone, Sojina windet sich wie ein Fisch. Je schneller ihr zum Befreien drückt, desto heftiger wird es, und der andere wackelt mit.
+Ihr könnt jetzt selbst Musik für die Arenen bauen, am Handy und am PC, auch ohne Vorkenntnisse. Das erste Lied ist das der Burgruine, mit drei neuen Melodien. Es gibt 17 Musikrichtungen von Orchester bis Metal, und bis zu drei lassen sich mischen. Im Spiel selbst klingt die Burgruine noch wie vorher.
 
-Und jetzt hört man es auch: Wer gepackt wird, ruft kurz vor Schreck. Hängt er länger oben, kommen lustige Laute dazu, bei jedem Crush andere. Adnaya ruft nur mit ihren echten Aufnahmen. Im Klang-Editor heißt das „Gepackt werden, Ruf“, dort liegen je Crush fünf Vorschläge.
+1. Im Hauptmenü auf „Clan“ tippen, dann auf „Musik-Editor“.
+2. „Abspielen“ antippen. Oben eine Musikrichtung wählen, eine zweite und dritte antippen mischt sie. „Neu mischen“ verteilt sie anders, „Würfeln“ überrascht euch.
+3. Die drei Knöpfe Belauern, Schlagabtausch und Finale wechseln den Abschnitt am nächsten Takt. „Ganzer Kampf“ spielt alles hintereinander vor.
+4. Die Balken in jeder Zeile antippen: nichts, ruhig, mittel, wild. „M“ macht eine Zeile stumm, das Schloss hält sie fest, wenn ihr die Musikrichtung wechselt.
+5. Eine Zeile antippen: Dort wählt ihr Instrument, Spielweise, Lautstärke und Effekte.
+6. Oder einfach schreiben oder sprechen, zum Beispiel „statt Harfe lieber Ukulele, etwas leiser“, und „Gleich machen“ antippen. „Zurück“ nimmt es wieder weg.
+7. „Melodie vorsummen“: Summt auf „na“, und euer Lied spielt es mit jedem Instrument nach.
+8. Für eine bestimmte Stelle unten auf den Zeitbalken tippen und den Wunsch dazu schreiben. Ziehen wiederholt einen Bereich.
+9. Namen eingeben und „Speichern“ oder „An den Chef“. Unter „Lieder“ seht ihr, was gerade bei wem liegt. Der Clan-Chef kann alles anhören, ändern, zurückgeben oder an Claude schicken.
 
-1. Nah herangehen, dann Schild und Angriff zusammen drücken.
-2. Festhalten: Mit Angriff stößt ihr zu.
-3. Eine Richtung drücken, um zu werfen: nach vorn, zurück, hoch oder runter.
-4. Werdet ihr selbst gehalten, drückt schnell Angriff, um euch loszureißen.
-5. Haltet ihr jemanden und er zappelt immer wilder, werft schnell: Gleich ist er frei.
+### Neu: das grüne Feld „Jetzt gerade“
 
-### 20 neue Würfe: Jeder Crush wirft auf seine eigene Art
+Im Clan-Fenster steht jetzt ganz oben, was in diesem Moment am Spiel passiert: was gerade besprochen wird, ob gearbeitet wird oder eine Antwort fehlt, und wie lange es ungefähr noch dauert.
 
-Bisher warfen alle gleich. Jetzt hat jeder Crush für jede Richtung einen eigenen Wurf. Weite und Schaden sind geblieben, nur das Ausholen dauert etwas länger.
+1. Im Hauptmenü auf „Clan“ tippen.
+2. Das grüne Feld antippen: Es zeigt mehr dazu und die letzten Schritte mit Uhrzeit.
+3. Fenster offen lassen: Neues erscheint von selbst, spätestens nach etwa 15 Sekunden.
 
-- **Tilda:** vorn mit einer Hand hochhalten und wegboxen, zurück eine Rolle rückwärts mit Fußtritt, hoch ein Salto-Tritt, runter mit dem Hammer auf den Kopf.
-- **Onno:** vorn ein Bauchstoß, zurück das Karussell an den Füßen, hoch ein Schlag mit der Laterne, runter springt er hoch und schmettert den Gegner im Hinsetzen auf den Boden.
-- **Adnaya:** vorn schreit sie den Gegner weg, zurück kippt sie einfach um, hoch lässt sie ihn auf ihren Füßen Trampolin hüpfen, runter hüpft sie mit dem Po auf ihn.
-- **Beepbob:** vorn setzt er die Plasmakanone an, zurück dreht sich sein Oberkörper wie ein Kran, hoch startet er wie eine Rakete, runter stampft er mit dem Stiefel.
-- **Sojina:** vorn eine Walzerdrehung, zurück ein Schulterwurf auf einem Knie, hoch dreht sie ihn auf einer Hand wie einen Kreisel, runter ein Fußfeger und dann der Schwertknauf.
+### Newsletter mit eigenem Feld
 
-1. Nah herangehen, dann Schild und Angriff zusammen drücken.
-2. Kurz halten, dann eine Richtung drücken: nach vorn, zurück, hoch oder runter.
-3. Probiert bei jedem Crush alle vier Richtungen aus.
+Der Newsletter steht im Clan-Fenster jetzt in einem eigenen roten Feld, zwischen „Jetzt gerade“ und „In Bearbeitung“.
 
-### Alles hängt jetzt zur Erde
+1. Clan öffnen.
+2. Auf „Newsletter“ tippen: Das Feld klappt auf, nochmal tippen klappt es zu.
+3. Auf den roten Knopf tippen: Der Newsletter öffnet sich.
 
-Wird jemand waagerecht über den Kopf gehoben, hängen Haare, Zöpfe, Mäntel, Röcke, Onnos Laterne und Sojinas Schwert jetzt nach unten, wie in echt. Vorher standen sie zur Seite oder nach oben ab. Auch der Körper gibt nach: Arme und Beine sinken, der Rücken biegt sich leicht durch. Beepbob bleibt in seinem schweren Anzug steifer. Wer umgehauen am Boden liegt, liegt schlaffer da, und Haare und Stoff sinken auf den Boden. An der Kante hängen sie seitlich hinunter. Im Stehen, Rennen und Drehen schwingt alles wie bisher.
+### Ideen an einem Ort, „In Bearbeitung“ zum Ausklappen
 
-## Arenen
+Alle Ideen für später stehen jetzt zusammen im Fenster „Ideen“, auf Deutsch und Englisch. „In Bearbeitung“ zeigt nur noch Neuigkeiten und was gebaut wird, kurz in Stichworten.
 
-### Der Sturm auf dem Dachgarten ist schwächer
-
-Der Sturm schiebt euch jetzt rund 20 Prozent weniger, in der Luft, am Boden und hinter dem Schild. Wer hinausgeweht wird, hat wieder eine bessere Chance, sich zu retten. Dauer, Warnung und Blitze sind gleich geblieben.
-
-## Musik und Klang
-
-### Sojinas Klinge summt
-
-Die Runen auf Sojinas Klinge leuchten nicht nur, jetzt hört man sie auch. Mit jedem Treffer summt die Klinge etwas höher und voller. Leuchten alle Runen, singt sie einmal kurz auf. Macht Sojina Pause, wird sie wieder still. Das ist nur Stimmung und macht sie nicht stärker.
-
-1. Sojina auswählen und einen Kampf starten.
-2. Fünfmal treffen, ohne lange Pause dazwischen.
-3. Beim fünften Treffer singt die Klinge auf.
-
-## Skins und Aussehen
-
-### Englische Namen für alle Skin-Teile
-
-Im englischen Spiel hatten die Teile im Skin-Editor nur Bilder. Jetzt steht unter jedem Teil auch sein Name, über 460 Stück für alle fünf Crushes.
-
-## Menüs, Lobby und Online
-
-### Abstimmen in der Lobby
-
-Über Arena und Spielart könnt ihr jetzt gemeinsam abstimmen. Jeder darf vorschlagen, was er möchte, und alle sehen, wer wofür ist. Das letzte Wort hat, wer die Lobby aufgemacht hat. Ist der Chef vom Team dabei, entscheidet immer er.
-
-1. In der Lobby auf „Kampf“ und dann auf „Abstimmen“ tippen.
-2. Arena oder Spielart antippen. Noch einmal tippen nimmt die Stimme zurück.
-3. Ändert sich etwas, tippen alle noch einmal auf „Bereit“. Damit stimmt ihr zu, und der Kampf kann beginnen.
-
-### Eigenes Pausemenü im Kampf
-
-Drückt ihr im Kampf auf den Menüknopf, kommt jetzt ein kleines, übersichtliches Pausemenü statt der ganzen Einstellungen. Neu dabei: Ihr könnt den Kampf sofort neu starten.
-
-1. Im Kampf oben rechts auf den Menüknopf tippen. Am PC geht auch Escape, am Controller Start.
-2. „Weiterspielen“, „Moves und Kombos“, „Einstellungen“, „Neu starten“ oder „Hauptmenü“ wählen.
-3. Aus den Einstellungen und den Moves führt „Zurück“ wieder in die Pause.
-
-Online läuft der Kampf weiter, während das Menü offen ist. Deshalb gibt es dort kein „Neu starten“.
+1. Im Hauptmenü auf „Clan“ tippen.
+2. Oben auf „Ideen“ tippen und eine Zeile antippen: Darunter steht die ganze Idee.
+3. Unter „In Bearbeitung“ auf „Fortschritt“ tippen: Dann klappen alle Punkte aus.
 
 ## Bitte testen
 
-- Rufe beim Gepacktwerden: Passen die Stimmen zu Tilda, Onno, Beepbob und Sojina, und sind sie laut genug?
-- Greifen und Hochheben mit verschiedenen Crushes: Sieht es bei jedem Größenunterschied gut aus?
-- Pausemenü auf echten Handys: Trefft ihr alle Knöpfe gut, und fehlt euch etwas?
-
-- Abstimmen zu dritt oder mehr auf echten Handys: Ist klar, was gerade gilt und wer entscheidet?
+- Musik-Editor: Welche Melodie und welche Musikrichtung passen am besten zur Burgruine? Klappt das Vorsummen auf eurem Handy?
+- Balance: Fühlt sich ein Crush noch zu stark oder zu schwach an, und mit welchem Angriff?

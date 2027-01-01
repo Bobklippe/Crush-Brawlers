@@ -18,7 +18,7 @@ export default {
     const url = new URL(anfrage.url), herkunft = anfrage.headers.get('Origin') ?? '';
     const erlaubt = HERKUNFT.some((h) => h.test(herkunft));
     const raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1], weg = /^\/konto\/([a-z]{2,6})$/.exec(url.pathname)?.[1];
-    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton' || url.pathname === '/kampf' || url.pathname === '/fassung' || url.pathname === '/arbeit' || url.pathname === '/blatt' || url.pathname === '/antwort') return lies(anfrage, umgebung, url);
+    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton' || url.pathname === '/kampf' || url.pathname === '/fassung' || url.pathname === '/arbeit' || url.pathname === '/ideen' || url.pathname === '/blatt' || url.pathname === '/antwort') return lies(anfrage, umgebung, url);
     // Öffnet sich in einem eigenen Fenster ohne Anmeldung, deshalb schützt die lange zufällige Kennung im Link
     const blatt = /^\/blatt\/([\w-]{12,64})\/([\w-]{3,60}\.pdf)$/.exec(url.pathname);
     if (blatt && anfrage.method === 'GET') {
@@ -50,7 +50,7 @@ export default {
       return Response.json(daten, { status, headers: kopf });
     }
     let k = {};
-    try { const t = await anfrage.text(); if (t.length < (weg.startsWith('skin') ? 300_000 : 6000)) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
+    try { const t = await anfrage.text(); if (t.length < (weg.startsWith('skin') ? 300_000 : weg === 'werk' ? 24_000 : 6000)) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
     // Die Netzadresse nur als Prüfwert, sie dient allein der Bremse gegen Durchprobieren
     const ort = anfrage.headers.get('CF-Connecting-IP') ?? '';       // setzt online immer Cloudflare selbst
     const netz = ['127.0.0.1', '::1'].includes(ort) ? 'lokal' : [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`netz ${ort}`)))].slice(0, 8).join('.');
@@ -110,10 +110,16 @@ async function lies(anfrage, umgebung, url) {
     const { status, daten } = await liste.legeBlatt(url.searchParams.get('name') ?? '', await anfrage.arrayBuffer());
     return Response.json(daten, { status });
   }
+  if (url.pathname === '/ideen') {
+    if (anfrage.method !== 'POST') return Response.json(await liste.ideen(), { headers: { 'Cache-Control': 'no-store' } });
+    if (!(Number(anfrage.headers.get('Content-Length') ?? NaN) <= 1_000_000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
+    const { status, daten } = await liste.setzeIdeen(await anfrage.json().catch(() => null));
+    return Response.json(daten, { status });
+  }
   if (url.pathname === '/arbeit') {
     if (anfrage.method !== 'POST') return Response.json(await liste.arbeit(), { headers: { 'Cache-Control': 'no-store' } });
     if (!(Number(anfrage.headers.get('Content-Length') ?? NaN) <= 1_000_000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
-    const { status, daten } = await liste.setzeArbeit(await anfrage.json().catch(() => null));
+    const k = await anfrage.json().catch(() => null), { status, daten } = await (k && 'jetzt' in k ? liste.setzeJetzt(k.jetzt) : liste.setzeArbeit(k));
     return Response.json(daten, { status });
   }
   if (['/bild', '/ton', '/kampf'].includes(url.pathname)) { const b = await liste.freierAnhang(url.pathname.slice(1), Number(url.searchParams.get('nr')) || 0); return b ? new Response(b, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : new Response('Fehlt', { status: 404 }); }

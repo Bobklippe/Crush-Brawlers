@@ -1,0 +1,50 @@
+// Prüft den Ablauf für Lieder und Stellenwünsche am Server: Entwurf, Chef, zurück, Fassungen, an Claude, zurücknehmen, fertig. Nur lokal.
+// Aufruf: node werkzeuge/eingang.mjs (Server auf 8787, oder SERVER=…). Die Testkonten werden am Ende gelöscht. Dauert wegen der Bedenkzeit gut eine Minute.
+import './knapp.mjs';
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+const S = process.env.SERVER ?? 'http://localhost:8787', nr = String(Date.now() % 100000), geheim = readFileSync('server/.dev.vars', 'utf8').match(/POST_GEHEIM=(\w+)/)[1];
+let schlecht = 0;
+const pruefe = (n, ok, m = '') => { console.log(ok ? 'ok    ' : 'FEHLER', n, ok ? '' : JSON.stringify(m)); if (!ok) schlecht++; };
+const ruf = async (k, weg, d = {}) => (await fetch(`${S}/konto/${weg}`, { method: 'POST', headers: { Origin: 'http://localhost:5173', Authorization: `Bearer ${k?.zeichen ?? ''}` }, body: JSON.stringify(d) })).json();
+const werk = (weg, body) => fetch(`${S}/${weg}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${geheim}` }, body });
+const neu = async (name) => { const g = randomBytes(32).toString('hex'), r = await ruf(null, 'neu', { name: `${name} ${nr}`, mail: randomBytes(32).toString('hex'), geheim: g }); if (!r.zeichen) throw new Error(JSON.stringify(r)); return { ...r, geheim: g }; };
+const chef = await neu('Chef'), max = await neu('Max'), fremd = await neu('Fremd');
+try {
+  const c = await ruf(chef, 'clan', { tat: 'neu', name: 'HenSoKai', kuerzel: 'HSK', farbe: 1, schrift: 0 });
+  if (!c.clan) throw new Error(`Clan HenSoKai gibt es lokal schon: ${JSON.stringify(c)}`);
+  await ruf(chef, 'clan', { tat: 'lade', name: max.name ?? `Max ${nr}` });
+  const ladung = (await ruf(max, 'clan')).ladungen?.[0]; await ruf(max, 'clan', { tat: 'ja', id: ladung?.id });
+  const lied = (daten, mehr = {}) => ({ tat: 'lege', art: 'lied', ort: 'burgruine', name: 'Mein Lied', text: '', daten: JSON.stringify(daten), stand: 'entwurf', ...mehr });
+  const a = await ruf(max, 'werk', lied({ v: 1, tempo: 100 }));
+  pruefe('Entwurf liegt, nur der Ersteller sieht ihn', a.id && a.werke.length === 1 && (await ruf(chef, 'werk')).werke.length === 0, a);
+  pruefe('Fremde bekommen nichts', (await ruf(fremd, 'werk')).fehler === 'nurTeam');
+  const b = await ruf(max, 'werk', { tat: 'lege', art: 'stelle', eltern: a.id, ort: 'burgruine', name: 'Bass bei 0:12', text: 'Oktave tiefer', daten: '{"takt":7}', stand: 'chef' });
+  pruefe('Stellenwunsch hängt am Lied', b.werke.find((w) => w.id === b.id)?.eltern === a.id, b);
+  const d = await ruf(max, 'werk', lied({ v: 1, tempo: 110 }, { id: a.id, fassung: 1, stand: 'chef' }));
+  pruefe('Neue Fassung geht an den Chef', d.werke.find((w) => w.id === a.id)?.fassung === 2 && (await ruf(chef, 'werk')).werke.length === 2, d);
+  pruefe('Alter Stand wird abgelehnt', (await ruf(max, 'werk', lied({ v: 1 }, { id: a.id, fassung: 1 }))).fehler === 'veraltet');
+  pruefe('Nur der Chef schickt an Claude und gibt zurück', (await ruf(max, 'werk', { tat: 'claude', ids: [a.id] })).fehler === 'nurChef' && (await ruf(max, 'werk', { tat: 'zurueck', id: a.id, grund: 'x' })).fehler === 'nurChef');
+  pruefe('Zurückgeben braucht einen Grund', (await ruf(chef, 'werk', { tat: 'zurueck', id: a.id, grund: ' ' })).fehler === 'eingabe');
+  const z = await ruf(chef, 'werk', { tat: 'zurueck', id: a.id, grund: 'Der Bass ist zu laut' });
+  pruefe('Zurück mit Grund', z.werke.find((w) => w.id === a.id)?.stand === 'zurueck' && (await ruf(max, 'werk')).werke.find((w) => w.id === a.id)?.grund === 'Der Bass ist zu laut', z);
+  await ruf(max, 'werk', { tat: 'vorlegen', id: a.id });
+  await ruf(chef, 'werk', lied({ v: 1, tempo: 120 }, { id: a.id, fassung: 2, name: 'Mein Lied' }));
+  const h = await ruf(max, 'werk', { tat: 'hole', id: a.id }), h1 = await ruf(max, 'werk', { tat: 'hole', id: a.id, fassung: 1 });
+  pruefe('Drei Fassungen, jede noch da, Verfasser bleibt', h.fassungen?.length === 3 && JSON.parse(h.daten).tempo === 120 && JSON.parse(h1.daten).tempo === 100 && (await ruf(chef, 'werk')).werke.find((w) => w.id === a.id)?.von.startsWith('Max'), h);
+  const nach = async () => { let l = [], r; do { r = await (await werk(`post?nach=${l.at(-1)?.nr ?? 0}`)).json(); l.push(...r); } while (r.length === 50); return l; };
+  const g = await ruf(chef, 'werk', { tat: 'claude', ids: [a.id, b.id] });
+  pruefe('Mehrere zugleich geschickt, noch rücknehmbar', g.werke.every((w) => w.stand === 'claude' && w.doch), g);
+  pruefe('Vor Ablauf der Minute liegt nichts im Briefkasten', !(await nach()).some((p) => p.text.includes('Mein Lied')));
+  await ruf(chef, 'werk', { tat: 'doch', ids: [b.id] });
+  await new Promise((r) => setTimeout(r, 61_500));
+  const p = (await nach()).filter((x) => x.text.startsWith('Musik-Editor'));
+  pruefe('Nach einer Minute kommt genau das Lied mit allen Daten an', p.length === 1 && JSON.parse(p[0].text.split('\n#')[1]).tempo === 120, p);
+  pruefe('Danach nicht mehr rücknehmbar', (await ruf(chef, 'werk', { tat: 'doch', ids: [a.id] })).fehler === 'veraltet');
+  await werk('antwort', JSON.stringify({ post: p[0].nr, de: 'Eingebaut', en: 'Done' }));
+  pruefe('Claudes Antwort macht es fertig', (await ruf(max, 'werk')).werke.find((w) => w.id === a.id)?.stand === 'fertig');
+  pruefe('Unsinn wird abgelehnt', (await ruf(max, 'werk', { ...lied({}), daten: 'kaputt' })).fehler === 'eingabe' && (await ruf(max, 'werk', { ...lied({}), daten: `"${'x'.repeat(20000)}"` })).fehler === 'eingabe');
+  const gross = await ruf(max, 'werk', lied({ v: 1, lang: 'y'.repeat(12_000) })); pruefe('Auch ein großes Lied kommt an', gross.id > 0 && JSON.parse((await ruf(max, 'werk', { tat: 'hole', id: gross.id })).daten).lang.length === 12_000, gross);
+  const w = await ruf(max, 'werk', { tat: 'weg', id: b.id }); pruefe('Löschen', !w.werke.some((x) => x.id === b.id), w);
+} finally { for (const k of [max, chef, fremd]) pruefe('Testkonto gelöscht', JSON.stringify(await ruf(k, 'weg', { geheim: k.geheim })) === '{}'); }
+process.exit(schlecht ? 1 : 0);

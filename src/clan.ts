@@ -8,7 +8,7 @@ import { freunde } from './netz/freunde';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { istTeam } from './clan-name';
 import { text, type TextSchluessel } from './texte';
-import { ORDNUNGEN, ordne, type Arbeitspunkt, type Ordnung } from './arbeitsliste';
+import { gruppiere, ORDNUNGEN, ordne, stichwort, vorWieLange, type Arbeitspunkt, type Ordnung } from './arbeitsliste';
 import { restzeit, zeitsatz, type Dauer } from './restzeit';
 import { Wunschliste } from './wunschliste';
 import { zurueckKnopf } from './zurueck';
@@ -29,6 +29,9 @@ function nadel(): SVGSVGElement {
 }
 
 /** Der Clan-Bildschirm: Mitglieder, Chat, Einladungen, und für den Chef die Einstellungen. */
+/** Der Newsletter steht in seinem eigenen Feld, nicht unter „In Bearbeitung“. */
+const ohneNews = (p: readonly Arbeitspunkt[]) => p.filter((x) => x.art !== 'news');
+
 export class ClanFenster {
   readonly fenster = el('dialog', 'menue rang clanfenster');
   private readonly inhalt = el('div', 'konto');
@@ -47,6 +50,8 @@ export class ClanFenster {
     this.fenster.append(el('h2', '', 'clan'), this.inhalt, this.wunschliste.fenster, this.ideen.fenster, zurueckKnopf(() => { if (this.bearbeitet) { this.bearbeitet = false; this.male(); } else this.fenster.close(); }));
     this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
     setInterval(() => { if (this.fenster.open && !document.hidden) this.ticke(); }, 1000);
+    // Das Feld „Jetzt gerade“ soll fast sofort zeigen, was sich tut
+    setInterval(() => { if (this.fenster.open && !document.hidden) void this.frischeAuf(); }, 15_000);
     this.name.autocomplete = 'off';
     Object.assign(this.suche, { type: 'search', autocomplete: 'off', maxLength: 60, spellcheck: false });
     const neuGeordnet = () => { this.malePunkte(this.stand?.arbeit?.punkte ?? []); this.punkte.scrollTop = 0; };
@@ -195,7 +200,11 @@ export class ClanFenster {
     const s = einstellungen.sprache, jetzt = Date.now();
     this.uhren = this.uhren.filter((u) => u.ziel.isConnected);
     for (const { ziel, d, lang } of this.uhren) { const t = (lang ? zeitsatz : restzeit)(d, s, jetzt); if (ziel.textContent !== t) ziel.textContent = t; }
+    this.seiten = this.seiten.filter((u) => u.ziel.isConnected);
+    for (const { ziel, zeit } of this.seiten) { const t = vorWieLange(zeit, s, jetzt); if (ziel.textContent !== t) ziel.textContent = t; }
   }
+  private seiten: { ziel: HTMLElement; zeit: number }[] = [];
+  private seit(ziel: HTMLElement, zeit: number): HTMLElement { ziel.textContent = vorWieLange(zeit, einstellungen.sprache, Date.now()); this.seiten.push({ ziel, zeit }); return ziel; }
   private uhr(el: HTMLElement, d: Dauer, lang: boolean): HTMLElement {
     el.textContent = (lang ? zeitsatz : restzeit)(d, einstellungen.sprache, Date.now());
     this.uhren.push({ ziel: el, d, lang });
@@ -214,61 +223,141 @@ export class ClanFenster {
     const a = this.stand!.arbeit;
     // Fehlt nur bei einem älteren Server
     if (!a) return [];
+    this.maleJetzt(); this.maleBrief();
     const kasten = el('div', 'arbeit'), wann = el('small');
     if (a.zeit) wann.textContent = einsetzen(text('arbeitStand'), new Date(a.zeit).toLocaleString(einstellungen.sprache, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
     const kopf = el('div', 'arbeitskopf'), oben = el('div', 'ordnen');
     kopf.append(el('b', '', 'arbeitTitel'), wann);
     kasten.append(kopf);
-    if (!a.punkte.length) { kasten.append(el('p', '', 'arbeitNichts')); return [kasten]; }
+    if (!ohneNews(a.punkte).length) { kasten.append(el('p', '', 'arbeitNichts')); return [this.jetzt, this.brief, kasten]; }
     this.ordnungKnopf.title = text('arbeitOrdnung');
     this.suche.placeholder = this.suche.ariaLabel = text('arbeitSuche');
     oben.append(this.ordnungKnopf, this.ordnungListe);
     kopf.append(oben);
     kasten.append(this.punkte);
     this.malePunkte(a.punkte);
-    return [kasten];
+    return [this.jetzt, this.brief, kasten];
+  }
+
+  /** Holt nur die Arbeitsanzeige neu, alles andere im Fenster bleibt unberührt stehen. */
+  private async frischeAuf(): Promise<void> {
+    if (!konto.angemeldet || this.bearbeitet || !this.stand?.arbeit) return;
+    const vorher = this.stand, neu = (await konto.clan().catch(() => null))?.arbeit;
+    if (!neu || this.stand !== vorher || !vorher.arbeit) return;
+    const alt = vorher.arbeit;
+    vorher.arbeit = neu;
+    if (JSON.stringify(neu.jetzt) !== JSON.stringify(alt.jetzt)) this.maleJetzt();
+    if (neu.zeit !== alt.zeit) { if (!ohneNews(neu.punkte).length || !ohneNews(alt.punkte).length) this.male(); else { this.maleBrief(); this.malePunkte(neu.punkte); } }
+  }
+
+  private readonly jetzt = el('div', 'jetzt');
+  private jetztOffen = false;
+  /** Das grüne Feld ganz oben. Ein älterer Server schickt es nicht, dann bleibt es weg. */
+  private maleJetzt(): void {
+    const j = this.stand?.arbeit?.jetzt, s = einstellungen.sprache;
+    this.jetzt.hidden = !j;
+    if (!j) return;
+    this.jetzt.className = `jetzt ${j.lage}`;
+    const kopf = el('div', 'jetztkopf'), wann = this.seit(el('small'), j.zeit), zeile = el('p', 'jetztzeile'), lang = s === 'de' ? j.mehrDe : j.mehrEn;
+    kopf.append(el('i', 'punkt'), el('b', '', 'jetztTitel'), el('span', 'lage', `jetzt${j.lage}`), wann);
+    zeile.textContent = j[s];
+    if (j.dauer) zeile.append(' ', this.uhr(el('span', 'restzeit'), j.dauer, false));
+    if (!lang && !j.verlauf.length) { this.jetzt.replaceChildren(kopf, zeile); return; }
+    const d = el('details'), auf = el('summary');
+    d.open = this.jetztOffen;
+    d.addEventListener('toggle', () => { this.jetztOffen = d.open; });
+    auf.append(kopf, zeile); d.append(auf);
+    if (lang) { const t = el('p', 'lang'); t.textContent = lang; d.append(t); }
+    if (j.verlauf.length) {
+      const l = el('ul');
+      for (const v of j.verlauf) { const z = el('li'), u = el('time'); u.textContent = new Date(v.zeit).toLocaleString(s, { ...(new Date(v.zeit).toDateString() === new Date().toDateString() ? {} : { day: 'numeric', month: 'numeric' }), hour: '2-digit', minute: '2-digit' }); z.append(u, v[s]); l.append(z); }
+      d.append(el('p', 'davor', 'jetztVerlauf'), l);
+    }
+    this.jetzt.replaceChildren(d);
   }
 
   private klappe(auf: boolean): void {
     this.ordnungListe.hidden = !auf;
     this.ordnungKnopf.setAttribute('aria-expanded', String(auf));
+    // Auf kleinen Handys steht die Liste weit unten, dann rückt die Auswahl ganz ins Bild
+    if (auf) this.ordnungListe.scrollIntoView({ block: 'nearest' });
   }
 
-  private malePunkte(alle: readonly Arbeitspunkt[]): void {
+  private readonly brief = el('div', 'brief');
+  private briefOffen = false;
+  /** Der Newsletter hat ein eigenes Feld zum Auf- und Zuklappen, der neueste steht oben. */
+  private maleBrief(): void {
+    const s = einstellungen.sprache, alle = (this.stand?.arbeit?.punkte ?? []).filter((p) => p.art === 'news').sort((a, b) => (b.kam ?? 0) - (a.kam ?? 0));
+    this.brief.hidden = !alle.length;
+    if (!alle.length) return;
+    const d = el('details'), auf = el('summary'), zeile = el('p', 'briefzeile');
+    zeile.textContent = alle[0]![s];
+    auf.append(el('b', '', 'briefTitel'), zeile); d.append(auf);
+    d.open = this.briefOffen;
+    d.addEventListener('toggle', () => { this.briefOffen = d.open; });
+    alle.forEach((p, i) => {
+      const lang = s === 'de' ? p.mehrDe : p.mehrEn;
+      if (i) { const t = el('p', 'briefzeile'); t.textContent = p[s]; d.append(t); }
+      if (lang) { const t = el('p'); t.textContent = lang; d.append(t); }
+      if (p.blatt) d.append(this.blatt(p.blatt));
+    });
+    this.brief.replaceChildren(d);
+  }
+  private blatt(b: NonNullable<Arbeitspunkt['blatt']>): HTMLElement {
+    const l = el('a', 'blatt');
+    l.href = konto.blatt(b.pfad); l.target = '_blank'; l.rel = 'noopener'; l.textContent = b[einstellungen.sprache];
+    return l;
+  }
+
+  private malePunkte(mitNews: readonly Arbeitspunkt[]): void {
+    const alle = ohneNews(mitNews);
     const liste = this.punkte, passende = ordne(alle, this.suche.value, this.ordnung, einstellungen.sprache);
     // Ist die Suche zugeklappt, sieht man am Knopf trotzdem, wonach gefiltert ist
     const sucht = this.suche.value.trim();
     this.ordnungKnopf.textContent = `${text('arbeitOrdnung')}: ${sucht ? `„${sucht}“` : text(`ordnung${this.ordnung}`).replace(': ', ', ')}`;
     this.ordnungKnopf.classList.toggle('sucht', !!sucht);
     for (const k of this.ordnungListe.querySelectorAll('button')) k.setAttribute('aria-pressed', String(k.dataset.ordnung === this.ordnung));
+    // Ideen stehen im eigenen Fenster. Ohne sie gibt es nichts andersherum zu ordnen
+    this.ordnungListe.querySelector<HTMLElement>('[data-ordnung=artab]')!.hidden = !alle.some((p) => p.art === 'idee');
     liste.replaceChildren();
     if (!passende.length) liste.append(el('li', 'ohne', 'arbeitOhneTreffer'));
-    for (const p of passende) {
-      const [art, klasse]: [TextSchluessel, string] = p.art === 'idee' ? ['arbeitIdee', 'idee'] : p.art === 'news' ? ['arbeitNews', 'news'] : ['arbeitFortschritt', 'fortschritt'], z = el('li', klasse), schild = el('span', 'schild'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
-      // Das Schild sitzt an der Stelle des Aufzählungspunkts, das ganze Wort steht erst ausgeklappt da
-      schild.textContent = text(art).charAt(0); schild.title = text(art); schild.setAttribute('role', 'img'); schild.setAttribute('aria-label', text(art));
-      if (lang) {
-        const d = el('details'), s = el('summary'), t = el('p');
-        s.textContent = kurz; t.textContent = lang; d.open = this.ausgeklappt.has(p.de);
-        d.addEventListener('toggle', () => { if (d.open) this.ausgeklappt.add(p.de); else this.ausgeklappt.delete(p.de); });
-        if (p.dauer) { s.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); d.append(s, el('p', 'artwort', art), this.uhr(el('p', 'zeitsatz'), p.dauer, true), t); } else d.append(s, el('p', 'artwort', art), t);
-        if (p.blatt) {
-          const l = el('a', 'blatt');
-          l.href = konto.blatt(p.blatt.pfad); l.target = '_blank'; l.rel = 'noopener'; l.textContent = p.blatt[einstellungen.sprache];
-          t.after(l);
-        }
-        if (this.stand?.clan?.chef) {
-          const h = knopf('hefter', p.fest ? 'arbeitLoesen' : 'arbeitHeften', () => void this.tu({ tat: 'hefte', punkt: p.de, an: !p.fest }));
-          // Nur das Zeichen ist zu sehen, der Name steht für Vorleser und beim Zeigen da
-          h.title = h.ariaLabel = text(p.fest ? 'arbeitLoesen' : 'arbeitHeften'); h.replaceChildren(nadel()); h.setAttribute('aria-pressed', String(!!p.fest));
-          d.append(h);
-        }
-        if (p.fest) { const n = nadel(); n.setAttribute('class', 'nadel fest'); s.prepend(n); }
-        z.append(d);
-      } else { z.textContent = kurz; if (p.dauer) z.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); }
-      z.prepend(schild);
-      liste.append(z);
+    const { frei, gruppen } = gruppiere(passende, this.ordnung);
+    liste.append(...frei.map((p) => this.punktzeile(p)));
+    for (const g of gruppen) {
+      const z = el('li', `gruppe ${g.art === 'idee' ? 'idee' : 'fortschritt'}`), d = el('details'), s = el('summary'), titel = el('strong', '', g.art === 'idee' ? 'arbeitIdeen' : 'arbeitFortschritt'), worte = el('span', 'stichworte'), innen = el('ul');
+      titel.textContent += ` (${g.punkte.length})`;
+      worte.textContent = g.punkte.map((p) => stichwort(p[einstellungen.sprache])).join(' · ');
+      // Wer sucht, will die Treffer sehen
+      d.open = !!sucht || this.gruppeOffen.has(g.art);
+      d.addEventListener('toggle', () => { if (this.suche.value.trim()) return; if (d.open) this.gruppeOffen.add(g.art); else this.gruppeOffen.delete(g.art); });
+      innen.append(...g.punkte.map((p) => this.punktzeile(p)));
+      s.append(titel, worte); d.append(s, innen); z.append(d); liste.append(z);
     }
+  }
+
+  private readonly gruppeOffen = new Set<string>();
+  /** Ein einzelner Punkt, eingeklappt eine Zeile, angetippt die Langform. */
+  private punktzeile(p: Arbeitspunkt): HTMLElement {
+    const [art, klasse]: [TextSchluessel, string] = p.art === 'idee' ? ['arbeitIdee', 'idee'] : ['arbeitFortschritt', 'fortschritt'], z = el('li', klasse), schild = el('span', 'schild'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
+    // Das Schild sitzt an der Stelle des Aufzählungspunkts, das ganze Wort steht erst ausgeklappt da
+    schild.textContent = text(art).charAt(0); schild.title = text(art); schild.setAttribute('role', 'img'); schild.setAttribute('aria-label', text(art));
+    if (lang) {
+      const d = el('details'), s = el('summary'), t = el('p');
+      s.textContent = kurz; t.textContent = lang; d.open = this.ausgeklappt.has(p.de);
+      d.addEventListener('toggle', () => { if (d.open) this.ausgeklappt.add(p.de); else this.ausgeklappt.delete(p.de); });
+      if (p.dauer) { s.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); d.append(s, el('p', 'artwort', art), this.uhr(el('p', 'zeitsatz'), p.dauer, true), t); } else d.append(s, el('p', 'artwort', art), t);
+      if (p.blatt) t.after(this.blatt(p.blatt));
+      if (this.stand?.clan?.chef) {
+        const h = knopf('hefter', p.fest ? 'arbeitLoesen' : 'arbeitHeften', () => void this.tu({ tat: 'hefte', punkt: p.de, an: !p.fest }));
+        // Nur das Zeichen ist zu sehen, der Name steht für Vorleser und beim Zeigen da
+        h.title = h.ariaLabel = text(p.fest ? 'arbeitLoesen' : 'arbeitHeften'); h.replaceChildren(nadel()); h.setAttribute('aria-pressed', String(!!p.fest));
+        d.append(h);
+      }
+      if (p.fest) { const n = nadel(); n.setAttribute('class', 'nadel fest'); s.prepend(n); }
+      z.append(d);
+    } else { z.textContent = kurz; if (p.dauer) z.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); }
+    z.prepend(schild);
+    return z;
   }
 
   private uebersicht(): HTMLElement[] {

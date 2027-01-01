@@ -1,4 +1,4 @@
-import type { Arbeitspunkt } from '../arbeitsliste';
+import type { Arbeitspunkt, Jetzt } from '../arbeitsliste';
 import type { Wahl } from '../einstellungen';
 import type { Kuerzel } from '../namen';
 import type { EigenerSkin } from '../skins';
@@ -14,7 +14,7 @@ export interface ClanStand {
   clan: (Kuerzel & { name: string; chef: boolean; leute: { name: string; bild: Spielerbild; chef: boolean; da: boolean }[]; geladen: string[] }) | null;
   ladungen: ClanLadung[]; chat: ClanZeile[];
   /** Woran gerade gearbeitet wird, nur für das Team. Ein älterer Server schickt es nicht. */
-  arbeit?: { punkte: Arbeitspunkt[]; zeit: number } | null;
+  arbeit?: { punkte: Arbeitspunkt[]; zeit: number; jetzt?: Jetzt | null } | null;
 }
 export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'hefte'; punkt: string; an: boolean } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
 export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nur in der Liste über alle Figuren. */ bild?: Spielerbild; punkte: number; siege: number; niederlagen: number }
@@ -22,9 +22,14 @@ export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nu
 export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt' | 'nurTeam' | 'nurChef' | 'veraltet' | 'leer';
 /** Ein Wunsch in der gemeinsamen Liste des Teams. `frei` ist der Zeitpunkt der Freigabe oder 0, `hand` wer ihn für den anderen geändert hat. */
 export type WunschArt = 'allgemein' | 'arena' | 'figur' | 'skin' | 'klang' | 'idee';
-export interface TeamWunsch { nr: number; art: WunschArt; name: string; mein: boolean; text: string; bild: string; zeit: number; fassung: number; frei: number; hand: string; /** Claudes Meldungen, die neueste zuletzt, und wann der Wunsch erledigt war (0: noch nicht). Ein älterer Server schickt beides nicht. */ antworten?: { de: string; en: string; zeit: number }[]; fertig?: number; /** Claudes Kurzfassung, je Sprache `Stichwort|Zusammenfassung`. */ kurz?: { de: string; en: string } | null }
+export interface TeamWunsch { nr: number; art: WunschArt; name: string; mein: boolean; text: string; /** Nur bei Ideen von Claude, sie gibt es in beiden Sprachen. */ en?: string; bild: string; zeit: number; fassung: number; frei: number; hand: string; /** Claudes Meldungen, die neueste zuletzt, und wann der Wunsch erledigt war (0: noch nicht). Ein älterer Server schickt beides nicht. */ antworten?: { de: string; en: string; zeit: number }[]; fertig?: number; /** Claudes Kurzfassung, je Sprache `Stichwort|Zusammenfassung`. */ kurz?: { de: string; en: string } | null }
 export interface WunschStand { chef: boolean; wuensche: TeamWunsch[] }
 export type WunschTat = { tat: 'aendere' | 'frei'; nr: number; fassung: number; text: string; zeile?: string } | { tat: 'weg'; nr: number; fassung: number } | { tat: 'fertig' | 'offen'; nr: number };
+/** Was im Musik-Editor entsteht, mit gemeinsamem Ablauf: ganzes Lied oder Wunsch zu einer Stelle. Der Server dazu steht in `server/eingang.js`. */
+export type Werkstand = 'entwurf' | 'chef' | 'zurueck' | 'claude' | 'fertig';
+export interface Werk { id: number; art: 'lied' | 'stelle'; eltern: number; ort: string; name: string; von: string; mein: boolean; text: string; stand: Werkstand; grund: string; fassung: number; zeit: number; /** Kann der Chef das Abschicken noch zurücknehmen? */ doch: boolean }
+export interface Werkliste { chef: boolean; id?: number; werke: Werk[] }
+export type Werktat = { tat: 'lege'; id?: number; fassung?: number; art: Werk['art']; eltern?: number; ort: string; name: string; text: string; daten: string; stand: 'entwurf' | 'chef' } | { tat: 'weg' | 'vorlegen' | 'fertig'; id: number } | { tat: 'zurueck'; id: number; grund: string } | { tat: 'claude' | 'doch'; ids: number[] };
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
 
 const SCHLUESSEL = 'crush-brawlers-konto';
@@ -104,6 +109,8 @@ class Konto {
   async legeSkin(skin: EigenerSkin): Promise<void> { await this.ruf('skin', { skin }, 30_000); }
   /** Die Wunschliste des Teams. Ohne `t` nur nachsehen. */
   wuensche(t?: WunschTat): Promise<WunschStand> { return this.ruf('wunsch', t); }
+  werke(t?: Werktat): Promise<Werkliste> { return this.ruf('werk', t); }
+  holeWerk(id: number, fassung?: number): Promise<{ text: string; daten: string; fassung: number; fassungen: { nr: number; von: string; zeit: number }[] }> { return this.ruf('werk', { tat: 'hole', id, ...(fassung ? { fassung } : {}) }); }
   /** Ohne `t` nur nachsehen. */
   /** Volle Adresse einer PDF auf dem Team-Server. */
   blatt(pfad: string): string { return `${SERVER.replace(/^ws/, 'http')}/${pfad}`; }

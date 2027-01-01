@@ -37,11 +37,23 @@ Gelernt werden Methoden und Prinzipien. Figuren, Namen, Musik und Bilder anderer
 In den Notizen stehen zwei Tabellen: Komplexität der Arenen (Punkte, Reihenfolge für die spätere Kampagne) und Übersicht der Figuren (Nahkampf bis Fernkampf, Rolle, Stärke, Schwäche).
 Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und mit den anderen verglichen. Beim Überarbeiten behält jede Arena ihr Komplexitätsniveau.
 
+## Status im Spiel: PFLICHT bei jeder Nachricht
+
+Das Team verfolgt im Clan-Fenster mit, was hier passiert. Gilt auch für Recherche, Fragen und reine Gespräche, nicht nur fürs Bauen.
+
+1. **Grünes Feld „Jetzt gerade“, als ERSTES bei jeder Nachricht des Nutzers, noch vor der eigentlichen Arbeit:** `node werkzeuge/arbeit.mjs jetzt laeuft "Deutsch|English|Langform|long form|10-20m"`. Darin steht, was gerade besprochen wurde und was nun läuft.
+2. **Bei jedem neuen Teilschritt** noch einmal (Recherche, Bauen, Prüfen, Veröffentlichen). Die vorige Meldung rutscht von selbst in den Verlauf.
+3. **Als LETZTES vor jeder Antwort:** `jetzt wartet` mit dem Ergebnis und der offenen Frage, oder `jetzt pause`, wenn nichts offen ist. Nie `laeuft` stehen lassen, wenn nichts läuft.
+4. **Liste „In Bearbeitung“** (`.werkzeuge/arbeit_punkte.txt`, dann `arbeit.mjs datei …`): beim Beginn jeder Arbeit setzen, nicht erst am Ende, und danach auf „fertig“ oder „wartet“ ändern. **Ideen gehören nicht hier hinein**, sondern in `.werkzeuge/ideen.txt`, dann `node werkzeuge/ideen.mjs datei .werkzeuge/ideen.txt` (Fenster „Ideen“).
+5. Zeile ganz kurz, Langform ausführlich und einfach, immer Deutsch und Englisch. Immer sagen, ob das Team solange weiterbauen kann. Dauer an alles in Arbeit, nicht an Ideen.
+6. Nichts Privates hinein. Echte Namen höchstens dort, nie im Repository.
+
 ## Zwischenrufe und Clear
 
 - Was der Nutzer mitten in der Arbeit einwirft, kommt sofort in den Puffer (Abschnitt „Puffer“ in der Notiz `uebergabe`), damit es ein `/clear` übersteht. Es muss nicht als Nächstes dran sein, aber es wird irgendwann erledigt, nie vergessen. Die Reihenfolge wählt Claude, bei knappem Kontingent das Billigste zuerst.
+- **Abstecher nie ohne Rückweg:** In `uebergabe` steht ganz oben der „FAHRPLAN“, eine einzige nummerierte Liste. Ein Geistesblitz oder etwas Eiliges wird dort einsortiert, das Geplante rückt nur nach hinten und wird nie gestrichen, bevor es fertig oder vom Nutzer abgesagt ist. Nach jedem Abstecher von selbst sagen, was im Fahrplan als Nächstes kommt.
 - Immer von selbst sagen, wenn ein `/clear` sinnvoll ist. Vorher Übergabe schreiben und sichern.
-- Alles, was in Arbeit ist, bekommt im Kasten „In Bearbeitung“ eine geschätzte Dauer (`werkzeuge/arbeit.mjs`, fünftes Feld). Ideen bekommen keine.
+- Alles, was in Arbeit ist, bekommt im Kasten „In Bearbeitung“ eine geschätzte Dauer (`werkzeuge/arbeit.mjs`, fünftes Feld).
 
 ## Dateien mitpflegen, ohne dass es jemand sagen muss
 

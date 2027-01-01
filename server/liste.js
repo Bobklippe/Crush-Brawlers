@@ -1,11 +1,14 @@
 // Konten und Rangliste. Von der E-Mail-Adresse kommt nur ein Prüfwert an, vom Passwort nur ein daraus berechneter Schlüssel.
 import { DurableObject } from 'cloudflare:workers';
+import { eingang, erledigt, loescheWerke, stelleZu, TAFELN, werktexte } from './eingang.js';
 import { melde, pruefeAbo } from './push.js';
 import { pruefeText } from './filter.js';
 import { gleichform, istFirma, istGesperrt, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
 /** Pfad einer PDF, wie ihn `legeBlatt` vergibt. */
 const BLATT = /^blatt\/[A-Za-z0-9_-]{12,64}\/[\w-]{3,60}\.pdf$/;
 
+/** Verfasser der Ideen, die Claude selbst einträgt. Kennungen von Spielern sind nie so kurz. */
+const CLAUDE = 'claude';
 const FIGUREN = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'];
 const TAG = 86_400_000;
 /** So lange muss man nach einem neuen Namen warten. In der Testphase gar nicht. Bevor Fremde mitspielen: 30 * TAG. */
@@ -70,6 +73,7 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS arbeit (nr INTEGER PRIMARY KEY, punkte TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS fassung (ton INTEGER PRIMARY KEY, clan TEXT NOT NULL, figur TEXT NOT NULL, zug TEXT NOT NULL, name TEXT NOT NULL, post INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, bild TEXT NOT NULL, zeit INTEGER NOT NULL, fassung INTEGER NOT NULL DEFAULT 0, frei INTEGER NOT NULL DEFAULT 0, hand TEXT NOT NULL DEFAULT '');
+      ${TAFELN}
     `);
     // Umbau 1: Namen dürfen Sonderzeichen haben und einmal im Monat geändert werden
     if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 1')) ctx.storage.transactionSync(() => {
@@ -107,6 +111,11 @@ export class Liste extends DurableObject {
     if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 6')) ctx.storage.transactionSync(() => {
       this.sql.exec("ALTER TABLE wunsch ADD COLUMN kurz TEXT NOT NULL DEFAULT ''");
       this.sql.exec('INSERT INTO umbau VALUES (6)');
+    });
+    // Umbau 7: Ideen, die Claude einträgt (`wer` ist CLAUDE), gibt es auch auf Englisch
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 7')) ctx.storage.transactionSync(() => {
+      this.sql.exec("ALTER TABLE wunsch ADD COLUMN en TEXT NOT NULL DEFAULT ''");
+      this.sql.exec('INSERT INTO umbau VALUES (7)');
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
   }
@@ -167,6 +176,7 @@ export class Liste extends DurableObject {
     if (weg === 'wbild') return this.zeigAnhang('bild', ich, k);
     if (weg === 'wton') return this.zeigAnhang('ton', ich, k);
     if (weg === 'wkampf') return this.zeigAnhang('kampf', ich, k);
+    if (weg === 'werk') return eingang(this, ich, k);
     if (weg === 'klang') return this.fassungen(ich, k);
     if (weg === 'skins') return this.skinstand(ich, k);
     if (weg === 'skin') return this.legeSkin(ich, k.skin);
@@ -240,7 +250,7 @@ export class Liste extends DurableObject {
   }
   /** Was nach einer Woche in keinem Wunsch und keiner Post steht, verschwindet. So lange dürfen angefangene Wünsche auf den Geräten liegen. */
   raeumeAnhang(art) {
-    const { tafel, steht } = ANHANG[art], texte = [...this.sql.exec("SELECT text || ' ' || bild AS t FROM wunsch").toArray(), ...this.sql.exec('SELECT text AS t FROM post').toArray()].map((w) => w.t).join(' ');
+    const { tafel, steht } = ANHANG[art], texte = [...this.sql.exec("SELECT text || ' ' || bild AS t FROM wunsch").toArray(), ...this.sql.exec('SELECT text AS t FROM post').toArray(), ...werktexte(this)].map((w) => w.t).join(' ');
     for (const { nr } of this.sql.exec(`SELECT nr FROM ${tafel} WHERE zeit < ?`, Date.now() - 7 * TAG).toArray()) if (!steht(texte, nr) && !(art === 'ton' && this.eine('SELECT 1 AS da FROM fassung WHERE ton = ?', nr))) this.sql.exec(`DELETE FROM ${tafel} WHERE nr = ?`, nr);
   }
   zeigAnhang(art, ich, k) {
@@ -305,12 +315,12 @@ export class Liste extends DurableObject {
           this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : w.art === 'idee' ? `Idee für später: ${text}` : text, jetzt);
           this.sql.exec('UPDATE wunsch SET post = (SELECT MAX(nr) FROM post) WHERE nr = ?', w.nr);
           this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
-          this.sql.exec("DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND (art = 'idee') = ?2 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 AND (art = 'idee') = ?2 ORDER BY frei DESC LIMIT 60)", c.id, w.art === 'idee' ? 1 : 0);
+          this.sql.exec("DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND wer != 'claude' AND (art = 'idee') = ?2 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 AND wer != 'claude' AND (art = 'idee') = ?2 ORDER BY frei DESC LIMIT 60)", c.id, w.art === 'idee' ? 1 : 0);
         }
       } else return fehler('eingabe');
     }
     const liste = this.sql.exec('SELECT * FROM wunsch WHERE clan = ? ORDER BY frei > 0, frei DESC, nr', c.id).toArray();
-    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '', antworten: w.antwort ? JSON.parse(w.antwort) : [], fertig: w.fertig, kurz: w.kurz ? JSON.parse(w.kurz) : null })) } };
+    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: w.wer === CLAUDE ? 'Claude' : this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, ...(w.en && { en: w.en }), bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '', antworten: w.antwort ? JSON.parse(w.antwort) : [], fertig: w.fertig, kurz: w.kurz ? JSON.parse(w.kurz) : null })) } };
   }
   /**
    * Darf jemand jetzt diktieren, und reicht das Kontingent? `sekunden` werden dabei gleich abgezogen, 0 heißt nur nachsehen.
@@ -331,7 +341,7 @@ export class Liste extends DurableObject {
   /** Cloudflare selbst meldet: für heute verbraucht. */
   diktatLeer() { const tag = Math.floor(Date.now() / TAG); this.sql.exec('INSERT OR REPLACE INTO versuch VALUES (?, ?, ?)', `diktat-tag ${tag}`, DIKTAT_ALLE * 2, (tag + 1) * TAG); }
   nameVon(wer) { return this.eine('SELECT name FROM spieler WHERE id = ?', wer)?.name ?? '?'; }
-  briefe(nach) { return this.sql.exec('SELECT nr, name, text, zeit FROM post WHERE nr > ? ORDER BY nr LIMIT 50', nach).toArray(); }
+  briefe(nach) { stelleZu(this); return this.sql.exec('SELECT nr, name, text, zeit FROM post WHERE nr > ? ORDER BY nr LIMIT 50', nach).toArray(); }
 
   async neu(k, netz) {
     const name = pruefeName(k.name);
@@ -420,15 +430,46 @@ export class Liste extends DurableObject {
     const zeile = (t) => typeof t === 'string' && /^[^|\n]{2,24}\|[^|\n]{2,90}$/.test(t), nurKurz = !!k?.kurz && k.de === undefined && k.en === undefined;
     if (!Number.isInteger(k?.post) || k.post < 1 || (!nurKurz && (!satz(k.de) || !satz(k.en))) || (k.kurz !== undefined && !(zeile(k.kurz?.de) && zeile(k.kurz?.en)))) return fehler('eingabe');
     const w = this.eine('SELECT nr, antwort, fertig FROM wunsch WHERE post = ? AND frei > 0', k.post), jetzt = Date.now();
-    if (!w) return fehler('unbekannt', 404);
+    // Ein Lied oder Stellenwunsch aus dem Musik-Editor: Die Meldung steht dann dort
+    if (!w) return !nurKurz && erledigt(this, k.post, k.de) ? { status: 200, daten: {} } : fehler('unbekannt', 404);
     if (k.kurz) this.sql.exec('UPDATE wunsch SET kurz = ? WHERE nr = ?', JSON.stringify({ de: k.kurz.de, en: k.kurz.en }), w.nr);
     if (nurKurz) return { status: 200, daten: {} };
     const alle = [...(w.antwort && k.neu !== true ? JSON.parse(w.antwort) : []), { de: k.de.trim(), en: k.en.trim(), zeit: jetzt }].slice(-12);
     this.sql.exec('UPDATE wunsch SET antwort = ?, fertig = ? WHERE nr = ?', JSON.stringify(alle), k.fertig === true ? w.fertig || jetzt : k.fertig === false ? 0 : w.fertig, w.nr);
     return { status: 200, daten: {} };
   }
+  /** Claudes Ideen im Fenster „Ideen“, schon freigegeben. */
+  ideen() { return this.sql.exec("SELECT nr, kurz, text, en, frei, fertig FROM wunsch WHERE wer = ? AND art = 'idee' ORDER BY frei DESC, nr", CLAUDE).toArray().map(({ kurz, ...w }) => ({ ...w, ...JSON.parse(kurz) })); }
+  /** Gleicht Claudes Ideen mit der ganzen Liste ab: Neues kommt dazu, was fehlt, fällt weg. Erkannt wird eine Idee an ihrer deutschen Zeile, Nummer, Zeitpunkt und Haken bleiben dann. Ideen der Spieler rührt das nicht an. */
+  setzeIdeen(liste) {
+    const zeile = (t) => typeof t === 'string' && /^[^|\n]{2,24}\|[^|\n]{2,90}$/.test(t), lang = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 3000, jetzt = Date.now();
+    if (!Array.isArray(liste) || !liste.length || liste.length > 200 || !liste.every((p) => zeile(p?.de) && zeile(p.en) && lang(p.mehrDe) && lang(p.mehrEn)) || new Set(liste.map((p) => p.de)).size !== liste.length) return fehler('eingabe');
+    const clan = this.sql.exec('SELECT id, name FROM clan').toArray().find((c) => istFirma(c.name));
+    if (!clan) return fehler('unbekannt', 404);
+    this.ctx.storage.transactionSync(() => {
+      const alt = this.ideen();
+      for (const a of alt) if (!liste.some((p) => p.de === a.de)) this.sql.exec('DELETE FROM wunsch WHERE nr = ?', a.nr);
+      for (const p of liste) {
+        const a = alt.find((x) => x.de === p.de), kam = Number.isInteger(p.kam) && p.kam > 0 && p.kam <= jetzt ? p.kam : a?.frei ?? jetzt, kurz = JSON.stringify({ de: p.de, en: p.en });
+        if (a) this.sql.exec('UPDATE wunsch SET text = ?, en = ?, kurz = ?, zeit = ?, frei = ? WHERE nr = ?', p.mehrDe, p.mehrEn, kurz, kam, kam, a.nr);
+        else this.sql.exec("INSERT INTO wunsch (clan, wer, text, en, bild, zeit, frei, art, kurz) VALUES (?, ?, ?, ?, '', ?, ?, 'idee', ?)", clan.id, CLAUDE, p.mehrDe, p.mehrEn, kam, kam, kurz);
+      }
+    });
+    return { status: 200, daten: this.ideen() };
+  }
   /** Was am Spiel gerade in Bearbeitung ist. Sieht nur das Team im Clan-Fenster, geschrieben wird es mit dem geheimen Schlüssel. */
-  arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); return a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }; }
+  arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); const j = this.eine('SELECT punkte FROM arbeit WHERE nr = 2'); return { ...(a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }), jetzt: j ? JSON.parse(j.punkte) : null }; }
+  /** Das grüne Feld „Jetzt gerade“. Die vorige Meldung rutscht in den Verlauf, `null` leert alles. */
+  setzeJetzt(k) {
+    if (k === null) { this.sql.exec('DELETE FROM arbeit WHERE nr = 2'); return { status: 200, daten: this.arbeit() }; }
+    const satz = (t, n) => typeof t === 'string' && t.trim().length > 0 && t.length <= n, minuten = (n) => Number.isInteger(n) && n > 0 && n <= 100_000, d = k?.dauer;
+    if (!['laeuft', 'wartet', 'pause'].includes(k?.lage) || !satz(k.de, 200) || !satz(k.en, 200) || (k.mehrDe === undefined) !== (k.mehrEn === undefined) || (k.mehrDe !== undefined && !(satz(k.mehrDe, 3000) && satz(k.mehrEn, 3000))) || (d !== undefined && !(minuten(d?.von) && minuten(d.bis) && d.von <= d.bis))) return fehler('eingabe');
+    const alt = this.arbeit().jetzt, jetzt = Date.now(), gleich = alt?.de === k.de;
+    const verlauf = [...(alt && !gleich ? [{ de: alt.de, en: alt.en, zeit: alt.zeit }] : []), ...(alt?.verlauf ?? [])].slice(0, 12);
+    const neu = { lage: k.lage, de: k.de.trim(), en: k.en.trim(), zeit: gleich ? alt.zeit : jetzt, verlauf, ...(k.mehrDe ? { mehrDe: k.mehrDe, mehrEn: k.mehrEn } : {}), ...(d ? { dauer: { von: d.von, bis: d.bis, unklar: d.unklar === true, seit: k.lage === 'laeuft' ? (gleich && alt.dauer?.seit && alt.dauer.von === d.von && alt.dauer.bis === d.bis ? alt.dauer.seit : jetzt) : 0 } } : {}) };
+    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (2, ?, ?)', JSON.stringify(neu), jetzt);
+    return { status: 200, daten: this.arbeit() };
+  }
   setzeArbeit(punkte) {
     const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 160;
     if (!Array.isArray(punkte) || punkte.length > 500 || !punkte.every((p) => satz(p?.de) && satz(p?.en))) return fehler('eingabe');
@@ -542,6 +583,7 @@ export class Liste extends DurableObject {
     const s = this.eine('SELECT * FROM spieler WHERE id = ?', ich.id);
     if (!istHex(k.geheim) || !gleich(await summe(s.salz + k.geheim), s.schluessel)) return fehler('falsch', 403);
     this.verlasseClan(ich.id);
+    loescheWerke(this, ich.id);
     this.sql.exec('DELETE FROM clanladung WHERE an = ?1 OR von = ?1', ich.id);
     this.sql.exec('DELETE FROM clanchat WHERE wer = ?', ich.id);
     for (const t of ['skin', 'sitzung', 'wert', 'suche', 'abo', 'wunsch', 'post']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);
