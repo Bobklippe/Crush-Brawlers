@@ -38,7 +38,7 @@ Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagie
 
 ### Neu: der Musik-Editor
 
-Ihr könnt jetzt selbst Musik für die Arenen bauen, am Handy und am PC, auch ohne Vorkenntnisse. Das erste Lied ist das der Burgruine, mit drei neuen Melodien. Es gibt 17 Musikrichtungen von Orchester bis Metal, und bis zu drei lassen sich mischen. Im Spiel selbst klingt die Burgruine noch wie vorher.
+Ihr könnt jetzt selbst Musik für die Arenen bauen, am Handy und am PC, auch ohne Vorkenntnisse. Das erste Lied ist das der Burgruine, mit drei neuen Melodien. Es gibt 17 Musikrichtungen von Orchester bis Metal, und bis zu drei lassen sich mischen. Im Spiel selbst klingt die Burgruine noch wie vorher. Eine Anleitung mit Bildern steht im Clan-Fenster unter „In Bearbeitung“ beim Musik-Editor.
 
 1. Im Hauptmenü auf „Clan“ tippen, dann auf „Musik-Editor“.
 2. „Abspielen“ antippen. Oben eine Musikrichtung wählen, eine zweite und dritte antippen mischt sie. „Neu mischen“ verteilt sie anders, „Würfeln“ überrascht euch.

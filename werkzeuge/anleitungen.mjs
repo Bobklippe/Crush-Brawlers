@@ -1,6 +1,6 @@
 // Macht bebilderte Anleitungen für alle Editoren im Clan-Fenster, als Bilder zum Verschicken: .werkzeuge/anleitungen/<name>_<seite>.png.
 // Jeder Schritt wird wirklich im Editor ausgeführt und fotografiert. Nach Änderungen an einem Editor einfach neu laufen lassen.
-// Aufruf: node werkzeuge/anleitungen.mjs [arena,rueckblick,figur,skin,klang,liste] (Seite 5173, Server 8787, anders mit SEITE und SERVER, nur lokal).
+// Aufruf: node werkzeuge/anleitungen.mjs [arena,rueckblick,musik,figur,skin,klang,liste] (Seite 5173, Server 8787, anders mit SEITE und SERVER, nur lokal).
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, readdirSync } from 'node:fs';
 import { starteBrowser } from './browser.mjs';
@@ -37,6 +37,8 @@ async function schritt(s, titel, text, ringe = []) {
   schritte.push({ titel, text, bild: (await s.screenshot()).toString('base64') });
   await s.evaluate(() => document.querySelectorAll('.zeigring').forEach((e) => e.remove()));
 }
+/** Ein Rechteck um mehrere Teile. */
+const umfasse = (s, w) => s.locator(w).evaluateAll((l) => { const r = l.map((e) => e.getBoundingClientRect()), x = Math.min(...r.map((q) => q.left)), y = Math.min(...r.map((q) => q.top)); return [x, y, Math.max(...r.map((q) => q.right)) - x, Math.max(...r.map((q) => q.bottom)) - y]; });
 const clan = async (knopf, titel, text, wer) => { const s = await seite(wer); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.waitForTimeout(700); await schritt(s, titel, text, [`.editoren button:nth-child(${1 + await s.locator('.editoren button').evaluateAll((l, n) => l.findIndex((b) => b.textContent.includes(n)), knopf)})`]); return s; };
 const schrift = (n) => `data:font/woff2;base64,${readFileSync(n).toString('base64')}`;
 /** Drei Schritte je Seite, so bleibt die Schrift auch nach dem Verkleinern im Messenger lesbar. */
@@ -106,6 +108,44 @@ try {
     await schritt(s, 'Abschicken', '„In die Wunschliste legen“, fertig. Der Kampf geht mit, und alle im Clan sehen genau diesen Moment.', ['[data-tu=senden]']);
     await s.context().close();
     await seiten('6_rueckblick', 'Kampf-Rückblick', 'Eigene Kämpfe noch einmal ansehen und die Stelle zeigen', [FREIGABE, 'Nach einem Update kann ein alter Kampf anders ablaufen. Dann steht ein Hinweis da.', 'Das Üben wird nicht aufgezeichnet.']);
+  }
+
+  if (dran('musik')) {
+    let s = await clan('Musik-Editor', 'Editor öffnen', 'Melde dich im Spiel an, tippe auf „Clan“ und dann oben auf „Musik-Editor“. Zieh am besten Kopfhörer auf.'); await s.context().close();
+    const auf = async (wer) => { const x = await seite(wer); await x.goto(`${H}/musik.html`); await x.waitForSelector('#schau.bereit', { timeout: 90000 }); await x.waitForTimeout(1500); return x; };
+    const melde = (x, w) => x.waitForFunction((y) => document.querySelector('.melde').textContent.includes(y), w);
+    s = await auf(max);
+    await s.click('[data-tu=spielen]'); await s.waitForTimeout(3500);
+    await schritt(s, 'Lied anhören', '(A) „Abspielen“ startet die Musik und hält sie an. (B) „Ganzer Kampf“ spielt alles hintereinander, wie in einem echten Kampf. (C) „Rauswurf“ spielt den Jubel.', ['[data-tu=spielen]', '[data-tu=kampf]', '[data-tu=jubel]']);
+    await schritt(s, 'Melodie und Tempo', '(A) Such dir eine Melodie aus. (B) Mit Minus und Plus wird das Lied langsamer oder schneller. (C) So wird es tiefer oder höher.', ['#w-mel', '.werte > div:nth-child(2)', '.werte > div:nth-child(3)']);
+    await s.locator('[data-genre]').nth(1).click(); await s.waitForTimeout(500); await s.locator('[data-genre]').nth(3).click(); await s.waitForTimeout(700);
+    await schritt(s, 'Musikrichtung mischen', '(A) Tippe eine Musikrichtung an. Tippst du noch eine zweite und dritte an, mischen sie sich. Nochmal tippen nimmt sie weg. (B) „Neu mischen“ verteilt sie anders. (C) „Würfeln“ überrascht dich. (D) „Zurück“ macht das Letzte rückgängig.', ['.genres', '[data-tu=mischen]', '[data-tu=wuerfeln]', '[data-tu=rueck]']);
+    await s.locator('[data-zeile=melodie]').scrollIntoViewIfNeeded();
+    await schritt(s, 'Die drei Abschnitte', '(A) Belauern ist der ruhige Anfang, Schlagabtausch die Mitte, Finale das Ende. Tippe einen an, dann wechselt die Musik am nächsten Takt dorthin. (B) Diese Balken sagen, wie wild eine Zeile dort spielt. Antippen ändert es: nichts, ruhig, mittel, wild.', [await umfasse(s, '.pult .oben [data-teil]'), await umfasse(s, '[data-zeile=melodie] .zelle')]);
+    await schritt(s, 'Zeilen an und aus', 'Jede Zeile ist ein Teil der Musik, zum Beispiel Melodie oder Bass. (A) „M“ macht sie stumm. (B) „S“ lässt nur sie spielen. (C) Das Schloss hält sie fest, wenn du die Musikrichtung wechselst.', ['[data-zeile=melodie] [data-tat=stumm]', '[data-zeile=melodie] [data-tat=solo]', '[data-zeile=melodie] [data-tat=schloss]']);
+    // Höher, damit Textfeld und Knöpfe zusammen ins Bild passen
+    await s.setViewportSize({ width: 780, height: 560 }); await s.click('[data-zeile=begleitung] .name'); await s.locator('[data-feld=instr]').evaluate((e) => e.scrollIntoView({ block: 'start' })); await s.waitForTimeout(600);
+    const [ix, iy, iw] = await umfasse(s, '[data-feld=instr]'), [, unten] = await umfasse(s, 'aside .unten');
+    await schritt(s, 'Instrument wählen', '(A) Tippe auf den Namen einer Zeile. (B) Rechts geht alles zu dieser Zeile auf. Hier wählst du das Instrument. Weiter unten kommen Spielweise, Lautstärke und Effekte wie Hall.', ['[data-zeile=begleitung] .name', [ix, Math.max(8, iy), iw, unten - Math.max(8, iy) - 12]]);
+    await s.fill('.reden textarea', 'statt Harfe lieber Ukulele, etwas leiser'); await s.locator('.reden textarea').blur(); await s.click('[data-tu=machen]'); await s.waitForTimeout(300); await s.locator('.reden').evaluate((e) => e.scrollIntoView({ block: 'start' })); await s.waitForTimeout(300);
+    await schritt(s, 'Einfach sagen, was du willst', '(A) Schreib oder sprich, was anders werden soll. (B) „Gleich machen“ ändert es sofort. Versteht der Editor es nicht, tippst du auf (C), dann geht es als Wunsch an den Clan-Chef.', ['.reden textarea', '[data-tu=machen]', '[data-tu=wuenschen]']);
+    await s.click('[data-zeile=melodie] .name'); await s.waitForTimeout(600);
+    await schritt(s, 'Melodie vorsummen', '(A) Antippen und deine Melodie auf „na na na“ summen, danach auf „Fertig gesummt“. Dein Lied spielt sie nach, mit jedem Instrument. (B) Oder nimm einen Klang als Beispiel auf. Aufnahmen kommen nie ins Spiel.', ['[data-tu=summen]', '[data-tu=ton]']);
+    // Nadeln hängen an einem gespeicherten Lied
+    await s.fill('.unten input', 'Burgtanz'); await s.click('[data-tu=sichern]'); await melde(s, 'Fassung 1');
+    const sp = await s.locator('.spur').boundingBox(); await s.mouse.click(sp.x + sp.width * 0.4, sp.y + sp.height / 2); await s.waitForTimeout(400);
+    await s.click('[data-zeile=bass] .name'); await s.fill('.reden textarea', 'Hier soll der Bass kräftiger sein'); await s.locator('.reden textarea').blur(); await s.locator('.reden').evaluate((e) => e.scrollIntoView({ block: 'start' })); await s.waitForTimeout(400);
+    await schritt(s, 'Wunsch für eine Stelle', '(A) Tippe auf die Stelle im Lied. Ziehst du mit dem Finger, wiederholt sich dieser Bereich. (B) Hier steht, für welche Stelle dein Wunsch gilt. Aufschreiben und (C) antippen.', ['.spur', '.reden .wo', '[data-tu=wuenschen]']);
+    await s.click('[data-tu=wuenschen]'); await s.waitForSelector('.spur .nadel[data-nadel]');
+    await s.waitForTimeout(400);
+    await schritt(s, 'Speichern und abschicken', '(A) Gib deinem Lied einen Namen. (B) „Speichern“ hebt es auf, du kannst später weitermachen. (C) Gefällt es dir, schickst du es an den Clan-Chef.', ['.unten input', '[data-tu=sichern]', '[data-tu=schicken]']);
+    await s.click('[data-tu=schicken]'); await melde(s, 'beim Chef'); await s.click('[data-tu=lieder]'); await s.waitForSelector('.eingang article'); await s.waitForTimeout(600);
+    await schritt(s, 'Sehen, wo dein Lied ist', 'Unter „Lieder“ siehst du alle Lieder und bei wem sie gerade liegen. Gibt der Clan-Chef dir eins zurück, steht der Grund dabei.', ['.eingang article.lied .schild']);
+    await s.context().close();
+    s = await auf(chef); await s.click('[data-tu=lieder]'); await s.waitForSelector('.eingang article.lied > .taten'); await s.waitForTimeout(600);
+    await schritt(s, 'Nur für den Clan-Chef', 'Unter „Lieder“ liegt alles, was das Team schickt. Du kannst es anhören und ändern, mit einem Grund zurückgeben oder an Claude schicken.', ['.eingang article.lied > .taten']);
+    await s.context().close();
+    await seiten('7_musik-editor', 'Musik-Editor', 'Eigene Lieder für die Arenen bauen, ohne Vorkenntnisse', ['Bisher gibt es das Lied der Burgruine. Im Spiel selbst klingt sie noch wie vorher.', 'Dein Stand bleibt auf deinem Gerät, auch wenn du die Seite schließt.', 'Probier einfach alles aus. Mit „Zurück“ geht nichts kaputt.']);
   }
 
   if (dran('figur')) {
