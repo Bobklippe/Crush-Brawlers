@@ -36,6 +36,14 @@ Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagie
 
 ## Skins und Aussehen
 
+### Tilda hat ein neues Gesicht | gesicht_tilda.jpg
+
+Ihr habt Gesicht D gewählt, jetzt ist es im Spiel. Tilda sieht echter aus und bleibt gemalt: richtige Lider, Lippen, Nase und Ohren, dazu Wangenrot und Sommersprossen. Ihr Hinterkopf ist jetzt rund wie bei einem echten Kopf. Sie blinzelt, schreit, lacht und verzieht vor Schmerz das Gesicht.
+
+- Alle neun Gesichter aus dem Charaktereditor haben den neuen Kopf, auch Ruß, Pflaster und Narbe. Eure gespeicherten Skins ändern sich von selbst mit.
+- Die Porträts in allen acht Farben und die kleinen Bilder im Editor sind neu.
+- Als Nächste bekommen die anderen Crushes echtere Gesichter.
+
 ### Skin und Farbe wählen, auch in der Lobby
 
 Eure selbst gebauten Skins sind jetzt überall zu sehen: in der Sammlung, auf den Karten in der Lobby, neben den Namen und unten im Kampf. Jeder sieht auch die Skins der anderen. Zu jedem Skin gibt es acht Farben, und die Kreise zeigen gleich, wie er darin aussieht.

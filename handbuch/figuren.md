@@ -16,11 +16,14 @@
 - Sojina (keltische Kriegerprinzessin, fünfte Figur) ist spielbar. Das Spielmodell baut `blender/sojina_spiel.py` aus der gewählten Mischung H (`sojina_teile.py`; `SPAR` und `VORN` machen die Haare fürs Spiel leichter und das Gesicht frei), `blender/sojina.py` ist nur für die Dia-Show.
   Konterhaltung (`kontert` in `angriffe.ts`, `wartet` im Zustand, Abwehr in `schleudere`), Geisterritter als Super (`ritte` in `geschosse.ts`, `RITTER` in `werte.ts`), ihr Bild samt Splittern macht `src/bild/ritter.ts`, Ritter und König stehen in `blender/dinge.py`. Prüfen mit `node werkzeuge/sojina.mjs <adresse> [arena] [Namen]`.
 
-## Gesichter mit echter Anatomie (Entwurf, noch nicht im Spiel)
-- `blender/echtkopf.py` formt Köpfe aus `blender/kopfbasis.npz` (Durchschnittsköpfe Frau und Mann aus Google GNM Head, Apache 2.0, Lizenz daneben, neu erzeugen mit `kopfbasis.py`, Modelldaten lokal in `.werkzeuge/gnm/`). `STUFEN`: Augengröße, Nase, Kiefer, Mund, Lächeln. Alle Frisuren aus `koepfe.py` passen darauf.
-- Ansehen: `python blender/echtkopf.py bilder [kahl] A W M V`. Spielmodell: `ECHT=M python blender/tilda.py export`.
-- **Seitenansicht kahl prüfen:** Hinterkopf auf Augenhöhe am weitesten hinten, Nacken springt erst auf Mundhöhe ein, um etwa ein Achtel der Kopftiefe.
+## Gesichter mit echter Anatomie (gewählt 01.01.2027, Tilda fertig, die anderen folgen)
+- `blender/echtkopf.py` formt Köpfe aus `blender/kopfbasis.npz` (Durchschnittsköpfe Frau und Mann aus Google GNM Head, Apache 2.0, Lizenz daneben und im Spiel als `public/lizenzen.txt`, neu erzeugen mit `kopfbasis.py`, Modelldaten lokal in `.werkzeuge/gnm/`). Gewählt ist Stufe V. `tilda(F, b, **anders)` baut das fertige Gesicht, `EIGEN` gibt jedem Entwurf seinen Ausdruck, der Rückgabewert `auf(x, z, ab)` legt Zusätze (Narbe, Pflaster) auf die Haut.
+- Bauen: `python blender/tilda.py export`, dann `python blender/tilda_teile.py export` und `packe koepfe`. Entwürfe ansehen: `python blender/echtkopf.py bilder [kahl] A W M V`.
+- **Die Knochen müssen zum neuen Gesicht passen:** `lid` genau in der Augenmitte, sonst sticht beim Blinzeln die Pupille durchs Lid. `braue` auf der Braue, `mund` zwischen den Lippen, dazu `mund` in `figur.ts` (offener Mund). Glanzpunkte im Auge etwas versenken.
+- **Farben fürs Spiellicht kräftiger malen als im Blender-Bild:** Das Licht im Spiel bleicht Haut aus. Schatten in Augenhöhle und neben der Nase, Wangenrot, Brauen und Sommersprossen deutlich, Lippenrand scharf.
+- **Seitenansicht kahl prüfen:** Hinterkopf auf Augenhöhe am weitesten hinten, Nacken springt erst auf Mundhöhe ein, um etwa ein Achtel der Kopftiefe. Ohr zwischen Braue und Nasenboden, etwas abstehend, auf beiden Kopfseiten mit jeder Frisur ansehen.
 - Falten unter den Augen machen alt, dort stark glätten. Wimpernstrich auf den Lidrand legen, er macht den Blick.
+- Prüfen: alle Gesichter, Frisuren und Hüte mit `skinteile.mjs` (Höhe 0.24, Zoom 4.2), Mienen ganz nah mit `node werkzeuge/mienen.mjs <bild> [figur] [adresse]`. Danach `teilebilder.mjs` und `bildnis.mjs`.
 
 ## Anleitung im Spiel
 

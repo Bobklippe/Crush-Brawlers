@@ -102,7 +102,7 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
     zappelt: { tempo: 2.5, beine: 0.85, knie: 1.3, versatz: 0.5, hocke: 0.35, heben: 0.3, arme: 0.6, seit: 0.15, armversatz: 0.5, streckt: 0.5, windet: 0.2, baeumt: 0.12, schlaengelt: 0.1, kopf: 0.3, zerrt: 0.8 },
     schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['hammer', 0.68, 'hammer', 0.20], faust: ['handR', 0.16, 'unterarmR', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
-    rennt: 3.7, geht: 1.5, breite: 0.86, kopf: 1.1, mitte: 0.95, gross: 1, mund: { y: 1.503, z: 0.170, neigt: 0.45, breit: 0.031, hoch: 0.036 },
+    rennt: 3.7, geht: 1.5, breite: 0.86, kopf: 1.1, mitte: 0.95, gross: 1, mund: { y: 1.498, z: 0.194, neigt: 0.12, breit: 0.032, hoch: 0.036 },
   },
   onno: {
     // Bäumt sich schwer auf, beide Beine zugleich, und rudert mit den Armen

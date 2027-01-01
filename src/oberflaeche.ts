@@ -938,6 +938,10 @@ export class Oberflaeche {
     raus.type = 'button';
     raus.addEventListener('click', danach(() => verlasse(this.wurzel, { offen: (an) => { this.offen = an; }, raus: () => this.online.ruhe(true), zurueck: () => this.online.ruhe(false) })));
     fuss.append(raus, profil);
+    const recht = et('button', 'nurTitel', 'lizenzen');
+    recht.type = 'button';
+    recht.addEventListener('click', () => void window.open('./lizenzen.txt', '_blank', 'noopener'));
+    fuss.append(recht);
     if ('requestFullscreen' in document.documentElement) {
       const v = et('button', '', 'vollbild');
       v.type = 'button';

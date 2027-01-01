@@ -198,6 +198,7 @@ export class Buehne {
     const da = r[2]! > r[0]!, weit = da ? Math.max(r[2]! - r[0]!, r[3]! - r[1]!) * rand : seite, mal = Math.min(7, Math.max(1, seite / weit)), g = seite * mal;
     const mitte = (u: number, o: number) => Math.min(0, Math.max(seite - g, seite / 2 - (da ? (u + o) / 2 : seite / 2) * mal));
     this.zeige([w], [{ x: mitte(r[0]!, r[2]!), y: mitte(r[1]!, r[1]! + (r[3]! - r[1]!) * 2 * blickhoehe), b: g, h: g }]);
+    f.mixer.setTime(0.1);          // Augen offen, nicht mitten im Blinzeln
     this.zeichne(0.001);
     c.width = c.height = 160;
     c.getContext('2d')!.drawImage(this.flaeche, 0, 0, seite * dpr, seite * dpr, 0, 0, 160, 160);

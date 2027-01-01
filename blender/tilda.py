@@ -38,9 +38,9 @@ GELENKE = {  # Kopf, Ende, Eltern
     "oberschenkel.L": ((.082, 0, .88), (.092, 0, .48), "huefte"),
     "unterschenkel.L": ((.092, 0, .48), (.098, .01, .10), "oberschenkel.L"),
     "fuss.L": ((.098, .01, .10), (.105, -.14, .04), "unterschenkel.L"),
-    "lid.L": ((.0565, -.095, 1.584), (.0565, -.17, 1.584), "kopf"),
-    "braue.L": ((.062, -.14, 1.665), (.062, -.19, 1.665), "kopf"),
-    "mund": ((0, -.12, 1.475), (0, -.18, 1.475), "kopf"),
+    "lid.L": ((.0565, -.1097, 1.584), (.0565, -.17, 1.584), "kopf"),
+    "braue.L": ((.060, -.13, 1.627), (.060, -.19, 1.627), "kopf"),
+    "mund": ((0, -.13, 1.486), (0, -.19, 1.486), "kopf"),
     "hammer": ((.157, .1365, .982), (-.235, .150, 1.46), "brust"),      # hängt am Rücken oder liegt in der rechten Hand
 }
 for s, x in (("a", .035), ("b", -.03)):
@@ -447,9 +447,7 @@ def bauen(dazu=None, kopf=None):
         von, bis = F.marken["gesicht"][0], F.marken["haare"][1]
         F = koepfe.teilform(F, [(0, von), (bis, len(F.p))])
         koepfe.GROB = True
-        echt = os.environ.get("ECHT")          # Entwurf aus echtkopf.py: W, M oder V
-        if echt: import echtkopf; echtkopf.gesicht(F, echtkopf.STUFEN[echt], koepfe.GESICHTER[kopf])
-        else: koepfe.gesicht(F, koepfe.GESICHTER[kopf])
+        import echtkopf; echtkopf.tilda(F, kopf)
         koepfe.FRISUREN[kopf](F)
     if dazu:
         dazu(F)

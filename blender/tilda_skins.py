@@ -37,7 +37,7 @@ FL = [KO.KOPF + Vector((.128, .062, -.035)), KK(.176, .040, 1.500), KK(.176, -.0
 SZ = [KO.KOPF + Vector((.110, .095, -.020)), KK(.176, .060, 1.500), KK(.188, -.070, 1.400), KK(.160, -.180, 1.265), KK(.138, -.196, 1.120), KK(.128, -.186, .960)]
 HP = [Vector((0, .080, 1.795)), Vector((0, .165, 1.838)), Vector((0, .245, 1.795)), Vector((0, .290, 1.690)), Vector((0, .310, 1.550)), Vector((0, .315, 1.400))]
 knochen("flechte.L", FL, "kopf"); knochen("seite", SZ, "kopf"); knochen("hoch", HP, "kopf")
-knochen("ohr.L", [(.153, .010, 1.516), (.154, .010, 1.492), (.154, .010, 1.462)], "kopf")
+knochen("ohr.L", [(.147, .007, 1.518), (.149, .007, 1.492), (.149, .007, 1.462)], "kopf")
 knochen("haenge", [(-.050, -.146, .890), (-.052, -.158, .815), (-.053, -.166, .735)], "huefte")
 for s, q in (("l", 1), ("m", 0), ("r", -1)):
     knochen("umhang_" + s, [(q * .150, .125 - .03 * abs(q), 1.315), (q * .190, .205 - .05 * abs(q), 1.160), (q * .215, .245 - .06 * abs(q), 1.000), (q * .235, .275 - .06 * abs(q), .840)], "brust")
@@ -60,8 +60,9 @@ def stab(F, a, b, r, c, gew, mat=GLANZ, seg=8): F.schlauch([a, Vector(a).lerp(Ve
 
 # ---------------------------------------------------------------- Gesichter: das aus dem Spiel mit Zusätzen
 def gesicht(F, male=None, **anders):
-    v = {**KO.GESICHTER["E"], **anders}; KO.gesicht(F, v)
-    def ort(x, z, ab=.001): p = KO.vorn(x, z, v, ab); p.y -= KO.nase(x, z, v); return p
+    import echtkopf
+    KO.GROB = True; auf_haut = echtkopf.tilda(F, **anders); KO.GROB = False
+    def ort(x, z, ab=.001): return auf_haut(x, z, ab)
     def strich(punkte, breit, c, n=14, hoch=.0011, gew=K, mat=MATT, ab=.0006, spitz=4):
         p = catmull([(*q, 0) for q in punkte], max(2, n // (len(punkte) - 1))); m = len(p); p = [Vector(q) for q in p]; R = []
         for i in range(m):
@@ -112,7 +113,7 @@ def sommersprossen(F):
 
 
 @neu("Gesicht", "L")
-def bernstein(F): gesicht(F, None, iris="#ffa51a", oben=KO.GESICHTER["E"]["oben"] + 3, unten=KO.GESICHTER["E"]["unten"] + 2, irisgross=1.04)
+def bernstein(F): gesicht(F, None, iris="#ffa51a", auf=.32, irisgross=1.06)
 
 
 @neu("Gesicht", "M")
@@ -120,8 +121,8 @@ def brauennarbe(F):
     """Die Narbe teilt die rechte Braue und läuft bis auf den Wangenknochen aus."""
     def m(strich, punkt, ort):
         hell, rot = misch(HAUT, (1, .84, .78), .5), misch(HAUT2, farbe("#b03a28"), .65); g = {"braue.R": 1}
-        o = [(-.054, 1.670), (-.058, 1.652), (-.061, 1.632)]; strich(o, .0068, misch(HAUT, HAUT2, .10), 12, .0014, g, ab=.0098, spitz=9); strich(o, .0030, rot, 12, .0014, g, ab=.0110, spitz=9)
-        strich([(-.046, 1.694), (-.050, 1.682), (-.054, 1.666)], .0042, rot, 10); strich([(-.046, 1.694), (-.050, 1.682), (-.054, 1.668)], .0014, hell, 10, .0020)
+        o = [(-.054, 1.644), (-.058, 1.626), (-.061, 1.606)]; strich(o, .0068, misch(HAUT, HAUT2, .10), 12, .0014, g, ab=.0098, spitz=9); strich(o, .0030, rot, 12, .0014, g, ab=.0110, spitz=9)
+        strich([(-.046, 1.672), (-.050, 1.658), (-.054, 1.641)], .0042, rot, 10); strich([(-.046, 1.672), (-.050, 1.658), (-.054, 1.643)], .0014, hell, 10, .0020)
         strich([(-.069, 1.545), (-.071, 1.535), (-.070, 1.516)], .0044, rot, 10); strich([(-.069, 1.545), (-.071, 1.535), (-.070, 1.522)], .0014, hell, 10, .0020)
     gesicht(F, m)
 
@@ -237,12 +238,15 @@ def pferdeschwanz(F):
 @sparsam
 def seitenzopf(F):
     """Alles Haar fließt hinter das linke Ohr. Dort beginnt der dicke Zopf, in den ein Seil eingeflochten ist."""
-    H = KO.Frisur(F, 37); ziel = Vector((.120, .085, -.025)).normalized(); H.haube(ziel, KO.rand_glatt(1.724), 56, 7, .016); rand = [(Vector(p) - KO.KOPF).normalized() for p in KO.rand_glatt(1.724)]; r = random.Random(5)
+    v0 = len(F.p); H = KO.Frisur(F, 37); ziel = Vector((.120, .085, -.025)).normalized(); H.haube(ziel, KO.rand_glatt(1.724), 56, 7, .016); rand = [(Vector(p) - KO.KOPF).normalized() for p in KO.rand_glatt(1.724)]; r = random.Random(5)
     for lage, m, off in ((.002, 44, 0), (.0075, 30, .5)):
         for i in range(m):
             x = (i + off) / m * len(rand); a = rand[int(x) % len(rand)].lerp(rand[(int(x) + 1) % len(rand)], x % 1).normalized(); a = KO.slerp(a, Vector((0, .3, 1)).normalized(), .02 + lage * 12 * r.uniform(.4, 1.5)).normalized(); rechts = glatt(.25, -.35, a.x); vorn_ = glatt(.35, -.55, a.y)
             zug(H, a, ziel, .0185, lage, .022, r.uniform(-.12, .12), 10, a * .55 + Vector((0, .75, .30 + .55 * vorn_)) * (.25 + .75 * max(vorn_, rechts * .75)), .12, .55)
     KO.pony_b(H); H.faecher([(.112, -.092, 1.690), (.176, -.050, 1.650), (.182, .030, 1.590), (.126, .086, 1.572)], [(.122, -.084, 1.630), (.172, -.050, 1.590), (.176, .030, 1.535), (.124, .086, 1.545)], 7, .0165, .008, .003, von=.18, bis=.55)
+    for p in F.p[v0:]:          # das Haar liegt hinter dem Ohr, davor verschwindet es unter der Haut
+        q = ((p.y + .004) / .056) ** 2 + ((p.z - 1.556) / .072) ** 2
+        if abs(p.x) > .08 and q < 1: p.x -= math.copysign(.045 * (1 - q) ** .5, p.x)
     leit = [KO.KOPF + ziel * .150] + [SZ[0].lerp(SZ[1], .55)] + SZ[1:5] + [SZ[5] + Vector((0, 0, .03))]; g = lambda o: haengt(o, "seite", glatt(1.58, 1.50, o.z)); p = flechtzopf(F, leit, 11, .0430, g, 8, True, 6, .30); e, d = p[-1], (p[-1] - p[-4]).normalized(); w = g(e)
     # Unten hält das Seil selbst den Zopf zusammen
     q = d.cross(Y).normalized(); f = d.cross(q); F.schlauch([e + d * (-.022 + .0085 * a / (2 * math.pi)) + (q * math.cos(a) + f * math.sin(a)) * .0265 for a in (2 * math.pi * 4 * i / 48 for i in range(49))], .0058, [misch(SEIL, LEDER, .12 + .4 * (i % 2)) for i in range(49)], 6, MATT, w)
@@ -620,7 +624,7 @@ def koecher(F):
 @neu("Extra", "I")
 def schraubenohrringe(F):
     """Kleine Schrauben mit Schlitzkopf, darunter eine Mutter. Sie baumeln an zwei Gliedern."""
-    v0 = len(F.p); g = lambda z: haengt((.154, .010, z), "ohr.L"); c = Vector((.155, .010, 0)); gold, hell = MESSING, farbe("#ffe7a8")
+    v0 = len(F.p); g = lambda z: haengt((.149, .007, z), "ohr.L"); c = Vector((.149, .007, 0)); gold, hell = MESSING, farbe("#ffe7a8")
     F.schlauch([c + Vector((0, math.cos(a) * .0062, 1.508 + math.sin(a) * .0075)) for a in (2 * math.pi * i / 14 for i in range(15))], .0019, STAHL, 6, GLANZ, g(1.510))
     ring = lambda r, z: [c + Vector((math.cos(a) * r, math.sin(a) * r, z)) for a in (2 * math.pi * i / 14 for i in range(14))]
     F.ringe([ring(.006, 1.5005), ring(.0125, 1.4985), ring(.0135, 1.4950), ring(.0125, 1.4905), ring(.006, 1.4895)], [hell, gold, gold, gold, gold], GLANZ, g(1.495)); F.kasten(c + Vector((0, 0, 1.5005)), (.0030, .024, .0025), DUNKEL, 0, MATT, g(1.495))

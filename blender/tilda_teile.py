@@ -371,11 +371,11 @@ GRUND = {"Gesicht": "E", "Haare": "E", "Kopfschmuck": "A", "Oberteil": "A", "Unt
 
 def baue():
     """Die ganze Figur mit allen Köpfen und Teilen übereinander, dazu je Teil und Buchstabe die Punktbereiche."""
-    import tilda_skins          # erst hier, weil es selbst aus dieser Datei schöpft
+    import echtkopf, tilda_skins          # erst hier, weil es selbst aus dieser Datei schöpft
     ort = {}
     def dazu(F):
         for b in koepfe.GESICHTER:
-            a = len(F.p); koepfe.gesicht(F, koepfe.GESICHTER[b]); m = len(F.p); koepfe.FRISUREN[b](F)
+            koepfe.GROB = True; a = len(F.p); echtkopf.tilda(F, b); koepfe.GROB = False; m = len(F.p); koepfe.FRISUREN[b](F)
             ort["Gesicht", b] = [(a, m)]; ort["Haare", b] = [(m, len(F.p))]
         for t, l in BAU.items():
             for b, f in l.items():
