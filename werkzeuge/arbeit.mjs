@@ -24,7 +24,9 @@ if (!pruefung) {
     if (!leer && (!['laeuft', 'wartet', 'pause'].includes(rest[0]) || !de || !en || !mehrDe !== !mehrEn)) throw new Error('jetzt laeuft|wartet|pause "Deutsch|English[|Langform|long form[|Dauer]]"');
     const { status, daten } = await ruf({ jetzt: leer ? null : { lage: rest[0], de, en, ...(mehrDe && { mehrDe, mehrEn }), ...schaetze(zeit) } });
     // Merkzettel für den Regelwächter (.werkzeuge/waechter.mjs, nur lokal)
-    if (status === 200 && !/localhost/.test(S) && existsSync('.werkzeuge')) writeFileSync('.werkzeuge/status_jetzt.json', JSON.stringify({ zeit: Date.now(), lage: rest[0] }));
+    // In einer Arbeitskopie unter .werkzeuge/ liegt der Regelwächter einen Ordner höher
+    const wache = ['..', '.werkzeuge'].find((o) => existsSync(`${o}/waechter.mjs`));
+    if (status === 200 && !/localhost/.test(S) && wache) writeFileSync(`${wache}/status_jetzt.json`, JSON.stringify({ zeit: Date.now(), lage: rest[0] }));
     console.log(status, daten?.jetzt ? `${daten.jetzt.lage}: ${daten.jetzt.de}` : JSON.stringify(daten?.fehler ?? 'leer'));
     process.exit(status === 200 ? 0 : 1);
   }
