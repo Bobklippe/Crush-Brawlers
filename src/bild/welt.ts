@@ -21,6 +21,7 @@ import { Menuekamera } from './kamerafahrt';
 import { Nachbearbeitung } from './nachbearbeitung';
 import { pinselstruktur } from './pinsel';
 import { machLeichter } from './leichter';
+import { Ringlicht } from './ringlicht';
 import { GUETE, schaetze, sinke, steige, STUFEN, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
@@ -116,6 +117,9 @@ export class Welt {
   private halt = 0;
   /** Wessen Bildschirm das ist. -1: zwei Leute an einem Gerät, dann zählen alle gleich viel. */
   ich = -1;
+  /** Zwei Leute an einem Gerät: Beide Ringe sind „eigene“. */
+  zuZweit = false;
+  readonly ringe: Ringlicht;
   private readonly nahOrt = new Vector3();
   /** Am Handy: Bereich, den die Tasten nicht verdecken (Anteile der Breite). */
   frei: { von: number; bis: number; oben: number } | null = null;
@@ -157,6 +161,7 @@ export class Welt {
     this.heldkamera.layers.set(EBENE_FIGUR);
     this.heldkamera.layers.enable(EBENE_BUEHNE);
     this.szene.add(this.nach.kulisse);
+    this.ringe = new Ringlicht(this.szene);
   }
 
   async lade(fortschritt: (t: number) => void): Promise<void> {
@@ -425,10 +430,11 @@ export class Welt {
 
 
   /** Neue Runde mit so vielen Figuren. */
-  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten', kleider?: readonly number[], skins?: readonly string[]): void {
+  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten', kleider?: readonly number[], skins?: readonly string[], ringe: readonly number[] = []): void {
     this.steigeAuf();
     this.zeigeArena(ort);
     this.besetze(wahl, farben, kleider, skins);
+    this.ringe.stelleAuf(this.gewaehlt.farben, ringe);
     this.boe = gemeinsam.uNass.value = 0;
     this.gestartet = true;
     this.nach.ohneFahrt();
@@ -801,6 +807,7 @@ export class Welt {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });
     if (this.ohneFiguren) { for (const f of this.figuren) f.gruppe.visible = false; for (const s of this.spiegel) if (s) s.bild.gruppe.visible = false; }
+    this.ringe.schritt(t, this.zeit, this.figuren, neu, this.aktiv, this.ich >= 0 ? [this.ich] : this.zuZweit ? [0, 1] : [], this.gestartet && this.aktiv > 1 ? gemeinsam.uKampf.value : 0);
     this.spezial.schritt(t, this.zeit, neu, a, this.figuren);
     // Solange das Dach herunterkommt, wird es düster und die Erde bebt
     if (neu.geschosse.some((g) => g.art === Wurfding.Hagel || g.art === Wurfding.Schornstein)) {

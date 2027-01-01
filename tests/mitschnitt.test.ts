@@ -44,6 +44,8 @@ describe('Mitschnitt für den Rückblick', () => {
     expect(new Band('dachgarten', film.figuren, [], film).marken.some((m) => m.art === 'hinaus')).toBe(true);
     await expect(packe({ ...film, figuren: ['tilda', 'niemand' as Wahl] }).then(entpacke)).rejects.toThrow();
     await expect(packe({ ...film, skins: ['<b>', ''] }).then(entpacke)).rejects.toThrow();
+    await expect(packe({ ...film, ringe: [1] }).then(entpacke)).rejects.toThrow();
+    expect((await entpacke(await packe({ ...film, ringe: [7, 1] }))).ringe).toEqual([7, 1]);
     await expect(packe({ ...film, laenge: film.laenge + 1 }).then(entpacke)).rejects.toThrow();
   });
   it('hebt nichts auf, was kein Kampf war', () => {

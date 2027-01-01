@@ -238,6 +238,8 @@ export class Raum extends DurableObject {
     if (Number.isInteger(n.kleid) && n.kleid >= 0 && n.kleid < 8) m.kleid = n.kleid;
     // Welche Teile ein selbst gebauter Skin hat. Was es nicht gibt, übergehen die Geräte
     if (typeof n.skin === 'string' && /^[A-Za-z0-9_.]{0,240}$/.test(n.skin)) m.skin = n.skin;
+    // Ringlicht am Boden, 1 bis 10. Ältere Fassungen schicken keines
+    if (Number.isInteger(n.ring) && n.ring >= 1 && n.ring <= 10) m.ring = n.ring;
     if (s && l.geladen.some((g) => g.wer === s.id)) {
       l.geladen = l.geladen.filter((g) => g.wer !== s.id);
       // Kam er über die Meldung oder den Link, ist die Einladung damit auch erledigt
@@ -361,7 +363,7 @@ export class Raum extends DurableObject {
     const wertet = this.wertet(), duell = wertet && auf.length === 2 && !teams && l.leben === 3, id = (crypto.getRandomValues(new Uint32Array(1))[0] & 0xfffff) + 1;
     l.runde = (l.runde % 250) + 1;
     const start = {
-      art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), kleider: auf.map((x) => x.kleid ?? 0), skins: auf.map((x) => x.skin ?? ''), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
+      art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), kleider: auf.map((x) => x.kleid ?? 0), skins: auf.map((x) => x.skin ?? ''), ringe: auf.map((x) => x.ring ?? 1), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
       teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, kombosImmer: n.kombosImmer && !duell ? 1 : 0, wertet,
     };
     l.kampf = { id, seit: Date.now(), sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x, i) => (auf.findIndex((y) => y.wer === x.wer) === i ? x.wer : null)), figur: start.figuren, gruppe: start.teams, sagt: auf.map(() => null) } : null };

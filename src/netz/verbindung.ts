@@ -14,7 +14,7 @@ export interface LobbyStand {
   /** Sitz mit dem letzten Wort, und was er schon entschieden hat. */ wort?: number; fest?: { karte?: boolean; modus?: boolean };
 }
 export interface Start {
-  art: 'start'; startwert: number; runde: number; figuren: Wahl[]; kleider?: number[]; skins?: string[]; sitze: number[]; namen: (string | null)[]; clans: (Kuerzel | null)[]; teams: number[];
+  art: 'start'; startwert: number; runde: number; figuren: Wahl[]; kleider?: number[]; skins?: string[]; ringe?: number[]; sitze: number[]; namen: (string | null)[]; clans: (Kuerzel | null)[]; teams: number[];
   modus: Spielart; leben: number; karte: string; wind: number; kombosImmer: number; wertet: boolean;
 }
 /** Fester Satz im Schnellchat, siehe `schnellchat.ts` und `server/schnell.js`. */
@@ -29,7 +29,7 @@ export type VomServer =
   | { art: 'hinweis'; was: 'stimme' | 'entschieden'; wert: string; name: string | null; sitz: number }
   | { art: 'chat'; zeilen: ChatZeile[] } | { art: 'chatZuSchnell' };
 export type AnServer =
-  | { art: '#hallo'; zeichen: string; fassung: string; figur: Wahl; kleid: number; skin: string; kampf: number; schnell: boolean }
+  | { art: '#hallo'; zeichen: string; fassung: string; figur: Wahl; kleid: number; skin: string; ring: number; kampf: number; schnell: boolean }
   | { art: '#setze'; figur?: Wahl; kleid?: number; skin?: string; team?: 0 | 1 | 2; bereit?: boolean }
   | { art: '#regeln'; schritt?: 'lobby' | 'kampf'; modus?: Spielart; leben?: number; karte?: string; wind?: number }
   | ({ art: '#stimme' } & Stimme)

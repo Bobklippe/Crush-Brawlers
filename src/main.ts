@@ -12,6 +12,7 @@ import { denke } from './regeln/computer';
 import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { beiAenderung, WAHL, einstellungen, STAERKEN, type Wahl } from './einstellungen';
+import { gueltigerRing } from './ringe';
 import { gleicheAb, skinCode } from './skins';
 import { kamAusEditor } from './sammlung';
 import { fotografiere } from './skinfoto';
@@ -376,8 +377,8 @@ function starteOnline(s: Start, platz: number): void {
   namen = s.namen.map((n, i) => nameVon(n, s.sitze[i]!));
   const farben = s.modus === 'teams' ? s.teams : s.figuren.map((_, i) => i);
   oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben, kleider: s.kleider ?? [], skins: s.skins ?? [] });
-  welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? [], s.skins ?? []);
-  schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...s.figuren], namen: [...namen], farben: [...farben], kleider: s.figuren.map((_, i) => s.kleider?.[i] ?? 0), skins: s.figuren.map((_, i) => s.skins?.[i] ?? ''), start: s.startwert, regeln: { leben: s.leben, teams: [...s.teams], wind: !!s.wind } });
+  welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? [], s.skins ?? [], s.ringe ?? []);
+  schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...s.figuren], namen: [...namen], farben: [...farben], kleider: s.figuren.map((_, i) => s.kleider?.[i] ?? 0), skins: s.figuren.map((_, i) => s.skins?.[i] ?? ''), ringe: s.figuren.map((_, i) => gueltigerRing(s.ringe?.[i])), start: s.startwert, regeln: { leben: s.leben, teams: [...s.teams], wind: !!s.wind } });
   gleich.fest = schreibeMit;
   if (mitFinger) touch.zeige(true);
 }
@@ -502,6 +503,7 @@ function bild(t: number): void {
   post.ruhe(laeuft && modus === 'online' && !endeGezeigt);
   welt.frei = touch.freierBereich();
   welt.ich = !laeuft || modus === 'zwei' ? -1 : modus === 'online' ? ich : 0;
+  welt.zuZweit = laeuft && modus === 'zwei';
   if (controller.start() && laeuft) { if (oberflaeche.pausiert) oberflaeche.schliessePause(); else if (!oberflaeche.waehlt) oberflaeche.oeffne(); }
   if (oberflaeche.waehlt && (!oberflaeche.offen || oberflaeche.pausiert)) padMenue();
   const tempo = (SPIELTEMPO / 100) * (laeuft && modus === 'ueben' ? uebung.tempo / 100 : 1) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
@@ -580,8 +582,10 @@ function starte(m: Modus = 'ueben', vonVorn = false): void {
   laeuft = true;
   oberflaeche.spielt(m);
   if (m === 'ueben') oberflaeche.uebungsleiste(uebung, () => { neueRunde('ueben', laune); oberflaeche.uebungsleiste(uebung); });
-  welt.starte(2, einstellungen.figuren, undefined, arena.name, [einstellungen.kleid[einstellungen.figuren[0]]], [skinCode(einstellungen.figuren[0])]);
-  if (m !== 'ueben') schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...einstellungen.figuren], namen: [], farben: [0, 1], kleider: [einstellungen.kleid[einstellungen.figuren[0]], 0], skins: [skinCode(einstellungen.figuren[0]), ''], start: laune, regeln: m === 'computer' ? { haerte: STAERKEN.indexOf(einstellungen.gegner) } : {} });
+  // Computer und Übungsfigur haben immer die Lichtwand
+  const ringe = [einstellungen.ring, m === 'zwei' ? einstellungen.ring : 1];
+  welt.starte(2, einstellungen.figuren, undefined, arena.name, [einstellungen.kleid[einstellungen.figuren[0]]], [skinCode(einstellungen.figuren[0])], ringe);
+  if (m !== 'ueben') schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...einstellungen.figuren], namen: [], farben: [0, 1], kleider: [einstellungen.kleid[einstellungen.figuren[0]], 0], skins: [skinCode(einstellungen.figuren[0]), ''], ringe, start: laune, regeln: m === 'computer' ? { haerte: STAERKEN.indexOf(einstellungen.gegner) } : {} });
   if (mitFinger) {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
     touch.zeige(true);
@@ -640,14 +644,14 @@ async function los(): Promise<void> {
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');
   if (frage.has('beobachten')) Object.assign(window, {
-    gruppe: (n: number, art?: Wahl) => {
+    gruppe: (n: number, art?: Wahl, ringe: number[] = []) => {
       const f = Array.from({ length: n }, (_, i): Wahl => art ?? WAHL[i % WAHL.length]!);
       helfer = helfer.map(() => neuesGedaechtnis('mittel'));
       neueRunde('computer', 77, n, f, { leben: 5 });
       laeuft = true;
       oberflaeche.spielt('online', f, 0, { namen: f.map((_, i) => `Spieler ${i + 1}`), clans: f.map((_, i) => (i % 3 ? { kuerzel: ['ABC', '=★→', 'Zx9'][i % 3]!, farbe: i, schrift: i % 6 } : null)), farben: f.map((_, i) => i), leben: 5, kleider: [] });
-      w.starte(n, f, undefined, arena.name);
-    }, wetter: (richtung = 1) => { Object.assign(jetzt, { windLage: 1, windRest: 1, windRichtung: richtung }); }, uhr: (uhr: number) => { Object.assign(jetzt, { windAn: 1, uhr }); }, ton: () => ton.info(), held: () => w.heldDreh, figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
+      w.starte(n, f, undefined, arena.name, undefined, undefined, ringe);
+    }, wetter: (richtung = 1) => { Object.assign(jetzt, { windLage: 1, windRest: 1, windRichtung: richtung }); }, uhr: (uhr: number) => { Object.assign(jetzt, { windAn: 1, uhr }); }, ton: () => ton.info(), held: () => w.heldDreh, figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, ringe: w.ringe.arten, lobby: raum?.stand }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {
@@ -659,6 +663,8 @@ async function los(): Promise<void> {
         lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true, e2: Partial<Eingabe> = {}) {
           for (let i = 0; i < schritte; i++) {
             w.frei = touch.freierBereich();
+            w.ich = modus === 'zwei' ? -1 : 0;
+            w.zuZweit = modus === 'zwei';
             rechne([{ ...KEINE_EINGABE, ...e }, { ...KEINE_EINGABE, ...e2 }]);
             if (zeichnen || i === schritte - 1) w.zeichne(SCHRITT / (SPIELTEMPO / 100), davor, jetzt, 1, false);
           }

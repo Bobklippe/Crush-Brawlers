@@ -36,6 +36,16 @@ Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagie
 
 ## Skins und Aussehen
 
+### Jeder Crush hat einen Ring in seiner Farbe | ringe.jpg
+
+Das farbige Schimmern auf den Crushes ist weg. Dafür liegt unter jedem ein gemalter Ring in seiner Farbe, der eigene ist größer und hat einen hellen Kern. Vom Ring steigt Licht auf, bis etwa unters Knie. Zehn Arten gibt es: Lichtwand, Nebel, gemalte Flammen, Blubberblasen, Polarlicht, Farbkrone, Kristalle, Blätterwirbel, Sternenstaub und Musiknoten. Online sehen alle deinen Ring. Computer haben immer die Lichtwand. Der Ring ändert nur das Aussehen.
+
+1. Oben rechts auf die drei Striche tippen, dann auf „Mein Profil“.
+2. Neben „Ring“ auf das Feld tippen. Neben jeder Art steht ein kleines Bild.
+3. Art antippen, fertig. Sie gilt ab dem nächsten Kampf, auch ohne Konto.
+
+Am Anfang, nach dem Wiederkommen und im Gedränge zeigen ein Pfeil und ein Kreis kurz, wo du bist.
+
 ### Tilda hat ein neues Gesicht | gesicht_tilda.jpg
 
 Ihr habt Gesicht D gewählt, jetzt ist es im Spiel. Tilda sieht echter aus und bleibt gemalt: richtige Lider, Lippen, Nase und Ohren, dazu Wangenrot und Sommersprossen. Ihr Hinterkopf ist jetzt rund wie bei einem echten Kopf. Sie blinzelt, schreit, lacht und verzieht vor Schmerz das Gesicht.

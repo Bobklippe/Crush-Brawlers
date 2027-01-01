@@ -7,6 +7,7 @@ import { FASSUNG } from './netz/spielraum';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import { bildnis } from './bildnisse';
 import { KLEIDER } from './farben';
+import { ringwahl } from './ringwahl';
 import { zurueckKnopf } from './zurueck';
 
 export const GRUND: Record<Grund, TextSchluessel> = {
@@ -94,7 +95,7 @@ export class Rangliste {
 
   private male(): void {
     this.meldung.textContent = this.meldung.dataset.text = '';
-    this.konto.replaceChildren(...(konto.angemeldet ? this.profil() : this.formular()));
+    this.konto.replaceChildren(...(konto.angemeldet ? this.profil() : [...this.formular(), ringwahl()]));
     if (konto.zeichen !== this.zuletzt) { this.zuletzt = konto.zeichen; this.h.konto(); }
   }
 
@@ -124,7 +125,7 @@ export class Rangliste {
     bild.disabled = !p;
     wer.append(name, platz);
     kopf.append(bild, wer);
-    return [kopf, werte, suche, this.meldung, el('p', 'hilfe', 'rangHilfe'), unten];
+    return [kopf, werte, ringwahl(), suche, this.meldung, el('p', 'hilfe', 'rangHilfe'), unten];
   }
 
   /** Spielerbild aussuchen: erst die Figur, dann ihr Design. Oben sieht man es so, wie es die anderen sehen. */

@@ -772,3 +772,16 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
   .titel.bereit.besetzt .besetzung { gap: 8px; margin: 0; } .besetzung .platzwahl { min-height: 48px; padding-block: 1px; } .platzwahl i { width: 42px; height: 42px; } .platzwahl .worte { font-size: 15px; } .platzwahl b { font-size: 19px; }
   .crushes, .besetzung .orte { gap: 6px; } .ort span { padding-inline: 0; font-size: min(15px, 1.78vw); }
 }
+
+/* Aufklappmenü „Ring“ im Spielerprofil: neben jeder Möglichkeit ein Bild aus dem Spiel */
+.ringwahl { margin: 0 0 12px; }
+.ringwahl .zeile { display: flex; align-items: center; gap: 12px; font-size: 19px; }
+.konto .ringwahl button { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 50px; padding: 4px 10px 4px 4px; border-radius: 12px; border: 2px solid #6d53a3; background: #1d1233; color: var(--papier); font-size: 18px; line-height: 1.1; text-align: left; transform: none; }
+.konto .ringwahl .waehlt { flex: 1; } .konto .ringwahl .waehlt::after { content: '▾'; margin-left: auto; color: var(--gold); } .konto .ringwahl .waehlt[aria-expanded=true]::after { content: '▴'; }
+.ringwahl button span { min-width: 0; overflow-wrap: anywhere; }
+.ringwahl i { flex: none; width: 120px; height: 58px; border-radius: 8px; background: var(--nacht) center/cover no-repeat; }
+.ringliste { display: grid; gap: 6px; margin-top: 8px; padding: 8px; border-radius: 14px; background: rgb(67 48 107 / 0.55); } .ringliste[hidden] { display: none; }
+.konto .ringliste button[aria-selected=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.konto .ringwahl button:hover, .konto .ringwahl button:focus-visible { background: #3a2663; outline: 3px solid var(--papier); }
+.rang .konto .werte { flex-wrap: wrap; } .rang .konto .werte > div { flex: 1 0 auto; }
+@media (max-width: 760px), (max-height: 420px) { .ringwahl i { width: 91px; height: 44px; } .ringwahl .waehlt i { width: 66px; height: 32px; } .konto .ringwahl button { font-size: 17px; } }

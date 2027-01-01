@@ -19,6 +19,8 @@ export interface Kampfkopf {
   kleider: number[];
   /** Selbst gebaute Skins als Code, leer heißt Grundskin. */
   skins: string[];
+  /** Ringlicht am Boden, siehe `ringe.ts`. Fehlt bei Kämpfen von vor dem 2. Januar 2027. */
+  ringe?: number[];
   start: number;
   regeln: Kampfregeln;
   /** Ab welchem Schritt „Kombos immer“ und die Gefahren an oder aus waren, das lässt sich im Menü mitten im Kampf ändern. */
@@ -83,7 +85,7 @@ export async function packe({ tasten, ...kopf }: Kampf): Promise<Blob> {
 const zahlen = (x: unknown, n: number): x is number[] => Array.isArray(x) && x.length === n && x.every(Number.isInteger);
 export async function entpacke(b: Blob): Promise<Kampf> {
   const d = await durch(b, new DecompressionStream('gzip')), i = d.indexOf(10), k = JSON.parse(new TextDecoder().decode(d.subarray(0, i))) as Kampfkopf, tasten = new Int8Array(d.slice(i + 1).buffer), n = k.figuren?.length;
-  if (!(k.ort in ARENEN) || !(n >= 2 && n <= 6) || !k.figuren.every((f) => WAHL.includes(f)) || !zahlen(k.farben, n) || !zahlen(k.kleider, n) || !Array.isArray(k.skins) || k.skins.length !== n || !k.skins.every((s) => typeof s === 'string' && CODE.test(s)) || !Array.isArray(k.namen)
+  if (!(k.ort in ARENEN) || !(n >= 2 && n <= 6) || !k.figuren.every((f) => WAHL.includes(f)) || !zahlen(k.farben, n) || !zahlen(k.kleider, n) || (k.ringe !== undefined && !zahlen(k.ringe, n)) || !Array.isArray(k.skins) || k.skins.length !== n || !k.skins.every((s) => typeof s === 'string' && CODE.test(s)) || !Array.isArray(k.namen)
     || !Number.isInteger(k.start) || !(k.laenge > 0 && k.laenge <= LAENGSTENS) || tasten.length !== k.laenge * n * 3 || !Array.isArray(k.stellung) || !k.stellung.every((s) => zahlen(s, 3)) || !zahlen(k.pruef, 2)
     || (k.regeln.teams && !zahlen(k.regeln.teams, n))) throw new Error('Kein gültiger Kampf');
   return { ...k, namen: k.namen.map(String), tasten };

@@ -163,7 +163,8 @@ export class FigurBild {
   private laeuft = '';
   private readonly wind = new Vector3();
   private readonly material: ShaderMaterial;
-  private readonly fleck: Mesh;
+  /** Weicher Schatten unter den Füßen. Wo er liegt, liegt auch der Ring (`ringlicht.ts`). */
+  readonly fleck: Mesh;
   private readonly farbspur: Farbspur;
   private gier = 1.12;
   /** Auf dem Titelbild bestimmt der Finger, wohin sie schaut. */
@@ -233,7 +234,7 @@ export class FigurBild {
   stilVon(ding: number): Stil | null { return GESCHOSSE[ding]?.schlag === Schlag.Super ? this.superstil : this.wurfstil; }
 
   constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), reinfarbe: Color = farbe, skin: Trageweise | null = null) {
-    this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) }, uSpieler: { value: reinfarbe } });
+    this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) } });
     const knochen = this.knochen, bild = AUSSEHEN[name];
     this.glut = new Waffenglut(name, teilchen, (n, weit, ziel) => this.ort(n, weit, ziel));
     this.material.defines.WAFFE = this.glut.art.art;

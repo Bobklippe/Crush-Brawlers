@@ -94,7 +94,7 @@ ${RUHIG}
 uniform vec4 uKnall[3]; uniform vec3 uKnallfarbe[3];
 #endif
 #ifdef ART_FIGUR
-uniform vec3 uKante, uSpieler;
+uniform vec3 uKante;
 #endif
 #ifndef ART_STADT
 uniform sampler2DShadow uSchattenFest, uSchattenNah; uniform mat4 uSchattenFestM, uSchattenNahM; uniform vec2 uSchattenPixel;
@@ -411,16 +411,6 @@ void main() {
     #else
       c = ruhig(c, smoothstep(-0.9, -2.6, vWelt.z) * (uGrau > 0.5 ? 0.55 : 1.0));
     #endif
-  #endif
-  #ifdef ART_FIGUR
-    // Scheinwerfer in der Spielerfarbe, schräg von hinten oben: weich auf Haar, Schultern und Rücken
-    float schein = smoothstep(0.12, 0.80, rand + strich * 0.14) * smoothstep(-0.35, 0.60, N.y * 0.80 + abs(N.x) * 0.45);
-    #ifdef METALL
-      // Dunkles Metall würde sonst ganz rot oder blau: nur eine schmale helle Kante
-      schein = smoothstep(0.52, 0.95, rand) * smoothstep(-0.35, 0.60, N.y * 0.80 + abs(N.x) * 0.45) * 0.9;
-    #endif
-    // Es verdrängt dort das übrige Licht, sonst würde Blau auf Gelb nur weiß
-    c = mix(c, uSpieler * (0.34 + 0.40 * dot(basis, vec3(0.33))) + basis * 0.06, uKampf * schein * mix(0.55, 0.92, ao));
   #endif
   #ifdef METALL
     // Heißgeschossen: Der Lauf glüht von der Mündung her, je heißer, desto weiter nach hinten
