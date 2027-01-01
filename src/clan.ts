@@ -39,6 +39,7 @@ export class ClanFenster {
   private readonly chat = new Chat((t) => freunde.sageClan(t));
   private readonly wunschliste = new Wunschliste();
   private readonly ideen = new Wunschliste('idee');
+  private readonly anleitungen = el('dialog', 'menue rang anleitungen');
   private readonly name = el('input');
   private stand: ClanStand | null = null;
   private bearbeitet = false;
@@ -47,7 +48,9 @@ export class ClanFenster {
   private bekannte = '';
 
   constructor(private readonly h: { offen(an: boolean): void; anmelden(): void; geaendert(): void }) {
-    this.fenster.append(el('h2', '', 'clan'), this.inhalt, this.wunschliste.fenster, this.ideen.fenster, zurueckKnopf(() => { if (this.bearbeitet) { this.bearbeitet = false; this.male(); } else this.fenster.close(); }));
+    this.fenster.append(el('h2', '', 'clan'), this.inhalt, this.wunschliste.fenster, this.ideen.fenster, this.anleitungen, zurueckKnopf(() => { if (this.bearbeitet) { this.bearbeitet = false; this.male(); } else this.fenster.close(); }));
+    // Sonst hielte das Clan-Fenster sich selbst für geschlossen
+    this.anleitungen.addEventListener('close', (e) => e.stopPropagation());
     this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
     setInterval(() => { if (this.fenster.open && !document.hidden) this.ticke(); }, 1000);
     // Das Feld „Jetzt gerade“ soll fast sofort zeigen, was sich tut
@@ -309,6 +312,19 @@ export class ClanFenster {
     return l;
   }
 
+  /** Alle Anleitungen an einem Ort. Jede Zeile öffnet ihre PDF in einem eigenen Fenster. */
+  private oeffneAnleitungen(): void {
+    const de = einstellungen.sprache === 'de', liste = this.stand?.arbeit?.anleitungen ?? [], reihe = el('div', 'reihe');
+    for (const a of liste) {
+      const l = el('a'), name = el('b'), mehr = el('span');
+      l.href = konto.blatt(a.pfad); l.target = '_blank'; l.rel = 'noopener';
+      name.textContent = de ? a.de : a.en; mehr.textContent = de ? a.mehrDe : a.mehrEn;
+      l.append(name, mehr); reihe.append(l);
+    }
+    this.anleitungen.replaceChildren(el('h2', '', 'anleitungen'), el('p', 'hilfe', liste.length ? 'anleitungenWozu' : 'anleitungenLeer'), reihe, zurueckKnopf(() => this.anleitungen.close()));
+    this.anleitungen.showModal();
+  }
+
   private malePunkte(mitNews: readonly Arbeitspunkt[]): void {
     const alle = ohneNews(mitNews);
     const liste = this.punkte, passende = ordne(alle, this.suche.value, this.ordnung, einstellungen.sprache);
@@ -395,7 +411,7 @@ export class ClanFenster {
     if (istTeam(c.name)) {
       // Im selben Fenster, sonst fehlt in der App die Anmeldung
       const w = el('div', 'editoren');
-      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'ideen', () => this.ideen.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'rueckblick', () => { location.href = 'arena.html?rueckblick'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }), knopf('', 'musikEditor', () => { location.href = 'musik.html'; }));
+      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'ideen', () => this.ideen.oeffne()), knopf('', 'anleitungen', () => this.oeffneAnleitungen()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'rueckblick', () => { location.href = 'arena.html?rueckblick'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }), knopf('', 'musikEditor', () => { location.href = 'musik.html'; }));
       titel.append(w);
       return [titel, ...this.arbeit(), spalten];
     }

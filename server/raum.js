@@ -119,7 +119,7 @@ async function lies(anfrage, umgebung, url) {
   if (url.pathname === '/arbeit') {
     if (anfrage.method !== 'POST') return Response.json(await liste.arbeit(), { headers: { 'Cache-Control': 'no-store' } });
     if (!(Number(anfrage.headers.get('Content-Length') ?? NaN) <= 1_000_000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
-    const k = await anfrage.json().catch(() => null), { status, daten } = await (k && 'jetzt' in k ? liste.setzeJetzt(k.jetzt) : liste.setzeArbeit(k));
+    const k = await anfrage.json().catch(() => null), { status, daten } = await (k && 'jetzt' in k ? liste.setzeJetzt(k.jetzt) : k && 'anleitungen' in k ? liste.setzeAnleitungen(k.anleitungen) : liste.setzeArbeit(k));
     return Response.json(daten, { status });
   }
   if (['/bild', '/ton', '/kampf'].includes(url.pathname)) { const b = await liste.freierAnhang(url.pathname.slice(1), Number(url.searchParams.get('nr')) || 0); return b ? new Response(b, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : new Response('Fehlt', { status: 404 }); }

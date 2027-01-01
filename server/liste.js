@@ -458,7 +458,7 @@ export class Liste extends DurableObject {
     return { status: 200, daten: this.ideen() };
   }
   /** Was am Spiel gerade in Bearbeitung ist. Sieht nur das Team im Clan-Fenster, geschrieben wird es mit dem geheimen Schlüssel. */
-  arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); const j = this.eine('SELECT punkte FROM arbeit WHERE nr = 2'); return { ...(a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }), jetzt: j ? JSON.parse(j.punkte) : null }; }
+  arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); const j = this.eine('SELECT punkte FROM arbeit WHERE nr = 2'), l = this.eine('SELECT punkte FROM arbeit WHERE nr = 3'); return { ...(a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }), jetzt: j ? JSON.parse(j.punkte) : null, anleitungen: l ? JSON.parse(l.punkte) : [] }; }
   /** Das grüne Feld „Jetzt gerade“. Die vorige Meldung rutscht in den Verlauf, `null` leert alles. */
   setzeJetzt(k) {
     if (k === null) { this.sql.exec('DELETE FROM arbeit WHERE nr = 2'); return { status: 200, daten: this.arbeit() }; }
@@ -468,6 +468,13 @@ export class Liste extends DurableObject {
     const verlauf = [...(alt && !gleich ? [{ de: alt.de, en: alt.en, zeit: alt.zeit }] : []), ...(alt?.verlauf ?? [])].slice(0, 12);
     const neu = { lage: k.lage, de: k.de.trim(), en: k.en.trim(), zeit: gleich ? alt.zeit : jetzt, verlauf, ...(k.mehrDe ? { mehrDe: k.mehrDe, mehrEn: k.mehrEn } : {}), ...(d ? { dauer: { von: d.von, bis: d.bis, unklar: d.unklar === true, seit: k.lage === 'laeuft' ? (gleich && alt.dauer?.seit && alt.dauer.von === d.von && alt.dauer.bis === d.bis ? alt.dauer.seit : jetzt) : 0 } } : {}) };
     this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (2, ?, ?)', JSON.stringify(neu), jetzt);
+    return { status: 200, daten: this.arbeit() };
+  }
+  /** Das Fenster „Anleitungen“: Name und kurze Erklärung in beiden Sprachen, dazu der Pfad der PDF aus `legeBlatt`. Die Liste ersetzt die alte ganz. */
+  setzeAnleitungen(liste) {
+    const satz = (t, n) => typeof t === 'string' && t.trim().length > 0 && t.length <= n;
+    if (!Array.isArray(liste) || liste.length > 60 || !liste.every((a) => satz(a?.de, 60) && satz(a.en, 60) && satz(a.mehrDe, 300) && satz(a.mehrEn, 300) && typeof a.pfad === 'string' && BLATT.test(a.pfad))) return fehler('eingabe');
+    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (3, ?, ?)', JSON.stringify(liste.map(({ de, en, mehrDe, mehrEn, pfad }) => ({ de, en, mehrDe, mehrEn, pfad }))), Date.now());
     return { status: 200, daten: this.arbeit() };
   }
   setzeArbeit(punkte) {

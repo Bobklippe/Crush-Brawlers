@@ -19,6 +19,8 @@ export function vorWieLange(zeit: number, sprache: 'de' | 'en', jetzt: number): 
   const f = new Intl.RelativeTimeFormat(sprache);
   return m < 60 ? f.format(-m, 'minute') : m < 1440 ? f.format(-Math.floor(m / 60), 'hour') : f.format(-Math.floor(m / 1440), 'day');
 }
+/** Eine Anleitung mit Bildern als PDF auf dem Team-Server, für das Fenster „Anleitungen“. */
+export interface Anleitung { de: string; en: string; mehrDe: string; mehrEn: string; pfad: string }
 /** Jede Ordnung in beide Richtungen, `ab` ist die umgekehrte. */
 export const ORDNUNGEN = ['zeit', 'zeitab', 'art', 'artab', 'dauer', 'dauerab'] as const;
 export type Ordnung = (typeof ORDNUNGEN)[number];

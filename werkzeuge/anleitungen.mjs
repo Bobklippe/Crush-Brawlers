@@ -153,7 +153,7 @@ try {
     s = await seite(); await s.goto(`${H}/diashow.html?figur=sojina&bauen`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(2500);
     await schritt(s, 'Zurechtfinden', '(A) Hier wählst du die Figur. (B) Unter „Bauen“ entstehen deine Skins. Die Buchstaben daneben zeigen fertige Entwürfe. (C) Hier oben bewegst du die Figur.', ['.ortwahl', '[data-seite=mischen]', '.werkzeug']);
     await s.locator('details[data-id=kopf] summary').click(); await s.waitForTimeout(700); await s.locator('[data-idee=kopf]').nth(1).click(); await s.waitForTimeout(500);
-    await schritt(s, 'Teile aussuchen', '(A) Tippe einen Abschnitt an, hier den Kopfschmuck. (B) Tippe auf ein Teil, die Figur trägt es sofort. „Wie im Spiel“ zieht es wieder aus.', ['details[data-id=kopf] summary', 'details[data-id=kopf] .wahl']);
+    await schritt(s, 'Teile aussuchen', '(A) Tippe einen Abschnitt an, hier den Kopfschmuck. (B) Tippe auf ein Teil, die Figur trägt es sofort. „Wie im Spiel“ zieht es wieder aus.', ['details[data-id=kopf] summary', '[data-idee=kopf][aria-pressed=true], [data-idee=kopf]:nth-child(3)']);
     await s.evaluate(() => { for (const [id, n] of [['ober', 1], ['unter', 0], ['farbe', 1]]) document.querySelectorAll(`[data-idee=${id}]`)[n].click(); });
     await s.fill('[data-feld=name]', 'Waldkönigin'); await s.click('[data-skin=speichern]'); await s.waitForTimeout(1200);
     await schritt(s, 'Speichern', '(A) Gib deinem Skin einen Namen. (B) Speichern. (C) Hier liegen alle deine Skins, zehn je Figur, im Clan so viele ihr wollt. Antippen holt einen zurück.', ['[data-feld=name]', '[data-skin=speichern]', '.meine']);
@@ -163,7 +163,7 @@ try {
     await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.waitForTimeout(5000); await s.locator('.held button').first().click(); await s.waitForTimeout(1500);
     await schritt(s, 'In der Charakterauswahl', 'Auch hier stehen alle deine Skins. Ein Tipp genügt zum Umziehen. „Normal“ ist der Look aus dem Spiel.', ['.skinwahl']);
     await s.context().close();
-    await seiten('2_charaktereditor', 'Charaktereditor', 'Eigene Skins bauen, speichern und im Spiel tragen', [GERAET, 'Ein Skin ändert nur das Aussehen, nie die Stärke.', 'Licht, Teilchen und Schlageffekte gibt es bisher nur im Editor, noch nicht im Kampf.', 'Fehlt dir ein Teil? Wie du neue vorschlägst, steht in der nächsten Anleitung.']);
+    await seiten('2_charaktereditor', 'Charaktereditor', 'Eigene Skins bauen, speichern und im Spiel tragen', [GERAET, 'Ein Skin ändert nur das Aussehen, nie die Stärke.', 'Licht, Teilchen und Schlageffekte gibt es bisher nur im Editor, noch nicht im Kampf.', 'Fehlt dir ein Teil? Wie du neue vorschlägst, steht in der Anleitung „Neue Teile vorschlagen“.']);
   }
 
   if (dran('skin')) {
@@ -217,11 +217,11 @@ try {
     await schritt(s, 'Allgemeiner Wunsch', 'Für alles, was in keinen Editor passt: (A) hier hineinschreiben, dann (B) „Wunsch hinzufügen“.', ['.wunschliste .neu textarea', '.wunschliste .neu .haupt']);
     await s.click('.wunschliste .neu .haupt'); await s.waitForTimeout(1500); await s.click('.wunschliste .neu .mikro'); await s.waitForSelector('.diktat .haupt:enabled'); await s.waitForTimeout(2600);
     await schritt(s, 'Einfach sprechen', 'Tippe auf das Mikrofon und erzähl deinen Wunsch. Mit „Fertig“ steht er als Text im Feld. Das geht in allen Editoren.', ['.diktat .haupt']);
-    await s.click('.diktat button:not(.haupt)'); await s.waitForTimeout(500); await s.locator('.wunschliste article textarea').first().fill('Bitte einen Modus, in dem drei gegen einen kämpfen. Der eine ist dafür stärker!'); await s.waitForTimeout(400);
-    await schritt(s, 'Ändern oder löschen', '(A) Deine eigenen Wünsche kannst du jederzeit ändern. (B) Darunter speicherst oder löschst du sie.', ['.wunschliste article textarea', '.wunschliste article .taten']);
+    await s.click('.diktat button:not(.haupt)'); await s.waitForTimeout(500); await s.locator('.wunschliste article', { hasText: 'drei gegen einen' }).locator('.zeile1').click(); await s.locator('.wunschliste article textarea').first().fill('Bitte einen Modus, in dem drei gegen einen kämpfen. Der eine ist dafür stärker!'); await s.waitForTimeout(400);
+    await schritt(s, 'Ändern oder löschen', 'Tippe einen Wunsch an, dann klappt er auf. (A) Deine eigenen kannst du jederzeit ändern. (B) Darunter speicherst oder löschst du sie.', ['.wunschliste article textarea', '.wunschliste article .taten']);
     await s.context().close();
-    s = await seite(chef); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article .ja'); await s.waitForTimeout(500);
-    await schritt(s, 'Nur für den Clan-Chef: freigeben', 'Der Clan-Chef sieht bei jedem Wunsch „An Claude geben“. Erst damit wird er umgesetzt. Vorher kann er den Text noch berichtigen.', ['.wunschliste article .ja']);
+    s = await seite(chef); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article'); await s.locator('.wunschliste article .zeile1').first().click(); await s.waitForSelector('.wunschliste article .ja'); await s.waitForTimeout(500);
+    await schritt(s, 'Nur für den Clan-Chef: freigeben', 'Der Clan-Chef sieht bei jedem aufgeklappten Wunsch „An Claude geben“. Erst damit wird er umgesetzt. Vorher kann er den Text noch berichtigen.', ['.wunschliste article .ja']);
     await s.context().close();
     await seiten('5_wunschliste', 'Wunschliste', 'Hier kommen alle Wünsche zusammen', ['Alle im Clan sehen alle Wünsche.', 'Freigegebene Wünsche stehen unten unter „An Claude gegeben“ und lassen sich nicht mehr ändern.', 'Zu Arena-Wünschen gibt es den Knopf „In der Arena ansehen“, er zeigt genau die eingekreiste Stelle.']);
   }

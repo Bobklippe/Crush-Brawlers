@@ -77,6 +77,14 @@ Der Newsletter steht im Clan-Fenster jetzt in einem eigenen roten Feld, zwischen
 2. Auf „Newsletter“ tippen: Das Feld klappt auf, nochmal tippen klappt es zu.
 3. Auf den roten Knopf tippen: Der Newsletter öffnet sich.
 
+### Alle Anleitungen an einem Ort
+
+Im Clan-Fenster gibt es jetzt den Knopf „Anleitungen“. Dahinter stehen acht Anleitungen mit Bildern: Kampf-Rückblick, Rolle und Greifen, Wunschliste, Arena-Editor, Charaktereditor, Neue Teile vorschlagen, Klang-Editor und Musik-Editor. Alle Bilder der Editoren sind frisch aus dem heutigen Spiel.
+
+1. Im Hauptmenü auf „Clan“ tippen.
+2. Oben auf „Anleitungen“ tippen.
+3. Eine Anleitung antippen, sie öffnet sich in einem eigenen Fenster.
+
 ### Ideen an einem Ort, „In Bearbeitung“ zum Ausklappen
 
 Alle Ideen für später stehen jetzt zusammen im Fenster „Ideen“, auf Deutsch und Englisch. „In Bearbeitung“ zeigt nur noch Neuigkeiten und was gebaut wird, kurz in Stichworten.
