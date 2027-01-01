@@ -1,6 +1,6 @@
 import { ARENA_WAHL } from './regeln/arena';
 import { ARENATEXT } from './lobby';
-import { STICK_VORGABE, aendere, einstellungen, STAERKEN, WAHL, type Wahl } from './einstellungen';
+import { STICK_VORGABE, aendere, einstellungen, MODI, STAERKEN, WAHL, type Modus, type Wahl } from './einstellungen';
 import { FIGUREN, SUPER } from './regeln/werte';
 import { SERVER } from './netz/adresse';
 import { ANLEITUNGEN, baueAnleitung, GERAETE, type Geraet } from './anleitung';
@@ -10,7 +10,7 @@ import { begruesse } from './klang/geschehen';
 import { ton } from './klang/ton';
 import { freunde } from './netz/freunde';
 import { Rangliste } from './rangliste';
-import { bildnis } from './bildnisse';
+import { arenabild } from './bildnisse';
 import { SPIELERFARBEN, verteileKleider } from './farben';
 import { Sammlung } from './sammlung';
 import { skinbild, skinCode } from './skins';
@@ -32,7 +32,8 @@ function et<K extends keyof HTMLElementTagNameMap>(art: K, klasse: string, ...s:
   return beschrifte(el(art, klasse) as HTMLElement, ...s) as HTMLElementTagNameMap[K];
 }
 
-export type Modus = 'computer' | 'zwei' | 'ueben' | 'online';
+export type { Modus };
+const MODUSTEXT: Record<Modus, TextSchluessel> = { computer: 'modusComputer', online: 'modusOnline', zwei: 'modusZwei', ueben: 'modusUeben' };
 
 /** Werte für die Anzeige unten im Bild. */
 export interface Stand { prozent: number; leben: number; super: number; /** Verflogener Treibstoff, nur bei Figuren, die fliegen. */ flugWeg?: number; }
@@ -43,11 +44,17 @@ const HERZ = '<svg viewBox="0 0 32 32"><path d="M4 18L16 6l12 12h-4v8H8v-8z"/></
 
 export class Oberflaeche {
   private readonly wahl = el('div', 'auswahl hauptwahl');
-  /** Leicht, Mittel, Schwer: kommt nach „Gegen den Computer“. */
-  private readonly staerke = el('div', 'auswahl staerke');
-  /** Wer kämpft mit wem? Letzter Schritt vor jeder Runde. */
+  /** Der große Knopf und darunter, was er startet. */
+  private readonly spielen = el('button', 'spielen');
+  private readonly spielenWas = el('span', 'was');
+  /** Alles vor dem Kampf auf einem Bild: Stärke, beide Crushes und die Arena. */
   private readonly besetzung = el('div', 'auswahl besetzung');
-  private readonly karten: HTMLButtonElement[][] = [];
+  private readonly staerke = el('div', 'staerke');
+  private readonly staerken: HTMLButtonElement[] = [];
+  /** Zwei Plätze, einer davon ist dran. Die Karten darunter gelten für ihn. */
+  private readonly plaetze: HTMLButtonElement[] = [];
+  private platz: 0 | 1 = 0;
+  private readonly karten: HTMLButtonElement[] = [];
   private readonly gegenName = el('span', 'seite');
   private readonly deinName = el('span', 'seite');
   /** Lobby für das Online-Spiel, siehe `lobby.ts`. */
@@ -56,7 +63,7 @@ export class Oberflaeche {
   private readonly boe = el('div', 'boe');
   private rang: Rangliste | null = null;
   private clan: ClanFenster | null = null;
-  private schritt: 'modus' | 'staerke' | 'figuren' | 'raum' | 'sammlung' = 'modus';
+  private schritt: 'modus' | 'figuren' | 'raum' | 'sammlung' = 'modus';
   /** Die eigene Figur auf dem Titelbild: ziehen dreht sie, der Knopf führt zur Sammlung. */
   private readonly held = el('div', 'held');
   private readonly heldName = el('b');
@@ -85,6 +92,7 @@ export class Oberflaeche {
   private readonly titel = el('div', 'titel');
   private readonly start = el('p', 'start');
   private readonly balken = el('i');
+  private readonly kampfart = el('p', 'unter figurfrage');
   private readonly menue = el('dialog', 'menue');
   /** Kleines Menü mitten im Kampf. Optionen und Angriffe gehen von hier aus auf und führen hierher zurück. */
   private readonly pause = el('dialog', 'menue pause');
@@ -109,44 +117,34 @@ export class Oberflaeche {
     const lade = el('div', 'balken');
     lade.append(this.balken);
     beschrifte(this.start, 'laedt');
-    for (const [m, s] of [['computer', 'modusComputer'], ['zwei', 'modusZwei'], ['ueben', 'modusUeben']] as const) {
-      const k = et('button', m, s);
+    this.spielen.type = 'button';
+    this.spielen.append(et('b', '', 'spielen'), this.spielenWas);
+    this.spielen.addEventListener('click', () => this.beginne(this.zuletzt()));
+    this.wahl.append(this.spielen);
+    for (const m of MODI) {
+      if (m === 'online' && !SERVER) continue;
+      const k = et('button', `art ${m}`, MODUSTEXT[m]);
       k.type = 'button';
-      k.addEventListener('click', () => (m === 'computer' ? this.zeige('staerke') : this.waehleFiguren(m)));
+      k.addEventListener('click', () => this.beginne(m));
       this.wahl.append(k);
     }
     if (SERVER) {
-      const k = et('button', 'online', 'modusOnline');
-      k.type = 'button';
-      k.addEventListener('click', () => online.oeffne());
-      this.wahl.firstElementChild!.after(k);
       const r = this.rang = new Rangliste({ offen: (an) => { this.offen = an; }, raum: online.gefunden, konto: online.konto });
-      const l = et('button', 'rangknopf', 'rangliste');
+      const l = et('button', 'neben rangknopf', 'rangliste');
       l.type = 'button';
       l.addEventListener('click', () => r.oeffne());
       this.wahl.append(l);
       const clan = this.clan = new ClanFenster({ offen: (an) => { this.offen = an; }, anmelden: () => r.oeffne(), geaendert: online.clanNeu });
-      const c = et('button', 'clanknopf', 'clan');
+      const c = et('button', 'neben clanknopf', 'clan');
       c.type = 'button';
       c.addEventListener('click', () => clan.oeffne());
       freunde.horche(() => c.classList.toggle('neues', freunde.clanUngelesen + freunde.clanLadungen.length > 0));
       this.wahl.append(c);
     }
-    const raus = et('button', 'verlassen', 'verlassen');
-    raus.type = 'button';
-    raus.addEventListener('click', () => verlasse(wurzel, { offen: (an) => { this.offen = an; }, raus: () => online.ruhe(true), zurueck: () => online.ruhe(false) }));
-    this.wahl.append(raus);
-    for (const s of STAERKEN) {
-      const k = et('button', s, s);
-      k.type = 'button';
-      k.addEventListener('click', () => { aendere({ gegner: s }); this.waehleFiguren('computer'); });
-      this.staerke.append(k);
-    }
     this.baueBesetzung();
     this.baueHeld();
-    this.staerke.setAttribute('role', 'group');
-    this.staerke.dataset.label = 'gegner';
-    this.titel.append(logo, et('p', 'unter', 'untertitel'), et('p', 'unter frage', 'gegner'), this.start, lade, this.wahl, this.staerke, et('p', 'unter figurfrage', 'figurfrage'), this.besetzung, et('p', 'unter raumfrage', 'onlineTitel'), this.raum, this.sammlung.el, this.held, this.zurueckknopf);
+    this.maleSpielen();
+    this.titel.append(logo, et('p', 'unter', 'untertitel'), this.start, lade, this.wahl, this.kampfart, this.besetzung, et('p', 'unter raumfrage', 'onlineTitel'), this.raum, this.sammlung.el, this.held, this.zurueckknopf);
     this.kampf.append(this.reihe);
     this.tafeln = SPIELERFARBEN.map((farbe, i) => {
       const t = el('div', `tafel t${i + 1}`);
@@ -191,9 +189,9 @@ export class Oberflaeche {
         return;
       }
       if ((this.offen && !this.pause.open) || (this.pause.open && e.code === 'Escape') || !this.knoepfe().length || e.ctrlKey || e.altKey || e.metaKey) return;
-      const r = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(e.code) ? 1 : ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(e.code) ? -1 : 0;
+      const r = ({ ArrowRight: [1, 0], KeyD: [1, 0], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowDown: [0, 1], KeyS: [0, 1], ArrowUp: [0, -1], KeyW: [0, -1] } as Record<string, [number, number]>)[e.code];
       if (e.code === 'Escape' && this.schritt !== 'modus') this.zurueck();
-      else if (r) this.wandere(r);
+      else if (r) this.wandere(...r);
       else if (['Space', 'Enter', 'NumpadEnter'].includes(e.code) && !(document.activeElement instanceof HTMLButtonElement && document.activeElement.classList.contains('rad'))) { if (!e.repeat) this.druecke(); }
       else return;
       e.preventDefault();
@@ -217,7 +215,7 @@ export class Oberflaeche {
     const w = this.wurzel.classList;
     if (!w.contains('bereit')) return [];
     if (this.pause.open) return [...this.pause.querySelectorAll('button')].filter((b) => b.offsetParent !== null);
-    const wo = !w.contains('spielt') ? ({ modus: this.wahl, staerke: this.staerke, figuren: this.besetzung, raum: this.raum, sammlung: this.sammlung.el })[this.schritt] : w.contains('geschafft') ? this.ende : null;
+    const wo = !w.contains('spielt') ? ({ modus: this.wahl, figuren: this.besetzung, raum: this.raum, sammlung: this.sammlung.el })[this.schritt] : w.contains('geschafft') ? this.ende : null;
     return wo ? [...wo.querySelectorAll('button'), ...(wo === this.wahl ? this.held.querySelectorAll('button') : wo === this.ende ? [] : [this.zurueckknopf])].filter((b) => b.offsetParent !== null) : [];
   }
   get pausiert(): boolean { return this.pause.open; }
@@ -226,22 +224,20 @@ export class Oberflaeche {
   get waehlt(): boolean { return this.knoepfe().length > 0; }
   private waehleErsten(): void { this.knoepfe()[0]?.focus({ preventScroll: true }); }
 
-  /** Vor dem Kampf gegen den Computer: Wie stark soll er sein? */
   zeigeSammlung(): void { this.zeige('sammlung'); }
   /** Skin und Farbe wählen, ohne die Lobby zu verlassen. */
   zeigeUmkleide(): void { this.umkleide = true; this.zeige('sammlung'); }
-  private zeige(s: 'modus' | 'staerke' | 'figuren' | 'raum' | 'sammlung'): void {
+  private zeige(s: 'modus' | 'figuren' | 'raum' | 'sammlung'): void {
     this.schritt = s;
     if (s !== 'sammlung') this.umkleide = false;
     this.sammlung.el.classList.toggle('umkleide', this.umkleide);
-    this.titel.classList.toggle('waehlt', s === 'staerke');
     this.titel.classList.toggle('besetzt', s === 'figuren');
     this.titel.classList.toggle('imRaum', s === 'raum');
     this.titel.classList.toggle('sammelt', s === 'sammlung');
     beschrifte(this.heldName, ANLEITUNGEN[einstellungen.figuren[0]].kurz);
     if (s === 'sammlung') this.sammlung.male();
-    if (s === 'staerke') this.staerke.querySelector<HTMLElement>(`.${einstellungen.gegner}`)?.focus({ preventScroll: true });
-    else if (s === 'sammlung') this.sammlung.el.querySelector<HTMLElement>('.karte[aria-pressed=true]')?.focus({ preventScroll: true });
+    if (s === 'modus') this.maleSpielen();
+    if (s === 'sammlung') this.sammlung.el.querySelector<HTMLElement>('.karte[aria-pressed=true]')?.focus({ preventScroll: true });
     else if (s === 'figuren') this.besetzung.querySelector<HTMLElement>('.kampflos')?.focus({ preventScroll: true });
     else this.waehleErsten();
   }
@@ -264,10 +260,24 @@ export class Oberflaeche {
     if (s !== this.boe.className) this.boe.className = s;
   }
 
-  private zurueck(): void { if (this.umkleide) { this.zeige('raum'); return; } if (this.schritt === 'raum') { if (this.online.seiteZurueck()) return; this.online.verlasse(); } this.zeige(this.schritt === 'figuren' && this.naechster === 'computer' ? 'staerke' : 'modus'); }
+  private zurueck(): void { if (this.umkleide) { this.zeige('raum'); return; } if (this.schritt === 'raum') { if (this.online.seiteZurueck()) return; this.online.verlasse(); } this.zeige('modus'); }
+
+  /** Was der große Knopf startet. Am Handy gibt es kein „Zu zweit“, ohne Server kein „Online“. */
+  private zuletzt(): Modus {
+    const m = einstellungen.zuletzt;
+    return (m === 'online' && !SERVER) || (m === 'zwei' && matchMedia('(pointer: coarse)').matches) ? 'computer' : m;
+  }
+  private maleSpielen(): void { beschrifte(this.spielenWas, MODUSTEXT[this.zuletzt()]); }
+  private beginne(m: Modus): void {
+    if (m === 'online') { aendere({ zuletzt: m }); this.online.oeffne(); } else this.waehleFiguren(m);
+  }
 
   private waehleFiguren(m: Modus): void {
     this.naechster = m;
+    this.platz = 0;
+    beschrifte(this.kampfart, MODUSTEXT[m]);
+    this.staerke.hidden = m !== 'computer';
+    this.titel.classList.toggle('mitStaerke', m === 'computer');
     beschrifte(this.deinName, m === 'zwei' ? 'spieler1' : 'du');
     beschrifte(this.gegenName, m === 'zwei' ? 'spieler2' : m === 'ueben' ? 'uebungsfigur' : 'computer');
     this.maleKarten();
@@ -302,56 +312,103 @@ export class Oberflaeche {
   }
 
   private baueBesetzung(): void {
-    for (const seite of [0, 1]) {
-      const g = el('div', `seite figuren t${seite + 1}`);
-      g.append(seite ? this.gegenName : this.deinName);
-      this.karten.push(WAHL.map((f) => {
-        const k = el('button', `karte ${f}`);
-        k.type = 'button';
-        k.append(el('i'), et('span', '', ANLEITUNGEN[f].kurz));
-        k.addEventListener('click', () => {
-          const neu: typeof einstellungen.figuren = [...einstellungen.figuren];
-          neu[seite] = f;
-          aendere({ figuren: neu });
-          begruesse(f);
-          this.maleKarten();
-        });
-        g.append(k);
-        return k;
-      }));
-      this.besetzung.append(g);
-    }
-    const los = et('button', 'kampflos', 'kampflos');
-    los.type = 'button';
-    los.addEventListener('click', () => this.beiStart(this.naechster));
-    const unten = el('div', 'unten');
-    const orte = el('div', 'orte');
-    orte.append(et('span', '', 'regelKarte'));
-    const wahl = ARENA_WAHL.map((a) => {
-      const k = et('button', 'ort', ARENATEXT[a]);
+    const gruppe = (klasse: string, label: TextSchluessel, ...kinder: HTMLElement[]) => {
+      const g = el('div', klasse);
+      g.setAttribute('role', 'group');
+      g.dataset.label = label;
+      g.append(...kinder);
+      return g;
+    };
+    const maleStaerke = () => this.staerken.forEach((k, i) => k.setAttribute('aria-pressed', String(einstellungen.gegner === STAERKEN[i])));
+    for (const s of STAERKEN) {
+      const k = et('button', s, s);
       k.type = 'button';
-      k.addEventListener('click', () => { aendere({ arena: a }); male(); });
-      orte.append(k);
+      k.addEventListener('click', () => { aendere({ gegner: s }); maleStaerke(); });
+      this.staerken.push(k);
+    }
+    maleStaerke();
+    this.staerke.setAttribute('role', 'group');
+    this.staerke.dataset.label = 'gegner';
+    this.staerke.append(...this.staerken);
+    for (const i of [0, 1] as const) {
+      const k = el('button', `platzwahl t${i + 1}`), wort = el('span', 'worte');
+      k.type = 'button';
+      wort.append(i ? this.gegenName : this.deinName, el('b'));
+      k.append(el('i'), wort);
+      k.addEventListener('click', () => { this.platz = i; this.maleKarten(); });
+      this.plaetze.push(k);
+    }
+    for (const f of WAHL) {
+      const k = el('button', `karte ${f}`);
+      k.type = 'button';
+      k.append(el('i'), et('span', '', ANLEITUNGEN[f].kurz));
+      k.addEventListener('click', () => {
+        const neu: typeof einstellungen.figuren = [...einstellungen.figuren];
+        neu[this.platz] = f;
+        aendere({ figuren: neu });
+        begruesse(f);
+        this.maleKarten();
+      });
+      this.karten.push(k);
+    }
+    const orte = ARENA_WAHL.map((a) => {
+      const k = el('button', `ort ${a}`);
+      k.type = 'button';
+      k.style.backgroundImage = arenabild(a);
+      k.append(et('span', '', ARENATEXT[a]));
+      k.addEventListener('click', () => { aendere({ arena: a }); maleOrte(); });
       return k;
     });
-    const male = () => wahl.forEach((k, i) => k.setAttribute('aria-pressed', String(einstellungen.arena === ARENA_WAHL[i])));
-    male();
-    unten.append(los, orte);
-    this.besetzung.append(unten);
+    const maleOrte = () => orte.forEach((k, i) => k.setAttribute('aria-pressed', String(einstellungen.arena === ARENA_WAHL[i])));
+    maleOrte();
+    const los = et('button', 'kampflos', 'kampflos');
+    los.type = 'button';
+    los.addEventListener('click', () => { aendere({ zuletzt: this.naechster }); this.beiStart(this.naechster); });
+    const crushes = gruppe('crushes', 'figurfrage', ...this.karten);
+    // So viele nebeneinander: bis sieben in einer Reihe, danach in zwei
+    crushes.style.setProperty('--n', String(WAHL.length > 7 ? Math.ceil(WAHL.length / 2) : Math.max(5, WAHL.length)));
+    crushes.classList.toggle('zweireihig', WAHL.length > 7);
+    this.besetzung.append(this.staerke, gruppe('plaetze2', 'figurfrage', ...this.plaetze), crushes, gruppe('orte', 'regelKarte', ...orte), los);
   }
   private maleKarten(): void {
-    this.karten.forEach((s, i) => s.forEach((k, n) => {
+    const [ich, er] = einstellungen.figuren, seite = this.platz;
+    // Nehmen beide dieselbe Figur, trägt der andere ein anderes Design
+    const kleidVon = (f: Wahl, i: number) => (i ? verteileKleider([ich, f], [einstellungen.kleid[ich]], [skinCode(ich)])[1] : einstellungen.kleid[f]);
+    this.plaetze.forEach((k, i) => {
+      const f = i ? er : ich;
+      k.setAttribute('aria-pressed', String(i === seite));
+      beschrifte(k.querySelector('b')!, ANLEITUNGEN[f].kurz);
+      hinterlege(k.querySelector('i')!, f, kleidVon(f, i), i ? '' : skinCode(f));
+    });
+    this.besetzung.classList.toggle('fuerGegner', seite === 1);
+    this.karten.forEach((k, n) => {
       const f = WAHL[n]!;
-      k.setAttribute('aria-pressed', String(einstellungen.figuren[i] === f));
-      k.querySelector('i')!.style.backgroundImage = bildnis(f, i ? verteileKleider([einstellungen.figuren[0], f], [einstellungen.kleid[einstellungen.figuren[0]]], [skinCode(einstellungen.figuren[0])])[1] : einstellungen.kleid[f]);
-      if (!i) hinterlege(k.querySelector('i')!, f, einstellungen.kleid[f], f === einstellungen.figuren[0] ? skinCode(f) : '');
-    }));
+      k.setAttribute('aria-pressed', String(einstellungen.figuren[seite] === f));
+      k.classList.toggle('istIch', f === ich);
+      k.classList.toggle('istEr', f === er);
+      hinterlege(k.querySelector('i')!, f, kleidVon(f, seite), seite || f !== ich ? '' : skinCode(f));
+    });
   }
 
-  wandere(r: number): void {
-    const k = this.knoepfe();
-    const i = k.indexOf(document.activeElement as HTMLButtonElement);
-    k[i < 0 ? 0 : (i + r + k.length) % k.length]?.focus({ preventScroll: true });
+  /** Zum nächsten Knopf in dieser Richtung. Liegt dort keiner, geht es der Reihe nach weiter. */
+  wandere(rechts: number, runter: number): void {
+    const k = this.knoepfe(), jetzt = k.find((b) => b === document.activeElement);
+    if (!jetzt) { k[0]?.focus({ preventScroll: true }); return; }
+    const a = jetzt.getBoundingClientRect();
+    let bester: HTMLButtonElement | null = null, weit = Infinity;
+    for (const b of k) {
+      if (b === jetzt) continue;
+      const r = b.getBoundingClientRect();
+      // Abstand der Ränder in Laufrichtung, quer zählt nur, was sich nicht überdeckt
+      const vor = rechts > 0 ? r.left - a.right : rechts < 0 ? a.left - r.right : runter > 0 ? r.top - a.bottom : a.top - r.bottom;
+      const quer = rechts ? Math.max(0, r.top - a.bottom, a.top - r.bottom) : Math.max(0, r.left - a.right, a.left - r.right);
+      const mitte = rechts ? Math.abs(r.top + r.height / 2 - a.top - a.height / 2) : Math.abs(r.left + r.width / 2 - a.left - a.width / 2);
+      if (vor < -6 || (rechts && quer > 0)) continue;
+      const w = Math.max(0, vor) + quer * 3 + mitte * 0.2;
+      if (w < weit) { weit = w; bester = b; }
+    }
+    const r = rechts || runter, i = k.indexOf(jetzt);
+    (bester ?? k[(i + r + k.length) % k.length])?.focus({ preventScroll: true });
   }
 
   druecke(): void {
@@ -874,8 +931,13 @@ export class Oberflaeche {
     // Bild und Name sucht man in den Optionen, sie stehen beim Konto neben der Rangliste
     const profil = et('button', 'nurTitel', 'meinProfil');
     profil.type = 'button';
-    profil.addEventListener('click', () => { this.schliesse(); this.oeffneRangliste(); });
-    fuss.append(profil);
+    // Erst wenn das Fenster wirklich zu ist, sonst gilt das nächste gleich wieder als geschlossen
+    const danach = (tu: () => void) => () => { m.addEventListener('close', tu, { once: true }); this.schliesse(); };
+    profil.addEventListener('click', danach(() => this.oeffneRangliste()));
+    const raus = et('button', 'nurTitel verlassen', 'verlassen');
+    raus.type = 'button';
+    raus.addEventListener('click', danach(() => verlasse(this.wurzel, { offen: (an) => { this.offen = an; }, raus: () => this.online.ruhe(true), zurueck: () => this.online.ruhe(false) })));
+    fuss.append(raus, profil);
     if ('requestFullscreen' in document.documentElement) {
       const v = et('button', '', 'vollbild');
       v.type = 'button';

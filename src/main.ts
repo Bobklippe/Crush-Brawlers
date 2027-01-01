@@ -482,13 +482,13 @@ function zeigeStand(): void {
 }
 
 /** Controller bedient auch Titel und Siegerbild. */
-let padDavor = 0;
+let padDavor = 3;
 function padMenue(): void {
   const e = zusammen(...controller.lies());
-  const r = e.x > 60 || e.y < -60 ? 1 : e.x < -60 || e.y > 60 ? -1 : 0;
-  const lage = r + 2 + (e.tasten ? 8 : 0);
+  const x = e.x > 60 ? 1 : e.x < -60 ? -1 : 0, y = x ? 0 : e.y < -60 ? 1 : e.y > 60 ? -1 : 0;
+  const lage = (x || y * 2) + 3 + (e.tasten ? 8 : 0);
   if (lage === padDavor) return;
-  if (r && (padDavor & 7) === 2) oberflaeche.wandere(r);
+  if ((x || y) && (padDavor & 7) === 3) oberflaeche.wandere(x, y);
   if (e.tasten && !(padDavor & 8)) oberflaeche.druecke();
   padDavor = lage;
 }

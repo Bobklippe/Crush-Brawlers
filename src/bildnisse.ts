@@ -14,6 +14,10 @@ const GANZE = import.meta.glob<string>('./bild/ganz-*.webp', { eager: true, impo
 /** Ganze Figur auf dunklem Grund, erzeugt von `werkzeuge/ganzbild.mjs`. */
 export const ganzbild = (f: Wahl, kleid = 0): string => `url(${GANZE[`./bild/ganz-${f}${kleid > 0 && kleid < KLEIDER ? kleid + 1 : ''}.webp`]})`;
 
+const ARENEN = import.meta.glob<string>('./bild/arena-*.webp', { eager: true, import: 'default', query: '?url' });
+/** Kleines Bild einer Arena, erzeugt von `werkzeuge/arenabild.mjs`. */
+export const arenabild = (a: string): string => `url(${ARENEN[`./bild/arena-${a}.webp`]})`;
+
 /** Rundes Spielerbild für Listen. */
 export function kopfbild(b: Spielerbild | undefined): HTMLElement {
   const e = document.createElement('i');

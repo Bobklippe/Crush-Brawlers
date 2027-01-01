@@ -24,6 +24,7 @@
 - **Feste Regel vor jeder neuen Arena:** Zu jedem Hauptelement und jedem Schlagwort der Beschreibung (Bauten, Natur, Wesen, Epoche, Stimmung) von selbst gründlich im Internet recherchieren, bevor gebaut wird: echte Fotos, Gemälde,
   Berichte über Leveldesign und Licht. Dabei klären, wie man die gewünschte Stimmung erzeugt (Spannung, Fröhlichkeit, Grusel). Das gilt für den Vordergrund genauso wie für die Bilder im Hintergrund, die auch belebt sein sollen. Erkenntnisse kurz in die Notizen schreiben.
 - Vor jeder neuen Arena oder Figur zuerst echte Fotos und Vorbilder im Internet ansehen und die eigenen Bilder daran messen. Boden und Himmel müssen sich klar unterscheiden, nie alles in einer Farbe.
+- Nach jeder sichtbaren Änderung an einer Arena ihr Auswahlbild neu machen: `node werkzeuge/arenabild.mjs <adresse> [arena]`.
 
 ## Wetter und Effekte
 

@@ -52,6 +52,28 @@ So geht’s ohne Lobby: Im Hauptmenü auf „Crush wechseln“ tippen.
 - Skins ändern nur das Aussehen, nie die Stärke.
 - Neue Skins baut ihr wie bisher mit „Umbauen“ in der Sammlung. In der Lobby fehlt dieser Knopf, weil ihr sie sonst verlassen würdet.
 
+## Menüs, Lobby und Online
+
+### Neues Hauptmenü mit großem Spielen-Knopf | hauptmenue.jpg
+
+Der große goldene Knopf merkt sich, was ihr zuletzt gespielt habt, und bringt euch mit einem Tipp wieder dorthin. Darunter stehen alle Spielarten, ganz unten Rangliste und Clan. „Spiel verlassen“ findet ihr jetzt in den Einstellungen, das ist der Knopf mit den drei Strichen oben rechts.
+
+### Alles vor dem Kampf auf einem Bild | kampfauswahl.jpg
+
+Stärke, beide Crushes und die Arena wählt ihr jetzt zusammen, nicht mehr nacheinander. Die Arenen sind kleine Bilder aus dem Spiel. Alles bleibt gemerkt: Wer nichts ändern will, tippt zweimal und kämpft.
+
+So geht’s:
+
+1. „Spielen“ oder eine Spielart antippen.
+2. Oben die Stärke des Computers wählen.
+3. Das rote Feld seid ihr. Einen Crush antippen, dann steht er dort.
+4. Das Feld daneben antippen, es wird blau. Jetzt wählt ihr den Gegner aus denselben Karten.
+5. Eine Arena antippen, dann rechts unten auf „Kampf!“.
+
+- Ein roter Punkt auf der Karte heißt: Das bist du. Ein blauer: Das ist der Gegner.
+- Es ist schon Platz für 13 Crushes.
+- Mit Tastatur und Controller wandert ihr jetzt in alle vier Richtungen durch die Menüs.
+
 ## Werkzeuge fürs Team
 
 ### Neu: der Musik-Editor

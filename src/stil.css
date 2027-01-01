@@ -69,22 +69,14 @@ html, body {
 .auswahl { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1.1em; pointer-events: auto; }
 .titel .auswahl { visibility: hidden; }
 .titel.bereit .auswahl { visibility: visible; }
-.titel .staerke, .titel .frage, .titel.waehlt .auswahl:not(.staerke), .titel.waehlt .unter:not(.frage) { display: none; }
-.titel.waehlt .staerke { display: flex; }
 .titel .besetzung, .titel .figurfrage, .titel.besetzt .auswahl:not(.besetzung), .titel.besetzt .unter:not(.figurfrage) { display: none; }
 .titel.besetzt .figurfrage { display: block; } .titel.besetzt .besetzung { display: flex; }
-.besetzung { align-items: flex-end; gap: 14px 26px; max-width: min(92vw, 900px); }
-.besetzung .seite { display: flex; flex-wrap: wrap; gap: 8px; } .besetzung span.seite { flex-basis: 100%; color: var(--papier); font-size: 18px; text-shadow: 0 2px 8px rgb(20 8 40 / 0.9); }
-.besetzung .figuren { display: grid; grid-template-columns: repeat(4, auto); } .besetzung .figuren > span { grid-column: 1 / -1; }
 .besetzung .t1 { --f: #d6432c; } .besetzung .t2 { --f: #2f7fe0; }
 .auswahl .karte { position: relative; padding: 0 0 5px; width: min(25vh, 100px, 10.3vw); min-height: 0; overflow: hidden; border: 3px solid transparent; font-size: 18px; background: rgb(38 24 66 / 0.94); color: var(--papier); }
 .karte[aria-pressed=false] i { filter: saturate(0.45) brightness(0.62); }
 .karte i { display: block; aspect-ratio: 1.12; background: var(--nacht) center 22%/cover; margin-bottom: 4px; }
 .auswahl .karte[aria-pressed=true] { border-color: var(--f); background: var(--f); color: #fff; }
 .auswahl .karte:focus { outline: 3px solid var(--gold); outline-offset: 2px; }
-.besetzung .unten { display: flex; gap: 12px; flex-basis: 100%; }
-.titel.waehlt .frage { display: block; }
-.staerke .zurueck { margin-left: 14px; }
 .spielt .titel, .spielt .titel * { pointer-events: none; }
 .spielt .titel .auswahl { visibility: hidden; transition: visibility 0s 0.5s; }
 .auswahl button {
@@ -291,10 +283,8 @@ html, body {
 /* Flache Handys: Für die Figurenwahl macht der Schriftzug Platz */
 @media (max-height: 480px) {
   .titel.besetzt h1 { display: none; }
-  .titel.besetzt .figurfrage { font-size: 24px; margin: 0 0 6px; }
-  .auswahl .karte { width: min(31vh, 112px, 9.1vw); } .besetzung { gap: 10px 14px; } .besetzung .seite { gap: 6px; }
+  .auswahl .karte { width: min(31vh, 112px, 9.1vw); }
 }
-.besetzung .kampflos, .besetzung .kampflos:focus { background: var(--gold); color: #2a1740; }
 
 /* Tasten einstellen: Menü wird durchsichtig, nur der Regler und das Gamepad bleiben */
 /* Stick oder Digipad verschieben */
@@ -513,10 +503,6 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 @keyframes boe { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 .raum .wertet.nicht { color: inherit; opacity: 0.75; }
 
-.besetzung .orte { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--papier); font-size: 18px; text-shadow: 0 2px 8px rgb(20 8 40 / 0.9); }
-.besetzung .orte .ort { font-size: 18px; padding: 8px 14px; }
-.besetzung .orte .ort[aria-pressed='true'] { background: var(--gold); color: #2a1740; }
-@media (max-height: 480px) { .besetzung .orte { gap: 5px; } .besetzung .orte .ort { font-size: 16px; padding: 8px 9px; } }
 
 /* Wer außerhalb des Bildes steht: Schild am Rand mit Pfeil in seine Richtung */
 .marke[data-fern]:not([data-fern='']) { overflow: visible; box-shadow: 0 0 0 2px var(--papier); }
@@ -537,11 +523,9 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 }
 
 /* Hauptbildschirm: links das Menü, rechts die eigene Figur zum Drehen */
-.titel .hauptwahl { display: grid; grid-template-columns: repeat(2, max-content); max-width: 54vw; gap: 12px; }
 .titel.bereit .hauptwahl button { width: 100%; }
-.titel .hauptwahl .computer { grid-column: 1 / -1; }
-.titel.waehlt .auswahl:not(.staerke), .titel.besetzt .auswahl:not(.besetzung), .titel.sammelt > :not(.sammlung, .held, .app, .zurueckknopf), .titel:not(.sammelt) .sammlung, .titel .held { display: none !important; }
-.titel.bereit:not(.waehlt, .besetzt, .imRaum) .held { display: flex !important; }
+.titel.besetzt .auswahl:not(.besetzung), .titel.sammelt > :not(.sammlung, .held, .app, .zurueckknopf), .titel:not(.sammelt) .sammlung, .titel .held { display: none !important; }
+.titel.bereit:not(.besetzt, .imRaum) .held { display: flex !important; }
 .held { position: absolute; right: 0; top: 0; bottom: 0; width: 44vw; align-items: flex-end; justify-content: center; padding-bottom: max(3.5vh, env(safe-area-inset-bottom)); pointer-events: auto; touch-action: none; cursor: grab; }
 .held:active { cursor: grabbing; }
 .spielt .held, .spielname .held { display: none !important; }
@@ -549,7 +533,7 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .held .sammlungsknopf b { font: 400 min(5.6vh, 25px)/1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
 .held .sammlungsknopf:hover, .held .sammlungsknopf:focus-visible { background: #43306b; outline: 0; border-color: var(--gold); }
 .sammelt .held .sammlungsknopf { visibility: hidden; }
-.titel.bereit > .unter:not(.frage, .figurfrage, .raumfrage) { display: none; }
+.titel.bereit > .unter:not(.figurfrage, .raumfrage) { display: none; }
 
 /* Charaktersammlung */
 .titel.sammelt .sammlung { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: min(2vh, 12px); width: min(52vw, 560px); margin: 0; padding: min(3vh, 20px) 22px; border-radius: 20px; background: linear-gradient(115deg, rgb(40 24 70 / 0.94), rgb(29 18 51 / 0.86)); box-shadow: 0 20px 60px rgb(10 4 24 / 0.5); max-height: calc(100% - 16px); overflow-y: auto; touch-action: pan-y; --f: #d6432c; }
@@ -567,12 +551,12 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .raum .designWeiter { display: grid; justify-items: center; line-height: 1.1; padding: 6px 12px; } .raum .designWeiter b { color: var(--gold); font-weight: 600; }
 .platz .spielt { color: var(--gold); }
 @media (max-height: 480px) {
-  .titel h1 { font-size: min(14vh, 7.4vw); } .titel .unter:not(.frage, .figurfrage) { display: none; }
+  .titel h1 { font-size: min(14vh, 7.4vw); } .titel .unter:not(.figurfrage) { display: none; }
   .titel.bereit .auswahl { margin-top: 0.8em; } .titel .hauptwahl { gap: 9px; } .auswahl button { min-height: 48px; }
   .titel.sammelt { padding-left: max(14px, env(safe-area-inset-left)); } .titel.sammelt .sammlung { width: min(56vw, 500px); padding: 9px 14px; gap: 6px; border-radius: 14px; }
   .sammlung .reihe .karte { flex-basis: min(23vh, 92px); font-size: 15px; } .sammlung .kampflos { min-height: 44px; padding: 2px 20px; } .sammlung .design { max-width: 44px; } .sammlung .designs > span { display: none; }
 }
-.titel.imRaum .hauptwahl, .titel.waehlt .hauptwahl, .titel.besetzt .hauptwahl { display: none; }
+.titel.imRaum .hauptwahl, .titel.besetzt .hauptwahl { display: none; }
 
 /* Wunschliste: eingeklappt nur eine Zeile, der Pfeil sitzt rechts oben im Kästchen */
 .menue.wunschliste article { padding: 0 12px; grid-template-columns: minmax(0, 1fr); } .menue.wunschliste article > :last-child:not(.zeile1) { margin-bottom: 12px; }
@@ -589,14 +573,14 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 }
 .zurueckknopf svg { width: 26px; height: 26px; fill: none; stroke: var(--gold); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
 .zurueckknopf:hover, .zurueckknopf:focus-visible { background: #43306b; }
-.titel:not(.waehlt, .besetzt, .imRaum, .sammelt) .zurueckknopf, .spielt .titel .zurueckknopf, .spielname .titel .zurueckknopf, .versetzt .menue .zurueckknopf { display: none; }
+.titel:not(.besetzt, .imRaum, .sammelt) .zurueckknopf, .spielt .titel .zurueckknopf, .spielname .titel .zurueckknopf, .versetzt .menue .zurueckknopf { display: none; }
 
 /* Kleine Bildschirme: nur der Pfeil, so groß wie der Einstellungsknopf gegenüber. Was sonst darunter läge, rückt zur Seite */
 @media (max-height: 480px), (max-width: 1100px) {
   .raum .freunde button, .raum .spalten > :last-child button { white-space: normal; line-height: 1.1; }
   :root { --rueck: calc(max(12px, env(safe-area-inset-left)) + 56px); }
   .zurueckknopf, .menue .zurueckknopf, .verschieben .zurueckknopf { width: 48px; padding: 0; justify-content: center; } .zurueckknopf span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .titel.besetzt .figurfrage { padding-left: 34px; } .titel.sammelt { padding-left: var(--rueck); } .titel.sammelt .sammlung { width: min(52vw, 500px); }
+  .titel.sammelt { padding-left: var(--rueck); } .titel.sammelt .sammlung { width: min(52vw, 500px); }
   .rang { margin-left: var(--rueck); margin-right: max(8px, env(safe-area-inset-right)); width: auto; } .titel.imRaum .raum { width: auto; margin-left: var(--rueck); margin-right: max(8px, env(safe-area-inset-right)); }
 }
 
@@ -739,3 +723,52 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .plaetze8 .platz .fuss .umziehen { flex-basis: max-content; padding: 3px 12px; border-radius: 10px; background: #14877c; color: #fff; font-size: 15px; line-height: 1.3; }
 @media (max-height: 480px) and (orientation: landscape) { .sammlung .skintitel { display: none; } .sammlung .skinwahl .skin { width: 82px; } .sammlung .skinwahl .skin i { width: 72px; height: 60px; background-position: center 20%; } .plaetze8 .platz .fuss .umziehen { padding: 1px 8px; font-size: 14px; } }
 .sammlung .mitSkin .design { background-size: 138% !important; background-position: center 100% !important; }
+
+/* Hauptmenü: ein großer Knopf für das zuletzt Gespielte, darunter die Spielarten, ganz unten Rangliste und Clan */
+.titel .hauptwahl { display: flex; flex-wrap: wrap; gap: 11px; width: min(51vw, 520px); }
+.titel.bereit .hauptwahl :is(.art, .neben) { flex: 1 1 40%; width: auto; }
+.titel.bereit .hauptwahl .spielen { flex: 1 0 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: min(20vh, 104px); color: #2a1740; background: linear-gradient(#ffdc86, var(--gold) 55%, #f3a93c); border-radius: 18px; box-shadow: 0 6px 0 #a8591d, 0 14px 30px rgb(20 8 40 / 0.45); }
+.hauptwahl .spielen b { font: 400 min(9.4vh, 46px)/1 'Bowlby One', Impact, sans-serif; text-transform: uppercase; letter-spacing: 0.02em; }
+.hauptwahl .spielen .was { font-size: min(4.9vh, 21px); line-height: 1.1; opacity: 0.85; }
+.titel.bereit .hauptwahl .spielen:hover { background: linear-gradient(#ffe7a8, #ffd377 55%, #f8b64e); }
+.titel.bereit .hauptwahl .spielen:focus { color: #2a1740; background: linear-gradient(#ffe7a8, #ffd377 55%, #f8b64e); transform: none; box-shadow: 0 6px 0 #a8591d, 0 0 0 4px var(--papier); }
+.titel.bereit .hauptwahl .spielen:active { transform: translateY(4px); box-shadow: 0 2px 0 #a8591d; }
+.hauptwahl .neben { min-height: 46px; font-size: min(5vh, 21px); background: rgb(29 18 51 / 0.5); box-shadow: none; }
+/* Am Handy fehlt „Zu zweit“, dort passen die drei Spielarten nebeneinander */
+@media (pointer: coarse) { .titel.bereit .hauptwahl .art { flex: 1 1 auto; padding-inline: 10px; font-size: min(5.6vh, 2.55vw, 25px); white-space: nowrap; } }
+
+/* Vor dem Kampf: Stärke, beide Crushes und die Arena auf einem Bild. Rechts bleibt die eigene Figur frei, darunter liegt der Kampfknopf am Daumen */
+.titel .besetzung, .titel .figurfrage { display: none; }
+.titel.besetzt > :not(.figurfrage, .besetzung, .zurueckknopf) { display: none; }
+.titel.besetzt .figurfrage { display: block; margin: 0 0 12px; font: 400 min(6vh, 34px)/1.1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
+.titel.bereit.besetzt .besetzung { display: grid; grid-template-columns: minmax(0, 1fr); gap: min(2.2vh, 16px); width: min(57vw, 760px); margin: 0; }
+.besetzung button { min-width: 0; }
+.besetzung .staerke { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; } .besetzung .staerke[hidden] { display: none; }
+.besetzung .staerke button { min-height: 46px; padding: 2px 8px; font-size: min(5vh, 21px); white-space: nowrap; }
+.besetzung .staerke [aria-pressed=true] { background: var(--gold); color: #2a1740; }
+.besetzung .staerke button:focus, .besetzung .platzwahl:focus, .besetzung .ort:focus { transform: none; outline: 3px solid var(--papier); outline-offset: 2px; }
+.besetzung .staerke button:focus:not([aria-pressed=true]), .besetzung .platzwahl:focus { background: #43306b; color: var(--papier); }
+.besetzung .t1 { --f: #d6432c; } .besetzung .t2 { --f: #2f7fe0; } .besetzung .crushes { --f: #d6432c; } .besetzung.fuerGegner .crushes { --f: #2f7fe0; }
+.plaetze2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.besetzung .platzwahl { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 4px 12px 4px 5px; text-align: left; border: 3px solid transparent; background: rgb(29 18 51 / 0.72); }
+.platzwahl i { flex: none; width: 50px; height: 50px; border-radius: 50%; border: 3px solid var(--f); box-sizing: border-box; background: var(--nacht) center 20%/cover; }
+.platzwahl .worte { display: grid; line-height: 1.12; min-width: 0; font-size: 17px; } .platzwahl .worte > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .platzwahl b { font-size: 22px; font-weight: 600; }
+.besetzung .platzwahl[aria-pressed=true], .besetzung .platzwahl[aria-pressed=true]:focus { background: var(--f); color: #fff; } .platzwahl[aria-pressed=true] i { border-color: #fff; }
+.crushes { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; }
+.besetzung .crushes .karte { width: auto; font-size: min(4.6vh, 19px); line-height: 1.15; } .besetzung .crushes .karte > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crushes.zweireihig { gap: 6px; } .besetzung .crushes.zweireihig .karte { font-size: min(4vh, 1.85vw, 16px); padding-bottom: 2px; } .crushes .karte[aria-pressed=false] i { filter: saturate(0.7) brightness(0.82); } .zweireihig .karte i { aspect-ratio: 1.3; margin-bottom: 1px; }
+.crushes .karte::before, .crushes .karte::after { position: absolute; z-index: 1; top: 5px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid #fff; }
+.crushes .istIch::before { content: ''; left: 5px; background: #d6432c; } .crushes .istEr::after { content: ''; right: 5px; background: #2f7fe0; }
+.besetzung .orte { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.besetzung .ort, .besetzung .ort:hover, .besetzung .ort:focus { position: relative; display: flex; align-items: flex-end; aspect-ratio: 16 / 10; min-height: 0; padding: 0; overflow: hidden; border: 3px solid transparent; color: var(--papier); background: var(--nacht) center/cover; background-clip: border-box; }
+.ort span { width: 100%; padding: 14px 3px 3px; font-size: min(4.2vh, 17px); line-height: 1.05; text-align: center; white-space: nowrap; background: linear-gradient(transparent, rgb(20 10 40 / 0.9) 60%); }
+.besetzung .ort[aria-pressed=false] { filter: saturate(0.8) brightness(0.84); } .besetzung .ort[aria-pressed=false]:is(:hover, :focus) { filter: none; }
+.besetzung .ort[aria-pressed=true] { border-color: var(--gold); } .ort[aria-pressed=true] span { color: var(--gold); }
+.besetzung .kampflos, .besetzung .kampflos:focus { position: absolute; right: max(4vw, env(safe-area-inset-right) + 20px); bottom: max(5vh, env(safe-area-inset-bottom) + 14px); min-width: min(27vw, 300px); min-height: min(18vh, 84px); font: 400 min(8.6vh, 40px)/1 'Bowlby One', Impact, sans-serif; text-transform: uppercase; color: #2a1740; background: linear-gradient(#ffdc86, var(--gold) 55%, #f3a93c); border-radius: 18px; box-shadow: 0 6px 0 #a8591d, 0 14px 30px rgb(20 8 40 / 0.45); transform: none; }
+.besetzung .kampflos:focus { box-shadow: 0 6px 0 #a8591d, 0 0 0 4px var(--papier); } .besetzung .kampflos:active { transform: translateY(4px); }
+@media (max-height: 480px), (max-width: 1100px) { .titel.besetzt { padding-left: var(--rueck); } .titel.besetzt .figurfrage { margin-left: 0; } .titel.bereit.besetzt .besetzung { width: 55vw; } }
+@media (max-height: 480px) {
+  .titel.besetzt .figurfrage { margin-bottom: 7px; font-size: 22px; } .titel.besetzt.mitStaerke .figurfrage { display: none; }
+  .titel.bereit.besetzt .besetzung { gap: 8px; margin: 0; } .besetzung .platzwahl { min-height: 48px; padding-block: 1px; } .platzwahl i { width: 42px; height: 42px; } .platzwahl .worte { font-size: 15px; } .platzwahl b { font-size: 19px; }
+  .crushes, .besetzung .orte { gap: 6px; } .ort span { padding-inline: 0; font-size: min(15px, 1.78vw); }
+}

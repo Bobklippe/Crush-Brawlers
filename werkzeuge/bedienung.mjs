@@ -55,13 +55,13 @@ async function tasten() {
 async function handy() {
   const s = await oeffne({ viewport: { width: 851, height: 393 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await s.goto(adresse); await s.waitForSelector('.titel.bereit', { timeout: 40000 });
-  await s.tap('.titel .ueben'); await s.tap('.t1 .onno'); await s.tap('.t2 .tilda');
-  pruefe('Figurenwahl passt aufs Handy', await s.evaluate(() => [...document.querySelectorAll('.besetzung button')].every((k) => { const r = k.getBoundingClientRect(); return r.width >= 44 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })));
+  await s.tap('.titel .ueben'); await s.tap('.crushes .onno'); await s.tap('.platzwahl.t2'); await s.tap('.crushes .tilda');
+  pruefe('Figurenwahl passt aufs Handy', await s.evaluate(() => [...document.querySelectorAll('.besetzung button')].filter((k) => k.checkVisibility()).every((k) => { const r = k.getBoundingClientRect(); return r.width >= 44 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })));
   for (const g of ['tilda', 'onno', 'adnaya', 'kai', 'sojina']) {
-    await s.tap(`.besetzung .t1 .karte.${g}`); await s.tap(`.besetzung .t2 .karte.${g}`);
-    pruefe(`${g} kann gegen sich selbst antreten`, await s.evaluate((g) => [1, 2].every((t) => document.querySelector(`.besetzung .t${t} .karte.${g}`).getAttribute('aria-pressed') === 'true'), g));
+    for (const t of [1, 2]) { await s.tap(`.platzwahl.t${t}`); await s.tap(`.crushes .karte.${g}`); }
+    pruefe(`${g} kann gegen sich selbst antreten`, await s.evaluate((g) => document.querySelector(`.crushes .karte.${g}`).matches('.istIch.istEr'), g));
   }
-  await s.tap('.besetzung .t1 .karte.onno'); await s.tap('.besetzung .t2 .karte.tilda');
+  await s.tap('.platzwahl.t1'); await s.tap('.crushes .onno'); await s.tap('.platzwahl.t2'); await s.tap('.crushes .tilda');
   await s.tap('.kampflos'); await s.waitForTimeout(900);
   pruefe('Gewählte Figuren stehen in der Arena', (await s.evaluate(() => window.runde().figuren.join())) === 'onno,tilda');
   pruefe('Gamepad erscheint', await s.evaluate(() => document.querySelector('.gamepad').classList.contains('an')));
@@ -137,8 +137,9 @@ async function pad() {
   const k = (i, an) => s.evaluate(([n, w]) => { window.pad.buttons[n] = { pressed: w, value: +w }; }, [i, an]);
   /** So lange halten, dass das Spiel den Knopf in mehreren Bildern sieht, auch wenn es gerade noch lädt. */
   const bilder = () => s.evaluate(() => new Promise((r) => { let n = 0; const g = () => (++n > 5 ? r() : requestAnimationFrame(g)); g(); }));
-  // Fünfmal nach links: über „Figur wechseln“, „Verlassen“, „Clan“ und „Rangliste“ zu „Frei üben“
-  for (let i = 0; i < 5; i++) { await s.evaluate(() => { window.pad.axes[0] = -1; }); await bilder(); await s.waitForTimeout(80); await s.evaluate(() => { window.pad.axes[0] = 0; }); await bilder(); await s.waitForTimeout(80); }
+  // Vom großen Knopf zweimal nach unten und einmal nach rechts: „Gegen den Computer“, „Zu zweit“, „Frei üben“
+  for (const [achse, w] of [[1, 1], [1, 1], [0, 1]]) { await s.evaluate(([a, w]) => { window.pad.axes[a] = w; }, [achse, w]); await bilder(); await s.waitForTimeout(80); await s.evaluate((a) => { window.pad.axes[a] = 0; }, achse); await bilder(); await s.waitForTimeout(80); }
+  pruefe('Controller wandert zu „Frei üben“', await s.evaluate(() => document.activeElement.classList.contains('ueben')));
   for (let i = 0; i < 2; i++) { await k(0, true); await bilder(); await s.waitForTimeout(100); await k(0, false); await bilder(); await s.waitForTimeout(100); }
   pruefe('Controller startet das Spiel', await s.evaluate(() => document.querySelector('#spiel').classList.contains('spielt')));
   const st = async (n) => { await k(n, true); await bilder(); await k(n, false); await bilder(); await s.waitForTimeout(200); return s.evaluate(() => document.querySelector('.pause').open); };
@@ -207,12 +208,15 @@ async function computer() {
   await s2.goto(adresse); await s2.waitForSelector('.titel.bereit', { timeout: 40000 });
   pruefe('Alte Einstellung hält nicht auf Deutsch fest', (await s2.textContent('.titel .computer')) === 'Versus Computer');
   const wo = () => s2.evaluate(() => document.activeElement.className);
-  await s2.keyboard.press('Enter'); pruefe('Mittel ist vorgewählt', (await wo()) === 'mittel');
-  await s2.keyboard.press('Escape'); pruefe('Escape führt zurück', (await wo()) === 'computer');
-  await s2.keyboard.press('Enter'); await s2.keyboard.press('ArrowRight'); await s2.keyboard.press('Enter'); pruefe('Danach ist Kampf vorgewählt', (await wo()) === 'kampflos'); await s2.keyboard.press('Escape'); pruefe('Zurück zur Stufe', (await wo()) === 'schwer'); await s2.keyboard.press('Enter'); await s2.keyboard.press('Enter'); await s2.waitForTimeout(400);
+  const stufe = () => s2.evaluate(() => document.querySelector('.staerke [aria-pressed=true]').className);
+  await s2.keyboard.press('Enter'); pruefe('Mittel und Kampf sind vorgewählt', (await stufe()) === 'mittel' && (await wo()) === 'kampflos');
+  await s2.keyboard.press('Escape'); pruefe('Escape führt zurück', (await wo()) === 'spielen');
+  await s2.keyboard.press('Enter'); await s2.focus('.staerke .mittel'); await s2.keyboard.press('ArrowRight'); pruefe('Pfeil nach rechts geht zur nächsten Stufe', (await wo()) === 'schwer'); await s2.keyboard.press('Space');
+  await s2.keyboard.press('ArrowDown'); pruefe('Pfeil nach unten geht eine Zeile tiefer', (await wo()).startsWith('platzwahl t2'), await wo()); await s2.keyboard.press('ArrowDown'); await s2.keyboard.press('ArrowDown'); pruefe('Und weiter bis zu den Arenen', (await wo()).startsWith('ort '), await wo());
+  await s2.keyboard.press('ArrowDown'); pruefe('Ganz unten liegt der Kampfknopf', (await wo()) === 'kampflos', await wo()); await s2.keyboard.press('Enter'); await s2.waitForTimeout(400);
   pruefe('Schwer startet mit der Tastatur', (await s2.evaluate(() => window.runde().gegner)) === 'schwer' && (await s2.textContent('.tafel.t2 .name')) === 'Hard');
   await s2.click('.rad'); await s2.click('.pause .optionen'); await s2.selectOption('select.sprache', 'de'); await s2.reload(); await s2.waitForSelector('.titel.bereit', { timeout: 40000 });
-  await s2.keyboard.press('Enter'); pruefe('Stufe und Sprache bleiben gemerkt', (await wo()) === 'schwer' && (await s2.textContent('.staerke .schwer')) === 'Schwer');
+  await s2.keyboard.press('Enter'); pruefe('Stufe und Sprache bleiben gemerkt', (await stufe()) === 'schwer' && (await s2.textContent('.staerke .schwer')) === 'Schwer');
   await s2.click('.rad'); await s2.click('.reiterwahl button:nth-child(2)');
   const zt = () => s2.evaluate(() => [document.querySelectorAll('.kombo').length, document.querySelector('.kombo .taste.angriff')?.textContent].join());
   const offen = () => s2.evaluate(() => [...document.querySelectorAll('.bereiche')].map((d) => +d.open).join());

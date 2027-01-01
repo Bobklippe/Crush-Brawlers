@@ -23,13 +23,12 @@ for (const [b, h, finger] of [[1280, 720, false], [851, 393, true], [667, 375, t
     const heim = await s.evaluate(() => !document.querySelector('dialog[open]') && !/waehlt|besetzt|imRaum|sammelt/.test(document.querySelector('.titel').className));
     if (!heim) { schlecht++; console.log('NICHT ZURÜCK', b, name, await s.evaluate(() => document.querySelector('.titel').className)); }
   };
-  await pruefe('Stärke', ['.hauptwahl .computer']);
-  await pruefe('Figuren', ['.hauptwahl .computer', '.staerke .mittel'], 2);
+  await pruefe('Vor dem Kampf', ['.hauptwahl .spielen']);
   await pruefe('Sammlung', ['.sammlungsknopf']);
   await pruefe('Einstellungen', ['.rad']);
   await pruefe('Rangliste', ['.rangknopf']);
   await pruefe('Clan', ['.clanknopf']);
-  await pruefe('Verlassen', ['.hauptwahl .verlassen']);
+  await pruefe('Verlassen', ['.rad', '.menue .verlassen']);
   await pruefe('Lobby', ['.hauptwahl .online']);
   console.log(b, h, 'Knopf bei', platz); await s.context().close();
 }

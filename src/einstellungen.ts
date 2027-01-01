@@ -7,6 +7,8 @@ export const STICK_VORGABE = { stickWeit: 0.25, stickHoch: 0.25 } as const;
 export const STAERKEN = Object.keys(LERNEN) as Staerke[];
 export type Wahl = 'tilda' | 'onno' | 'adnaya' | 'kai' | 'sojina';
 export const WAHL: readonly Wahl[] = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'];
+export type Modus = 'computer' | 'zwei' | 'ueben' | 'online';
+export const MODI: readonly Modus[] = ['computer', 'online', 'zwei', 'ueben'];
 export type Stufe = 'niedrig' | 'mittel' | 'hoch' | 'sehrhoch';
 
 export interface Einstellungen {
@@ -28,6 +30,8 @@ export interface Einstellungen {
   /** Zeigt oben links, wie flüssig das Spiel läuft. */
   bildrate: boolean;
   sprache: 'de' | 'en';
+  /** Zuletzt gespielte Art. Der große Spielen-Knopf führt wieder dorthin. */
+  zuletzt: Modus;
   /** Zuletzt gewählter Computergegner. */
   gegner: Staerke;
   /** Zuletzt gewählte Figuren: deine und die des Gegners. */
@@ -47,7 +51,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, ...STICK_VORGABE, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, skin: {}, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, ...STICK_VORGABE, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', zuletzt: 'computer', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, skin: {}, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -64,6 +68,7 @@ function lade(): Einstellungen {
       if (typeof r.digipad === 'boolean') e.digipad = r.digipad;
       // Bis Fassung 1 wurde Deutsch ungefragt mitgespeichert, das war keine Wahl
       if (r.fassung === 2 && (r.sprache === 'de' || r.sprache === 'en')) e.sprache = r.sprache;
+      e.zuletzt = MODI.find((m) => m === r.zuletzt) ?? e.zuletzt;
       e.gegner = STAERKEN.find((s) => s === r.gegner) ?? e.gegner;
       if (Array.isArray(r.figuren) && r.figuren.length === 2 && r.figuren.every((f) => WAHL.includes(f as Wahl))) e.figuren = [...r.figuren] as [Wahl, Wahl];
       const kleid = r.kleid as Partial<Record<Wahl, unknown>> | undefined;
