@@ -16,6 +16,12 @@
 - Sojina (keltische Kriegerprinzessin, fünfte Figur) ist spielbar. Das Spielmodell baut `blender/sojina_spiel.py` aus der gewählten Mischung H (`sojina_teile.py`; `SPAR` und `VORN` machen die Haare fürs Spiel leichter und das Gesicht frei), `blender/sojina.py` ist nur für die Dia-Show.
   Konterhaltung (`kontert` in `angriffe.ts`, `wartet` im Zustand, Abwehr in `schleudere`), Geisterritter als Super (`ritte` in `geschosse.ts`, `RITTER` in `werte.ts`), ihr Bild samt Splittern macht `src/bild/ritter.ts`, Ritter und König stehen in `blender/dinge.py`. Prüfen mit `node werkzeuge/sojina.mjs <adresse> [arena] [Namen]`.
 
+## Gesichter mit echter Anatomie (Entwurf, noch nicht im Spiel)
+- `blender/echtkopf.py` formt Köpfe aus `blender/kopfbasis.npz` (Durchschnittsköpfe Frau und Mann aus Google GNM Head, Apache 2.0, Lizenz daneben, neu erzeugen mit `kopfbasis.py`, Modelldaten lokal in `.werkzeuge/gnm/`). `STUFEN`: Augengröße, Nase, Kiefer, Mund, Lächeln. Alle Frisuren aus `koepfe.py` passen darauf.
+- Ansehen: `python blender/echtkopf.py bilder [kahl] A W M V`. Spielmodell: `ECHT=M python blender/tilda.py export`.
+- **Seitenansicht kahl prüfen:** Hinterkopf auf Augenhöhe am weitesten hinten, Nacken springt erst auf Mundhöhe ein, um etwa ein Achtel der Kopftiefe.
+- Falten unter den Augen machen alt, dort stark glätten. Wimpernstrich auf den Lidrand legen, er macht den Blick.
+
 ## Anleitung im Spiel
 
 - Jede Figur bekommt in `src/anleitung.ts` alle Angriffe und Kombos, auf Deutsch und Englisch.

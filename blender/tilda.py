@@ -447,7 +447,10 @@ def bauen(dazu=None, kopf=None):
         von, bis = F.marken["gesicht"][0], F.marken["haare"][1]
         F = koepfe.teilform(F, [(0, von), (bis, len(F.p))])
         koepfe.GROB = True
-        koepfe.gesicht(F, koepfe.GESICHTER[kopf]); koepfe.FRISUREN[kopf](F)
+        echt = os.environ.get("ECHT")          # Entwurf aus echtkopf.py: W, M oder V
+        if echt: import echtkopf; echtkopf.gesicht(F, echtkopf.STUFEN[echt], koepfe.GESICHTER[kopf])
+        else: koepfe.gesicht(F, koepfe.GESICHTER[kopf])
+        koepfe.FRISUREN[kopf](F)
     if dazu:
         dazu(F)
     zopf_ordnen(F)
