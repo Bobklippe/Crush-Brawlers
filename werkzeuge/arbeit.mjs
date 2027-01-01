@@ -5,7 +5,7 @@
 // Lange Texte aus einer Datei, je Zeile ein Punkt, Langform bis 3000 Zeichen je Sprache: node werkzeuge/arbeit.mjs datei punkte.txt
 // Fünftes Feld: geschätzte Dauer, gehört an ALLES in Arbeit, nur nicht an Ideen. „10-20m“ zählt sofort herunter, „wartet 1-3h“ nennt nur die Dauer, ein ? am Ende heißt schwer einzuschätzen. Ändert sich die Schätzung, beginnt die Uhr neu.
 // Sechstes Feld: „idee“ oder „umbau“ (ohne Angabe umbau). Siebtes: wann es dazukam, „2026-12-31 12:00“, ohne Angabe merkt sich der Server den ersten Zeitpunkt.
-// Sechstes Feld auch „news“ (rotes N). Achtes: PDF auf den Team-Server legen und verlinken, „Titel>Title>pfad/datei.pdf“, gleicher Dateiname behält den Link. Neuntes: „fest“ heftet einen NEUEN Punkt gleich an, danach entscheidet der Clan-Chef im Spiel.
+// Sechstes Feld auch „news“: steht im eigenen Feld „Newsletter“ über „In Bearbeitung“. Achtes: PDF auf den Team-Server legen und verlinken, „Titel>Title>pfad/datei.pdf“, gleicher Dateiname behält den Link. Neuntes: „fest“ heftet einen NEUEN Punkt gleich an, danach entscheidet der Clan-Chef im Spiel.
 // Prüfen, nur lokal mit Bildern (nur quer, hochkant verlangt das Spiel das Drehen): SERVER=http://localhost:8788 node werkzeuge/arbeit.mjs pruefe, mit SPRACHE=de davor auf Deutsch
 // Grünes Feld „Jetzt gerade“, bei JEDER Nachricht des Nutzers und jedem Schritt: node werkzeuge/arbeit.mjs jetzt laeuft|wartet|pause "Deutsch|English[|Langform|long form[|Dauer]]", leeren: jetzt leer. Die vorige Meldung rutscht von selbst in den Verlauf.
 import './knapp.mjs';
@@ -111,11 +111,14 @@ try {
     await klapp(); await s.fill('.arbeit input', 'FUSSBALL'); pruefe(`${art}: Ohne Treffer steht das da`, await s.locator('.arbeit li.ohne').count() === 1);
     await s.fill('.arbeit input', /^de/.test(await s.evaluate(() => document.documentElement.lang)) ? 'FUßBALL' : 'NUMBER 17'); pruefe(`${art}: Suche findet einen Punkt`, await s.locator('.arbeit li li').count() === 1 && await s.locator('.arbeit li li').isVisible());
     await s.locator('.arbeit b').click(); pruefe(`${art}: Daneben tippen schließt, der Knopf zeigt den Suchtext`, !(await liste.isVisible()) && /17|BALL/.test(await s.textContent('.arbeit .waehlt')));
-    await ruf([...punkte, news]); await s.evaluate(() => document.querySelector('.clanfenster').close()); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.arbeit li.news');
-    const n = s.locator('.arbeit li.news'); await n.locator('summary').click(); await n.locator('.hefter').click(); await s.waitForSelector('.arbeit .hefter[aria-pressed=true]');
-    pruefe(`${art}: Angeheftet steht es bei jeder Ordnung oben, der Link stimmt`, await erste().evaluate((e) => e.classList.contains('news')) && (await n.locator('a.blatt').getAttribute('href')).endsWith(pfad));
-    await s.evaluate(() => { document.querySelector('.arbeit ul').scrollTop = 0; }); await s.waitForTimeout(300); await s.screenshot({ path: `pruefbilder/arbeit_${art}_news.png` });
-    await n.locator('.hefter').click(); await s.waitForSelector('.arbeit li.news .hefter[aria-pressed=false]'); pruefe(`${art}: Nochmal drücken löst es`, await s.locator('.arbeit .nadel.fest').count() === 0);
+    await ruf([...punkte, news]); await s.evaluate(() => document.querySelector('.clanfenster').close()); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.brief summary');
+    const n = s.locator('.brief'), kopf = n.locator('summary'), link = n.locator('a.blatt');
+    pruefe(`${art}: Der Newsletter hat ein eigenes Feld über „In Bearbeitung“ und steht nicht in der Liste`, await s.evaluate(() => document.querySelector('.brief').getBoundingClientRect().bottom <= document.querySelector('.arbeit').getBoundingClientRect().top && !/Newsletter/.test(document.querySelector('.arbeit').textContent)));
+    pruefe(`${art}: Der Newsletter ist erst zu`, !(await link.isVisible())); await s.screenshot({ path: `pruefbilder/arbeit_${art}_news_zu.png` });
+    await kopf.click(); pruefe(`${art}: Antippen klappt ihn auf, der Link stimmt`, await link.isVisible() && (await link.getAttribute('href')).endsWith(pfad)); await s.waitForTimeout(300); await s.screenshot({ path: `pruefbilder/arbeit_${art}_news.png` });
+    await kopf.click(); pruefe(`${art}: Nochmal antippen klappt ihn zu`, !(await link.isVisible()));
+    const h = s.locator('.arbeit .hefter').first(); await klappe(); if (!(await h.isVisible())) await s.locator('.arbeit li li summary').first().click(); await h.click(); await s.waitForSelector('.arbeit .hefter[aria-pressed=true]'); pruefe(`${art}: Angeheftetes steht oben`, await s.locator('.arbeit > ul > li').first().locator('.nadel.fest').count() === 1);
+    await h.click(); await s.waitForFunction(() => !document.querySelector('.arbeit .nadel.fest')); pruefe(`${art}: Nochmal drücken löst es`, true);
     await ruf(punkte);
     if (art === 'pc') { await ruf([]); await s.keyboard.press('Escape'); await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .spalten'); await s.waitForSelector('.arbeit p'); pruefe('Ohne Punkte steht da, dass nichts in Arbeit ist', await s.locator('.arbeit li').count() === 0); await s.waitForTimeout(500); await s.screenshot({ path: 'pruefbilder/arbeit_leer.png' }); }
     await ctx.close();

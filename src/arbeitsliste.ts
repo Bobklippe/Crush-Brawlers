@@ -4,9 +4,9 @@ import type { Dauer } from './restzeit';
 export interface Arbeitspunkt { de: string; en: string; mehrDe?: string; mehrEn?: string; dauer?: Dauer; art?: 'idee' | 'umbau' | 'news'; kam?: number; /** Vom Clan-Chef angeheftet, steht bei jeder Ordnung oben. */ fest?: boolean; /** Eine PDF auf dem Team-Server mit ihrem Titel. */ blatt?: { pfad: string; de: string; en: string } }
 /** Das Stichwort eines Punkts für die Überzeile: ohne „Neu:“ davor und ohne Erklärung dahinter. */
 export const stichwort = (kurz: string): string => kurz.replace(/^(Neu|New|Fertig|Done|Danach|Next|Bitte testen|Please test): /, '').split(/: |, /)[0]!;
-/** News und Angeheftetes stehen frei oben, alles andere unter „Fortschritt“ oder „Ideen“. Die Ordnung der Punkte bleibt, nur „Art“ dreht auch die Gruppen. */
+/** Angeheftetes steht frei oben, alles andere unter „Fortschritt“ oder „Ideen“. Die Ordnung der Punkte bleibt, nur „Art“ dreht auch die Gruppen. */
 export function gruppiere(geordnet: readonly Arbeitspunkt[], ordnung: Ordnung): { frei: Arbeitspunkt[]; gruppen: { art: 'umbau' | 'idee'; punkte: Arbeitspunkt[] }[] } {
-  const frei = geordnet.filter((p) => p.fest || p.art === 'news'), rest = geordnet.filter((p) => !frei.includes(p));
+  const frei = geordnet.filter((p) => p.fest), rest = geordnet.filter((p) => !frei.includes(p));
   const arten: ('umbau' | 'idee')[] = ordnung === 'artab' ? ['idee', 'umbau'] : ['umbau', 'idee'];
   return { frei, gruppen: arten.map((art) => ({ art, punkte: rest.filter((p) => (p.art === 'idee') === (art === 'idee')) })).filter((g) => g.punkte.length > 0) };
 }
@@ -29,6 +29,6 @@ export function ordne(punkte: readonly Arbeitspunkt[], suche: string, ordnung: O
   const treffer = punkte.filter((p) => { const t = `${p[sprache]} ${(sprache === 'de' ? p.mehrDe : p.mehrEn) ?? ''}`.toLocaleLowerCase(sprache); return worte.every((w) => t.includes(w)); });
   const r = ordnung.endsWith('ab') ? -1 : 1, zeit = (p: Arbeitspunkt) => p.kam ?? 0;
   // Ohne Schätzung in beiden Richtungen ans Ende. Eine feste große Zahl, denn Unendlich minus Unendlich lässt sich nicht vergleichen
-  const wert = (p: Arbeitspunkt) => (ordnung.startsWith('art') ? (p.art === 'idee' ? r : p.art === 'news' ? 0 : -r) : ordnung.startsWith('dauer') ? (p.dauer ? r * p.dauer.bis : 1e9) : r * zeit(p));
+  const wert = (p: Arbeitspunkt) => (ordnung.startsWith('art') ? (p.art === 'idee' ? r : -r) : ordnung.startsWith('dauer') ? (p.dauer ? r * p.dauer.bis : 1e9) : r * zeit(p));
   return treffer.sort((a, b) => Number(!!b.fest) - Number(!!a.fest) || wert(a) - wert(b) || zeit(a) - zeit(b));
 }

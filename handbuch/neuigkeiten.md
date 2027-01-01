@@ -1,6 +1,6 @@
 # Newsletter fürs Team
 
-Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilderte PDF für die Entwickler, zum Verschicken und zum Öffnen im Spiel (rotes N im Kasten „In Bearbeitung“).
+Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilderte PDF für die Entwickler, zum Verschicken und zum Öffnen im Spiel (eigenes Feld „Newsletter“ im Clan-Fenster).
 
 ## Regeln
 
@@ -43,6 +43,14 @@ Im Clan-Fenster steht jetzt ganz oben, was in diesem Moment am Spiel passiert: w
 1. Im Hauptmenü auf „Clan“ tippen.
 2. Das grüne Feld antippen: Es zeigt mehr dazu und die letzten Schritte mit Uhrzeit.
 3. Fenster offen lassen: Neues erscheint von selbst, spätestens nach etwa 15 Sekunden.
+
+### Newsletter mit eigenem Feld
+
+Der Newsletter steht im Clan-Fenster jetzt in einem eigenen roten Feld, zwischen „Jetzt gerade“ und „In Bearbeitung“.
+
+1. Clan öffnen.
+2. Auf „Newsletter“ tippen: Das Feld klappt auf, nochmal tippen klappt es zu.
+3. Auf den roten Knopf tippen: Der Newsletter öffnet sich.
 
 ### Ideen an einem Ort, „In Bearbeitung“ zum Ausklappen
 

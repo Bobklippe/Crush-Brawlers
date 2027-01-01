@@ -40,10 +40,10 @@ describe('Feld „Jetzt gerade“', () => {
 });
 
 describe('Überzeilen', () => {
-  const alle: Arbeitspunkt[] = [...P, { de: 'Newsletter', en: 'Newsletter', art: 'news' }];
-  it('trennt Fortschritt und Ideen, News stehen frei', () => {
+  const alle: Arbeitspunkt[] = [...P, { de: 'Wichtig', en: 'Important', art: 'umbau', fest: true }];
+  it('trennt Fortschritt und Ideen, Angeheftetes steht frei', () => {
     const g = gruppiere(ordne(alle, '', 'zeit', 'de'), 'zeit');
-    expect(g.frei.map((p) => p.de)).toEqual(['Newsletter']);
+    expect(g.frei.map((p) => p.de)).toEqual(['Wichtig']);
     expect(g.gruppen.map((x) => [x.art, x.punkte.map((p) => p.de)])).toEqual([['umbau', ['Regen', 'Rückblick']], ['idee', ['Hund', 'Heiler']]]);
     expect(gruppiere(alle, 'artab').gruppen[0]!.art).toBe('idee');
     expect(gruppiere([P[0]!], 'zeit').gruppen).toHaveLength(1);
