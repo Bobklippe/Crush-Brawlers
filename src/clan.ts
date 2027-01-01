@@ -8,7 +8,7 @@ import { freunde } from './netz/freunde';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { istTeam } from './clan-name';
 import { text, type TextSchluessel } from './texte';
-import { ORDNUNGEN, ordne, type Arbeitspunkt, type Ordnung } from './arbeitsliste';
+import { ORDNUNGEN, ordne, vorWieLange, type Arbeitspunkt, type Ordnung } from './arbeitsliste';
 import { restzeit, zeitsatz, type Dauer } from './restzeit';
 import { Wunschliste } from './wunschliste';
 import { zurueckKnopf } from './zurueck';
@@ -43,6 +43,8 @@ export class ClanFenster {
     this.fenster.append(el('h2', '', 'clan'), this.inhalt, this.wunschliste.fenster, this.ideen.fenster, zurueckKnopf(() => { if (this.bearbeitet) { this.bearbeitet = false; this.male(); } else this.fenster.close(); }));
     this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
     setInterval(() => { if (this.fenster.open && !document.hidden) this.ticke(); }, 1000);
+    // Das Feld „Jetzt gerade“ soll fast sofort zeigen, was sich tut
+    setInterval(() => { if (this.fenster.open && !document.hidden) void this.frischeAuf(); }, 15_000);
     this.name.autocomplete = 'off';
     Object.assign(this.suche, { type: 'search', autocomplete: 'off', maxLength: 60, spellcheck: false });
     const neuGeordnet = () => { this.malePunkte(this.stand?.arbeit?.punkte ?? []); this.punkte.scrollTop = 0; };
@@ -191,7 +193,11 @@ export class ClanFenster {
     const s = einstellungen.sprache, jetzt = Date.now();
     this.uhren = this.uhren.filter((u) => u.ziel.isConnected);
     for (const { ziel, d, lang } of this.uhren) { const t = (lang ? zeitsatz : restzeit)(d, s, jetzt); if (ziel.textContent !== t) ziel.textContent = t; }
+    this.seiten = this.seiten.filter((u) => u.ziel.isConnected);
+    for (const { ziel, zeit } of this.seiten) { const t = vorWieLange(zeit, s, jetzt); if (ziel.textContent !== t) ziel.textContent = t; }
   }
+  private seiten: { ziel: HTMLElement; zeit: number }[] = [];
+  private seit(ziel: HTMLElement, zeit: number): HTMLElement { ziel.textContent = vorWieLange(zeit, einstellungen.sprache, Date.now()); this.seiten.push({ ziel, zeit }); return ziel; }
   private uhr(el: HTMLElement, d: Dauer, lang: boolean): HTMLElement {
     el.textContent = (lang ? zeitsatz : restzeit)(d, einstellungen.sprache, Date.now());
     this.uhren.push({ ziel: el, d, lang });
@@ -210,24 +216,64 @@ export class ClanFenster {
     const a = this.stand!.arbeit;
     // Fehlt nur bei einem älteren Server
     if (!a) return [];
+    this.maleJetzt();
     const kasten = el('div', 'arbeit'), wann = el('small');
     if (a.zeit) wann.textContent = einsetzen(text('arbeitStand'), new Date(a.zeit).toLocaleString(einstellungen.sprache, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
     const kopf = el('div', 'arbeitskopf'), oben = el('div', 'ordnen');
     kopf.append(el('b', '', 'arbeitTitel'), wann);
     kasten.append(kopf);
-    if (!a.punkte.length) { kasten.append(el('p', '', 'arbeitNichts')); return [kasten]; }
+    if (!a.punkte.length) { kasten.append(el('p', '', 'arbeitNichts')); return [this.jetzt, kasten]; }
     this.ordnungKnopf.title = text('arbeitOrdnung');
     this.suche.placeholder = this.suche.ariaLabel = text('arbeitSuche');
     oben.append(this.ordnungKnopf, this.ordnungListe);
     kopf.append(oben);
     kasten.append(this.punkte);
     this.malePunkte(a.punkte);
-    return [kasten];
+    return [this.jetzt, kasten];
+  }
+
+  /** Holt nur die Arbeitsanzeige neu, alles andere im Fenster bleibt unberührt stehen. */
+  private async frischeAuf(): Promise<void> {
+    if (!konto.angemeldet || this.bearbeitet || !this.stand?.arbeit) return;
+    const vorher = this.stand, neu = (await konto.clan().catch(() => null))?.arbeit;
+    if (!neu || this.stand !== vorher || !vorher.arbeit) return;
+    const alt = vorher.arbeit;
+    vorher.arbeit = neu;
+    if (JSON.stringify(neu.jetzt) !== JSON.stringify(alt.jetzt)) this.maleJetzt();
+    if (neu.zeit !== alt.zeit) { if (!neu.punkte.length || !alt.punkte.length) this.male(); else this.malePunkte(neu.punkte); }
+  }
+
+  private readonly jetzt = el('div', 'jetzt');
+  private jetztOffen = false;
+  /** Das grüne Feld ganz oben. Ein älterer Server schickt es nicht, dann bleibt es weg. */
+  private maleJetzt(): void {
+    const j = this.stand?.arbeit?.jetzt, s = einstellungen.sprache;
+    this.jetzt.hidden = !j;
+    if (!j) return;
+    this.jetzt.className = `jetzt ${j.lage}`;
+    const kopf = el('div', 'jetztkopf'), wann = this.seit(el('small'), j.zeit), zeile = el('p', 'jetztzeile'), lang = s === 'de' ? j.mehrDe : j.mehrEn;
+    kopf.append(el('i', 'punkt'), el('b', '', 'jetztTitel'), el('span', 'lage', `jetzt${j.lage}`), wann);
+    zeile.textContent = j[s];
+    if (j.dauer) zeile.append(' ', this.uhr(el('span', 'restzeit'), j.dauer, false));
+    if (!lang && !j.verlauf.length) { this.jetzt.replaceChildren(kopf, zeile); return; }
+    const d = el('details'), auf = el('summary');
+    d.open = this.jetztOffen;
+    d.addEventListener('toggle', () => { this.jetztOffen = d.open; });
+    auf.append(kopf, zeile); d.append(auf);
+    if (lang) { const t = el('p', 'lang'); t.textContent = lang; d.append(t); }
+    if (j.verlauf.length) {
+      const l = el('ul');
+      for (const v of j.verlauf) { const z = el('li'), u = el('time'); u.textContent = new Date(v.zeit).toLocaleString(s, { ...(new Date(v.zeit).toDateString() === new Date().toDateString() ? {} : { day: 'numeric', month: 'numeric' }), hour: '2-digit', minute: '2-digit' }); z.append(u, v[s]); l.append(z); }
+      d.append(el('p', 'davor', 'jetztVerlauf'), l);
+    }
+    this.jetzt.replaceChildren(d);
   }
 
   private klappe(auf: boolean): void {
     this.ordnungListe.hidden = !auf;
     this.ordnungKnopf.setAttribute('aria-expanded', String(auf));
+    // Auf kleinen Handys steht die Liste weit unten, dann rückt die Auswahl ganz ins Bild
+    if (auf) this.ordnungListe.scrollIntoView({ block: 'nearest' });
   }
 
   private malePunkte(alle: readonly Arbeitspunkt[]): void {

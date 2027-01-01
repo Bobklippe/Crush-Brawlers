@@ -7,6 +7,7 @@
 // Sechstes Feld: „idee“ oder „umbau“ (ohne Angabe umbau). Siebtes: wann es dazukam, „2026-12-31 12:00“, ohne Angabe merkt sich der Server den ersten Zeitpunkt.
 // Sechstes Feld auch „news“ (rotes N). Achtes: PDF auf den Team-Server legen und verlinken, „Titel>Title>pfad/datei.pdf“, gleicher Dateiname behält den Link. Neuntes: „fest“ heftet einen NEUEN Punkt gleich an, danach entscheidet der Clan-Chef im Spiel.
 // Prüfen, nur lokal mit Bildern (nur quer, hochkant verlangt das Spiel das Drehen): SERVER=http://localhost:8788 node werkzeuge/arbeit.mjs pruefe, mit SPRACHE=de davor auf Deutsch
+// Grünes Feld „Jetzt gerade“, bei JEDER Nachricht des Nutzers und jedem Schritt: node werkzeuge/arbeit.mjs jetzt laeuft|wartet|pause "Deutsch|English[|Langform|long form[|Dauer]]", leeren: jetzt leer. Die vorige Meldung rutscht von selbst in den Verlauf.
 import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -18,6 +19,13 @@ const ruf = async (d, schluessel = geheim) => { const r = await fetch(`${S}/arbe
 async function legeBlatt(name, daten) { const r = await fetch(`${S}/blatt?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { Authorization: `Bearer ${geheim}` }, body: daten }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(`PDF abgelehnt: ${r.status} ${JSON.stringify(d)}`); return d.pfad; }
 if (!pruefung) {
   const schaetze = (t) => { if (!t) return {}; const m = t.match(/^(wartet )?(\d+)(?:-(\d+))?(m|h)(\?)?$/); if (!m) throw new Error(`Dauer nicht verstanden: ${t}`); const mal = m[4] === 'h' ? 60 : 1; return { dauer: { von: m[2] * mal, bis: (m[3] ?? m[2]) * mal, wartet: !!m[1], unklar: !!m[5] } }; };
+  if (was === 'jetzt') {
+    const [de, en, mehrDe, mehrEn, zeit] = (rest[1] ?? '').split('|').map((t) => t.trim()), leer = rest[0] === 'leer';
+    if (!leer && (!['laeuft', 'wartet', 'pause'].includes(rest[0]) || !de || !en || !mehrDe !== !mehrEn)) throw new Error('jetzt laeuft|wartet|pause "Deutsch|English[|Langform|long form[|Dauer]]"');
+    const { status, daten } = await ruf({ jetzt: leer ? null : { lage: rest[0], de, en, ...(mehrDe && { mehrDe, mehrEn }), ...schaetze(zeit) } });
+    console.log(status, daten?.jetzt ? `${daten.jetzt.lage}: ${daten.jetzt.de}` : JSON.stringify(daten?.fehler ?? 'leer'));
+    process.exit(status === 200 ? 0 : 1);
+  }
   const herkunft = (art, kam) => { if (art && !['idee', 'umbau', 'news'].includes(art)) throw new Error(`Art nicht verstanden: ${art}`); const z = kam ? new Date(kam.replace(' ', 'T')).getTime() : 0; if (Number.isNaN(z)) throw new Error(`Zeitpunkt nicht verstanden: ${kam}`); return { art: art || 'umbau', ...(z && { kam: z }) }; };
   const punkte = was === 'leer' ? [] : [was, ...rest].filter(Boolean).map((p) => { const [de, en, mehrDe, mehrEn, zeit, art, kam, pdf, fest] = p.split('|').map((t) => t.trim()); if (!de || !en || !mehrDe !== !mehrEn) throw new Error(`Deutsch|Englisch|Langform deutsch|Langform englisch: ${p}`); return { de, en, ...(mehrDe && { mehrDe, mehrEn }), ...schaetze(zeit), ...herkunft(art, kam), ...(pdf && { pdf }), ...(fest === 'fest' && { fest: true }) }; });
   for (const p of punkte) if (p.pdf) {
@@ -44,6 +52,10 @@ try {
   const punkte = [{ de: 'Henji: Junge, der mit Fußbällen schießt, kommt als erster von allen neuen Crushes ins Spiel', en: 'Henji: boy who shoots footballs, the first of all new Crushes to join the game', art: 'idee' }, { de: 'Kampf-Rückblick: eigene Kämpfe noch einmal ansehen', en: 'Fight replay: watch your own fights again', mehrDe: 'Jeder Kampf wird gespeichert. Du kannst ihn anhalten, langsamer ansehen und teilen.', mehrEn: 'Every fight is saved. You can pause it, slow it down and share it.', dauer: { von: 10, bis: 20 } }];
   pruefe('Falscher Schlüssel wird abgelehnt', (await ruf(punkte, 'x'.repeat(40))).status === 403);
   pruefe('Kaputte Punkte werden abgelehnt', (await ruf([{ de: 'nur deutsch' }])).status === 400 && (await ruf({})).status === 400);
+  const J = (o) => ({ jetzt: { lage: 'laeuft', de: 'Schritt eins', en: 'Step one', ...o } });
+  pruefe('Jetzt gerade: kaputt wird abgelehnt', (await ruf(J({ lage: 'x' }))).status === 400 && (await ruf(J({ de: '' }))).status === 400);
+  await ruf({ jetzt: null }); await ruf(J()); await ruf(J()); const j = (await ruf(J({ de: 'Wir bauen das grüne Feld und sehen es uns im Spiel an', en: 'We are building the green box and checking it in the game', mehrDe: 'Ihr könnt solange alles benutzen.', mehrEn: 'You can keep using everything.', dauer: { von: 10, bis: 20 } }))).daten.jetzt;
+  pruefe('Jetzt gerade: Verlauf wächst, Gleiches zählt nicht doppelt', j.verlauf.length === 1 && j.verlauf[0].en === 'Step one' && j.dauer.seit > 0, j);
   pruefe('Setzen klappt', (await ruf(punkte)).status === 200);
   const seit = (await ruf()).daten.punkte[1].dauer.seit; await ruf(punkte);
   pruefe('Erneut gesetzt läuft die Uhr weiter', seit > 0 && (await ruf()).daten.punkte[1].dauer.seit === seit);
@@ -74,6 +86,9 @@ try {
     await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 120000 });
     await s.locator('.titel button', { hasText: /^Clan/ }).first().click(); await s.waitForSelector('.clanfenster .arbeit li', { timeout: 15000 });
     pruefe(`${art}: beide Punkte sichtbar`, await s.locator('.arbeit li').count() === 2);
+    pruefe(`${art}: Das grüne Feld steht über der Liste`, await s.evaluate(() => { const j = document.querySelector('.jetzt'), a = document.querySelector('.arbeit'); return j.getBoundingClientRect().bottom <= a.getBoundingClientRect().top && getComputedStyle(j.querySelector('b')).color === 'rgb(99, 224, 138)'; }));
+    await s.locator('.jetzt summary').click(); await s.waitForTimeout(300); await s.screenshot({ path: `pruefbilder/jetzt_${art}.png` }); await s.locator('.jetzt summary').click();
+    await ruf(J({ de: `Neu ${art}`, en: `New ${art}` })); pruefe(`${art}: Neues erscheint von selbst`, await s.waitForFunction((t) => document.querySelector('.jetztzeile').textContent.includes(t), art, { timeout: 20000 }).then(() => true, () => false)); await ruf({ jetzt: j });
     pruefe(`${art}: nichts ragt seitlich heraus`, await s.evaluate(() => { const f = document.querySelector('.clanfenster'); return f.scrollWidth <= f.clientWidth + 1; }));
     const vor = await s.textContent('.restzeit'); await s.waitForTimeout(2200); pruefe(`${art}: Der Countdown läuft`, /^(noch|left)/.test(vor) && vor !== await s.textContent('.restzeit'), vor); pruefe(`${art}: Langform erst eingeklappt`, !(await s.locator('.arbeit details p').first().isVisible())); await s.locator('.arbeit summary').click(); pruefe(`${art}: Langform klappt aus`, await s.locator('.arbeit details p').last().isVisible() && await s.locator('.zeitsatz').isVisible());
     await s.waitForTimeout(500); await s.screenshot({ path: `pruefbilder/arbeit_${art}.png` });
@@ -102,5 +117,5 @@ try {
   }
   await br.close();
 } catch (e) { pruefe('Durchlauf', false, e.message); }
-finally { await ruf(vorher); for (const k of konten) await tu(k, 'weg', { geheim: k.geheim }); }
+finally { await ruf(vorher); await ruf({ jetzt: null }); for (const k of konten) await tu(k, 'weg', { geheim: k.geheim }); }
 process.exit(fehler ? 1 : 0);

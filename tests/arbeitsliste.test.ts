@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ordne, type Arbeitspunkt } from '../src/arbeitsliste';
+import { ordne, vorWieLange, type Arbeitspunkt } from '../src/arbeitsliste';
 
 const P: Arbeitspunkt[] = [
   { de: 'Heiler', en: 'Healer', mehrDe: 'Hilft dem Team', mehrEn: 'Helps the team', art: 'idee', kam: 1 },
@@ -28,5 +28,13 @@ describe('Liste unter „In Bearbeitung“', () => {
     expect(namen('RÜCK', 'zeit')).toEqual(['Replay']);
     expect(namen('team  heiler', 'zeit')).toEqual(['Healer']);
     expect(namen('team heiler', 'zeit', 'en')).toEqual([]);
+  });
+});
+
+describe('Feld „Jetzt gerade“', () => {
+  it('sagt, wie lange eine Meldung her ist', () => {
+    const m = 60_000;
+    expect([0, 59_000, 5 * m, 125 * m, 50 * 60 * m].map((t) => vorWieLange(0, 'de', t))).toEqual(['gerade eben', 'gerade eben', 'vor 5 Minuten', 'vor 2 Stunden', 'vor 2 Tagen']);
+    expect(vorWieLange(10, 'en', 0)).toBe('just now');
   });
 });

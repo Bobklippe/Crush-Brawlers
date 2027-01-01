@@ -34,6 +34,16 @@ Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagie
 - **Tilda:** Laufangriff und Luftangriff nach unten sind stärker.
 - **Sojina:** Schlag nach oben in der Luft und der letzte Geisterritter sind etwas schwächer.
 
+## Werkzeuge fürs Team
+
+### Neu: das grüne Feld „Jetzt gerade“
+
+Im Clan-Fenster steht jetzt ganz oben, was in diesem Moment am Spiel passiert: was gerade besprochen wird, ob gearbeitet wird oder eine Antwort fehlt, und wie lange es ungefähr noch dauert.
+
+1. Im Hauptmenü auf „Clan“ tippen.
+2. Das grüne Feld antippen: Es zeigt mehr dazu und die letzten Schritte mit Uhrzeit.
+3. Fenster offen lassen: Neues erscheint von selbst, spätestens nach etwa 15 Sekunden.
+
 ## Bitte testen
 
 - Balance: Fühlt sich ein Crush noch zu stark oder zu schwach an, und mit welchem Angriff?

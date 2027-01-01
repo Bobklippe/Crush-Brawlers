@@ -424,7 +424,18 @@ export class Liste extends DurableObject {
     return { status: 200, daten: {} };
   }
   /** Was am Spiel gerade in Bearbeitung ist. Sieht nur das Team im Clan-Fenster, geschrieben wird es mit dem geheimen Schlüssel. */
-  arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); return a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }; }
+  arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); const j = this.eine('SELECT punkte FROM arbeit WHERE nr = 2'); return { ...(a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }), jetzt: j ? JSON.parse(j.punkte) : null }; }
+  /** Das grüne Feld „Jetzt gerade“. Die vorige Meldung rutscht in den Verlauf, `null` leert alles. */
+  setzeJetzt(k) {
+    if (k === null) { this.sql.exec('DELETE FROM arbeit WHERE nr = 2'); return { status: 200, daten: this.arbeit() }; }
+    const satz = (t, n) => typeof t === 'string' && t.trim().length > 0 && t.length <= n, minuten = (n) => Number.isInteger(n) && n > 0 && n <= 100_000, d = k?.dauer;
+    if (!['laeuft', 'wartet', 'pause'].includes(k?.lage) || !satz(k.de, 200) || !satz(k.en, 200) || (k.mehrDe === undefined) !== (k.mehrEn === undefined) || (k.mehrDe !== undefined && !(satz(k.mehrDe, 3000) && satz(k.mehrEn, 3000))) || (d !== undefined && !(minuten(d?.von) && minuten(d.bis) && d.von <= d.bis))) return fehler('eingabe');
+    const alt = this.arbeit().jetzt, jetzt = Date.now(), gleich = alt?.de === k.de;
+    const verlauf = [...(alt && !gleich ? [{ de: alt.de, en: alt.en, zeit: alt.zeit }] : []), ...(alt?.verlauf ?? [])].slice(0, 12);
+    const neu = { lage: k.lage, de: k.de.trim(), en: k.en.trim(), zeit: gleich ? alt.zeit : jetzt, verlauf, ...(k.mehrDe ? { mehrDe: k.mehrDe, mehrEn: k.mehrEn } : {}), ...(d ? { dauer: { von: d.von, bis: d.bis, unklar: d.unklar === true, seit: k.lage === 'laeuft' ? (gleich && alt.dauer?.seit && alt.dauer.von === d.von && alt.dauer.bis === d.bis ? alt.dauer.seit : jetzt) : 0 } } : {}) };
+    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (2, ?, ?)', JSON.stringify(neu), jetzt);
+    return { status: 200, daten: this.arbeit() };
+  }
   setzeArbeit(punkte) {
     const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 160;
     if (!Array.isArray(punkte) || punkte.length > 500 || !punkte.every((p) => satz(p?.de) && satz(p?.en))) return fehler('eingabe');

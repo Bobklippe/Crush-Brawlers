@@ -2,6 +2,15 @@ import type { Dauer } from './restzeit';
 
 /** Ein Punkt unter „In Bearbeitung“. `kam`: wann die Idee oder der Umbau dazukam. Ein älterer Server schickt `art` und `kam` nicht. */
 export interface Arbeitspunkt { de: string; en: string; mehrDe?: string; mehrEn?: string; dauer?: Dauer; art?: 'idee' | 'umbau' | 'news'; kam?: number; /** Vom Clan-Chef angeheftet, steht bei jeder Ordnung oben. */ fest?: boolean; /** Eine PDF auf dem Team-Server mit ihrem Titel. */ blatt?: { pfad: string; de: string; en: string } }
+/** Das grüne Feld „Jetzt gerade“: was gerade besprochen wird und läuft, darunter die letzten Schritte, der neueste zuerst. */
+export interface Jetzt { lage: 'laeuft' | 'wartet' | 'pause'; de: string; en: string; zeit: number; mehrDe?: string; mehrEn?: string; dauer?: Dauer; verlauf: { de: string; en: string; zeit: number }[] }
+/** „gerade eben“, „vor 5 Minuten“, „vor 3 Stunden“ */
+export function vorWieLange(zeit: number, sprache: 'de' | 'en', jetzt: number): string {
+  const m = Math.floor(Math.max(0, jetzt - zeit) / 60_000);
+  if (m < 1) return sprache === 'de' ? 'gerade eben' : 'just now';
+  const f = new Intl.RelativeTimeFormat(sprache);
+  return m < 60 ? f.format(-m, 'minute') : m < 1440 ? f.format(-Math.floor(m / 60), 'hour') : f.format(-Math.floor(m / 1440), 'day');
+}
 /** Jede Ordnung in beide Richtungen, `ab` ist die umgekehrte. */
 export const ORDNUNGEN = ['zeit', 'zeitab', 'art', 'artab', 'dauer', 'dauerab'] as const;
 export type Ordnung = (typeof ORDNUNGEN)[number];
