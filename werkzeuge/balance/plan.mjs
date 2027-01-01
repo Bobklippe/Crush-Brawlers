@@ -48,7 +48,7 @@ export function plane(alt, neu, T, EIFER, MODI) {
     const teile = anders(alt.figuren[f], neu.figuren[f]), echt = teile.filter((k) => !k.startsWith('eifer') && k !== 'steckt'), eifer = teile.filter((k) => k.startsWith('eifer'));
     if (echt.includes('koerper') || echt.length > 2) { viel++; lauf('Figur stark geändert', `${name(f)} stark geändert (${echt.length} Teile): wie eine neue Figur`, [f], gegen(6), wo(3), ['duell', 'alle4', '2g2', 'alle6'], 600, 2400); }
     else if (echt.length) lauf('Figur leicht geändert', `${name(f)}: ${echt.join(', ')} geändert: kurze Gegenprobe`, [f], gegen(4), wo(2).slice(0, 2), ['duell', 'alle4'], 400, 1400);
-    else if (teile.includes('steckt')) lauf('Gruppenwerte', `${name(f)}: nur die Werte für Gruppen geändert`, [f], gegen(6), wo(3), ['alle3', 'alle4', 'alle5', 'alle6', '2g2g2'], 400, 1200);
+    else if (teile.includes('steckt')) lauf('Gruppenwerte', `${name(f)}: nur die Werte für Gruppen geändert`, [f], gegen(6), wo(3), ['alle3', 'alle4', 'alle5', 'alle6', '2g2g2', '2g2', '3g3'], 560, 1700);
     else if (eifer.length) lauf('Computereifer', `${name(f)}: Nur der Computer spielt sie anders`, [f], gegen(4), eifer.includes('eifer') ? A : A.filter((a) => eifer.includes(EIFER[a])), ['duell'], 300, 900);
   }
   for (const a of A) {

@@ -9,6 +9,6 @@ export default defineConfig({
   build: {
     outDir: 'docs', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200,
     // Das Spiel, die Charaktereditor, der Arena-Editor und der Klang-Editor
-    rolldownOptions: { input: ['index.html', 'diashow.html', 'arena.html', 'klang.html'] },
+    rolldownOptions: { input: ['index.html', 'diashow.html', 'arena.html', 'klang.html', 'vorschau.html'] },
   },
 });

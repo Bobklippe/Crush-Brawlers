@@ -25,7 +25,7 @@ export function randlicht(wahl: Wirkungswahl, alt: Color, ziel: Color): void {
 }
 
 export class Wirkung {
-  readonly teilchen = new Teilchensystem(420);
+  constructor(readonly teilchen = new Teilchensystem(420)) {}
   private schein = 0;
   private rest = 0;
 
@@ -46,9 +46,9 @@ export class Wirkung {
     t.schritt(dt);
   }
 
-  /** Ein Treffer neben der Figur, damit man den Schlageffekt sieht. */
-  treffer(art: string, x: number, hoch: number, ruhig: boolean): void {
-    const t = this.teilchen, px = x + 0.55, y = hoch * 0.58;
+  /** Der gewählte Schlageffekt an der Stelle des Treffers. */
+  treffer(art: string, px: number, y: number, ruhig: boolean): void {
+    const t = this.teilchen;
     const spritz = (n: number, form: number, c: Color, g: number, v: number, schwer: number, streck = 1) => {
       for (let i = 0; i < n; i++) { const a = zufall(0, 6.283), s = v * zufall(0.4, 1.3); t.neu({ x: px, y, z: 0.4, vx: Math.cos(a) * s, vy: Math.sin(a) * s, form, zug: 3, schwer, streck, vd: zufall(-6, 6), g0: g, g1: g * 0.4, dauer: zufall(0.45, 1), glut: form === Form.Blatt ? 0 : 1 }, c); }
     };

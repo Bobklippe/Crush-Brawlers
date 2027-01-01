@@ -7,9 +7,12 @@ import math
 import os
 import bpy
 from mathutils import Vector, Matrix, Quaternion
+import handgelenk
+import wuerfe
 from gemeinsam import studio, kamera, bild, bogen, Form, farbe
 
 BPS = 30
+HAELT_IN = "hammer"      # Knochen der Waffe für handgelenk.py, Adnaya hat keine
 
 
 def rx(g): return Matrix.Rotation(math.radians(g), 3, "X")
@@ -34,10 +37,18 @@ def kurve(tab, t):
     return v if isinstance(tab[0][1], tuple) else v.x
 
 
+def bogen_(a, b, u):
+    """Richtung von a nach b im Bogen drehen. Geradlinig gemischt würde die Klinge in der Mitte umspringen."""
+    a, b = Vector(a).normalized(), Vector(b).normalized(); w = a.angle(b); q = a.cross(b)
+    if w < 1e-3: return tuple(b)
+    if q.length < 1e-3: q = Vector((1, 0, 0))
+    return tuple(Matrix.Rotation(w * u, 3, q.normalized()) @ a)
+
+
 def weich(a, b, t):
     t = min(max(t, 0), 1); t = t * t * (3 - 2 * t)
     if isinstance(a, dict):
-        return {k: weich(a[k], b.get(k, a[k]), t) for k in a}
+        return {k: bogen_(a[k], b[k], t * t * (3 - 2 * t)) if k == "klinge" and a[k] and b.get(k) else weich(a[k], b.get(k, a[k]), t) for k in a}
     if a is None or b is None: return a if t < .5 else b
     if isinstance(a, tuple):
         return tuple(x + (y - x) * t for x, y in zip(a, b))
@@ -55,10 +66,35 @@ RUHE = {
     "hammer": 0.0, "gross": 1.0, "beide": 0.0,       # Hammer: 0 am Rücken, 1 in der rechten Hand; Größe; linke Hand mit am Stiel
     "horn": 0.0,                                     # Nebelhorn in der linken Hand (nur Onno)
     "kreis": 0.0,                                   # ganze Drehung um die Hochachse, die die Füße mitmachen (sonst verknoten sich die Beine)
+    "mit": None,                                     # siehe `mischbar`
+    "geradeaus": 0.0,                                 # 1: Füße und Knie zeigen geradeaus, auch wenn sich die Hüfte dreht (Gehen, Rennen)
     "schulter": 0.0, "greifL": None, "greifR": None,                 # Handziel (seitlich, nach vorn, Höhe) statt Armwinkel
 }
 
 
+def bezug(t):
+    """Zweite Richtung für die Verdrehung eines Arms. Gleitet, wenn der Arm nach vorn zeigt, statt umzuspringen."""
+    u = min(max((abs(t.y) - .55) / .40, 0), 1); u = u * u * (3 - 2 * u)
+    return Vector((0, -(1 - u), u))
+
+
+def mischbar(f):
+    """`mit` = (andere Haltung, Anteil 0 bis 1 dieser Haltung): mischt fertige Drehungen je Gelenk statt Winkelzahlen.
+    Nötig, wenn zwei Haltungen weit auseinanderliegen, sonst verdrehen sich Arme und Beine unterwegs."""
+    def g(ar, p):
+        m = p.get("mit")
+        if m and m[1] < 1:
+            g(ar, m[0]); alt = {b.name: (b.rotation_quaternion.copy(), b.location.copy(), b.scale.copy()) for b in ar.pose.bones}
+            f(ar, {**p, "mit": None}); u = max(m[1], 0)
+            for b in ar.pose.bones: q, o, k = alt[b.name]; b.rotation_quaternion = q.slerp(b.rotation_quaternion, u); b.location = o.lerp(b.location, u); b.scale = k.lerp(b.scale, u)
+        else: f(ar, {**p, "mit": None})
+    return g
+
+
+def sanft(t): t = min(max(t, 0), 1); return t * t * (3 - 2 * t)
+
+
+@mischbar
 def setze(ar, p):
     """Rechnet eine Haltung in Knochendrehungen um."""
     p = {**RUHE, **p}
@@ -100,7 +136,7 @@ def setze(ar, p):
                 q = (q - r * q.dot(r)).normalized(); return Matrix((r, q, r.cross(q))).transposed()
             for n, t in ((o, t1), (u, t2)):
                 r = (B[n].tail_local - B[n].head_local).normalized()
-                welt[n] = rahmen_(t, Vector((0, -1, 0)) if abs(t.y) < .9 else Vector((0, 0, 1))) @ rahmen_(r, Vector((0, -1, 0))).transposed()
+                welt[n] = rahmen_(t, bezug(t)) @ rahmen_(r, Vector((0, -1, 0))).transposed()
             r = (B[k].tail_local - B[k].head_local).normalized()
             finger = Vector((0, -.80, .25)).normalized().lerp(Vector((0, -.55, -.83)), p.get("lehn", 0)).normalized()
             welt[k] = rahmen_(finger, Vector((v * .2, -.3, -1))) @ rahmen_(r, Vector((-v, 0, 0))).transposed()
@@ -127,7 +163,7 @@ def setze(ar, p):
                 q = (q - r * q.dot(r)).normalized(); return Matrix((r, q, r.cross(q))).transposed()
             for n, t in ((o, t1), (u, t2)):
                 r = (B[n].tail_local - B[n].head_local).normalized()
-                welt[n] = rahmen2(t, Vector((0, -1, 0)) if abs(t.y) < .9 else Vector((0, 0, 1))) @ rahmen2(r, Vector((0, -1, 0))).transposed()
+                welt[n] = rahmen2(t, bezug(t)) @ rahmen2(r, Vector((0, -1, 0))).transposed()
             r = (B[k].tail_local - B[k].head_local).normalized()
             f_ = (t2 - stiel * t2.dot(stiel)).normalized()
             welt[k] = rahmen2(f_, stiel) @ rahmen2(r, Vector((0, -1, 0))).transposed()
@@ -137,7 +173,7 @@ def setze(ar, p):
         f = p["fuss" + s]
         o, u, k = "oberschenkel." + s, "unterschenkel." + s, "fuss." + s
         H = hp + welt["huefte"] @ (kopf[o] - kopf["huefte"])
-        gier = rz(d[2])
+        gier = rz(p["kreis"] + (d[2] - p["kreis"]) * (1 - p["geradeaus"]))
         if len(f) > 4 and f[4]:   # Ziel im Hüftraum (für Drehungen in der Luft)
             A = H + welt["huefte"] @ Vector((f[0] * v, -f[1], f[2] - (kopf[o].z - kopf[k].z)))
             dreh = welt["huefte"]
@@ -211,49 +247,65 @@ SIN = lambda t, ph=0: math.sin(2 * math.pi * (t + ph))
 COS = lambda t, ph=0: math.cos(2 * math.pi * (t + ph))
 
 
+# Alle Gangarten: Bei t = 0 setzt der linke Fuß vorn auf. Dann ist die linke Hüfte vorn (dreh -) und die linke Schulter hinten (brust +).
+# Die Hüfte steht über dem Standbein und ist dort hoch (dreh, zweite Zahl -). Arme kommen später, Unterarm und Hand noch später.
+def beine(tab, stand, vorn, weg, spur, x=0, mass=1, heben=.085, zehen=42):
+    """Fußbahnen. `stand`: Anteil der Runde am Boden, `weg`: Meter je Runde wie `geht` und `rennt` in src/bild/figur.ts, sonst rutscht der Fuß.
+    `tab`: Schwungphase, `x`: seitlicher Versatz der Hüfte, damit der Standfuß liegen bleibt."""
+    v = weg / mass; p = lambda u, z, w: (u, (vorn - v * u, z, w))
+    punkte = [(0, (vorn, .02, -16)), p(.06, 0, 0), p(stand * .5, 0, 0), p(stand * .78, .012, 10), p(stand, heben, zehen), *tab]
+    return lambda q, s: (lambda k: (spur - s * x * mass * .5, k[0], max(k[1], 0), k[2]))(kurve(punkte, q))
+
+
+def takt(t, *tab):
+    """Kurve je Schritt, also zweimal in der Runde. 0 ist das Aufsetzen."""
+    return kurve(list(tab), 2 * t)
+
+
+def auch(h, f):
+    """`f` auch auf die beigemischte Haltung anwenden."""
+    n = f(h); return {**n, "mit": (f(h["mit"][0]), h["mit"][1])} if h.get("mit") else n
+
+
+def ausklang(h, st, z, n, ab=9):
+    """Gleitet am Ende in die Grundhaltung `st`. Den Anfang übernimmt die Trägheit im Spiel (src/bild/traegheit.ts)."""
+    return h if z <= n - ab else {**h, "mit": (st, 1 - sanft((z - n + ab) / ab))} if z < n else st
+
+
 def stehen(t):
-    a = SIN(t)
+    """Federt auf den Ballen, Gewicht hinten rechts, jederzeit bereit loszuspringen. Zwei Wippen je Runde, das zweite kleiner."""
+    f = lambda spaet=0: (.85 + .15 * SIN(t, .25)) * SIN(2 * t - spaet, .06 * SIN(2 * t - spaet)); w = lambda spaet=0: SIN(t, -spaet); a = f()
     blinz = max(0, 1 - abs(t - .62) * 26) + max(0, 1 - abs(t - .70) * 30)
     return {
-        "lage": (.012 * SIN(t, .1), .01, -.085 + .013 * a), "dreh": (9, 1.5 * SIN(t, .1), -14),
-        "bauch": (4 + 1.5 * a, 0, 4), "brust": (3 - 3 * a, 0, 6), "hals": (-4, 0, 3), "kopf": (-7 + 2.0 * SIN(t, -.12), 3, 6),
-        "fussL": (.085, .20, 0, 0), "fussR": (.085, -.22, 0, 6),
-        "armL": (38 + 3 * SIN(t, -.1), 22, 0), "ellL": 88 + 5 * a, "handL": (0, 0, -10),
-        "armR": (-14 + 3 * SIN(t, -.05), 26, 0), "ellR": 92 - 4 * a, "handR": (0, 0, -10),
+        "lage": (-.030 + .014 * w(), .015, -.080 + .017 * a), "dreh": (8 - 1.0 * a, 5 + 1.2 * w(), -16 + 1.5 * w(.05)),
+        "bauch": (4 + 1.2 * f(.03), -3 - .6 * w(.05), 4), "brust": (3 - 2.6 * f(.06), -5 - .8 * w(.08), 7), "hals": (-4, 1, 3), "kopf": (-6 + 1.8 * f(.13), 4 - 1.0 * w(.12), 6 + 2 * w(.2)),
+        "fussL": (.075, .20, 0, 2 + 3 * max(0, a)), "fussR": (.060, -.19, 0, 12 + 7 * a),
+        "armL": (34 + 3.5 * f(.10), 13 + 1.5 * f(.08), -8), "ellL": 84 + 6 * f(.16), "handL": (4 * f(.22), 0, -10),
+        "armR": (-10 + 3 * f(.12), 17 + 1.5 * f(.08), 0), "ellR": 82 - 5 * f(.18), "handR": (-4 * f(.24), 0, -10),
         "lid": 62 * min(blinz, 1), "braue": 6, "wehen": 0,
     }
 
 
 def rennen(t):
-    fuss = [(0, (.34, .015, -22)), (.10, (.14, 0, 0)), (.22, (-.22, .0, 14)), (.33, (-.50, .10, 52)), (.46, (-.60, .48, 98)),
-            (.62, (-.12, .62, 70)), (.78, (.40, .50, 10)), (.90, (.52, .22, -18))]
-    def bein(q):
-        y, z, zeh = kurve(fuss, q)
-        return (-.025, y, max(z, 0), zeh)
-    s = COS(t, -.02)
-    def arm(q):
-        c = COS(q, -.02)
-        return (-12 - 62 * c, 16 + 6 * c, -8), 96 - 26 * c
-    aL, eL = arm(t); aR, eR = arm(t + .5)
+    """Leicht und schnell: kurzer Bodenkontakt auf dem Ballen, lange Flugphase, Ellbogen dicht am Körper."""
+    c = lambda spaet=0: COS(t, -.02 - spaet); x = .010 * SIN(t, .02); hoch = takt(t, (0, -.02), (.26, -.13), (.55, -.02), (.80, .02)); nick = lambda ph: math.cos(4 * math.pi * (t - ph))
+    f = beine([(.37, (-.56, .30, 78)), (.50, (-.40, .56, 98)), (.64, (-.02, .60, 62)), (.78, (.42, .46, 6)), (.91, (.48, .17, -10))], .24, .34, 3.7, -.030, x, heben=.12, zehen=52)
     return {
-        "lage": (0, -.03, -.085 + .062 * math.cos(4 * math.pi * (t - .43))), "dreh": (19, 4 * SIN(t, .05), 15 * s),
-        "bauch": (7, 0, -9 * s), "brust": (7 + 2 * math.cos(4 * math.pi * t), 0, -22 * s), "hals": (-10, 0, 7 * s), "kopf": (-16 + 2 * math.cos(4 * math.pi * (t - .1)), 0, 9 * s),
-        "fussL": bein(t), "fussR": bein(t + .5), "armL": aL, "ellL": eL, "armR": aR, "ellR": eR,
-        "braue": 12, "mund": .12, "lid": 6,
+        "geradeaus": 1.0, "lage": (x, -.03, hoch), "dreh": (18 + 2 * nick(.14), -5 * SIN(t, .06), -14 * c()),
+        "bauch": (6, 2 * SIN(t, .04), 9 * c(.02)), "brust": (6 + 2.5 * nick(.18), 3 * SIN(t, .02), 22 * c(.04)), "hals": (-9, 0, -7 * c(.05)), "kopf": (-15 - 2.5 * nick(.22), 0, -9 * c(.06)),
+        "fussL": f(t, 1), "fussR": f(t + .5, -1), "armL": (-12 - 58 * c(.03), 10 + 5 * c(.03), -10), "ellL": 94 - 26 * c(.09), "armR": (-12 + 58 * c(.03), 10 - 5 * c(.03), -10), "ellR": 94 + 26 * c(.09),
+        "handL": (-8 * c(.15), 0, 0), "handR": (8 * c(.15), 0, 0), "braue": 12, "mund": .12, "lid": 6,
     }
 
 
 def gehen(t):
-    fuss = [(0, (.30, .015, -20)), (.10, (.20, 0, 0)), (.35, (-.10, 0, 4)), (.55, (-.32, .07, 38)), (.70, (-.16, .17, 40)), (.85, (.20, .11, 0))]
-    def bein(q):
-        y, z, zeh = kurve(fuss, q)
-        return (-.012, y, max(z, 0), zeh)
-    s = COS(t)
+    """Beschwingt: rollt über den Ballen ab und hebt sich bei jedem Schritt, Arme pendeln locker."""
+    c = lambda spaet=0: COS(t, -.01 - spaet); x = .016 * SIN(t); nick = lambda ph: math.cos(4 * math.pi * (t - ph)); hoch = takt(t, (0, -.050), (.16, -.075), (.55, -.012), (.82, -.028))
+    f = beine([(.60, (-.28, .17, 50)), (.74, (.08, .17, 22)), (.88, (.36, .09, -10))], .5, .36, 1.5, -.030, x, heben=.095, zehen=46)
     return {
-        "lage": (.012 * SIN(t), 0, -.045 + .020 * math.cos(4 * math.pi * (t - .32))), "dreh": (4, 4 * SIN(t), 9 * s),
-        "bauch": (2, -2 * SIN(t), -6 * s), "brust": (1, -2 * SIN(t), -12 * s), "hals": (-2, 0, 4 * s), "kopf": (-4 + 2 * math.cos(4 * math.pi * t), 0, 6 * s),
-        "fussL": bein(t), "fussR": bein(t + .5),
-        "armL": (4 - 32 * COS(t, -.04), 6, 0), "ellL": 34 - 16 * COS(t, -.08), "armR": (4 + 32 * COS(t, -.04), 6, 0), "ellR": 34 + 16 * COS(t, -.08),
+        "geradeaus": 1.0, "lage": (x, 0, hoch), "dreh": (4, -5 * SIN(t, -.01), -9 * c()),
+        "bauch": (2, 3 * SIN(t, -.03), 6 * c(.02)), "brust": (1 + 1.5 * nick(.12), 4 * SIN(t, -.05), 13 * c(.04)), "hals": (-2, 0, -4 * c(.05)), "kopf": (-4 - 2 * nick(.18), -2 * SIN(t, -.08), -6 * c(.06)),
+        "fussL": f(t, 1), "fussR": f(t + .5, -1), "armL": (4 - 34 * c(.05), 4, -6), "ellL": 36 - 18 * c(.11), "armR": (4 + 34 * c(.05), 4, -6), "ellR": 36 + 18 * c(.11), "handL": (-9 * c(.18), 0, 0), "handR": (9 * c(.18), 0, 0),
         "braue": 3,
     }
 
@@ -292,9 +344,8 @@ def fallen(t):
 
 
 def landen(t):
-    if t < .12: return weich(weich(RUHE, fallen(0), 1), {**RUHE, **TIEF}, t / .12)
-    if t < .34: return {**RUHE, **TIEF}
-    return weich({**RUHE, **TIEF}, {**RUHE, **stehen(0)}, (t - .34) / .66)
+    if t < .30: return {**RUHE, **TIEF}
+    return {**RUHE, **TIEF, "mit": ({**RUHE, **stehen(0)}, 1 - sanft((t - .30) / .70))}
 
 
 TIEF = {
@@ -347,7 +398,7 @@ def hochziehen(t):
 
 
 def absprung(t):
-    return weich({**RUHE, **stehen(0)}, {**RUHE, **HOCKE}, t * 1.6)
+    return {**RUHE, **HOCKE, "mit": ({**RUHE, **stehen(0)}, sanft(t * 1.6))}
 
 
 def salto(t):
@@ -381,7 +432,7 @@ def folge(dauer, *tab):
         for (a, h0, _), (b, h1, art) in zip(tab, tab[1:]):
             if z <= b:
                 u = max(0, (z - a) / (b - a))
-                u = u ** 2.2 if art == "zu" else 1 - (1 - u) ** 2.4 if art == "aus" else u * u * (3 - 2 * u)
+                u = u if art == "lin" else u ** 2.2 if art == "zu" else 1 - (1 - u) ** 2.4 if art == "aus" else u * u * (3 - 2 * u)
                 h = {}
                 for k in h0:
                     x, y = h0[k], h1[k]
@@ -389,6 +440,7 @@ def folge(dauer, *tab):
                         x5, y5 = (x[4] if len(x) > 4 else 0), (y[4] if len(y) > 4 else 0)
                         h[k] = tuple(p + (q - p) * u for p, q in zip(x[:4], y[:4])) + (x5 if u < .5 else y5,)
                     elif x is None or y is None: h[k] = x if u < .5 else y
+                    elif k == "klinge": h[k] = bogen_(x, y, u)
                     elif isinstance(x, tuple): h[k] = tuple(p + (q - p) * u for p, q in zip(x, y))
                     else: h[k] = x + (y - x) * u
                 return h
@@ -551,10 +603,11 @@ def rolle(t):
         "fussL": (.02, .26, .58, 30, 1), "fussR": (.02, .20, .50, 36, 1), "armL": (76, 8, 0), "ellL": 92, "armR": (70, 8, 0), "ellR": 96, "braue": 16, "mund": .2,
     }
     h = weich({**RUHE, **HOCKE, "fussL": (.08, .12, .24, 0, 1), "fussR": (.08, -.12, .24, 10, 1)}, {**RUHE, **eng}, t / .16)
-    if t > .70: h = weich({**RUHE, **eng}, {**RUHE, **G(lage=(0, .03, -.34), dreh=(26, 0, -14), kopf=(-20, 0, 8), fussL=(.10, .24, 0, 0), fussR=(.10, -.22, 0, 24))}, (t - .70) / .16)
+    if t > .70: h = {**RUHE, **G(lage=(0, .03, -.34), dreh=(26, 0, -14), kopf=(-20, 0, 8), fussL=(.10, .24, 0, 0), fussR=(.10, -.22, 0, 24))}
     if t > .86: h = weich({**RUHE, **G(lage=(0, .03, -.34), dreh=(26, 0, -14), kopf=(-20, 0, 8), fussL=(.10, .24, 0, 0), fussR=(.10, -.22, 0, 24))}, {**RUHE, **G()}, (t - .86) / .14)
     d = h["dreh"]; w = 360 * z
     h["dreh"] = (w + (d[0] if t > .70 else 0), d[1], d[2]) if z < 1 else d
+    if t > .70: h["mit"] = ({**RUHE, **eng, "dreh": (w, 0, 0)}, sanft((t - .70) / .16))
     return h
 
 
@@ -601,23 +654,6 @@ def benommen(t):
     }
 
 
-wurfvorn = folge(29, (0, HALT, ""),
-    (6, G(lage=(0, .14, -.26), dreh=(-6, 0, -56), brust=(-4, 0, -26), kopf=(-6, 0, 60), armL=(74, 0, 0), ellL=40, armR=(70, 30, 0), ellR=40, fussL=(.10, .26, 0, 0), fussR=(.10, -.34, 0, 8), braue=22, lid=10, mund=.2), "aus"),
-    (13, G(lage=(0, -.20, -.22), dreh=(30, 0, 40), brust=(12, 0, 26), kopf=(-20, 0, -44), armL=(70, 10, 0), ellL=10, armR=(112, 0, 0), ellR=4, fussL=(.10, .42, 0, 0), fussR=(.10, -.36, 0, 46), braue=24, lid=0, mund=.9), "zu"),
-    (18, G(lage=(0, -.20, -.22), dreh=(32, 0, 50), brust=(12, 0, 30), kopf=(-20, 0, -50), armL=(50, 20, 0), ellL=20, armR=(100, -6, 0), ellR=8, fussL=(.10, .42, 0, 0), fussR=(.10, -.36, 0, 46), **WUT), "aus"), (29, G(), ""))
-wurfzurueck = folge(33, (0, HALT, ""),
-    (5, G(lage=(0, .02, -.40), dreh=(30, 0, 0), kopf=(-24, 0, 0), armL=(70, 0, 0), ellL=50, armR=(70, 0, 0), ellR=50, fussL=(.12, .22, 0, 0), fussR=(.12, -.16, 0, 10), braue=22, lid=10), "aus"),
-    (10, G(lage=(0, .06, -.14), dreh=(-20, 0, 0), bauch=(-12, 0, 0), brust=(-14, 0, 0), kopf=(-10, 0, 0), armL=(168, 0, 0), ellL=10, armR=(168, 0, 0), ellR=10, fussL=(.12, .24, 0, 0), fussR=(.12, -.14, 0, 0), **WUT), "zu"),
-    (16, G(lage=(0, .16, -.34), dreh=(-50, 0, 0), bauch=(-20, 0, 0), brust=(-20, 0, 0), kopf=(-30, 0, 0), armL=(200, 6, 0), ellL=6, armR=(200, 6, 0), ellR=6, fussL=(.14, .30, 0, 0), fussR=(.14, -.06, 0, 0), braue=24, lid=0, mund=.9), ""),
-    (22, G(lage=(0, .16, -.34), dreh=(-46, 0, 0), bauch=(-20, 0, 0), brust=(-18, 0, 0), kopf=(-26, 0, 0), armL=(196, 20, 0), ellL=14, armR=(196, 20, 0), ellR=14, fussL=(.14, .30, 0, 0), fussR=(.14, -.06, 0, 0), **WUT), ""), (33, G(), ""))
-wurfhoch = folge(32, (0, HALT, ""),
-    (7, G(lage=(0, .02, -.48), dreh=(28, 0, 0), kopf=(-20, 0, 0), armL=(60, 0, 0), ellL=70, armR=(60, 0, 0), ellR=70, fussL=(.14, .18, 0, 0), fussR=(.14, -.16, 0, 10), braue=22, lid=12), "aus"),
-    (14, G(lage=(0, -.02, .04), dreh=(-6, 0, 0), brust=(-10, 0, 0), kopf=(-34, 0, 0), armL=(174, 4, 0), ellL=2, armR=(174, 4, 0), ellR=2, fussL=(.09, .12, 0, 28), fussR=(.09, -.12, 0, 34), braue=24, lid=0, mund=.9), "zu"),
-    (21, G(lage=(0, -.02, .03), dreh=(-8, 0, 0), brust=(-12, 0, 0), kopf=(-36, 0, 0), armL=(176, 14, 0), ellL=6, armR=(176, 14, 0), ellR=6, fussL=(.09, .12, 0, 24), fussR=(.09, -.12, 0, 30), **WUT), ""), (32, G(), ""))
-wurftief = folge(33, (0, HALT, ""),
-    (8, G(lage=(0, .02, -.02), dreh=(-10, 0, 0), brust=(-12, 0, 0), kopf=(-20, 0, 0), armL=(170, 4, 0), ellL=12, armR=(170, 4, 0), ellR=12, fussL=(.10, .22, 0, 10), fussR=(.10, -.18, 0, 24), **WUT), "aus"),
-    (17, G(lage=(0, -.08, -.44), dreh=(56, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armL=(66, 0, 0), ellL=4, armR=(66, 0, 0), ellR=4, fussL=(.14, .30, 0, 0), fussR=(.14, -.30, 0, 30), braue=24, lid=0, mund=.9), "zu"),
-    (23, G(lage=(0, -.08, -.44), dreh=(54, 0, 0), bauch=(16, 0, 0), brust=(14, 0, 0), kopf=(-34, 0, 0), armL=(60, 6, 0), ellL=8, armR=(60, 6, 0), ellR=8, fussL=(.14, .30, 0, 0), fussR=(.14, -.30, 0, 30), **WUT), ""), (33, G(), ""))
 # Spezialangriffe: Dachziegel, Schlittern, Seilhaken, Blech
 WIRFT = dict(fussL=(.10, .40, 0, 0), fussR=(.10, -.32, 0, 44))
 sstand = folge(34, (0, G(), ""),
@@ -654,7 +690,7 @@ sturz = folge(38, (0, FLUG(), ""),
 SPEZIAL = (("sturz", sturz, 38), ("super", super_, 49), ("sstand", sstand, 34), ("sseite", sseite, 56), ("shoch", shoch, 34), ("stief", stief, 33))
 
 ABWEHR = (("rolle", rolle, 31), ("ausweichen", ausweichen, 26), ("luftweichen", luftweichen, 44), ("greifen", greifen, 34), ("stossen", stossen, 12),
-          ("wurfvorn", wurfvorn, 29), ("wurfzurueck", wurfzurueck, 33), ("wurfhoch", wurfhoch, 32), ("wurftief", wurftief, 33))
+          *wuerfe.fuer("tilda", folge, G, HALT, WUT))
 ABWEHR_KREIS = (("schild", schild, 60), ("halten", halten, 40), ("gehalten", gehalten, 18), ("benommen", benommen, 54))
 
 KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 24), ("hoch", hoch, 23), ("tief", tief, 20), ("lauf", lauf, 30),
@@ -662,7 +698,7 @@ KAMPF = (("leicht", leicht, 16), ("nach", nach, 20), ("seite", seite, 24), ("hoc
          ("wseite", wseite, 41), ("whoch", whoch, 44), ("wtief", wtief, 40), ("getroffen", getroffen, 20), ("liegen", liegen, 26))
 # So viele Einzelbilder bis zum Treffer, für die Prüfbilder
 TRIFFT = dict(super=26, leicht=4, nach=4, seite=6, hoch=5, tief=4, lauf=6, lneutral=8, lvorn=7, lhinten=7, lhoch=5, ltief=15, wseite=13, whoch=13, wtief=12, getroffen=2, liegen=3,
-              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, sstand=11, sseite=12, shoch=10, stief=5, sturz=16, wurfvorn=13, wurfzurueck=16, wurfhoch=14, wurftief=17)
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, sstand=11, sseite=12, shoch=10, stief=5, sturz=16, **wuerfe.trifft("tilda"))
 
 ALLE = (("stehen", stehen, 72, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", absprung, 5, False),
         ("steigen", steigen, 12, True), ("gipfel", gipfel, 12, True), ("fallen", fallen, 14, True), ("landen", landen, 18, False),
@@ -678,9 +714,9 @@ def alle(ar, gelenke):
         act = bpy.data.actions.new(name)
         act.use_fake_user = True
         ar.animation_data.action = act
-        vorher = {}
+        vorher = {}; stande = []
         for i in range(n + 1):
-            setze(ar, f(i / n if not kreis else (i / n) % 1))
+            setze(ar, f(i / n if not kreis else (i / n) % 1)); stande.append(handgelenk.lies(ar))
             for pb in ar.pose.bones:
                 q = pb.rotation_quaternion
                 if pb.name in vorher and vorher[pb.name].dot(q) < 0:
@@ -692,6 +728,7 @@ def alle(ar, gelenke):
             ar.pose.bones["hammer"].keyframe_insert("scale", frame=i)
             for kn in ("mund", "horn"):
                 if kn in ar.pose.bones: ar.pose.bones[kn].keyframe_insert("scale", frame=i)
+        handgelenk.richte(ar, name, stande, kreis, HAELT_IN)
     ar.animation_data.action = bpy.data.actions["stehen"]
 
 
@@ -733,7 +770,9 @@ def pruefen_kampf(ar, nur=None):
         if nur and name not in nur: continue
         a = TRIFFT.get(name, d // 4)
         for i, z in enumerate((a * .55, a, a + 3, a + 9)):
-            setze(ar, f(min(z / d, 1)))
+            if name in bpy.data.actions:      # fertige Bewegung samt berichtigter Handgelenke
+                act = bpy.data.actions[name]; ar.animation_data.action = act; ar.animation_data.action_slot = act.slots[0]; bpy.context.scene.frame_set(int(round(min(z, d))))
+            else: setze(ar, f(min(z / d, 1)))
             hoch = .55 if name[0] == "l" and name not in ("leicht", "lauf", "liegen") or name in ("taumeln", "shoch") else 0
             ar.location = (0, 0, hoch)
             kamera((-6.2, -3.0, 1.5), (0, -.15, 1.0 + hoch * .9), 74); q = os.environ.get("BOGEN", "m") + f"_{name}_{i}"; bild(q); namen.append(q)

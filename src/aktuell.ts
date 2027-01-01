@@ -1,4 +1,5 @@
 import { beschrifte, text } from './texte';
+import { zurueckKnopf } from './zurueck';
 
 /** Als App installierbar machen und immer die neueste Fassung zeigen. */
 const teile = (html: string) => (html.match(/assets\/[\w.-]+\.(?:js|css)/g) ?? []).sort().join();
@@ -53,6 +54,7 @@ function anleitung(): HTMLDialogElement {
     navigator.clipboard.writeText(location.origin + location.pathname).then(() => { kopieren.textContent = text('kopiert'); }, () => undefined);
   });
   d.querySelector('.haupt')!.addEventListener('click', () => d.close());
+  d.append(zurueckKnopf(() => d.close()));
   // Tasten sollen nicht die Knöpfe dahinter bedienen
   d.addEventListener('keydown', (e) => e.stopPropagation());
   d.addEventListener('close', () => d.remove());

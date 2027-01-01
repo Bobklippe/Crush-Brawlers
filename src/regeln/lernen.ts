@@ -75,13 +75,15 @@ export interface Gedaechtnis {
   entschieden: number;
   /** 1, wenn er im Schritt davor am Boden stand. */
   stand: number;
+  /** Auf wen er es abgesehen hat, Platz im Kampf. -1: auf den Nächsten. */
+  ziel: number;
 }
 
 /** Für jede Runde ein frisches. */
 export function neuesGedaechtnis(stufe: Staerke = 'mittel'): Gedaechtnis {
   return {
     stufe, vertraut: [0, 0, 0, 0, 0, 0], erfolg: [[60, 55, 45, 40, 50], [50, 45, 50, 45, 55, 40], [55, 45, 45, 40, 50], [65, 40], [55, 45, 50], [55, 50, 40]],
-    letzte: -1, masche: -1, antwort: -1, seit: 0, vorbei: 0, seite: 1, entschieden: -1, stand: 1,
+    letzte: -1, masche: -1, antwort: -1, seit: 0, vorbei: 0, seite: 1, entschieden: -1, stand: 1, ziel: -1,
   };
 }
 
@@ -119,13 +121,22 @@ function drohend(g: Gedaechtnis, ich: Kaempfer, er: Kaempfer, z: Zustand): numbe
   return -1;
 }
 
+/** Der Gegner, um den es gerade geht: der ausgesuchte, sonst der nächste. Mitspieler und Ausgeschiedene zählen nie. */
+export function gegnerVon(z: Zustand, wer: number, ziel = -1): Kaempfer | null {
+  const ich = z.kaempfer[wer]!, geht = (i: number) => i !== wer && z.teams[i] !== z.teams[wer] && z.kaempfer[i]!.leben > 0;
+  if (ziel >= 0 && ziel < z.kaempfer.length && geht(ziel)) return z.kaempfer[ziel]!;
+  let er: Kaempfer | null = null;
+  z.kaempfer.forEach((o, i) => { if (geht(i) && (!er || Math.abs(o.x - ich.x) < Math.abs(er.x - ich.x))) er = o; });
+  return er;
+}
+
 function rege(liste: number[], i: number, um: number): void {
   liste[i] = Math.max(0, Math.min(100, (liste[i] ?? 0) + um));
 }
 
 /** Nach jedem Schritt aufrufen. `wer` ist der Computer. */
 export function beobachte(g: Gedaechtnis, z: Zustand, ereignisse: readonly Ereignis[], wer: number): void {
-  const ich = z.kaempfer[wer], er = z.kaempfer.find((k) => k !== ich);
+  const ich = z.kaempfer[wer], er = ich ? gegnerVon(z, wer, g.ziel) : null;
   if (!ich || !er || z.phase !== 1) return;
   const w = LERNEN[g.stufe];
   if (z.schritt % 240 === 0) g.vertraut.forEach((_, m) => rege(g.vertraut, m, -w.vergisst));

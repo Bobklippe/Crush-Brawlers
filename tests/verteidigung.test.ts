@@ -111,7 +111,7 @@ describe('Ausweichen', () => {
     k.lauf(1, schild);
     expect(k.a.lage).toBe(Lage.Luft);
   });
-  it('rollt nie über die Kante', () => {
+  it('rollt nie in den Abgrund', () => {
     const k = kampf();
     k.a.x = -8800;
     k.lauf(3, schild);
@@ -204,12 +204,12 @@ describe('Kein Angriff gewinnt immer', () => {
   it('jede sture Masche verliert öfter gegen den Computer, als sie gewinnt', () => {
     for (const [name, m] of Object.entries({ uppercut, seitschlag, sprungtritt, greifer, mauerer, roller })) {
       let siege = 0;
-      for (let r = 0; r < 12; r++) {
+      for (let r = 0; r < 24; r++) {
         const s = r * 41 + 11, z = neuesSpiel(DACHGARTEN, s, 2), g = neuesGedaechtnis('mittel'), mensch = traege(m);
         for (let i = 0; i < 14000 && z.phase !== Phase.Vorbei; i++) beobachte(g, z, rechneSchritt(z, [mensch(z, DACHGARTEN), denke(z, 1, DACHGARTEN, s, g)], DACHGARTEN, W), 1);
         if (z.sieger === 0) siege++;
       }
-      expect(siege, name).toBeLessThan(6);
+      expect(siege, name).toBeLessThan(12);
     }
-  }, 30000);
+  }, 90000);
 });

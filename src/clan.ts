@@ -1,18 +1,32 @@
 import { kopfbild } from './bildnisse';
 import { Chat } from './chat';
+import { einstellungen } from './einstellungen';
 import { ton } from './klang/ton';
 import { CLANFARBEN, CLANSCHRIFTEN, einsetzen, kuerzel, schreibeName, type Kuerzel } from './namen';
 import { Ablehnung, konto, type ClanStand, type ClanTat } from './netz/konto';
 import { freunde } from './netz/freunde';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
+import { istTeam } from './clan-name';
 import { text, type TextSchluessel } from './texte';
+import { ORDNUNGEN, ordne, type Arbeitspunkt, type Ordnung } from './arbeitsliste';
+import { restzeit, zeitsatz, type Dauer } from './restzeit';
 import { Wunschliste } from './wunschliste';
+import { zurueckKnopf } from './zurueck';
 
 /** Nur dieser Clan entwickelt mit und darf aus den Editoren Post schicken, das prüft auch der Server. */
 const TEAM = 'crush-brawlers-team';
 /** Ob dieses Gerät zum Team gehört, gemerkt beim letzten Blick ins Clan-Fenster. Nur für Knöpfe, was jemand darf, prüft der Server. */
 export const merktTeam = (): boolean => { try { return localStorage.getItem(TEAM) === '1'; } catch { return false; } };
-const istTeam = (name: string): boolean => /^hensokai(games)?$/.test(name.toLowerCase().replace(/[^a-z]/g, ''));
+export { istTeam } from './clan-name';
+
+/** Eine Pinnnadel, kein P: Das P steht im Englischen schon für „Progress“. */
+function nadel(): SVGSVGElement {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), w = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'nadel'); s.setAttribute('aria-hidden', 'true');
+  w.setAttribute('d', 'M7 2h10v2.5l-1.5 1V11l3.5 3.5V17h-6v4.5L12 23l-1-1.5V17H5v-2.5L8.5 11V5.5L7 4.5z');
+  s.append(w);
+  return s;
+}
 
 /** Der Clan-Bildschirm: Mitglieder, Chat, Einladungen, und für den Chef die Einstellungen. */
 export class ClanFenster {
@@ -21,6 +35,7 @@ export class ClanFenster {
   private readonly meldung = el('p', 'meldung');
   private readonly chat = new Chat((t) => freunde.sageClan(t));
   private readonly wunschliste = new Wunschliste();
+  private readonly ideen = new Wunschliste('idee');
   private readonly name = el('input');
   private stand: ClanStand | null = null;
   private bearbeitet = false;
@@ -29,11 +44,21 @@ export class ClanFenster {
   private bekannte = '';
 
   constructor(private readonly h: { offen(an: boolean): void; anmelden(): void; geaendert(): void }) {
-    const fuss = el('div', 'fuss');
-    fuss.append(knopf('haupt', 'zurueck', () => this.fenster.close()));
-    this.fenster.append(el('h2', '', 'clan'), this.inhalt, fuss, this.wunschliste.fenster);
+    this.fenster.append(el('h2', '', 'clan'), this.inhalt, this.wunschliste.fenster, this.ideen.fenster, zurueckKnopf(() => { if (this.bearbeitet) { this.bearbeitet = false; this.male(); } else this.fenster.close(); }));
     this.fenster.addEventListener('close', () => { this.bearbeitet = false; h.offen(false); });
+    setInterval(() => { if (this.fenster.open && !document.hidden) this.ticke(); }, 1000);
     this.name.autocomplete = 'off';
+    Object.assign(this.suche, { type: 'search', autocomplete: 'off', maxLength: 60, spellcheck: false });
+    const neuGeordnet = () => { this.malePunkte(this.stand?.arbeit?.punkte ?? []); this.punkte.scrollTop = 0; };
+    this.suche.addEventListener('input', neuGeordnet);
+    this.suche.addEventListener('keydown', (e) => { if (e.key === 'Enter') { this.klappe(false); this.ordnungKnopf.focus(); } });
+    this.ordnungKnopf.type = 'button';
+    this.ordnungKnopf.addEventListener('click', () => { this.klappe(!!this.ordnungListe.hidden); if (!this.ordnungListe.hidden && matchMedia('(pointer: fine)').matches) this.suche.focus(); });
+    this.ordnungListe.append(this.suche, ...ORDNUNGEN.map((o) => { const k = knopf('', `ordnung${o}`, () => { this.ordnung = o; this.klappe(false); neuGeordnet(); this.ordnungKnopf.focus(); }); k.dataset.ordnung = o; return k; }));
+    this.klappe(false);
+    this.fenster.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.ordnen')) this.klappe(false); });
+    // Escape schließt zuerst nur die Auswahl, nicht gleich den ganzen Bildschirm
+    this.fenster.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !this.ordnungListe.hidden) { e.preventDefault(); e.stopPropagation(); this.klappe(false); this.ordnungKnopf.focus(); } });
     this.name.spellcheck = false;
     this.name.maxLength = 48;
     freunde.horche(() => {
@@ -63,6 +88,8 @@ export class ClanFenster {
     this.bearbeitet = false;
     this.meldung.textContent = '';
     freunde.antwort = null;
+    this.suche.value = '';
+    this.klappe(false);
     freunde.ungelesen(0);
     this.male();
     void this.lade();
@@ -87,11 +114,12 @@ export class ClanFenster {
   }
 
   private male(): void {
-    const tippt = [this.chat.ein, this.name].find((e) => e === document.activeElement), c = this.stand?.clan;
+    const tippt = [this.chat.ein, this.name, this.suche].find((e) => e === document.activeElement), c = this.stand?.clan, rollte = this.punkte.scrollTop;
     if (!konto.angemeldet) this.inhalt.replaceChildren(el('p', 'hilfe', 'clanOhneKonto'), knopf('haupt', 'kontoAnmelden', () => { this.fenster.close(); this.h.anmelden(); }));
     else if (!this.stand) this.inhalt.replaceChildren(el('p', 'hilfe', 'moment'), this.meldung);
     else if (c && !this.bearbeitet) this.inhalt.replaceChildren(...this.uebersicht());
     else this.inhalt.replaceChildren(...this.ladungen(), this.formular());
+    this.punkte.scrollTop = rollte;
     this.chat.richteAus();
     this.chat.ansEnde();
     tippt?.focus({ preventScroll: true });
@@ -159,6 +187,90 @@ export class ClanFenster {
     return [knopf('ja', freunde.anfragen.includes(name) ? 'clanFreundJa' : 'clanFreundDazu', () => { delete this.meldung.dataset.text; this.meldung.textContent = ''; freunde.frage(name); })];
   }
 
+  /** Welche Punkte gerade die Langform zeigen, damit sie beim Neuzeichnen offen bleiben. */
+  private readonly ausgeklappt = new Set<string>();
+  /** Laufende Schätzungen im Fenster, jede Sekunde neu geschrieben. */
+  private uhren: { ziel: HTMLElement; d: Dauer; lang: boolean }[] = [];
+  private ticke(): void {
+    const s = einstellungen.sprache, jetzt = Date.now();
+    this.uhren = this.uhren.filter((u) => u.ziel.isConnected);
+    for (const { ziel, d, lang } of this.uhren) { const t = (lang ? zeitsatz : restzeit)(d, s, jetzt); if (ziel.textContent !== t) ziel.textContent = t; }
+  }
+  private uhr(el: HTMLElement, d: Dauer, lang: boolean): HTMLElement {
+    el.textContent = (lang ? zeitsatz : restzeit)(d, einstellungen.sprache, Date.now());
+    this.uhren.push({ ziel: el, d, lang });
+    return el;
+  }
+
+  /** Bleiben beim Neuzeichnen dieselben, damit Suchtext, Sortierung und Rollstand nicht zurückspringen. */
+  private readonly punkte = el('ul');
+  private readonly suche = el('input');
+  private ordnung: Ordnung = 'zeit';
+  private readonly ordnungKnopf = el('button', 'waehlt');
+  private readonly ordnungListe = el('div', 'auswahlliste');
+
+  /** „In Bearbeitung“: Damit niemand etwas wünscht, das gerade umgebaut wird. Je Punkt eine Zeile, antippen zeigt mehr. */
+  private arbeit(): HTMLElement[] {
+    const a = this.stand!.arbeit;
+    // Fehlt nur bei einem älteren Server
+    if (!a) return [];
+    const kasten = el('div', 'arbeit'), wann = el('small');
+    if (a.zeit) wann.textContent = einsetzen(text('arbeitStand'), new Date(a.zeit).toLocaleString(einstellungen.sprache, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }));
+    const kopf = el('div', 'arbeitskopf'), oben = el('div', 'ordnen');
+    kopf.append(el('b', '', 'arbeitTitel'), wann);
+    kasten.append(kopf);
+    if (!a.punkte.length) { kasten.append(el('p', '', 'arbeitNichts')); return [kasten]; }
+    this.ordnungKnopf.title = text('arbeitOrdnung');
+    this.suche.placeholder = this.suche.ariaLabel = text('arbeitSuche');
+    oben.append(this.ordnungKnopf, this.ordnungListe);
+    kopf.append(oben);
+    kasten.append(this.punkte);
+    this.malePunkte(a.punkte);
+    return [kasten];
+  }
+
+  private klappe(auf: boolean): void {
+    this.ordnungListe.hidden = !auf;
+    this.ordnungKnopf.setAttribute('aria-expanded', String(auf));
+  }
+
+  private malePunkte(alle: readonly Arbeitspunkt[]): void {
+    const liste = this.punkte, passende = ordne(alle, this.suche.value, this.ordnung, einstellungen.sprache);
+    // Ist die Suche zugeklappt, sieht man am Knopf trotzdem, wonach gefiltert ist
+    const sucht = this.suche.value.trim();
+    this.ordnungKnopf.textContent = `${text('arbeitOrdnung')}: ${sucht ? `„${sucht}“` : text(`ordnung${this.ordnung}`).replace(': ', ', ')}`;
+    this.ordnungKnopf.classList.toggle('sucht', !!sucht);
+    for (const k of this.ordnungListe.querySelectorAll('button')) k.setAttribute('aria-pressed', String(k.dataset.ordnung === this.ordnung));
+    liste.replaceChildren();
+    if (!passende.length) liste.append(el('li', 'ohne', 'arbeitOhneTreffer'));
+    for (const p of passende) {
+      const [art, klasse]: [TextSchluessel, string] = p.art === 'idee' ? ['arbeitIdee', 'idee'] : p.art === 'news' ? ['arbeitNews', 'news'] : ['arbeitFortschritt', 'fortschritt'], z = el('li', klasse), schild = el('span', 'schild'), kurz = p[einstellungen.sprache], lang = einstellungen.sprache === 'de' ? p.mehrDe : p.mehrEn;
+      // Das Schild sitzt an der Stelle des Aufzählungspunkts, das ganze Wort steht erst ausgeklappt da
+      schild.textContent = text(art).charAt(0); schild.title = text(art); schild.setAttribute('role', 'img'); schild.setAttribute('aria-label', text(art));
+      if (lang) {
+        const d = el('details'), s = el('summary'), t = el('p');
+        s.textContent = kurz; t.textContent = lang; d.open = this.ausgeklappt.has(p.de);
+        d.addEventListener('toggle', () => { if (d.open) this.ausgeklappt.add(p.de); else this.ausgeklappt.delete(p.de); });
+        if (p.dauer) { s.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); d.append(s, el('p', 'artwort', art), this.uhr(el('p', 'zeitsatz'), p.dauer, true), t); } else d.append(s, el('p', 'artwort', art), t);
+        if (p.blatt) {
+          const l = el('a', 'blatt');
+          l.href = konto.blatt(p.blatt.pfad); l.target = '_blank'; l.rel = 'noopener'; l.textContent = p.blatt[einstellungen.sprache];
+          t.after(l);
+        }
+        if (this.stand?.clan?.chef) {
+          const h = knopf('hefter', p.fest ? 'arbeitLoesen' : 'arbeitHeften', () => void this.tu({ tat: 'hefte', punkt: p.de, an: !p.fest }));
+          // Nur das Zeichen ist zu sehen, der Name steht für Vorleser und beim Zeigen da
+          h.title = h.ariaLabel = text(p.fest ? 'arbeitLoesen' : 'arbeitHeften'); h.replaceChildren(nadel()); h.setAttribute('aria-pressed', String(!!p.fest));
+          d.append(h);
+        }
+        if (p.fest) { const n = nadel(); n.setAttribute('class', 'nadel fest'); s.prepend(n); }
+        z.append(d);
+      } else { z.textContent = kurz; if (p.dauer) z.append(' ', this.uhr(el('span', `restzeit${p.dauer.seit ? ' an' : ''}`), p.dauer, false)); }
+      z.prepend(schild);
+      liste.append(z);
+    }
+  }
+
   private uebersicht(): HTMLElement[] {
     const c = this.stand!.clan!, titel = schreibeName(el('h3'), c.name, c, true), spalten = el('div', 'spalten'), links = el('section', 'leute'), rechts = el('section');
     const frage = (s: TextSchluessel, name: string, t: ClanTat) => { if (confirm(einsetzen(text(s), name))) void this.tu(t); };
@@ -194,8 +306,9 @@ export class ClanFenster {
     if (istTeam(c.name)) {
       // Im selben Fenster, sonst fehlt in der App die Anmeldung
       const w = el('div', 'editoren');
-      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'rueckblick', () => { location.href = 'arena.html?rueckblick'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }));
+      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'ideen', () => this.ideen.oeffne()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'rueckblick', () => { location.href = 'arena.html?rueckblick'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }));
       titel.append(w);
+      return [titel, ...this.arbeit(), spalten];
     }
     return [titel, spalten];
   }

@@ -1,4 +1,5 @@
 // Prüft die Bilder in Wünschen gegen den lokalen Server: Nur das Team legt ab und sieht, die Werkstatt bekommt nur Freigegebenes. Aufruf: node werkzeuge/wunschbild.mjs (Server 8787)
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 const S = 'http://localhost:8787', H = { Origin: 'http://localhost:5173' }, hex = () => randomBytes(32).toString('hex');

@@ -1,6 +1,7 @@
 // Prüft alle Werkzeuge hochkant, quer und am PC: Kein Knopf verdeckt oder abgeschnitten, der Griff zieht und klappt, Diktat und Wunschliste gehen auf.
 // Aufruf: node werkzeuge/werkbank.mjs [arena|figur|klang|liste] [hoch,quer,klein,kleinquer,pc] (Seite 5173, Server 8787).
 // Wer dabei weiterbauen will: npm run fertig, dann SEITE=http://localhost:4199/Crush-Brawlers/ davorsetzen. Bilder: pruefbilder/bank_*.png. Jedes neue Werkzeug hier eintragen.
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { starteBrowser } from './browser.mjs';
 const S = 'http://localhost:8787', H = process.env.SEITE ?? 'http://localhost:5173/', nur = process.argv[2] ?? '';
@@ -15,7 +16,7 @@ const versteckt = (s) => s.evaluate(() => {
   for (const k of wurzel.querySelectorAll('button, a[href], select, textarea, input')) {
     if (!k.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || k.matches('.streifen *, .feld')) continue;
     const q = k.getBoundingClientRect(); if (!q.width) continue;
-    let drin = true, klebt = false; for (let e = k.parentElement; e; e = e.parentElement) { const st = getComputedStyle(e); if (st.position === 'sticky') klebt = true; if (/auto|scroll/.test(st.overflowY) && e.scrollHeight > e.clientHeight + 1) { const r = e.getBoundingClientRect(); if (!klebt && (q.top < r.top || q.bottom > r.bottom - (r.height > 230 ? 70 : 0))) drin = false; } }
+    let drin = true, klebt = false; for (let e = k.parentElement; e; e = e.parentElement) { const st = getComputedStyle(e); if (st.position === 'sticky') klebt = true; if (/auto|scroll/.test(st.overflowY) && e.scrollHeight > e.clientHeight + 1) { const r = e.getBoundingClientRect(); if (!klebt && (q.top < r.top || q.bottom > r.bottom - (r.height > 230 ? 70 : 0))) drin = false; } if (/auto|scroll/.test(st.overflowX) && e.scrollWidth > e.clientWidth + 1) { const r = e.getBoundingClientRect(); if (q.left < r.left - 1 || q.right > r.right + 1) drin = false; } }
     const y = q.top + q.height / 2, name = (k.textContent || k.getAttribute('aria-label') || k.className).trim().slice(0, 22);
     if (!drin) continue;
     if (q.left < -1 || q.right > innerWidth + 1 || q.top < -1 || q.bottom > innerHeight + 1) { aus.push(`${name} ragt hinaus`); continue; }
@@ -25,7 +26,9 @@ const versteckt = (s) => s.evaluate(() => {
 });
 const br = await starteBrowser(true, false, ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']);
 try {
-  await ruf(ich.zeichen, 'clan', { tat: 'neu', name: 'HenSoKai', kuerzel: 'HSK', farbe: 1, schrift: 0 });
+  const team = await ruf(ich.zeichen, 'clan', { tat: 'neu', name: 'HenSoKai', kuerzel: 'HSK', farbe: 1, schrift: 0 });
+  // Ein abgebrochener Lauf lässt seinen Clan auf dem lokalen Testserver liegen, dann schlägt danach alles mit dem Team fehl
+  if (team.fehler) throw new Error(`Team-Clan geht nicht (${team.fehler}): Auf dem lokalen Server liegt noch ein HenSoKai aus einem abgebrochenen Lauf`);
   await ruf(ich.zeichen, 'post', { text: 'Ein Wunsch zum Prüfen', art: 'allgemein' });
   for (const [g, [width, height]] of Object.entries(GROESSEN)) {
     if (process.argv[3] && !process.argv[3].split(',').includes(g)) continue;
@@ -61,16 +64,14 @@ try {
       await s.click('[data-seite=mischen]'); await s.waitForTimeout(800); await sieh(s, `figur_${f}_mischen`);
       if (f === 'sojina' || f === 'onno') await zieh(s, `figur_${f}`, '.tafel');
       if (f === 'sojina' || f === 'tilda' || f === 'kai') {
-        await s.click('[data-modus=skin]'); await s.waitForTimeout(400); await sieh(s, `skin_${f}`); await s.fill('[data-feld=name]', 'Eiskönigin'); await s.fill('#skinthema', 'Herrscherin über einen gefrorenen See');
+        await sieh(s, `skin_${f}`); await s.fill('[data-feld=name]', 'Eiskönigin'); await s.fill('[data-feld=thema]', 'Herrscherin über einen gefrorenen See');
         for (const [id, t] of [['ober', 'Mantel mit Fellkragen'], ['schuhe', 'Stiefel aus Eis']]) { await s.locator(`details[data-id=${id}] summary`).click(); await s.waitForTimeout(500); await s.fill(`[data-feld=${id}]`, t); await sieh(s, `skin_${f}_${id}`); }
         await s.locator('details[data-id=waffe] summary').click(); await s.waitForTimeout(400); await s.locator('[data-idee=waffe]').nth(1).click(); pruefe(`${g} ${f}: Vorschlag kommt ins Feld`, (await s.inputValue('[data-feld=waffe]')) === await s.locator('[data-idee=waffe]').nth(1).textContent()); await sieh(s, `skin_${f}_waffe`);
         await s.locator('details[data-id=treffer] summary').click(); await s.waitForTimeout(400); await s.locator('.skin [data-fx=treffer][data-wert=C]').click(); await sieh(s, `skin_${f}_effekt`);
-        pruefe(`${g} ${f}: nur ein Abschnitt offen`, await s.locator('.skin details[open]').count() === 1); await s.locator('[data-skin=neu]').click();
-        pruefe(`${g} ${f}: Skin kommt in die Liste`, await s.waitForFunction(() => /unter „Skins“/.test(document.querySelector('.skinmeldung').textContent), null, { timeout: 8000 }).then(() => true, () => false));
-        await s.locator('[data-modus=mischen]').scrollIntoViewIfNeeded(); await s.click('[data-modus=mischen]'); await s.waitForTimeout(300);
-        if (f === 'kai') { await s.locator('[data-wunsch=haare]').click(); await s.waitForTimeout(400); pruefe(`${g} ${f}: fehlender Abschnitt führt zum Wünschen`, await s.locator('details[data-id=haare][open]').count() === 1); await sieh(s, 'skin_kai_fehlt'); }
+        pruefe(`${g} ${f}: nur ein Abschnitt offen`, await s.locator('.skin details[open]').count() === 1); await s.locator('[data-skin=speichern]').click(); pruefe(`${g} ${f}: Skin gespeichert`, await s.waitForSelector('.meine [data-oeffne]:nth-child(2) img', { timeout: 8000 }).then(() => true, () => false)); await s.locator('[data-skin=neu]').click();
+        pruefe(`${g} ${f}: Skin kommt in die Liste`, await s.waitForFunction(() => /unter „Skins“/.test(document.querySelector('.gesendet').textContent), null, { timeout: 8000 }).then(() => true, () => false));
       }
-      if (f === 'sojina') { await s.locator('.antwort .mikro').scrollIntoViewIfNeeded(); await s.locator('.antwort .mikro').click(); await s.waitForSelector('.diktat .haupt:enabled'); await s.click('.diktat button:not(.haupt)'); await s.locator('[data-tu=abschicken]').click(); await sieh(s, 'figur_abschicken'); await s.click('[data-tu=zu]'); }
+      if (f === 'sojina') { await s.locator('.vorschlag .mikro').scrollIntoViewIfNeeded(); await s.locator('.vorschlag .mikro').click(); await s.waitForSelector('.diktat .haupt:enabled'); await s.click('.diktat button:not(.haupt)'); }
       await s.selectOption('.ortwahl', 'spiel'); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); pruefe(`${g} ${f}: Zum Spiel`, true); await s.context().close();
     }
     if (!nur || nur === 'klang') {
@@ -93,8 +94,8 @@ try {
       await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article'); await s.setViewportSize({ width, height }); for (const [i, n] of [[1, 'allgemein'], [2, 'arenen'], [3, 'figuren'], [4, 'skins'], [5, 'klaenge']]) { await s.click(`.wunschliste .reiterwahl button:nth-child(${i})`); await sieh(s, `liste_${n}`); }
       await s.click('.wunschliste .reiterwahl button:nth-child(1)'); await s.click('.wunschliste .neu .mikro'); await s.waitForSelector('.diktat .haupt:enabled'); await sieh(s, 'liste_diktat'); await s.click('.diktat button:not(.haupt)');
       if (!(await ruf(ich.zeichen, 'wunsch')).wuensche.some((w) => w.art === 'skin')) await ruf(ich.zeichen, 'post', { art: 'skin', text: 'Skin „Nordwind“ für Onno\nThema: Sturm\nWaffe: Anker statt Laterne' });
-      await s.waitForTimeout(8500); await s.click('.wunschliste .reiterwahl button:nth-child(4)'); await s.locator('.wunschliste article .taten button').first().click(); await s.waitForSelector('.bereit [data-skin=aendern]', { timeout: 60000 }); await s.waitForTimeout(800); await sieh(s, 'skin_aus_liste');
-      await s.fill('#skinthema', `Thema aus ${g}`); await s.locator('[data-skin=aendern]').click(); await s.waitForFunction(() => /Gespeichert/.test(document.querySelector('.skinmeldung').textContent), null, { timeout: 8000 }).catch(() => {});
+      await s.waitForTimeout(8500); await s.click('.wunschliste .reiterwahl button:nth-child(4)'); await s.locator('.wunschliste article .zeile1').first().click(); await s.locator('.wunschliste article .taten button').first().click(); await s.waitForSelector('.bereit [data-skin=aendern]', { timeout: 60000 }); await s.waitForTimeout(800); await sieh(s, 'skin_aus_liste');
+      await s.fill('[data-feld=thema]', `Thema aus ${g}`); await s.locator('[data-skin=aendern]').click(); await s.waitForFunction(() => /Gespeichert/.test(document.querySelector('.gesendet').textContent), null, { timeout: 8000 }).catch(() => {});
       pruefe(`${g}: Skin aus der Liste geändert`, (await ruf(ich.zeichen, 'wunsch')).wuensche.some((w) => w.text.includes(`Thema: Thema aus ${g}`))); await s.context().close();
     }
   }

@@ -3,6 +3,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { melde, pruefeAbo } from './push.js';
 import { pruefeText } from './filter.js';
 import { gleichform, istFirma, istGesperrt, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
+/** Pfad einer PDF, wie ihn `legeBlatt` vergibt. */
+const BLATT = /^blatt\/[A-Za-z0-9_-]{12,64}\/[\w-]{3,60}\.pdf$/;
 
 const FIGUREN = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'];
 const TAG = 86_400_000;
@@ -53,6 +55,7 @@ export class Liste extends DurableObject {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS kampf (nr INTEGER PRIMARY KEY AUTOINCREMENT, woche INTEGER NOT NULL, karte TEXT NOT NULL, dauer INTEGER NOT NULL, abbruch INTEGER NOT NULL, wer TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS umbau (n INTEGER PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS skin (wer TEXT NOT NULL, id TEXT NOT NULL, figur TEXT NOT NULL, zeit INTEGER NOT NULL, daten TEXT NOT NULL, PRIMARY KEY (wer, id));
       CREATE TABLE IF NOT EXISTS clan (id TEXT PRIMARY KEY, name TEXT NOT NULL, form TEXT UNIQUE NOT NULL, kuerzel TEXT NOT NULL, kform TEXT UNIQUE NOT NULL, farbe INTEGER NOT NULL, schrift INTEGER NOT NULL, chef TEXT NOT NULL, stand INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS mitglied (wer TEXT PRIMARY KEY, clan TEXT NOT NULL, seit INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS mitgliedClan ON mitglied (clan);
@@ -63,6 +66,8 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS wunschbild (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschkampf (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunschton (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS blatt (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, daten BLOB NOT NULL, zeit INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS arbeit (nr INTEGER PRIMARY KEY, punkte TEXT NOT NULL, zeit INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS fassung (ton INTEGER PRIMARY KEY, clan TEXT NOT NULL, figur TEXT NOT NULL, zug TEXT NOT NULL, name TEXT NOT NULL, post INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, bild TEXT NOT NULL, zeit INTEGER NOT NULL, fassung INTEGER NOT NULL DEFAULT 0, frei INTEGER NOT NULL DEFAULT 0, hand TEXT NOT NULL DEFAULT '');
     `);
@@ -84,6 +89,24 @@ export class Liste extends DurableObject {
       this.sql.exec("ALTER TABLE wunsch ADD COLUMN art TEXT NOT NULL DEFAULT 'figur'");
       this.sql.exec("UPDATE wunsch SET art = 'arena' WHERE bild != ''");
       this.sql.exec('INSERT INTO umbau VALUES (3)');
+    });
+    // Umbau 4: Unter jedem freigegebenen Wunsch steht Claudes Antwort. `post` verbindet ihn mit dem Briefkasten, bei älteren verrät es der gemeinsame Zeitpunkt
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 4')) ctx.storage.transactionSync(() => {
+      this.sql.exec('ALTER TABLE wunsch ADD COLUMN post INTEGER NOT NULL DEFAULT 0');
+      this.sql.exec("ALTER TABLE wunsch ADD COLUMN antwort TEXT NOT NULL DEFAULT ''");
+      this.sql.exec('UPDATE wunsch SET post = COALESCE((SELECT MAX(p.nr) FROM post p WHERE p.wer = wunsch.wer AND p.zeit = wunsch.frei), 0) WHERE frei > 0');
+      this.sql.exec('INSERT INTO umbau VALUES (4)');
+    });
+    // Umbau 5: `antwort` ist eine Liste von Meldungen, `fertig` der Zeitpunkt, zu dem der Wunsch als erledigt markiert wurde
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 5')) ctx.storage.transactionSync(() => {
+      this.sql.exec('ALTER TABLE wunsch ADD COLUMN fertig INTEGER NOT NULL DEFAULT 0');
+      this.sql.exec("UPDATE wunsch SET antwort = '[' || antwort || ']' WHERE antwort != ''");
+      this.sql.exec('INSERT INTO umbau VALUES (5)');
+    });
+    // Umbau 6: Kurzfassung für die eingeklappte Zeile, je Sprache `Stichwort|Zusammenfassung`
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 6')) ctx.storage.transactionSync(() => {
+      this.sql.exec("ALTER TABLE wunsch ADD COLUMN kurz TEXT NOT NULL DEFAULT ''");
+      this.sql.exec('INSERT INTO umbau VALUES (6)');
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
   }
@@ -145,8 +168,47 @@ export class Liste extends DurableObject {
     if (weg === 'wton') return this.zeigAnhang('ton', ich, k);
     if (weg === 'wkampf') return this.zeigAnhang('kampf', ich, k);
     if (weg === 'klang') return this.fassungen(ich, k);
+    if (weg === 'skins') return this.skinstand(ich, k);
+    if (weg === 'skin') return this.legeSkin(ich, k.skin);
     if (weg === 'suche') return { status: 200, daten: this.suche(ich, k) };
     return fehler('unbekannt', 404);
+  }
+
+  /**
+   * Eigene Skins liegen auch im Konto. Das Gerät schickt, was es hat (`stand`: Nummer und Zeit), und erfährt, was ihm fehlt und was es
+   * hochladen soll. Die neuere Fassung gilt. Gelöschte bleiben als leere Zeile stehen, sonst brächte ein anderes Gerät sie zurück.
+   */
+  skinstand(ich, k) {
+    if (!this.darf(`skins ${ich.id}`, 200, 600_000)) return fehler('zuoft', 429);
+    const hier = new Map((Array.isArray(k.stand) ? k.stand : []).filter((s) => Array.isArray(s) && typeof s[0] === 'string' && Number.isSafeInteger(s[1])).slice(0, 2000));
+    const da = new Map(), holen = [], weg = [];
+    let lang = 0, mehr = false;
+    for (const r of this.sql.exec('SELECT id, zeit, LENGTH(daten) AS lang FROM skin WHERE wer = ? ORDER BY zeit DESC', ich.id).toArray()) {
+      da.set(r.id, r.zeit);
+      if ((hier.get(r.id) ?? -1) >= r.zeit) continue;
+      if (!r.lang) { if (hier.has(r.id)) weg.push([r.id, r.zeit]); }
+      else if (lang && lang + r.lang > 1_500_000) mehr = true;
+      else { lang += r.lang; holen.push(r.id); }
+    }
+    const neu = holen.map((id) => JSON.parse(this.eine('SELECT daten FROM skin WHERE wer = ? AND id = ?', ich.id, id).daten));
+    return { status: 200, daten: { neu, weg, mehr, fehlt: [...hier].filter(([id, zeit]) => (da.get(id) ?? -1) < zeit).map(([id]) => id) } };
+  }
+  legeSkin(ich, s) {
+    const kurz = (t, n) => typeof t === 'string' && t.length <= n;
+    if (!s || !/^[\w-]{1,40}$/.test(s.id) || !FIGUREN.includes(s.figur) || !Number.isSafeInteger(s.zeit) || s.zeit < 0) return fehler('eingabe');
+    let daten = '';
+    if (!s.weg) {
+      if (!kurz(s.name, 200) || !kurz(s.thema, 3000) || !kurz(s.nach, 500) || !/^[A-Za-z0-9_.]{0,2000}$/.test(s.code) || !kurz(s.bild, 200_000) || !/^(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]*)?$/.test(s.bild)) return fehler('eingabe');
+      if (!s.teile || typeof s.teile !== 'object' || Object.entries(s.teile).some(([a, t]) => !/^\w{1,30}$/.test(a) || !kurz(t, 2000))) return fehler('eingabe');
+      daten = JSON.stringify({ id: s.id, figur: s.figur, name: s.name, thema: s.thema, nach: s.nach, teile: s.teile, code: s.code, bild: s.bild, zeit: s.zeit });
+    }
+    if (!this.darf(`skin ${ich.id}`, 400, 600_000)) return fehler('zuoft', 429);
+    const alt = this.eine('SELECT zeit FROM skin WHERE wer = ? AND id = ?', ich.id, s.id);
+    if (alt && alt.zeit >= s.zeit) return { status: 200, daten: {} };
+    // Zehn Plätze je Figur prüft das Gerät. Hier ist Luft, falls zwei Geräte zusammenkommen, die beide schon voll waren
+    if (!alt && this.eine("SELECT COUNT(*) AS n FROM skin WHERE wer = ? AND figur = ? AND (daten != '' OR ?)", ich.id, s.figur, s.weg ? 1 : 0).n >= (s.weg ? 1000 : this.imTeam(ich.id) ? 300 : 40)) return fehler('zuoft', 429);
+    this.sql.exec('INSERT INTO skin VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (wer, id) DO UPDATE SET zeit = ?4, daten = ?5', ich.id, s.id, s.figur, s.zeit, daten);
+    return { status: 200, daten: {} };
   }
 
   /** Wünsche aus den Editoren kommen erst in die gemeinsame Liste des Teams. In den Briefkasten der Werkstatt (`post`) gelangt nur, was der Clan-Chef freigibt. */
@@ -159,7 +221,7 @@ export class Liste extends DurableObject {
     if (this.eine('SELECT COUNT(*) AS n FROM wunsch WHERE clan = ? AND frei = 0', clan).n >= 200) return fehler('zuoft', 429);
     // Die letzte Zeile eines Arena-Wunsches beschreibt das Bild. Sie bleibt für sich, damit niemand sie beim Ändern beschädigt
     const i = text.lastIndexOf('\n#{'), bild = i > 0 ? text.slice(i + 1) : '';
-    const art = bild ? (k.art === 'klang' ? 'klang' : 'arena') : k.art === 'allgemein' || k.art === 'skin' ? k.art : 'figur';
+    const art = bild ? (k.art === 'klang' ? 'klang' : 'arena') : ['allgemein', 'skin', 'idee'].includes(k.art) ? k.art : 'figur';
     this.sql.exec('INSERT INTO wunsch (clan, wer, text, bild, zeit, art) VALUES (?, ?, ?, ?, ?, ?)', clan, ich.id, bild ? text.slice(0, i) : text, bild, Date.now(), art);
     return { status: 200, daten: {} };
   }
@@ -212,13 +274,20 @@ export class Liste extends DurableObject {
     if (!this.sql.exec('SELECT text FROM post').toArray().some((p) => ANHANG[art].steht(p.text, nr))) return null;
     return this.eine(`SELECT daten FROM ${ANHANG[art].tafel} WHERE nr = ?`, nr)?.daten ?? null;
   }
-  /** Die Wunschliste: Alle im Team sehen alles, jeder ändert seine eigenen Wünsche, der Chef alle. Freigeben kann nur der Chef. */
+  /** Die Wunschliste, mit der Art `idee` auch die Ideenliste: Alle im Team sehen alles, jeder ändert seine eigenen Wünsche, der Chef alle. Freigeben kann nur der Chef. */
   wunsch(ich, k) {
     if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
     const c = this.eine('SELECT c.id, c.chef FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', ich.id), chef = c.chef === ich.id;
     if (k.tat !== undefined) {
       if (!this.darf(`wunsch ${ich.id}`, 120, 600_000)) return fehler('zuoft', 429);
       const w = Number.isInteger(k.nr) && this.eine('SELECT * FROM wunsch WHERE nr = ? AND clan = ?', k.nr, c.id);
+      // Den Haken setzen und nehmen Verfasser und Chef, auch wenn der Wunsch schon bei Claude liegt
+      if (k.tat === 'fertig' || k.tat === 'offen') {
+        if (!w || !w.frei) return fehler('veraltet', 409);
+        if (!chef && w.wer !== ich.id) return fehler('nurChef', 403);
+        this.sql.exec('UPDATE wunsch SET fertig = ? WHERE nr = ?', k.tat === 'fertig' ? Date.now() : 0, w.nr);
+        return this.wunsch(ich, {});
+      }
       // Wer etwas ändert oder freigibt, muss den neuesten Stand gesehen haben
       if (!w || w.frei || w.fassung !== k.fassung) return fehler('veraltet', 409);
       if (!chef && (w.wer !== ich.id || k.tat === 'frei')) return fehler('nurChef', 403);
@@ -233,14 +302,15 @@ export class Liste extends DurableObject {
         const jetzt = Date.now(), hand = text === w.text && k.zeile === undefined ? w.hand : ich.id;
         this.sql.exec('UPDATE wunsch SET bild = ?, text = ?, hand = ?, fassung = fassung + 1, frei = ? WHERE nr = ?', w.bild, text, hand, k.tat === 'frei' ? jetzt : 0, w.nr);
         if (k.tat === 'frei') {
-          this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : text, jetzt);
+          this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : w.art === 'idee' ? `Idee für später: ${text}` : text, jetzt);
+          this.sql.exec('UPDATE wunsch SET post = (SELECT MAX(nr) FROM post) WHERE nr = ?', w.nr);
           this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
-          this.sql.exec('DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 ORDER BY frei DESC LIMIT 60)', c.id);
+          this.sql.exec("DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND (art = 'idee') = ?2 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 AND (art = 'idee') = ?2 ORDER BY frei DESC LIMIT 60)", c.id, w.art === 'idee' ? 1 : 0);
         }
       } else return fehler('eingabe');
     }
     const liste = this.sql.exec('SELECT * FROM wunsch WHERE clan = ? ORDER BY frei > 0, frei DESC, nr', c.id).toArray();
-    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '' })) } };
+    return { status: 200, daten: { chef, wuensche: liste.map((w) => ({ nr: w.nr, art: w.art, name: this.nameVon(w.wer), mein: w.wer === ich.id, text: w.text, bild: w.bild, zeit: w.zeit, fassung: w.fassung, frei: w.frei, hand: w.hand && w.hand !== w.wer ? this.nameVon(w.hand) : '', antworten: w.antwort ? JSON.parse(w.antwort) : [], fertig: w.fertig, kurz: w.kurz ? JSON.parse(w.kurz) : null })) } };
   }
   /**
    * Darf jemand jetzt diktieren, und reicht das Kontingent? `sekunden` werden dabei gleich abgezogen, 0 heißt nur nachsehen.
@@ -313,6 +383,8 @@ export class Liste extends DurableObject {
 
   /** Ab wann ein neuer Name geht. 0 heißt: jederzeit. */
   namensperre(s) { return NAMENSPERRE && s.umbenannt && !this.imTeam(s.id) ? s.umbenannt + NAMENSPERRE : 0; }
+  /** Der Chef des Firmen-Clans hat in jeder Lobby das letzte Wort. Chefs anderer Clans nicht, den Namen gibt es nur einmal. */
+  istTeamchef(wer) { return this.sql.exec('SELECT name FROM clan WHERE chef = ?', wer).toArray().some((c) => istFirma(c.name)); }
   /** Wer im Clan der Firma ist, entwickelt mit und darf seinen Namen jederzeit ändern. Hinein kommt nur, wen der Chef einlädt. */
   imTeam(wer) { const c = this.eine('SELECT c.name FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', wer); return !!c && istFirma(c.name); }
   /** Was andere davon sehen. */
@@ -335,11 +407,53 @@ export class Liste extends DurableObject {
           geladen: this.sql.exec('SELECT s.name FROM clanladung l JOIN spieler s ON s.id = l.an WHERE l.clan = ?', c.id).toArray().map((s) => s.name),
         } : null,
         ladungen: this.clanLadungen(ich.id),
+        arbeit: c && istFirma(c.name) ? this.arbeit() : null,
         chat: c ? this.sql.exec('SELECT t.nr, s.name, t.text, t.zeit FROM clanchat t JOIN spieler s ON s.id = t.wer WHERE t.clan = ? AND t.zeit > ? ORDER BY t.nr DESC LIMIT 100', c.id, Date.now() - 30 * TAG).toArray().reverse() : [],
       },
     };
   }
   clanLadungen(wer) { return this.sql.exec('SELECT c.id, c.name, c.kuerzel, c.farbe, c.schrift, s.name AS von FROM clanladung l JOIN clan c ON c.id = l.clan JOIN spieler s ON s.id = l.von WHERE l.an = ?', wer).toArray(); }
+
+  /** Eine Meldung von Claude unter einem freigegebenen Wunsch, `post` ist die Nummer aus dem Briefkasten. `fertig` setzt oder nimmt den Haken, `neu` ersetzt alle früheren Meldungen. `kurz` ist die Zeile für den eingeklappten Wunsch und geht auch ohne Meldung. */
+  beantworte(k) {
+    const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 1200;
+    const zeile = (t) => typeof t === 'string' && /^[^|\n]{2,24}\|[^|\n]{2,90}$/.test(t), nurKurz = !!k?.kurz && k.de === undefined && k.en === undefined;
+    if (!Number.isInteger(k?.post) || k.post < 1 || (!nurKurz && (!satz(k.de) || !satz(k.en))) || (k.kurz !== undefined && !(zeile(k.kurz?.de) && zeile(k.kurz?.en)))) return fehler('eingabe');
+    const w = this.eine('SELECT nr, antwort, fertig FROM wunsch WHERE post = ? AND frei > 0', k.post), jetzt = Date.now();
+    if (!w) return fehler('unbekannt', 404);
+    if (k.kurz) this.sql.exec('UPDATE wunsch SET kurz = ? WHERE nr = ?', JSON.stringify({ de: k.kurz.de, en: k.kurz.en }), w.nr);
+    if (nurKurz) return { status: 200, daten: {} };
+    const alle = [...(w.antwort && k.neu !== true ? JSON.parse(w.antwort) : []), { de: k.de.trim(), en: k.en.trim(), zeit: jetzt }].slice(-12);
+    this.sql.exec('UPDATE wunsch SET antwort = ?, fertig = ? WHERE nr = ?', JSON.stringify(alle), k.fertig === true ? w.fertig || jetzt : k.fertig === false ? 0 : w.fertig, w.nr);
+    return { status: 200, daten: {} };
+  }
+  /** Was am Spiel gerade in Bearbeitung ist. Sieht nur das Team im Clan-Fenster, geschrieben wird es mit dem geheimen Schlüssel. */
+  arbeit() { const a = this.eine('SELECT punkte, zeit FROM arbeit WHERE nr = 1'); return a ? { punkte: JSON.parse(a.punkte), zeit: a.zeit } : { punkte: [], zeit: 0 }; }
+  setzeArbeit(punkte) {
+    const satz = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 160;
+    if (!Array.isArray(punkte) || punkte.length > 500 || !punkte.every((p) => satz(p?.de) && satz(p?.en))) return fehler('eingabe');
+    // Geschätzte Dauer in Minuten. Steht derselbe Punkt mit derselben Schätzung schon da, läuft seine Uhr weiter
+    const minuten = (n) => Number.isInteger(n) && n > 0 && n <= 100_000, alt = this.arbeit().punkte, jetzt = Date.now();
+    if (!punkte.every((p) => p.dauer === undefined || (minuten(p.dauer?.von) && minuten(p.dauer.bis) && p.dauer.von <= p.dauer.bis))) return fehler('eingabe');
+    const dauer = (p) => { const { von, bis, unklar, wartet } = p.dauer, a = alt.find((x) => x.de === p.de)?.dauer; return { von, bis, unklar: unklar === true, seit: wartet === true ? 0 : a?.seit && a.von === von && a.bis === bis ? a.seit : jetzt }; };
+    // Wann ein Punkt dazukam, bleibt beim erneuten Setzen gleich
+    const kam = (p) => (Number.isInteger(p.kam) && p.kam > 0 && p.kam <= jetzt ? p.kam : alt.find((x) => x.de === p.de)?.kam ?? jetzt);
+    // Was der Clan-Chef angeheftet oder gelöst hat, gilt weiter. `fest` heftet nur an, was neu dazukommt
+    const fest = (p) => { const a = alt.find((x) => x.de === p.de); return a ? a.fest === true : p.fest === true; };
+    const blatt = (b) => typeof b?.pfad === 'string' && BLATT.test(b.pfad) && satz(b.de) && satz(b.en);
+    if (!punkte.every((p) => p.blatt === undefined || blatt(p.blatt))) return fehler('eingabe');
+    this.sql.exec('INSERT OR REPLACE INTO arbeit VALUES (1, ?, ?)', JSON.stringify(punkte.map(({ de, en, mehrDe, mehrEn, ...p }) => ({ de, en, art: ['idee', 'news'].includes(p.art) ? p.art : 'umbau', kam: kam({ de, ...p }), ...(fest({ de, ...p }) ? { fest: true } : {}), ...(p.blatt ? { blatt: { pfad: p.blatt.pfad, de: p.blatt.de, en: p.blatt.en } } : {}), ...(p.dauer ? { dauer: dauer({ de, ...p }) } : {}), ...(typeof mehrDe === 'string' && typeof mehrEn === 'string' ? { mehrDe: mehrDe.slice(0, 3000), mehrEn: mehrEn.slice(0, 3000) } : {}) }))), jetzt);
+    return { status: 200, daten: this.arbeit() };
+  }
+
+  /** Eine PDF fürs Team. Gleicher Name ersetzt den Inhalt, der Link bleibt. Ohne die zufällige Kennung findet sie niemand. */
+  legeBlatt(name, daten) {
+    if (!/^[\w-]{3,60}\.pdf$/.test(name) || new TextDecoder().decode(new Uint8Array(daten, 0, 5)) !== '%PDF-') return fehler('eingabe');
+    const id = this.eine('SELECT id FROM blatt WHERE name = ?', name)?.id ?? zufall(24);
+    this.sql.exec('INSERT OR REPLACE INTO blatt VALUES (?, ?, ?, ?)', id, name, daten, Date.now());
+    return { status: 200, daten: { pfad: `blatt/${id}/${name}` } };
+  }
+  blatt(id, name) { return this.eine('SELECT daten FROM blatt WHERE id = ? AND name = ?', id, name)?.daten ?? null; }
 
   /** Austreten. Geht der Chef, übernimmt, wer am längsten dabei ist. Ohne Mitglieder löst sich der Clan auf. */
   verlasseClan(wer) {
@@ -398,6 +512,14 @@ export class Liste extends DurableObject {
       if (k.tat === 'ja') this.sql.exec('INSERT INTO mitglied VALUES (?, ?, ?)', ich.id, k.id, Date.now());
       this.clanNeu(k.id, ich.id);
     } else if (k.tat === 'verlassen') this.verlasseClan(ich.id);
+    else if (k.tat === 'hefte') {
+      if (!chef || !istFirma(c.name)) return fehler('nurChef', 403);
+      const a = this.arbeit(), p = a.punkte.find((x) => x.de === k.punkt);
+      if (!p) return fehler('veraltet', 409);
+      if (k.an === true) p.fest = true; else delete p.fest;
+      this.sql.exec('UPDATE arbeit SET punkte = ? WHERE nr = 1', JSON.stringify(a.punkte));
+      this.clanNeu(c.id);
+    }
     else if (chef) {
       const er = this.sucheName(k.name), drin = er && this.eine('SELECT 1 AS da FROM mitglied WHERE wer = ? AND clan = ?', er.id, c.id);
       if (!er) return fehler('unbekannt', 404);
@@ -422,7 +544,7 @@ export class Liste extends DurableObject {
     this.verlasseClan(ich.id);
     this.sql.exec('DELETE FROM clanladung WHERE an = ?1 OR von = ?1', ich.id);
     this.sql.exec('DELETE FROM clanchat WHERE wer = ?', ich.id);
-    for (const t of ['sitzung', 'wert', 'suche', 'abo', 'wunsch', 'post']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);
+    for (const t of ['skin', 'sitzung', 'wert', 'suche', 'abo', 'wunsch', 'post']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);
     this.sql.exec('DELETE FROM duell WHERE paar LIKE ?', `%${ich.id}%`);
     const freunde = this.sql.exec('SELECT a, b FROM freund WHERE a = ?1 OR b = ?1', ich.id).toArray().map((f) => (f.a === ich.id ? f.b : f.a));
     this.sql.exec('DELETE FROM freund WHERE a = ?1 OR b = ?1', ich.id);
@@ -465,7 +587,7 @@ export class Liste extends DurableObject {
   /** Vom Raum: Wer ist das? */
   async ausweis(zeichen) {
     const s = await this.wer(zeichen);
-    return s && { id: s.id, name: s.name, clan: this.clanVon(s.id), werte: this.werteVon(s.id) };
+    return s && { id: s.id, name: s.name, clan: this.clanVon(s.id), werte: this.werteVon(s.id), teamchef: this.istTeamchef(s.id) };
   }
 
   /** Vom Raum: Ein Kampf ist entschieden. `leute`: { id, figur, platz, gruppe }. Gibt je Person alte und neue Punktzahl zurück. */

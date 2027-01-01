@@ -4,6 +4,7 @@ Aufruf mit dem Python von Blender: python blender/sojina.py export
 Arme und Beine werden aus Zielpunkten gerechnet, das Schwert aus einer Richtung. Haare, Zopf, Rock und Ohrring schwingen erst im Browser (WEICH in weich.ts).
 """
 import sojina_teile as ST
+import sojina_skins
 import papakai as P
 import tilda
 from sojina_teile import *
@@ -113,6 +114,7 @@ def export():
     for b in ST.BUCHSTABEN:
         for t in ST.TEILE: netze.append(ST.baue(t, b).netz(f"{t}_{b}", kante=60 if t in ("Gesicht", "Haare", "Oberteil", "Unterteil") else 38, schatten=.16, strahlen=28))
     for t in ("Oberteil", "Unterteil"): netze.append(ST.baue(t, "H").netz(t + "_H", kante=60, schatten=.16, strahlen=28))
+    for t, b in ST.NEU: netze.append(ST.baue(t, b).netz(f"{t}_{b}", kante=60 if t in ("Gesicht", "Haare", "Oberteil", "Unterteil") else 38, schatten=.16, strahlen=28))
     tilda.GELENKE = GELENKE; ar = tilda.skelett(netze[0]); ar.name = "Sojina"
     for ob in netze[1:]: ob.parent = ar; ob.modifiers.new("Skelett", "ARMATURE").object = ar
     P.GELENKE = GELENKE; P.rechne = rechne

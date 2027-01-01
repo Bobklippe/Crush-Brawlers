@@ -14,6 +14,7 @@ nur in den Einstellungen, Englisch ist voreingestellt.
 | `handbuch/klang.md` | Musik, Geräusche |
 | `handbuch/online.md` | Server, Lobby, Rangliste, Chat, Netz |
 | `handbuch/werkzeuge.md` | Charaktereditor, Arena-Editor, Prüf- und Hilfswerkzeuge, Sichern, Wiederherstellen |
+| `handbuch/neuigkeiten.md` | nach jeder sichtbaren Änderung ergänzen, und bevor ein Newsletter entsteht |
 | `werkzeuge/balance/REGELWERK.md` | vor jedem Balancing |
 | `.werkzeuge/analyse.txt` (nur lokal, Textfassung der großen Spielanalyse, 100 Seiten) | bei jedem neuen Wunsch zu Regeln, Kampf, Figuren oder Modi: nach Stichworten durchsuchen, nie ganz lesen. Nachschlagewerk, keine Vorlage zum Nachbauen |
 
@@ -36,12 +37,19 @@ Gelernt werden Methoden und Prinzipien. Figuren, Namen, Musik und Bilder anderer
 In den Notizen stehen zwei Tabellen: Komplexität der Arenen (Punkte, Reihenfolge für die spätere Kampagne) und Übersicht der Figuren (Nahkampf bis Fernkampf, Rolle, Stärke, Schwäche).
 Jede neue Arena oder Figur und jede Überarbeitung wird dort sofort bewertet und mit den anderen verglichen. Beim Überarbeiten behält jede Arena ihr Komplexitätsniveau.
 
+## Zwischenrufe und Clear
+
+- Was der Nutzer mitten in der Arbeit einwirft, kommt sofort in den Puffer (Abschnitt „Puffer“ in der Notiz `uebergabe`), damit es ein `/clear` übersteht. Es muss nicht als Nächstes dran sein, aber es wird irgendwann erledigt, nie vergessen. Die Reihenfolge wählt Claude, bei knappem Kontingent das Billigste zuerst.
+- Immer von selbst sagen, wenn ein `/clear` sinnvoll ist. Vorher Übergabe schreiben und sichern.
+- Alles, was in Arbeit ist, bekommt im Kasten „In Bearbeitung“ eine geschätzte Dauer (`werkzeuge/arbeit.mjs`, fünftes Feld). Ideen bekommen keine.
+
 ## Dateien mitpflegen, ohne dass es jemand sagen muss
 
 Der Chat wird nach großen Abschnitten geleert. Was nur im Chat steht, ist dann weg. Deshalb gehört das zu jeder Arbeit und ist erst mit ihr fertig:
 
 - **Neue Arena oder Figur:** Steckbrief in den Notizen (`arena-…`, `figur-…`), beide Übersichtstabellen, `handbuch/`, `werkzeuge/balance/tabelle.json`.
 - **Änderung an Bestehendem:** dieselben Stellen anpassen, Überholtes ersetzen statt anhängen.
+- **Jede sichtbare Änderung:** sofort fertig formuliert in `handbuch/neuigkeiten.md` unter „Nächste Ausgabe“, bei allem Bedienbaren mit „So geht’s“ (Tasten, Kombos, Schritte). Daraus wird der Newsletter fürs Team.
 - **Lob, Kritik, Entscheidung der drei:** sofort in `geschmack` oder den passenden Steckbrief.
 - **Neuer Aspekt oder neues Werkzeug braucht mehr Angaben:** neue Spalte oder neuen Abschnitt in der vorhandenen Datei anlegen und für alle bestehenden Arenen und Figuren nachtragen.
 - **Werkzeug neu oder erweitert, Entwurf oder Auswahl im Charaktereditor:** `handbuch/werkzeuge.md` und Steckbrief der Figur. Entwürfe als Skript und Modell behalten.
@@ -85,7 +93,8 @@ Der Chat wird nach großen Abschnitten geleert. Was nur im Chat steht, ist dann 
 
 ## Touch
 
-- Der Stick hat einen festen Platz (Regler `stickWeit` und `stickHoch`) und wandert nie mit, sonst fehlt am Bildrand der Weg nach außen. Auf der ganzen Bildhälfte zählt die Richtung von seiner Mitte aus.
+- Der Stick hat einen festen Platz (`stickWeit` und `stickHoch`, man zieht ihn in den Einstellungen mit dem Finger hin, `verschiebe` in `oberflaeche.ts`) und wandert im Kampf nie mit, sonst fehlt am Bildrand der Weg nach außen. Auf der ganzen Bildhälfte zählt die Richtung von seiner Mitte aus.
+- Statt des Sticks gibt es auf Wunsch ein Digipad (`digipad`, in den Einstellungen, Stick bleibt voreingestellt): acht Richtungen zu je 45 Grad, immer voller Ausschlag, feine Schritte durch Antippen, `richtung` in `daumen.ts`. Gleicher Platz wie der Stick.
 - Ein Daumen darf zwei Tasten zugleich drücken: `deckt` in `src/eingabe/daumen.ts`, Tests in `tests/daumen.test.ts`. Springen und Schlagen im selben Schritt heißt: erst springen, dann in der Luft schlagen (`erstSpringen` in `spiel.ts`).
 
 ## Firma
@@ -103,6 +112,7 @@ Der Chat wird nach großen Abschnitten geleert. Was nur im Chat steht, ist dann 
 
 ## Immer
 
+- Neue Crushes sind nicht automatisch Menschen: zuerst brainstormen, was für ein Wesen es sein soll (Tier, Gegenstand, Fantasiewesen, Ungewöhnliches), mindestens die Hälfte der Vorschläge nicht menschenähnlich.
 - Jede Figur hat eine Heimat-Arena, jede Arena eine eigene Gefahr, die sich ankündigt, und eigene Musik. Vor jeder neuen Arena oder Figur echte Vorbilder ansehen, erst grob zeigen, dann ausarbeiten.
 - Werkzeuge und Editoren sind alle gleich aufgebaut (`handbuch/werkzeuge.md`) und werden immer hochkant und quer geprüft: `node werkzeuge/werkbank.mjs`.
 - Jede Figur hat alle Abschnitte aus `src/diashow/abschnitte.ts`. Kommt einer dazu, dann bei allen. Je Abschnitt immer fünf Vorschläge im Stil des Skins, auch bei jedem weiteren Skin (`vorschlaege.ts`).

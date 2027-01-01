@@ -1,13 +1,14 @@
 // Prüft die Wunschliste des Teams mit Chef, Mitglied und Fremdem. Nur lokal, online gehört der Name HenSoKai dem echten Clan.
 // Aufruf: node werkzeuge/wunschliste.mjs (Seite auf 5173, Server auf 8787). Die Testkonten werden am Ende gelöscht.
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { starteBrowser } from './browser.mjs';
-const S = 'http://localhost:8787', nr = String(Date.now() % 100000);
+const S = process.env.SERVER ?? 'http://localhost:8787', H = process.env.SEITE ?? 'http://localhost:5173/', nr = String(Date.now() % 100000);
 let fehler = 0;
 const pruefe = (n, ok, m = '') => { console.log(ok ? 'ok    ' : 'FEHLER', n, ok ? '' : JSON.stringify(m)); if (!ok) fehler++; };
 const ruf = async (k, weg, d) => { const r = await fetch(`${S}/konto/${weg}`, { method: 'POST', headers: { Origin: "http://localhost:5173", Authorization: `Bearer ${k?.zeichen ?? ''}` }, body: JSON.stringify(d ?? {}) }); return { status: r.status, ...(await r.json()) }; };
-const schluessel = readFileSync('server/.dev.vars', 'utf8').match(/POST_GEHEIM=(\w+)/)[1];
+const schluessel = readFileSync(existsSync('server/.dev.vars') ? 'server/.dev.vars' : '../../server/.dev.vars', 'utf8').match(/POST_GEHEIM=(\w+)/)[1];
 const post = async () => { const alle = []; for (;;) { const r = await (await fetch(`${S}/post?nach=${alle.at(-1)?.nr ?? 0}`, { headers: { Authorization: `Bearer ${schluessel}` } })).json(); alle.push(...r); if (r.length < 50) return alle; } };
 const neu = async (name) => { const geheim = randomBytes(32).toString('hex'), r = await ruf(null, 'neu', { name: `${name} ${nr}`, mail: randomBytes(32).toString('hex'), geheim }); if (!r.zeichen) throw new Error(JSON.stringify(r)); return { ...r, geheim }; };
 const chef = await neu('Chef'), max = await neu('Max'), fremd = await neu('Fremd');
@@ -29,20 +30,55 @@ try {
   pruefe('Chef kann nichts Ungesehenes freigeben', (await ruf(chef, 'wunsch', mit(b, 'frei'))).fehler === 'veraltet' && (await post()).length === vorher);
   // Oberfläche
   const br = await starteBrowser(true), seite = async (k, o) => {
-    const p = await (await br.newContext(o)).newPage(); p.on('pageerror', (e) => pruefe('Kein Absturz', false, e.message)); p.on('dialog', (x) => x.accept());
+    const ctx = await br.newContext(o); if (S !== 'http://localhost:8787') await ctx.route('http://localhost:8787/**', (r) => r.continue({ url: r.request().url().replace('http://localhost:8787', S) })); const p = await ctx.newPage(); p.on('pageerror', (e) => pruefe('Kein Absturz', false, e.message)); p.on('dialog', (x) => x.accept());
     await p.addInitScript((z) => { localStorage.setItem('crush-brawlers-konto', JSON.stringify({ zeichen: z, mail: 'pruefung@example.com' })); localStorage.setItem('crush-brawlers-einstellungen', JSON.stringify({ fassung: 2, qualitaet: 'niedrig', sprache: 'de' })); }, k.zeichen);
-    await p.goto('http://localhost:5173/'); await p.waitForSelector('.titel.bereit', { timeout: 60000 }); await p.click('.titel .clanknopf'); await p.waitForSelector('.editoren'); await p.waitForTimeout(500); return p;
+    await p.goto(H); await p.waitForSelector('.titel.bereit', { timeout: 60000 }); await p.click('.titel .clanknopf'); await p.waitForSelector('.editoren'); await p.waitForTimeout(500); return p;
   };
+  // Eingeklappt ist jeder Wunsch eine Zeile, die meisten Prüfungen brauchen ihn offen
+  const auf = async (p) => { await p.waitForSelector('.wunschliste article'); await p.evaluate(() => { for (let i = 0; i < 20; i++) document.querySelector('.wunschliste .zeile1[aria-expanded=false]')?.click(); }); };
   const pc = await seite(chef, { viewport: { width: 1280, height: 720 } }), handy = await seite(max, { viewport: { width: 740, height: 340 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  for (const [p, n] of [[pc, 'pc'], [handy, 'handy']]) { await p.screenshot({ path: `pruefbilder/wunsch_clan_${n}.png` }); await p.click('.editoren button:first-child'); await p.waitForSelector('.wunschliste article'); await p.waitForTimeout(400); await p.screenshot({ path: `pruefbilder/wunsch_liste_${n}.png` }); }
+  for (const [p, n] of [[pc, 'pc'], [handy, 'handy']]) { await p.screenshot({ path: `pruefbilder/wunsch_clan_${n}.png` }); await p.click('.editoren button:first-child'); await p.waitForSelector('.wunschliste article'); await p.waitForTimeout(400); await p.screenshot({ path: `pruefbilder/wunsch_zu_${n}.png` }); pruefe(`Eingeklappt nur eine Zeile (${n})`, await p.evaluate(() => [...document.querySelectorAll('.wunschliste article')].every((a) => a.children.length === 1 && a.offsetHeight < 56))); await auf(p); await p.screenshot({ path: `pruefbilder/wunsch_liste_${n}.png` }); await p.click('.wunschliste .zeile1 >> nth=0'); pruefe(`Pfeil klappt wieder ein (${n})`, await p.locator('.wunschliste .zeile1[aria-expanded=false]').count() === 1); await auf(p); }
   pruefe('Freigeben sieht nur der Chef', await pc.locator('.wunschliste .ja').count() === 2 && await handy.locator('.wunschliste .ja').count() === 0 && await handy.locator('.wunschliste article textarea').count() === 1);
-  await pc.fill('.wunschliste article textarea >> nth=0', 'Angefangen'); for (const x of [pc, handy]) await x.click('.wunschliste .reiterwahl button:nth-child(2)'); await pc.fill('.wunschliste article textarea >> nth=0', 'Diese Plattform doppelt so breit'); await pc.click('.wunschliste .ja >> nth=0'); await pc.waitForSelector('.wunschliste article.frei');
+  await pc.fill('.wunschliste article textarea >> nth=0', 'Angefangen'); for (const x of [pc, handy]) { await x.click('.wunschliste .reiterwahl button:nth-child(2)'); await auf(x); } await pc.fill('.wunschliste article textarea >> nth=0', 'Diese Plattform doppelt so breit'); await pc.click('.wunschliste .ja >> nth=0'); await pc.waitForSelector('.wunschliste article.frei');
   await pc.screenshot({ path: 'pruefbilder/wunsch_frei_pc.png' }); await pc.click('.wunschliste .reiterwahl button:nth-child(1)'); pruefe('Angefangener Text bleibt stehen', await pc.inputValue('.wunschliste article textarea >> nth=0') === 'Angefangen');
   const p = await post(); pruefe('Genau der freigegebene Wunsch kommt an, wie der Chef ihn geändert hat', p.length === vorher + 1 && p.at(-1).text === `Diese Plattform doppelt so breit\n${zeile}` && p.at(-1).name === max.name, p.slice(vorher));
+  // Claudes Antwort steht für alle unter dem Wunsch
+  const antworte = async (d, z = schluessel) => (await fetch(`${S}/antwort`, { method: 'POST', headers: { Authorization: `Bearer ${z}` }, body: JSON.stringify(d) })).status, satz = { post: p.at(-1).nr, de: 'Ist gebaut und online.', en: 'Built and online.' };
+  pruefe('Antworten geht nur mit Schlüssel', (await antworte(satz, 'x'.repeat(40))) === 403);
+  pruefe('Kaputte Antworten werden abgelehnt', (await antworte({ ...satz, en: '' })) === 400 && (await antworte({ ...satz, post: 999999 })) === 404);
+  pruefe('Antwort kommt an', (await antworte(satz)) === 200 && (await ruf(max, 'wunsch')).wuensche.filter((w) => w.antworten.length).map((w) => w.antworten[0].de).join() === satz.de);
+  pruefe('Fremde sehen sie nicht', (await ruf(fremd, 'wunsch')).fehler === 'nurTeam');
+  pruefe('Alle im Clan sehen die Antwort von selbst', (await Promise.all([pc.click('.wunschliste .reiterwahl button:nth-child(2)').then(() => pc), handy].map(async (x) => (await x).waitForSelector('.wunschliste .antwort', { timeout: 14000 })))).length === 2 && (await handy.textContent('.wunschliste .antwort p')) === satz.de);
+  pruefe('Kaputte Kurzfassung wird abgelehnt', (await antworte({ post: satz.post, kurz: { de: 'ohne Strich', en: 'x' } })) === 400);
+  pruefe('Kurzfassung kommt an, ohne neue Meldung', (await antworte({ post: satz.post, kurz: { de: 'Arena|Plattform breiter', en: 'Arena|Wider platform' } })) === 200 && (await ruf(max, 'wunsch')).wuensche.some((w) => w.kurz?.de === 'Arena|Plattform breiter' && w.antworten.length === 1));
+  // Zwischenmeldungen und Haken
+  pruefe('Zweite Meldung steht darunter und setzt den Haken', (await antworte({ ...satz, de: 'Zweite Meldung', fertig: true })) === 200 && (await ruf(max, 'wunsch')).wuensche.some((w) => w.antworten.length === 2 && w.fertig > 0));
+  pruefe('Verfasser nimmt den Haken weg', (await ruf(max, 'wunsch', { tat: 'offen', nr: a.nr })).wuensche.every((w) => !w.fertig));
+  pruefe('Offene Wünsche bekommen keinen Haken', (await ruf(max, 'wunsch', { tat: 'fertig', nr: b.nr })).fehler === 'veraltet');
+  pruefe('Fremde setzen keinen Haken', (await ruf(fremd, 'wunsch', { tat: 'fertig', nr: a.nr })).fehler === 'nurTeam');
+  const c4 = await ruf(chef, 'wunsch'), d2 = c4.wuensche.find((w) => w.nr === d.nr); await ruf(chef, 'wunsch', mit(d2, 'frei')); pruefe('Mitglied setzt keinen Haken bei anderen', (await ruf(max, 'wunsch', { tat: 'fertig', nr: d.nr })).fehler === 'nurChef');
+  await handy.waitForFunction(() => document.querySelectorAll('.wunschliste .antwort').length === 2 && !document.querySelector('.wunschliste .haken'), null, { timeout: 20000 });
+  await handy.locator('.wunschliste article.frei .taten .ja').click(); pruefe('Haken per Knopf auf dem Handy', await handy.waitForSelector('.wunschliste .haken', { timeout: 8000 }).then(() => true, () => false));
+  pruefe('Der Chef sieht ihn', await pc.waitForSelector('.wunschliste .haken', { timeout: 14000 }).then(() => true, () => false));
+  await handy.locator('.wunschliste .antwort').last().scrollIntoViewIfNeeded(); await handy.waitForTimeout(300); for (const [x, n] of [[pc, 'pc'], [handy, 'handy']]) await x.screenshot({ path: `pruefbilder/wunsch_antwort_${n}.png` });
   pruefe('Mitglied sieht die Freigabe von selbst', await handy.waitForSelector('.wunschliste article.frei', { timeout: 12000 }).then(() => true, () => false));
   pruefe('Zweimal freigeben geht nicht', (await ruf(chef, 'wunsch', { ...mit(a, 'frei'), fassung: 1 })).fehler === 'veraltet');
   await handy.locator('.wunschliste article.frei .taten button').first().click(); pruefe('Ansehen öffnet die Arena', await handy.waitForSelector('.bereit .ortwahl', { timeout: 60000 }).then(() => true, () => false));
   await handy.selectOption('.ortwahl', 'spiel'); await handy.waitForSelector('.titel.bereit', { timeout: 60000 });
+  // Ideenliste: eigenes Fenster, dieselben Rechte, getrennt von den Wünschen
+  for (const [x, n] of [[handy, 'handy'], [pc, 'pc']]) {
+    await x.goto(H); await x.waitForSelector('.titel.bereit', { timeout: 60000 }); await x.click('.titel .clanknopf'); await x.click('.editoren button:nth-child(2)'); await x.waitForSelector('dialog.wunschliste[open]');
+    const f = x.locator('dialog.wunschliste[open]');
+    if (n === 'handy') { await f.locator('.neu textarea').fill('Henne als Figur'); await f.locator('.neu .haupt').click(); }
+    await f.locator('.zeile1').first().click(); await x.waitForTimeout(400); await x.screenshot({ path: `pruefbilder/ideen_${n}.png` }); if (n === 'handy') { await x.setViewportSize({ width: 390, height: 844 }); await x.waitForTimeout(400); await x.screenshot({ path: 'pruefbilder/ideen_hoch.png' }); pruefe('Ideen: hochkant ragt nichts heraus', await f.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)); await x.setViewportSize({ width: 740, height: 340 }); }
+    pruefe(`Ideen: nur die Idee, keine Reiter, Freigabe nur beim Chef (${n})`, await f.locator('article').count() === 1 && !(await f.locator('.reiterwahl').isVisible()) && await f.locator('.ja').count() === (n === 'pc' ? 1 : 0));
+    pruefe(`Ideen: nichts ragt heraus (${n})`, await f.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+  }
+  const idee = (await ruf(max, 'wunsch')).wuensche.find((w) => w.art === 'idee');
+  pruefe('Idee ist noch nicht bei Claude', !(await post()).some((q) => q.text.startsWith('Idee für später')));
+  pruefe('Mitglied gibt keine Idee frei', (await ruf(max, 'wunsch', mit(idee, 'frei'))).fehler === 'nurChef');
+  await pc.locator('dialog.wunschliste[open] .ja').click(); await pc.waitForSelector('dialog.wunschliste[open] article.frei');
+  pruefe('Freigegebene Idee kommt als Idee an', (await post()).at(-1).text === 'Idee für später: Henne als Figur');
   await br.close();
 } finally { for (const k of [chef, max, fremd]) pruefe('Testkonto gelöscht', (await ruf(k, 'weg', { geheim: k.geheim })).status === 200); }
 process.exit(fehler ? 1 : 0);

@@ -1,5 +1,6 @@
 // Prüft Namen mit Sonderzeichen, Clans, Kürzel und beide Chats mit echten Browsern.
 // Aufruf: node werkzeuge/clan.mjs [adresse]. Die Testkonten werden am Ende gelöscht.
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/'] = process.argv.slice(2);
 const br = await starteBrowser(true), nr = String(Date.now() % 100000);
@@ -82,7 +83,7 @@ for (let i = 0; i < 9; i++) { await a.fill('.raum .chat input', `Nummer ${i}`); 
 // Kampf
 await a.click('.raum .reiterwahl button:nth-child(2)'); await b.tap('.raum .reiterwahl button:nth-child(2)'); await b.tap('.raum .kampflos'); await a.waitForSelector('.raum .kampflos:not(:disabled)'); await a.waitForTimeout(300); await bild(b, 'kampfseite_handy'); await a.click('.raum .kampflos');
 pruefe('Kürzel steht im Kampf', await warte(b, () => window.netz().laeuft && [...document.querySelectorAll('.tafel .kuerzel')].length >= 2)); await a.waitForTimeout(5500); await bild(a, 'kampf_pc'); await bild(b, 'kampf_handy');
-await b.click('.rad'); await b.click('.menue .nurSpiel'); pruefe('Siegerbild', await warte(a, () => document.querySelector('.geschafft'))); await a.waitForTimeout(700); await bild(a, 'ende_pc');
+await b.click('.rad'); await b.click('.pause .hauptmenue'); pruefe('Siegerbild', await warte(a, () => document.querySelector('.geschafft'))); await a.waitForTimeout(700); await bild(a, 'ende_pc');
 await a.click('.ende button:not(.haupt)');
 // Chef geht, der andere erbt. Dann aufräumen
 await a.waitForTimeout(500); await a.click('.titel .clanknopf'); await a.waitForSelector('.clanfenster .klein button:nth-child(2)'); await a.click('.clanfenster .klein button:nth-child(2)'); pruefe('Austreten', await warte(a, () => document.querySelector('.farbwahl'))); await zu(a, '.clanfenster');

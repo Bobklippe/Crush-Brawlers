@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, SRGBColorSpace, Vector3, Vector4, WebGLRenderer,
+  AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
   type AnimationAction, type AnimationClip, type Bone, type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -13,12 +13,12 @@ import { pinselstruktur } from '../bild/pinsel';
 import { GUETE, schaetze } from '../bild/qualitaet';
 import { druck } from '../bild/druck';
 import { AUSSEHEN } from '../bild/figur';
-import { faerbeUm } from '../bild/kleidung';
-import { FARBTON } from '../farben';
+import { streiche } from '../bild/anstrich';
+import { trageweise, zeigt } from './anprobe';
 import { Kette } from '../bild/kette';
-import { WEICH, Weiches } from '../bild/weich';
-import { einstellungen } from '../einstellungen';
+import { weichFuer, Weiches } from '../bild/weich';
 import { ohneWirkung, randlicht, Wirkung, type Wirkungswahl } from './wirkung';
+import { PALETTEN } from './farbideen';
 import type { Sammlung, Zug } from './sammlung';
 
 export type Wahl = Record<string, string>;
@@ -50,6 +50,7 @@ export class Buehne {
   private seite = 1;
   private bewegung = 'stehen';
   private sichtbar = 0;
+  private angezogen: Wahl = {};
   private zeit = 0;
   private readonly wind = new Vector3();
   private naehe = 1;
@@ -111,7 +112,7 @@ export class Buehne {
     const knochen = new Map<string, Bone>();
     innen.traverse((o) => { if ((o as Bone).isBone) knochen.set(o.name, o as Bone); });
     const art = this.s.figur, ganz = this.s.figurweise;
-    const weiches = art === 'kai' ? null : new Weiches(knochen, WEICH[art]);
+    const weiches = new Weiches(knochen, weichFuer(art, (n) => knochen.has(n)));
     const kt = art === 'kai' || art === 'sojina' ? undefined : AUSSEHEN[art].kette, k = (n: string) => knochen.get(n)!;
     const kette = kt ? new Kette(kt.glieder.map(k), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), gruppe) : null;
     const mixer = new AnimationMixer(innen);
@@ -133,18 +134,22 @@ export class Buehne {
     return f;
   }
 
+  /** Zieht die eine große Figur um, Ausschnitt und Zoom bleiben. */
+  ziehAn(w: Wahl): void { const f = this.alle[0]; if (f && this.sichtbar === 1) this.zeige([w], [f.feld]); }
+
   /** Jede Wahl bekommt ein Feld. */
   zeige(wahlen: Wahl[], felder: Feld[]): void {
     // Dreht jemand das Handy schon beim Laden, ist noch keine Figur da
     if (!this.vorlage) return;
     this.sichtbar = wahlen.length;
+    this.angezogen = wahlen[0]!;
     wahlen.forEach((w, i) => {
       const f = this.figur(i);
-      f.feld = felder[i]!; if (f.weiches) f.weiches.haube = !!w.Kopfschmuck && w.Kopfschmuck !== 'A' && this.s.figur !== 'sojina';
-      this.s.figurweise?.farben[w.Farbe!]!.forEach((q, j) => f.plaetze[j]!.set(q));
+      f.feld = felder[i]!; if (f.weiches) { Object.assign(f.weiches, trageweise(this.s.figur, w)); }
+      const idee = /^idee(\d)$/.exec(w.Farbe ?? '');
+      (idee ? PALETTEN[this.s.figur]?.[Number(idee[1])] : this.s.figurweise?.farben[w.Farbe!])?.forEach((q, j) => f.plaetze[j]!.set(q));
       for (const n of f.netze) {
-        const teil = this.teile.find((t) => n.name.startsWith(`${t}_`));
-        n.visible = !teil || n.name === `${teil}_${w[teil]}`;
+        n.visible = zeigt(this.s.figur, w, this.teile, n.name);
         if (n.visible && !this.s.figurweise && w.Farbe) this.faerbe(n as SkinnedMesh, w.Farbe);
       }
     });
@@ -153,32 +158,57 @@ export class Buehne {
     this.passeAn();
   }
 
-  /** Farbdesign aus dem Spiel. Neue Kleidung kennt das Spiel noch nicht, sie bekommt den Farbton auf alles, was nicht Leder, Metall oder Weiß ist. */
+  /** Farbdesign aus dem Spiel oder ein Farbvorschlag. */
   private faerbe(n: SkinnedMesh, b: string): void {
     const u = n.userData as { grund?: SkinnedMesh['geometry']; farbe?: string };
     if ((u.farbe ?? 'A') === b) return;
     if (n.geometry !== (u.grund ??= n.geometry)) n.geometry.dispose();
     n.geometry = u.grund;
     u.farbe = b;
-    const art = 'ABCDEFGH'.indexOf(b);
-    if (art < 1) return;
-    faerbeUm(n, this.s.figur, art, FARBTON[art]);
-    if (!/^(Kopfschmuck|Oberteil|Unterteil|Schuhe)_[^A]/.test(n.name)) return;
-    const f = n.geometry.getAttribute('color'), alt = u.grund.getAttribute('color'), c = new Color(), h = { h: 0, s: 0, l: 0 };
-    for (let i = 0; i < f.count; i++) {
-      c.setRGB(alt.getX(i), alt.getY(i), alt.getZ(i)).getHSL(h, SRGBColorSpace);
-      if (h.s < 0.22 || (h.h > 0.016 && h.h < 0.1)) continue;
-      c.setHSL(FARBTON[art]!, Math.min(0.85, h.s) * (n.name.startsWith('Unterteil') ? 0.5 : 1), h.l, SRGBColorSpace);   // unten ruhiger, sonst ist alles eine Farbe
-      f.setXYZ(i, c.r, c.g, c.b);
-    }
+    streiche(n, this.s.figur, b);
   }
 
-  /** Licht und Teilchen der ersten Figur. `zeig` lässt einen Treffer aufblitzen. */
-  wirke(w: Wirkungswahl, zeig = false): void {
+  /** Kleines Bild vom Oberkörper für die Liste der Skins. */
+  foto(w: Wahl): string {
+    const f = this.figur(0), vorher = { feld: f.feld, nah: this.nah, naehe: this.naehe, winkel: this.winkel, neigung: this.neigung, wahl: this.angezogen, sichtbar: this.sichtbar };
+    const seite = Math.min(this.flaeche.clientWidth, this.flaeche.clientHeight), dpr = this.flaeche.width / this.flaeche.clientWidth, c = document.createElement('canvas');
+    this.nah = this.naehe = 0.6; this.winkel = 0.35; this.neigung = 0.04;
+    this.zeige([w], [{ x: 0, y: 0, b: seite, h: seite }]);
+    this.zeichne(0.001);
+    c.width = c.height = 176;
+    c.getContext('2d')!.drawImage(this.flaeche, 0, 0, seite * dpr, seite * dpr, 0, 0, 176, 176);
+    Object.assign(this, { nah: vorher.nah, naehe: vorher.naehe, winkel: vorher.winkel, neigung: vorher.neigung });
+    if (vorher.sichtbar === 1) this.zeige([vorher.wahl], [vorher.feld]);
+    this.zeichne(0.001);
+    return c.toDataURL('image/webp', 0.82);
+  }
+
+  /** Bild eines einzelnen Teils für die Auswahl, erzeugt von `werkzeuge/teilebilder.mjs`. Der Ausschnitt richtet sich nach der Größe des Teils, `rand` lässt Platz drumherum, `blickhoehe` sagt, welche Stelle in die Mitte kommt (0 oben). */
+  teilbild(w: Wahl, netz: string, winkel: number, rand: number, blickhoehe = 0.5): string {
+    const seite = Math.min(this.flaeche.clientWidth, this.flaeche.clientHeight), dpr = this.flaeche.width / this.flaeche.clientWidth, c = document.createElement('canvas');
+    this.nah = this.naehe = 0; this.winkel = winkel; this.neigung = 0.04;
+    this.zeige([w], [{ x: 0, y: 0, b: seite, h: seite }]);
+    for (let i = 0; i < 40; i++) this.zeichne(0.02);
+    const f = this.alle[0]!, n = f.netze.find((x) => x.name === netz) as SkinnedMesh | undefined, r = [seite, seite, 0, 0], v = new Vector3();
+    if (n) for (let i = 0, P = n.geometry.getAttribute('position'); i < P.count; i += 3) {
+      n.getVertexPosition(i, v).applyMatrix4(n.matrixWorld).project(f.kamera);
+      const x = (v.x * 0.5 + 0.5) * seite, y = (0.5 - v.y * 0.5) * seite;
+      r[0] = Math.min(r[0]!, x); r[1] = Math.min(r[1]!, y); r[2] = Math.max(r[2]!, x); r[3] = Math.max(r[3]!, y);
+    }
+    const da = r[2]! > r[0]!, weit = da ? Math.max(r[2]! - r[0]!, r[3]! - r[1]!) * rand : seite, mal = Math.min(7, Math.max(1, seite / weit)), g = seite * mal;
+    const mitte = (u: number, o: number) => Math.min(0, Math.max(seite - g, seite / 2 - (da ? (u + o) / 2 : seite / 2) * mal));
+    this.zeige([w], [{ x: mitte(r[0]!, r[2]!), y: mitte(r[1]!, r[1]! + (r[3]! - r[1]!) * 2 * blickhoehe), b: g, h: g }]);
+    this.zeichne(0.001);
+    c.width = c.height = 160;
+    c.getContext('2d')!.drawImage(this.flaeche, 0, 0, seite * dpr, seite * dpr, 0, 0, 160, 160);
+    return c.toDataURL('image/webp', 0.8);
+  }
+
+  /** Licht und Teilchen der ersten Figur. */
+  wirke(w: Wirkungswahl): void {
     this.wahl = { ...w };
     const m = (this.alle[0]?.netze[0] as SkinnedMesh | undefined)?.material as ShaderMaterial | undefined;
     if (m) randlicht(w, this.s.figurweise ? KANTE_GANZ : KANTE, m.uniforms.uKante!.value as Color);
-    if (zeig) this.wirkung.treffer(w.treffer!, 0, this.hoehe(), einstellungen.ruhig);
   }
   private hoehe(): number { return (this.s.mitte ?? 1.02) * 1.75; }
 
@@ -244,7 +274,7 @@ export class Buehne {
       // Beim Rennen auf der Stelle kommt der Fahrtwind von vorn
       const fahrt = this.bewegung === 'rennen' ? 7 : 0;
       f.weiches?.schritt(dt, this.zeit, this.wind.set(-Math.sin(this.winkel) * fahrt + 0.4, 0, -Math.cos(this.winkel) * fahrt));
-      f.kette?.schritt(dt, 0, 0, 0.3);
+      f.kette?.schritt(dt, 0, () => 0, 0.3);
       const k = f.kamera, gr = this.s.gross;
       const ganz = z?.hoch ?? this.s.ganz ?? 2.5, mitte = z?.mitte ?? this.s.mitte ?? 1.02, voll = z?.breit ?? ganz * 0.6, hoch = ganz + (0.92 * gr - ganz) * t;      // sichtbare Höhe in Metern
       const breit = voll + (0.80 * gr - voll) * t;

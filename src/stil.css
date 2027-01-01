@@ -140,8 +140,6 @@ html, body {
 .treibstoff.an { opacity: 1; }
 .treibstoff::before { content: ''; position: absolute; inset: 0; background: #3ff0dc; transform-origin: left; transform: scaleX(var(--rest, 1)); }
 .treibstoff.knapp::before { background: #ff8a4a; }
-.treibstoff.strahl { height: 7px; box-shadow: 0 0 8px 1px #35e8d6; }
-.treibstoff.strahl::before { background: linear-gradient(#ffffff, #7ffff0); }
 /* Superleiste: dünn unter dem Schadensbalken und unten in der Tafel */
 .schadensbalken::before { content: ''; position: absolute; left: 0; right: 0; top: calc(100% + 1px); height: 5px; border-radius: 3px; background: linear-gradient(90deg, #ffd45e var(--super, 0%), rgb(20 8 40 / 0.6) var(--super, 0%)); opacity: var(--rand, 1); }
 .schadensbalken.superbereit::before { background: #fff0b8; box-shadow: 0 0 8px 2px #ffb52e; animation: superpuls 0.5s ease-in-out infinite alternate; }
@@ -150,7 +148,6 @@ html, body {
 .viele .kraft.superbereit { width: 52px; font-size: 10px; line-height: 14px; height: 14px; right: 4px; }
 @keyframes superpuls { from { filter: brightness(0.92); } to { filter: brightness(1.25); } }
 .superknopf { position: absolute; left: calc(50% - var(--r) * 0.74); top: calc(50% - var(--r) * 0.74); width: calc(var(--r) * 1.48); height: calc(var(--r) * 1.48); border-radius: 50%; display: grid; place-content: center; background: #ffab1f; border: 2.5px solid #fff6e0; box-shadow: 0 0 22px 7px rgb(255 160 30 / 0.95); opacity: 0; scale: 0.4; transition: opacity 0.15s, scale 0.25s cubic-bezier(0.3, 1.8, 0.5, 1); }
-.strahlbereit .knopf.spezial { background: #14a596; box-shadow: 0 0 18px 5px #35f2dc; animation: superpuls 0.4s ease-in-out infinite alternate; }
 .kralle .knopf.angriff { box-shadow: 0 0 20px 7px #ff9d2e; animation: superpuls 0.16s ease-in-out infinite alternate; }
 .superknopf.an { opacity: 1; scale: 1; animation: superpuls 0.5s ease-in-out infinite alternate; }
 .superknopf svg { width: calc(var(--r) * 0.8); fill: #7a2f00; }
@@ -175,7 +172,7 @@ html, body {
 .ende h2 { font: 400 min(15vh, 7.4vw)/0.95 'Bowlby One', Impact, sans-serif; max-width: 9em; transform: rotate(-3deg); transform-origin: left; color: var(--papier); paint-order: stroke fill; -webkit-text-stroke: 0.12em var(--nacht); filter: drop-shadow(0 0.07em 0 var(--f)); }
 .ende dl { display: grid; grid-template-columns: max-content max-content; gap: 2px 18px; margin-top: 1em; font-size: min(5vh, 22px); text-shadow: 0 2px 8px rgb(20 8 40 / 0.9); }
 .ende dd { color: var(--gold); text-align: right; }
-#spiel:not(.spielt) .nurSpiel { display: none; }
+#spiel.spielt .nurTitel { display: none; }
 
 @media (max-height: 480px) { .tafel .name { visibility: hidden; } .tafel .leben { right: auto; left: calc(clamp(52px, 7.4vw, 92px) + 8px); } }
 
@@ -187,6 +184,20 @@ html, body {
 .stick.aktiv { opacity: 1; }
 .stick::before { content: ''; position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; background: rgb(29 18 51 / 0.34); border: 2.5px solid rgb(255 241 218 / 0.5); }
 .knauf { position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff6e6, #f0c890); box-shadow: 0 4px 0 #8a4a35, 0 8px 16px rgb(20 8 40 / 0.45); }
+.digikreuz { display: none; position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; transition: transform 0.06s; }
+.digikreuz svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.digikreuz .teller { fill: rgb(29 18 51 / 0.34); stroke: rgb(255 241 218 / 0.5); stroke-width: 2.5; }
+.digikreuz .form { fill: #f6dcb2; stroke: #8a4a35; stroke-width: 2.5; filter: drop-shadow(0 4px 0 #8a4a35); }
+.digikreuz .mulde { fill: #e0b27c; }
+.digikreuz [data-r] { fill: #8a4a35; }
+.digikreuz .bogen { fill: none; stroke: #ffd24a; stroke-width: 7; stroke-linecap: round; opacity: 0; filter: drop-shadow(0 0 6px #ff9a3c); }
+.digikreuz .bogen.an { opacity: 1; }
+.digikreuz [data-r]:nth-of-type(even) { fill: rgb(255 241 218 / 0.75); }
+.digikreuz [data-r].an { fill: #ff5a3c; filter: drop-shadow(0 0 5px #ffb347); }
+.digikreuz [data-r].an:nth-of-type(even) { fill: #ffd24a; }
+.digipad .digikreuz { display: block; }
+.digipad .knauf { display: none; }
+.digipad .stick::before { display: none; }
 .raute {
   position: absolute; width: calc(2 * (var(--weite) + var(--r))); height: calc(2 * (var(--weite) + var(--r)));
   right: calc(max(18px, env(safe-area-inset-right)) + 4px); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 2px);
@@ -240,7 +251,7 @@ html, body {
 .menue .schalter { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 50px; margin: 10px 0 8px; text-align: left; border: 2px solid #6d53a3; background: none; }
 .schalter i { flex: none; width: 50px; height: 28px; border-radius: 14px; background: radial-gradient(circle at 14px 50%, var(--papier) 9px, transparent 10px) #6d53a3; }
 .menue .schalter[aria-checked=true] { border-color: var(--gold); } .schalter[aria-checked=true] i { background: radial-gradient(circle at 36px 50%, var(--nacht) 9px, transparent 10px) var(--gold); }
-.reiterwahl { display: flex; gap: 8px; margin-bottom: 8px; }
+.reiterwahl { display: flex; gap: 8px; margin-bottom: 8px; } .reiterwahl[hidden] { display: none; }
 .menue .reiterwahl button { flex: 1; padding: 0 8px; }
 .menue .reiterwahl [aria-selected=true], .raum .reiterwahl [aria-selected=true] { background: var(--papier); color: var(--nacht); }
 .menue .wer { font-size: 23px; line-height: 1.2; margin-top: 6px; }
@@ -256,6 +267,14 @@ html, body {
 .taste { --f: #56427f; font: inherit; font-size: 17px; line-height: 1; min-width: 28px; padding: 6px 8px; text-align: center; border-radius: 7px; background: var(--f); box-shadow: 0 2px 0 rgb(10 4 24 / 0.7); }
 .taste.springen { --f: #1f8f7c; } .taste.angriff { --f: #d2352f; } .taste.schild { --f: #3f5fb0; }
 .menue .haupt { background: var(--gold); color: var(--nacht); }
+.nurZuege .fuss { display: none; }
+/* Pause im Kampf: Weiter groß, darunter zwei Spalten. Online gibt es kein Neustarten. */
+.menue.pause { width: min(440px, 94vw); padding: 18px 22px 22px; text-align: center; }
+.pause h2 { font-size: 32px; } .pause .hilfe { display: none; margin: -4px 0 12px; } .pause.imNetz .hilfe { display: block; }
+.pausewahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.menue .pausewahl button { min-height: 58px; padding: 0 8px; font-size: 20px; } .pausewahl button:hover { filter: brightness(1.15); }
+.menue .pausewahl .weiter { grid-column: 1 / 3; min-height: 66px; font-size: 25px; }
+.pause.imNetz .neustart { display: none; } .pause.imNetz .hauptmenue { grid-column: 1 / 3; }
 
 .anleitung ol { list-style: none; margin: 0; padding: 0; }
 .anleitung li { display: flex; align-items: center; gap: 16px; margin: 12px 0; line-height: 1.3; }
@@ -278,6 +297,11 @@ html, body {
 .besetzung .kampflos, .besetzung .kampflos:focus { background: var(--gold); color: #2a1740; }
 
 /* Tasten einstellen: Menü wird durchsichtig, nur der Regler und das Gamepad bleiben */
+/* Stick oder Digipad verschieben */
+.versetzt .gamepad { opacity: 1; } .versetzt .gamepad .stick { opacity: 1; } .versetzt .menue { visibility: hidden; } .versetzt .menue::backdrop { background: rgb(20 10 40 / 0.45); } .versetzt .titel { opacity: 0.2; }
+.verschieben { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: var(--papier); touch-action: none; user-select: none; -webkit-user-select: none; } .verschieben::backdrop { background: transparent; }
+.verschieben .kasten { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: grid; gap: 10px; width: max-content; max-width: 92vw; padding: 14px 18px; border-radius: 18px; background: rgb(40 26 69 / 0.94); text-align: center; font-size: 20px; } .verschieben p { margin: 0; }
+.verschieben .wahl, .verschieben .fuss { display: flex; justify-content: center; gap: 10px; } .verschieben button { min-height: 46px; padding: 0 20px; border: 0; border-radius: 12px; background: #43306b; color: var(--papier); font: inherit; cursor: pointer; } .verschieben [aria-pressed=true] { background: var(--papier); color: #2a1740; } .verschieben .haupt { background: var(--gold); color: #2a1740; }
 .probe .gamepad { opacity: var(--deck, 0.75); }
 .probe .menue { background: transparent; box-shadow: none; }
 .probe .menue::backdrop { background: transparent; }
@@ -291,7 +315,7 @@ html, body {
 .spielt:has(.geschafft) .netz { top: 14px; }
 
 /* Lobby */
-.titel .raum, .titel .raumfrage, .titel.imRaum > :not(.raum) { display: none; }
+.titel .raum, .titel .raumfrage, .titel.imRaum > :not(.raum, .zurueckknopf) { display: none; }
 .titel.imRaum .raum {
   position: fixed; inset: 0; margin: auto; display: flex; flex-flow: column; gap: 12px; width: min(94vw, 940px); height: fit-content; max-height: calc(100% - 20px); padding: 16px 20px;
   border-radius: 20px; background: linear-gradient(115deg, rgb(40 24 70 / 0.95), rgb(29 18 51 / 0.90)); box-shadow: 0 24px 70px rgb(10 4 24 / 0.6); font-size: 18px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
@@ -428,7 +452,8 @@ html, body {
 .clanfenster .leute .freund { flex-wrap: wrap; padding: 4px 6px 4px 12px; } .clanfenster .leute .wer { flex: 1 0 130px; }
 .clanfenster .leute .viele .wer { flex-basis: 100%; } .clanfenster .leute .viele > :not(.wer) { flex: 1; text-align: center; white-space: nowrap; }
 .istFreund { padding: 0 8px; font-size: 16px; color: #8df26d; white-space: nowrap; } .istFreund.wartet { color: #cbb9e2; }
-.clanfenster h3:has(.editoren) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .editoren { display: flex; gap: 8px; margin-left: auto; } .editoren button { min-height: 40px; padding: 0 14px; font: 600 17px 'Barlow Condensed', sans-serif; }
+.clanfenster h3:has(.editoren) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .editoren { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; } .editoren button { min-height: 40px; padding: 0 14px; font: 600 17px 'Barlow Condensed', sans-serif; }
+.arbeit { margin: 0 0 12px; padding: 8px 14px 10px; border-left: 5px solid #ffc95c; border-radius: 10px; background: #ffc95c1f; } .arbeit b { color: #ffc95c; font-size: 19px; } .arbeit small { margin-left: 10px; opacity: .75; font-size: 15px; } .arbeit p { margin: 2px 0 0; font-size: 18px; } .arbeit ul { margin: 2px 0 0; padding-left: 20px; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
 .clanfenster .spalten { grid-template-columns: 1fr 1.1fr; } .clanfenster h3 { margin-bottom: 10px; font-size: 28px; }
 .zweifelder { display: grid; grid-template-columns: 1.8fr 1fr; gap: 10px; }
 .farbwahl { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; } .menue .farbwahl button { min-height: 40px; padding: 0; border: 3px solid transparent; } .menue .farbwahl [aria-pressed=true] { border-color: #281a45; outline: 3px solid var(--papier); }
@@ -441,7 +466,8 @@ html, body {
 .wunschliste { width: min(760px, 94vw); } .wunschliste h3 { margin: 14px 0 6px; font-size: 22px; } .wunschliste .hilfe { margin: 0 0 6px; }
 .wunschliste article { display: grid; gap: 8px; margin-bottom: 8px; padding: 10px 12px; border-radius: 14px; background: rgb(255 255 255 / 0.07); } .wunschliste article > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .wunschliste small { font-size: 15px; color: #cbb9e2; }
 .wunschliste textarea { box-sizing: border-box; width: 100%; min-height: 84px; padding: 8px 10px; resize: vertical; border: 2px solid #6b4fa0; border-radius: 10px; background: rgb(18 10 36 / 0.6); color: var(--papier); font: 500 18px/1.3 'Barlow Condensed', sans-serif; user-select: text; }
-.wunschliste article > p { margin: 0; font-size: 18px; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere; } .wunschliste article.frei { opacity: 0.75; }
+.wunschliste article > p { margin: 0; font-size: 18px; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere; } .wunschliste article.frei > :not(.antwort) { opacity: 0.75; }
+.wunschliste .haken { padding: 1px 10px; border-radius: 99px; background: #2f9e5b; color: #fff; font-size: 16px; } .wunschliste .antwort { display: grid; gap: 4px; padding: 8px 12px; border-left: 4px solid var(--gold); border-radius: 4px 10px 10px 4px; background: rgb(255 200 90 / 0.12); } .wunschliste .antwort header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .wunschliste .antwort b { color: var(--gold); font-size: 18px; } .wunschliste .antwort p { margin: 0; font-size: 18px; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere; }
 .wunschliste .taten { display: flex; flex-wrap: wrap; gap: 8px; } .wunschliste .taten button { min-height: 40px; padding: 0 14px; font-size: 17px; } .wunschliste .taten .ja { background: var(--gold); color: #2a1740; margin-left: auto; }
 
 /* Lange Namen */
@@ -514,7 +540,7 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .titel .hauptwahl { display: grid; grid-template-columns: repeat(2, max-content); max-width: 54vw; gap: 12px; }
 .titel.bereit .hauptwahl button { width: 100%; }
 .titel .hauptwahl .computer { grid-column: 1 / -1; }
-.titel.waehlt .auswahl:not(.staerke), .titel.besetzt .auswahl:not(.besetzung), .titel.sammelt > :not(.sammlung, .held, .app), .titel:not(.sammelt) .sammlung, .titel .held { display: none !important; }
+.titel.waehlt .auswahl:not(.staerke), .titel.besetzt .auswahl:not(.besetzung), .titel.sammelt > :not(.sammlung, .held, .app, .zurueckknopf), .titel:not(.sammelt) .sammlung, .titel .held { display: none !important; }
 .titel.bereit:not(.waehlt, .besetzt, .imRaum) .held { display: flex !important; }
 .held { position: absolute; right: 0; top: 0; bottom: 0; width: 44vw; align-items: flex-end; justify-content: center; padding-bottom: max(3.5vh, env(safe-area-inset-bottom)); pointer-events: auto; touch-action: none; cursor: grab; }
 .held:active { cursor: grabbing; }
@@ -548,6 +574,36 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 }
 .titel.imRaum .hauptwahl, .titel.waehlt .hauptwahl, .titel.besetzt .hauptwahl { display: none; }
 
+/* Wunschliste: eingeklappt nur eine Zeile, der Pfeil sitzt rechts oben im Kästchen */
+.menue.wunschliste article { padding: 0 12px; grid-template-columns: minmax(0, 1fr); } .menue.wunschliste article > :last-child:not(.zeile1) { margin-bottom: 12px; }
+.menue.wunschliste .zeile1 { display: flex; align-items: center; gap: 10px; width: calc(100% + 24px); min-height: 48px; margin: 0 -12px; padding: 4px 8px 4px 12px; background: none; border-radius: 14px; text-align: left; font-size: 18px; } .menue.wunschliste .zeile1:hover { background: rgb(255 255 255 / 0.06); }
+.zeile1 b { flex: none; padding: 2px 10px; border-radius: 99px; background: #5a4190; color: var(--papier); font-weight: inherit; font-size: 16px; }
+.zeile1 .satz { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zeile1 .menge { flex: none; min-width: 26px; padding: 1px 7px; box-sizing: border-box; text-align: center; border-radius: 9px 9px 9px 2px; background: var(--gold); color: #2a1740; font-size: 16px; } .zeile1 .erledigt { flex: none; width: 26px; text-align: center; border-radius: 99px; background: #2f9e5b; color: #fff; font-size: 16px; line-height: 26px; }
+.zeile1 svg { flex: none; width: 34px; height: 34px; padding: 5px; box-sizing: border-box; border-radius: 10px; background: rgb(255 255 255 / 0.1); fill: none; stroke: var(--gold); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; } .zeile1[aria-expanded=true] svg { transform: rotate(180deg); }
+
+/* Zurück: in jedem Menü oben links am Bildschirm, auch in Fenstern */
+.zurueckknopf, .menue .zurueckknopf, .verschieben .zurueckknopf {
+  position: fixed; z-index: 6; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 4px 16px 4px 8px;
+  font: inherit; font-size: 20px; line-height: 1; color: var(--papier); background: rgb(29 18 51 / 0.82); border: 0; border-radius: 14px; box-shadow: 0 3px 0 rgb(20 8 40 / 0.6); cursor: pointer; pointer-events: auto;
+}
+.zurueckknopf svg { width: 26px; height: 26px; fill: none; stroke: var(--gold); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.zurueckknopf:hover, .zurueckknopf:focus-visible { background: #43306b; }
+.titel:not(.waehlt, .besetzt, .imRaum, .sammelt) .zurueckknopf, .spielt .titel .zurueckknopf, .spielname .titel .zurueckknopf, .versetzt .menue .zurueckknopf { display: none; }
+
+/* Kleine Bildschirme: nur der Pfeil, so groß wie der Einstellungsknopf gegenüber. Was sonst darunter läge, rückt zur Seite */
+@media (max-height: 480px), (max-width: 1100px) {
+  .raum .freunde button, .raum .spalten > :last-child button { white-space: normal; line-height: 1.1; }
+  :root { --rueck: calc(max(12px, env(safe-area-inset-left)) + 56px); }
+  .zurueckknopf, .menue .zurueckknopf, .verschieben .zurueckknopf { width: 48px; padding: 0; justify-content: center; } .zurueckknopf span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .titel.besetzt .figurfrage { padding-left: 34px; } .titel.sammelt { padding-left: var(--rueck); } .titel.sammelt .sammlung { width: min(52vw, 500px); }
+  .rang { margin-left: var(--rueck); margin-right: max(8px, env(safe-area-inset-right)); width: auto; } .titel.imRaum .raum { width: auto; margin-left: var(--rueck); margin-right: max(8px, env(safe-area-inset-right)); }
+}
+
+/* Spiel verlassen */
+.abschied { text-align: center; } .abschied .fuss { position: static; justify-content: center; margin-top: 18px; } .abschied .fuss button { min-width: 120px; }
+.abschied.ruht { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; place-content: center; justify-items: center; gap: 14px; } .abschied.ruht[open] { display: grid; } .abschied.ruht h2 { font-size: min(14vh, 64px); } .abschied.ruht p { font-size: 22px; } .abschied.ruht button { padding: 0 30px; margin-top: 10px; }
+
 /* Spielerbild */
 .kopfbild { flex: none; display: block; width: 38px; height: 38px; border-radius: 50%; background: var(--nacht) center 20%/cover; }
 .freund .mitBild { grid-template-columns: 38px 1fr; column-gap: 9px; align-content: center; } .freund .mitBild .kopfbild { grid-row: 1 / span 2; align-self: center; } .freund:has(.mitBild) { padding-left: 6px; }
@@ -574,3 +630,83 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
   .bildwahl .designs { grid-template-columns: repeat(8, minmax(0, 56px)); } .konto .bildwahl .haupt { position: static; box-shadow: none; }
 }
 @media (max-width: 620px) { .rang:has(.bildwahl) .tabelle { display: none; } }
+/* Selbst gebaute Skins in der Charaktersammlung, so viele wie man will, seitlich schiebbar */
+.sammlung .skinwahl { display: flex; gap: 8px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; padding: 4px; margin: -4px; scrollbar-width: thin; scrollbar-color: #7a63a8 transparent; }
+.sammlung .skinwahl .skin { flex: none; width: 84px; min-height: 0; padding: 5px 5px 3px; display: grid; justify-items: center; gap: 2px; border-radius: 12px; font-size: 15px; line-height: 1.15; background: rgb(255 241 218 / 0.08); box-shadow: none; transform: none; }
+.sammlung .skinwahl .skin i { width: 60px; height: 60px; border-radius: 10px; background: var(--nacht) center / cover; display: grid; place-items: center; font: 400 30px/1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
+.sammlung .skinwahl .skin span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--papier); }
+.sammlung .skinwahl .skin[aria-pressed=true] { background: rgb(255 200 97 / 0.2); outline: 3px solid var(--gold); }
+@media (max-height: 480px) and (orientation: landscape) { .sammlung .skinwahl .skin { width: 66px; font-size: 13px; padding: 3px; } .sammlung .skinwahl .skin i { width: 40px; height: 40px; } }
+.arbeit ul { max-height: min(300px, 42vh); overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #ffc95c transparent; } .arbeit li.ohne { list-style: none; opacity: .75; }
+/* Sortieren rechts in der Überschrift, die Suche ist der erste Eintrag der Auswahl. Schrift dort nie unter 16px, sonst vergrößert das iPhone beim Tippen die Seite */
+.arbeit .arbeitskopf { display: flex; align-items: center; } .arbeit .arbeitskopf > b, .arbeit .arbeitskopf > small { flex: none; } .arbeit .ordnen { position: relative; display: flex; min-width: 0; margin-left: auto; padding-left: 10px; }
+.konto .arbeit .ordnen .waehlt { height: 23px; min-height: 0; min-width: 0; padding: 0 8px; border-radius: 7px; font-size: 16px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .arbeit .ordnen .waehlt::after { content: '▾'; margin-left: 7px; color: #ffc95c; } .arbeit .ordnen .waehlt.sucht { color: #ffc95c; }
+.arbeit .auswahlliste { position: absolute; z-index: 3; top: calc(100% + 4px); right: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 350px; padding: 6px; border: 1px solid #6d53a3; border-radius: 10px; background: #281a45; box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); } .arbeit .auswahlliste[hidden] { display: none; }
+.konto .arbeit .auswahlliste :is(input, button) { box-sizing: border-box; width: 100%; height: 34px; min-height: 0; margin: 0; padding: 0 9px; border-radius: 7px; font-size: 16px; line-height: 1.2; text-align: left; white-space: nowrap; } .konto .arbeit .auswahlliste input { grid-column: 1 / -1; border-width: 1px; } .konto .arbeit .auswahlliste button { background: none; } .konto .arbeit .auswahlliste button:is(:hover, :focus-visible) { background: #43306b; } .konto .arbeit .auswahlliste [aria-pressed=true] { color: #ffc95c; background: #ffc95c1f; }
+.arbeit .restzeit { display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 9px; background: rgb(255 255 255 / 0.12); font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; } .arbeit .restzeit.an { background: #ffc95c; color: #2a1740; } .arbeit details p.zeitsatz { color: #ffc95c; opacity: 1; margin-bottom: 4px; }
+.arbeit li { --artfarbe: #ffc95c; position: relative; list-style: none; } .arbeit li.idee { --artfarbe: #7fd4ff; } .arbeit li.news { --artfarbe: #ff6b62; }
+.arbeit details { position: relative; } .arbeit .nadel { width: 15px; height: 15px; fill: currentColor; } .arbeit .nadel.fest { margin-right: 5px; vertical-align: -2px; color: #ff6b62; }
+.arbeit details[open] summary { padding-right: 50px; } .konto .arbeit .hefter { position: absolute; top: 0; right: 4px; display: grid; place-items: center; width: 40px; height: 34px; min-height: 0; padding: 0; border: 1.5px solid #ff6b62; border-radius: 9px; background: none; color: #ff6b62; } .arbeit .hefter .nadel { width: 19px; height: 19px; } .konto .arbeit .hefter[aria-pressed=true] { background: #ff4a40; color: #fff; box-shadow: 0 0 14px #ff4a40; }
+.arbeit a.blatt { display: inline-block; margin: 0 0 10px; padding: 7px 14px; border-radius: 10px; background: #c9342c; color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; } .arbeit a.blatt::after { content: ' ›'; }
+.arbeit .schild { position: absolute; left: -20px; top: 3px; width: 15px; height: 15px; box-sizing: border-box; border: 1.5px solid var(--artfarbe); border-radius: 4px; color: var(--artfarbe); font-size: 11px; font-weight: 700; line-height: 12px; text-align: center; } .arbeit details p.artwort { margin-bottom: 2px; color: var(--artfarbe); opacity: 1; font-weight: 700; }
+.arbeit summary { cursor: pointer; padding: 3px 0; min-height: 30px; list-style: none; } .arbeit summary::-webkit-details-marker { display: none; } .arbeit summary::after { content: '▾'; margin-left: 8px; color: #ffc95c; } .arbeit details[open] summary::after { content: '▴'; } .arbeit details p { margin: 0 0 8px; font-size: 17px; line-height: 1.35; opacity: .85; }
+
+/* Lobby: Jeder steht groß mit seinem Crush da, der Name darüber */
+.plaetze8 { grid-template-columns: repeat(3, 1fr); }
+.plaetze8.leute1, .plaetze8.leute2 { grid-template-columns: repeat(2, minmax(0, 210px)); } .plaetze8.leute4 { grid-template-columns: repeat(4, 1fr); }
+.plaetze8 .platz { display: block; padding: 0; min-height: 0; border-radius: 14px; background: none; }
+.raum .crushbild { display: block; width: 100%; height: 262px; min-height: 0; padding: 0; margin: 0; border-radius: 14px; background-color: #271573; background-position: center; background-size: auto 100%, 100% 100%; background-repeat: no-repeat; box-shadow: inset 0 0 0 2px rgb(138 111 192 / 0.5); }
+.leute5 .crushbild, .leute6 .crushbild { height: 168px; }
+.plaetze8 .platz .name, .plaetze8 .platz .fuss { position: absolute; left: 0; right: 0; z-index: 1; box-sizing: border-box; max-width: none; pointer-events: none; }
+.plaetze8 .platz .name { top: 0; justify-content: center; padding: 8px 40px 16px; border-radius: 14px 14px 0 0; background: linear-gradient(rgb(18 10 36 / 0.85), transparent); }
+.plaetze8 .platz .fuss { bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; padding: 18px 6px 7px; border-radius: 0 0 14px 14px; background: linear-gradient(transparent, rgb(18 10 36 / 0.9)); }
+.plaetze8 .platz .fuss .spielt { font-size: 18px; } .plaetze8 .platz .kreuz, .plaetze8 .platz .gibKrone { z-index: 2; }
+.raum .crushbild:focus-visible { outline: 3px solid var(--gold); } .plaetze8 .platz.ich { box-shadow: 0 0 0 3px var(--gold); }
+.plaetze8 .platz > .krone { top: 7px; left: 9px; z-index: 2; }
+.restplaetze { display: flex; flex-wrap: wrap; gap: 8px; } .restplaetze .platz { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 14px; } .restplaetze .platz.geladen { padding-right: 46px; }
+.blase { position: absolute; z-index: 3; left: 50%; bottom: 52px; transform: translateX(-50%); width: max-content; max-width: 94%; box-sizing: border-box; padding: 6px 11px; border-radius: 13px; background: var(--papier); color: #2a1740; font-size: 17px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; white-space: normal; box-shadow: 0 4px 12px rgb(10 4 24 / 0.5); pointer-events: none; animation: blase 0.22s ease-out; }
+.blase::after { content: ''; position: absolute; left: 50%; top: -7px; margin-left: -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: var(--papier); }
+@keyframes blase { from { transform: translateX(-50%) scale(0.7); opacity: 0; } }
+.raum .chip { position: relative; } .chip .blase { bottom: calc(100% + 4px); max-width: none; } .chip .blase::after { top: auto; bottom: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--papier); }
+.raum .schnellknopf { flex: none; background: #14877c; }
+
+/* Abstimmen über Arena und Spielart: Fenster wie beim Schnellchat, Stimmen als kleine Köpfe */
+.raum .abstimmknopf { background: #14877c; } .raum .regeln .meineStimme { box-shadow: inset 0 0 0 2px var(--gold); }
+.stimmen { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--gold); color: #2a1740; font-size: 14px; line-height: 20px; }
+.schnellfenster.abstimmung p { margin: 0; line-height: 1.25; } .abstimmung .kasten { width: min(620px, calc(100vw - 24px)); } .abstimmung .saetze.drei { grid-template-columns: repeat(3, 1fr); } .schnellfenster.abstimmung .saetze button:last-child:nth-child(odd) { grid-column: auto; }
+.schnellfenster.abstimmung .saetze button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 8px; min-height: 58px; } .schnellfenster.abstimmung button[aria-current=true] { background: #8a5fd0; } .abstimmung button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--gold); }
+.abstimmung small { padding: 0 8px; border-radius: 9px; background: rgb(20 10 40 / 0.45); font-size: 14px; line-height: 20px; } .abstimmung .koepfe { display: flex; } .abstimmung .koepfe i { width: 28px; height: 28px; margin-left: -6px; border: 2px solid var(--gold); border-radius: 50%; background: center 20%/cover; } .abstimmung .koepfe i:first-child { margin-left: 0; }
+@media (max-height: 480px) { .abstimmung .kasten { width: calc(100vw - 144px); } .schnellfenster.abstimmung .saetze button { min-height: 50px; padding: 4px 8px; } .schnellfenster.abstimmung p { font-size: 16px; } }
+
+/* Schnellchat und Crush-Auswahl */
+.schnellfenster { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(14 7 30 / 0.6); color: var(--papier); font-size: 18px; } .schnellfenster:not([open]) { display: none; } .schnellfenster::backdrop { background: transparent; }
+.schnellfenster .kasten { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 12px; box-sizing: border-box; width: max-content; min-width: min(420px, 74vw); max-width: min(760px, calc(100vw - 2 * 72px)); max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px; border-radius: 20px; background: linear-gradient(115deg, #3a2468, #211640); box-shadow: 0 24px 70px rgb(10 4 24 / 0.7); }
+.schnellfenster h3 { margin: 0; font-size: 24px; color: var(--gold); overflow-wrap: anywhere; }
+.schnellfenster .kasten button { min-height: 46px; padding: 6px 16px; border: 0; border-radius: 12px; background: #43306b; color: var(--papier); font: inherit; line-height: 1.15; cursor: pointer; } .schnellfenster .kasten button:hover, .schnellfenster .kasten button:focus-visible { background: #5a4190; outline: 0; }
+.schnellfenster .saetze { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; } .schnellfenster .saetze button:last-child:nth-child(odd) { grid-column: span 2; } .schnellfenster .weiter::after { content: ' ›'; color: var(--gold); }
+.schnellfenster form { display: flex; gap: 10px; align-items: center; } .schnellfenster label { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.schnellfenster input { width: 118px; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: inherit; border-radius: 10px; border: 2px solid #6d53a3; background: #1d1233; color: var(--papier); color-scheme: dark; user-select: text; -webkit-user-select: text; }
+.schnellfenster .kasten .ja, .schnellfenster .kasten .ja:hover, .schnellfenster .kasten .ja:focus-visible { background: var(--gold); color: #2a1740; } .schnellfenster .ja:disabled { opacity: 0.45; }
+.crushwahl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } .schnellfenster .crushwahl button { display: grid; gap: 3px; padding: 0 0 6px; overflow: hidden; } .crushwahl i { display: block; width: min(126px, 13vw); height: min(168px, 40vh); background: #2a1a63 center/cover; } .crushwahl button:disabled { opacity: 0.45; } .crushwahl [aria-pressed=true] { box-shadow: 0 0 0 4px var(--gold); }
+.crushwahl .zu { position: relative; filter: grayscale(1); } .crushwahl .zu::after { content: '?'; position: absolute; inset: 20% 0 auto; font-size: 60px; }
+@media (max-width: 620px) and (min-height: 481px) {
+  .plaetze8, .plaetze8.leute4 { grid-template-columns: repeat(2, 1fr); } .crushwahl { grid-template-columns: repeat(3, minmax(0, 1fr)); } .crushwahl i { width: 100%; height: 22vh; }
+  .schnellfenster .kasten { max-width: calc(100vw - 24px); min-width: calc(100vw - 24px); }
+}
+@media (max-height: 480px) {
+  .raum .crushbild { height: max(110px, calc(100vh - 182px)); } .raum .leute5 .crushbild, .raum .leute6 .crushbild { height: max(76px, calc(50vh - 94px)); }
+  .plaetze8 .platz .name { padding-top: 5px; font-size: 16px; } .plaetze8 .platz .fuss { padding: 14px 4px 4px; } .plaetze8 .platz .fuss .spielt { font-size: 16px; } .leute5 .fuss small:last-child, .leute6 .fuss small:last-child { display: none; } .blase { font-size: 15px; bottom: 34px; padding: 4px 9px; }
+  .restplaetze:not(:has(.geladen)) { display: none; } .restplaetze .platz { min-height: 28px; font-size: 14px; } .restplaetze .frei { display: none; }
+  .raum .kopf { gap: 6px 12px; } .raum .kopf .hinweis { flex: 1 1 90px; font-size: 15px; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .raum .reiterwahl button { padding: 4px 12px; }
+  .raum .schnellknopf { padding: 4px 11px; } .fragt .schnellknopf { display: none; }
+  .schnellfenster .kasten { gap: 8px; padding: 10px 16px; } .schnellfenster h3 { font-size: 20px; }
+}
+/* Antippen ändert nur den Rand, nie das Bild */
+.raum .crushbild:hover, .raum .crushbild:focus, .raum .crushbild:focus-visible, .raum .crushbild:active { background-size: auto 100%, 100% 100%; background-position: center; background-repeat: no-repeat; background-color: #271573; }
+.raum .kronenfrage p { flex: 1 1 150px; } .raum .kronenfrage { flex-wrap: nowrap; }
+@media (max-height: 480px) { .leute4 .platz .name { padding: 26px 4px 8px; font-size: 15px; } .raum .kronenfrage { flex: 1 1 200px; font-size: 16px; } }
+/* Reihen nie zusammendrücken, sonst schneidet die Skin-Reihe ihre Schrift ab: lieber etwas scrollen */
+.titel.sammelt .sammlung { grid-auto-rows: max-content; }
+@media (max-height: 480px) and (orientation: landscape) { .sammlung .skinwahl .skin i { width: 34px; height: 34px; } .sammlung .skinwahl .skin { line-height: 1.25; } .titel.sammelt .sammlung { gap: 5px; } }
+/* In den Menüs säße die Bildrate auf dem Zurück-Knopf und den Karten, rechts oben ist Platz */
+#spiel:not(.spielt) .rate { left: auto; right: calc(max(12px, env(safe-area-inset-right)) + 64px); }

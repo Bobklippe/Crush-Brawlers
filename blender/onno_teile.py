@@ -614,6 +614,7 @@ GRUND = {"Gesicht": "B", "Bart": "D", "Haare": "D", "Kopfschmuck": "A", "Obertei
 
 def baue():
     """Die ganze Figur mit allen Köpfen und Teilen übereinander, dazu je Teil und Buchstabe die Punktbereiche."""
+    import onno_skins           # erst hier, weil es selbst aus dieser Datei schöpft
     F = O.bauen(); ort = {}
     for t, st in trenne(F).items(): ort[t, "A" if t != "Koerper" else ""] = st
     for t, n in (("Gesicht", "gesicht"), ("Bart", "bart"), ("Haare", "haare")): ort[t, "0"] = F.marken[n]
@@ -624,6 +625,11 @@ def baue():
             a = len(F.p); f(F)
             if t == "Schuhe": F.spiegeln(a, len(F.p))
             ort[t, b] = [(a, len(F.p))]
+    for (t, b), f in onno_skins.NEU.items():
+        a = len(F.p); f(F)
+        if t == "Schuhe": F.spiegeln(a, len(F.p))
+        ort[t, b] = [(a, len(F.p))]
+        print(f"{t}_{b}:", sum(len(q) - 2 for q in F.f if q[0] >= a), "Dreiecke")
     return F, ort
 
 

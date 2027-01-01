@@ -80,6 +80,8 @@ const QUER = new Vector3(0, 1, 0).cross(SONNE).normalize(), AUF = SONNE.clone().
 export const EBENE_WELT = 0;
 export const EBENE_FIGUR = 1;
 export const EBENE_WEICH = 2;
+/** Nur im Hauptmenü: was dort vor der Kamerafahrt steht, also die Figur und der Hintergrund als Bild. */
+export const EBENE_BUEHNE = 3;
 
 function ziel(groesse: number): WebGLRenderTarget {
   const t = new WebGLRenderTarget(groesse, groesse, { minFilter: NearestFilter, magFilter: NearestFilter });

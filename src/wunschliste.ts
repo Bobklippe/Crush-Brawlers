@@ -1,12 +1,20 @@
 import { bilderreihe } from './bilder';
 import { diktiert, mitMikrofon } from './diktat';
+import { einstellungen } from './einstellungen';
 import { einsetzen, schreibeName } from './namen';
 import { Ablehnung, konto, type TeamWunsch, type WunschArt, type WunschStand, type WunschTat } from './netz/konto';
 import { el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { text, type TextSchluessel } from './texte';
+import { kurzfassung } from './wunschkurz';
+import { zurueckKnopf } from './zurueck';
 
 const ARTEN: [WunschArt, TextSchluessel][] = [['allgemein', 'wunschArtAllgemein'], ['arena', 'wunschArtArena'], ['figur', 'wunschArtFigur'], ['skin', 'wunschArtSkin'], ['klang', 'wunschArtKlang']];
 const ENTWURF = 'crush-brawlers-wunsch';
+/** Die Ideenliste ist dieselbe Liste mit eigenen Worten. Was dort freigegeben wird, kommt auf die Geistesblitzliste und wird nicht sofort gebaut. */
+const WORTE = {
+  wunsch: { titel: 'wunschliste', wozu: 'wunschWozu', leer: 'wunschLeer', neu: 'wunschNeu', dazu: 'wunschDazu', frei: 'wunschFrei', gib: 'wunschFreigeben', frageWeg: 'wunschFrageWeg' },
+  idee: { titel: 'ideen', wozu: 'ideeWozu', leer: 'ideeLeer', neu: 'ideeNeu', dazu: 'ideeDazu', frei: 'ideeFrei', gib: 'ideeFreigeben', frageWeg: 'ideeFrageWeg' },
+} as const;
 
 /** Gemeinsame Wunschliste des Teams. Was wer darf, entscheidet der Server, hier fehlen nur die Knöpfe dazu. */
 export class Wunschliste {
@@ -21,16 +29,19 @@ export class Wunschliste {
   private gezeigt = '';
   private uhr = 0;
   private legt = false;
+  /** Nummern der ausgeklappten Wünsche. Alle anderen sind nur eine Zeile. */
+  private readonly offen = new Set<number>();
   /** Angefangene Änderungen, damit sie Reiterwechsel und neue Wünsche der anderen überstehen. `alt` ist der Text, auf dem sie beruhen. */
   private readonly angefangen = new Map<number, { alt: string; neu: string }>();
 
-  constructor() {
-    const fuss = el('div', 'fuss');
-    fuss.append(knopf('haupt', 'zurueck', () => this.fenster.close()));
-    this.fenster.append(el('h2', '', 'wunschliste'), el('p', 'hilfe', 'wunschWozu'), this.reiter, this.neu, this.meldung, this.inhalt, fuss);
+  constructor(private readonly was: 'wunsch' | 'idee' = 'wunsch') {
+    const worte = WORTE[was], ablage = was === 'idee' ? 'crush-brawlers-idee' : ENTWURF;
+    if (was === 'idee') this.art = 'idee';
+    this.reiter.hidden = was === 'idee';
+    this.fenster.append(el('h2', '', worte.titel), el('p', 'hilfe', worte.wozu), this.reiter, this.neu, this.meldung, this.inhalt, zurueckKnopf(() => this.fenster.close()));
     this.entwurf.maxLength = 1400;
-    try { this.entwurf.value = localStorage.getItem(ENTWURF) ?? ''; } catch { /* kein Speicher */ }
-    this.entwurf.addEventListener('input', () => { try { localStorage.setItem(ENTWURF, this.entwurf.value); } catch { /* kein Speicher */ } });
+    try { this.entwurf.value = localStorage.getItem(ablage) ?? ''; } catch { /* kein Speicher */ }
+    this.entwurf.addEventListener('input', () => { try { localStorage.setItem(ablage, this.entwurf.value); } catch { /* kein Speicher */ } });
     this.fenster.addEventListener('close', (e) => { e.stopPropagation(); clearInterval(this.uhr); });
   }
 
@@ -56,9 +67,9 @@ export class Wunschliste {
     const art = this.neu.dataset.art === this.art;
     this.neu.dataset.art = this.art;
     if (art) return;
-    if (this.art !== 'allgemein') return this.neu.replaceChildren(this.art === 'klang' ? knopf('', 'wunschNeuKlang', () => { location.href = 'klang.html'; }) : this.art === 'skin' ? knopf('', 'wunschNeuSkin', () => { location.href = 'diashow.html#entwerfen'; }) : this.art === 'arena' ? knopf('', 'wunschNeuArena', () => { location.href = 'arena.html'; }) : knopf('', 'wunschNeuFigur', () => { location.href = 'diashow.html'; }));
-    this.entwurf.placeholder = text('wunschNeu');
-    this.neu.replaceChildren(this.entwurf, knopf('haupt', 'wunschDazu', () => void this.lege()));
+    if (this.art !== 'allgemein' && this.art !== 'idee') return this.neu.replaceChildren(this.art === 'klang' ? knopf('', 'wunschNeuKlang', () => { location.href = 'klang.html'; }) : this.art === 'skin' ? knopf('', 'wunschNeuSkin', () => { location.href = 'diashow.html'; }) : this.art === 'arena' ? knopf('', 'wunschNeuArena', () => { location.href = 'arena.html'; }) : knopf('', 'wunschNeuFigur', () => { location.href = 'diashow.html'; }));
+    this.entwurf.placeholder = text(WORTE[this.was].neu);
+    this.neu.replaceChildren(this.entwurf, knopf('haupt', WORTE[this.was].dazu, () => void this.lege()));
     mitMikrofon(this.entwurf);
   }
   private async lege(): Promise<void> {
@@ -66,7 +77,7 @@ export class Wunschliste {
     if (!t || this.legt) return;
     this.legt = true;
     try {
-      await konto.schicke(t, 'allgemein');
+      await konto.schicke(t, this.was === 'idee' ? 'idee' : 'allgemein');
       this.entwurf.value = '';
       this.entwurf.dispatchEvent(new Event('input'));
       this.leereMeldung();
@@ -100,17 +111,43 @@ export class Wunschliste {
     if (erledigt !== undefined) this.angefangen.delete(erledigt);
     this.maleKopf();
     if (!s) return this.inhalt.replaceChildren(el('p', 'hilfe', 'moment'));
-    const offen = s.wuensche.filter((w) => w.art === this.art && !w.frei), frei = s.wuensche.filter((w) => w.art === this.art && w.frei);
+    const offen = s.wuensche.filter((w) => w.art === this.art && !w.frei), frei = s.wuensche.filter((w) => w.art === this.art && w.frei && !w.fertig), fertig = s.wuensche.filter((w) => w.art === this.art && w.frei && w.fertig);
     this.inhalt.replaceChildren(
-      ...(offen.length + frei.length ? [] : [el('p', 'hilfe', 'wunschLeer')]),
+      ...(offen.length + frei.length + fertig.length ? [] : [el('p', 'hilfe', WORTE[this.was].leer)]),
       ...(offen.length ? [el('h3', '', 'wunschOffen'), ...offen.map((w) => this.karte(w, s.chef))] : []),
-      ...(frei.length ? [el('h3', '', 'wunschFrei'), ...frei.map((w) => this.karte(w, s.chef))] : []),
+      ...(frei.length ? [el('h3', '', WORTE[this.was].frei), ...frei.map((w) => this.karte(w, s.chef))] : []),
+      ...(fertig.length ? [el('h3', '', 'wunschFertige'), ...fertig.map((w) => this.karte(w, s.chef))] : []),
     );
   }
 
+  /** Stichwort, Kurzfassung und rechts oben der Pfeil. Die ganze Zeile klappt auf und zu. */
+  private zeile(w: TeamWunsch, karte: HTMLElement, offen: boolean): HTMLElement {
+    const z = el('button', 'zeile1'), wort = el('b'), satz = el('span', 'satz'), kurz = kurzfassung(w, einstellungen.sprache);
+    z.type = 'button';
+    z.setAttribute('aria-expanded', String(offen));
+    wort.textContent = kurz.wort;
+    satz.textContent = kurz.satz;
+    z.append(wort, satz);
+    if (w.antworten?.length) { const n = el('span', 'menge'); n.textContent = String(w.antworten.length); n.title = text('wunschAntwort'); z.append(n); }
+    if (w.fertig) { const h = el('span', 'erledigt'); h.textContent = '✓'; h.title = text('wunschFertig'); z.append(h); }
+    z.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>');
+    z.addEventListener('click', () => {
+      if (offen) this.offen.delete(w.nr); else this.offen.add(w.nr);
+      const neu = this.karte(w, !!this.stand?.chef);
+      karte.replaceWith(neu);
+      neu.querySelector<HTMLElement>('.zeile1')!.focus({ preventScroll: true });
+      neu.scrollIntoView({ block: 'nearest' });
+    });
+    return z;
+  }
+
   private karte(w: TeamWunsch, chef: boolean): HTMLElement {
-    const k = el('article', w.frei ? 'frei' : ''), kopf = el('header'), wann = el('small'), taten = el('div', 'taten'), darf = !w.frei && (chef || w.mein);
-    wann.textContent = new Date(w.zeit).toLocaleString(document.documentElement.lang || undefined, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + (w.hand ? `, ${einsetzen(text('wunschHand'), w.hand)}` : '');
+    const k = el('article', w.frei ? 'frei' : ''), offen = this.offen.has(w.nr);
+    k.append(this.zeile(w, k, offen));
+    if (!offen) return k;
+    const kopf = el('header'), wann = el('small'), taten = el('div', 'taten'), darf = !w.frei && (chef || w.mein);
+    const zeit = (z: number) => new Date(z).toLocaleString(document.documentElement.lang || undefined, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    wann.textContent = zeit(w.zeit) + (w.hand ? `, ${einsetzen(text('wunschHand'), w.hand)}` : '');
     kopf.append(schreibeName(el('span', 'name'), w.name), wann);
     k.append(kopf);
     if (w.bild) taten.append(knopf('', w.art === 'klang' ? 'wunschKlangAuf' : 'wunschAnsehen', () => { location.href = w.art === 'klang' ? `klang.html#${encodeURIComponent(JSON.stringify({ ...JSON.parse(w.bild.slice(1)) as object, text: w.text, ...(darf ? { nr: w.nr, fassung: w.fassung } : {}) }))}` : `arena.html#${encodeURIComponent(w.bild.slice(1))}`; }));
@@ -131,14 +168,24 @@ export class Wunschliste {
       sichern.hidden = feld.value === w.text;
       k.append(feld);
       mitMikrofon(feld, () => this.inhalt.querySelector(`textarea[data-nr="${w.nr}"]`));
-      taten.append(knopf('', 'wunschLoeschen', () => { if (confirm(einsetzen(text('wunschFrageWeg'), w.name))) void this.tu({ tat: 'weg', nr: w.nr, fassung: w.fassung }); }), sichern);
-      if (chef) taten.append(knopf('ja', 'wunschFreigeben', () => void this.tu({ tat: 'frei', nr: w.nr, fassung: w.fassung, text: feld.value })));
+      taten.append(knopf('', 'wunschLoeschen', () => { if (confirm(einsetzen(text(WORTE[this.was].frageWeg), w.name))) void this.tu({ tat: 'weg', nr: w.nr, fassung: w.fassung }); }), sichern);
+      if (chef) taten.append(knopf('ja', WORTE[this.was].gib, () => void this.tu({ tat: 'frei', nr: w.nr, fassung: w.fassung, text: feld.value })));
     } else {
       const p = el('p');
       p.textContent = w.text;
       k.append(p, bilderreihe(w.text));
     }
+    if (w.fertig) kopf.append(el('span', 'haken', 'wunschFertig'));
+    if (w.frei && w.fertig !== undefined && (chef || w.mein)) taten.append(knopf(w.fertig ? '' : 'ja', w.fertig ? 'wunschDochOffen' : 'wunschHaken', () => void this.tu({ tat: w.fertig ? 'offen' : 'fertig', nr: w.nr })));
     if (taten.childElementCount) k.append(taten);
+    for (const m of w.antworten ?? []) {
+      const a = el('section', 'antwort'), oben = el('header'), p = el('p'), am = el('small');
+      am.textContent = zeit(m.zeit);
+      oben.append(el('b', '', 'wunschAntwort'), am);
+      p.textContent = m[einstellungen.sprache];
+      a.append(oben, p);
+      k.append(a);
+    }
     return k;
   }
 }

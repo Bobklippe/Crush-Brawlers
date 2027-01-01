@@ -1,5 +1,6 @@
+import { Traegheit } from './traegheit';
 import {
-  AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3,
+  AnimationMixer, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SkinnedMesh, Vector3,
   type AnimationAction, type AnimationClip, type Bone, type Object3D, type ShaderMaterial,
 } from 'three';
 import { Farbspur } from './farbspur';
@@ -7,19 +8,23 @@ import { DACHGARTEN, hoeheBei, type Plattform } from '../regeln/arena';
 
 /** Flächen der laufenden Arena, für die Schattenflecke unter den Füßen. Setzt `Welt` in jedem Bild. */
 export const flaechen: { jetzt: readonly Plattform[] } = { jetzt: DACHGARTEN.plattformen };
-import { Schlag, type Spezial } from '../regeln/angriffe';
+import { GESCHOSSE, Schlag, type Spezial } from '../regeln/angriffe';
 import { ausweichZeiten, Lage, spezialVon, unverwundbar, type Ereignis, type Kaempfer, fussVon, reitet } from '../regeln/spiel';
 import { SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, FIGUREN, GRIFF, KAMPF, KANTE, SCHILD, SUPER, type FigurWerte } from '../regeln/werte';
 import { einstellungen } from '../einstellungen';
 import { Exo } from './exo';
 import { Ausdruck, MIENE, type Miene, type MundOrt } from './ausdruck';
 import { Form, type Teilchensystem } from './effekte';
+import { Griffhaltung, type Griffpaar, type Zappelart } from './griff';
 import { Kette } from './kette';
 import { Klingenbogen } from './klingenbogen';
+import { stilVon, type Stil } from './spurstil';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
 import { Schildblase } from './schildblase';
-import { WEICH, Weiches } from './weich';
+import { WEICH, weichFuer, Weiches } from './weich';
+import { Waffenglut } from './waffenglut';
+import type { Trageweise } from '../diashow/anprobe';
 
 const NAMEN = ['stehen', 'gehen', 'rennen', 'absprung', 'steigen', 'gipfel', 'fallen', 'landen', 'salto', 'wenden', 'haengen', 'hochziehen',
   'leicht', 'nach', 'seite', 'hoch', 'tief', 'lauf', 'lneutral', 'lvorn', 'lhinten', 'lhoch', 'ltief', 'wseite', 'whoch', 'wtief',
@@ -81,6 +86,8 @@ interface Aussehen {
   ruft?: boolean;
   /** So weit dreht sie sich vom Betrachter weg, 1 ist normal. */
   weg?: number;
+  /** So wehrt sie sich, wenn jemand sie festhält. */
+  zappelt: Zappelart;
   mund: MundOrt;
   /** Schweres an einer Kette: Glieder von der Hand nach außen, Länge und Radius des Gewichts, Kugeln am Körper. */
   kette?: { glieder: readonly string[]; ende: number; dick: number; koerper: readonly (readonly [string, number])[] };
@@ -91,37 +98,54 @@ interface Aussehen {
 }
 export const AUSSEHEN: Record<FigurName, Aussehen> = {
   tilda: {
+    // Strampelt wie auf dem Fahrrad und trommelt mit den Fäusten
+    zappelt: { tempo: 2.5, beine: 0.85, knie: 1.3, versatz: 0.5, hocke: 0.35, heben: 0.3, arme: 0.6, seit: 0.15, armversatz: 0.5, streckt: 0.5, windet: 0.2, baeumt: 0.12, schlaengelt: 0.1, kopf: 0.3, zerrt: 0.8 },
     schlaege: TILDAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', 'faust'], ['stief', null], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['hammer', 0.68, 'hammer', 0.20], faust: ['handR', 0.16, 'unterarmR', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
-    rennt: 3.7, geht: 1.75, breite: 0.86, kopf: 1.1, mitte: 0.95, gross: 1, mund: { y: 1.503, z: 0.170, neigt: 0.45, breit: 0.031, hoch: 0.036 },
+    rennt: 3.7, geht: 1.5, breite: 0.86, kopf: 1.1, mitte: 0.95, gross: 1, mund: { y: 1.503, z: 0.170, neigt: 0.45, breit: 0.031, hoch: 0.036 },
   },
   onno: {
+    // Bäumt sich schwer auf, beide Beine zugleich, und rudert mit den Armen
+    zappelt: { tempo: 1.35, beine: 0.55, knie: 0.7, versatz: 0.08, hocke: 0.1, heben: 0.5, arme: 0.7, seit: 0.8, armversatz: 0.12, streckt: 0.9, windet: 0.15, baeumt: 0.5, schlaengelt: 0.1, kopf: 0.15, zerrt: 1.3 },
     schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null], ['super', null], ['sturz', 'hammer']], ausgeholt: 10,
     waffe: { hammer: ['kette6', 0.32, 'kette2', 0], faust: ['handL', 0.18, 'unterarmL', 0.02], fuss: ['fussR', 0.19, 'unterschenkelR', 0.04] },
-    rennt: 3.4, geht: 1.6, breite: 1.06, kopf: 1.3, mitte: 0.95, gross: 1, mund: { y: 1.588, z: 0.226, neigt: 0.1, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
+    rennt: 3.1, geht: 1.4, breite: 1.06, kopf: 1.3, mitte: 0.95, gross: 1, mund: { y: 1.588, z: 0.226, neigt: 0.1, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
     kette: { glieder: [1, 2, 3, 4, 5, 6].map((i) => `kette${i}`), ende: 0.36, dick: 0.13, koerper: [['oberschenkelL', 0.15], ['oberschenkelR', 0.15], ['bauch', 0.24], ['brust', 0.25], ['kopf', 0.22]] },
   },
   adnaya: {
+    // Trotzanfall: winzige schnelle Tritte, Arme hoch, Kopfschütteln
+    zappelt: { tempo: 3.1, beine: 1.05, knie: 0.9, versatz: 0.5, hocke: 0.5, heben: 1.9, arme: 0.7, seit: 1.1, armversatz: 0.5, streckt: 1.3, windet: 0.25, baeumt: 0.1, schlaengelt: 0.12, kopf: 0.55, zerrt: 0.7 },
     schlaege: ADNAYAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', null], ['shoch', null], ['stief', null], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['handR', 0.08, 'unterarmR', 0], faust: ['handR', 0.08, 'unterarmR', 0], fuss: ['fussR', 0.10, 'unterschenkelR', 0] },
     rennt: 1.9, geht: 0.72, breite: 0.70, kopf: 0.60, mitte: 0.52, gross: 0.56, mund: { y: 0.613, z: 0.150, neigt: 0.35, breit: 0.026, hoch: 0.040 }, ruft: true, weg: 0.74,
   },
   kai: {
+    // Rudert im schweren Anzug wie eine Windmühle, die Beine stapfen in der Luft
+    zappelt: { tempo: 1.6, beine: 0.6, knie: 0.6, versatz: 0.5, hocke: 0.15, heben: 0.6, arme: 0.95, seit: 0.75, armversatz: 0.5, streckt: 1.2, windet: 0.3, baeumt: 0.05, schlaengelt: 0.05, kopf: 0.35, zerrt: 1.2, schlaff: 0.45 },
     schlaege: BEEPBOBS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'fuss'], ['shoch', null], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 8,
     waffe: { hammer: ['klinge', 1.28, 'klinge', 0.30], faust: ['muendung', 0.05, 'unterarmR', 0.10], fuss: ['fussR', 0.24, 'unterschenkelR', 0.06] },
     // Der Helm hat keinen Mund, die Augen zeigen die Stimmung
-    rennt: 4.4, geht: 2.1, breite: 1.12, kopf: 1.46, mitte: 1.12, gross: 1.22, mund: { y: 1.98, z: 0.12, neigt: 0, breit: 0, hoch: 0 }, exo: true,
+    rennt: 4.2, geht: 2, breite: 1.12, kopf: 1.46, mitte: 1.12, gross: 1.22, mund: { y: 1.98, z: 0.12, neigt: 0, breit: 0, hoch: 0 }, exo: true,
   },
   sojina: {
+    // Windet sich geschmeidig wie ein Fisch, Beine eng zusammen
+    zappelt: { tempo: 1.8, beine: 0.75, knie: 1, versatz: 0.12, hocke: 0.05, heben: 0.2, arme: 0.55, seit: 0.4, armversatz: 0.3, streckt: 0.6, windet: 0.9, baeumt: 0.5, schlaengelt: 0.4, kopf: 0.25, zerrt: 1 },
     schlaege: SOJINAS_SCHLAEGE, spezial: [['sstand', 'hammer'], ['sseite', null], ['shoch', 'hammer'], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['griff', 1.0, 'griff', 0.30], faust: ['handL', 0.16, 'unterarmL', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
-    rennt: 3.9, geht: 1.85, breite: 0.92, kopf: 1.22, mitte: 1.02, gross: 1.08, mund: { y: 1.503, z: 0.155, neigt: 0.4, breit: 0.030, hoch: 0.034 }, weg: 0.76,
+    rennt: 3.9, geht: 1.6, breite: 0.92, kopf: 1.22, mitte: 1.02, gross: 1.08, mund: { y: 1.503, z: 0.155, neigt: 0.4, breit: 0.030, hoch: 0.034 }, weg: 0.76,
   },
 };
-const LAMPE = new Color(3.4, 1.9, 0.7);
+const LAMPE = new Color(3.4, 1.9, 0.7), LAMPE_ROT = new Color(3.2, 0.42, 0.07);
 const WUERFE = ['wurfvorn', 'wurfzurueck', 'wurfhoch', 'wurftief'] as const;
 const GOLD = new Color(4.2, 2.1, 0.7);
 const SCHWEIF = new Color(1.0, 0.72, 0.62);
+
+/** Was stufenlos ineinander übergeht, zählt als eine Bewegung. */
+function gruppeVon(w: Partial<Record<Name, number>>): string {
+  let stark: Name = 'stehen', g = -1;
+  for (const n of NAMEN) if ((w[n] ?? 0) > g) { g = w[n] ?? 0; stark = n; }
+  return stark === 'gehen' || stark === 'rennen' ? 'lauf' : stark === 'steigen' || stark === 'gipfel' || stark === 'fallen' ? 'luft' : stark;
+}
 
 export class FigurBild {
   readonly gruppe = new Group();
@@ -134,6 +158,9 @@ export class FigurBild {
   private readonly akt = {} as Record<Name, AnimationAction>;
   private readonly gewicht = {} as Record<Name, number>;
   private readonly weiches: Weiches;
+  private readonly traeg: Traegheit;
+  /** Läuft gerade, siehe `gruppeVon`. */
+  private laeuft = '';
   private readonly wind = new Vector3();
   private readonly material: ShaderMaterial;
   private readonly fleck: Mesh;
@@ -151,20 +178,33 @@ export class FigurBild {
   private landeStaerke = 0;
   private schrittWeg = 0;
   private letztX = 0;
+  /** Stelle im Schritt, 0 bis 1, bei 0 setzt der linke Fuß auf. */
+  private takt = 0;
   private spur = 0;
   private auraZeit = 0;
   /** Im Spiel, auch wenn sie gerade unter dem Dach steckt: Namensschild und Kamera bleiben dann bei ihr. */
   da = true;
+  /** Eigene Leuchtspur, eigene Geschosse und eigener Super-Angriff, wenn der Skin sie mitbringt. */
+  spurstil: Stil | null = null;
+  wurfstil: Stil | null = null;
+  /** Ohne eigene Wahl sieht der Super aus wie die Geschosse. */
+  superstil: Stil | null = null;
   private readonly bogen: Klingenbogen;
+  private readonly qa = new Vector3();
+  private readonly qi = new Vector3();
+  /** Ort, Drehung und Neigung beim letzten Bild des Schwungs. */
+  private schwungOrt: readonly [number, number, number, number] = [0, 0, 0, 0];
   private readonly waffe: Record<Waffe, { aussen: [Bone, number]; innen: [Bone, number] }>;
   readonly aussehen: Aussehen;
   readonly werte: FigurWerte;
   private readonly knochen = new Map<string, Bone>();
   private readonly lampe: [Bone, number] | null;
+  private readonly lampenton = new Color();
   private readonly kette: Kette | null;
   readonly exo: Exo | null;
+  /** Die Waffe reagiert darauf, wie oft sie gerade im Einsatz ist. */
+  readonly glut: Waffenglut;
   private straff = 0;
-  private bodenHoehe = -999;
   private readonly pa = new Vector3();
   private readonly pi = new Vector3();
   private blitz = 0;
@@ -182,10 +222,26 @@ export class FigurBild {
   /** Diesen Punkt sieht sie an, meist den nächsten Gegner. */
   schau: Vector3 | null = null;
 
-  constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), reinfarbe: Color = farbe) {
+  /** Färbt Leuchtspur, Geschosse und Super um, auch mitten in der Bewegung. */
+  setzeStile(w: { spur?: string; wurf?: string; strahl?: string }): void {
+    this.spurstil = stilVon(this.name, 'Spur', w.spur); this.wurfstil = stilVon(this.name, 'Wurf', w.wurf);
+    this.superstil = stilVon(this.name, 'Strahl', w.strahl) ?? this.wurfstil;
+    this.bogen.faerbe(this.farbe, this.spurstil);
+    if (this.exo) this.exo.stile = { wurf: this.wurfstil, strahl: this.superstil };
+  }
+  /** Stil eines Geschosses, je nachdem ob es zum Super gehört. */
+  stilVon(ding: number): Stil | null { return GESCHOSSE[ding]?.schlag === Schlag.Super ? this.superstil : this.wurfstil; }
+
+  constructor(readonly name: FigurName, figur: Object3D, clips: AnimationClip[], guete: number, private readonly teilchen: Teilchensystem, readonly farbe: Color = new Color(3.2, 0.42, 0.34), reinfarbe: Color = farbe, skin: Trageweise | null = null) {
     this.material = gemaelde('figur', guete, { uKante: { value: farbe.clone().multiplyScalar(0.34).lerp(new Color(0.22, 0.42, 1.0), 0.3) }, uSpieler: { value: reinfarbe } });
     const knochen = this.knochen, bild = AUSSEHEN[name];
-    if (bild.exo) this.material.defines.METALL = 1;
+    this.glut = new Waffenglut(name, teilchen, (n, weit, ziel) => this.ort(n, weit, ziel));
+    this.material.defines.WAFFE = this.glut.art.art;
+    Object.assign(this.material.uniforms, this.glut.uniforms);
+    if (bild.exo) {
+      this.material.defines.METALL = 1;
+      Object.assign(this.material.uniforms, { uGlut: { value: 0 }, uLaufOrt: { value: new Vector3(0, 99, 0) }, uLaufRichtung: { value: new Vector3(0, 1, 0) } });
+    }
     this.aussehen = bild;
     this.werte = FIGUREN[name];
     figur.traverse((o) => {
@@ -193,6 +249,14 @@ export class FigurBild {
         o.material = this.material;
         o.frustumCulled = false;
         o.layers.set(EBENE_FIGUR);
+        this.glut.miss(o);
+        // Wo der Lauf in Ruhehaltung sitzt: Dort glüht er
+        const lauf = bild.exo ? o.skeleton.bones.findIndex((b) => b.name === 'muendung') : -1;
+        if (lauf >= 0) {
+          const m = o.skeleton.boneInverses[lauf]!.clone().invert().premultiply(o.bindMatrixInverse), u = this.material.uniforms;
+          (u.uLaufOrt!.value as Vector3).setFromMatrixPosition(m);
+          (u.uLaufRichtung!.value as Vector3).set(0, 1, 0).transformDirection(m);
+        }
       }
       if ((o as Bone).isBone) knochen.set(o.name, o as Bone);
     });
@@ -206,8 +270,12 @@ export class FigurBild {
       if (!k) throw new Error(`Knochen fehlt: ${x}`);
       return k;
     });
-    this.weiches = new Weiches(knochen, WEICH[name]);
-    this.exo = bild.exo ? new Exo(knochen, teilchen) : null;
+    figur.updateWorldMatrix(true, true);
+    this.griff = new Griffhaltung(knochen, (this.werte.bildHoehe ?? this.werte.hoehe) / 1000, name === 'sojina' ? 'griff' : '');
+    // Ein selbst gebauter Skin bringt eigene schwingende Teile mit, siehe skinmodell.ts
+    this.weiches = new Weiches(knochen, skin ? weichFuer(name, (n) => knochen.has(n)) : WEICH[name]);
+    if (skin) Object.assign(this.weiches, { haube: skin.haube, gepaeck: skin.gepaeck });
+    this.exo = bild.exo ? new Exo(knochen, teilchen, this.material.uniforms.uGlut!) : null;
     this.ausdruck = new Ausdruck(knochen, figur, this.material, bild.mund);
     const k = (n: string) => kette(n)[0]!;
     const waffe = (w: Waffe) => { const [a, b, c, d] = bild.waffe[w]; return { aussen: [k(a), b] as [Bone, number], innen: [k(c), d] as [Bone, number] }; };
@@ -216,6 +284,7 @@ export class FigurBild {
     this.kette = kt ? new Kette(kette(...kt.glieder), kt.ende, kt.dick, kt.koerper.map(([n, r]) => ({ knochen: k(n), r })), this.gruppe) : null;
     this.lampe = bild.lampe ? [k(bild.lampe[0]), bild.lampe[1]] : null;
     this.bogen = new Klingenbogen(farbe);
+    this.setzeStile(skin ?? {});
     this.gruppe.add(this.bogen.netz);
     this.blase = new Schildblase(farbe, bild.mitte, 0.4 + 0.6 * bild.gross);
     this.gruppe.add(this.blase.netz);
@@ -233,6 +302,8 @@ export class FigurBild {
       a.setEffectiveWeight(this.gewicht[n]);
       this.akt[n] = a;
     }
+    const bewegt = new Set(NAMEN.flatMap((n) => this.akt[n].getClip().tracks.map((t) => t.name.split('.')[0]!)));
+    this.traeg = new Traegheit([...bewegt].map((n) => knochen.get(n)).filter((b): b is Bone => !!b));
     // Weicher Kontaktschatten zeigt beim Springen, wo man landet
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -317,8 +388,10 @@ export class FigurBild {
         break;
       case 'erscheinen':
         this.weiches.loslassen();
+        this.traeg.loslassen();
         this.kette?.loslassen();
         this.exo?.ruhe();
+        this.glut.ruhe();
         t.neu({ x, y: 8.6, z: -0.1, form: Form.Saeule, dreh: 0, streck: 0.24, g0: 9, g1: 10, dauer: 0.95, glut: 1 }, this.farbe, 0.8);
         t.funken(x, 6.4, 22, GOLD, 5);
         this.bogen.leere();
@@ -326,6 +399,8 @@ export class FigurBild {
       case 'schlag':
         this.salto = 9;
         this.lande = 9;
+        this.glut.schlag((this.aussehen.schlaege[e.angriff] ?? this.aussehen.spezial[e.angriff - Schlag.SpezialStand])?.[1] === 'hammer');
+        if (this.name === 'onno' && e.angriff === Schlag.SpezialStand) this.glut.zaehle();
         if (e.angriff >= Schlag.WuchtSeite && e.angriff <= Schlag.WuchtTief) {
           t.staub(x, y, 10, 1.1);
           this.stauchV = 3;
@@ -405,7 +480,7 @@ export class FigurBild {
     else if (L === Lage.Schild && this.aussehen.ruft) m = MIENE.zugekniffen;
     else if (L === Lage.Angriff && this.aussehen.ruft) m = k.laedt > 0 || (k.angriff === Schlag.SpezialStand && k.zeit < 10) ? MIENE.luftholen : k.zielRest > 0 ? MIENE.lachen : k.zeit <= ende + 4 || k.zeit < 16 ? (k.angriff === Schlag.SpezialSeite || k.angriff === Schlag.SpezialHoch ? MIENE.lachen : MIENE.schrei) : null;
     else if (L === Lage.Angriff) m = k.laedt > 0 ? MIENE.anstrengung : k.zeit <= ende + 4 ? ((k.angriff >= Schlag.WuchtSeite && k.angriff <= Schlag.WuchtTief) || k.angriff === Schlag.Super ? MIENE.schrei : MIENE.anstrengung) : null;
-    else if (L === Lage.Gehalten) m = MIENE.schreck;
+    else if (L === Lage.Gehalten) m = this.griff.eifer > 0.4 ? MIENE.anstrengung : MIENE.schreck;
     else if (L === Lage.Liegen) m = MIENE.schmerz;
     else if (L === Lage.Sieg || this.jubel > 0) m = MIENE.freude;
     else if (L === Lage.Haengen || L === Lage.Hochziehen || L === Lage.Halten) m = MIENE.anstrengung;
@@ -419,15 +494,62 @@ export class FigurBild {
     this.ausdruck.schritt(k.starre > 0 ? dt * 0.35 : dt, zeit, L === Lage.Getroffen ? 0 : dv * k.blick, this.schau, folgt, muede, m, L === Lage.Haengen || L === Lage.Hochziehen ? 0.3 : 1);
   }
 
+  /** Setzt `Welt` vor jedem Bild: wen sie greift, und von wem sie gehalten wird. */
+  packt: Griffpaar | null = null;
+  gehaltenVon: Griffpaar | null = null;
+  /** Kreis um den, der mich gerade herumschleudert. */
+  private kreist = 0;
+  readonly griff: Griffhaltung;
+  private readonly koerper = new Quaternion();
+  /** Quer in den Händen eines anderen, und der Rest vom Weg nach dem Loslassen. */
+  private quer = 0;
+  private wurdeGehalten = false;
+  private readonly rest = new Vector3();
+  private readonly zuletzt = new Vector3();
+
+  private fussHoehe = 0;
+  /** Oberste Fläche unter ihr an der Stelle `x`, in Metern. Neben der Kante geht es tief hinunter. */
+  private readonly bodenBei = (x: number): number => {
+    let h = -999;
+    for (const p of flaechen.jetzt) if (x * 1000 >= p.links && x * 1000 <= p.rechts && p.oben <= this.fussHoehe + 60) h = Math.max(h, hoeheBei(p, x * 1000) / 1000);
+    return h;
+  };
+
   /** Schwerelosigkeit, 0 bis 1: Dann legt sie sich in die Bewegung und wiegt sich. */
   schwebt = 0;
 
+  /** Vor allen `schritt`: Der Gehaltene reißt an den Händen, der Haltende spürt es. */
+  wehre(dt: number): void { this.griff.wehre(dt, this.gehaltenVon, this.aussehen.zappelt); }
+
   schritt(dt: number, zeit: number, alt: Kaempfer, neu: Kaempfer, a: number): void {
+    this.fussHoehe = neu.y;
     const altY = fussVon(alt), neuY = fussVon(neu), sprung = Math.abs(neu.x - alt.x) > 1500 || Math.abs(neuY - altY) > 1500;
     const u = sprung ? 1 : a;
-    const x = MathUtils.lerp(alt.x, neu.x, u) / 1000;
+    this.griff.zurueck();
+    let x = MathUtils.lerp(alt.x, neu.x, u) / 1000;
     // Beim Mondritt steht sie oben auf dem Mond
-    const y = MathUtils.lerp(altY, neuY, u) / 1000;
+    let y = MathUtils.lerp(altY, neuY, u) / 1000;
+    const g0 = this.gehaltenVon;
+    if (g0) {
+      // In fremden Händen: Die Griffstelle liegt genau in den Händen, der Körper dreht sich darum
+      this.quer = g0.winkel;
+      this.kreist = g0.kreist ?? 0;
+      x = g0.x + Math.cos(this.kreist) * Math.sin(g0.winkel) * g0.stelle;
+      y = g0.y - Math.cos(g0.winkel) * g0.stelle;
+    } else {
+      if (this.wurdeGehalten) {
+        // Losgelassen: dieselbe Haltung ohne Kreis und ohne überzählige Umdrehungen ausdrücken
+        if (Math.cos(this.kreist) < 0) { this.quer = -this.quer; this.gier += Math.PI; }
+        this.kreist = 0; this.quer = Math.atan2(Math.sin(this.quer), Math.cos(this.quer)); this.gier = Math.atan2(Math.sin(this.gier), Math.cos(this.gier));
+      }
+      this.quer = MathUtils.damp(this.quer, 0, 15, dt);
+    }
+    this.gruppe.rotation.y = this.kreist;
+    // Beim Packen und Loslassen gleitet sie hinüber, statt zu springen
+    if (this.wurdeGehalten !== !!g0) { this.rest.set(this.zuletzt.x - x, this.zuletzt.y - y, 0); if (sprung || this.rest.length() > 2.6) this.rest.set(0, 0, 0); this.wurdeGehalten = !!g0; }
+    this.rest.multiplyScalar(Math.exp(-dt * (neu.lage === Lage.Getroffen ? 24 : 16)));
+    x += this.rest.x; y += this.rest.y;
+    this.zuletzt.set(x, y, 0);
     const vx = neu.vx * 0.06, vy = neu.vy * 0.06;   // Meter pro Sekunde
     this.da = neu.lage !== Lage.Besiegt;
     this.gruppe.visible = this.da && neu.versteckt === 0;
@@ -437,7 +559,7 @@ export class FigurBild {
     }
     // Beim Einschlag zittert das Opfer, beim Aufladen die Kämpferin
     const zitter = neu.starre > 0 && neu.lage === Lage.Getroffen ? 0.055 : neu.laedt > 0 ? 0.006 + neu.ladung * 0.0004 : 0;
-    this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, this.vor);
+    this.gruppe.position.set(x + Math.sin(zeit * 190) * zitter, y, this.vor + (g0 ? g0.davor - Math.sin(this.kreist) * Math.sin(g0.winkel) * g0.stelle : 0));
     this.salto += dt;
     this.lande += dt;
     this.stoss += dt;
@@ -447,11 +569,9 @@ export class FigurBild {
     // An der Kante dreht sie sich fast ganz zur Wand
     const amRand = neu.lage === Lage.Haengen || neu.lage === Lage.Hochziehen;
     if (this.fest !== null) this.gier = this.fest;
-    else this.gier += (neu.blick * (amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? (this.exo && neu.lage === Lage.Angriff && (neu.angriff === Schlag.SpezialStand || neu.angriff === Schlag.Super) ? Math.PI / 2 : 1.34) : neu.lage === Lage.Sieg ? 0.5 : 1.12) * (amRand ? 1 : this.aussehen.weg ?? 1) - this.gier) * (1 - Math.exp(-dt * 20));
+    else this.gier += (neu.blick * (this.packt && !this.packt.wirft && this.packt.art !== 'klein' && this.packt.hebt > 0.3 ? 0.55 : g0 && g0.winkel !== 0 ? 0.95 : amRand ? 1.42 : neu.lage === Lage.Angriff || neu.lage === Lage.Getroffen || neu.lage === Lage.Rolle || neu.lage >= Lage.Greifen ? (this.exo && neu.lage === Lage.Angriff && (neu.angriff === Schlag.SpezialStand || neu.angriff === Schlag.Super) ? Math.PI / 2 : 1.34) : neu.lage === Lage.Sieg ? 0.5 : 1.12) * (amRand ? 1 : this.aussehen.weg ?? 1) - this.gier) * (1 - Math.exp(-dt * 20));
     this.dreh.rotation.y = this.gier;
-    // Über dem Kopf der Werferin liegt man quer
-    const quert = neu.lage === Lage.Gehalten && neu.boden < 0 && neu.partner >= 0;
-    this.dreh.rotation.z = quert ? MathUtils.damp(this.dreh.rotation.z, neu.blick * 1.25, 13, dt) : MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) + this.schwebt * (Math.sin(zeit * 0.9 + x) * 0.13 - MathUtils.clamp(vx * 0.05, -0.4, 0.4)) : 0, this.schwebt > 0.3 ? 4 : 9, dt);
+    this.dreh.rotation.z = MathUtils.damp(this.dreh.rotation.z, neu.boden < 0 && !g0 && !amRand && neu.lage !== Lage.Getroffen ? MathUtils.clamp(-vx * 0.014, -0.3, 0.3) + this.schwebt * (Math.sin(zeit * 0.9 + x) * 0.13 - MathUtils.clamp(vx * 0.05, -0.4, 0.4)) : 0, this.schwebt > 0.3 ? 4 : 9, dt);
 
     // Federndes Stauchen und Strecken
     const ziel = amRand ? 1 : neu.lage === Lage.Absprung ? 0.90 : neu.boden < 0 ? 1 + Math.min(0.10, Math.abs(vy) * 0.0055) : 1;
@@ -474,6 +594,7 @@ export class FigurBild {
       this.kipp.rotation.z = -this.lehnt * neu.blick;
       this.gruppe.position.x += this.lehnt * neu.blick * 0.42;
     }
+    this.kipp.rotation.z += this.quer;
     // Vor dem großen Schrei bläst sie sich auf
     const luftig = this.aussehen.ruft && neu.lage === Lage.Angriff && neu.ladung > 0 && (neu.laedt > 0 || (neu.angriff === Schlag.SpezialStand && neu.zeit < 9)) ? Math.min(44, neu.ladung) * 0.0042 : 0;
     const quer = 1 / Math.sqrt(this.staucht) + luftig;
@@ -525,7 +646,7 @@ export class FigurBild {
     } else if (neu.lage === Lage.Schild || neu.lage === Lage.Benommen || neu.lage === Lage.Gehalten) {
       w[neu.lage === Lage.Schild ? 'schild' : neu.lage === Lage.Benommen ? 'benommen' : 'gehalten'] = 1;
       tempo = neu.lage === Lage.Benommen ? 12 : 45;
-    } else if (neu.lage === Lage.Rolle || neu.lage === Lage.Ausweichen || neu.lage === Lage.LuftAusweichen) {
+    } else if ((neu.lage === Lage.Rolle && (neu.boden >= 0 || z < ausweichZeiten(neu).dauer)) || neu.lage === Lage.Ausweichen || neu.lage === Lage.LuftAusweichen) {
       const n = neu.lage === Lage.Rolle ? 'rolle' : neu.lage === Lage.Ausweichen ? 'ausweichen' : 'luftweichen';
       const t = Math.min(z / ausweichZeiten(neu).dauer, 0.995);
       w[n] = 1;
@@ -584,9 +705,14 @@ export class FigurBild {
       w.stehen = rest * (1 - l);
       if (this.lande < 0.1) tempo = 45;
     }
+    // Eine andere Bewegung gilt sofort ganz, die Gelenke gleiten mit ihrem alten Schwung hinüber (traegheit.ts)
+    const jetztLaeuft = gruppeVon(w), neuerSchlag = !!s && (!gleich || neu.zeit - alt.zeit > 3);     // Der Konter springt mitten in seiner Bewegung zum Gegenschlag
+    const wechsel = jetztLaeuft !== this.laeuft || neuerSchlag;
+    this.laeuft = jetztLaeuft;
+    const zaeh = MathUtils.clamp(tempo, 15, 60), schwung = neu.lage === Lage.Getroffen || s ? 0.35 : 0.8;
     let summe = 0;
     for (const n of NAMEN) {
-      this.gewicht[n] += ((w[n] ?? 0) - this.gewicht[n]) * (1 - Math.exp(-dt * tempo));
+      this.gewicht[n] += ((w[n] ?? 0) - this.gewicht[n]) * (wechsel ? 1 : 1 - Math.exp(-dt * tempo));
       summe += this.gewicht[n];
     }
     const weg = Math.abs(x - this.letztX);
@@ -602,8 +728,11 @@ export class FigurBild {
     this.akt.hochziehen.time = Math.min(1, (neu.zeit + a) / KANTE.ziehDauer) * L('hochziehen') * 0.995;
     lauf('steigen', dt); lauf('gipfel', dt); lauf('fallen', dt * 1.4);
     if (weg < 1) {
-      lauf('rennen', herum * (weg / this.aussehen.rennt) * L('rennen'));
-      lauf('gehen', (weg / this.aussehen.geht) * L('gehen'));
+      // Beide Gangarten teilen sich den Takt, sonst mischen sich beim Schnellerwerden linker und rechter Schritt
+      const g = this.gewicht.rennen / Math.max(this.gewicht.rennen + this.gewicht.gehen, 1e-4);
+      this.takt = (this.takt + herum * weg / MathUtils.lerp(this.aussehen.geht, this.aussehen.rennt, g) + 1) % 1;
+      this.akt.rennen.time = this.takt * L('rennen');
+      this.akt.gehen.time = this.takt * L('gehen');
     }
     this.akt.absprung.time = Math.min(1, (neu.zeit + a) / this.werte.absprungDauer) * L('absprung') * 0.98;
     this.akt.salto.time = Math.min(this.salto / 0.44, 0.99) * L('salto');
@@ -613,7 +742,7 @@ export class FigurBild {
     this.exo?.stelle(neu.starre > 0 ? 0 : dt, zeit, neu, vy);
     // Bogen hinter der Waffe. Schnelle Schwünge werden zwischen den Bildern mehrfach abgetastet, damit sie rund sind.
     const waffe = s?.[1];
-    const schwingt = s && waffe && werte && neu.laedt === 0 && z >= werte.anlauf - 2 && z <= werte.anlauf + werte.aktiv + 2;
+    const schwingt = s && waffe && werte && neu.laedt === 0 && z >= werte.anlauf - 3;
     const altern = neu.starre > 0 ? 0 : dt;
     // Kurz vor dem Treffer strafft sich die Kette, danach schwingt sie frei aus
     const spannt = waffe === 'hammer' || (neu.lage === Lage.Angriff && (neu.angriff === Schlag.SpezialStand || neu.angriff === Schlag.Super));
@@ -621,40 +750,65 @@ export class FigurBild {
     // Tempoänderung im freien Flug, in m/s²: zieht beim Steigen auch an allem Weichen. Beim Fallen lässt der Zug nach, dann bläst der Fahrtwind es hoch
     const takt = SCHRITTE_PRO_SEKUNDE * (SPIELTEMPO / 100);
     const sog = neu.boden < 0 && neu.starre === 0 ? MathUtils.clamp((neu.vy - alt.vy) * 0.001 * takt * takt, -60, 0) : 0;
-    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenHoehe, gemeinsam.uWind.value + gemeinsam.uBoe.value * 9, sog);     // Eisen bleibt auch im Fallen schwer
+    const pendle = (d: number) => this.kette?.schritt(d, this.straff, this.bodenBei, gemeinsam.uWind.value + gemeinsam.uBoe.value * 9, sog);     // Eisen bleibt auch im Fallen schwer
     if (schwingt) {
       const { aussen, innen } = this.waffe[waffe];
       const akt = this.akt[s[0]], ziel = akt.time;
       const von = this.schwungZeit >= 0 && this.schwungZeit < ziel ? this.schwungZeit : ziel;
-      const teile = ziel - von > 0.001 ? (this.exo ? 5 : 3) : 1;
+      const teile = ziel - von > 0.001 ? 5 : 1;
+      this.bogen.beginne();
+      // Auch Lauf, Drehung und Vorbeugen gehen zwischen den Bildern mit, sonst läge der Bogen neben der Waffe
+      const jetzt = [this.gruppe.position.x, this.gruppe.position.y, this.dreh.rotation.y, this.kipp.rotation.z] as const, vor = teile > 1 ? this.schwungOrt : jetzt;
       for (let i = 1; i <= teile; i++) {
+        const q = i / teile, zwischen = (k: 0 | 1 | 2 | 3) => vor[k] + (jetzt[k] - vor[k]) * q;
+        this.gruppe.position.x = zwischen(0); this.gruppe.position.y = zwischen(1); this.dreh.rotation.y = zwischen(2); this.kipp.rotation.z = zwischen(3);
         akt.time = von + ((ziel - von) * i) / teile;
+        this.traeg.vorher();
         this.mixer.update(0);
+        this.traeg.nachher(dt / teile, wechsel && i === 1, zaeh, schwung);
         this.gruppe.updateMatrixWorld(true);
         pendle(altern / teile);
         this.pa.set(0, aussen[1], 0).applyMatrix4(aussen[0].matrixWorld);
         this.pi.set(0, innen[1], 0).applyMatrix4(innen[0].matrixWorld);
-        this.bogen.schritt(altern / teile, this.pa, this.pi);
+        this.bogen.schritt(altern / teile, this.pa, this.pi, MathUtils.smoothstep(z, werte.anlauf - 3, werte.anlauf) * (1 - MathUtils.smoothstep(z, werte.anlauf + werte.aktiv + 1, werte.anlauf + werte.aktiv + 7)));
       }
+      if (this.spurstil && altern > 0 && z >= werte.anlauf && z <= werte.anlauf + werte.aktiv + 2) for (let i = 0; i < 2; i++) { const q = this.qi.lerpVectors(this.pi, this.pa, 0.4 + Math.random() * 0.6); this.teilchen.beigabe(this.spurstil, q.x, q.y, q.z); }
       this.schwungZeit = ziel;
+      this.schwungOrt = jetzt;
     } else {
       this.schwungZeit = -1;
       this.bogen.schritt(altern, null, null);
+      this.traeg.vorher();
       this.mixer.update(0);
+      this.traeg.nachher(dt, wechsel, zaeh, schwung);
       this.gruppe.updateMatrixWorld(true);
       pendle(altern);
     }
+    this.griff.beuge(dt, this.packt, neu.blick);
+    if (g0) this.griff.zappel(g0, this.aussehen.zappelt, this.dreh.getWorldQuaternion(this.koerper), this.bodenBei);
+    // Umgehauen: schlaff auf dem Boden, bis sie sich wieder aufrappelt
+    else if (neu.lage === Lage.Liegen) this.griff.sinke(MathUtils.smoothstep(z, 2, 10) * (1 - MathUtils.smoothstep(z, KAMPF.liegen * 0.45, KAMPF.liegen * 0.7)) * 0.8 * (this.aussehen.zappelt.schlaff ?? 1), this.dreh.getWorldQuaternion(this.koerper), this.bodenBei);
     this.exo?.ziele(neu.starre > 0 ? 0 : dt, zeit, neu);
     this.exo?.glimme(neu.starre > 0 ? 0 : dt, zeit, neu);
+    // Beim Abklopfen und Schnaufen geht der Körper mit
+    this.stauchV -= this.glut.schritt(altern, zeit, neu, !!schwingt, this.spurstil) * 1.5;
+    if (this.name === 'adnaya') this.weiches.straeubt = this.glut.hitze.zeigt;
     this.zeigeAusdruck(dt, zeit, neu, vx, vy, hieb ? hieb.anlauf + hieb.aktiv : 0);
+    this.griff.fasse(this.packt, neu.blick);
+    if (schwingt && altern > 0) {
+      // Atmen und Vorbeugen kommen erst nach der Bewegung dazu und nehmen die Waffe mit
+      const { aussen, innen } = this.waffe[waffe];
+      this.gruppe.updateMatrixWorld(true);
+      this.bogen.ruecke(this.qa.set(0, aussen[1], 0).applyMatrix4(aussen[0].matrixWorld).sub(this.pa), this.qi.set(0, innen[1], 0).applyMatrix4(innen[0].matrixWorld).sub(this.pi));
+    }
     // Leichte Brise von links, der Fahrtwind kommt von selbst dazu
-    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)) + gemeinsam.uBoe.value * (8.5 + 2.5 * Math.sin(zeit * 9 + this.mitte.x)), 0, 0), sog * MathUtils.smoothstep(vy, -2, 3));
+    this.weiches.schritt(dt, zeit, this.wind.set(gemeinsam.uWind.value * (1.4 + Math.sin(zeit * 0.8)) + gemeinsam.uBoe.value * (8.5 + 2.5 * Math.sin(zeit * 9 + this.mitte.x)), 0, 0), sog * MathUtils.smoothstep(vy, -2, 3), this.bodenBei);
 
     // Die Laterne wirft immer einen warmen Schein, beim Aufladen einen großen
     if (this.lampe && dt > 0) {
       const p = this.pa.set(0, this.lampe[1], 0).applyMatrix4(this.lampe[0].matrixWorld);
       const g = 1.15 + 0.07 * Math.sin(zeit * 13) + neu.ladung * (neu.laedt > 0 ? 0.03 : 0) + (neu.lage === Lage.Angriff && neu.angriff === Schlag.SpezialStand ? Math.min(z, 18) * 0.07 : 0);
-      this.teilchen.neu({ x: p.x, y: p.y, z: p.z + 0.12, form: Form.Weich, g0: g, g1: g, dauer: 0.03, glut: 1 }, LAMPE, 0.30);
+      this.teilchen.neu({ x: p.x, y: p.y, z: p.z + 0.12, form: Form.Weich, g0: g, g1: g, dauer: 0.03, glut: 1 }, this.lampenton.copy(LAMPE).lerp(LAMPE_ROT, this.glut.hitze.zeigt), 0.30 - 0.10 * this.glut.hitze.zeigt);
     }
 
     const gr = this.aussehen.gross;
@@ -724,7 +878,7 @@ export class FigurBild {
       this.teilchen.neu({ x: x + (Math.random() - 0.5) * 0.6, y: y + 1.9 * gr + Math.random() * 0.4, z: -0.2, vy: -3, vx: 0.001, form: Form.Funke, streck: 9, g0: 0.10, g1: 0.02, dauer: 0.24, glut: 0.9 }, this.farbe, 0.7);
     }
     this.letztX = x;
-    this.mitte.set(x, y + this.aussehen.mitte, 0);
+    this.mitte.set(x - Math.sin(this.quer) * this.aussehen.mitte, y + Math.cos(this.quer) * this.aussehen.mitte, 0);
 
     const erscheint = neu.lage === Lage.Erscheinen;
     const zeitE = erscheint ? 1 - Math.min(1, neu.zeit / 32) : 0;
@@ -742,7 +896,6 @@ export class FigurBild {
     for (const p of flaechen.jetzt) {
       if (x * 1000 >= p.links && x * 1000 <= p.rechts && p.oben <= neu.y + 60) { const h = hoeheBei(p, x * 1000) / 1000; if (h > boden) { boden = h; hang = p.profil ? Math.atan((hoeheBei(p, x * 1000 + 150) - hoeheBei(p, x * 1000 - 150)) / 300) : 0; } }
     }
-    this.bodenHoehe = boden;
     const hoch = y - boden;
     this.fleck.visible = hoch < 9;
     this.fleck.position.set(0, -hoch + 0.015, 0.02);

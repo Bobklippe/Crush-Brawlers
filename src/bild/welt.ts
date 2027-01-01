@@ -6,21 +6,24 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { einstellungen, type Stufe } from '../einstellungen';
 import { Lage, boe, Phase, verbuendet, type Ereignis, type Zustand, reitet } from '../regeln/spiel';
 import { Schlag, Wurfding } from '../regeln/angriffe';
-import { FIGUREN } from '../regeln/werte';
+import { FIGUREN, type FigurWerte } from '../regeln/werte';
 import { FARBTON, LEUCHTFARBEN, REINFARBEN, verteileKleider } from '../farben';
 import { faerbeUm } from './kleidung';
+import { skinCode } from '../skins';
 import { baueArena, type ArenaBild } from './arena';
 import { rauch, regne, sturm, Teilchensystem, treibgut } from './effekte';
 import { aufschlag, platsche } from './regen';
 import { Himmel, ladeWolken } from './himmel';
 import { druck } from './druck';
-import { EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten, stimmeEin } from './licht';
+import { EBENE_BUEHNE, EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten, stimmeEin } from './licht';
+import { Menuekamera } from './kamerafahrt';
 import { Nachbearbeitung } from './nachbearbeitung';
 import { pinselstruktur } from './pinsel';
 import { machLeichter } from './leichter';
 import { GUETE, schaetze, sinke, steige, STUFEN, Waechter } from './qualitaet';
 import { baueStadt } from './stadt';
 import { FigurBild, flaechen, type FigurName } from './figur';
+import { griffpaar } from './griff';
 import { LeuchtturmBild } from './leuchtturm';
 import { BurgBild } from './burgruine';
 import { krallentiefe, Drachenschau, type Drachenlaut, type Szene as Drachenszene } from './drache';
@@ -38,6 +41,11 @@ const WEISS = new Color(5, 4.6, 3.8);
 
 /** So steht die Figur auf dem Titelbild, bis jemand sie dreht. */
 const HELD_VORN = -0.42;
+/** Welche Arena zu welcher Figur gehört. Dort steht sie im Hauptmenü. */
+export const HEIMAT: Record<FigurName, ArenaName> = { tilda: 'dachgarten', onno: 'leuchtturm', adnaya: 'traummond', kai: 'traeger', sojina: 'burgruine' };
+
+/** So hoch sieht man die Figur, ihre Trefferfläche kann größer sein. */
+const sichtHoehe = (f: keyof typeof FIGUREN): number => { const w: FigurWerte = FIGUREN[f]; return w.bildHoehe ?? w.hoehe; };
 
 export class Welt {
   stufe: Stufe;
@@ -60,14 +68,17 @@ export class Welt {
   private schiffteile: Map<string, BufferGeometry> | null = null;
   private burgteile: Map<string, BufferGeometry> | null = null;
   private wesen: Map<string, BufferGeometry> | null = null;
-  private mondLader: (() => Promise<void>) | null = null;
   private dach: Object3D[] = [];
   private ort: ArenaName = 'dachgarten';
   private figuren: FigurBild[] = [];
   /** Schon gebaute Figuren je Platz, damit eine neue Runde nicht stockt. */
   private readonly gebaut = new Map<string, FigurBild>();
   private vorlagen: Partial<Record<FigurName, GLTF>> = {};
-  private gewaehlt: { wahl: readonly FigurName[]; farben: readonly number[]; wunsch: readonly number[] } = { wahl: [], farben: [], wunsch: [] };
+  private gewaehlt: { wahl: readonly FigurName[]; farben: readonly number[]; wunsch: readonly number[]; skins: readonly string[] } = { wahl: [], farben: [], wunsch: [], skins: [] };
+  /** Modelle mit allen Einzelteilen, nur für Figuren, die einen Skin tragen. */
+  private readonly skinmodelle = new Map<FigurName, Object3D | null>();
+  private skinwerk?: typeof import('./skinmodell');
+  private skinlader!: GLTFLoader;
   /** Fertig, wenn alle Figuren da sind. */
   nachgeladen: Promise<void> = Promise.resolve();
   private spezial!: Spezialbild;
@@ -107,6 +118,18 @@ export class Welt {
   frei: { von: number; bis: number; oben: number } | null = null;
   /** Arena-Editor: Die Kämpfer sind da, aber nicht zu sehen. */
   ohneFiguren = false;
+  /** Hauptmenü: ruhige Kamera für die Figur, die andere fliegt durch ihre Arena. */
+  private readonly heldkamera = new PerspectiveCamera(30, 16 / 9, 0.5, 60);
+  private readonly menuekamera = new Menuekamera();
+  private misch = 1;
+  private readonly fertig = new Set<ArenaName>(['dachgarten']);
+  /** Das Hauptmenü zeigt jetzt diese Arena. */
+  beiKulisse: ((ort: ArenaName) => void) | null = null;
+  /** Vorschau im Charaktereditor: Nur der Kampfplatz zählt, die Heimat-Arena der Figur wird nicht geladen. */
+  ohneHeimat = false;
+  /** Wird gerade ein Modell für einen Skin geholt? Bis dahin steht die Figur im normalen Look da. */
+  get skinLaedt(): boolean { return [...this.skinmodelle.values()].includes(null); }
+  get funken(): Teilchensystem { return this.teilchen; }
   /** Für Prüfbilder: feste Kamera. */
   fest: { auge: Vector3; ziel: Vector3 } | null = null;
 
@@ -128,6 +151,9 @@ export class Welt {
     this.kamera.layers.enable(EBENE_FIGUR);
     this.kamera.layers.enable(EBENE_WEICH);
     this.szene.matrixWorldAutoUpdate = true;
+    this.heldkamera.layers.set(EBENE_FIGUR);
+    this.heldkamera.layers.enable(EBENE_BUEHNE);
+    this.szene.add(this.nach.kulisse);
   }
 
   async lade(fortschritt: (t: number) => void): Promise<void> {
@@ -171,11 +197,8 @@ export class Welt {
     void this.ladeEtagen(lader, g.dreiecke);
     // Die Lieblingsfigur zuerst, die anderen danach
     this.nachgeladen = [...(['adnaya', 'kai', 'sojina'] as const)].sort((a, b) => Number(b === einstellungen.figuren[0]) - Number(a === einstellungen.figuren[0])).reduce((p, n) => p.then(() => this.ladeNach(lader, n, g.dreiecke)), Promise.resolve());
-    this.turmLader = () => this.ladeArena(lader, 'leuchtturm', g.dreiecke);
-    this.mondLader = () => this.ladeArena(lader, 'traummond', g.dreiecke);
-    this.schiffLader = () => this.ladeArena(lader, 'traeger', g.dreiecke);
-    this.burgLader = async () => { await this.ladeArena(lader, 'burgruine', g.dreiecke); await this.ladeArena(lader, 'burgwesen', g.dreiecke); await this.ladeDrachen(lader); };
-    if (einstellungen.arena === 'leuchtturm') void this.nachgeladen.then(() => this.holeTurm());
+    for (const o of ['leuchtturm', 'traummond', 'traeger'] as const) this.lader[o] = () => this.ladeArena(lader, o, g.dreiecke);
+    this.lader.burgruine = async () => { await this.ladeArena(lader, 'burgruine', g.dreiecke); void this.ladeArena(lader, 'burgwesen', g.dreiecke).then(() => this.ladeDrachen(lader)); };
     const sachen = new Map<string, BufferGeometry>();
     dinge.scene.traverse((o) => { if (o instanceof Mesh) sachen.set(o.name, o.geometry as BufferGeometry); });
     this.spezial = new Spezialbild(sachen, g.schatten, this.teilchen);
@@ -183,34 +206,60 @@ export class Welt {
     this.szene.add(this.spezial.gruppe, this.gewalten.gruppe);
     // Steht die Lieblingsfigur auf dem Titelbild, muss sie vorher da sein
     if (!this.vorlagen[einstellungen.figuren[0]]) await this.nachgeladen;
-    this.besetze([einstellungen.figuren[0]], [0], [einstellungen.kleid[einstellungen.figuren[0]]]);
+    this.skinlader = lader;
+    this.besetze([einstellungen.figuren[0]], [0], [einstellungen.kleid[einstellungen.figuren[0]]], [skinCode(einstellungen.figuren[0])]);
     for (const m of [this.himmel.netz, this.teilchen.netz]) m.layers.set(EBENE_WEICH);
+    this.teilchen.netz.layers.enable(EBENE_BUEHNE);
     this.szene.traverse((o) => { if (o.renderOrder >= 60) o.layers.set(EBENE_WEICH); });
     this.passeAn();
     this.passeStoffe();
+    void this.zeigeHeimat();
     fortschritt(1);
   }
 
   /** Stellt die gewählten Figuren auf. Spielen mehrere dieselbe, trägt jede andere Farben. */
-  private besetze(wahl: readonly FigurName[], farben: readonly number[] = wahl.map((_, i) => i), wunsch: readonly number[] = []): void {
+  private besetze(wahl: readonly FigurName[], farben: readonly number[] = wahl.map((_, i) => i), wunsch: readonly number[] = [], skins: readonly string[] = []): void {
     // Nicht mehr gebrauchte Figuren wegräumen, sonst wächst der Speicher mit jeder neuen Aufstellung
     if (this.gebaut.size > 14) for (const [s, f] of this.gebaut) { this.szene.remove(f.gruppe); f.raeumeAuf(); this.gebaut.delete(s); }
-    this.gewaehlt = { wahl, farben, wunsch };
+    this.gewaehlt = { wahl, farben, wunsch, skins };
     const kleider = verteileKleider(wahl, wunsch);
     this.figuren = wahl.map((soll, i) => {
       const name = this.vorlagen[soll] ? soll : 'tilda';
-      const art = kleider[i]!, farbe = farben[i]!, s = `${name} ${art} ${farbe}${name === soll ? '' : ` ${i}`}`;
+      const code = name === soll ? skins[i] ?? '' : '', modell = code ? this.skinmodelle.get(name) : null;
+      if (code && modell === undefined) void this.holeSkins(name);
+      const art = kleider[i]!, farbe = farben[i]!, s = `${name} ${art} ${farbe}${name === soll ? '' : ` ${i}`}${modell ? ` ${code}` : ''}`;
       let f = this.gebaut.get(s);
       if (!f) {
-        const v = this.vorlagen[name]!, figur = clone(v.scene);
-        f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!), new Color(...REINFARBEN[farbe]!));
-        if (art) faerbeUm(figur, name, art, FARBTON[art]);
+        const v = this.vorlagen[name]!, figur = clone(v.scene), skin = modell ? this.skinwerk!.zieheAn(figur, modell, name, code, art) : null;
+        f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!), new Color(...REINFARBEN[farbe]!), skin);
+        if (art && !skin) faerbeUm(figur, name, art, FARBTON[art]);
+        // Weiches an der Figur steht im Hauptmenü mit ihr vorn
+        f.gruppe.traverse((o) => { if (o.layers.isEnabled(EBENE_WEICH)) o.layers.enable(EBENE_BUEHNE); });
         this.gebaut.set(s, f);
         this.szene.add(f.gruppe);
       }
       return f;
     });
     for (const f of this.gebaut.values()) f.gruppe.visible = this.figuren.includes(f);
+  }
+
+  /** Bis die Teile da sind, steht die Figur im normalen Look da. */
+  private async holeSkins(name: FigurName): Promise<void> {
+    this.skinmodelle.set(name, null);
+    try {
+      this.skinwerk ??= await import('./skinmodell');
+      this.skinmodelle.set(name, await this.skinwerk.ladeSkinmodell(this.skinlader, name, GUETE[this.stufe].dreiecke));
+      this.besetzeNeu(name);
+    } catch (f) { console.warn('Skin fehlt', name, f); setTimeout(() => this.skinmodelle.delete(name), 5000); }
+  }
+  /** Ein Modell kam später dazu: dieselbe Aufstellung noch einmal, jetzt damit. */
+  private besetzeNeu(name: FigurName): void {
+    const g = this.gewaehlt;
+    if (!g.wahl.includes(name)) return;
+    const alt = this.figuren.map((f) => ({ da: f.gruppe.visible, ort: f.gruppe.position.clone() }));
+    this.besetze(g.wahl, g.farben, g.wunsch, g.skins);
+    this.figuren.forEach((f, i) => { f.gruppe.visible = alt[i]?.da ?? false; if (alt[i]) f.gruppe.position.copy(alt[i].ort); });
+    this.schattenAlt = true;
   }
 
   /** Größe, Auflösung und Stufe übernehmen. */
@@ -221,7 +270,7 @@ export class Welt {
     const h = Math.max(2, Math.round(this.flaeche.clientHeight * dpr));
     this.r.setSize(b, h, false);
     this.nach.groesse(b, h, g, dpr / (window.devicePixelRatio || 1));
-    this.kamera.aspect = b / h;
+    this.kamera.aspect = this.heldkamera.aspect = b / h;
     // Ändert sich nur die Auflösung, bleiben die Schatten. Neu rechnen würde mitten im Kampf stocken.
     if (schattenArt === this.schattenArt) return;
     this.schattenArt = schattenArt;
@@ -267,21 +316,51 @@ export class Welt {
   bereite(ort: ArenaName): void {
     if (this.bereitet === ort) return;
     this.bereitet = ort;
-    if (ort === 'leuchtturm') { if (this.turmteile) this.probiere(ort); else this.holeTurm(); }
-    if (ort === 'traeger') { if (this.schiffteile) this.probiere(ort); else this.holeSchiff(); }
-    if (ort === 'burgruine') { if (this.burgteile) this.probiere(ort); else this.holeBurg(); }
-    if (ort === 'dachgarten') setTimeout(() => this.probiere(ort), 300);
-    if (ort === 'traummond') { if (this.mondteile) this.probiere(ort); else this.holeMond(); }
+    if (ort === 'dachgarten') setTimeout(() => void this.probiere(ort), 300);
+    else void this.hole(ort).then(() => { if (this.bereitet === ort) return this.probiere(ort); });
   }
 
+  /** Holt nach und nach alle Heimat-Arenen, damit eine andere Figur im Menü sofort in ihrer steht. Nicht auf schwachen Geräten und nicht bei Datensparen. */
+  async waermeVor(dazu: (ort: ArenaName) => Promise<void>): Promise<void> {
+    if (this.stufe === 'niedrig' || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    for (const ort of Object.values(HEIMAT)) {
+      while (this.gestartet) await new Promise((r) => setTimeout(r, 1500));
+      await dazu(ort);
+      if (this.fertig.has(ort)) continue;
+      await this.hole(ort).catch(() => undefined);
+      await this.probiere(ort);
+      if (!this.gestartet) this.fertig.add(ort);
+    }
+  }
+
+  /** Hauptmenü: Die gewählte Figur steht in ihrer Heimat. Bis die geladen ist, bleibt sie in der bisherigen Arena stehen. */
+  async zeigeHeimat(): Promise<void> {
+    const f = einstellungen.figuren[0], ort = HEIMAT[f], gilt = () => !this.gestartet && HEIMAT[einstellungen.figuren[0]] === ort;
+    if (this.ohneHeimat || (ort === this.ort && !this.gestartet)) return;
+    if (!this.fertig.has(ort)) {
+      // Sobald sie da ist, sofort zeigen: Ein winziger Ruck stört weniger als eine Figur in der falschen Arena
+      await this.hole(ort);
+      if (!gilt()) return;
+      this.fertig.add(ort);
+    }
+    if (ort === this.ort) return;
+    this.nach.schneide();
+    this.zeigeArena(ort);
+    this.menuekamera.blendeUm();
+    this.beiKulisse?.(ort);
+  }
+  /** Welche Arena gerade zu sehen ist. */
+  get schauplatz(): ArenaName { return this.ort; }
+
   /** Ein unsichtbares Bild der Arena. Sonst stünde das erste Bild im Kampf still, bis der Grafikchip alles eingerichtet hat. */
-  private probiere(ort: ArenaName): void {
+  private async probiere(ort: ArenaName): Promise<void> {
     if (this.gestartet) return;
-    const vorher = this.ort, k = this.kamera.clone();
+    let vorher = this.ort;
+    const k = this.kamera.clone();
     k.position.set(0, 4, 26);
     k.lookAt(0, 3, 0);
     k.updateMatrixWorld();
-    void this.nach.probe(this.szene, k, () => { if (this.gestartet) return false; this.zeigeArena(ort); return true; }, () => this.zeigeArena(vorher)).catch(() => { /* dann eben beim ersten Bild */ });
+    await this.nach.probe(this.szene, k, () => { if (this.gestartet) return false; vorher = this.ort; this.zeigeArena(ort); return true; }, () => this.zeigeArena(vorher)).catch(() => { /* dann eben beim ersten Bild */ });
   }
 
   /** Wechselt den Schauplatz. */
@@ -291,14 +370,13 @@ export class Welt {
     stimmeEin(ort);
     this.himmel.zeige(ort);
     gemeinsam.uNass.value = 0;
-    if (ort === 'traeger') this.holeSchiff();
+    void this.hole(ort);
     if (ort === 'traeger' && !this.schiff) {
       this.schiff = new TraegerBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
       this.szene.add(this.schiff.gruppe);
       if (this.schiffteile) this.schiff.moebliere(this.schiffteile);
     }
     if (this.schiff) this.schiff.gruppe.visible = ort === 'traeger';
-    if (ort === 'burgruine') this.holeBurg();
     if (ort === 'burgruine' && !this.burg) {
       this.burg = new BurgBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
       this.szene.add(this.burg.gruppe);
@@ -308,14 +386,12 @@ export class Welt {
     if (this.burg) this.burg.gruppe.visible = ort === 'burgruine';
     if (this.drachen) this.drachen.gruppe.visible = ort === 'burgruine';
     if (ort !== 'burgruine') for (const s of this.spiegel) if (s) s.bild.gruppe.visible = false;
-    if (ort === 'traummond') this.holeMond();
     if (ort === 'traummond' && !this.mond) {
       this.mond = new TraummondBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
       this.szene.add(this.mond.gruppe);
       if (this.mondteile) this.mond.moebliere(this.mondteile);
     }
     if (this.mond) this.mond.gruppe.visible = ort === 'traummond';
-    if (ort === 'leuchtturm') this.holeTurm();
     if (ort === 'leuchtturm' && !this.turm) {
       this.turm = new LeuchtturmBild(GUETE[this.stufe].schatten, this.stufe, this.teilchen);
       this.szene.add(this.turm.gruppe);
@@ -329,12 +405,13 @@ export class Welt {
 
 
   /** Neue Runde mit so vielen Figuren. */
-  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten', kleider?: readonly number[]): void {
+  starte(anzahl = 1, wahl: readonly FigurName[] = ['tilda', 'onno'], farben?: readonly number[], ort: ArenaName = 'dachgarten', kleider?: readonly number[], skins?: readonly string[]): void {
     this.steigeAuf();
     this.zeigeArena(ort);
-    this.besetze(wahl, farben, kleider);
+    this.besetze(wahl, farben, kleider, skins);
     this.boe = gemeinsam.uNass.value = 0;
     this.gestartet = true;
+    this.nach.ohneFahrt();
     this.aktiv = anzahl;
     this.nahZeit = 0;
     this.figuren.forEach((f, i) => { f.gruppe.visible = i < anzahl; });
@@ -347,43 +424,16 @@ export class Welt {
         const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/${name}.glb`);
         await machLeichter([{ wurzel: g.scene, fehler: 0.004 }], dreiecke);
         this.vorlagen[name] = g;
-        if (this.gewaehlt.wahl.includes(name)) {
-          const sichtbar = this.figuren.map((f) => f.gruppe.visible);
-          this.besetze(this.gewaehlt.wahl, this.gewaehlt.farben, this.gewaehlt.wunsch);
-          this.figuren.forEach((f, i) => { f.gruppe.visible = sichtbar[i] ?? false; });
-        }
+        this.besetzeNeu(name);
         return;
       } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
     }
   }
 
-  private turmLader: (() => Promise<void>) | null = null;
-  /** Holt das Modell des Leuchtturms, sobald jemand die Arena wählt. Beim ersten Start wäre es zu viel. */
-  holeTurm(): void {
-    const lade = this.turmLader;
-    this.turmLader = null;
-    void lade?.();
-  }
-
-  holeMond(): void {
-    const lade = this.mondLader;
-    this.mondLader = null;
-    void lade?.();
-  }
-
-  private schiffLader: (() => Promise<void>) | null = null;
-  holeSchiff(): void {
-    const lade = this.schiffLader;
-    this.schiffLader = null;
-    void lade?.();
-  }
-
-  private burgLader: (() => Promise<void>) | null = null;
-  holeBurg(): void {
-    const lade = this.burgLader;
-    this.burgLader = null;
-    void lade?.();
-  }
+  private readonly lader: Partial<Record<ArenaName, () => Promise<void>>> = {};
+  private readonly geholt: Partial<Record<ArenaName, Promise<void>>> = {};
+  /** Holt die Modelle einer Arena, sobald jemand sie wählt oder das Hauptmenü sie zeigt. Beim ersten Start wäre alles auf einmal zu viel. */
+  private hole(ort: ArenaName): Promise<void> { return this.geholt[ort] ??= this.lader[ort]?.() ?? Promise.resolve(); }
 
   /** Durchscheinende Doppelgänger der Kämpfer in der Burgnacht. Sie entstehen am Tag nacheinander, damit nichts stockt. */
   private readonly spiegel: ({ bild: FigurBild; stoff: ShaderMaterial; zu: FigurBild; da: number } | undefined)[] = [];
@@ -456,7 +506,6 @@ export class Welt {
         else if (ort === 'traeger') { this.schiffteile = teile; this.schiff?.moebliere(teile); }
         else { this.mondteile = teile; this.mond?.moebliere(teile); }
         this.schattenAlt = true;
-        if (this.bereitet === ort) this.probiere(ort);
         return;
       } catch { await new Promise((r) => setTimeout(r, 1500 * (versuch + 1))); }
     }
@@ -472,13 +521,14 @@ export class Welt {
   zeigeHeld(): void {
     if (this.gestartet) return;
     const f = einstellungen.figuren[0], x = this.figuren[0]!.gruppe.position.x;
-    this.besetze([f], [0], [einstellungen.kleid[f]]);
-    const hoch = FIGUREN[f].hoehe / 1000;
+    this.besetze([f], [0], [einstellungen.kleid[f]], [skinCode(f)]);
+    const hoch = sichtHoehe(f) / 1000;
     this.teilchen.ring(new Vector3(x, hoch * 0.5, 0.3), new Color(4.2, 2.5, 0.8), 2.2 * hoch, 0.4);
     this.teilchen.staub(x, 0, 14, 1.1);
     // Umziehen dreht sie nicht: Sie bleibt so stehen, wie der Finger sie hingedreht hat
     this.heldSchwung = 0;
     this.schattenAlt = true;
+    void this.zeigeHeimat();
   }
   /** Die Figur auf dem Titelbild mit dem Finger drehen, `weg` in Anteilen der Bildbreite. */
   dreheHeld(weg: number, dt: number): void {
@@ -488,11 +538,12 @@ export class Welt {
   }
 
   zumTitel(): void {
-    const f = einstellungen.figuren[0];
-    this.starte(1, [f], [0], 'dachgarten', [einstellungen.kleid[f]]);
+    const f = einstellungen.figuren[0], ort = HEIMAT[f];
+    this.starte(1, [f], [0], this.fertig.has(ort) ? ort : 'dachgarten', [einstellungen.kleid[f]], [skinCode(f)]);
     this.gestartet = false;
     this.einflug = 0;
     this.passeStoffe();
+    void this.zeigeHeimat();
   }
 
   /** Kamera ganz nah an den entscheidenden Treffer. */
@@ -572,7 +623,12 @@ export class Welt {
       if (!f) continue;
       f.ereignis(e, k);
       if (e.art === 'aufprall' && e.angriff === Schlag.SpezialSturz && f.name === 'onno') { this.gewalten.schlageEin(e.x / 1000, e.y / 1000); this.leuchte(e.x / 1000, e.y / 1000 + 1, BLITZLICHT, einstellungen.ruhig ? 1.4 : 4, 0.45); }
-      const s = this.spezial.ereignis(e, k, f.farbe);
+      let s = this.spezial.ereignis(e, k, f.farbe);
+      if (e.art === 'treffer' && e.angriff === Schlag.WurfVorn) {
+        // Adnaya schreit ihn weg, Beepbob drückt mit der Kanone ab
+        const wirft = this.figuren[e.von], kw = z.kaempfer[e.von], was = wirft?.name === 'adnaya' ? Wurfding.Schall : wirft?.name === 'kai' ? Wurfding.Plasma : -1;
+        if (wirft && kw && was >= 0) s = this.spezial.ereignis({ art: 'geworfen', wer: e.von, was }, kw, wirft.farbe) ?? s;
+      }
       if (s) {
         if (s.welle > 0) this.druckwelle(s.x, s.y, s.welle);
         if (s.licht) this.leuchte(s.x, s.y, s.licht, s.hell ?? 2, s.dauer ?? 0.35);
@@ -582,6 +638,7 @@ export class Welt {
         const x = e.x / 1000, y = e.y / 1000, kraft = Math.min(1, e.wucht / 560);
         const von = e.angriff === Schlag.Blitz ? BLITZLICHT : this.figuren[e.von]?.farbe ?? f.farbe;
         if (e.angriff < Schlag.SpezialStand) this.figuren[e.von]?.trifft(kraft);
+        if (e.angriff !== Schlag.Blitz) this.figuren[e.von]?.glut.treffer();
         const gross = e.angriff !== Schlag.Blitz;      // Beim Blitz macht schon der Einschlag das ganze Licht
         this.teilchen.einschlag(x, y, gross ? kraft : 0.2, e.stossX, e.stossY, von, einstellungen.ruhig);
         this.ruck = Math.max(this.ruck, einstellungen.ruhig ? 0 : 0.03 + kraft * 0.30);
@@ -674,6 +731,7 @@ export class Welt {
     if (this.ort === 'dachgarten') this.arena.schritt(t, this.zeit, neu.windLage, neu.windRichtung);
     druck.schritt(t);
     const gestellt = stelle(ARENEN[this.ort], neu);
+    const titel = !this.gestartet && !this.fest;
     flaechen.jetzt = gestellt.plattformen;
     this.etagen.schritt(t, neu, a, this.ort, this.zeit);
     if (this.ort === 'leuchtturm') {
@@ -682,7 +740,7 @@ export class Welt {
       this.himmel.unruhig = neu.flutLage > 0;
     }
     if (this.ort === 'traummond') this.mond!.schritt(t, neu, a);
-    if (this.ort === 'burgruine') { this.burg!.schritt(t, neu, a); this.drachen?.schritt(t, this.kamera, this.gestartet, neu, a); this.zeigeSpiegel(t, alt, neu, a); }
+    if (this.ort === 'burgruine') { this.burg!.schritt(t, neu, a); this.drachen?.schritt(t, this.kamera, true, neu, a); this.zeigeSpiegel(t, alt, neu, a); }
     if (this.ort === 'traeger') {
       const s = this.schiff!;
       s.schritt(t, neu, a);
@@ -709,11 +767,21 @@ export class Welt {
         if (d < nah) { nah = d; f.schau = this.blicke[i]!.copy(o.mitte); f.schau.y += 0.55; }
       });
     });
+    // Wer greift wen? Beide müssen es wissen, bevor sich einer bewegt
+    const dabei = this.figuren.slice(0, this.aktiv), masse = dabei.map((f) => f.griff.mass), wert = dabei.map((f) => f.werte), namen = dabei.map((f) => f.name);
+    for (const f of dabei) f.packt = f.gehaltenVon = null;
+    dabei.forEach((f, i) => {
+      const g = neu.kaempfer[i] && griffpaar(neu, alt, a, i, masse, wert, namen), k = neu.kaempfer[i];
+      if (!g || !k) return;
+      f.packt = g.paar;
+      if (k.lage !== Lage.Greifen) dabei[g.mit]!.gehaltenVon = g.paar;
+    });
+    for (const f of dabei) f.wehre(t);
     neu.kaempfer.forEach((kn, i) => {
       if (i < this.aktiv) this.figuren[i]?.schritt(t, this.zeit, alt.kaempfer[i] ?? kn, kn, a);
     });
     if (this.ohneFiguren) { for (const f of this.figuren) f.gruppe.visible = false; for (const s of this.spiegel) if (s) s.bild.gruppe.visible = false; }
-    this.spezial.schritt(t, this.zeit, neu, a, this.figuren, gestellt);
+    this.spezial.schritt(t, this.zeit, neu, a, this.figuren);
     // Solange das Dach herunterkommt, wird es düster und die Erde bebt
     if (neu.geschosse.some((g) => g.art === Wurfding.Hagel || g.art === Wurfding.Schornstein)) {
       this.dunkel = Math.max(this.dunkel, einstellungen.ruhig ? 0.12 : 0.36);
@@ -751,7 +819,8 @@ export class Welt {
     }
     const da = this.figuren.filter((f, i) => i < this.aktiv && f.gruppe.visible);
     if (da.length) this.schatten.figur(this.r, this.szene, da.map((f) => f.mitte));
-    this.nach.zeichne(this.szene, this.kamera, this.zeit, this.dunkel, this.nacht);
+    if (titel) this.kamera.layers.disable(EBENE_FIGUR); else this.kamera.layers.enable(EBENE_FIGUR);
+    this.nach.zeichne(this.szene, this.kamera, this.zeit, this.dunkel, this.nacht, titel ? { kamera: this.heldkamera, misch: this.misch } : null);
   }
 
   /** Ausschnitt für mehrere Figuren: alle im Bild, unten Platz für die Anzeige. */
@@ -832,6 +901,21 @@ export class Welt {
     return { x: MathUtils.clamp(f.mitte.x, -15.5, 15.5), y: MathUtils.clamp(f.mitte.y, -7, 13) };
   }
 
+  /** Von hier aus steht die eigene Figur groß rechts neben dem Menü. */
+  private heldenblick(): { x: number; y: number; vorn: number } {
+    const k = this.kamera, s = this.zeit, tan = Math.tan(MathUtils.degToRad(k.fov / 2)), o = this.figuren[0]!.gruppe.position;
+    const halb = sichtHoehe(this.figuren[0]!.name) / 1000 * 1.12 / 1.14, vorn = Math.max(halb / tan, 3.4), sicht = vorn * tan;
+    return { x: o.x - (k.aspect > 1.2 ? 0.5 : 0) * sicht * k.aspect + Math.sin(s * 0.16) * 0.05, y: o.y + sicht * 0.56 + Math.sin(s * 0.21) * 0.03, vorn };
+  }
+
+  /** Hauptmenü: Figur und Arena sieht dieselbe Kamera, aber in zwei Bildern, damit nur die Arena dunkler wird. */
+  private fuehreMenue(dt: number): void {
+    const k = this.kamera, h = this.heldkamera, f = this.figuren[0]!;
+    this.misch = this.menuekamera.schritt(dt, this.zeit, k, this.ort, f.gruppe.position, sichtHoehe(f.name) / 1000 * 0.98, einstellungen.ruhig);
+    h.position.copy(k.position); h.quaternion.copy(k.quaternion); h.fov = k.fov;
+    h.updateProjectionMatrix();
+  }
+
   private fuehreKamera(dt: number, neu: Zustand): void {
     const k = this.kamera;
     if (this.fest) {
@@ -840,6 +924,8 @@ export class Welt {
       k.updateProjectionMatrix();
       return;
     }
+    if (!this.gestartet) return this.fuehreMenue(dt);
+    if (k.fov !== 30) k.fov = 30;
     const p = this.mitte.copy(this.figuren[0]!.mitte), vx = neu.kaempfer[0]!.vx * 0.06;
     const schmal = MathUtils.clamp(1.78 / k.aspect, 0.8, 1.7);
     if (this.aktiv > 1) this.rahmen(dt, neu);
@@ -855,13 +941,11 @@ export class Welt {
     this.blick.y = MathUtils.clamp(this.blick.y, p.y - luftY, p.y + luftY);
     this.blick.x = MathUtils.clamp(this.blick.x, p.x - luftX, p.x + luftX);
     }
-    if (this.gestartet) this.einflug = Math.min(1, this.einflug + dt / 1.9);
+    this.einflug = Math.min(1, this.einflug + dt / 1.9);
     const e = 1 - (1 - this.einflug) ** 3;
     const s = this.zeit;
-    // Titelbild: Die eigene Figur steht groß rechts neben dem Menü
-    const held = this.figuren[0]!, hoch = FIGUREN[held.name].hoehe / 1000 * 1.12, halb = hoch / 1.14;
-    const vorn = Math.max(halb / Math.tan(MathUtils.degToRad(k.fov / 2)), 3.4), sicht = vorn * Math.tan(MathUtils.degToRad(k.fov / 2));
-    const tx = held.gruppe.position.x - (k.aspect > 1.2 ? 0.5 : 0) * sicht * k.aspect + Math.sin(s * 0.16) * 0.05, ty = held.gruppe.position.y + sicht * 0.56 + Math.sin(s * 0.21) * 0.03;
+    // Ein Kampf beginnt nah an der eigenen Figur, dann fährt die Kamera zurück
+    const { x: tx, y: ty, vorn } = this.heldenblick();
     const nx = this.blick.x + Math.sin(s * 0.31) * 0.12, ny = this.blick.y + 0.75 + Math.sin(s * 0.43) * 0.06;
     this.ruck *= Math.exp(-dt * 11);
     const rx = Math.sin(s * 91) * this.ruck, ry = Math.cos(s * 77) * this.ruck;
@@ -896,6 +980,8 @@ export class Welt {
   }
 
   /** Die erste Figur, für Prüfbilder. */
+  /** Wie stark die Waffe gerade leuchtet, 0 bis 1. Der Ton richtet sich danach. */
+  waffenglut(i: number): number { return this.figuren[i]?.glut.hitze.zeigt ?? 0; }
   get tilda(): FigurBild { return this.figuren[0]!; }
   get himmelbild(): Himmel { return this.himmel; }
   get zeichner(): WebGLRenderer { return this.r; }

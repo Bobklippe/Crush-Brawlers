@@ -25,7 +25,7 @@ for (const [name, e, n, halten, hoch, weit] of B) {
   const m = await s.evaluate(([name, e, n, halten, hoch, weit]) => {
     const p = window.pruefung, w = p.welt; w.fest = null;
     const [k, o] = p.zustand().kaempfer;
-    const still = (f, x, b) => Object.assign(f, { x, y: 0, vx: 0, vy: 0, boden: 0, blick: b, lage: 0, zeit: 0, angriff: -1, ladung: 0, prozent: 0, starre: 0, hilflos: 0, flugWeg: 0, fliegt: 0, leben: 3, super: 0, strahlRest: 0, strahlEnergie: 0, strahlt: 0 });
+    const still = (f, x, b) => Object.assign(f, { x, y: 0, vx: 0, vy: 0, boden: 0, blick: b, lage: 0, zeit: 0, angriff: -1, ladung: 0, prozent: 0, starre: 0, hilflos: 0, flugWeg: 0, fliegt: 0, leben: 3, super: 0 });
     document.querySelectorAll('#spiel > :not(canvas)').forEach((e) => { e.style.display = 'none'; });
     p.zustand().geschosse.length = 0; still(k, -2500, 1); still(o, 2600, -1); p.lauf(30); still(k, -2500, 1);
     if (hoch) Object.assign(k, { y: hoch, boden: -1, lage: 5, vy: 60 });
@@ -37,7 +37,7 @@ for (const [name, e, n, halten, hoch, weit] of B) {
     w.fest = { auge: c.clone().set(x, c.y + 0.7, d), ziel: c.clone().set(x, c.y + 0.15, 0) };
     p.lauf(1, h);
     const mu = f.exo.muendung(c.clone()), mw = f.exo.muendung(c.clone(), 1), lauf = Math.round(Math.atan2(mw.y - mu.y, (mw.x - mu.x) * k.blick) * 57.3);
-    return [k.lage, k.angriff, k.zeit, 'Mündung', +((mu.x - k.x / 1000) * k.blick).toFixed(2), +(mu.y - k.y / 1000).toFixed(2), 'Lauf', lauf, 'Strahl', Math.round(Math.atan(k.strahlWinkel / 100) * 57.3), 'Geschoss', g ? [+((g.x - k.x) / 1000).toFixed(2), +((g.y - k.y) / 1000).toFixed(2)] : ''].join(' ');
+    return [k.lage, k.angriff, k.zeit, 'Mündung', +((mu.x - k.x / 1000) * k.blick).toFixed(2), +(mu.y - k.y / 1000).toFixed(2), 'Lauf', lauf, 'Geschoss', g ? [+((g.x - k.x) / 1000).toFixed(2), +((g.y - k.y) / 1000).toFixed(2)] : ''].join(' ');
   }, [name, e, n, halten ?? null, hoch ?? 0, weit ?? null]);
   console.log(name, m);
   await s.screenshot({ path: `pruefbilder/bb_${name}.png` });

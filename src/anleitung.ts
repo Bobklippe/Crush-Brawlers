@@ -1,9 +1,6 @@
 /** Anleitung in den Einstellungen: alle Angriffe und Kombos der gespielten Figur, passend zum benutzten Gerät. */
 import { GESCHOSSE, Schlag, Wurfding } from './regeln/angriffe';
-import { MOND, FIGUREN, GRIFF as WERTE_GRIFF, STRAHL } from './regeln/werte';
-
-/** Echte Sekunde beim Spieltempo von 80 %. */
-const SCHRITTE_JE_SEKUNDE = 48;
+import { MOND, FIGUREN, GRIFF as WERTE_GRIFF } from './regeln/werte';
 import { beschrifte, type TextSchluessel } from './texte';
 
 export type FigurName = keyof typeof FIGUREN;
@@ -310,8 +307,6 @@ export function baueAnleitung(ziel: HTMLElement, figur: FigurName, gegner: Figur
     const s = w.spezial[n - Schlag.SpezialStand];
     if (s?.folge) return s.schaden + Math.floor((s.aktiv - 1) / s.folge.alle) * s.folge.schaden;
     if (s?.lawine) return GESCHOSSE[Wurfding.Schornstein]!.schaden;
-    // Eine Sekunde im Strahl
-    if (s?.strahl) return Math.floor(SCHRITTE_JE_SEKUNDE / STRAHL.takt) * STRAHL.schaden;
     if (s?.reitet) return MOND.platzt.schaden;
     return s ? s.schaden || (s.wirft !== undefined ? GESCHOSSE[s.wirft]!.schaden : 0) : schlagschaden(n);
   };

@@ -7,6 +7,7 @@ import { Form, mischung, type Teilchensystem } from './effekte';
 import type { FigurBild } from './figur';
 import { EBENE_FIGUR, EBENE_WEICH, gemeinsam } from './licht';
 import { gemaelde } from './material';
+import { gefaerbt, toene, type Stil } from './spurstil';
 
 export const MONDLICHT = new Color(2.5, 2.9, 5.2), MONDGOLD = new Color(4.8, 3.5, 1.3);
 const WEISS = new Color(5, 4.9, 5.4), NACHT = new Color(0.42, 0.36, 0.72);
@@ -27,7 +28,7 @@ export class Schallbild {
   /** Wie weit sich der Mond unter jeder Reiterin schon gedreht hat. */
   private readonly ritte: { x: number; rollt: number; an: boolean }[] = [];
   /** Der Mond ist geplatzt, staucht sich und zerplatzt. */
-  private readonly platzt: { netz: Mesh; x: number; y: number; r: number; alter: number }[] = [];
+  private readonly platzt: { netz: Mesh; x: number; y: number; r: number; alter: number; stil: Stil | null }[] = [];
   private readonly letzte: { angriff: number; zeit: number }[] = [];
   private readonly stoff: ShaderMaterial;
   private readonly p = new Vector3();
@@ -71,14 +72,15 @@ export class Schallbild {
 
   /** Bögen, die aus dem Mund nach außen laufen. `uVoll` 1 macht ganze Ringe daraus. */
   private neueWelle(): Welle {
-    const netz = this.flaeche(this.bogen, { uT: { value: 0 }, uVoll: { value: 0 }, uFarbe: { value: new Color() }, uStark: { value: 1 } }, 79, /* glsl */ `uniform float uT,uVoll,uStark; uniform vec3 uFarbe;
+    const netz = this.flaeche(this.bogen, { uT: { value: 0 }, uVoll: { value: 0 }, uFarbe: { value: new Color() }, uStark: { value: 1 }, uBunt: { value: 0 } }, 79, /* glsl */ `uniform float uT,uVoll,uStark,uBunt; uniform vec3 uFarbe;
       void main(){ vec2 p=mix(vec2(u.x,u.y-.5),u*2.-1.,uVoll); float r=length(p), w=atan(p.y,p.x);
-        float vorn=mix(.16,.94,1.-pow(1.-uT,2.2)); float zitter=(n(vec2(w*.35+uZeit*.7,r*.5))-.5)*.05; float a=0., kern=0.;
-        for(int i=0;i<3;i++){ float f=float(i), ri=vorn-f*.19*(.5+.5*uT); float d=abs(r-ri+zitter), b=(.062-.014*f)*(1.-.45*uT);
-          float s=smoothstep(b,b*.45,d)*(1.-.27*f)*step(.08,ri); a+=s; kern+=smoothstep(b*.5,.0,d)*(1.-.3*f)*step(.08,ri); }
+        float vorn=mix(.16,.94,1.-pow(1.-uT,2.2)); float zitter=(n(vec2(w*.35+uZeit*.7,r*.5))-.5)*.05; float a=0., kern=0.; vec3 bunt=vec3(0.);
+        // Je lauter sie war, desto mehr Ringe, dichter beieinander und in wechselnden Tönen
+        for(int i=0;i<5;i++){ float f=float(i), da=smoothstep(f-3.,f-2.,uBunt*2.); if(da<=0.) break; float ri=vorn-f*mix(.19,.125,uBunt)*(.5+.5*uT); float d=abs(r-ri+zitter), b=(.062-.014*f*mix(1.,.55,uBunt))*(1.-.45*uT)*mix(1.,.80,uBunt);
+          float s=smoothstep(b,b*.45,d)*(1.-mix(.27,.17,uBunt)*f)*step(.08,ri)*da; a+=s; bunt+=s*(.55+.45*cos(6.283*(f*.23+vec3(0.,.33,.67)))); kern+=smoothstep(b*.5,.0,d)*(1.-mix(.3,.19,uBunt)*f)*step(.08,ri)*da; }
         float keil=mix(smoothstep(.62,.42,abs(w)),1.,uVoll); float weg=pow(1.-uT,1.1)*uStark;
         a*=keil*weg*(.75+.45*n(vec2(w*.8,r*1.7-uZeit*.4))); kern*=keil*weg; float hauch=keil*weg*.10*smoothstep(vorn,.0,r)*step(.05,r);
-        vec3 f=uFarbe/max(uFarbe.r,max(uFarbe.g,uFarbe.b)); gl_FragColor=vec4(f*a*1.25+vec3(1.5,1.4,1.5)*kern*.5+f*hauch*1.3,clamp(a*.9+hauch,0.,.92)); }`);
+        vec3 f=uFarbe/max(uFarbe.r,max(uFarbe.g,uFarbe.b)); gl_FragColor=vec4(mix(f*a,bunt*keil*weg*1.1,uBunt*.5)*1.25+vec3(1.5,1.4,1.5)*kern*.5+f*hauch*1.3,clamp(a*.9+hauch,0.,.92)); }`);
     const w = { netz, alter: 9, dauer: 1 };
     this.wellen.push(w);
     return w;
@@ -86,12 +88,12 @@ export class Schallbild {
 
   /** Der Schrei fliegt als Bündel von Bögen, vorn der größte. */
   private neuerSchrei(): Flaeche {
-    return this.flaeche(this.eben, { uFarbe: { value: new Color() }, uAn: { value: 1 } }, 79, /* glsl */ `uniform vec3 uFarbe; uniform float uAn;
-      void main(){ vec2 p=u*2.-1.; float a=0., kern=0.; float bebt=sin(uZeit*62.)*.018;
+    return this.flaeche(this.eben, { uFarbe: { value: new Color() }, uAn: { value: 1 }, uBunt: { value: 0 } }, 79, /* glsl */ `uniform vec3 uFarbe; uniform float uAn,uBunt;
+      void main(){ vec2 p=u*2.-1.; float a=0., kern=0.; vec3 bunt=vec3(0.); float bebt=sin(uZeit*62.)*.018;
         for(int i=0;i<4;i++){ float f=float(i), h=.96-.17*f+bebt*(f+1.), yy=p.y/h, x=.86-f*.42-.42*yy*yy+(n(vec2(p.y*.3+f*.2,uZeit*1.6))-.5)*.07; float d=abs(p.x-x), b=.085-.013*f;
-          float m=smoothstep(1.,.72,abs(yy))*(1.-.2*f); a+=smoothstep(b,b*.4,d)*m; kern+=smoothstep(b*.45,.0,d)*m; }
+          float m=smoothstep(1.,.72,abs(yy))*(1.-.2*f); a+=smoothstep(b,b*.4,d)*m; bunt+=smoothstep(b,b*.4,d)*m*(.55+.45*cos(6.283*(f*.23+vec3(0.,.33,.67)))); kern+=smoothstep(b*.45,.0,d)*m; }
         float hauch=smoothstep(1.,.2,length(vec2(p.x*.8-.1,p.y)))*.13;
-        vec3 f=uFarbe/max(uFarbe.r,max(uFarbe.g,uFarbe.b)); gl_FragColor=vec4((f*(a*1.35+hauch*1.6)+vec3(1.6,1.5,1.6)*kern*.55)*uAn,clamp(a*.92+hauch,0.,.92)*uAn); }`);
+        vec3 f=uFarbe/max(uFarbe.r,max(uFarbe.g,uFarbe.b)); gl_FragColor=vec4((mix(f*a,bunt*1.1,uBunt*.5)*1.35+f*hauch*1.6+vec3(1.6,1.5,1.6)*kern*.55)*uAn,clamp(a*.92+hauch,0.,.92)*uAn); }`);
   }
 
   /** `richtung` in Bogenmaß, `weit` in Metern. */
@@ -105,8 +107,14 @@ export class Schallbild {
     w.netz.scale.set(weit, voll ? weit * streck : weit * 1.15, 1);
     u.uVoll!.value = voll ? 1 : 0;
     u.uStark!.value = stark * (einstellungen.ruhig ? 0.6 : 1);
-    (u.uFarbe!.value as Color).copy(farbe);
+    u.uBunt!.value = this.bunt;
+    toene(this.stil ?? this.teilchen.stil, farbe, u.uFarbe!.value as Color);
+    if (this.stil) for (let i = 0; i < 4; i++) this.teilchen.beigabe(this.stil, x + Math.cos(richtung) * weit * Math.random() * 0.8, y + Math.sin(richtung) * weit * Math.random() * 0.8, 0.3);
   }
+  /** Eigene Farbe für Adnayas Schläge: Ihre Stimme ist ihre Waffe. */
+  private stil: Stil | null = null;
+  /** Wie heißgeschrien die Ruferin gerade ist, 0 bis 1 (waffenglut.ts). */
+  private bunt = 0;
 
   /** Funkelnde Sterne, die auseinanderfliegen. */
   private sterne(x: number, y: number, menge: number, v: number, farbe: Color, gross = 1): void {
@@ -116,7 +124,8 @@ export class Schallbild {
     }
   }
 
-  ereignis(e: Ereignis, k: Kaempfer, farbe: Color): Wucht | null {
+  ereignis(e: Ereignis, k: Kaempfer, farbe: Color, bunt = 0): Wucht | null { this.bunt = bunt; const w = this.zeige(e, k, farbe); this.bunt = 0; return w; }
+  private zeige(e: Ereignis, k: Kaempfer, farbe: Color): Wucht | null {
     const t = this.teilchen, r = einstellungen.ruhig, x = k.x / 1000, y = k.y / 1000;
     if (e.art === 'geworfen' && e.was === Wurfding.Schall) {
       const laut = 1 + k.ladung / 44, mx = x + k.blick * 0.35, my = y + 0.62;
@@ -152,7 +161,8 @@ export class Schallbild {
     const t = this.teilchen, ruhig = einstellungen.ruhig;
     const netz = this.platzt.find((o) => o.alter > 1)?.netz ?? this.netz('mond');
     const alt = this.platzt.find((o) => o.netz === netz);
-    if (alt) Object.assign(alt, { x, y, r, alter: 0 }); else this.platzt.push({ netz, x, y, r, alter: 0 });
+    if (alt) Object.assign(alt, { x, y, r, alter: 0, stil: t.stil }); else this.platzt.push({ netz, x, y, r, alter: 0, stil: t.stil });
+    netz.geometry = gefaerbt(netz, t.stil);
     if (!ruhig) t.neu({ x, y: y + r * 0.4, z: 0.6, form: Form.Weich, g0: r * 3, g1: r * 4.4, dauer: 0.07, glut: 1 }, MONDGOLD, 0.12);
     for (const s of [0, Math.PI]) this.rufe(x, y + 0.25, s, r * 3, MONDLICHT, 0.45, false, 0.75);
     this.rufe(x, y + r * 0.5, 0, r * 2.3, MONDGOLD, 0.4, true, 0.55);
@@ -211,14 +221,18 @@ export class Schallbild {
     let schreie = 0, monde = 0;
     for (const g of z.geschosse) {
       const x = (g.x - g.vx * (1 - a)) / 1000, y = (g.y - g.vy * (1 - a)) / 1000, farbe = figuren[g.wer]?.farbe ?? MONDLICHT;
+      t.stil = figuren[g.wer]?.stilVon(g.art) ?? null;
+      if (g.art === Wurfding.Schall) this.bunt = figuren[g.wer]?.glut.hitze.zeigt ?? 0;
       if (g.art === Wurfding.Schall) this.fliege((this.schreie[schreie++] ??= this.neuerSchrei()), g, x, y, a, farbe, dt);
     }
+    t.stil = null; this.bunt = 0;
     for (let i = schreie; i < this.schreie.length; i++) this.schreie[i]!.visible = false;
     for (const o of this.platzt) {
       o.alter += dt;
       const u = o.alter / 0.34;
       o.netz.visible = u < 1;
       if (u >= 1) continue;
+      t.stil = o.stil;
       // Staucht sich wie ein Ball, federt hoch und zerfällt zu Sternen
       const flach = 1 - 0.42 * Math.sin(Math.min(1, u * 1.7) * Math.PI), rest = u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4;
       o.netz.scale.set(o.r * rest * (2 - flach) * 0.98, o.r * rest * flach, o.r * rest * 0.8);
@@ -226,13 +240,14 @@ export class Schallbild {
       if (dt > 0 && rest < 1) this.sterne(o.x + (Math.random() - 0.5) * o.r, o.y + o.r, 5, 5, MONDGOLD, 1.3);
       if (dt > 0) t.neu({ x: o.x, y: o.y + o.r, z: -1, form: Form.Weich, g0: o.r * 4.2 * rest, g1: o.r * 4 * rest, dauer: 0.035, glut: 1 }, MONDLICHT, 0.12);
     }
+    t.stil = null;
     let sicheln = 0;
     z.kaempfer.forEach((k, i) => {
       const f = figuren[i], rollt = f?.name === 'adnaya' && reitet(k) && f.gruppe.visible, r = this.ritte[i];
       if (r && !rollt) r.an = false;
       if (f?.name !== 'adnaya' || !f.gruppe.visible) return;
-      if (rollt) this.rolle((this.monde[monde++] ??= this.netz('mond')), i, k, f, dt);
-      this.stimme(k, i, f);
+      if (rollt) { t.stil = f.superstil; this.rolle((this.monde[monde++] ??= this.netz('mond')), i, k, f, dt); t.stil = null; }
+      this.stil = f.spurstil; this.bunt = f.glut.hitze.zeigt; this.stimme(k, i, f); this.stil = null; this.bunt = 0;
       if (k.lage !== Lage.Angriff) return;
       if (k.angriff === Schlag.SpezialHoch && k.zeit > 4 && k.zeit < 31) {
         const m = (this.sicheln[sicheln++] ??= this.netz('sichel')), wachs = Math.min(1, (k.zeit - 4 + a) / 4) * Math.min(1, (31 - k.zeit) / 5);
@@ -264,8 +279,9 @@ export class Schallbild {
     m.visible = true;
     m.position.set(x - r * h * 0.55, y, 0.3);
     m.scale.set(r * h * 1.55, h * 1.12, 1);
-    (u.uFarbe!.value as Color).copy(farbe);
+    toene(this.teilchen.stil, farbe, u.uFarbe!.value as Color);
     u.uAn!.value = Math.max(0, rest) * Math.min(1, g.zeit / 3);
+    u.uBunt!.value = this.bunt;
     if (dt > 0 && Math.random() < 0.6) this.teilchen.neu({ x: x - r * h, y: y + (Math.random() - 0.5) * h * 1.6, z: 0.2, vx: g.vx * 0.02, vy: (Math.random() - 0.5) * 2, form: Form.Funke, streck: 5, zug: 2, g0: 0.09, g1: 0.02, dauer: 0.26, glut: 1 }, farbe, 0.8 * rest);
   }
 
@@ -276,6 +292,7 @@ export class Schallbild {
     o.rollt -= (x - o.x) / Math.max(r, 0.3);
     o.x = x;
     m.visible = true;
+    m.geometry = gefaerbt(m, t.stil);
     m.position.set(x, y, 0);
     m.rotation.set(0, 0, o.rollt);
     m.scale.setScalar(r);

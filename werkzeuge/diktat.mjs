@@ -1,5 +1,6 @@
 // Prüft das Diktieren in allen drei Seiten mit einer vorgelesenen Datei statt eines Mikrofons. Nur lokal (Seite 5173, Server 8787).
 // Aufruf: node werkzeuge/diktat.mjs <gesprochen.wav> <gesprochen.txt>. Verbraucht je Lauf ein paar Minuten vom Tageskontingent.
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -36,7 +37,7 @@ try {
     pruefe('Feld ist danach leer', await s.inputValue('.wunschliste .neu textarea') === '');
     if (ort === 'handy') { await s.context().close(); continue; }
     await auf(); await s.goto(`${H}/arena.html`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.click('[data-tu=kreisen]'); await s.mouse.click(420, 420); await s.waitForSelector('.wunsch .mikro'); await diktiere('.wunsch', '.wunsch textarea'); await s.screenshot({ path: 'pruefbilder/diktat_arena.png' });
-    await auf(); await s.goto(`${H}/diashow.html?figur=sojina`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.click('[data-seite=mischen]'); await s.waitForTimeout(800); await diktiere('.antwort', '#wunsch'); await s.screenshot({ path: 'pruefbilder/diktat_figur.png' }); await s.context().close();
+    await auf(); await s.goto(`${H}/diashow.html?figur=sojina`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.click('[data-seite=mischen]'); await s.waitForTimeout(800); await diktiere('.vorschlag', '[data-feld=thema]'); await s.screenshot({ path: 'pruefbilder/diktat_figur.png' }); await s.context().close();
   }
   // Kontingent leer: Der Browser übernimmt von selbst. Der unsichtbare Chrome hat keine Spracherkennung, deshalb eine nachgemachte
   for (const [fall, wann] of [['vorher', 0], ['mittendrin', 1]]) {
@@ -47,10 +48,10 @@ try {
       let i = 0; const saetze = ['mehr Blumen', 'auf dem Dachgarten', ''];
       window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { const t = saetze[i++] ?? ''; this.t = setTimeout(() => { if (t) this.onresult?.({ results: [[{ transcript: t }]] }); this.t = setTimeout(() => this.onend?.(), 300); }, 300); } stop() { clearTimeout(this.t); setTimeout(() => this.onend?.(), 50); } abort() { clearTimeout(this.t); } };
     }, ich.zeichen);
-    await s.goto(`${H}/diashow.html?figur=sojina`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.click('[data-seite=mischen]'); await s.waitForTimeout(800); await s.click('.antwort .mikro'); await s.waitForSelector('.diktat .haupt:enabled');
+    await s.goto(`${H}/diashow.html?figur=sojina`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.click('[data-seite=mischen]'); await s.waitForTimeout(800); await s.click('.vorschlag .mikro'); await s.waitForSelector('.diktat .haupt:enabled');
     if (wann) { await s.waitForTimeout(2500); await s.click('.diktat .haupt'); await s.waitForFunction(() => document.querySelector('.diktat .haupt:not([hidden])')?.textContent === 'Noch einmal sprechen'); await s.click('.diktat .haupt'); }
     await s.waitForTimeout(1700); await s.screenshot({ path: `pruefbilder/diktat_browser_${fall}.png` }); await s.click('.diktat .haupt'); await s.waitForSelector('.diktat', { state: 'detached', timeout: 8000 });
-    const t = await s.inputValue('#wunsch'); pruefe(`Kontingent ${fall} leer: Browser schreibt weiter`, t.includes('mehr Blumen auf dem Dachgarten'), t); await s.context().close();
+    const t = await s.inputValue('[data-feld=thema]'); pruefe(`Kontingent ${fall} leer: Browser schreibt weiter`, t.includes('mehr Blumen auf dem Dachgarten'), t); await s.context().close();
   }
   await br.close();
 } finally { pruefe('Testkonto gelöscht', (await ruf(ich.zeichen, 'weg', { geheim })).status === 200); }

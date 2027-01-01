@@ -1,4 +1,5 @@
 // Prüft Adnayas Stimme im echten Kampf: Kommt jeder Ruf, in der richtigen Lautstärke, und redet niemand doppelt? Aufruf: node werkzeuge/stimme.mjs [adresse]
+import './knapp.mjs';
 import { readFileSync } from 'node:fs';
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/'] = process.argv.slice(2);

@@ -27,8 +27,8 @@ export interface FigurWerte {
   /** Dasselbe auf dem Trägerschiff. */
   eiferSchiff?: readonly [leicht: number, mittel: number, schwer: number];
   eiferBurg?: readonly [leicht: number, mittel: number, schwer: number];
-  /** So viel Prozent des Schadens steckt sie ein, je nach Zahl der Parteien: alle gegen alle zu dritt, viert, fünft, sechst und drei Teams. Bei nur zwei Parteien immer 100. */
-  steckt?: readonly [drei: number, vier: number, fuenf: number, sechs: number, dreiTeams: number];
+  /** So viel Prozent des Schadens steckt sie ein, je nach Zahl der Parteien: alle gegen alle zu dritt, viert, fünft, sechst, drei Teams, zwei gegen zwei und drei gegen drei. Im Duell und bei ungleichen Teams immer 100. */
+  steckt?: readonly [drei: number, vier: number, fuenf: number, sechs: number, dreiTeams: number, zweiGegenZwei: number, dreiGegenDrei: number];
   /** Fliegt mit gehaltener Sprungtaste: so viele Schritte reicht die Energie, so schnell lädt sie am Boden nach. Tempo im Schweben, nach oben und nach unten, und wie schnell er es erreicht. */
   flug?: { voll: number; laedt: number; schwebt: number; hoch: number; runter: number; schub: number };
   /** Wie gern der Computer mit dieser Figur aus der Ferne schießt, normal ist 2. */
@@ -52,8 +52,14 @@ export interface FigurWerte {
   /** Zuschlag in Prozent, wenn man gegen die Flugrichtung lenkt. Hilft beim Zurückkommen zur Kante. */
   luftWende: number;
   luftBremse: number;
+  /** Halbe Breite der Füße: So weit steht und landet man auf Kanten. Damit wird auch getroffen, wenn `trefferHalb` fehlt. */
   halbeBreite: number;
+  /** Höhe der Trefferfläche. Kein Crush darf schwerer zu treffen sein, nur weil er klein ist: nie unter 1800 (Test in `adnaya.test.ts`). */
   hoehe: number;
+  /** Halbe Breite der Trefferfläche, wenn sie größer sein muss als die Füße. */
+  trefferHalb?: number;
+  /** So hoch ist die Figur wirklich zu sehen, wenn das kleiner ist als die Trefferfläche. */
+  bildHoehe?: number;
   /** An der Kante: Ruhelage der Füße unter der Ecke, Abstand der Mitte, und zwischen welchen Tiefen sie zugreift. */
   kante: { tiefe: number; abstand: number; oben: number; unten: number };
 }
@@ -65,12 +71,12 @@ export const FIGUREN = {
     wuerfe: TILDA_WUERFE,
     spezial: TILDA_SPEZIAL,
     gewicht: 85,
-    eiferDach: [116, 121, 110],
-    eiferTurm: [118, 124, 127],
-    eiferMond: [108, 114, 115],
-    eiferSchiff: [105, 108, 106],
-    eiferBurg: [116, 116, 116],
-    steckt: [99, 101, 94, 97, 99],
+    eiferDach: [111, 106, 102],
+    eiferTurm: [116, 119, 124],
+    eiferMond: [105, 99, 112],
+    eiferSchiff: [98, 99, 101],
+    eiferBurg: [104, 101, 107],
+    steckt: [100, 100, 97, 98, 100, 96, 93],
     rauswurfAb: 120,
     lauftempo: 120,
     absprungDauer: 3,
@@ -95,12 +101,12 @@ export const FIGUREN = {
     spezial: ONNO_SPEZIAL,
     gewicht: 120,
     eifer: 76,
-    eiferDach: [82, 80, 86],
-    eiferTurm: [93, 84, 90],
-    eiferMond: [104, 88, 100],
-    eiferSchiff: [100, 95, 94],
-    eiferBurg: [101, 107, 113],
-    steckt: [94, 91, 93, 92, 95],
+    eiferDach: [83, 84, 89],
+    eiferTurm: [87, 81, 88],
+    eiferMond: [98, 88, 96],
+    eiferSchiff: [97, 93, 97],
+    eiferBurg: [99, 104, 113],
+    steckt: [95, 94, 93, 92, 100, 101, 102],
     rauswurfAb: 120,
     lauftempo: 80,
     absprungDauer: 5,
@@ -125,13 +131,13 @@ export const FIGUREN = {
     spezial: ADNAYA_SPEZIAL,
     gewicht: 66,
     eifer: 100,
-    eiferDach: [126, 90, 84],
-    eiferTurm: [96, 82, 85],
-    eiferMond: [89, 86, 88],
-    eiferSchiff: [87, 83, 86],
-    eiferBurg: [91, 77, 75],
-    steckt: [115, 118, 120, 115, 110],
-    rauswurfAb: 120,
+    eiferDach: [138, 109, 100],
+    eiferTurm: [102, 94, 89],
+    eiferMond: [104, 101, 100],
+    eiferSchiff: [97, 93, 97],
+    eiferBurg: [100, 96, 96],
+    steckt: [110, 112, 111, 110, 107, 106, 104],
+    rauswurfAb: 110,
     lauftempo: 109,
     absprungDauer: 3,
     sprungKraft: 346,
@@ -146,7 +152,9 @@ export const FIGUREN = {
     luftWende: 110,
     luftBremse: 2,
     halbeBreite: 270,
-    hoehe: 1000,
+    trefferHalb: 340,
+    hoehe: 1800,
+    bildHoehe: 1000,
     kante: { tiefe: 780, abstand: 230, oben: 150, unten: 1750 },
   },
   /** Beepbob. Der Arbeitsname `kai` steckt noch in Dateinamen und gespeicherten Konten. */
@@ -156,12 +164,12 @@ export const FIGUREN = {
     spezial: KAI_SPEZIAL,
     gewicht: 116,
     eifer: 100,
-    eiferDach: [65, 72, 72],
-    eiferTurm: [110, 114, 120],
-    eiferMond: [107, 104, 110],
-    eiferSchiff: [99, 106, 118],
-    eiferBurg: [90, 99, 110],
-    steckt: [94, 91, 89, 89, 91],
+    eiferDach: [49, 52, 57],
+    eiferTurm: [98, 103, 111],
+    eiferMond: [96, 92, 99],
+    eiferSchiff: [88, 97, 106],
+    eiferBurg: [86, 90, 94],
+    steckt: [97, 93, 90, 90, 90, 91, 86],
     schiesst: 5,
     flug: { voll: 150, laedt: 3, schwebt: 12, hoch: 95, runter: -110, schub: 24 },
     rauswurfAb: 120,
@@ -188,12 +196,12 @@ export const FIGUREN = {
     spezial: SOJINA_SPEZIAL,
     gewicht: 95,
     eifer: 100,
-    eiferDach: [71, 44, 65],
-    eiferTurm: [60, 47, 55],
-    eiferMond: [78, 63, 73],
-    eiferSchiff: [59, 48, 58],
-    eiferBurg: [54, 43, 47],
-    steckt: [98, 100, 96, 95, 101],
+    eiferDach: [78, 47, 69],
+    eiferTurm: [71, 58, 65],
+    eiferMond: [78, 73, 78],
+    eiferSchiff: [68, 62, 57],
+    eiferBurg: [69, 54, 50],
+    steckt: [99, 101, 101, 100, 102, 110, 113],
     rauswurfAb: 120,
     lauftempo: 100,
     absprungDauer: 4,
@@ -301,9 +309,9 @@ export const WIND = {
   /** So lange schwillt die Böe an und ab. */
   rampe: 28,
   /** Schub je Schritt bei Gewicht 100: am Boden, geduckt hinter dem Schild, in der Luft und für Geworfenes. */
-  boden: 60,
-  schild: 24,
-  luft: 138,
+  boden: 48,
+  schild: 19,
+  luft: 110,
   /** Noch Leichtere trägt es nicht weiter als jemanden mit diesem Gewicht. */
   leichteste: 100,
 } as const;
@@ -344,16 +352,6 @@ export const MOND = {
 
 /** Superleiste. Sie füllt sich mit jedem Prozent, das man austeilt oder einsteckt, und bleibt nach einem Rauswurf erhalten. */
 export const SUPER = { voll: 1000, teiltAus: 10, stecktEin: 6, /** Sofort dazu für einen perfekten Block. */ perfekt: 120 } as const;
-
-/**
- * Beepbobs Dauerstrahl. `dauer`: so lange ist er nach dem Auslösen bereit, `energie`: so viele Schritte davon kann er feuern.
- * Er trifft alle `takt` Schritte. Der Winkel steht in Hundertsteln Steigung. Der Rückstoß drückt am Boden und in der Luft nach hinten.
- */
-export const STRAHL = {
-  energie: 126, dauer: 480, takt: 6, schaden: 2, stoss: [92, 38], basis: 60, wachs: 17,
-  start: [1200, 1400], halb: 400, weite: 11000, winkel: 60, schwenk: 3, bereit: 4,
-  rueck: 78, rueckLuft: 88, schub: 26, sinkt: -58,
-} as const;
 
 export const KAMPF = {
   leben: 3,
@@ -446,6 +444,13 @@ export const AUSWEICHEN = {
   rollVon: 3,
   rollBis: 23,
   rollTempo: 158,
+  /** Über die Kante gerollt: So langsam geht es zur Seite, und nach so vielen Schritten im Fallen lenkt und springt man wieder, um sich retten zu können.
+   * Wer nur den Stick weiter nach außen hält, fällt bis `fallLaenger` nach der Rolle gerollt, sonst segelt er am Boden vorbei. */
+  fallTempo: 24,
+  fallFrei: 8,
+  fallLaenger: 12,
+  /** So viel Fläche muss bis zur nächsten Ecke noch da sein, sonst hält die Rolle an der Kante. */
+  fallRand: 60,
   luftTempo: 205,
   landung: 11,
   /** Jede Wiederholung dauert länger und schützt später. Nach dieser Pause ist man wieder frisch. */

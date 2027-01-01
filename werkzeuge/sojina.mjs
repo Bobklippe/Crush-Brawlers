@@ -25,7 +25,7 @@ for (const [name, e, n, halten, hoch, weit] of B) {
   const m = await s.evaluate(([name, e, n, halten, hoch, weit]) => {
     const A = 2, p = window.pruefung, w = p.welt; w.fest = null;
     const z = p.zustand(), [k, o] = z.kaempfer;
-    const still = (f, x, b) => Object.assign(f, { x, y: 0, vx: 0, vy: 0, boden: 0, blick: b, lage: 0, zeit: 0, angriff: -1, ladung: 0, prozent: 0, starre: 0, hilflos: 0, flugWeg: 0, fliegt: 0, leben: 3, super: 0, strahlRest: 0, strahlEnergie: 0, strahlt: 0 });
+    const still = (f, x, b) => Object.assign(f, { x, y: 0, vx: 0, vy: 0, boden: 0, blick: b, lage: 0, zeit: 0, angriff: -1, ladung: 0, prozent: 0, starre: 0, hilflos: 0, flugWeg: 0, fliegt: 0, leben: 3, super: 0 });
     document.querySelectorAll('#spiel > :not(canvas)').forEach((e) => { e.style.display = 'none'; });
     p.zustand().geschosse.length = 0; still(k, -2500, 1); still(o, 2600, -1); p.lauf(30); still(k, -2500, 1);
     if (hoch) Object.assign(k, { y: hoch, boden: -1, lage: 5, vy: 60 });

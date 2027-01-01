@@ -6,6 +6,10 @@ export interface Variante { buchstabe: string; name: string; text: string }
 export interface Teil { netz: string; name: string; varianten: Record<string, string>; /** Gehört nicht zum Kopf: Die Bilder der Köpfe zeigen dafür immer den Stand im Spiel, neue Stücke gibt es beim Mischen. */ kleid?: true }
 /** Kleidung und Zubehör, A ist immer der Stand im Spiel. */
 const kleid = (netz: string, name: string, ...neu: string[]): Teil => ({ netz, name, kleid: true, varianten: Object.fromEntries(['wie im Spiel', ...neu].map((x, i) => ['ABCDEFGH'[i]!, x])) });
+/** Einzelteile für Skins, Buchstaben ab I, aus blender/<figur>_skins.py. */
+const mitSkins = (t: Teil, ...skins: string[]): Teil => ({ ...t, varianten: { ...t.varianten, ...Object.fromEntries(skins.map((q, i) => ['IJKLM'[i]!, q])) } });
+/** Rücken und Accessoire gibt es im Spiel nicht, A heißt dort: nichts. */
+const zubehoer = (ruecken: string[], extra: string[]): Teil[] => ([['Ruecken', 'Rücken', ruecken], ['Extra', 'Accessoire', extra]] as const).map(([netz, name, l]) => mitSkins({ netz, name, kleid: true, varianten: { A: 'nichts, wie im Spiel' } }, ...l));
 /** Die acht Farbdesigns aus dem Spiel. */
 const FARBDESIGNS = kleid('Farbe', 'Farbe', 'zweites Design', 'Gelb', 'Grün', 'Violett', 'Pink', 'Türkis', 'Orange');
 /** Eine Bewegung mit Blickwinkel, Bildmitte, sichtbarer Höhe und Breite in Metern. */
@@ -18,7 +22,7 @@ export const JETZT = '0';
 export const TILDAS_KOPF: Sammlung = {
   figur: 'tilda', name: 'Tilda', beispiel: 'Augen etwas größer, Haare dunkler', kopf: 0, gross: 1,
   start: 'mischen',
-  gewaehlt: { Gesicht: 'E', Haare: 'E', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Farbe: 'A' },
+  gewaehlt: { Gesicht: 'E', Haare: 'E', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Ruecken: 'A', Extra: 'A', Farbe: 'A' },
   titel: 'Tilda',
   frage: 'Im Spiel: Kopf E, alles andere A',
   modell: 'modelle/koepfe.glb',
@@ -31,13 +35,14 @@ export const TILDAS_KOPF: Sammlung = {
     { buchstabe: JETZT, name: 'Erster Entwurf', text: 'Der alte Kopf zum Vergleich' },
   ],
   teile: [
-    { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'sanft', B: 'frech', C: 'elegant', D: 'entschlossen', E: 'elegant mit Zügen von D', [JETZT]: 'erster Entwurf' } },
-    { netz: 'Haare', name: 'Haare', varianten: { A: 'Mittelscheitel', B: 'wild', C: 'Flechtzopf', D: 'kinnlang', E: 'Flechtzopf mit Pony von B', [JETZT]: 'erster Entwurf' } },
-    kleid('Kopfschmuck', 'Mütze', 'rotes Kopftuch', 'Schiebermütze', 'Schweißerbrille'),
-    kleid('Oberteil', 'Oberteil', 'gelbe Regenjacke', 'Strickpullover', 'Zunftweste mit weitem Hemd'),
-    kleid('Unterteil', 'Unterteil', 'Latzhose', 'Kniebundhose mit Ringelstrümpfen', 'Arbeitshose mit Knieschonern'),
-    kleid('Schuhe', 'Schuhe', 'Schnürstiefel mit Stahlkappe', 'Fellstiefel', 'rote Leinenschuhe'),
-    kleid('Waffe', 'Werkzeug', 'Dachdeckerbeil', 'Kupferhammer mit Patina', 'Kletterhaken als Schwalbe'),
+    mitSkins({ netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'sanft', B: 'frech', C: 'elegant', D: 'entschlossen', E: 'elegant mit Zügen von D', [JETZT]: 'erster Entwurf' } }, 'Rußstreifen', 'Pflaster', 'viele Sommersprossen', 'Bernsteinaugen', 'Narbe in der Braue'),
+    mitSkins({ netz: 'Haare', name: 'Haare', varianten: { A: 'Mittelscheitel', B: 'wild', C: 'Flechtzopf', D: 'kinnlang', E: 'Flechtzopf mit Pony von B', [JETZT]: 'erster Entwurf' } }, 'zwei kurze Zöpfe', 'Dutt mit Bleistift', 'hoher Pferdeschwanz', 'Seitenzopf mit Seil'),
+    mitSkins(kleid('Kopfschmuck', 'Mütze', 'rotes Kopftuch', 'Schiebermütze', 'Schweißerbrille'), 'Schornsteinfegerhut', 'Lederhelm mit Ohrenklappen'),
+    mitSkins(kleid('Oberteil', 'Oberteil', 'gelbe Regenjacke', 'Strickpullover', 'Zunftweste mit weitem Hemd'), 'Lederweste mit Taschen', 'Zunfthemd', 'Zunftjacke'),
+    mitSkins(kleid('Unterteil', 'Unterteil', 'Latzhose', 'Kniebundhose mit Ringelstrümpfen', 'Arbeitshose mit Knieschonern'), 'Zunfthose mit Schlag', 'Cordhose mit Flicken'),
+    mitSkins(kleid('Schuhe', 'Schuhe', 'Schnürstiefel mit Stahlkappe', 'Fellstiefel', 'rote Leinenschuhe'), 'Kletterschuhe', 'Stiefel mit Steigeisen'),
+    mitSkins(kleid('Waffe', 'Werkzeug', 'Dachdeckerbeil', 'Kupferhammer mit Patina', 'Kletterhaken als Schwalbe'), 'Schieferhammer mit Holzgriff', 'Wurfziegel', 'Kupferblech'),
+    ...zubehoer(['Seil quer', 'Rucksack mit Ziegeln', 'Klappleiter', 'Umhang aus Segeltuch', 'Köcher mit Zirkel'], ['Schrauben als Ohrringe', 'Maßband', 'fingerlose Handschuhe', 'Dachkatze', 'Armband von Opa Onno']),
     FARBDESIGNS,
   ],
 };
@@ -45,7 +50,7 @@ export const TILDAS_KOPF: Sammlung = {
 export const ONNOS_KOPF: Sammlung = {
   figur: 'onno', name: 'Onno', beispiel: 'Nase etwas größer, Bart dunkler', kopf: 0.10, gross: 1.28,
   start: 'mischen',
-  gewaehlt: { Gesicht: 'B', Bart: 'D', Haare: 'D', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Farbe: 'A' },
+  gewaehlt: { Gesicht: 'B', Bart: 'D', Haare: 'D', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Ruecken: 'A', Extra: 'A', Farbe: 'A' },
   titel: 'Onno',
   frage: 'Im Spiel: Gesicht B, Bart D, Haare D, alles andere A',
   modell: 'modelle/koepfe-onno.glb',
@@ -57,14 +62,15 @@ export const ONNOS_KOPF: Sammlung = {
     { buchstabe: JETZT, name: 'Grundform', text: 'Der erste Kopf zum Vergleich' },
   ],
   teile: [
-    { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'gutmütig', B: 'wettergegerbt', C: 'vornehm', D: 'Narbe und krumme Nase', [JETZT]: 'Grundform' } },
-    { netz: 'Bart', name: 'Bart', varianten: { A: 'lang und weich', B: 'wild', C: 'gestutzt, gezwirbelt', D: 'geflochten', [JETZT]: 'Grundform' } },
+    mitSkins({ netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'gutmütig', B: 'wettergegerbt', C: 'vornehm', D: 'Narbe und krumme Nase', [JETZT]: 'Grundform' } }, 'Augenklappe', 'Anker an der Schläfe', 'buschige weiße Brauen', 'Messingbrille', 'rote Wangen'),
+    mitSkins({ netz: 'Bart', name: 'Bart', varianten: { A: 'lang und weich', B: 'wild', C: 'gestutzt, gezwirbelt', D: 'geflochten', [JETZT]: 'Grundform' } }, 'zwei Zöpfe', 'mit Muscheln', 'vom Wind zur Seite geweht', 'Schnauzer mit Kinnbart'),
     { netz: 'Haare', name: 'Haare', varianten: { A: 'schulterlang', B: 'zerzaust', C: 'kurz', D: 'kleiner Zopf', [JETZT]: 'Grundform' } },
-    kleid('Kopfschmuck', 'Mütze', 'weiße Kapitänsmütze', 'rote Wollmütze', 'gelber Südwester'),
-    kleid('Oberteil', 'Oberteil', 'Kapitänsmantel', 'Seemannspullover', 'Fischerweste mit Netz'),
-    kleid('Unterteil', 'Unterteil', 'Wathose mit Hosenträgern', 'weite Seemannshose', 'gestreifte Wollhose'),
-    kleid('Schuhe', 'Schuhe', 'Stulpenstiefel mit Schnallen', 'Taucherschuhe', 'Fellstiefel mit Tau'),
-    kleid('Waffe', 'Waffe', 'grüne Messinglaterne', 'kleiner Leuchtturm', 'Fischerkugel im Netz'),
+    mitSkins(kleid('Kopfschmuck', 'Mütze', 'weiße Kapitänsmütze', 'rote Wollmütze', 'gelber Südwester'), 'Taucherhelm', 'geölte Wollkapuze'),
+    mitSkins(kleid('Oberteil', 'Oberteil', 'Kapitänsmantel', 'Seemannspullover', 'Fischerweste mit Netz'), 'Ölmantel mit Holzknebeln', 'Robbenfelljacke'),
+    mitSkins(kleid('Unterteil', 'Unterteil', 'Wathose mit Hosenträgern', 'weite Seemannshose', 'gestreifte Wollhose'), 'Ölhose mit Flicken', 'Hose mit Tampen als Gürtel'),
+    mitSkins(kleid('Schuhe', 'Schuhe', 'Stulpenstiefel mit Schnallen', 'Taucherschuhe', 'Fellstiefel mit Tau'), 'Gummistiefel mit rotem Rand', 'Stiefel mit Korksohle'),
+    mitSkins(kleid('Waffe', 'Waffe', 'grüne Messinglaterne', 'kleiner Leuchtturm', 'Fischerkugel im Netz'), 'Schiffsglocke', 'Kugelfischlaterne'),
+    ...zubehoer(['Rettungsring', 'Fischernetz', 'Anker', 'Umhang aus Segel', 'Seesack'], ['Pfeife', 'Kompass', 'Schlüsselbund', 'Ohrring mit Perle', 'Möwe auf der Schulter']),
     FARBDESIGNS,
   ],
 };
@@ -72,7 +78,7 @@ export const ONNOS_KOPF: Sammlung = {
 export const ADNAYAS_KOPF: Sammlung = {
   figur: 'adnaya', name: 'Adnaya', beispiel: 'Haare etwas röter, Zöpfchen kleiner', kopf: -0.82, gross: 0.72, mitte: 0.5, ganz: 1.35,
   start: 'mischen',
-  gewaehlt: { Gesicht: 'A', Haare: 'A', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Farbe: 'A' },
+  gewaehlt: { Gesicht: 'A', Haare: 'A', Kopfschmuck: 'A', Oberteil: 'A', Unterteil: 'A', Schuhe: 'A', Waffe: 'A', Ruecken: 'A', Extra: 'A', Farbe: 'A' },
   titel: 'Adnaya',
   frage: 'Im Spiel: alles A',
   modell: 'modelle/koepfe-adnaya.glb',
@@ -84,26 +90,27 @@ export const ADNAYAS_KOPF: Sammlung = {
     { buchstabe: JETZT, name: 'Grundform', text: 'Der erste Kopf zum Vergleich' },
   ],
   teile: [
-    { netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'verträumt', B: 'frech', C: 'trotzig', D: 'strahlend', [JETZT]: 'Grundform' } },
-    { netz: 'Haare', name: 'Haare', varianten: { A: 'weiche Locken', B: 'explodiert', C: 'Lockenzöpfchen', D: 'Ringellocken mit Mondspange', [JETZT]: 'Grundform' } },
-    kleid('Kopfschmuck', 'Mütze', 'Schlafmütze mit Mondanhänger', 'Eisbärmütze mit Bommeln', 'Krone aus Pappe'),
-    kleid('Oberteil', 'Oberteil', 'Kapuzenpulli mit Halbmond', 'Strickjacke mit Holzknöpfen', 'gelbe Regenjacke'),
-    kleid('Unterteil', 'Unterteil', 'Pumphose mit Planeten', 'Latzhose mit Mondtasche', 'Schlafanzughose mit Sternen'),
-    kleid('Schuhe', 'Schuhe', 'Häschen-Hausschuhe', 'silberne Mondstiefel', 'Ringelsocken'),
-    kleid('Waffe', 'Spielzeug', 'Papptrichter', 'Mondrassel', 'Spieltrommel'),
+    mitSkins({ netz: 'Gesicht', name: 'Gesicht', varianten: { A: 'verträumt', B: 'frech', C: 'trotzig', D: 'strahlend', [JETZT]: 'Grundform' } }, 'Sternchen auf den Wangen', 'Marmeladenfleck', 'rosige Bäckchen', 'Katzenschnurrhaare', 'verschlafene Augen'),
+    mitSkins({ netz: 'Haare', name: 'Haare', varianten: { A: 'weiche Locken', B: 'explodiert', C: 'Lockenzöpfchen', D: 'Ringellocken mit Mondspange', [JETZT]: 'Grundform' } }, 'bunte Haarspangen', 'Lockenzopf ganz oben', 'breites Stirnband', 'Gänseblümchen'),
+    mitSkins(kleid('Kopfschmuck', 'Mütze', 'Schlafmütze mit Mondanhänger', 'Eisbärmütze mit Bommeln', 'Krone aus Pappe'), 'Astronautenhelm aus Karton', 'Kapuze mit Hasenohren'),
+    mitSkins(kleid('Oberteil', 'Oberteil', 'Kapuzenpulli mit Halbmond', 'Strickjacke mit Holzknöpfen', 'gelbe Regenjacke'), 'Schlafanzugoberteil mit Sternen', 'Ringelshirt mit Rüschen'),
+    mitSkins(kleid('Unterteil', 'Unterteil', 'Pumphose mit Planeten', 'Latzhose mit Mondtasche', 'Schlafanzughose mit Sternen'), 'Cordhose mit Herzflicken', 'Tüllrock über Ringelhose'),
+    mitSkins(kleid('Schuhe', 'Schuhe', 'Häschen-Hausschuhe', 'silberne Mondstiefel', 'Ringelsocken'), 'Gummistiefel mit Sternen', 'Schnürstiefelchen mit Flügeln'),
+    mitSkins(kleid('Waffe', 'Spielzeug', 'Papptrichter', 'Mondrassel', 'Spieltrommel'), 'Topfdeckel als Becken', 'Spieluhr mit Kurbel'),
+    ...zubehoer(['Schmusedecke als Umhang', 'Bärenrucksack', 'Flügel aus Pappe', 'Mondkissen', 'Spielzeugrakete'], ['Teddy an der Hand', 'Holzperlenkette', 'Schnuller an Sternenkette', 'zwei verschiedene Socken', 'Armbänder mit Glöckchen']),
     FARBDESIGNS,
   ],
 };
 
 /** Die neueste Sammlung steht vorn und ist voreingestellt. Andere über `?figur=tilda`. */
 const zug = (id: string, name: string, blick: number, mitte: number, hoch: number, breit: number): Zug => ({ id, name, blick, mitte, hoch, breit });
-const KAIS = (n: string[]): Record<string, string> => Object.fromEntries(n.map((x, i) => ['ABCDEFGHIJK'[i]!, x]));
+const KAIS = (n: string[]): Record<string, string> => Object.fromEntries(n.map((x, i) => ['ABCDEFGHIJKLMNOP'[i]!, x]));
 
 export const PAPA_KAI: Sammlung = {
   figur: 'kai', name: 'Beepbob', beispiel: 'Helm von B, aber mit Visier, Kanone dicker', kopf: 0.56, gross: 1.25,
   titel: 'Beepbob',
   frage: 'Welcher Anzug passt zu Beepbob?',
-  gewaehlt: { Helm: 'K', Oberteil: 'K', Unterteil: 'K', Schuhe: 'K', Fluegel: 'K', Kanone: 'K', Schwert: 'K', Farbe: 'K' },
+  gewaehlt: { Gesicht: 'A', Haare: 'A', Helm: 'K', Oberteil: 'K', Unterteil: 'K', Schuhe: 'K', Fluegel: 'K', Kanone: 'K', Schwert: 'K', Ruecken: 'A', Extra: 'A', Farbe: 'K' },
   modell: 'modelle/entwuerfe-kai.glb',
   figurweise: {
     zuege: [zug('stehen', 'Stehen', 0, 1.24, 2.75, 1.75), zug('rennen', 'Rennen', 0.75, 1.2, 2.75, 1.9), zug('schuss', 'Schuss', 1.0, 1.24, 2.9, 2.5), zug('schwert', 'Schwert', 0.55, 1.32, 3.2, 2.7), zug('flug', 'Fliegen', 0.1, 1.55, 3.3, 2.5), zug('feger', 'Feger', 0.85, 0.95, 2.6, 2.3)],
@@ -136,23 +143,27 @@ export const PAPA_KAI: Sammlung = {
     { buchstabe: 'J', name: 'Astronaut', text: 'Glaskugel mit Leuchtgesicht, schwebende Lichtfedern, Ringkanone, Ringklinge' },
   ],
   teile: [
-    { netz: 'Helm', name: 'Helm', varianten: KAIS(['Strahlenkranz', 'Raubvogel', 'Taucherglocke', 'Rennfahrer', 'Kristallkamm', 'Halbmond', 'Falke mit Sonne', 'zwei Linsen', 'Käfer', 'Glaskugel', 'wie B']) },
-    { netz: 'Oberteil', name: 'Oberteil', varianten: KAIS(['klassisch', 'spitz und schlank', 'wuchtig', 'schnittig', 'Kristallschultern', 'Lamellen', 'Prunkkragen', 'geflickt', 'Panzer eines Käfers', 'glatt und rund', 'wie A']) },
-    { netz: 'Unterteil', name: 'Unterteil', varianten: KAIS(['klassisch', 'Schienen mit Dorn', 'wuchtige Klötze', 'schlank', 'gerippte Schienen', 'mit Bronzegürtel', 'langer Schurz', 'mit Werkzeugtasche', 'schlank ohne Schurz', 'glatt und rund', 'wie A']) },
-    { netz: 'Schuhe', name: 'Stiefel', varianten: KAIS(['kantig', 'mit sechs Ecken', 'breit und schwer', 'weich gerundet', 'geschliffen', 'gepanzert', 'schmal', 'grob', 'Käferfüße', 'rund', 'wie A']) },
-    { netz: 'Fluegel', name: 'Flügel', varianten: KAIS(['Schwan', 'Rabe', 'Triebwerke', 'Jet', 'Kristall', 'Fächer', 'Falke', 'Sonnensegel', 'Libelle', 'Lichtfedern', 'wie D']) },
-    { netz: 'Kanone', name: 'Kanone', varianten: KAIS(['Zwillingsschiene', 'Klaue', 'Drehkanone', 'Triebwerk', 'Prisma', 'Drachenmaul', 'Sonnenscheibe', 'Spulen', 'Stachel', 'Ringe', 'wie D']) },
+    mitSkins({ netz: 'Gesicht', name: 'Gesicht', kleid: true, varianten: { A: 'wie der Helm' } }, 'Visier hochgeklappt', 'schmaler Leuchtstreifen', 'zwei Kameraaugen', 'Kampfspuren', 'Anzeigen im Glas'),
+    mitSkins({ netz: 'Haare', name: 'Haare', kleid: true, varianten: { A: 'nichts, wie im Spiel' } }, 'kurzer grauer Bart', 'Kabelzopf', 'Kühlrippenkamm', 'zerzauste Haare, Helm im Nacken', 'Glasfasern'),
+    { netz: 'Helm', name: 'Helm', varianten: KAIS(['Strahlenkranz', 'Raubvogel', 'Taucherglocke', 'Rennfahrer', 'Kristallkamm', 'Halbmond', 'Falke mit Sonne', 'zwei Linsen', 'Käfer', 'Glaskugel', 'wie B', 'schwer mit Kinnschutz', 'Stirnkamm aus Stahl', 'Flieger mit Atemmaske', 'Ritterhelm mit Sehschlitz']) },
+    { netz: 'Oberteil', name: 'Oberteil', varianten: KAIS(['klassisch', 'spitz und schlank', 'wuchtig', 'schnittig', 'Kristallschultern', 'Lamellen', 'Prunkkragen', 'geflickt', 'Panzer eines Käfers', 'glatt und rund', 'wie A', 'mit Reaktor', 'breite Nietenschultern', 'offener Rahmen', 'verkratzt und geschweißt']) },
+    { netz: 'Unterteil', name: 'Unterteil', varianten: KAIS(['klassisch', 'Schienen mit Dorn', 'wuchtige Klötze', 'schlank', 'gerippte Schienen', 'mit Bronzegürtel', 'langer Schurz', 'mit Werkzeugtasche', 'schlank ohne Schurz', 'glatt und rund', 'wie A', 'Hydraulik', 'schwarzes Gewebe', 'Lamellenschurz', 'Werkzeugfächer', 'Zahnradknie']) },
+    { netz: 'Schuhe', name: 'Stiefel', varianten: KAIS(['kantig', 'mit sechs Ecken', 'breit und schwer', 'weich gerundet', 'geschliffen', 'gepanzert', 'schmal', 'grob', 'Käferfüße', 'rund', 'wie A', 'Magnetstiefel', 'drei Düsen', 'Krallenfüße', 'Federstahl', 'Kettenlaufwerk']) },
+    { netz: 'Fluegel', name: 'Flügel', varianten: KAIS(['Schwan', 'Rabe', 'Triebwerke', 'Jet', 'Kristall', 'Fächer', 'Falke', 'Sonnensegel', 'Libelle', 'Lichtfedern', 'wie D', 'überlappende Klingen']) },
+    { netz: 'Kanone', name: 'Kanone', varianten: KAIS(['Zwillingsschiene', 'Klaue', 'Drehkanone', 'Triebwerk', 'Prisma', 'Drachenmaul', 'Sonnenscheibe', 'Spulen', 'Stachel', 'Ringe', 'wie D', 'klappt beim Laden auf', 'gebürsteter Stahl']) },
     { netz: 'Schwert', name: 'Schwert', varianten: KAIS(['Engelsklinge', 'gezackte Sichel', 'Hackbeil', 'Florett', 'Splitter', 'gebogen', 'Sichelschwert', 'Leuchtröhre', 'doppelt', 'Ringklinge', 'großes Hackbeil']) },
+    ...zubehoer(['Rückentank', 'Begleitdrohne'], ['Werkzeugarm', 'Anzeige am Handgelenk', 'Gürtel mit Energiezellen', 'Adnayas Zeichen', 'Scheinwerfer']),
     { netz: 'Farbe', name: 'Farbe', varianten: KAIS(['Titan und Schwarz', 'ganz schwarz', 'Gusseisen', 'Chrom', 'Blaustahl', 'Schwarz und Bronze', 'dunkles Titan', 'gebrauchter Stahl', 'schwarzgrün', 'helles Titan', 'wie C']) },
   ],
 };
 
-const SOJINAS = (x: string[]): Record<string, string> => Object.fromEntries(x.map((q, i) => ['ABCDEFGH'[i]!, q]));
+/** Entwürfe A bis H, danach ab I die Einzelteile für Skins aus blender/sojina_skins.py. */
+const SOJINAS = (x: string[], skins: string[] = []): Record<string, string> => Object.fromEntries([...x.map((q, i) => ['ABCDEFGH'[i]!, q]), ...skins.map((q, i) => ['IJKLM'[i]!, q])]);
 export const SOJINA: Sammlung = {
   figur: 'sojina', name: 'Sojina', beispiel: 'Rock etwas länger, Krone kleiner', kopf: 0.2, gross: 0.98,
   titel: 'Sojina', start: 'H',
-  mischung: { buchstabe: 'H', wahl: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Farbe: 'E' } },
-  gewaehlt: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Farbe: 'E' },
+  mischung: { buchstabe: 'H', wahl: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Ruecken: 'A', Extra: 'A', Farbe: 'E' } },
+  gewaehlt: { Gesicht: 'G', Krone: 'A', Haare: 'F', Oberteil: 'H', Unterteil: 'H', Schwert: 'G', Stiefel: 'F', Ruecken: 'A', Extra: 'A', Farbe: 'E' },
   frage: 'Welcher Entwurf passt zu Sojina?',
   modell: 'modelle/entwuerfe-sojina.glb',
   figurweise: {
@@ -180,13 +191,15 @@ export const SOJINA: Sammlung = {
     { buchstabe: 'G', name: 'Rüstung', text: 'Ohne Kleid: volle Plattenrüstung mit kurzem Waffenrock' },
   ],
   teile: [
-    { netz: 'Gesicht', name: 'Gesicht', varianten: SOJINAS(['kühl', 'streng', 'freundlicher', 'markant', 'selbstsicher', 'Eisaugen', 'entschlossen']) },
-    { netz: 'Krone', name: 'Schmuck', varianten: SOJINAS(['sieben Karospitzen', 'Kriegerreif', 'Knotenkrone', 'hohe Königskrone', 'Silberzweige', 'Eiskristalle', 'Flügelreif']) },
-    { netz: 'Haare', name: 'Haare', varianten: SOJINAS(['wie gezeichnet', 'vorn zurückgenommen', 'Zöpfe am Gesicht', 'Seitenscheitel', 'Flechtkranz', 'extra lang', 'Kriegszöpfe']) },
-    { netz: 'Oberteil', name: 'Oberteil', varianten: SOJINAS(['Puffärmel und Strahlenmieder', 'Schulterplatten und Armschienen', 'weite Glockenärmel', 'Brustpanzer', 'Fellkragen und Tuch', 'schulterfrei mit Halsband', 'volle Rüstung', 'schulterfrei mit Armschienen']) },
-    { netz: 'Unterteil', name: 'Unterteil', varianten: SOJINAS(['weit mit Bogensaum', 'vorn geschlitzt', 'bodenlang mit Knotenborte', 'Hüftplatten, vorn kürzer', 'knielang', 'Blütenblätter', 'kurzer Waffenrock mit Beinplatten', 'B mit Saum von A']) },
-    { netz: 'Schwert', name: 'Schwert', varianten: SOJINAS(['Skizze', 'lang und schlank', 'Blattklinge', 'Königsschwert', 'gewellt', 'Kristall', 'Runenschwert']) },
+    { netz: 'Gesicht', name: 'Gesicht', varianten: SOJINAS(['kühl', 'streng', 'freundlicher', 'markant', 'selbstsicher', 'Eisaugen', 'entschlossen'], ['blaue Kriegsbemalung', 'goldene Linien', 'Narbe', 'Smaragdaugen', 'Punkte auf der Stirn']) },
+    { netz: 'Krone', name: 'Schmuck', varianten: SOJINAS(['sieben Karospitzen', 'Kriegerreif', 'Knotenkrone', 'hohe Königskrone', 'Silberzweige', 'Eiskristalle', 'Flügelreif'], ['Eisenhelm mit Bronzevogel', 'Eichenlaub in Gold', 'Hirschgeweih', 'Reif mit Mondstein']) },
+    { netz: 'Haare', name: 'Haare', varianten: SOJINAS(['wie gezeichnet', 'vorn zurückgenommen', 'Zöpfe am Gesicht', 'Seitenscheitel', 'Flechtkranz', 'extra lang', 'Kriegszöpfe'], ['viele dünne Zöpfchen', 'halb hochgesteckt', 'Seitenzopf']) },
+    { netz: 'Oberteil', name: 'Oberteil', varianten: SOJINAS(['Puffärmel und Strahlenmieder', 'Schulterplatten und Armschienen', 'weite Glockenärmel', 'Brustpanzer', 'Fellkragen und Tuch', 'schulterfrei mit Halsband', 'volle Rüstung', 'schulterfrei mit Armschienen'], ['Mieder mit Knotenstickerei', 'Kettenhemd', 'Wolfsfellkragen', 'Drachenpanzer', 'weite Ärmel mit Goldborte']) },
+    { netz: 'Unterteil', name: 'Unterteil', varianten: SOJINAS(['weit mit Bogensaum', 'vorn geschlitzt', 'bodenlang mit Knotenborte', 'Hüftplatten, vorn kürzer', 'knielang', 'Blütenblätter', 'kurzer Waffenrock mit Beinplatten', 'B mit Saum von A'], ['lang und kariert', 'Lederstreifen', 'drei Lagen mit Knotenborte', 'kurz über gepanzerten Beinen']) },
+    { netz: 'Schwert', name: 'Schwert', varianten: SOJINAS(['Skizze', 'lang und schlank', 'Blattklinge', 'Königsschwert', 'gewellt', 'Kristall', 'Runenschwert'], ['Drachenkopf am Knauf', 'Bronzeblatt', 'grüner Kristall', 'eingelegtes Knotenband']) },
     { netz: 'Stiefel', name: 'Stiefel', varianten: SOJINAS(['Skizze', 'mit Beinplatte', 'Knotenband', 'Metall', 'Fell und Schnürung', 'hoch und schlank', 'Panzerstiefel']) },
+    { netz: 'Ruecken', name: 'Rücken', kleid: true, varianten: { A: 'nichts, wie im Spiel', ...SOJINAS([], ['Mantel mit Brosche', 'ovaler Holzschild', 'Schwertscheide mit Gold', 'kurzer Fellumhang', 'kariertes Schultertuch']) } },
+    { netz: 'Extra', name: 'Accessoire', kleid: true, varianten: { A: 'nichts, wie im Spiel', ...SOJINAS([], ['goldener Halsreif', 'Gürtel mit Knotenschnalle', 'Schlangenreife', 'Trinkhorn', 'Beutel mit Runensteinen']) } },
     { netz: 'Farbe', name: 'Farbe', varianten: SOJINAS(['Türkis, Silber, Aquamarin', 'Dunkelblau, Smaragd', 'Petrol, Gold, Saphir', 'Blau, Stahl, Amethyst', 'Türkisgrün, Bronze, Bernstein', 'Eisblau, Diamant', 'Petrol, dunkler Stahl']) },
   ],
 };

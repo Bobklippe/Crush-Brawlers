@@ -12,7 +12,10 @@ import koepfe as KO
 from tilda import bez, glatt
 
 STOFF, STOFF2, AKZENT, SPITZE, METALL, METALL2, JUWEL, FUNKE, LEDER, LEDER2, KLINGE, FUTTER = range(12)
-def ton(slot, hell=1.0): return ((slot + .5) / 16, hell * .5, 0.0)
+# Echte Farben für Teile, die immer gleich aussehen sollen, egal welches Farbdesign gewählt ist (Gold bleibt Gold)
+GOLD, BRONZE, SILBER, EISEN = farbe("#c9973c"), farbe("#a5683a"), farbe("#c3cbd3"), farbe("#59616c")
+def ton(slot, hell=1.0): return (slot[0] * hell, slot[1] * hell, max(slot[2] * hell, .02)) if isinstance(slot, tuple) else ((slot + .5) / 16, hell * .5, 0.0)
+def metallisch(slot): return slot in (METALL, METALL2, KLINGE, GOLD, BRONZE, SILBER, EISEN)
 
 # Heller Hauttyp, goldblondes Haar
 KO.HAUT = T.HAUT = HAUT = farbe("#dfa587"); KO.HAUT2 = T.HAUT2 = HAUT2 = farbe("#bd7a62"); KO.ROUGE = farbe("#d4705e")
@@ -73,7 +76,7 @@ class Kleidform(Form):
 
     def band(self, bahn, breit, slot, gew, hoch=.004, hell=1.0, quer=None, seg=6, mat=None, eck=2.0):
         r = breit if isinstance(breit, list) else [breit] * len(bahn)
-        self.schlauch(bahn, [(b, min(hoch, b)) for b in r], ton(slot, hell) if isinstance(slot, int) else slot, seg, (GLANZ if slot in (METALL, METALL2, KLINGE) else MATT) if mat is None else mat, gew, quer=quer, eck=eck)
+        self.schlauch(bahn, [(b, min(hoch, b)) for b in r], ton(slot, hell), seg, (GLANZ if metallisch(slot) else MATT) if mat is None else mat, gew, quer=quer, eck=eck)
 
     def juwel(self, o, u, v, b, h, dick, gew, slot=JUWEL, fassung=METALL, rund=False):
         """Geschliffener Stein als Karo in der Ebene u, v, mit Fassung und hellem Kern. Von beiden Seiten gleich."""
@@ -190,7 +193,8 @@ VORN = [48]
 SPAR = [False]
 def haare(F, b):
     """Langes glattes Haar. Von einem Scheitel laufen flache Bänder über den Kopf, hinter dem Ohr oder davor herab und enden ausgefranst."""
-    v = {"A": {}, "B": dict(vorn=0, zurueck=True), "C": dict(schlaefe=True), "D": dict(scheitel=-.045, einseitig=True), "E": dict(kranz=True, vorn=5), "F": dict(lang=.14, vorn=9, welle=.012), "G": dict(vorn=0, zurueck=True, schlaefe=True)}[b]
+    v = {"A": {}, "B": dict(vorn=0, zurueck=True), "C": dict(schlaefe=True), "D": dict(scheitel=-.045, einseitig=True), "E": dict(kranz=True, vorn=5), "F": dict(lang=.14, vorn=9, welle=.012), "G": dict(vorn=0, zurueck=True, schlaefe=True),
+         "I": dict(lang=.14, vorn=7, zoepfchen=True), "J": dict(vorn=0, zurueck=True, lang=.06)}[b]
     r = random.Random(ord(b)); G = Kleidform(); H = KO.Frisur(G, ord(b)); H.haube((0, .25, 1.0), KO.rand_glatt(1.724), 80, 8, .016, .0026)
     if SPAR[0]: G.c = [haarfarbe(.34, 0)] * len(G.p)
     G.p = [KT(p) for p in G.p]; anhaengen(F, G)
@@ -228,6 +232,10 @@ def haare(F, b):
                 F.schlauch(bahn, [(.0135 * c, .0065 * c) for c in (.5, .9, 1, 1, 1, 1, .95, .8, .4)], [haarfarbe(.08 + .45 * j / 8, streu) for j in range(9)], 6, gewichte={"kopf": 1}, quer=tuple((bahn[8] - bahn[0]).cross(bahn[4] - KT(KO.KOPF)).normalized()), eck=1.5)
         if v.get("schlaefe"):      # je ein dünner Zopf neben dem Gesicht
             zopf(F, [KT((q * .128, -.092, 1.668)), KT((q * .160, -.108, 1.600)), Vector((q * .172, -.118, 1.62)), Vector((q * .160, -.140, 1.48)), Vector((q * .140, -.176, 1.34)), Vector((q * .136, -.172, 1.17))], 20, .0095, "haar_v" + ("l" if q > 0 else "r"))
+    if v.get("zoepfchen"):         # viele dünne Zöpfchen zwischen dem offenen Haar
+        for q in (1, -1):
+            for i in range(3): zopf(F, [KT((q * (.118 + .012 * i), -.100 + .022 * i, 1.680)), KT((q * (.150 + .006 * i), -.106 + .022 * i, 1.600)), Vector((q * (.166 + .012 * i), -.128 + .026 * i, 1.60)), Vector((q * (.158 + .012 * i), -.150 + .024 * i, 1.46)), Vector((q * (.138 + .014 * i), -.190 + .022 * i, 1.32)), Vector((q * (.132 + .014 * i), -.184 + .020 * i, 1.12 - .05 * (i % 2)))], 17, .0088, "haar_v" + ("l" if q > 0 else "r"))
+            for i in range(3): w = math.radians(22 + 24 * i); x, y = math.sin(w) * .205, .100 + .135 * math.cos(w); zopf(F, [KT((q * math.sin(w) * .110, .060 + .110 * math.cos(w), 1.735)), KT((q * math.sin(w) * .165, .040 + .150 * math.cos(w), 1.660)), Vector((q * x, y, 1.62)), Vector((q * x, y + .004, 1.42)), Vector((q * x * .97, y + .004, 1.22)), Vector((q * x * .95, y, .98 + .05 * (i % 2)))], 22, .0088, "haar_h" + ("l" if q > 0 else "r"))
     if v.get("kranz"):             # geflochtener Kranz hinter der Krone
         p = [KT((math.sin(w) * .158, .030 - math.cos(w) * .095, 1.735 - .040 * abs(math.sin(w)) + .02)) for w in (math.radians(-125 + 250 * i / 12) for i in range(13))]; zopf(F, p, 34, .0135, None, perle=False)
     zopf(F, [KT((0, .150, 1.700)), KT((0, .186, 1.660)), Vector((0, .226, 1.66)), Vector((0, .230, 1.50)), Vector((0, .226, 1.34)), Vector((0, .220, 1.18)), Vector((0, .216, 1.02 - lang))], 34, .0150, "flecht")
@@ -375,7 +383,7 @@ class Rock:
         F.ringe(R, C, MATT, G)
     def linie(self, F, t, breit, slot, von=-180, bis=180, n=73, hoch=.004, welle=None, ab=.004, mat=None, hell=1.0):
         W = [math.radians(von + (bis - von) * i / (n - 1)) for i in range(n)]; T_ = [t + (welle(i) if welle else 0) for i in range(n)]; p = [self.punkt(a, u, ab) for a, u in zip(W, T_)]
-        F.schlauch(p, [(breit, hoch)] * n, ton(slot, hell), 5, (GLANZ if slot in (METALL, METALL2) else MATT) if mat is None else mat, [rockgewicht(q, a, u) for q, a, u in zip(p, W, T_)], quer=(0, 0, 1))
+        F.schlauch(p, [(breit, hoch)] * n, ton(slot, hell), 5, (GLANZ if metallisch(slot) else MATT) if mat is None else mat, [rockgewicht(q, a, u) for q, a, u in zip(p, W, T_)], quer=(0, 0, 1))
     def knoten(self, F, t, hub, slot, von=-180, bis=180, n=145, schritt=6, breit=.0042):
         for ph in (0, math.pi): self.linie(F, t, breit, slot, von, bis, n, .0035, lambda i: hub * math.sin(ph + i * math.pi / schritt), .005)
 
@@ -465,7 +473,7 @@ def strahlen(F, p, oben, unten, slot=AKZENT, winkel=(0, 14, 29, 46), spitze=None
 
 def guertel(F, p, z, breit, slot, kurve=None, schnalle=True):
     k = kurve or (lambda a: z - .020 * math.exp(-(a / .8) ** 2)); W = [2 * math.pi * i / 48 - math.pi for i in range(49)]
-    F.schlauch([p(a, k(a), .014) for a in W], [(breit, .007)] * 49, ton(slot), 8, GLANZ if slot in (METALL, METALL2) else MATT, [rumpfgewicht(k(a)) for a in W], quer=(0, 0, 1), eck=3)
+    F.schlauch([p(a, k(a), .014) for a in W], [(breit, .007)] * 49, ton(slot), 8, GLANZ if metallisch(slot) else MATT, [rumpfgewicht(k(a)) for a in W], quer=(0, 0, 1), eck=3)
     for v in (1, -1): F.schlauch([p(a, k(a) + v * breit * .92, .018) for a in W], .0028, ton(METALL), 5, GLANZ, [rumpfgewicht(k(a)) for a in W])
     if schnalle:
         o = p(0, k(0), .024); g = rumpfgewicht(k(0)); F.juwel(o, X, Z, .021, .027, .011, g)
@@ -588,7 +596,7 @@ def halsband(F):
 
 def glocke(F):
     """Weiter Ärmel, der am Unterarm aufgeht."""
-    a, r1, b, r2 = armpunkte(); O = [(a + Vector((-.05, 0, .010)), .052, {"brust": .7, "oberarm.L": .3}), (a, .068, {"brust": .3, "oberarm.L": .7}), (a + r1 * .3, .063, OG), (a + r1 * .7, .056, OG), (b, .056, {"oberarm.L": .5, "unterarm.L": .5})]
+    a, r1, b, r2 = armpunkte(); O = [(a + Vector((-.055, 0, .010)), .068, {"brust": .7, "oberarm.L": .3}), (a, .079, {"brust": .3, "oberarm.L": .7}), (a + r1 * .3, .072, OG), (a + r1 * .7, .059, OG), (b, .056, {"oberarm.L": .5, "unterarm.L": .5})]
     d = r2.normalized(); R, C, G = [], [], []; n = 24
     for o, r, g in O: R.append(ringum(o, r1.normalized(), r, n)); C += [ton(STOFF, .95)] * n; G += [g] * n
     for t, r, slot in ((.25, .068, STOFF), (.55, .092, STOFF), (.80, .124, STOFF), (.801, .124, STOFF2), (.98, .150, STOFF2), (.981, .150, FUTTER), (.90, .13, FUTTER), (.5, .07, FUTTER)):
@@ -736,6 +744,8 @@ def stiefel(F, b):
     F.spiegle(s)
 
 
+# Weitere Einzelteile für Skins, `(Teil, Buchstabe)` -> Funktion, eingetragen in sojina_skins.py
+NEU = {}
 BUCHSTABEN = "ABCDEFG"
 TEILE = {"Gesicht": gesicht, "Krone": krone, "Haare": haare, "Oberteil": oberteil, "Unterteil": unterteil, "Schwert": schwert, "Stiefel": stiefel}
 
@@ -743,6 +753,7 @@ TEILE = {"Gesicht": gesicht, "Krone": krone, "Haare": haare, "Oberteil": obertei
 def baue(teil, b=None):
     F = Kleidform()
     if teil == "Koerper": koerper(F)
+    elif (teil, b) in NEU: NEU[teil, b](F)
     else: TEILE[teil](F, b)
     # Echte Farben dürfen nicht wie ein Farbplatz aussehen (Blau genau 0)
     F.c = [c if c[2] == 0 else (c[0], c[1], max(c[2], .02)) for c in F.c]

@@ -9,6 +9,14 @@ export class Controller {
     return [...(navigator.getGamepads?.() ?? [])].filter((g): g is Gamepad => !!g?.connected).map((p) => this.einer(p));
   }
 
+  private startWar = false;
+  /** Start oder Menü wurde gerade gedrückt. Genau einmal je Bild fragen. */
+  start(): boolean {
+    const an = [...(navigator.getGamepads?.() ?? [])].some((g) => !!g?.connected && !!g.buttons[9]?.pressed), neu = an && !this.startWar;
+    this.startWar = an;
+    return neu;
+  }
+
   private einer(p: Gamepad): Eingabe {
     const an = (i: number) => ((p.buttons[i]?.pressed || (p.buttons[i]?.value ?? 0) > 0.4) ? 1 : 0);
     let x = p.axes[0] ?? 0, y = -(p.axes[1] ?? 0);

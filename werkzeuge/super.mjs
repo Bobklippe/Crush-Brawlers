@@ -1,3 +1,4 @@
+import './knapp.mjs';
 // Prüft im Browser: Vorspannfilm, Supertaste E, Stern am Handy, Anleitung. Aufruf: node werkzeuge/super.mjs [adresse]
 process.env.TON_GESPERRT = '1';      // wie bei echten Spielern: Ton erst nach einer Berührung
 const { starteBrowser } = await import('./browser.mjs');

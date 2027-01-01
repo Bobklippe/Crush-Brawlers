@@ -542,6 +542,7 @@ GRUND = {"Gesicht": "A", "Haare": "A", "Kopfschmuck": "A", "Oberteil": "A", "Unt
 
 def baue(koepfe_="ABCD"):
     """Die ganze Figur mit allen Köpfen und Teilen übereinander, dazu je Teil und Buchstabe die Punktbereiche."""
+    import adnaya_skins         # erst hier, weil es selbst aus dieser Datei schöpft
     F = A.bauen(A.KLEINKIND, A.wildlocken); ort = {(t, "A" if t != "Koerper" else ""): st for t, st in trenne(F).items()}
     ort["Gesicht", "0"], ort["Haare", "0"] = F.marken["gesicht"], F.marken["haare"]
     for b in koepfe_: ort["Gesicht", b], ort["Haare", b] = E.kopf(F, b)
@@ -550,6 +551,11 @@ def baue(koepfe_="ABCD"):
             a = len(F.p); f(F)
             if t == "Schuhe": F.spiegeln(a, len(F.p))
             ort[t, b] = [(a, len(F.p))]
+    for (t, b), f in adnaya_skins.NEU.items():
+        a = len(F.p); f(F)
+        if t == "Schuhe": F.spiegeln(a, len(F.p))
+        ort[t, b] = [(a, len(F.p))]
+        print(f"{t}_{b}:", sum(len(q) - 2 for q in F.f if q[0] >= a), "Dreiecke")
     return F, ort
 
 

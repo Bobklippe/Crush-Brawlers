@@ -2,7 +2,8 @@ import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import './stil.css';
 import { haltAktuell, installierKnopf, pruefeFassung } from './aktuell';
-import { Welt } from './bild/welt';
+import { STANDPLATZ } from './bild/kamerafahrt';
+import { HEIMAT, Welt } from './bild/welt';
 import { Controller } from './eingabe/controller';
 import { Tastatur } from './eingabe/tastatur';
 import { TouchGamepad } from './eingabe/touch';
@@ -11,9 +12,11 @@ import { denke } from './regeln/computer';
 import { neueUebung, uebe, werteAus } from './regeln/uebung';
 import { beobachte, neuesGedaechtnis } from './regeln/lernen';
 import { beiAenderung, WAHL, einstellungen, STAERKEN, type Wahl } from './einstellungen';
+import { gleicheAb, skinCode } from './skins';
+import { kamAusEditor } from './sammlung';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
-import { ton } from './klang/ton';
+import { ton, type Kampfstueck } from './klang/ton';
 import { einsetzen } from './namen';
 import { konto } from './netz/konto';
 import { SERVER } from './netz/adresse';
@@ -22,7 +25,7 @@ import { merkeKampf, Schreiber } from './mitschnitt';
 import { Gleichlauf } from './netz/gleichlauf';
 import { freunde } from './netz/freunde';
 import { Spielraum, type Start } from './netz/spielraum';
-import { Lobby, nameVon, Post } from './lobby';
+import { Lobby, nameVon, wertText, Post } from './lobby';
 import { SPIELERFARBEN } from './farben';
 import { istRaum, neuerRaum } from './netz/verbindung';
 import { GREIFER } from './regeln/greifer';
@@ -41,6 +44,8 @@ const flaeche = document.querySelector<HTMLCanvasElement>('#bild')!;
 
 const vorspann = new Vorspann(spielfeld);
 let welt: Welt | null = null;
+/** Spiel verlassen, aber das Fenster durfte nicht zugehen: Nichts rechnet oder klingt mehr. */
+let ruht = false;
 const lobby = new Lobby({ verlasse: zumTitel, anmelden: () => oberflaeche.oeffneRangliste(), vollbild: vollbildBeiFinger });
 const post = new Post({ beitreten: (code) => { zumTitel(); betrete(code); }, clan: () => oberflaeche.oeffneClan() });
 const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe(), starte, zumTitel, {
@@ -50,6 +55,8 @@ const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe()
   zurueck: zurLobby,
   /** Den eben beendeten Kampf ansehen, solange der Rückblick ein Werkzeug des Teams ist. */
   get rueckblick() { return merktTeam() && modus !== 'ueben' ? () => { schreibeWeg(); void gemerkt.finally(() => { location.href = 'arena.html?rueckblick'; }); } : null; },
+  seiteZurueck: () => lobby.seiteZurueck(),
+  ruhe: (an) => { ruht = an; if (an && raum) verlasseRaum(); ton.ruhe(an); },
   gefunden: (code) => betrete(code, true),
   konto: () => { freunde.richteEin(); raum?.meldeDich(); },
   // Neues Kürzel: Auch die Lobby soll es zeigen
@@ -57,6 +64,8 @@ const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe()
 });
 spielfeld.append(post.el);
 const touch = new TouchGamepad(spielfeld);
+oberflaeche.stickplatz = touch;
+oberflaeche.neuStarten = () => { if (modus !== 'online') starte(modus, true); };
 const ohneTouch = (geraet: 'tastatur' | 'controller') => () => { touch.zeige(false); oberflaeche.geraet = geraet; };
 const tastatur = new Tastatur(ohneTouch('tastatur'));
 const controller = new Controller(ohneTouch('controller'));
@@ -160,16 +169,38 @@ function geschieht(liste: readonly Ereignis[], z: Zustand): void {
   if (laeuft) geschehen.hoere(liste, z, wieFigur);
 }
 
-/** Musik passend zum Ort: ruhig auf dem Titel und beim Üben, treibend im Kampf, Stille für den Siegerruf. */
+const STUECKE: Record<ArenaName, Kampfstueck> = { dachgarten: 'dach', leuchtturm: 'turm', traummond: 'mond', traeger: 'traeger', burgruine: 'burg' };
+/** Holt Bild und Musik der nächsten Arena, solange noch niemand kämpft. */
+function bereiteArena(ort: ArenaName): void {
+  welt?.bereite(ort);
+  void ton.halteBereit(STUECKE[ort] ?? 'dach');
+}
+/** So lange wartet eine Runde höchstens auf ihre Klänge, danach beginnt sie ohne. Online wirft die Lobby erst nach 15 Sekunden jemanden hinaus. */
+const TONGEDULD = 8000;
+let tonBis = 0;
+/** Der Kampf steht noch, weil Musik oder Geräusche fehlen. Online warten die anderen dabei von selbst mit. */
+function wartetAufTon(): boolean {
+  if (!tonBis || !laeuft) return false;
+  if (performance.now() < tonBis && !ton.hat(STUECKE[arena.name])) { oberflaeche.netzHinweis(text('klangLaedt')); return true; }
+  tonBis = 0;
+  oberflaeche.netzHinweis(null);
+  return false;
+}
+
+/** Schlagzeug, Bass und Streicher, ohne die wilden Spuren. */
+const MENUEHITZE = 0.36;
+/** Jede Arena hat ihr Lied. Im Menü (Heimat der eigenen Figur) und beim Üben spielt es ruhig, im Kampf treibend, zum Siegerruf ist Stille. */
 function toene(dt: number, steht: boolean): void {
   const kampf = laeuft && modus !== 'ueben';
-  ton.spieleMusik(vorspann.zeigtFilm ? null : !kampf ? 'titel' : jetzt.phase === Phase.Vorbei ? null : arena.dreht ? 'turm' : arena.burg ? 'burg' : arena.mond ? 'mond' : arena.schiff ? 'traeger' : 'kampf');
+  ton.spieleMusik(vorspann.zeigtFilm ? null : kampf && jetzt.phase === Phase.Vorbei ? null : STUECKE[arena.name], !laeuft);
+  if (!laeuft) ton.hitze(MENUEHITZE);
   ton.schwebe(kampf && !!arena.mond && jetzt.schwebeLage === 2);
+  ton.nacht(laeuft && !!arena.burg && istNacht(jetzt));
   ton.daempfe(kampf && (steht || zeitlupe > 0));
   if (laeuft && !steht && arena.dreht) geschehen.meer(dt);
   if (laeuft && !steht && arena.burg) geschehen.burg(dt, istNacht(jetzt));
   if (laeuft && !steht && arena.mond) geschehen.mond(dt);
-  if (laeuft && !steht) geschehen.begleite(jetzt, (i) => werte[i]!.rauswurfAb, wieFigur, kampf, dt * SPIELTEMPO / 100);
+  if (laeuft && !steht) geschehen.begleite(jetzt, (i) => werte[i]!.rauswurfAb, wieFigur, kampf, dt * SPIELTEMPO / 100, (i) => welt?.waffenglut(i) ?? 0);
 }
 
 /** Treffer spürt man am Handy auch in der Hand, eigene Schmerzen stärker als ausgeteilte. */
@@ -286,7 +317,7 @@ function zeigeLobby(): void {
   const r = raum;
   if (!r) return;
   lobby.zeige(r);
-  if (r.stand?.karte && !laeuft) welt?.bereite(r.stand.karte as typeof arena.name);
+  if (r.stand?.karte && !laeuft) bereiteArena(r.stand.karte as ArenaName);
   if (r.stand?.leute.some((m) => m.fassung !== r.ich?.fassung) && !laeuft) void pruefeFassung(() => !laeuft);
   if (laeuft) { if (endeGezeigt && modus === 'online' && r.punkte) oberflaeche.zeigePunkte(r.punkte); } else oberflaeche.zeigeRaum();
 }
@@ -308,7 +339,7 @@ function betrete(code: string, schnell = false): void {
       if (gleich?.scheide(x)) { meldung = einsetzen(text('gegangen'), namen[x.wer]!); meldungBis = performance.now() + 3500; }
     },
     chat: (z) => lobby.chatte(z),
-    hinweis: (n) => lobby.hinweis(einsetzen(text(({ kroneNein: 'kroneAbgelehnt', absage: 'absageVon', neuerChef: 'neuerAnfuehrer' } as const)[n.was]), nameVon(n.name, n.sitz))),
+    hinweis: (n) => lobby.hinweis(einsetzen(text(({ kroneNein: 'kroneAbgelehnt', absage: 'absageVon', neuerChef: 'neuerAnfuehrer', stimme: 'stimmtFuer', entschieden: raum?.stand?.chef === raum?.stand?.ich ? 'hatBestimmt' : 'hatEntschieden' } as const)[n.was]), nameVon(n.name, n.sitz), 'wert' in n ? wertText(n.wert) : '')),
   });
   zeigeLobby();
 }
@@ -332,6 +363,7 @@ function zurLobby(): void {
 
 function starteOnline(s: Start, platz: number): void {
   if (!welt || platz < 0) return;
+  lobby.schliesse();
   neueRunde('online', s.startwert, s.figuren.length, s.figuren, { leben: s.leben, teams: s.teams, wind: !!s.wind, karte: s.karte });
   ich = platz;
   jetzt.kombosImmer = s.kombosImmer;
@@ -343,7 +375,7 @@ function starteOnline(s: Start, platz: number): void {
   namen = s.namen.map((n, i) => nameVon(n, s.sitze[i]!));
   const farben = s.modus === 'teams' ? s.teams : s.figuren.map((_, i) => i);
   oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben, kleider: s.kleider ?? [] });
-  welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? []);
+  welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? [], s.skins ?? []);
   schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...s.figuren], namen: [...namen], farben: [...farben], kleider: s.figuren.map((_, i) => s.kleider?.[i] ?? 0), start: s.startwert, regeln: { leben: s.leben, teams: [...s.teams], wind: !!s.wind } });
   gleich.fest = schreibeMit;
   if (mitFinger) touch.zeige(true);
@@ -354,6 +386,7 @@ function rechne(e: readonly Eingabe[]): void {
   // Beim Üben bleibt es windstill, sonst wären die Kombos Glückssache. Die Flut kommt auch dort, den Weg nach oben will man ja üben.
   jetzt.windAn = einstellungen.wind && (modus !== 'ueben' || zerteilt(arena)) && jetzt.kaempfer.length > 1 ? 1 : 0;
   davor = kopiere(jetzt);
+  if (!laeuft) return rechneTitel();
   schreibeMit(jetzt.schritt, e, davor);
   const ereignisse = rechneSchritt(jetzt, e, arena, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
@@ -380,7 +413,6 @@ function zeigeStand(): void {
   const voll = (i: number) => (jetzt.kaempfer[i]?.super ?? 0) >= SUPER.voll, meins = voll(modus === 'online' ? ich : 0);
   tastatur.superBereit = [meins, modus === 'zwei' ? voll(1) : meins];
   touch.setzeSuper(meins);
-  touch.setzeStrahl((jetzt.kaempfer[modus === 'online' ? ich : 0]?.strahlRest ?? 0) > 0);
   if (arena.dreht) oberflaeche.wind(jetzt.flutLage === 2 && jetzt.flutRest < 200 ? 0 : jetzt.flutLage, jetzt.flutRichtung, 'flut');
   else if (arena.mond) {
     const s = jetzt.schwebeLage, endet = s === 2 && jetzt.schwebeRest <= SCHWEBEN.zurueck;
@@ -464,19 +496,20 @@ function bild(t: number): void {
   requestAnimationFrame(bild);
   const dt = Math.max(0, (t - letzte) / 1000);
   letzte = t;
-  if (!welt) return;
+  if (!welt || ruht) return;
   freunde.zeigeLage(laeuft && modus !== 'ueben' ? 'kampf' : raum ? 'lobby' : 'da');
   post.ruhe(laeuft && modus === 'online' && !endeGezeigt);
   welt.frei = touch.freierBereich();
   welt.ich = !laeuft || modus === 'zwei' ? -1 : modus === 'online' ? ich : 0;
-  if (oberflaeche.waehlt && !oberflaeche.offen) padMenue();
+  if (controller.start() && laeuft) { if (oberflaeche.pausiert) oberflaeche.schliessePause(); else if (!oberflaeche.waehlt) oberflaeche.oeffne(); }
+  if (oberflaeche.waehlt && (!oberflaeche.offen || oberflaeche.pausiert)) padMenue();
   const tempo = (SPIELTEMPO / 100) * (laeuft && modus === 'ueben' ? uebung.tempo / 100 : 1) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
   oberflaeche.bildrate(dt, () => { const i = welt!.info(); return `${text(i.stufe)} ${i.pixel.join('×')}`; });
   if (hochkant.matches && laeuft && modus !== 'online') atempause = 0.7;
   else if (atempause > 0) atempause -= dt;
   const online = laeuft && modus === 'online';
-  const steht = !online && (oberflaeche.offen || atempause > 0);
-  if (online) onlineBild(dt);
+  const wartet = wartetAufTon(), steht = !online && (oberflaeche.offen || atempause > 0 || wartet);
+  if (online) { if (!wartet) onlineBild(dt); }
   else if (!steht) {
     zeitlupe -= dt;
     // Nach einer langen Pause nicht alles nachholen
@@ -499,16 +532,25 @@ function verschoben(z: Zustand): Zustand {
   return { ...z, kaempfer: z.kaempfer.map((k, i) => ({ ...k, x: k.x + versatz[i]!.x, y: k.y + versatz[i]!.y })) };
 }
 
-/** Auf dem Titel steht die eigene Figur rechts neben der Schrift. */
-function titelbild(z: Zustand): void {
-  Object.assign(z.kaempfer[0]!, { x: 2300, blick: -1 });
+/** Im Hauptmenü steht die eigene Figur an einem festen Platz in ihrer Arena und atmet nur. */
+function titelbild(z: Zustand, zeit = 0): void {
+  z.kaempfer[0] = { ...neuesSpiel(DACHGARTEN, 1).kaempfer[0]!, x: STANDPLATZ[arena.name].x, y: STANDPLATZ[arena.name].y, blick: -1, zeit };
+}
+/** Die Arena dahinter lebt weiter, aber ohne die Figur: Sie zählt so lange als besiegt. */
+function rechneTitel(): void {
+  const zeit = jetzt.kaempfer[0]!.zeit + 1;
+  Object.assign(jetzt.kaempfer[0]!, { leben: 0, lage: Lage.Besiegt, boden: -1 });
+  const e = rechneSchritt(jetzt, [], arena, werte);
+  titelbild(jetzt, zeit);
+  welt?.ereignisse(e.filter((x) => x.wer !== 0), jetzt);
 }
 
 function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[] = einstellungen.figuren, regeln: { leben?: number; teams?: readonly number[]; wind?: boolean; karte?: string } = {}): void {
   schreibeWeg();
   modus = m;
-  // Auf dem Titelbild steht immer der Dachgarten
-  arena = anzahl > 1 ? ARENEN[(regeln.karte ?? einstellungen.arena) as ArenaName] ?? DACHGARTEN : DACHGARTEN;
+  tonBis = anzahl > 1 ? performance.now() + TONGEDULD : 0;
+  // Im Hauptmenü die Heimat der eigenen Figur, sobald sie geladen ist
+  arena = anzahl > 1 ? ARENEN[(regeln.karte ?? einstellungen.arena) as ArenaName] ?? DACHGARTEN : ARENEN[welt?.schauplatz ?? 'dachgarten'];
   // Auf dem Titelbild steht die eigene Figur
   werte = anzahl > 1 ? paar.map((f) => FIGUREN[f]) : [FIGUREN[einstellungen.figuren[0]]];
   laune = startwert;
@@ -530,14 +572,14 @@ function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[
   geschehen.neu();
 }
 
-function starte(m: Modus = 'ueben'): void {
-  if (!welt || (laeuft && !oberflaeche.waehlt)) return;
+function starte(m: Modus = 'ueben', vonVorn = false): void {
+  if (!welt || (laeuft && !vonVorn && !oberflaeche.waehlt)) return;
   const zuerst = !laeuft;
   neueRunde(m, (Date.now() & 0xfffff) + 1);
   laeuft = true;
   oberflaeche.spielt(m);
   if (m === 'ueben') oberflaeche.uebungsleiste(uebung, () => { neueRunde('ueben', laune); oberflaeche.uebungsleiste(uebung); });
-  welt.starte(2, einstellungen.figuren, undefined, arena.name, [einstellungen.kleid[einstellungen.figuren[0]]]);
+  welt.starte(2, einstellungen.figuren, undefined, arena.name, [einstellungen.kleid[einstellungen.figuren[0]]], [skinCode(einstellungen.figuren[0])]);
   if (m !== 'ueben') schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...einstellungen.figuren], namen: [], farben: [0, 1], kleider: [einstellungen.kleid[einstellungen.figuren[0]], 0], start: laune, regeln: m === 'computer' ? { haerte: STAERKEN.indexOf(einstellungen.gegner) } : {} });
   if (mitFinger) {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
@@ -554,19 +596,23 @@ function zeigeTitelbild(): void {
   if (!welt) return;
   laeuft = false;
   void pruefeFassung(() => !laeuft);
+  welt.zumTitel();
+  titelwelt();
+  touch.zeige(false);
+  oberflaeche.zeigeTitel();
+  if (!raum) bereiteArena(einstellungen.arena);
+}
+function titelwelt(): void {
   neueRunde('ueben', 20260101, 1);
   titelbild(jetzt);
   davor = kopiere(jetzt);
-  touch.zeige(false);
-  welt.zumTitel();
-  oberflaeche.zeigeTitel();
 }
 
 // Neue Figur oder neues Design in der Sammlung: gleich auf dem Titelbild zeigen
 let heldWar = '';
-const heldIst = () => { const f = einstellungen.figuren[0]; return `${f} ${einstellungen.kleid[f]}`; };
+const heldIst = () => { const f = einstellungen.figuren[0]; return `${f} ${einstellungen.kleid[f]} ${skinCode(f)}`; };
 beiAenderung(() => {
-  if (!laeuft) welt?.bereite(einstellungen.arena);
+  if (!laeuft && !raum) bereiteArena(einstellungen.arena);
   if (heldWar === heldIst()) return;
   heldWar = heldIst();
   if (laeuft || !welt) return;
@@ -577,10 +623,17 @@ beiAenderung(() => {
 async function los(): Promise<void> {
   heldWar = heldIst();
   const w = new Welt(flaeche);
-  await w.lade((t) => oberflaeche.fortschritt(t));
+  // Klänge laden neben den Modellen her. Das Menü wartet auf beides, bei hängendem Netz aber nicht ewig auf den Ton
+  let modelle = 0, klang = 0;
+  const balken = () => oberflaeche.fortschritt(modelle * 0.85 + klang * 0.15);
+  const tonDa = new Promise<void>((da) => { void ton.lade(STUECKE[HEIMAT[einstellungen.figuren[0]]], () => { klang = 1; balken(); da(); }); });
+  await w.lade((t) => { modelle = t; balken(); });
+  await Promise.race([tonDa, new Promise((r) => setTimeout(r, TONGEDULD * 2))]);
   welt = w;
+  w.beiKulisse = () => { if (!laeuft) titelwelt(); };
+  titelwelt();
   w.drachenlaut = (was, laut) => { if (laeuft) ton.spiele(was, { laut: laut * 0.8 }); };
-  w.bereite(einstellungen.arena);
+  bereiteArena(einstellungen.arena);
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');
   if (frage.has('beobachten')) Object.assign(window, {
@@ -591,12 +644,12 @@ async function los(): Promise<void> {
       laeuft = true;
       oberflaeche.spielt('online', f, 0, { namen: f.map((_, i) => `Spieler ${i + 1}`), clans: f.map((_, i) => (i % 3 ? { kuerzel: ['ABC', '=★→', 'Zx9'][i % 3]!, farbe: i, schrift: i % 6 } : null)), farben: f.map((_, i) => i), leben: 5, kleider: [] });
       w.starte(n, f, undefined, arena.name);
-    }, wetter: (richtung = 1) => { Object.assign(jetzt, { windLage: 1, windRest: 1, windRichtung: richtung }); }, ton: () => ton.info(), held: () => w.heldDreh, figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
+    }, wetter: (richtung = 1) => { Object.assign(jetzt, { windLage: 1, windRest: 1, windRichtung: richtung }); }, uhr: (uhr: number) => { Object.assign(jetzt, { windAn: 1, uhr }); }, ton: () => ton.info(), held: () => w.heldDreh, figur: (i = 0) => ({ ...jetzt.kaempfer[i] }), stelle: (i: number, w2: object) => { Object.assign(jetzt.kaempfer[i]!, w2); }, runde: () => ({ figuren: einstellungen.figuren, geschosse: jetzt.geschosse.length, phase: jetzt.phase, sieger: jetzt.sieger, gegner: gedaechtnis.stufe }), netz: () => ({ modus, laeuft, ich, schritt: jetzt.schritt, direkt: raum?.direkt, auseinander: gleich?.auseinander, stockt, zahl: jetzt.kaempfer.length, lobby: raum?.stand }) });
   if (pruefen) {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {
       pruefung: {
-        welt: w, starte, touch,
+        welt: w, starte, touch, orte: STANDPLATZ,
         zustand: () => jetzt,
         denke: (wer: number) => denke(jetzt, wer, arena, laune, gedaechtnis, werte[wer], werte),
         stand: zeigeStand,
@@ -616,9 +669,14 @@ async function los(): Promise<void> {
     requestAnimationFrame((t) => { letzte = t; bild(t); });
   }
   oberflaeche.geladen();
-  void ton.lade();
+  const daheim = w.zeigeHeimat();
   await vorspann.bisMenue();
+  // Beim ersten Bild steht die Figur schon in ihrer Arena, bei langsamem Netz kommt die etwas später nach
+  await Promise.race([daheim, new Promise((r) => setTimeout(r, 4000))]);
+  // Nach und nach alle Heimat-Arenen samt Lied, damit im Menü jeder Wechsel sofort klappt
+  if (!pruefen) void w.waermeVor((ort) => ton.halteBereit(STUECKE[ort]));
   oberflaeche.bereit();
+  if (kamAusEditor()) oberflaeche.zeigeSammlung();
   await meldungen.pruefe().catch(() => undefined);
   freunde.richteEin();
   // Eine Meldung wurde angetippt, während das Spiel schon offen war
@@ -626,7 +684,7 @@ async function los(): Promise<void> {
     const c = typeof e.data?.raum === 'string' ? e.data.raum : null;
     if (SERVER && istRaum(c) && raum?.code !== c) { zumTitel(); betrete(c); }
   });
-  if (konto.angemeldet) void konto.lade().catch(() => undefined);
+  if (konto.angemeldet) { void konto.lade().catch(() => undefined); void gleicheAb(); }
   const code = frage.get('raum');
   if (SERVER && istRaum(code)) betrete(code);
 }

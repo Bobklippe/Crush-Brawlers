@@ -1,5 +1,6 @@
 // Prüft Konten, Freundesliste, Einladung, Lobby, Anführerwechsel, Teams und Rangliste mit echten Browsern.
 // Aufruf: node werkzeuge/lobby.mjs [adresse] [gäste]. Die Testkonten werden am Ende gelöscht.
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/', mehr = '2'] = process.argv.slice(2);
 const br = await starteBrowser(true), nr = String(Date.now() % 100000);
@@ -28,7 +29,7 @@ const a = await oeffne(basis, PC), b = await oeffne(basis, HANDY, 'onno');
 await bild(a, 'titel_pc'); await bild(b, 'titel_handy');
 const A = `Anna${nr}`, B = `Ben${nr}`;
 pruefe('Konto am PC', await konto(a, A), await a.textContent('.konto')); pruefe('Konto am Handy', await konto(b, B), await b.textContent('.konto'));
-await bild(b, 'profil_handy'); await a.click('.rang .fuss .haupt'); await b.click('.rang .fuss .haupt');
+await bild(b, 'profil_handy'); await a.click('.rang .zurueckknopf'); await b.click('.rang .zurueckknopf');
 await a.click('.titel .online'); await a.waitForSelector('.plaetze8');
 await a.fill('.neuerFreund input', 'Niemand'); await a.keyboard.press('Enter'); pruefe('Unbekannter Name wird erklärt', await warte(a, () => document.querySelector('.antwort')?.dataset.text === 'freundUnbekannt'));
 await a.fill('.neuerFreund input', B); await a.keyboard.press('Enter');
@@ -75,7 +76,7 @@ for (const s of alle) pruefe('Kampf startet', await warte(s, () => window.netz()
 await a.waitForTimeout(3500); pruefe('Alle reden direkt miteinander', (await a.evaluate(() => window.netz().direkt)) === true); await bild(a, 'gruppe'); await bild(b, 'gruppe_handy');
 // Der Anführer geht mitten im Kampf
 if (gaeste.length) {
-  await a.click('.rad'); await a.click('.menue .nurSpiel');
+  await a.click('.rad'); await a.click('.pause .hauptmenue');
   pruefe('Kampf geht ohne ihn weiter', await warte(b, () => [...Array(window.netz().zahl).keys()].filter((i) => window.figur(i).leben === 0).length === 1)); await b.waitForTimeout(300); await bild(b, 'gegangen');
   const v = await b.evaluate(() => window.netz().schritt); await b.waitForTimeout(900); pruefe('Es stockt nicht', (await b.evaluate(() => window.netz().schritt)) > v + 25);
   pruefe('Neuer Anführer steht fest', (await stand(b)).chef === (await stand(b)).ich); pruefe('Niemand läuft auseinander', !(await Promise.all([b, ...gaeste].map((s) => s.evaluate(() => window.netz().auseinander)))).includes(true));
@@ -84,7 +85,7 @@ if (gaeste.length) {
   for (const s of [b, ...gaeste]) await s.keyboard.up('KeyA');
 }
 for (const s of [a, b]) {
-  if (await s.evaluate(() => !!document.querySelector('.spielt'))) { await s.click('.rad'); await s.click('.menue .nurSpiel'); } else if (await s.evaluate(() => !!document.querySelector('.imRaum'))) await s.click('.raum .zurueck');
+  if (await s.evaluate(() => !!document.querySelector('.spielt'))) { await s.click('.rad'); await s.click('.pause .hauptmenue'); } else if (await s.evaluate(() => !!document.querySelector('.imRaum'))) { await s.click('.titel .zurueckknopf'); if (await s.evaluate(() => !!document.querySelector('.imRaum'))) await s.click('.titel .zurueckknopf'); };
   await s.waitForSelector('.titel .rangknopf', { state: 'visible' }); await s.click('.titel .rangknopf'); await s.waitForSelector('.plaetze li'); if (s === a) { await s.waitForTimeout(400); await bild(a, 'rangliste'); }
   await s.click('.konto .klein button:last-child'); await s.fill('.konto input[type=password]', 'nur zum Testen 1'); await s.click('.konto form .haupt');
   pruefe('Testkonto gelöscht', await warte(s, () => document.querySelector('.konto input[type=email]')));

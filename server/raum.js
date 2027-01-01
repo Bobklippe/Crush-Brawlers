@@ -1,6 +1,8 @@
 // Vermittlung für das Online-Spiel, läuft als Cloudflare Worker. Bis zu sechs Spieler mit demselben Link landen in derselben
 // Lobby. Der Raum führt nur die Lobby, das Spiel rechnen die Geräte. Zählt ein Kampf, meldet er das Ergebnis an `liste.js`.
 import { pruefeText } from './filter.js';
+import { pruefeSchnell } from './schnell.js';
+import { neueAbstimmung, stimme, stimmtZu, wort } from './abstimmung.js';
 import { DurableObject } from 'cloudflare:workers';
 export { Liste } from './liste.js';
 
@@ -16,7 +18,13 @@ export default {
     const url = new URL(anfrage.url), herkunft = anfrage.headers.get('Origin') ?? '';
     const erlaubt = HERKUNFT.some((h) => h.test(herkunft));
     const raum = /^\/raum\/([A-Z0-9]{6,12})$/.exec(url.pathname)?.[1], weg = /^\/konto\/([a-z]{2,6})$/.exec(url.pathname)?.[1];
-    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton' || url.pathname === '/kampf' || url.pathname === '/fassung') return lies(anfrage, umgebung, url);
+    if (url.pathname === '/post' || url.pathname === '/kaempfe' || url.pathname === '/bild' || url.pathname === '/ton' || url.pathname === '/kampf' || url.pathname === '/fassung' || url.pathname === '/arbeit' || url.pathname === '/blatt' || url.pathname === '/antwort') return lies(anfrage, umgebung, url);
+    // Öffnet sich in einem eigenen Fenster ohne Anmeldung, deshalb schützt die lange zufällige Kennung im Link
+    const blatt = /^\/blatt\/([\w-]{12,64})\/([\w-]{3,60}\.pdf)$/.exec(url.pathname);
+    if (blatt && anfrage.method === 'GET') {
+      const b = await umgebung.LISTE.get(umgebung.LISTE.idFromName('alle')).blatt(blatt[1], blatt[2]);
+      return b ? new Response(b, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${blatt[2]}"`, 'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' } }) : new Response('Fehlt', { status: 404 });
+    }
     if (raum) {
       if (anfrage.headers.get('Upgrade') !== 'websocket') return new Response('Nur WebSocket', { status: 426 });
       if (!erlaubt) return new Response('Nicht erlaubt', { status: 403 });
@@ -42,7 +50,7 @@ export default {
       return Response.json(daten, { status, headers: kopf });
     }
     let k = {};
-    try { const t = await anfrage.text(); if (t.length < 6000) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
+    try { const t = await anfrage.text(); if (t.length < (weg.startsWith('skin') ? 300_000 : 6000)) k = JSON.parse(t || '{}') ?? {}; } catch { /* bleibt leer */ }
     // Die Netzadresse nur als Prüfwert, sie dient allein der Bremse gegen Durchprobieren
     const ort = anfrage.headers.get('CF-Connecting-IP') ?? '';       // setzt online immer Cloudflare selbst
     const netz = ['127.0.0.1', '::1'].includes(ort) ? 'lokal' : [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`netz ${ort}`)))].slice(0, 8).join('.');
@@ -91,11 +99,28 @@ async function lies(anfrage, umgebung, url) {
     const { status, daten } = await liste.legeFassung(Number(q.get('post')) || 0, q.get('f') ?? '', q.get('b') ?? '', q.get('n') ?? '', await anfrage.arrayBuffer());
     return Response.json(daten, { status });
   }
+  if (url.pathname === '/antwort') {
+    if (anfrage.method !== 'POST' || !(Number(anfrage.headers.get('Content-Length') ?? NaN) <= 8000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
+    const { status, daten } = await liste.beantworte(await anfrage.json().catch(() => null));
+    return Response.json(daten, { status });
+  }
+  if (url.pathname === '/blatt') {
+    const lang = Number(anfrage.headers.get('Content-Length') ?? NaN);
+    if (anfrage.method !== 'POST' || !(lang > 100 && lang <= 1_900_000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
+    const { status, daten } = await liste.legeBlatt(url.searchParams.get('name') ?? '', await anfrage.arrayBuffer());
+    return Response.json(daten, { status });
+  }
+  if (url.pathname === '/arbeit') {
+    if (anfrage.method !== 'POST') return Response.json(await liste.arbeit(), { headers: { 'Cache-Control': 'no-store' } });
+    if (!(Number(anfrage.headers.get('Content-Length') ?? NaN) <= 1_000_000)) return Response.json({ fehler: 'eingabe' }, { status: 413 });
+    const { status, daten } = await liste.setzeArbeit(await anfrage.json().catch(() => null));
+    return Response.json(daten, { status });
+  }
   if (['/bild', '/ton', '/kampf'].includes(url.pathname)) { const b = await liste.freierAnhang(url.pathname.slice(1), Number(url.searchParams.get('nr')) || 0); return b ? new Response(b, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }) : new Response('Fehlt', { status: 404 }); }
   return Response.json(await (url.pathname === '/kaempfe' ? liste.kaempfe() : liste.briefe(Number(url.searchParams.get('nach')) || 0)), { headers: { 'Cache-Control': 'no-store' } });
 }
 
-const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', chat: [], modus: 'alle', leben: 3, karte: 'dachgarten', wind: 1, kampf: null, nr: 0, runde: 0 });
+const leer = () => ({ leute: [], geladen: [], chef: -1, krone: -1, schritt: 'lobby', chat: [], modus: 'alle', leben: 3, karte: 'dachgarten', wind: 1, kampf: null, nr: 0, runde: 0, fest: {} });
 
 /**
  * Eine Lobby. Was mit # beginnt, ist für den Server, alles andere geht mit `an` an einen einzelnen Mitspieler.
@@ -128,11 +153,13 @@ export class Raum extends DurableObject {
   /** Speichert und zeigt allen den neuen Stand. */
   async neuerStand() {
     const l = this.l;
+    // Geht der mit dem letzten Wort, darf der Anführer wieder alles
+    if (wort(l) === l.chef) l.fest = {};
     await this.ctx.storage.put({ lobby: l, code: this.code });
     const n = {
-      art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, wertet: this.wertet(),
+      art: 'lobby', chef: l.chef, krone: l.krone, schritt: l.schritt, modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, wertet: this.wertet(), wort: wort(l), fest: l.fest ?? {},
       geladen: l.geladen.map((g) => g.name), laeuft: l.leute.some((m) => m.kaempft),
-      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, kleid: m.kleid ?? 0, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung })),
+      leute: l.leute.map((m) => ({ sitz: m.sitz, nr: m.nr, name: m.name, clan: m.clan ?? null, punkte: m.werte?.[m.figur]?.punkte ?? 0, figur: m.figur, kleid: m.kleid ?? 0, bereit: m.bereit, team: m.team, da: m.da, kaempft: m.kaempft, fassung: m.fassung, stimme: m.stimme ?? {} })),
     };
     for (const m of l.leute) this.sage(this.leitung(m.sitz), { ...n, ich: m.sitz });
     await this.wecke();
@@ -164,7 +191,7 @@ export class Raum extends DurableObject {
     const m = this.mitglied(a.sitz);
     if (!m) return;
     if (!n.art.startsWith('#')) return Number.isInteger(n.an) && this.sage(this.leitung(n.an), { ...n, von: a.sitz });
-    const tat = { '#setze': this.setze, '#regeln': this.regeln, '#krone': this.gibKrone, '#kroneAntwort': this.kroneAntwort, '#raus': this.wirfRaus, '#chat': this.chatte, '#lade': this.lade, '#ladeNicht': this.ladeNicht, '#start': this.start, '#ausstieg': this.ausstieg, '#ende': this.ende, '#zurueck': this.zurueck, '#tschuess': (x) => this.entferne(x) }[n.art];
+    const tat = { '#setze': this.setze, '#regeln': this.regeln, '#stimme': this.stimme, '#krone': this.gibKrone, '#kroneAntwort': this.kroneAntwort, '#raus': this.wirfRaus, '#chat': this.chatte, '#schnell': this.schnell, '#lade': this.lade, '#ladeNicht': this.ladeNicht, '#start': this.start, '#ausstieg': this.ausstieg, '#ende': this.ende, '#zurueck': this.zurueck, '#tschuess': (x) => this.entferne(x) }[n.art];
     await tat?.call(this, m, n);
   }
 
@@ -200,9 +227,11 @@ export class Raum extends DurableObject {
       if (l.chef < 0) l.chef = sitz;
     }
     w.serializeAttachment({ ich: a.ich, sitz: m.sitz });
-    Object.assign(m, { da: true, seit: 0, wer: s?.id ?? null, name: s?.name ?? null, clan: s?.clan ?? null, werte: s?.werte ?? null, fassung: String(n.fassung ?? '').slice(0, 60) });
+    Object.assign(m, { da: true, seit: 0, wer: s?.id ?? null, name: s?.name ?? null, clan: s?.clan ?? null, werte: s?.werte ?? null, oberster: !!s?.teamchef, fassung: String(n.fassung ?? '').slice(0, 60) });
     if (FIGUREN.includes(n.figur)) m.figur = n.figur;
     if (Number.isInteger(n.kleid) && n.kleid >= 0 && n.kleid < 8) m.kleid = n.kleid;
+    // Welche Teile ein selbst gebauter Skin hat. Was es nicht gibt, übergehen die Geräte
+    if (typeof n.skin === 'string' && /^[A-Za-z0-9_.]{0,240}$/.test(n.skin)) m.skin = n.skin;
     if (s && l.geladen.some((g) => g.wer === s.id)) {
       l.geladen = l.geladen.filter((g) => g.wer !== s.id);
       // Kam er über die Meldung oder den Link, ist die Einladung damit auch erledigt
@@ -221,8 +250,10 @@ export class Raum extends DurableObject {
   async setze(m, n) {
     if (FIGUREN.includes(n.figur)) m.figur = n.figur;
     if (Number.isInteger(n.kleid) && n.kleid >= 0 && n.kleid < 8) m.kleid = n.kleid;
+    // Welche Teile ein selbst gebauter Skin hat. Was es nicht gibt, übergehen die Geräte
+    if (typeof n.skin === 'string' && /^[A-Za-z0-9_.]{0,240}$/.test(n.skin)) m.skin = n.skin;
     if ([0, 1, 2].includes(n.team)) m.team = n.team;
-    if (typeof n.bereit === 'boolean') m.bereit = n.bereit;
+    if (typeof n.bereit === 'boolean') { m.bereit = n.bereit; if (n.bereit) stimmtZu(this.l, m); }
     await this.neuerStand();
   }
   async zurueck(m) {
@@ -231,16 +262,21 @@ export class Raum extends DurableObject {
     await this.neuerStand();
   }
 
+  /** Arena oder Spielart angetippt. Ob das gilt oder nur eine Stimme ist, steht in `abstimmung.js`. */
+  async stimme(m, n) {
+    const meldungen = stimme(this.l, m, n);
+    await this.neuerStand();
+    for (const x of meldungen) for (const o of this.l.leute) if (o !== m) this.sage(this.leitung(o.sitz), { art: 'hinweis', ...x, name: m.name, sitz: m.sitz });
+  }
+
   /** Ab hier: nur der Anführer. */
   async regeln(m, n) {
     const l = this.l;
     if (m.sitz !== l.chef) return;
     if (['lobby', 'kampf'].includes(n.schritt)) l.schritt = n.schritt;
-    if (['alle', 'teams'].includes(n.modus)) l.modus = n.modus;
     if (Number.isInteger(n.leben) && n.leben >= 1 && n.leben <= 5) l.leben = n.leben;
-    if (['dachgarten', 'leuchtturm', 'traummond', 'traeger', 'burgruine'].includes(n.karte)) l.karte = n.karte;
     if (n.wind === 0 || n.wind === 1) l.wind = n.wind;
-    await this.neuerStand();
+    await this.stimme(m, n);
   }
   async gibKrone(m, n) {
     if (m.sitz !== this.l.chef) return;
@@ -267,12 +303,20 @@ export class Raum extends DurableObject {
 
   /** Chat in der Lobby. Bleibt nur, solange jemand da ist. */
   async chatte(m, n) {
-    const text = pruefeText(n.text), jetzt = Date.now();
-    if (!text) return;
+    const text = pruefeText(n.text);
+    if (text) await this.schreibe(m, { text });
+  }
+  /** Schnellchat: feste Sätze, siehe `schnell.js`. */
+  async schnell(m, n) {
+    const schnell = pruefeSchnell(n, m.sitz, this.l.leute, FIGUREN, Date.now());
+    if (schnell) await this.schreibe(m, { text: '', schnell });
+  }
+  async schreibe(m, was) {
+    const jetzt = Date.now();
     m.sagte = (m.sagte ?? []).filter((z) => z > jetzt - 12_000);
     if (m.sagte.length >= 8) return this.sage(this.leitung(m.sitz), { art: 'chatZuSchnell' });
     m.sagte.push(jetzt);
-    const x = { nr: (this.l.chat?.at(-1)?.nr ?? 0) + 1, name: m.name, sitz: m.sitz, clan: m.clan ?? null, text, zeit: jetzt };
+    const x = { nr: (this.l.chat?.at(-1)?.nr ?? 0) + 1, name: m.name, sitz: m.sitz, clan: m.clan ?? null, ...was, zeit: jetzt };
     this.l.chat = [...(this.l.chat ?? []), x].slice(-60);
     this.anAlle({ art: 'chat', zeilen: [x] });
     await this.ctx.storage.put('lobby', this.l);
@@ -311,11 +355,12 @@ export class Raum extends DurableObject {
     const wertet = this.wertet(), duell = wertet && auf.length === 2 && !teams && l.leben === 3, id = (crypto.getRandomValues(new Uint32Array(1))[0] & 0xfffff) + 1;
     l.runde = (l.runde % 250) + 1;
     const start = {
-      art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), kleider: auf.map((x) => x.kleid ?? 0), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
+      art: 'start', startwert: id, runde: l.runde, figuren: auf.map((x) => x.figur), kleider: auf.map((x) => x.kleid ?? 0), skins: auf.map((x) => x.skin ?? ''), sitze: auf.map((x) => x.sitz), namen: auf.map((x) => x.name), clans: auf.map((x) => x.clan ?? null),
       teams: auf.map((x, i) => (teams ? x.team : i)), modus: l.modus, leben: l.leben, karte: l.karte, wind: l.wind ?? 1, kombosImmer: n.kombosImmer && !duell ? 1 : 0, wertet,
     };
     l.kampf = { id, seit: Date.now(), sitze: start.sitze, nrn: auf.map((x) => x.nr), start, ausstiege: [], wertung: wertet ? { wer: auf.map((x, i) => (auf.findIndex((y) => y.wer === x.wer) === i ? x.wer : null)), figur: start.figuren, gruppe: start.teams, sagt: auf.map(() => null) } : null };
     for (const x of l.leute) { x.bereit = false; x.kaempft = true; }
+    neueAbstimmung(l);
     this.anAlle(start);
     await this.neuerStand();
   }
@@ -375,7 +420,7 @@ export class Raum extends DurableObject {
     const r = await this.liste.gewertet(wer.map((i) => ({ id: w.wer[i], figur: w.figur[i], platz: platz(i), gruppe: w.gruppe[i] })));
     if (!r) return;
     // Fürs Balancing zählen nur Kämpfe, in denen alle ein Konto haben: Nur dann weiß man, wie gut sie sind
-    if (r.every(Boolean) && wer.length === w.wer.length) await this.liste.merkeKampf({ karte: this.l.karte, dauer: Math.round((Date.now() - (k.seit ?? Date.now())) / 1000), abbruch, leben: this.l.leben, figur: w.figur, gruppe: w.gruppe, platz: w.wer.map((_, i) => platz(i)), punkte: r.map((x) => x[0]) }).catch(() => undefined);   // die Wertung geht vor
+    if (r.every(Boolean) && wer.length === w.wer.length) await this.liste.merkeKampf({ karte: k.start.karte, dauer: Math.round((Date.now() - (k.seit ?? Date.now())) / 1000), abbruch, leben: k.start.leben, figur: w.figur, gruppe: w.gruppe, platz: w.wer.map((_, i) => platz(i)), punkte: r.map((x) => x[0]) }).catch(() => undefined);   // die Wertung geht vor
     const punkte = w.wer.map(() => null);
     wer.forEach((i, n) => { punkte[i] = r[n]; });
     for (const m of this.l.leute) { const p = m.wer ? w.wer.indexOf(m.wer) : -1; if (punkte[p] && m.werte?.[w.figur[p]]) m.werte[w.figur[p]].punkte = punkte[p][1]; }

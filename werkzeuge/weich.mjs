@@ -1,4 +1,5 @@
 // Bilder und Messwerte zu Haaren, Tüchern und Ketten im Spiel. Aufruf: node werkzeuge/weich.mjs <adresse> <figur>
+import './knapp.mjs';
 import { starteBrowser } from './browser.mjs';
 const adresse = process.argv[2] ?? 'http://localhost:5173/';
 const figur = process.argv[3] ?? 'tilda';

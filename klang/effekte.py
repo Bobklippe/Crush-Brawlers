@@ -350,6 +350,16 @@ for g, b, d, toene in (("E2", 0, 1, (59, 64)), ("A2", 1, 1, (57, 61, 64)), ("B2"
 teile += [(musik.KRACH[0], 0, 0.35), (musik.KRACH[1], 3 * s, 0.6)]
 klang("sieg", hall(saettige(norm(zusammen(*teile)[:int(3.4 * R)]), 1.5), 0.2, 1.2), 0.88)
 
+# Sojinas Runen: Quinte auf D wie ihr Horn, jede Stimme leicht verstimmt, damit es lebt statt zu pfeifen. Stücke, die ineinander übergehen
+_n = int(1.6 * R); _t = np.arange(_n) / R
+_runen = sum(l_ * np.sin(2 * np.pi * f_ * _t + p_) * (1 + .25 * np.sin(2 * np.pi * z_ * _t + p_)) for f_, l_, p_, z_ in
+             ((146.8, .7, 0, 1.1), (220.0, .6, 1, 1.7), (293.7, 1, 2, 1.3), (295.1, .7, 3, .9), (440.0, .6, 4, 2.1), (441.7, .4, 5, 1.6), (587.3, .22, 1, 2.6), (880.0, .07, 2, 3.1)))
+klang("runensummen", _weich(_runen, 1500)[:_n] * np.sin(np.pi * np.linspace(0, 1, _n)), .5)
+# Fünfter Treffer: Die Klinge singt auf wie ein angestrichenes Glas
+_n = int(1.5 * R); _t = np.arange(_n) / R
+_glas = sum(l_ * np.sin(2 * np.pi * f_ * _t) for f_, l_ in ((587.3, 1), (589.2, .7), (880.0, .5), (882.4, .3), (1174.7, .16))) * np.interp(_t, [0, .12, .4, 1.5], [0, 1, .6, 0])
+klang("klingensang", _weich(hall(zusammen((norm(_glas), 0, 1), (metall(1.0, 293.7, GLOCKE[:3], 5), 0, .35)), .4, 1.5), 2600), .5)
+
 if __name__ == "__main__":
     teile, marken, ort = [], {}, 0.0
     for name, x in K.items():

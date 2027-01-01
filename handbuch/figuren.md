@@ -3,12 +3,15 @@
 - Alles Weiche bewegt sich physikalisch mit: Haare, Zöpfe, Tücher, Mäntel, Bänder. Es hängt im Stehen, weht beim
   Laufen, schaukelt beim Drehen und steht beim Fallen nach oben. Dafür in Blender Knochenketten anlegen, in
   `src/bild/weich.ts` unter `WEICH` beschreiben und mit `node werkzeuge/weich.mjs` prüfen. Gilt für jede neue Figur.
+- **Liegt oder hängt der Körper quer** (gehoben, umgehauen, Salto), gibt die Form nach und die Schwerkraft gewinnt (`LIEGT` und `kippt` in `weich.ts`), aufrecht ändert sich nichts. Am Boden liegt Weiches auf, neben der Kante hängt es hinunter (`bodenBei` in `figur.ts`).
+  Neue Figur mit Haaren: eine Kugel am Kopf mit `liegt: true`, sonst fällt Haar durchs Gesicht. Was von selbst steht oder fliegt, in `STEHT` eintragen. Arme, Beine und Rücken sinken über `sinke` in `griff.ts`, `schlaff` in `zappelt` macht steife Figuren steifer.
+  Eine Waffe, die im Gürtel steckt, aber im Skelett an der Hand hängt, in `figur.ts` an `Griffhaltung` übergeben (wie Sojinas `griff`). Prüfen: `node werkzeuge/heben.mjs <greifer> <gehaltene> zappeln` und `liegen`.
   „Physikalisch korrekt“ heißt immer alles: hängen, wehen, Fliehkraft beim Drehen, von Explosionen weggeblasen werden.
   Schweres an einer Kette (Onnos Laterne) rechnet `src/bild/kette.ts`.
 - Neue Figur: erst die Grundform bauen und spielbar machen. Danach ohne Nachfrage vier Köpfe A bis D (Gesicht, Haare,
   Bart: richtige Nase, feine Strähnen, keine Knetwürste, ausgearbeitet wie die jetzige Tilda) in die Dia-Show stellen und wählen oder mischen lassen.
 - Beepbob (Arbeitsname war „Papa Kai“, im Code heißt er noch `kai`) ist spielbar: Modell und Bewegungen baut `blender/beepbob.py` aus den gewählten Teilen (`papakai_teile.py`, `papakai_ausruestung.py`; `papakai.py` nur für die Dia-Show).
-  Flügel, Düsen, Mündung und Klinge macht `src/bild/exo.ts`, Schüsse und Dauerstrahl `plasma.ts`. Der Dauerstrahl (`STRAHL` in `werte.ts`) feuert nur, solange Spezial gehalten wird, sein Rückstoß schiebt auch über Kanten. Look: dunkles Metall (`METALL` in `material.ts`), nur wenige Stellen leuchten türkis, Flügel nur im Flug. Schüsse kommen genau aus dem Lauf.
+  Flügel, Düsen, Mündung und Klinge macht `src/bild/exo.ts`, Schüsse und Plasmastrahl `plasma.ts`. Der Superangriff arbeitet seit 31.12.2026 wie Onnos Leuchtfeuer (`KAI_SPEZIAL[4]`: `folge`, `panzer`, `steht`): geradeaus durch die ganze Arena, nicht lenkbar, nicht zu unterbrechen, er steht fest, auch in der Luft. Ob er gerade feuert, sagt `strahlt` in `spiel.ts`. Die alte Fassung zum Zielen rundherum steht in Git (Commit `d8e4852`). Beim Fliegen schaut er immer in Stickrichtung (`duese` in `spiel.ts`). Supers haben nie einen Nachteil für den, der sie einsetzt. Look: dunkles Metall (`METALL` in `material.ts`), nur wenige Stellen leuchten türkis, Flügel nur im Flug. Schüsse kommen genau aus dem Lauf.
   Fliegen: nach dem Luftsprung Springen halten (`flug` in `werte.ts`, `flugWeg` und `fliegt` im Zustand), die Energie steht als türkise Linie über dem Schadensbalken. Prüfen mit `node werkzeuge/beepbob.mjs <adresse> [arena]`.
 - Sojina (keltische Kriegerprinzessin, fünfte Figur) ist spielbar. Das Spielmodell baut `blender/sojina_spiel.py` aus der gewählten Mischung H (`sojina_teile.py`; `SPAR` und `VORN` machen die Haare fürs Spiel leichter und das Gesicht frei), `blender/sojina.py` ist nur für die Dia-Show.
   Konterhaltung (`kontert` in `angriffe.ts`, `wartet` im Zustand, Abwehr in `schleudere`), Geisterritter als Super (`ritte` in `geschosse.ts`, `RITTER` in `werte.ts`), ihr Bild samt Splittern macht `src/bild/ritter.ts`, Ritter und König stehen in `blender/dinge.py`. Prüfen mit `node werkzeuge/sojina.mjs <adresse> [arena] [Namen]`.
@@ -21,6 +24,11 @@
 ## Kampf und Bild
 
 - Jede Figur hat einen Superangriff, der zu ihrem Stil passt: fünfter Eintrag in ihren Spezialangriffen, Bewegung `super` in Blender, eigener Klang. Auslösen mit Schild und Spezial.
+- Greifen, Heben und Werfen richten sich nach der sichtbaren Größe (`bildHoehe ?? hoehe`), für alle Figuren gleich: Regeln in `src/regeln/heben.ts` (bis 70 % der eigenen Größe vor der Brust halten, sonst waagerecht über dem Kopf), Bücken und Hände in `src/bild/griff.ts`. Kleine packen Große unten an den Beinen, oben hält jeder an der Körpermitte.
+  Zappeln: `zappelt` in `AUSSEHEN` (`figur.ts`) beschreibt mit Zahlen, wie sich eine Figur wehrt (Typ `Zappelart` in `griff.ts`), Tilda strampelt, Onno bäumt sich auf, Adnaya hat einen Trotzanfall, Beepbob rudert, Sojina windet sich. Jeder Druck zum Befreien macht es heftiger, kurz vor dem Losreißen steigert es sich von selbst, der Haltende wackelt mit. Nur Bild, keine Regel.
+  Rufe: Jede Figur braucht drei kurze Schreckrufe und zwei lustige Laute beim Gepacktwerden, passend zu ihrem Wesen, siehe `handbuch/klang.md`.
+  Würfe: Jede Figur hat vier eigene (`WURFBILDER` in `src/bild/wuerfe.ts`: Bahn, Kippen, Kreis und wann Hände oder Füße anliegen, alles in Größen des Werfenden, passt deshalb bei jedem Größenunterschied). Die Körperbewegung dazu steht in `blender/wuerfe.py`. Beides und `anlauf` in `angriffe.ts` laufen auf derselben Uhr, das prüft `tests/wuerfe.test.ts`. Die Regeln bestimmen nur Loslassen, Weite und Schaden. Adnayas Schrei und Beepbobs Schuss beim Wurf nach vorn kommen in `welt.ts` und `klang/geschehen.ts` dazu. Nach links prüfen mit `LINKS=1` vor `heben.mjs`.
+  **Pflicht für jede neue Figur:** `bildHoehe` eintragen, wenn sie kleiner aussieht als ihre Trefferfläche, die üblichen Knochen für Arme, Beine, `huefte`, `bauch`, `brust`, `hals` haben und mit dem kleinsten und dem größten Crush in beide Richtungen prüfen: `node werkzeuge/heben.mjs <greifer> <gehaltene> [halten|wurf|zappeln|liegen]`. Dazu eine eigene, sofort erkennbare Art zu zappeln und eigene Wurfbewegungen für alle vier Richtungen, passend zu Größe und Wesen. Wesen ohne Arme oder Beine brauchen dort eine eigene Lösung.
 - Jede Figur hat zwei Stampfer (in der Luft runter und Angriff oder Spezial): Feld `sturz` in `angriffe.ts`, Ablauf `fuehreSturz` in `spiel.ts`, Bewegungen `ltief` und `sturz`, Bild in `src/bild/stampfer.ts`, Tests in `tests/stampfer.test.ts`.
 - Umdrehen geht mitten im Schlag (`drehe` in `spiel.ts`, Grenzen in `UMDREHEN`): Ausholen dreht mit, Ausklingen bricht ab. Vorgemerkte Schläge merken sich die Richtung vom Druck.
 - Im Kampf erkennt man jede Figur an weichem Licht von hinten in ihrer Spielerfarbe (`uSpieler` in `material.ts`, `REINFARBEN`), einer gemalten Farbspur bei Tempo
@@ -38,3 +46,27 @@
 - Dreht sich eine Figur ganz um sich selbst, gehört derselbe Winkel in `kreis` der Haltung, sonst verknoten sich die Beine. Prüfen mit `node werkzeuge/sieg.mjs <adresse> <figur>`.
 - Aufnahmen (Videos, Ton) liegen in `aufnahmen/`, nur lokal und nie im Repository. `klang/schnipsel.py` schneidet die Stimmen heraus und baut eine Seite
   zum Aussortieren und Zuordnen. Diese Seite enthält die Aufnahmen und wird nur direkt verschickt, nie online gestellt.
+
+## Gang und Übergänge
+
+- Gemeinsame Bausteine in `blender/tilda_bewegung.py`: `beine` (Fußbahnen), `takt` (Kurve je Schritt), `ausklang` und Schlüssel `mit` (fertige Haltungen mischen), `geradeaus` (Füße zeigen trotz Hüftdrehung nach vorn).
+- Bei t = 0 setzt der linke Fuß vorn auf: `dreh` z negativ, `brust` z positiv. Die Hüfte steht über dem Standbein und ist dort hoch.
+- `weg` in `beine` muss zu `geht` und `rennt` in `src/bild/figur.ts` passen, sonst rutschen die Füße.
+- Eigene `setze` einer Figur braucht `@B.mischbar`, sonst wirkt `mit` nicht.
+- Übergänge im Spiel macht `src/bild/traegheit.ts`: Die neue Bewegung startet mit Lage und Schwung der alten.
+- Wesen je Figur: Tilda federt, Onno entschlossen, Adnaya tapst, Beepbob stapft schwer, Sojina edel.
+
+## Handgelenke und Waffenhaltung
+
+- `blender/handgelenk.py` läuft beim Export von selbst über jede Bewegung jeder Figur. Neue Figuren hängen es genauso ein wie `sojina_spiel.py` (`handgelenk.richte` nach dem Setzen aller Einzelbilder).
+- Regel: Das Handgelenk ist fast gerade. Die Waffe liegt quer in der Faust oder schräg darin, Unterarm und Klinge bilden etwa 10 bis 115 Grad. Drehen kann nur der Unterarm. Passt es nicht, schwenkt zuerst der Ellbogen.
+- Schulter und Hand bleiben dabei am Ort, Trefferzeiten und Reichweite ändern sich nicht.
+- Danach messen: `node werkzeuge/handgelenk.mjs`. Einzelne Bilder knapp über der Grenze sind im Schwung in Ordnung, Grundhaltung und Gang nicht.
+
+**Was man sieht, trifft auch:** Die Trefferfläche (`kasten`) jedes Waffenschlags reicht bis zur sichtbaren Spitze. Messen mit `node werkzeuge/klinge.mjs <figur>`, nach jedem neuen Angriff und jeder geänderten Bewegung. Beepbobs Superangriff Bild für Bild zeigt `node werkzeuge/strahl.mjs`.
+- **Trefferfläche:** `hoehe` und `trefferHalb` in `werte.ts` gelten nur fürs Getroffenwerden, `halbeBreite` für Kanten, `bildHoehe` für Kamera und Trefferblitz. Kein Crush unter 1800 hoch und 330 halb breit, auch wenn er kleiner aussieht (Adnaya): Klein sein darf nicht schützen. Test in `tests/adnaya.test.ts`.
+- **Waffen reagieren auf das Gespielte:** `src/bild/waffenglut.ts` für alle Crushes. `Hitze` steigt je Einsatz um ein Fünftel, fällt nach 0,85 s Pause, der Super heizt durchgehend. Onno, Sojina und Tilda zählen Treffer (Onno auch den Lichtstoß), Adnaya jeden Schrei, Beepbob jeden Hieb mit der Klinge. `WAFFEN` nennt den Knochen, `WAFFE` 1 bis 5 in `material.ts` malt den Stoff (Laterne, Knoten, Hammer, Backen, Laserklinge) im Raum dieses Knochens, deshalb gehen andere Skins von selbst. Beepbobs Rohr nutzt dieselbe `Hitze` in `exo.ts` und `uGlut`. Nur Anzeige, keine Regel. Neue Figur: Eintrag in `WAFFEN`, Zweig in `material.ts`, Teilchen in `schritt`. Prüfen: `node werkzeuge/waffenglut.mjs [figur] [Skincode, z. B. Schwert_G]` und `node werkzeuge/heissesrohr.mjs`. Sojinas Runen summen dazu (`begleite` in `src/klang/geschehen.ts`, Klänge `runensummen` und `klingensang`), Höhe und Lautstärke folgen dem sichtbaren Wert aus `welt.waffenglut`.
+
+## Rolle über Kanten
+
+`rolltHinab` in `src/regeln/spiel.ts` rechnet den Fall voraus: Fängt ihn darunter eine Fläche auf, rollt er hinaus. Fährt dort nur zeitweise eine bewegliche vorbei (`bahnen`), rollt er auch hinaus, wenn sie gerade weg ist, den Moment muss man abpassen (Wunsch des Nutzers, 31.12.2026). Auch über Wasser. Nur wo nie etwas kommt, hält er an der Kante. Geistermauern und der geparkte Jäger zählen nur, solange sie da sind. Der Computer rollt über ungewisse Kanten nicht (`kanteUngewiss`). Neue Flächen brauchen nichts Eigenes, `tests/rolle.test.ts` prüft alle Arenen. Nach `fallFrei` Schritten im Fallen lenkt und springt man wieder, bei allen Figuren. Wer nur weiter nach außen hält, bleibt bis `fallLaenger` gerollt, sonst segelt er am Boden vorbei. Werte in `AUSWEICHEN`.

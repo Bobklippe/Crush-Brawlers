@@ -4,7 +4,7 @@
  */
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
-  PlaneGeometry, ShaderMaterial, type PerspectiveCamera,
+  PlaneGeometry, ShaderMaterial, Vector3, type PerspectiveCamera,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Stufe } from '../einstellungen';
@@ -42,7 +42,7 @@ function kasten(b: number, h: number, t: number, x: number, y: number, z: number
   return g;
 }
 
-/** Eine der drei Plattformen. Vor der Kampfebene ist der Boden ein durchsichtiges Netz, damit er nie die Füße verdeckt. */
+/** Eine der drei Plattformen. Verdeckt der Boden vor der Kampfebene eine Figur, wird er nur dort weich durchsichtig, sonst bleibt er Holz. */
 function sektor(): BufferGeometry {
   const n = 26, ringe = [2.1, 3.6, 5, 6.4, 7.8, AUSSEN], pos: number[] = [], art: number[] = [];
   const P = (r: number, a: number, y: number) => [r * Math.sin(a), y, r * Math.cos(a)] as const;
@@ -102,6 +102,8 @@ export class LeuchtturmBild {
     /** Wasser, das nach der Flut von den Klippen läuft, 0 bis 1. */
     uAblauf: { value: 0 }, uFlackern: { value: 1 }, uSchein: { value: 0 },
   };
+  /** Mitte jeder Figur, die der Boden vorn nicht verdecken darf. z = 1: ist da. */
+  private readonly frei = { value: Array.from({ length: 8 }, () => new Vector3()) };
   private readonly schiffe: Schiff[] = [];
   private boje: Mesh | null = null;
   private wal: Mesh | null = null;
@@ -137,9 +139,9 @@ export class LeuchtturmBild {
 
   private baueScheibe(): void {
     const boden = new ShaderMaterial({
-      uniforms: gemeinsam, transparent: true, side: DoubleSide,
+      uniforms: { ...gemeinsam, uFrei: this.frei }, transparent: true, side: DoubleSide,
       vertexShader: 'attribute float aArt; varying float vArt; varying vec3 vW,vL; void main(){ vArt=aArt; vL=position; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-      fragmentShader: `varying float vArt; varying vec3 vW,vL; uniform sampler2D uPinsel; uniform vec3 uSonnenfarbe,uHimmelslicht,uStrahl; uniform vec4 uKnall[3]; uniform vec3 uKnallfarbe[3];
+      fragmentShader: `varying float vArt; varying vec3 vW,vL; uniform vec3 uFrei[8]; uniform sampler2D uPinsel; uniform vec3 uSonnenfarbe,uHimmelslicht,uStrahl; uniform vec4 uKnall[3]; uniform vec3 uKnallfarbe[3];
         void main(){ float r=length(vL.xz), w=atan(vL.x,vL.z);
           // Bohlen laufen vom Turm nach außen, je Ring versetzt
           float ring=floor(r/1.55), bohle=w*(9.+ring*5.)+ring*.5, nr=floor(bohle), fb=abs(fract(bohle)-.5), fr=abs(fract(r/1.55)-.5);
@@ -155,9 +157,10 @@ export class LeuchtturmBild {
           if(vArt>1.5||(rand>.5&&vArt>.5)) c=vec3(.95,.44,.09)*(1.+s*1.1)*(vArt>1.5?.62+.38*step(-.10,vL.y)+.5*step(-.05,vL.y):1.35);
           // Leuchtende Linie genau dort, wo man steht, so weit die Scheibe gerade trägt
           float steg=smoothstep(.13,.06,abs(vW.z-.35))*step(abs(vW.x),8.)*step(.5,vArt)*step(vArt,1.5); c=mix(c,vec3(2.6,1.7,.55),steg*.8);
-          // Davor nur noch ein Netz
-          float vorn=smoothstep(.75,.95,vW.z); vec2 g=abs(fract(vL.xz*1.6)-.5); float netz=max(step(.44,g.x),step(.44,g.y));
-          gl_FragColor=vec4(c,mix(1.,max(netz*.22,rand*.55),vorn)); }`,
+          // Was sieht man durch diese Stelle hindurch in der Kampfebene? Steht dort jemand, gibt das Holz ihn frei
+          vec2 q=cameraPosition.xy+(vW.xy-cameraPosition.xy)*cameraPosition.z/max(cameraPosition.z-vW.z,.1); float zu=1.;
+          for(int i=0;i<8;i++) if(uFrei[i].z>.5) zu=min(zu,smoothstep(.75,1.7,length((q-uFrei[i].xy)*vec2(1.,.8))));
+          gl_FragColor=vec4(c,mix(1.,mix(.16,1.,zu),smoothstep(.75,.95,vW.z))); }`,
     });
     const g = sektor();
     for (let n = 0; n < SCHEIBE.zahl; n++) { const m = new Mesh(g, boden); m.rotation.y = n * DRITTEL; m.position.y = OBEN; m.renderOrder = 55; this.dreher.add(m); }
@@ -336,6 +339,7 @@ export class LeuchtturmBild {
     this.dreher.rotation.y = (58 - (z.dreh - 1 + a) / 6) * Math.PI / 180;
     const p = stelle(LEUCHTTURM, z).plattformen;
     this.aufzuege.forEach((g, i) => { const q = p[3 + i]!; g.position.y = (q.oben - q.fahrt!.y * (1 - a)) / 1000; });
+    this.frei.value.forEach((f, i) => { const k = z.kaempfer[i]; f.set((k?.x ?? 0) / 1000, (k?.y ?? 0) / 1000 + 0.9, k && k.leben > 0 ? 1 : 0); });
     const licht = this.dreher.rotation.y + LUECKE, s = gemeinsam.uStrahl.value;
     s.set(Math.sin(licht), Math.cos(licht), ruhig ? 0.45 : 1);
     // Wie genau zeigt gerade ein Strahl auf die Kamera?

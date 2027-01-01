@@ -1,3 +1,4 @@
+import { toene, type Stil } from './spurstil';
 import {
   AddEquation, Color, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor,
   OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, type BufferGeometry, type Vector3,
@@ -22,6 +23,10 @@ export class Teilchensystem {
   private readonly farbe: InstancedBufferAttribute;
   private readonly art: InstancedBufferAttribute;
   private readonly geo = new InstancedBufferGeometry();
+
+  /** Solange gesetzt, bekommt alles Leuchtende diesen Ton und dazu passende Beigaben. Für Geschosse einer Figur mit eigenem Skin. */
+  stil: Stil | null = null;
+  private readonly ton = new Color();
 
   /** So viele leben höchstens zugleich, je nach Grafikstufe. */
   grenze: number;
@@ -64,11 +69,27 @@ export class Teilchensystem {
   }
 
   neu(t: Partial<Teilchen> & { x: number; y: number; form: number }, farbe: Color, a = 1): void {
+    const stil = this.stil;
+    if (stil && ((t.glut ?? 0) >= 0.4 || t.form === Form.Feuer || t.form === Form.Blatt)) {
+      farbe = toene(stil, farbe, this.ton, Math.random() < 0.3);
+      if (Math.random() < 0.3) { this.stil = null; this.beigabe(stil, t.x, t.y, (t.z ?? 0) + 0.05); this.stil = stil; }
+    }
     while (this.liste.length >= this.grenze) this.liste.shift();
     this.liste.push({
       z: 0, vx: 0, vy: 0, vz: 0, alter: 0, dauer: 0.6, g0: 0.2, g1: 0.4, dreh: Math.random() * 6.28, vd: 0,
       zug: 2, schwer: 0, streck: 1, glut: 0, r: farbe.r, g: farbe.g, b: farbe.b, a, ...t,
     });
+  }
+
+  /** Ein einzelnes Teilchen, das zum Stil gehört: Blatt, Flocke, Stern … */
+  beigabe(s: Stil, x: number, y: number, z = 0.1): void {
+    const q = () => Math.random() - 0.5, bei = { x: x + q() * 0.3, y: y + q() * 0.3, z, vx: q() * 1.6, vy: q() * 1.6 }, f = Math.random() < 0.5 ? s.haupt : s.zweite;
+    if (s.beigabe === 'blatt') this.neu({ ...bei, form: Form.Blatt, zug: 1.2, schwer: 1.2, g0: 0.17, g1: 0.12, vd: q() * 12, dauer: 0.55 + Math.random() * 0.4, glut: 0.35 }, f, 0.95);
+    else if (s.beigabe === 'schnee') this.neu({ ...bei, form: Form.Weich, zug: 1.6, schwer: 0.9, g0: 0.11, g1: 0.05, dauer: 0.6 + Math.random() * 0.4, glut: 0.6 }, f, 0.9);
+    else if (s.beigabe === 'stern') this.neu({ ...bei, form: Form.Funke, streck: 1, zug: 2.2, g0: 0.24, g1: 0.02, dauer: 0.4 + Math.random() * 0.35, glut: 1 }, f, 1);
+    else if (s.beigabe === 'rauch') this.neu({ ...bei, z: z - 0.4, vy: 0.9, form: Form.Staub, zug: 1.5, g0: 0.22, g1: 0.75, vd: 1.5, dauer: 0.55, glut: 0.15 }, f, 0.22);
+    else if (s.beigabe === 'tropfen') this.neu({ ...bei, vy: 1 + Math.random(), form: Form.Funke, streck: 3, zug: 0.4, schwer: 9, g0: 0.11, g1: 0.04, dauer: 0.5, glut: 0.7 }, f, 0.95);
+    else this.neu({ ...bei, vy: bei.vy + 0.8, form: Form.Funke, streck: 4, zug: 1.6, schwer: 3, g0: 0.09, g1: 0.02, dauer: 0.45, glut: 1 }, f, 1);
   }
 
   schritt(dt: number): void {

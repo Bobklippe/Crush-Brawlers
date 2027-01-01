@@ -1,16 +1,19 @@
 import { AddEquation, Color, CustomBlending, DoubleSide, Group, Mesh, OneFactor, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import { einstellungen } from '../einstellungen';
 import { Schlag } from '../regeln/angriffe';
-import { Lage, spezialVon, type Zustand } from '../regeln/spiel';
+import { Lage, spezialVon, strahlt, type Zustand } from '../regeln/spiel';
 import { BLITZ } from '../regeln/werte';
 import { Form, type Teilchensystem } from './effekte';
 import type { FigurBild } from './figur';
 import { EBENE_WEICH, gemeinsam } from './licht';
+import { toene } from './spurstil';
 
 export const BLITZLICHT = new Color(2.6, 2.3, 5.2);
 const WEISS = new Color(5, 4.8, 5.6), STRAHLGOLD = new Color(4.6, 2.7, 0.9), LICHTWEISS = new Color(5, 4.5, 3.4), GLUT = new Color(4.2, 1.9, 0.7);
 /** Höhe der Blitzsäule und Länge des Strahls in Metern. */
 const HOCH = 17, WEIT = 44;
+/** Grundton von Onnos Leuchtfeuer. */
+const STRAHLTON = new Color(2.6, 1.05, 0.18);
 type Flaeche = Mesh<PlaneGeometry, ShaderMaterial>;
 
 /** Die ganz großen Lichter: Blitze im Sturm mit Ankündigung und Onnos Leuchtfeuer. */
@@ -48,7 +51,7 @@ export class Gewalten {
   }
 
   /** Eine leuchtende Fläche. `n` im Schader ist Rauschen aus der Pinselstruktur. */
-  private flaeche(geo: PlaneGeometry, uniforms: Record<string, { value: number }>, ordnung: number, fragment: string): Flaeche {
+  private flaeche(geo: PlaneGeometry, uniforms: Record<string, { value: number | Color }>, ordnung: number, fragment: string): Flaeche {
     const m = new Mesh(geo, new ShaderMaterial({
       transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor,
       uniforms: { uZeit: gemeinsam.uZeit, uPinsel: gemeinsam.uPinsel, ...uniforms },
@@ -64,12 +67,12 @@ export class Gewalten {
 
   /** Ein Strahl je Kämpfer. Er liegt hinter den Kämpfern, damit man sie als Umriss darin erkennt. */
   private neuerStrahl(): Flaeche {
-    return this.flaeche(new PlaneGeometry(WEIT, 5.2).translate(WEIT / 2, 0, 0), { uAuf: { value: 0 }, uVon: { value: 0 }, uRuhig: { value: 0 } }, 74, /* glsl */ `uniform float uAuf,uVon,uRuhig;
+    return this.flaeche(new PlaneGeometry(WEIT, 5.2).translate(WEIT / 2, 0, 0), { uAuf: { value: 0 }, uVon: { value: 0 }, uRuhig: { value: 0 }, uTon: { value: STRAHLTON.clone() } }, 74, /* glsl */ `uniform float uAuf,uVon,uRuhig; uniform vec3 uTon;
       void main(){ float x=u.x*${WEIT.toFixed(1)}, y=(u.y-.5)*5.2; float k=1.-exp(-x*1.25); float mitte=mix(uVon,0.,smoothstep(0.,2.6,x)); float halb=mix(.12,1.06,k)*uAuf;
         float zitter=(n(vec2(x*.05-uZeit*2.6,.3))-.5)*.16; float d=abs(y-mitte+zitter*k)/max(halb,.01);
         float zug=n(vec2(x*.022-uZeit*2.1,y*.16+.5)), fein=n(vec2(x*.05-uZeit*4.2,y*.42));
         float koerper=smoothstep(1.04,.78,d)*(.55+.75*zug), kern=smoothstep(.62,.05,d)*(.55+.55*fein), rand=smoothstep(.13,.0,abs(d-.93))*(.5+fein), schein=exp(-max(d-1.,0.)*2.6)*.20*step(1.,d);
-        float a=uAuf*smoothstep(0.,.25,x); vec3 c=vec3(2.6,1.05,.18)*koerper*.60+vec3(2.4,1.9,1.1)*kern*.50+vec3(3.4,2.,.6)*rand*.8+vec3(2.2,.95,.25)*schein;
+        float a=uAuf*smoothstep(0.,.25,x); vec3 c=uTon*koerper*.60+(uTon*.35+vec3(1.49,1.53,1.04))*kern*.50+(uTon+vec3(.8,.95,.42))*rand*.8+uTon*.87*schein;
         gl_FragColor=vec4(c*a*mix(1.,.5,uRuhig)*smoothstep(${WEIT.toFixed(1)},${(WEIT - 8).toFixed(1)},x),1.); }`);
   }
 
@@ -101,7 +104,9 @@ export class Gewalten {
       const s = spezialVon(k, f.werte), zz = k.zeit - 1 + a;
       if (!s) return;
       if (zz < s.anlauf + 4 && !s.reitet) dunkel = Math.max(dunkel, (einstellungen.ruhig ? 0.2 : 0.62) * Math.min(1, Math.max(0, zz) / 7));
-      if (s.folge) dunkel = Math.max(dunkel, this.leuchtfeuer(dt, i, k.x / 1000, k.y / 1000, k.blick, k.boden >= 0, zz, s.anlauf, s.aktiv, f));
+      // Beepbobs Plasmastrahl zeichnet `plasma.ts`, hier wird es dabei nur dunkler
+      if (s.strahl) { if (strahlt(k, f.werte)) dunkel = Math.max(dunkel, einstellungen.ruhig ? 0.12 : 0.42); }
+      else if (s.folge) { this.teilchen.stil = f.superstil; dunkel = Math.max(dunkel, this.leuchtfeuer(dt, i, k.x / 1000, k.y / 1000, k.blick, k.boden >= 0, zz, s.anlauf, s.aktiv, f)); this.teilchen.stil = null; }
     });
     return dunkel;
   }
@@ -151,6 +156,7 @@ export class Gewalten {
     m.visible = true;
     m.position.set(p.x, my, -0.75);
     m.scale.set(blick, 1, 1);
+    toene(f.superstil, STRAHLTON, u.uTon!.value as Color);
     u.uAuf!.value = auf;
     u.uVon!.value = p.y - my;
     u.uRuhig!.value = ruhig ? 1 : 0;

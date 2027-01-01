@@ -1,5 +1,6 @@
 // Prüft den Rückweg fertiger Klänge in den Klang-Editor: Wunsch mit Aufnahme, Freigabe, fünf Fassungen, Auswahl, zweite Freigabe. Nur lokal.
 // Aufruf: node werkzeuge/fassungen.mjs (Seite auf 5173, Server auf 8787). Die Testkonten werden am Ende gelöscht.
+import './knapp.mjs';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { starteBrowser } from './browser.mjs';

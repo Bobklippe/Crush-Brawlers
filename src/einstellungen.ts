@@ -1,7 +1,9 @@
 import { ARENA_WAHL, type ArenaName } from './regeln/arena';
 import { KLEIDER } from './farben';
+import { STICK_WEITESTES } from './eingabe/daumen';
 import { LERNEN, type Staerke } from './regeln/lernen';
 
+export const STICK_VORGABE = { stickWeit: 0.25, stickHoch: 0.25 } as const;
 export const STAERKEN = Object.keys(LERNEN) as Staerke[];
 export type Wahl = 'tilda' | 'onno' | 'adnaya' | 'kai' | 'sojina';
 export const WAHL: readonly Wahl[] = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'];
@@ -13,7 +15,9 @@ export interface Einstellungen {
   knopfGroesse: number;
   knopfDeckkraft: number;
   gespiegelt: boolean;
-  /** Fester Platz des Touch-Sticks: 0 ganz außen und unten, 1 weit zur Mitte und nach oben. */
+  /** Digipad mit acht festen Richtungen statt des Sticks. */
+  digipad: boolean;
+  /** Fester Platz des Sticks oder Digipads: 0 ganz außen und unten, größer heißt weiter zur Mitte und nach oben. Umrechnung in `daumen.ts`. */
   stickWeit: number;
   stickHoch: number;
   /** Sichtbarkeit der Schadensbalken über den Figuren, 0 blendet sie aus. */
@@ -30,6 +34,8 @@ export interface Einstellungen {
   figuren: [Wahl, Wahl];
   /** Design, das jede Figur trägt, siehe `farben.ts`. */
   kleid: Record<Wahl, number>;
+  /** Selbst gebauter Skin, den eine Figur trägt, siehe `skins.ts`. */
+  skin: Partial<Record<Wahl, { id: string; code: string }>>;
   /** Zuletzt gewählte Arena. Online entscheidet der Anführer. */
   arena: ArenaName;
   /** Kombos klappen bei jedem Schaden des Gegners. */
@@ -41,7 +47,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, stickWeit: 0.25, stickHoch: 0.25, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, ...STICK_VORGABE, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, skin: {}, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -55,15 +61,18 @@ function lade(): Einstellungen {
       if (typeof r.wind === 'boolean') e.wind = r.wind;
       if (typeof r.bildrate === 'boolean') e.bildrate = r.bildrate;
       if (typeof r.gespiegelt === 'boolean') e.gespiegelt = r.gespiegelt;
+      if (typeof r.digipad === 'boolean') e.digipad = r.digipad;
       // Bis Fassung 1 wurde Deutsch ungefragt mitgespeichert, das war keine Wahl
       if (r.fassung === 2 && (r.sprache === 'de' || r.sprache === 'en')) e.sprache = r.sprache;
       e.gegner = STAERKEN.find((s) => s === r.gegner) ?? e.gegner;
       if (Array.isArray(r.figuren) && r.figuren.length === 2 && r.figuren.every((f) => WAHL.includes(f as Wahl))) e.figuren = [...r.figuren] as [Wahl, Wahl];
       const kleid = r.kleid as Partial<Record<Wahl, unknown>> | undefined;
       e.kleid = Object.fromEntries(WAHL.map((f) => { const n = Number(kleid?.[f]); return [f, Number.isInteger(n) && n > 0 && n < KLEIDER ? n : 0]; })) as Record<Wahl, number>;
+      const skin = r.skin as Partial<Record<Wahl, { id?: unknown; code?: unknown }>> | undefined;
+      e.skin = Object.fromEntries(WAHL.flatMap((f) => { const s = skin?.[f]; return typeof s?.id === 'string' && typeof s.code === 'string' ? [[f, { id: s.id, code: s.code }]] : []; }));
       e.arena = ARENA_WAHL.find((a) => a === r.arena) ?? e.arena;
-      if (typeof r.stickWeit === 'number') e.stickWeit = Math.min(1, Math.max(0, r.stickWeit));
-      if (typeof r.stickHoch === 'number') e.stickHoch = Math.min(1, Math.max(0, r.stickHoch));
+      if (typeof r.stickWeit === 'number') e.stickWeit = Math.min(STICK_WEITESTES, Math.max(0, r.stickWeit));
+      if (typeof r.stickHoch === 'number') e.stickHoch = Math.min(STICK_WEITESTES, Math.max(0, r.stickHoch));
       if (typeof r.balken === 'number') e.balken = Math.min(1, Math.max(0, r.balken));
       if (typeof r.musikLaut === 'number') e.musikLaut = Math.min(1, Math.max(0, r.musikLaut));
       if (typeof r.geraeuschLaut === 'number') e.geraeuschLaut = Math.min(1, Math.max(0, r.geraeuschLaut));

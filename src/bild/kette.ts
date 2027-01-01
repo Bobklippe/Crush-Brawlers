@@ -39,7 +39,7 @@ export class Kette {
   loslassen(): void { this.neu = true; }
 
   /** `straff` 0 bis 1 spannt die Kette in Richtung des Griffs, damit sie im Treffer dort ist, wo die Regeln ihn zählen. */
-  schritt(dt: number, straff: number, boden: number, wind: number, sog = 0): void {
+  schritt(dt: number, straff: number, boden: (x: number) => number, wind: number, sog = 0): void {
     const { a, b, s, q } = this.t, erstes = this.glieder[0]!, halter = erstes.parent!;
     this.davor.copy(this.hier);
     this.richtungAlt.copy(this.richtung);
@@ -108,8 +108,10 @@ export class Kette {
       // Gewicht und Glieder bleiben über dem Boden und außerhalb des Körpers
       for (let i = 1; i < n; i++) {
         const p = this.p[i]!, r = i >= n - 2 ? this.dick * mass : 0.02;
-        if (p.y < boden + r && p.y > boden - 0.6) {
-          p.y = boden + r;
+        const unten = boden(p.x) + r;
+        if (p.y < unten && p.y > unten - 0.6) {
+          // Neben der Kante hing sie tiefer als die Fläche: dann zügig, aber ohne Sprung wieder hinauf
+          p.y = unten - p.y > 0.25 ? p.y + 6 * h : unten;
           this.alt[i]!.lerp(p, 0.06);   // schleift
         }
         if (straff < 0.5) for (const o of this.hindernisse) {

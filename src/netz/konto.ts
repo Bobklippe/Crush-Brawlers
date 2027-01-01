@@ -1,5 +1,7 @@
+import type { Arbeitspunkt } from '../arbeitsliste';
 import type { Wahl } from '../einstellungen';
 import type { Kuerzel } from '../namen';
+import type { EigenerSkin } from '../skins';
 import { SERVER } from './adresse';
 
 export interface Wert { punkte: number; siege: number; niederlagen: number }
@@ -11,16 +13,18 @@ export interface ClanZeile { nr: number; name: string; text: string; zeit: numbe
 export interface ClanStand {
   clan: (Kuerzel & { name: string; chef: boolean; leute: { name: string; bild: Spielerbild; chef: boolean; da: boolean }[]; geladen: string[] }) | null;
   ladungen: ClanLadung[]; chat: ClanZeile[];
+  /** Woran gerade gearbeitet wird, nur für das Team. Ein älterer Server schickt es nicht. */
+  arbeit?: { punkte: Arbeitspunkt[]; zeit: number } | null;
 }
-export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
+export type ClanTat = ({ tat: 'neu' | 'aendere'; name: string } & Kuerzel) | { tat: 'ja' | 'nein'; id: string } | { tat: 'verlassen' } | { tat: 'hefte'; punkt: string; an: boolean } | { tat: 'lade' | 'ladeNicht' | 'raus' | 'chef'; name: string };
 export interface Zeile { name: string; clan: Kuerzel | null; figur: Wahl; /** Nur in der Liste über alle Figuren. */ bild?: Spielerbild; punkte: number; siege: number; niederlagen: number }
 /** Gründe, aus denen der Server ablehnt. `netz` heißt: nicht erreichbar. */
 export type Grund = 'eingabe' | 'name' | 'gesperrt' | 'mail' | 'passwort' | 'vergeben' | 'konto' | 'falsch' | 'zuoft' | 'abgemeldet' | 'netz' | 'zufrueh' | 'kuerzel' | 'clanVergeben' | 'kuerzelVergeben' | 'schonClan' | 'schonDrin' | 'clanVoll' | 'unbekannt' | 'nurTeam' | 'nurChef' | 'veraltet' | 'leer';
 /** Ein Wunsch in der gemeinsamen Liste des Teams. `frei` ist der Zeitpunkt der Freigabe oder 0, `hand` wer ihn für den anderen geändert hat. */
-export type WunschArt = 'allgemein' | 'arena' | 'figur' | 'skin' | 'klang';
-export interface TeamWunsch { nr: number; art: WunschArt; name: string; mein: boolean; text: string; bild: string; zeit: number; fassung: number; frei: number; hand: string }
+export type WunschArt = 'allgemein' | 'arena' | 'figur' | 'skin' | 'klang' | 'idee';
+export interface TeamWunsch { nr: number; art: WunschArt; name: string; mein: boolean; text: string; bild: string; zeit: number; fassung: number; frei: number; hand: string; /** Claudes Meldungen, die neueste zuletzt, und wann der Wunsch erledigt war (0: noch nicht). Ein älterer Server schickt beides nicht. */ antworten?: { de: string; en: string; zeit: number }[]; fertig?: number; /** Claudes Kurzfassung, je Sprache `Stichwort|Zusammenfassung`. */ kurz?: { de: string; en: string } | null }
 export interface WunschStand { chef: boolean; wuensche: TeamWunsch[] }
-export type WunschTat = { tat: 'aendere' | 'frei'; nr: number; fassung: number; text: string; zeile?: string } | { tat: 'weg'; nr: number; fassung: number };
+export type WunschTat = { tat: 'aendere' | 'frei'; nr: number; fassung: number; text: string; zeile?: string } | { tat: 'weg'; nr: number; fassung: number } | { tat: 'fertig' | 'offen'; nr: number };
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
 
 const SCHLUESSEL = 'crush-brawlers-konto';
@@ -50,6 +54,8 @@ class Konto {
     } catch { /* kein Speicher: nur bis zum Schließen angemeldet */ }
   }
   get angemeldet(): boolean { return this.zeichen !== ''; }
+  /** Unterscheidet auf einem gemeinsam benutzten Gerät, wem ein Skin gehört. Leer heißt: niemand angemeldet. */
+  get kennung(): string { if (!this.angemeldet) return ''; let h = 2166136261; for (const c of this.mail) h = Math.imul(h ^ c.codePointAt(0)!, 16777619); return (h >>> 0).toString(36); }
 
   private async ruf<T>(weg: string, k: object | Blob = {}, frist = 12_000): Promise<T> {
     let r: Response;
@@ -93,9 +99,14 @@ class Konto {
     const { daten } = await this.ruf<{ daten: string }>(`w${art}`, { nr }, 30_000);
     return new Blob([Uint8Array.from(atob(daten), (c) => c.charCodeAt(0))], { type: { bild: 'image/jpeg', ton: 'audio/wav', kampf: 'application/gzip' }[art] });
   }
+  /** Eigene Skins im Konto: was fehlt hier, was fehlt dort? Siehe `skins.ts`. */
+  skinstand(stand: [string, number][]): Promise<{ neu: EigenerSkin[]; weg: [string, number][]; mehr: boolean; fehlt: string[] }> { return this.ruf('skins', { stand }, 30_000); }
+  async legeSkin(skin: EigenerSkin): Promise<void> { await this.ruf('skin', { skin }, 30_000); }
   /** Die Wunschliste des Teams. Ohne `t` nur nachsehen. */
   wuensche(t?: WunschTat): Promise<WunschStand> { return this.ruf('wunsch', t); }
   /** Ohne `t` nur nachsehen. */
+  /** Volle Adresse einer PDF auf dem Team-Server. */
+  blatt(pfad: string): string { return `${SERVER.replace(/^ws/, 'http')}/${pfad}`; }
   clan(t?: ClanTat): Promise<ClanStand> { return this.ruf('clan', t); }
   liste(figur: Wahl | 'alle'): Promise<{ zeilen: Zeile[]; spieler: number }> { return this.ruf('liste', { figur }); }
   suche(figur: Wahl, fassung: string, ende = false): Promise<{ raum?: string; suchen?: number }> { return this.ruf('suche', { figur, fassung, ende }); }

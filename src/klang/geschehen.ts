@@ -1,8 +1,11 @@
 import { Teil } from '../regeln/traeger';
 import type { Wahl } from '../einstellungen';
 import { Schlag, Wurfding } from '../regeln/angriffe';
-import { Lage, Phase, type Ereignis, type Zustand } from '../regeln/spiel';
+import { Lage, Phase, strahlt, type Ereignis, type Zustand } from '../regeln/spiel';
+import { FIGUREN } from '../regeln/werte';
+import { schwerelos } from '../regeln/traummond';
 import type { Klang } from './marken';
+import type { Packruf } from './rufe';
 import type { Ruf } from './stimmen';
 import { ton, type Art } from './ton';
 
@@ -27,6 +30,10 @@ const RUFE: Partial<Record<number, Ruf>> = {
   [Schlag.LuftNeutral]: 'luft', [Schlag.LuftVorn]: 'luft', [Schlag.LuftHinten]: 'luft', [Schlag.LuftHoch]: 'luft', [Schlag.LuftTief]: 'ltief',
   [Schlag.WuchtSeite]: 'wseite', [Schlag.WuchtHoch]: 'whoch', [Schlag.WuchtTief]: 'wtief', [Schlag.SpezialSeite]: 'sseite', [Schlag.SpezialHoch]: 'shoch', [Schlag.SpezialTief]: 'stief', [Schlag.SpezialSturz]: 'sturz',
 };
+/** Adnaya ruft auch hochgehoben nur mit ihren echten Aufnahmen: erst ein kurzer Schreck, dann Trotz. */
+const ADNAYA_GEPACKT: Record<Packruf, readonly Ruf[]> = { schreck: ['luftsprung', 'sprung'], lustig: ['stief', 'schild'] };
+/** Nach so vielen Sekunden in fremden Händen kommt der erste lustige Laut, danach in diesem Abstand der nächste. */
+const PROTEST = { erst: 0.75, dann: 1.5 };
 /** Sie hat nur einen Mund: Wichtigeres unterbricht, Unwichtigeres wartet nicht, sondern entfällt. */
 const RANG = { brabbeln: 0, bewegung: 1, schlag: 2, schmerz: 3, gross: 4 } as const;
 
@@ -51,16 +58,30 @@ export class Geschehen {
   /** So lange steht sie schon still, dann brabbelt sie vor sich hin. */
   private readonly ruhe: number[] = [];
   private readonly brummt: number[] = [];
+  /** Sojinas Runen: Zeit bis zum nächsten Stück Summen, und ob die Klinge schon aufgesungen hat. */
+  private readonly summt: number[] = [];
+  private readonly sang: boolean[] = [];
   private readonly mund: ({ stopp: () => void; rang: number; bis: number } | undefined)[] = [];
+  /** Zeit bis zum nächsten Protest dessen, der gerade gehalten wird. */
+  private readonly protest: number[] = [];
+  private packnr = 0;
   /** Wer wen zuletzt getroffen hat und wann. */
   private readonly schuld: ({ von: number; wann: number } | undefined)[] = [];
 
   /** `danach`: erst, wenn sie ausgeredet hat. */
-  private rufe(wer: number, ruf: Ruf, rang: number, x: number, nach = 0, danach = false): void {
+  private rufe(wer: number, ruf: Ruf, rang: number, x: number, nach = 0, danach = false): void { this.sprich(wer, rang, nach, danach, (spaet) => ton.rufe(ruf, { ort: x / 19000, hoehe: streue(1, 0.025), nach: spaet })); }
+
+  /** Wer gepackt wird, erschrickt hörbar, und wer oben hängt, schimpft auf seine Art. */
+  private gepackt(wer: number, f: Wahl, art: Packruf, x: number): void {
+    if (f === 'adnaya') { const l = ADNAYA_GEPACKT[art]; this.rufe(wer, l[this.packnr++ % l.length]!, RANG.schmerz, x); return; }
+    this.sprich(wer, RANG.schmerz, 0, false, (nach) => ton.rufeGepackt(f, art, { ort: x / 19000, hoehe: streue(1, 0.05), nach }));
+  }
+
+  private sprich(wer: number, rang: number, nach: number, danach: boolean, los: (nach: number) => { stopp: () => void; dauer: number }): void {
     const m = this.mund[wer], jetzt = performance.now() / 1000;
     if (m && jetzt < m.bis && danach) nach += m.bis - jetzt;
     else if (m && jetzt < m.bis) { if (rang < m.rang) return; m.stopp(); }
-    const r = ton.rufe(ruf, { ort: x / 19000, hoehe: streue(1, 0.025), nach });
+    const r = los(nach);
     this.mund[wer] = { stopp: r.stopp, rang, bis: jetzt + r.dauer };
   }
 
@@ -71,15 +92,15 @@ export class Geschehen {
   neu(): void {
     this.laden.forEach((f) => f?.());
     this.mund.forEach((m) => m?.stopp());
-    this.mund.length = this.schuld.length = 0;
-    this.weg.length = this.voll.length = this.laden.length = this.ruhe.length = 0;
+    this.mund.length = this.schuld.length = this.protest.length = 0;
+    this.weg.length = this.voll.length = this.laden.length = this.ruhe.length = this.summt.length = this.sang.length = 0;
     ton.hitze(0);
   }
 
   hoere(liste: readonly Ereignis[], z: Zustand, figur: (i: number) => Wahl): void {
     for (const e of liste) {
       const k = z.kaempfer[e.wer];
-      if (e.art === 'kampf') { ton.spiele('los'); ton.ducke(0.3, 0.5); continue; }
+      if (e.art === 'kampf') { ton.spiele('los', { laut: 0.35 }); ton.ducke(0.3, 0.5); continue; }
       if (e.art === 'vorbei') { ton.spiele('vorbei'); continue; }
       if (e.art === 'wind') {
         if (e.was) ton.spiele(e.was === 1 ? 'boewarnung' : 'boe', { ort: e.richtung * -0.35 });
@@ -145,7 +166,8 @@ export class Geschehen {
       const spiele = (n: Klang, a: Art = {}) => ton.spiele(n, { ort, hoehe: streue(), ...a }), schwer = KOERPER[wer].hoehe;
       const rufe = (r: Ruf, rang: number, nach = 0) => { if (klein) this.rufe(e.wer, r, rang, 'x' in e ? e.x : k.x, nach); };
       // Hat die Bewegung im Klang-Editor eigene Klänge bekommen, ersetzen sie die üblichen
-      if (ton.spieleZug(wer, zugklang(e), { ort })) { if (e.art === 'schlag') this.laden[e.wer]?.(); if (e.art !== 'treffer' && e.art !== 'hinaus') continue; }
+      const eigen = ton.spieleZug(wer, zugklang(e), { ort });
+      if (eigen) { if (e.art === 'schlag') this.laden[e.wer]?.(); if (e.art !== 'treffer' && e.art !== 'hinaus' && e.art !== 'gepackt') continue; }
       switch (e.art) {
         case 'sprung': spiele('sprung', { hoehe: streue(schwer) }); rufe('sprung', RANG.bewegung); break;
         case 'doppelsprung': spiele('doppelsprung', { hoehe: streue(schwer) }); rufe('luftsprung', RANG.bewegung); break;
@@ -169,6 +191,7 @@ export class Geschehen {
         case 'treffer': {
           const kraft = Math.min(1, e.wucht / 560);
           this.schuld[e.wer] = { von: e.von, wann: z.schritt };
+          if (e.angriff === Schlag.WurfVorn) { const n = figur(e.von); if (n === 'adnaya') spiele('schrei', { hoehe: streue(1.12), laut: 0.75 }); else if (n === 'kai') spiele('plasma', { hoehe: streue(1.12), laut: 0.75 }); }
           if (kraft > 0.2 && !e.raus) rufe(kraft > 0.6 ? 'auaschwer' : 'aua', RANG.schmerz);
           if (e.raus) { spiele('voll', { hoehe: 1 }); ton.ducke(0.25, 0.8); break; }
           spiele(kraft > 0.6 ? einer('schwer') : kraft > 0.3 ? einer('mittel') : einer('leicht'), { laut: 0.75 + kraft * 0.4, hoehe: streue(1.08 - Math.min(0.2, e.schaden * 0.012)) });
@@ -182,13 +205,13 @@ export class Geschehen {
         case 'schildbruch': spiele('schildbruch', { hoehe: 1 }); ton.ducke(0.4, 0.6); break;
         case 'ausweichen': spiele('ausweichen', { hoehe: streue(schwer) }); rufe('ausweichen', RANG.bewegung); break;
         case 'griff': spiele(einer('schwung'), { laut: 0.7, hoehe: streue(0.8) }); rufe('griff', RANG.schlag); break;
-        case 'gepackt': spiele('griff'); break;
+        case 'gepackt': spiele('griff'); if (!eigen) this.gepackt(e.wer, wer, 'schreck', k.x); break;
         case 'losgerissen': spiele('griff', { hoehe: streue(1.3) }); break;
         case 'wurf': spiele('wurf', { hoehe: streue(schwer) }); rufe('wurf', RANG.schlag); break;
         case 'flug': spiele('schub', { hoehe: streue(1.05), laut: 0.6 }); break;
         case 'strahl':
           if (e.was === 'an') { spiele('sonnenschuss', { hoehe: streue(1.05), laut: 0.75 }); ton.ducke(0.5, 0.5); }
-          else spiele('griff', { hoehe: e.was === 'bereit' ? 0.7 : 0.55, laut: 0.8 });
+          else spiele('griff', { hoehe: 0.55, laut: 0.8 });
           break;
         case 'geworfen':
           if (e.was === Wurfding.Ritter) { spiele('geisterritt', { hoehe: 1 }); ton.ducke(0.35, 2); }
@@ -285,8 +308,8 @@ export class Geschehen {
     spiele(onno && a >= Schlag.Seite ? einer('kette') : einer('schwung'), { hoehe: streue(onno ? 0.85 : 1), laut: 0.9 });
   }
 
-  /** Je Bild: Schritte, abgebrochenes Aufladen, voller Balken und wie heiß es hergeht. */
-  begleite(z: Zustand, ab: (i: number) => number, figur: (i: number) => Wahl, kampf: boolean, dt: number): void {
+  /** Je Bild: Schritte, abgebrochenes Aufladen, voller Balken und wie heiß es hergeht. `glut`: wie stark die Waffe leuchtet, 0 bis 1. */
+  begleite(z: Zustand, ab: (i: number) => number, figur: (i: number) => Wahl, kampf: boolean, dt: number, glut: (i: number) => number = () => 0): void {
     let eng = 0;
     z.kaempfer.forEach((k, i) => {
       if (figur(i) === 'adnaya') void ton.holeStimme();
@@ -296,9 +319,21 @@ export class Geschehen {
         this.weg[i] = 0;
         if (!ton.spieleZug(figur(i), 'schritt', { ort: k.x / 19000 })) ton.spiele(einer('schritt'), { ort: k.x / 19000, laut: k.lage === Lage.Rennen ? 0.9 : 0.45, hoehe: streue(figur(i) === 'onno' ? 0.72 : KOERPER[figur(i)].hoehe, 0.1) });
       }
-      // Der Dauerstrahl brummt in Stücken, die ineinander übergehen. Loslassen lässt ihn sofort ausklingen
-      this.brummt[i] = k.strahlt ? (this.brummt[i] ?? 0) - dt : 0;
-      if (k.strahlt && this.brummt[i]! <= 0) { this.brummt[i] = 0.3; ton.spiele('strahl', { ort: k.x / 19000, hoehe: 1 + k.strahlWinkel * 0.001 }); }
+      // Der Dauerstrahl brummt in Stücken, die ineinander übergehen. Endet der Strahl, klingt er sofort aus
+      const feuert = strahlt(k, FIGUREN[figur(i)]);
+      this.brummt[i] = feuert ? (this.brummt[i] ?? 0) - dt : 0;
+      if (feuert && this.brummt[i]! <= 0) { this.brummt[i] = 0.3; ton.spiele('strahl', { ort: k.x / 19000 }); }
+      // Man hört, was man sieht: Je heller die Runen auf Sojinas Klinge, desto höher und voller summen sie
+      if (figur(i) === 'sojina') {
+        const g = k.lage === Lage.Besiegt ? 0 : glut(i);
+        this.summt[i] = g > 0.1 ? (this.summt[i] ?? 0) - dt : 0;
+        if (g > 0.1 && this.summt[i]! <= 0) { this.summt[i] = 0.7; ton.spiele('runensummen', { ort: k.x / 19000, hoehe: 0.84 + g * 0.28, laut: 0.10 + g * 0.32 }); }
+        if (g > 0.95 && !this.sang[i]) { this.sang[i] = true; ton.spiele('klingensang', { ort: k.x / 19000, laut: 0.7 }); }
+        else if (g < 0.7) this.sang[i] = false;
+      }
+      const hoch = k.lage === Lage.Gehalten && z.kaempfer[k.partner]?.lage === Lage.Halten;
+      this.protest[i] = hoch ? (this.protest[i] ?? PROTEST.erst) - dt : PROTEST.erst;
+      if (hoch && this.protest[i]! <= 0) { this.protest[i] = PROTEST.dann; this.gepackt(i, figur(i), 'lustig', k.x); }
       this.ruhe[i] = k.lage === Lage.Stehen ? (this.ruhe[i] ?? 0) + dt : 0;
       if (this.ruhe[i]! > 3.2 && figur(i) === 'adnaya') { this.ruhe[i] = -2 - Math.random() * 4; this.rufe(i, 'stehen', RANG.brabbeln, k.x); }
       if (this.laden[i] && !(k.lage === Lage.Angriff && k.laedt > 0)) { this.laden[i]!(); this.laden[i] = null; }
@@ -307,6 +342,10 @@ export class Geschehen {
       this.voll[i] = voll;
       if (kampf && k.leben > 0) eng = Math.max(eng, Math.min(1, k.prozent / ab(i)) + (k.leben === 1 ? 0.2 : 0));
     });
+    // Steht die Flut auf der Insel, toben die Trommeln wie die Brandung, egal wie voll die Balken sind
+    if (kampf && z.flutLage === 2) eng = Math.max(eng, 0.9);
+    // Schwerelos summen die Kinder und die Klangstäbe hallen, auch wenn die Balken noch leer sind
+    if (kampf && schwerelos(z)) eng = Math.max(eng, 0.5);
     ton.hitze(z.phase === Phase.Kampf ? Math.min(1, eng) : 0);
   }
 }

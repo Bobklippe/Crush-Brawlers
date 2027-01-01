@@ -6,11 +6,14 @@ Das Schwert liegt in der rechten Hand. Braucht sie beide Hände, steckt es an de
 Haare, Zopf, Rock und Ohrring bewegt das Spiel (WEICH in src/bild/weich.ts).
 """
 
+import math
 import tilda
 from sojina_teile import *
 import sojina_teile as TEILE_
 from papakai import wende
 import tilda_bewegung as B
+import wuerfe
+import handgelenk
 from tilda_bewegung import RUHE, SIN, COS, folge, weich, rx, ry, rz, G as _G, FLUG as _F, WUT
 
 WAHL = dict(Gesicht="G", Krone="A", Haare="F", Oberteil="H", Unterteil="H", Schwert="G", Stiefel="F")
@@ -57,6 +60,7 @@ _setze = B.setze
 GURT = (Vector((.215, -.13, 1.07)), Vector((.16, .80, -.58)).normalized())
 
 
+@B.mischbar
 def setze(ar, p):
     p = {**RUHE, **HAELT, **p}; p["lage"] = tuple(x * MASS for x in p["lage"])
     for s in "LR":
@@ -74,7 +78,8 @@ def setze(ar, p):
         return O[n]
     if p["klinge"] is not None and p["hammer"] > 0:      # Die Hand dreht sich so, dass die Klinge genau dorthin zeigt
         kl = Vector(p["klinge"]).normalized(); arm = welt("unterarm.R") @ (K["hand.R"].head_local - K["unterarm.R"].head_local)
-        H = wende(-Y, -Z, kl, arm if abs(arm.normalized().dot(kl)) < .97 else welt("brust") @ -X); P["hand.R"].rotation_quaternion = (ruhe["hand.R"].transposed() @ welt("unterarm.R").transposed() @ H @ ruhe["hand.R"]).to_quaternion(); W.pop("hand.R", None)
+        quer = lambda v: (v - kl * v.dot(kl)).normalized(); u = min(max((abs(arm.normalized().dot(kl)) - .70) / .27, 0), 1)
+        H = wende(-Y, -Z, kl, quer(arm) * (1 - u) + quer(welt("brust") @ -X) * u); P["hand.R"].rotation_quaternion = (ruhe["hand.R"].transposed() @ welt("unterarm.R").transposed() @ H @ ruhe["hand.R"]).to_quaternion(); W.pop("hand.R", None)
     g = P["griff"]; g.rotation_mode = "QUATERNION"; g.rotation_quaternion = (1, 0, 0, 0); g.location = (0, 0, 0); g.scale = (1, 1, 1)
     h = p["hammer"]
     if h < 1:
@@ -85,24 +90,27 @@ def setze(ar, p):
 
 
 # ---------------------------------------------------------------- Bewegungen
-def G(**x): return {**_G(), **HAELT, "dreh": (9, 0, -24), "armL": (34, 24, 0), "ellL": 78, "armR": (18, 30, 0), "ellR": 70, "klinge": (-.10, -.72, .69), "braue": 9, "lid": 4, **x}
+def G(**x): return {**_G(), **HAELT, "dreh": (9, 0, -24), "armL": (36, 13, -8), "ellL": 82, "armR": (16, 17, 0), "ellR": 72, "klinge": (-.10, -.72, .69), "braue": 9, "lid": 4, **x}
 def FL(**x): return {**_F(), **HAELT, "armL": (40, 44, 0), "ellL": 50, "armR": (24, 46, 0), "ellR": 50, "klinge": (-.45, -.62, .62), "braue": 8, **x}
 ZORN = {"braue": 17, "lid": 3, "mund": .28}
 
 
 def stehen(t):
-    a = SIN(t)
-    return {**HAELT, "lage": (.006 * SIN(t, .1), .01, -.030 + .007 * a), "dreh": (2, .8 * SIN(t, .1), -26), "bauch": (0, 0, 4), "brust": (-3 - 1.8 * a, 0, 9), "hals": (-1, 0, 3), "kopf": (-1 + 1.2 * SIN(t, -.12), 0, 8 + 3 * SIN(t, .3)),
-            "fussL": (.035, .15, 0, 0), "fussR": (.045, -.14, 0, 6), "armL": (-6 + 2 * SIN(t, -.1), 26, 30), "ellL": 62 + 2 * a, "armR": (6 + 2 * SIN(t, -.05), 20, 0), "ellR": 34 - 2 * a, "klinge": (-.22 + .02 * a, -.74, -.42 + .02 * a),
-            "braue": 3, "lid": 46 * max(0, 1 - abs(t - .62) / .03)}
+    """Standbein rechts: Hüfte dort hoch, Schulter dort tief, linke Faust in der Hüfte, Schwert ruhig nach vorn unten.
+    Der Atem kommt aus der Brust, Schultern, Arm und Klinge folgen später. Langsames Wiegen über dem Standbein."""
+    a = lambda spaet=0: SIN(t, .05 * SIN(t, -spaet) - spaet); w = lambda spaet=0: SIN(t, .30 - spaet)
+    return {**HAELT, "lage": (-.080 + .010 * w(), .02, -.018 + .005 * a()), "dreh": (1, 8 + .9 * w(), -24 + .8 * w(.04)), "bauch": (-2 - .5 * a(), -7 - .5 * w(.04), 5), "brust": (-4 - 1.7 * a(.02), -9 - .5 * w(.08), 9),
+            "hals": (1 + .4 * a(.06), 3, 3), "kopf": (1 + 1.0 * a(.10), 4 - .5 * w(.12), 7 + 2.5 * w(.2)), "fussL": (.045, .19, 0, 0), "fussR": (-.030, -.06, 0, 0),
+            "armL": (-49.1 + 1.2 * a(.07), -22.2, -84.2 + 1.0 * a(.07)), "ellL": 96.8 + .8 * a(.09), "armR": (-2 + 1.6 * a(.07), 4 + 1.0 * a(.05), 0), "ellR": 18 - 2.2 * a(.10),
+            "klinge": (-.10 + .02 * w(.15), -.72, -.62 + .022 * a(.14)), "braue": 3, "lid": 46 * max(0, 1 - abs(t - .62) / .03)}
 
 
 ST = {**RUHE, **stehen(0)}
 
 
-def rand(h, z, n, an=3, ab=7):
-    u = min(1, z / an if z < an else (n - z) / ab)
-    return h if u >= 1 else weich(ST, {**RUHE, **HAELT, **h}, max(u, 0))
+def rand(h, z, n, ab=9):
+    """Klingt in die Grundhaltung aus. Den Anfang übernimmt die Trägheit im Spiel (src/bild/traegheit.ts)."""
+    return h if z <= n - ab else {**RUHE, **HAELT, **h, "mit": (ST, 1 - B.sanft((z - n + ab) / ab))} if z < n else ST
 
 
 def zeit(f, alt, neu, luft=False, **fest):
@@ -117,23 +125,32 @@ def zeit(f, alt, neu, luft=False, **fest):
 
 
 def eigen(n, *tab, luft=False):
-    f = folge(n, *((z, {**HAELT, **h}, a) for z, h, a in tab)); return f if luft else lambda t: rand(f(t), t * n, n)
+    """Haltungen an festen Einzelbildern. Steht am Ende ST, gleitet die vorletzte Haltung die ganze Zeit dorthin."""
+    ab = n - tab[-2][0] if tab[-1][1] is ST else 9; heim = tab[-1][1] is ST
+    if heim: tab = tab[:-1]
+    f = folge(n, *((z, {**HAELT, **h}, a) for z, h, a in tab)); return f if luft and not heim else lambda t: rand(f(t), t * n, n, ab)
 
 
 S = lambda f, a, k, e, a1, k1, e1, **x: zeit(f, (0, a, a + k, a + k + e), (0, a1, a1 + k1, a1 + k1 + e1), **x)
 W = lambda f, a, k, e, a1, k1, e1, **x: zeit(f, (0, 7, a, a + k, a + k + e), (0, 7, a1, a1 + k1, a1 + k1 + e1), **x)
-def leer(f, **x): return lambda t: {**HAELT, **f(t), "hammer": 0.0, "beide": 0.0, "klinge": None, "gross": 1.0, **x}
-def traegt(f, **x): return lambda t: {**HAELT, **f(t), "hammer": 1.0, "gross": 1.0, "beide": 0.0, "klinge": (-.45, .62, .45), **x}
+def leer(f, **x): return lambda t: B.auch(f(t), lambda h: {**HAELT, **h, "hammer": 0.0, "beide": 0.0, "klinge": None, "gross": 1.0, **x})
+def traegt(f, **x): return lambda t: B.auch(f(t), lambda h: {**HAELT, **h, "hammer": 1.0, "gross": 1.0, "beide": 0.0, "klinge": (-.45, .62, .45), **x})
 
 
 def rennen(t):
-    h = B.rennen(t); s = COS(t, -.02)
-    return {**h, **HAELT, "dreh": (15, 2 * SIN(t, .05), 9 * s), "brust": (5, 0, -13 * s), "kopf": (-13, 0, 5 * s), "armL": (6 + 40 * s, 14, 0), "ellL": 84, "armR": (-26 - 16 * s, 24, 0), "ellR": 40, "klinge": (-.34, .86, .10 + .06 * s), "braue": 8}
+    c = lambda spaet=0: COS(t, -.02 - spaet); x = .012 * SIN(t, .02); hoch = lambda ph: math.cos(4 * math.pi * (t - ph))
+    f = B.beine([(.42, (-.62, .46, 88)), (.60, (-.10, .56, 60)), (.76, (.38, .42, 8)), (.90, (.50, .16, -14))], .28, .36, 3.9, -.045, x, MASS)
+    return {**HAELT, "geradeaus": 1.0, "lage": (x, -.04, -.075 + .050 * hoch(.42)), "dreh": (15 + 2 * hoch(.16), -5 * SIN(t, .06), -13 * c()), "bauch": (4, 2 * SIN(t, .04), 9 * c(.02)), "brust": (3 + 2 * hoch(.20), 3 * SIN(t, .02), 20 * c(.04)),
+            "hals": (-7, 0, -7 * c(.05)), "kopf": (-12 - 2 * hoch(.24), 0, -8 * c(.06)), "fussL": f(t, 1), "fussR": f(t + .5, -1),
+            "armL": (-8 - 46 * c(.04), 6 + 4 * c(.04), -14), "ellL": 84 - 24 * c(.09), "armR": (-24 + 15 * c(.05), 12, 0), "ellR": 34 + 8 * c(.11), "klinge": (-.30 - .05 * c(.08), .88, .02 + .09 * hoch(.30)), "braue": 8, "mund": .06}
 
 
 def gehen(t):
-    h = B.gehen(t); s = COS(t, -.04)
-    return {**h, **HAELT, "armL": (4 + 20 * s, 12, 0), "ellL": 26, "armR": (2 - 14 * s, 18, 0), "ellR": 30, "klinge": (-.24, -.70, -.50), "braue": 4}
+    c = lambda spaet=0: COS(t, -.01 - spaet); x = .026 * SIN(t, .0); hoch = lambda ph: math.cos(4 * math.pi * (t - ph))
+    f = B.beine([(.60, (-.30, .17, 48)), (.74, (.06, .15, 22)), (.88, (.36, .08, -8))], .5, .36, 1.6, -.055, x, MASS)
+    return {**HAELT, "geradeaus": 1.0, "lage": (x, 0, -.048 + .020 * hoch(.28)), "dreh": (3, -6 * SIN(t, -.01), -9 * c()), "bauch": (-1, 3 * SIN(t, -.03), 6 * c(.02)), "brust": (-3 + 1 * hoch(.12), 5 * SIN(t, -.05), 12 * c(.04)),
+            "hals": (0, -1 * SIN(t, -.06), -4 * c(.05)), "kopf": (0 - 1.2 * hoch(.18), -2 * SIN(t, -.08), -5 * c(.06)), "fussL": f(t, 1), "fussR": f(t + .5, -1),
+            "armL": (1 - 25 * c(.05), 3, -6), "ellL": 24 - 13 * c(.11), "handL": (-7 * c(.17), 0, 0), "armR": (0 + 11 * c(.05), 5, 0), "ellR": 22 + 5 * c(.11), "klinge": (-.16, -.72, -.58 + .05 * hoch(.34)), "braue": 4}
 
 
 # Schneller Schnitt aus dem Handgelenk, Bild 5
@@ -168,11 +185,11 @@ def KOPF(d, **x): return FL(**{**dict(dreh=(d, 0, 0), bauch=(4, 0, 0), brust=(4,
 sturz = eigen(44, (0, FL(), ""), (8, KOPF(96, lage=(0, 0, .16), bauch=(24, 0, 0), brust=(16, 0, 0), fussL=(.05, .26, .60, 10, 1), fussR=(.05, .20, .54, 16, 1), armL=(60, 30, 0), ellL=80, armR=(30, 40, 0), ellR=60), "aus"),
     (12, KOPF(172, lage=(0, 0, .10), **ZORN), "zu"), (18, KOPF(172, lage=(0, 0, .10), **ZORN), ""), (20, KOPF(178, lage=(0, 0, -.12), bauch=(14, 0, 0), fussL=(.12, .16, .30, 40, 1), fussR=(.12, -.10, .24, 50, 1), **ZORN), ""),
     (30, KOPF(330, lage=(0, .06, -.50), bauch=(30, 0, 0), brust=(16, 0, 0), kopf=(10, 0, 0), armL=(50, 40, 0), ellL=50, armR=(20, 50, 0), ellR=40, fussL=(.10, .34, .44, 0, 1), fussR=(.10, .22, .40, 0, 1)), ""),
-    (35, G(lage=(0, .02, -.40), dreh=(380, 0, -10), kopf=(-20, 0, 6), fussL=(.10, .22, 0, 0), fussR=(.10, -.22, 0, 16)), ""), (44, {**ST, "dreh": (362, 0, -26)}, ""), luft=True)
+    (35, G(lage=(0, .02, -.40), dreh=(380, 0, -10), kopf=(-20, 0, 6), fussL=(.10, .22, 0, 0), fussR=(.10, -.22, 0, 16)), ""), (44, G(dreh=(369, 0, -24)), ""), luft=True)
 
 # Konterhaltung: Klinge senkrecht vor dem Gesicht bis Bild 25, ohne Treffer senkt sie bis 43. Ab 44 folgt der Gegenschlag, er trifft in Bild 50
 WACHT = dict(lage=(0, .05, -.20), dreh=(2, 0, -34), brust=(-2, 0, 0), hals=(0, 0, 10), kopf=(-3, 0, 24), armR=(62, -8, 0), ellR=84, klinge=(.16, -.10, 1), armL=(64, 0, 0), ellL=84, fussL=(.08, .22, 0, 0), fussR=(.10, -.28, 0, 0), braue=8, lid=16)
-sstand = eigen(75, (0, G(), ""), (4, G(**WACHT), "aus"), (25, G(**{**WACHT, "lage": (0, .05, -.22)}), ""), (43, ST, ""),
+sstand = eigen(75, (0, G(), ""), (4, G(**WACHT), "aus"), (25, G(**{**WACHT, "lage": (0, .05, -.22)}), ""), (43, G(), ""),
     (44, G(**{**WACHT, "dreh": (0, 0, -70), "brust": (0, 0, -30), "kopf": (-4, 0, 66), "armR": (70, 90, 0), "ellR": 50, "klinge": (-.70, .70, .12)}), ""),
     (48, G(**{**WACHT, "dreh": (0, 0, -76), "brust": (0, 0, -32), "kopf": (-4, 0, 70), "armR": (70, 94, 0), "ellR": 54, "klinge": (-.50, .85, .12)}), ""),
     (51, G(lage=(0, -.18, -.26), dreh=(16, 0, 14), brust=(6, 0, 20), kopf=(-10, 0, -20), armR=(92, 24, 0), ellR=6, klinge=(-.05, -1, .02), armL=(-40, 50, 0), ellL=30, fussL=(.10, .46, 0, 0), fussR=(.10, -.38, 0, 44), **WUT), "zu"),
@@ -221,22 +238,20 @@ def sieg(t):
 
 def landen(t):
     TI = {**RUHE, **HAELT, **B.TIEF, "armL": (40, 40, 0), "ellL": 30, "armR": (-10, 50, 0), "ellR": 30, "klinge": (-.6, .70, .15)}
-    if t < .12: return weich({**RUHE, **HAELT, **B.fallen(0), "klinge": (-.45, .62, .45)}, TI, t / .12)
-    return TI if t < .36 else weich(TI, ST, (t - .36) / .64)
+    return TI if t < .30 else {**TI, "mit": (ST, 1 - B.sanft((t - .30) / .70))}
 
 
 KAMPF = (("leicht", leicht, 18), ("nach", nach, 22), ("seite", S(B.seite, 6, 4, 14, 7, 4, 16), 27), ("hoch", S(B.hoch, 5, 5, 13, 6, 5, 15), 26), ("tief", tief, 24), ("lauf", lauf, 32),
          ("lneutral", S(B.lneutral, 6, 10, 8, 6, 10, 10, luft=True), 26), ("lvorn", S(B.lvorn, 7, 5, 13, 8, 5, 14, luft=True), 27), ("lhinten", lhinten, 27), ("lhoch", S(B.lhoch, 5, 6, 13, 6, 6, 14, luft=True), 26), ("ltief", ltief, 38),
          ("wseite", W(B.wseite, 13, 4, 24, 15, 4, 26), 45), ("whoch", W(B.whoch, 13, 6, 25, 14, 6, 26), 46), ("wtief", W(B.wtief, 11, 5, 24, 13, 5, 26), 44), ("getroffen", traegt(B.getroffen), 20), ("liegen", leer(B.liegen), 26))
 SPEZIAL = (("sturz", sturz, 44), ("super", super_, 53), ("sstand", sstand, 75), ("sseite", sseite, 48), ("shoch", shoch, 37), ("stief", stief, 50))
-wurf = lambda f, a, e, a1, e1: leer(zeit(f, (0, a, a + e), (0, a1, a1 + e1), luft=True))
 ABWEHR = (("rolle", leer(B.rolle), 31), ("ausweichen", traegt(B.ausweichen), 26), ("luftweichen", traegt(B.luftweichen), 44), ("greifen", leer(B.greifen), 34), ("stossen", leer(B.stossen), 12),
-          ("wurfvorn", wurf(B.wurfvorn, 13, 16, 14, 16), 30), ("wurfzurueck", wurf(B.wurfzurueck, 16, 17, 17, 17), 34), ("wurfhoch", wurf(B.wurfhoch, 14, 18, 15, 17), 32), ("wurftief", wurf(B.wurftief, 17, 16, 18, 14), 32))
+          *((n, (lambda f: lambda t: {**HAELT, **f(t)})(f), d) for n, f, d in wuerfe.fuer("sojina", folge, B.G, B.HALT, WUT, klinge=None)))
 ABWEHR_KREIS = (("schild", traegt(B.schild, klinge=(.55, -.25, .80), armR=(70, 0, 0), ellR=70), 60), ("halten", leer(B.halten), 40), ("gehalten", leer(B.gehalten), 18), ("benommen", leer(B.benommen), 54))
 TRIFFT = dict(super=28, leicht=5, nach=5, seite=7, hoch=6, tief=6, lauf=7, lneutral=9, lvorn=8, lhinten=8, lhoch=6, ltief=16, sturz=18, wseite=15, whoch=14, wtief=14, getroffen=2, liegen=3, sstand=50, sseite=12, shoch=12, stief=12,
-              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, wurfvorn=14, wurfzurueck=17, wurfhoch=15, wurftief=18)
+              rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, **wuerfe.trifft("sojina"))
 _taumeln = B.taumeln
-ALLE = (("stehen", stehen, 96, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", lambda t: weich(ST, {**RUHE, **HAELT, **B.HOCKE, "klinge": (-.5, .7, .1)}, t * 1.5), 5, False),
+ALLE = (("stehen", stehen, 96, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", lambda t: {**RUHE, **HAELT, **B.HOCKE, "klinge": (-.5, .7, .1), "mit": (ST, B.sanft(t * 1.5))}, 5, False),
         ("steigen", traegt(B.steigen, armR=(-10, 46, 0), ellR=20, klinge=(-.55, .30, -.70)), 12, True), ("gipfel", traegt(B.gipfel, klinge=(-.70, .20, .10)), 12, True), ("fallen", traegt(B.fallen), 14, True), ("landen", landen, 18, False), ("salto", leer(B.salto), 16, False),
         ("wenden", traegt(B.wenden), 4, True), ("haengen", leer(B.haengen), 60, True), ("hochziehen", leer(B.hochziehen), 17, False), ("taumeln", leer(_taumeln), 24, True), ("sieg", sieg, 120, True),
         *((n, f, d, False) for n, f, d in KAMPF + ABWEHR + SPEZIAL), *((n, f, d, True) for n, f, d in ABWEHR_KREIS))
@@ -248,15 +263,16 @@ def alle(ar):
     bpy.context.scene.render.fps = B.BPS; ar.animation_data_create()
     bewegt = [pb for pb in ar.pose.bones if not pb.name.startswith(WEICHES)]
     for name, f, n, kreis in ALLE:
-        act = bpy.data.actions.new(name); act.use_fake_user = True; ar.animation_data.action = act; vorher = {}
+        act = bpy.data.actions.new(name); act.use_fake_user = True; ar.animation_data.action = act; vorher = {}; stande = []
         for i in range(n + 1):
-            setze(ar, f(i / n if not kreis else (i / n) % 1))
+            setze(ar, f(i / n if not kreis else (i / n) % 1)); stande.append(handgelenk.lies(ar))
             for pb in bewegt:
                 q = pb.rotation_quaternion
                 if pb.name in vorher and vorher[pb.name].dot(q) < 0: pb.rotation_quaternion = q = -q
                 vorher[pb.name] = q.copy(); pb.keyframe_insert("rotation_quaternion", frame=i)
             for k in ("huefte", "oberarm.L", "oberarm.R", "griff"): ar.pose.bones[k].keyframe_insert("location", frame=i)
             ar.pose.bones["mund"].keyframe_insert("scale", frame=i)
+        handgelenk.richte(ar, name, stande, kreis, "griff", "R")
     ar.animation_data.action = bpy.data.actions["stehen"]
 
 

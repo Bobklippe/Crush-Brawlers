@@ -11,7 +11,7 @@ button:hover { background: #43306b; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .haupt, .haupt:hover { background: var(--gold); color: var(--nacht); }
 
-header { position: absolute; top: 0; left: 0; max-width: 60%; padding: max(12px, env(safe-area-inset-top)) 16px 10px max(20px, env(safe-area-inset-left)); pointer-events: none; }
+header { position: absolute; top: 0; left: 0; max-width: 60%; min-width: 240px; padding: max(12px, env(safe-area-inset-top)) 16px 10px max(20px, env(safe-area-inset-left)); pointer-events: none; }
 h1 { font: 400 clamp(20px, 4.4vh, 34px)/1.1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
 header p { text-shadow: 0 1px 6px var(--nacht); }
 .werkzeug { position: absolute; z-index: 2; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: flex; gap: 8px; }
@@ -35,7 +35,7 @@ footer button { pointer-events: auto; }
 .karte strong { font: 400 52px/1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
 .karte h2 { font-size: 24px; line-height: 1.1; }
 .karte .haupt { flex: none; }
-.reihe button[aria-pressed=true], nav button[aria-current=true] { background: var(--gold); color: var(--nacht); }
+nav button[aria-current=true] { background: var(--gold); color: var(--nacht); }
 nav { display: flex; gap: 6px; }
 nav button { min-width: 48px; }
 
@@ -53,7 +53,7 @@ textarea::placeholder { color: #b9a9d6; }
 @media (orientation: portrait) {
   header { max-width: none; position: relative; padding-bottom: 62px; }
   header p { font-size: 17px; }
-  .werkzeug { top: calc(max(12px, env(safe-area-inset-top)) + 62px); right: auto; left: 16px; }
+  .werkzeug { top: calc(max(12px, env(safe-area-inset-top)) + 62px); right: auto; left: 74px; }
   #schau { background: none; }
   footer { background: var(--nacht); padding-inline: 10px; }
   .karte { padding: 4px 6px; background: none; flex-wrap: wrap; justify-content: center; }
@@ -88,7 +88,7 @@ textarea::placeholder { color: #b9a9d6; }
 .zuege button[aria-pressed=true] { background: var(--gold); color: var(--nacht); }
 @media (orientation: portrait) {
   header:has(~ .werkzeug .zuege) { padding-bottom: 112px; }
-  .werkzeug:has(.zuege) { right: 10px; left: 10px; justify-content: flex-start; }
+  .werkzeug:has(.zuege) { right: 10px; left: 74px; justify-content: flex-start; }
   .zuege { flex: 1 0 100%; } .zuege button { flex: 1; padding-inline: 2px !important; }
   nav:has(button:nth-child(10)) { gap: 3px; } nav:has(button:nth-child(10)) button { padding: 6px 0; min-width: 24px; } nav:has(button:nth-child(10)) button:is(:first-child, :last-child) { padding-inline: 5px; }
 }
@@ -124,28 +124,17 @@ textarea::placeholder { color: #b9a9d6; }
 [data-art=mischen] .tafel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
 .fach { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #7a63a8 transparent; }
 .innen { display: grid; gap: 14px; padding: 2px max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left)); }
-.reihen { display: grid; gap: 5px; align-content: start; min-width: 0; }
-.reihe { display: flex; gap: 4px; align-items: center; min-width: 0; }
-.reihe span { flex: 0 0 62px; }
-.reihe button { flex: 0 1 46px; min-width: 0; min-height: 40px; padding: 0; background: #43306b; }
-.antwort { min-width: 0; }
-.antwort .knoepfe, .antwort textarea { margin-top: 4px; }
-.antwort .knoepfe button { flex: 1; }
-.antwort textarea { touch-action: pan-y; resize: none; }
 .zu .fach { visibility: hidden; }
-.brief { margin: 10px 0; padding: 10px 12px; max-height: 40dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 20px; background: var(--nacht); border-radius: 10px; user-select: text; -webkit-user-select: text; }
 .hinweis:empty { display: none; } .hinweis a { color: var(--gold); }
 button:disabled { opacity: 0.55; cursor: default; } [hidden] { display: none !important; }
 @media (min-width: 900px) {
   .innen { grid-template-columns: auto minmax(300px, 460px); gap: 28px; justify-content: center; }
-  .reihen { gap: 6px 26px; } .reihen:has(.reihe:nth-child(5)) { grid-template-columns: auto auto; } .reihe button { flex-basis: 40px; width: 40px; }
 }
 /* Handy quer: rechts neben der Figur, der Griff sitzt an der linken Kante */
 .neben[data-art=mischen] footer { background: none; border-radius: 0; pointer-events: none; }
 .neben[data-art=mischen] .tafel { position: fixed; top: 0; padding-top: 58px; right: 0; bottom: 0; grid-template: minmax(0, 1fr) / 30px minmax(0, 1fr); background: rgb(29 18 51 / 0.94); border-radius: 16px 0 0 0; pointer-events: auto; }
 .neben .tafel.zu { width: calc(30px + env(safe-area-inset-right)); }
 .neben .innen { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 4px; }
-.neben .reihe { gap: 3px; } .neben .reihe span { flex-basis: 54px; font-size: 16px; } .neben .reihe button { min-height: 36px; }
 .neben[data-art=mischen] nav { justify-content: flex-start; padding-left: max(10px, env(safe-area-inset-left)); gap: 3px; }
 .neben[data-art=mischen] nav button { min-width: 0; padding-inline: 9px; }
 .neben[data-art=mischen] .rechts { display: none; }
@@ -157,17 +146,44 @@ button:disabled { opacity: 0.55; cursor: default; } [hidden] { display: none !im
   header p { display: none; } h1 { display: none; } #schau header { min-height: 62px; padding-bottom: 0; } #schau.ganz header { min-height: 106px; } #schau .werkzeug { top: max(8px, env(safe-area-inset-top)); }
 }
 
-/* Skin-Editor, teilt sich die Leiste mit dem Mischen */
-.modus { display: flex; gap: 6px; } .modus button { flex: 1; min-height: 38px; padding: 4px 8px; background: #43306b; } .modus [aria-selected=true] { background: var(--papier); color: var(--nacht); }
-.skin { display: none; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; } [data-modus=skin] .skin { display: grid; } [data-modus=skin] :is(.reihen, .antwort) { display: none; }
+/* Skins bauen: gespeicherte Skins, Name, Abschnitte, Vorschlag an den Clan */
+.skin { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
 .skin label { display: block; } .skin input { display: block; width: 100%; min-height: 42px; margin-top: 4px; padding: 6px 10px; font: inherit; color: var(--papier); background: var(--nacht); border: 1px solid #7a63a8; border-radius: 10px; user-select: text; -webkit-user-select: text; } .skin input::placeholder { color: #b9a9d6; }
 .skin textarea { margin: 4px 0 0; resize: none; touch-action: pan-y; } .skinhilfe { color: #d9cdf0; font-size: 16px; } .skinmeldung:empty { display: none; } .skinmeldung { color: var(--gold); }
 .abschnitte { display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr); } .skin details { border-radius: 10px; background: #43306b; } .skin details[open] { padding-bottom: 8px; box-shadow: inset 0 0 0 2px var(--gold); } .skin details > .mitMikro { margin: 0 8px; }
 .skin summary { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 4px 12px; cursor: pointer; list-style: none; } .skin summary::-webkit-details-marker { display: none; } .skin summary b { flex: none; } .skin summary span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: #b9a9d6; font-size: 16px; } .skin .voll summary span { color: var(--gold); }
 .skin .knoepfe { display: flex; gap: 8px; margin: 0; } .skin .knoepfe button { flex: 1; background: #43306b; } .skin .knoepfe .haupt { flex: 2; background: var(--gold); }
-.reihe.fehlt span { flex: 1 1 auto; } .reihe.fehlt em { font-style: normal; font-size: 15px; color: #b9a9d6; } .reihe.fehlt button { flex: none; width: auto; padding: 0 12px; }
-@media (min-width: 900px) { .modus, .skin { grid-column: 1 / -1; } .skin { width: min(1000px, 92vw); } .abschnitte { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+@media (min-width: 900px) { .skin { grid-column: 1 / -1; } .skin { width: min(1000px, 92vw); } .abschnitte { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .neben .abschnitte { grid-template-columns: minmax(0, 1fr); } .neben .skin { width: auto; }
 .neben[data-art=mischen] .fuss { max-width: calc(100vw - var(--tafel, 0px) - 6px); justify-content: flex-start; padding-left: max(10px, env(safe-area-inset-left)); } .neben[data-art=mischen] .fuss nav { padding-left: 0; margin: 0; flex-wrap: wrap; }
 @media (max-width: 760px) { .neben[data-art=mischen] nav { gap: 2px; padding-left: 6px; } .neben[data-art=mischen] nav button { padding-inline: 5px; } }
 .skin .wahl { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 6px; } .skin .wahl button { min-height: 40px; padding: 4px 12px; font-size: 16px; background: var(--nacht); } .skin .wahl [aria-pressed=true] { background: var(--papier); color: var(--nacht); }
+.skin .ausschau { margin: 2px 12px 4px; font-size: 15px; color: var(--gold); } .skin .nochnicht { margin: 0 12px 6px; font-size: 15px; color: #d9cdf0; }
+.skin .wahl .nuridee { background: transparent; box-shadow: inset 0 0 0 2px #7a65a8; } .skin .wahl .nuridee[aria-pressed=true] { background: var(--papier); }
+.skin:not(.team) :is(.nurteam, details > .mitMikro, textarea), #schau:not(.team) :is(nav, .pfeil) { display: none !important; }
+.skin .wahl .kachel { position: relative; width: 84px; min-height: 0; padding: 4px; display: grid; justify-items: center; align-content: start; gap: 3px; border-radius: 12px; font-size: 13px; line-height: 1.1; }
+.kachel :is(img, i) { width: 76px; height: 76px; border-radius: 9px; background: #2a1a4a; display: grid; place-items: center; font: 400 28px/1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
+.kachel i.Spur { background: radial-gradient(circle at 12% 95%, #2a1a4a 42%, color-mix(in srgb, var(--a) 35%, #2a1a4a) 46%, var(--a) 78%, var(--b) 84%, #2a1a4a 88%); }
+.kachel i.Wurf { background: radial-gradient(circle at 72% 50%, #fff 6%, var(--b) 14%, var(--a) 24%, transparent 36%), linear-gradient(90deg, transparent 8%, var(--a) 70%, transparent 72%) center / 100% 14% no-repeat, #2a1a4a; }
+.kachel span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; hyphens: auto; overflow-wrap: anywhere; } .kachel span:empty { display: none; }
+.abschnitte details[open] { grid-column: 1 / -1; }
+.skin .wahl .kachel[aria-pressed=true] { outline: 3px solid var(--gold); }
+.neben .skin .wahl .kachel { width: 68px; font-size: 12px; } .neben .kachel :is(img, i) { width: 60px; height: 60px; }
+.meine { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; padding: 3px 3px 5px; scrollbar-width: thin; scrollbar-color: #7a63a8 transparent; }
+.meine button { position: relative; flex: none; width: 82px; min-height: 0; padding: 5px 5px 3px; display: grid; justify-items: center; gap: 2px; font-size: 15px; line-height: 1.15; background: #43306b; }
+.meine :is(img, i) { width: 62px; height: 62px; border-radius: 9px; background: var(--nacht); display: grid; place-items: center; font: 400 30px/1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
+.meine span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .meine [aria-pressed=true] { outline: 3px solid var(--gold); outline-offset: 0; }
+.meine [data-vorlage] small { background: var(--papier); } .meine small { position: absolute; top: 5px; left: 10px; right: 10px; border-radius: 9px 9px 0 0; background: var(--gold); color: var(--nacht); font-size: 13px; }
+.skin .kopf { display: grid; gap: 8px; } .skin .kopf input { margin: 0; } .skin .kopf .knoepfe { flex-wrap: wrap; } .skin .kopf .knoepfe button { flex: 1 1 auto; padding-inline: 10px; }
+.vorschlag { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: rgb(255 241 218 / 0.06); } .vorschlag h2 { font-size: 19px; line-height: 1.1; color: var(--gold); } .gesendet:empty { display: none; } .gesendet { color: var(--gold); }
+@media (min-width: 900px) { .skin .kopf { grid-template-columns: minmax(200px, 320px) 1fr; } .skin .kopf .skinmeldung { grid-column: 1 / -1; } }
+.neben .meine button { width: 68px; font-size: 14px; } .neben .meine :is(img, i) { width: 46px; height: 46px; } .neben .skin .kopf { grid-template-columns: minmax(0, 1fr); }
+
+/* Vorführung: die Figur zeigt ihren Angriff im echten Spielbild, der Rahmen liegt über dem Studio */
+.vorschau { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; } .vorfuehrt .vorschau { opacity: 1; }
+.bewegung { display: none; position: absolute; z-index: 2; left: max(14px, env(safe-area-inset-left)); } .handelt .bewegung { display: block; } .bewegung[aria-pressed=true] { background: var(--gold); color: var(--nacht); } .ohnevorschau .bewegung { display: none; }
+.handelt .werkzeug { display: none; } .vorfuehrt .feld { box-shadow: none; } .handelt:not(.vorfuehrt, .ohnevorschau)::after { content: ''; position: absolute; left: 50%; top: 22%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; border: 4px solid rgb(255 200 97 / 0.3); border-top-color: var(--gold); animation: dreht 0.9s linear infinite; pointer-events: none; }
+@keyframes dreht { to { rotate: 1turn; } }
+.kachel i.Strahl { background: radial-gradient(circle at 14% 50%, #fff 8%, var(--b) 16%, transparent 30%), linear-gradient(90deg, #fff, var(--b) 30%, var(--a)) right / 88% 26% no-repeat, radial-gradient(ellipse at 55% 50%, var(--a), transparent 62%), #2a1a4a; }
+.einzeln { margin: 6px 8px 0; } .einzeln button { width: 100%; background: var(--gold); color: var(--nacht); } .einzeln p { margin: 4px 4px 0; font-size: 16px; color: var(--gold); } .einzeln p:empty { display: none; }
+.neben[data-art=mischen] .links { display: none; }
