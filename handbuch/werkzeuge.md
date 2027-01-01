@@ -7,7 +7,7 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 - Unten links ein Aufklappmenü mit allen Arenen oder Figuren und „Zum Spiel“ am Ende (`MENUE` und `amMenue` in `src/werkbank.ts`, Wunsch vom 30.12.2026: weniger Knöpfe, mehr Bild), rechts oben die Werkzeuge, dazu eine Leiste mit Griff zum Ziehen und Zuklappen: quer rechts, hochkant unten. Griff und Stil: `src/werkbank.ts`, `src/werkbank.css`.
 - Jedes Textfeld bekommt ein Mikrofon (`mitMikrofon`). Was jemand geschrieben hat, bleibt auf dem Gerät gespeichert, bis es abgeschickt ist.
 - **Prüfwerkzeuge melden nur Fehler und eine Schlusszeile** (`werkzeuge/knapp.mjs`). Jede Zeile sehen: `ALLES=1` davor. Neues Prüfwerkzeug: `import './knapp.mjs';` als erste Einfuhr.
-- **Immer hochkant und quer prüfen:** `node werkzeuge/werkbank.mjs [arena|figur|klang|liste]`, dauert lange, im Hintergrund starten und dabei keine Quelldateien ändern. Bilder in `pruefbilder/bank_*`. Neues Werkzeug dort eintragen.
+- **Immer hochkant und quer prüfen:** `node werkzeuge/werkbank.mjs [arena|figur|klang|liste]`, dauert lange, im Hintergrund starten und dabei keine Quelldateien ändern. Bilder in `pruefbilder/bank_*`. Neues Werkzeug dort eintragen. Der Musik-Editor hat ein eigenes: `node werkzeuge/musikeditor.mjs`.
 
 ## Charaktereditor (`diashow.html?figur=tilda|onno|adnaya|kai|sojina`)
 
@@ -69,6 +69,16 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 - **Fertige Fassungen zurück in den Editor:** Zu einem freigegebenen Wunsch mit Vorlage oder nur Text fünf Klänge machen (`klang/erfinde.py --vorlage …` oder `--text …`, `--aus <Ordner>`), dann `node .werkzeuge/post.mjs fassungen <Postnummer> <figur> <bewegung> <Ordner> [Namen …]`. Sie liegen wie Aufnahmen beim Team auf dem Server (Tafel `fassung`), nie im Repository, und stehen im Editor bei der Bewegung als „für euch gemacht“. Je Bewegung bleiben die letzten 15. Wählt das Team eine und gibt sie frei, holt `post.mjs` sie als normalen Ton. Prüfung des ganzen Weges: `node werkzeuge/fassungen.mjs`.
 - **Berichtigen vor der Freigabe:** Verfasser und Clan-Chef öffnen einen Klang-Wunsch aus der Liste und ändern Auswahl, Schnitt, Lautstärke und Text.
 - **Ins Spiel:** freigegebenen Wunsch mit `python klang/zuteilen.py '<Zeile ab #{>'` einbauen. Schreibt `klang/zuteilung.json`, `public/klang/zuege.mp3`, `src/klang/zuege.ts`. Im Kampf wählt `spieleZug` (`src/klang/ton.ts`) zufällig, bei schneller Wiederholung sicher den anderen, mit leicht wechselnder Tonhöhe.
+
+## Musik-Editor (`musik.html`, nur Clan HenSoKai)
+
+- Ein Arenalied aus zehn Zeilen (Melodie bis Belohnung) und drei Abschnitten (Belauern, Schlagabtausch, Finale). 17 Musikrichtungen, bis zu drei gemischt. **Umschalten und Mischen rechnet das Gerät, ohne Claude und ohne Server.** Ins Netz gehen nur die Klangdateien und was jemand speichert oder abschickt. Das muss so bleiben, `werkzeuge/musikeditor.mjs` prüft es.
+- Code in `src/musikschau/`: `genres.ts` (Musikrichtungen, Spielweisen, Instrumente), `melodien.ts`, `satz.ts` (rechnet Takte aus, kennt keinen Ton), `spieler.ts` (spielt, `rechne` schreibt ohne Lautsprecher), `effekte.ts`, `wunsch.ts` (führt einfache Sätze sofort aus), `summen.ts` (Vorsummen wird zu Noten), `main.ts` (Bedienung).
+- **Neues Instrument:** in `klang/toene.py` eintragen und packen (`public/musiktoene/`, `toene.json`), dann in `INSTRUMENTE`. **Neue Musikrichtung:** Eintrag in `GENRES`, danach messen. **Neue Arena:** Melodie in `melodien.ts`, `ARENEN` in `main.ts`. Bisher nur die Burgruine.
+- **Eingang** (`src/eingang.ts`, `server/eingang.js`), gedacht für alle Editoren: Entwurf, Wartet auf Chef, Zurück an Ersteller (mit Grund), Bei Claude, Fertig, dazu alle Fassungen. Nach „An Claude“ bleibt eine Minute zum Zurückholen, erst dann kommt die Post.
+- **Post lesen:** beginnt mit „Musik-Editor“, die Zeile ab `#` enthält das ganze Lied, bei Stellenwünschen Zeile, Takt und Schlag, `t` ist die Nummer einer Tonaufnahme. Aufnahmen sind nur Vorlage und kommen nie ins Spiel oder Repository.
+- **Noch offen:** Ein freigegebenes Lied ins Spiel bringen (mit `rechne` als Tonspuren ausgeben).
+- **Prüfen:** `node werkzeuge/musikeditor.mjs` (PC, hochkant, quer, Bilder in `pruefbilder/musik_*`), mit `klang` dazu Lautheit und Melodie in allen Mischungen, mit `eingang` der Weg durch beide Konten (`SERVER=…` mit eigenem Testserver). `node werkzeuge/eingang.mjs` prüft den Server allein.
 
 ## Arena-Editor (`arena.html?arena=dachgarten|leuchtturm|traummond|traeger|burgruine`)
 

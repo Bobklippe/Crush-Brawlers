@@ -1,0 +1,93 @@
+/* Oben das Pult mit allen Zeilen, darunter der Zeitbalken, die Leiste gehört der gewählten Zeile. */
+#schau .buehne { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); background: radial-gradient(120% 90% at 50% 0%, #33215c, var(--nacht) 70%); }
+.buehne .kopf { position: static; align-items: center; padding-bottom: 4px; }
+.buehne h1 { margin: 0; }
+.buehne .laden { z-index: 3; }
+.genres { display: flex; gap: 6px; padding: 4px 12px 6px max(14px, env(safe-area-inset-left)); overflow-x: auto; scrollbar-width: thin; }
+.genres button { flex: none; white-space: nowrap; position: relative; }
+.genres button[data-nr]::after { content: attr(data-nr); position: absolute; right: -3px; top: -3px; width: 18px; height: 18px; border-radius: 9px; background: #ff5a41; color: #fff; font-size: 13px; line-height: 18px; text-align: center; }
+.genres .mische { background: #7a3fb0; }
+.werte { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 2px 12px 8px max(14px, env(safe-area-inset-left)); }
+.werte > div { display: flex; align-items: center; gap: 4px; }
+.werte input[type=number] { width: 66px; min-height: 42px; text-align: center; font: inherit; color: var(--papier); background: var(--nacht); border: 1px solid #7a63a8; border-radius: 8px; appearance: textfield; -moz-appearance: textfield; }
+.werte input::-webkit-inner-spin-button { display: none; }
+.werte .rund { width: 42px; padding: 0; font-size: 22px; }
+.werte .ton { min-width: 54px; text-align: center; font: 400 20px/1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
+
+.pult { --spalten: minmax(168px, 1.5fr) 128px minmax(90px, 0.9fr) repeat(3, minmax(64px, 1fr)); overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 12px max(14px, env(safe-area-inset-left)); display: grid; align-content: start; gap: 5px; }
+.pult > div { display: grid; grid-template-columns: var(--spalten); gap: 5px; align-items: stretch; }
+.pult .oben { position: sticky; top: 0; z-index: 2; background: #2c1d50; padding-block: 4px; }
+.pult .oben span { align-self: center; color: #d9cdf0; font-size: 15px; }
+.pult .oben button { padding: 2px 6px; line-height: 1.1; }
+.pult .oben button.bald { box-shadow: inset 0 0 0 2px var(--gold); }
+.name { display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: 2px 9px; text-align: left; line-height: 1.12; padding: 4px 10px; }
+.name i { grid-row: 1 / 3; width: 12px; height: 12px; border-radius: 6px; background: #1d1233; transition: background 0.18s; }
+.name i.an { background: #7dffa8; box-shadow: 0 0 10px #7dffa8; transition: none; }
+.name small { font-size: 14px; color: #d9cdf0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.name[aria-current=true] small { color: #4a3413; }
+.zeile.aus .name, .zeile.aus .zelle { opacity: 0.5; }
+.kurz { display: flex; gap: 4px; }
+.kurz button { width: 40px; padding: 0; font-size: 15px; }
+.kurz svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; display: block; margin: auto; }
+.kurz [data-tat=stumm][aria-pressed=true] { background: #c2405a; color: #fff; }
+.zeile input[type=range] { height: 100%; }
+.zelle { display: flex; align-items: flex-end; justify-content: center; gap: 4px; padding: 7px 6px; min-width: 0; }
+.zelle b { width: 22%; max-width: 18px; border-radius: 3px; background: #2a1b4b; }
+.zelle b:nth-child(1) { height: 36%; } .zelle b:nth-child(2) { height: 68%; } .zelle b:nth-child(3) { height: 100%; }
+.zelle[data-st='1'] b:nth-child(-n+1), .zelle[data-st='2'] b:nth-child(-n+2), .zelle[data-st='3'] b { background: #a78bf0; }
+.spielt { box-shadow: inset 0 0 0 2px #7dffa8; }
+.zelle.spielt[data-st='1'] b:nth-child(-n+1), .zelle.spielt[data-st='2'] b:nth-child(-n+2), .zelle.spielt[data-st='3'] b { background: #7dffa8; }
+
+/* Zeitbalken: antippen setzt die Nadel, ziehen markiert einen Bereich, der dann in Schleife läuft */
+.spur { position: relative; height: 54px; border-radius: 10px; background: var(--nacht); touch-action: none; cursor: pointer; overflow: hidden; }
+.spur .teil { position: absolute; top: 0; bottom: 18px; padding: 3px 7px; font-size: 14px; background: #55457e; box-shadow: inset 1px 0 0 #1d1233; pointer-events: none; }
+.spur .teil.c { background: #7a4468; } .spur .teil.b { background: #3c6283; }
+.spur .skala { position: absolute; bottom: 0; font-size: 13px; line-height: 18px; color: #d9cdf0; pointer-events: none; padding-left: 3px; }
+.spur .skala::before { content: ''; position: absolute; left: 0; bottom: 12px; height: 7px; border-left: 1px solid #d9cdf0; }
+.spur .bereich { position: absolute; inset: 0 auto 0 0; background: rgb(255 200 97 / 0.28); box-shadow: inset 2px 0 0 var(--gold), inset -2px 0 0 var(--gold); pointer-events: none; }
+.spur .zeiger { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; margin-left: -1px; background: #7dffa8; pointer-events: none; }
+.spur .nadel { position: absolute; top: 12px; width: 26px; height: 26px; min-height: 0; margin-left: -13px; padding: 0; border-radius: 13px 13px 13px 2px; transform: rotate(-45deg); background: #ff5a41; }
+.spur .nadel.neu { background: var(--gold); pointer-events: none; }
+.zeit .haupt { min-width: 112px; }
+
+.zeilenfenster { overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 12px; }
+.zeilenfenster h3 { font-size: 16px; color: #d9cdf0; margin-bottom: 4px; }
+.zeilenfenster h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; }
+.wahlfeld { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.wahlfeld button { min-height: 38px; padding: 4px 11px; }
+.wahlfeld em { flex-basis: 100%; font-style: normal; font-size: 14px; color: #b9a9d6; margin-top: 2px; }
+.regler { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr) 74px; align-items: center; gap: 2px 10px; }
+.regler output { text-align: right; font-variant-numeric: tabular-nums; }
+.fx { padding: 8px 10px; border-radius: 10px; background: var(--nacht); }
+.fx p { font-size: 15px; margin-bottom: 4px; }
+details.mehr summary { min-height: 40px; display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--gold); }
+details.mehr summary::before { content: '▸'; } details.mehr[open] summary::before { content: '▾'; }
+details.mehr > div { display: grid; gap: 10px; }
+.reden { padding: 10px; border-radius: 12px; background: #3a2767; display: grid; gap: 7px; }
+.reden .wo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 15px; }
+.reden textarea { margin-top: 0; }
+.antwort { padding: 6px 10px; border-radius: 8px; background: #245c40; } .antwort.nein { background: #5b3a2b; } .antwort:empty { display: none; }
+.pegel { height: 8px; border-radius: 4px; background: var(--nacht); overflow: hidden; } .pegel i { display: block; height: 100%; width: 0; background: #7dffa8; }
+.unten .reihe2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.unten input[type=text] { min-height: 42px; width: 100%; padding: 4px 10px; font: inherit; color: var(--papier); background: var(--nacht); border: 1px solid #7a63a8; border-radius: 8px; }
+[data-tu=lieder] { position: relative; }
+.zahl { position: absolute; right: -4px; top: -5px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: #ff5a41; color: #fff; font-size: 14px; } .zahl:empty { display: none; }
+
+.nurschmal { display: none; margin-top: 8px; }
+@media (max-width: 1000px) { .pult { --spalten: minmax(118px, 1.5fr) 128px repeat(3, minmax(44px, 1fr)); } .zeile > input[type=range], .pult .oben .nurbreit { display: none; } .genres button, .werte button { min-height: 38px; } }
+@media (orientation: portrait), (max-height: 520px) {
+  .pult { gap: 4px; } .pult > div { gap: 4px; } .name { padding: 3px 8px; } .kurz button { width: 36px; }
+  .werte { gap: 4px 10px; padding-block: 0 5px; } .werte input[type=number] { min-height: 38px; width: 58px; } .werte .rund { width: 38px; } .werte .wort { display: none; }
+  .genres { padding-block: 5px; } .zeilenfenster { overflow: visible; } .spur { height: 46px; }
+  #schau .innen { overflow-y: auto; }
+  #schau .unten { grid-template-columns: minmax(0, 1fr) auto; } #schau .unten .reihe2 { grid-template-columns: auto auto; } #schau .unten button { min-height: 42px; padding-inline: 11px; white-space: nowrap; }
+  .buehne .kopf { flex-direction: row; } .buehne .kopf header { flex: 0 0 auto; }
+}
+@media (max-width: 560px) {
+  .pult { --spalten: minmax(112px, 1.7fr) 38px repeat(3, minmax(44px, 1fr)); } .pult .oben button { padding: 2px; font-size: 14px; } .kurz button { width: 38px; } .kurz [data-tat]:not([data-tat=stumm]) { display: none; } .nurschmal { display: flex; }
+  .werte { flex-wrap: nowrap; gap: 8px; } .werte .rund { width: 33px; } .werte input[type=number] { width: 48px; } .werte .ton { min-width: 42px; font-size: 17px; } .werte select { width: 108px; padding-inline: 6px; } .werte > div { gap: 3px; }
+  .zeit .ortwahl { max-width: 104px; } .zeit .haupt { min-width: 84px; } .zeit .reihe { flex-wrap: nowrap; }
+}
+@media (max-width: 1000px) { .zeit { position: relative; } .zeit .uhr { position: absolute; right: 18px; top: 4px; z-index: 1; min-width: 0; padding: 0 6px; border-radius: 6px; background: rgb(29 18 51 / 0.8); pointer-events: none; } }
+/* Quer auf dem Handy rollt das ganze Pult, sonst bleiben nur zwei Zeilen sichtbar */
+@media (max-height: 520px) { #schau .buehne { display: block; overflow-y: auto; overscroll-behavior: contain; } .pult { overflow: visible; } .spur { height: 40px; } .spur .nadel { top: 2px; } .zeit .reihe { flex-wrap: nowrap; overflow-x: auto; } .zeit .reihe > * { flex: none; } }

@@ -36,6 +36,20 @@ Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagie
 
 ## Werkzeuge fürs Team
 
+### Neu: der Musik-Editor
+
+Ihr könnt jetzt selbst Musik für die Arenen bauen, am Handy und am PC, auch ohne Vorkenntnisse. Das erste Lied ist das der Burgruine, mit drei neuen Melodien. Es gibt 17 Musikrichtungen von Orchester bis Metal, und bis zu drei lassen sich mischen. Im Spiel selbst klingt die Burgruine noch wie vorher.
+
+1. Im Hauptmenü auf „Clan“ tippen, dann auf „Musik-Editor“.
+2. „Abspielen“ antippen. Oben eine Musikrichtung wählen, eine zweite und dritte antippen mischt sie. „Neu mischen“ verteilt sie anders, „Würfeln“ überrascht euch.
+3. Die drei Knöpfe Belauern, Schlagabtausch und Finale wechseln den Abschnitt am nächsten Takt. „Ganzer Kampf“ spielt alles hintereinander vor.
+4. Die Balken in jeder Zeile antippen: nichts, ruhig, mittel, wild. „M“ macht eine Zeile stumm, das Schloss hält sie fest, wenn ihr die Musikrichtung wechselt.
+5. Eine Zeile antippen: Dort wählt ihr Instrument, Spielweise, Lautstärke und Effekte.
+6. Oder einfach schreiben oder sprechen, zum Beispiel „statt Harfe lieber Ukulele, etwas leiser“, und „Gleich machen“ antippen. „Zurück“ nimmt es wieder weg.
+7. „Melodie vorsummen“: Summt auf „na“, und euer Lied spielt es mit jedem Instrument nach.
+8. Für eine bestimmte Stelle unten auf den Zeitbalken tippen und den Wunsch dazu schreiben. Ziehen wiederholt einen Bereich.
+9. Namen eingeben und „Speichern“ oder „An den Chef“. Unter „Lieder“ seht ihr, was gerade bei wem liegt. Der Clan-Chef kann alles anhören, ändern, zurückgeben oder an Claude schicken.
+
 ### Neu: das grüne Feld „Jetzt gerade“
 
 Im Clan-Fenster steht jetzt ganz oben, was in diesem Moment am Spiel passiert: was gerade besprochen wird, ob gearbeitet wird oder eine Antwort fehlt, und wie lange es ungefähr noch dauert.
@@ -62,4 +76,5 @@ Alle Ideen für später stehen jetzt zusammen im Fenster „Ideen“, auf Deutsc
 
 ## Bitte testen
 
+- Musik-Editor: Welche Melodie und welche Musikrichtung passen am besten zur Burgruine? Klappt das Vorsummen auf eurem Handy?
 - Balance: Fühlt sich ein Crush noch zu stark oder zu schwach an, und mit welchem Angriff?
