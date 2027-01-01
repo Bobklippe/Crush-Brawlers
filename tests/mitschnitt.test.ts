@@ -11,7 +11,7 @@ import { FIGUREN } from '../src/regeln/werte';
 /** Ein Kampf zwischen Computern, mitgeschrieben wie im Spiel. Mittendrin stellt jemand „Kombos immer“ um. */
 function kaempfe(ort: ArenaName, figuren: Wahl[], teams?: number[], schritte = 4000): { film: Kampf; staende: Zustand[] } {
   const arena = ARENEN[ort], werte = figuren.map((f) => FIGUREN[f]), regeln = { leben: 3, wind: true, haerte: 2, ...(teams ? { teams } : {}) }, z = neuesSpiel(arena, 4711, figuren.length, regeln), koepfe = figuren.map(() => neuesGedaechtnis('schwer'));
-  const s = new Schreiber({ id: 1, ort, figuren, namen: [], farben: figuren.map((_, i) => i), kleider: figuren.map(() => 0), start: 4711, regeln }), staende: Zustand[] = [];
+  const s = new Schreiber({ id: 1, ort, figuren, namen: [], farben: figuren.map((_, i) => i), kleider: figuren.map(() => 0), skins: figuren.map((_, i) => (i ? '' : 'a1.b2')), start: 4711, regeln }), staende: Zustand[] = [];
   while (!s.fertig && z.schritt < schritte) {
     z.kombosImmer = z.schritt > 900 ? 1 : 0;
     staende.push(kopiere(z));
@@ -28,6 +28,7 @@ describe('Mitschnitt für den Rückblick', () => {
   for (const [ort, figuren, teams] of [['burgruine', ['sojina', 'kai']], ['leuchtturm', ['adnaya', 'onno', 'tilda', 'kai'], [0, 0, 1, 1]], ['traeger', ['tilda', 'adnaya', 'sojina']]] as [ArenaName, Wahl[], number[]?][])
     it(`zeigt den Kampf genau wie gespielt: ${ort}, ${figuren.length} Kämpfer`, async () => {
       const { film, staende } = kaempfe(ort, figuren, teams), datei = await packe(film), band = new Band(ort, figuren, [], await entpacke(datei));
+      expect(band.film!.skins[0]).toBe('a1.b2');
       expect(band.stimmt).toBe(true);
       expect(band.laenge).toBe(staende.length);
       // Kreuz und quer springen wie mit dem Zeitbalken
@@ -42,10 +43,11 @@ describe('Mitschnitt für den Rückblick', () => {
     const { film } = kaempfe('dachgarten', ['tilda', 'onno'], undefined, 9000);
     expect(new Band('dachgarten', film.figuren, [], film).marken.some((m) => m.art === 'hinaus')).toBe(true);
     await expect(packe({ ...film, figuren: ['tilda', 'niemand' as Wahl] }).then(entpacke)).rejects.toThrow();
+    await expect(packe({ ...film, skins: ['<b>', ''] }).then(entpacke)).rejects.toThrow();
     await expect(packe({ ...film, laenge: film.laenge + 1 }).then(entpacke)).rejects.toThrow();
   });
   it('hebt nichts auf, was kein Kampf war', () => {
-    const s = new Schreiber({ id: 1, ort: 'dachgarten', figuren: ['tilda', 'onno'], namen: [], farben: [0, 1], kleider: [0, 0], start: 1, regeln: {} });
+    const s = new Schreiber({ id: 1, ort: 'dachgarten', figuren: ['tilda', 'onno'], namen: [], farben: [0, 1], kleider: [0, 0], skins: ['', ''], start: 1, regeln: {} });
     const z = neuesSpiel(ARENEN.dachgarten, 1, 2);
     for (let i = 0; i < 60; i++) s.schritt(i, [], z);
     expect(s.kampf()).toBeNull();

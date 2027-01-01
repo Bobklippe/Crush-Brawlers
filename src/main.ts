@@ -376,7 +376,7 @@ function starteOnline(s: Start, platz: number): void {
   const farben = s.modus === 'teams' ? s.teams : s.figuren.map((_, i) => i);
   oberflaeche.spielt('online', s.figuren, platz, { namen, clans: s.clans, farben, leben: s.leben, kleider: s.kleider ?? [] });
   welt.starte(s.figuren.length, s.figuren, farben, arena.name, s.kleider ?? [], s.skins ?? []);
-  schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...s.figuren], namen: [...namen], farben: [...farben], kleider: s.figuren.map((_, i) => s.kleider?.[i] ?? 0), start: s.startwert, regeln: { leben: s.leben, teams: [...s.teams], wind: !!s.wind } });
+  schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...s.figuren], namen: [...namen], farben: [...farben], kleider: s.figuren.map((_, i) => s.kleider?.[i] ?? 0), skins: s.figuren.map((_, i) => s.skins?.[i] ?? ''), start: s.startwert, regeln: { leben: s.leben, teams: [...s.teams], wind: !!s.wind } });
   gleich.fest = schreibeMit;
   if (mitFinger) touch.zeige(true);
 }
@@ -580,7 +580,7 @@ function starte(m: Modus = 'ueben', vonVorn = false): void {
   oberflaeche.spielt(m);
   if (m === 'ueben') oberflaeche.uebungsleiste(uebung, () => { neueRunde('ueben', laune); oberflaeche.uebungsleiste(uebung); });
   welt.starte(2, einstellungen.figuren, undefined, arena.name, [einstellungen.kleid[einstellungen.figuren[0]]], [skinCode(einstellungen.figuren[0])]);
-  if (m !== 'ueben') schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...einstellungen.figuren], namen: [], farben: [0, 1], kleider: [einstellungen.kleid[einstellungen.figuren[0]], 0], start: laune, regeln: m === 'computer' ? { haerte: STAERKEN.indexOf(einstellungen.gegner) } : {} });
+  if (m !== 'ueben') schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...einstellungen.figuren], namen: [], farben: [0, 1], kleider: [einstellungen.kleid[einstellungen.figuren[0]], 0], skins: [skinCode(einstellungen.figuren[0]), ''], start: laune, regeln: m === 'computer' ? { haerte: STAERKEN.indexOf(einstellungen.gegner) } : {} });
   if (mitFinger) {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
     touch.zeige(true);

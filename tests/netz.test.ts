@@ -86,7 +86,7 @@ describe('Online im Gleichlauf', () => {
     let s = 9;
     const zufall = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x7fffffff; }, start = neuesSpiel(DACHGARTEN, 77, 2);
     const g = [0, 1].map((p) => new Gleichlauf(p, 3, start, DACHGARTEN, WERTE)), hirne = [neuesGedaechtnis('mittel'), neuesGedaechtnis('schwer')], post: { an: number; wann: number; p: Uint8Array }[] = [];
-    const schreiber = g.map(() => new Schreiber({ id: 1, ort: 'dachgarten', figuren: ['tilda', 'onno'], namen: [], farben: [0, 1], kleider: [0, 0], start: 77, regeln: {} }));
+    const schreiber = g.map(() => new Schreiber({ id: 1, ort: 'dachgarten', figuren: ['tilda', 'onno'], namen: [], farben: [0, 1], kleider: [0, 0], skins: ['', ''], start: 77, regeln: {} }));
     g.forEach((x, i) => { x.fest = (n, e, z) => schreiber[i]!.schritt(n, e, z); });
     for (let zeit = 0; zeit < 2600; zeit++) {
       for (let i = post.length - 1; i >= 0; i--) if (post[i]!.wann <= zeit) { const u = post.splice(i, 1)[0]!; g[u.an]!.empfange(1 - u.an, u.p); }

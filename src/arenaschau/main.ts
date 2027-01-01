@@ -239,7 +239,7 @@ function baue(neuOrt: ArenaName, neueFiguren: Wahl[], zeit: number, kaempfe: rea
   laeuft = kampf = false;
   band = new Band(ort, figuren, kaempfe, film);
   mitSpiel = !!film; kreist = false;
-  welt.starte(band.figuren.length, band.figuren, film?.farben ?? band.figuren.map((_, i) => i), ort, film?.kleider ?? []);
+  welt.starte(band.figuren.length, band.figuren, film?.farben ?? band.figuren.map((_, i) => i), ort, film?.kleider ?? [], film?.skins ?? []);
   welt.ohneFiguren = !figuren.length;
   springe(zeit);
   maleBalken(); maleFiguren(); maleKnoepfe();
