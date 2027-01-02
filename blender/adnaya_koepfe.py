@@ -14,9 +14,9 @@ from tilda import bez, glatt
 BRAUE = (farbe("#8f3408"), farbe("#cf6a20"))
 GOLD, GOLD2 = farbe("#ffd65c"), farbe("#c98a1e")
 # Form wie bei den anderen (echtkopf.py), aber ein Kind: große Augen tief im Gesicht, flacher Nasenrücken, kleine Nase, runde Backen, kurzes Kinn.
-KIND = dict(kind=dict(sattel=.60, nasehoch=.004, mundhoch=-.003, backen=0, ohr=.74, nase=.90, lippe=1.0, augtief=.94, hof=1.75, ruecken=.042, lid=(34, 30), eng=11), schaedel=A.KLEINKIND, ax=.0635, auf=.34, auge=1.72, lidnah=1.45, nasenfrei=.008, nase=(.72, .66), kiefer=.16, weich=60, voll=.95, mund=.66,
+KIND = dict(kind=dict(sattel=.60, nasehoch=.004, mundhoch=-.003, backen=0, ohr=.74, nase=.90, lippe=1.0, augtief=.94, hof=1.75, ruecken=.042, lid=(34, 30), eng=11, kinnball=(-.096, 1.440, .052, .052, .026), kinnweich=26, halsweg=2.4, spitze=(1.541, -.1735, .0180), mulde=.009, fluegel=.20, stups=.003), schaedel=dict(A.KLEINKIND, wange=.0175, schmal=.17), ax=.0635, auf=.34, auge=1.72, lidnah=1.45, nasenfrei=.008, nase=(.72, .66), kiefer=.16, weich=60, voll=.95, mund=.66,
             laecheln=.0200, iris=.63, braue=.9, kinn=1.420, froh=.14, brauhoch=.021)
-FARBEN = dict(iris="#3d8fe6", lippe="#d9655c", sprossen=0, ohrring=False, wimper=.44, wangenrot=.68, rotweit=1.35, nasenrot=.42, schatten=.75, dreiecke=4200, mundfein=.026)
+FARBEN = dict(iris="#3d8fe6", lippe="#d9655c", sprossen=0, ohrring=False, wimper=.34, wangenrot=.68, rotweit=1.35, nasenrot=.42, schatten=.75, dreiecke=4200, mundfein=.026)
 
 GESICHTER = {      # Form, Farben, Braue (drei Punkte über dem Auge als Höhen innen, Mitte, außen) und ihre Dicke
     # verträumt: riesige Augen, Lider ein wenig gesenkt, leises Lächeln
@@ -38,7 +38,7 @@ def gesicht_(F, b="A", form=None, farben=None, braue=None):
     s["kind"] = {**s["kind"], **{k: s.pop(k) for k in list(s) if k in KIND["kind"] and k != "nase"}}
     def brauen(F, auf):
         z = auf.ort["braue"]; bahn = bez([(.030, 0, z + br[0]), (.064, 0, z + 2 * br[1] - (br[0] + br[2]) / 2), (.100, 0, z + br[2])], 9)
-        F.schlauch([auf(q.x, q.z, .0012) for q in bahn], [(dick * .8 * q, .0016 * (.4 + .6 * q)) for q in (.45, .82, 1, 1, .92, .78, .58, .36, .08)], [misch(*BRAUE, .04 * i) for i in range(9)], 8, gewichte={"braue.L": 1}, quer=(0, 0, 1), eck=2.4)
+        F.schlauch([auf(q.x, q.z, .0012) for q in bahn], [(dick * .8 * q, .0016 * (.4 + .6 * q)) for q in (.45, .82, 1, 1, .92, .78, .58, .36, .08)], [misch(*BRAUE, .30 + .05 * i) for i in range(9)], 8, gewichte={"braue.L": 1}, quer=(0, 0, 1), eck=2.4)
     return echtkopf.gesicht(F, s, {**FARBEN, **c, **(farben or {}), "eigene_braue": brauen})
 
 

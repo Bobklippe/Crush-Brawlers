@@ -168,15 +168,27 @@ def form(s, wer="frau"):
         A_ = lambda q: np.stack([np.ones(len(q)), q[:, 0] ** 2, q[:, 2], q[:, 2] ** 2, q[:, 2] ** 3, q[:, 0] ** 2 * q[:, 2], q[:, 0] ** 4], 1)
         x_ = np.linalg.lstsq(A_(e[fest]), l[fest], rcond=None)[0]; grundform = A_(e) @ x_; rest = l - grundform
         innen = GR["skin_exterior"] < .5; fenster = np.where(innen, 1, np.maximum(bn * k["nase"], bm * k["lippe"]))
-        vorne = np.where(innen & (e[:, 1] < -.4), 1, gl(.15, -.20, e[:, 1]) * gl(-1.0, -.90, e[:, 2]))
+        weg_ = ~innen & (e[:, 2] < -.5) & (l > k["halsweg"] * soll)       # Hals und Schultern des Erwachsenen fallen weg
+        vorne = np.where(innen & (e[:, 1] < -.4), 1, gl(.15, -.20, e[:, 1]))
         ziel = soll + np.clip(rest, -.05, .05) * fenster
-        neu_ = ko + e * (l + (ziel - l) * vorne)[:, None]; g = g * (1 - vorne)
+        neu_ = ko + e * (l + (ziel - l) * vorne)[:, None]; g = gl(0, .25, 1 - vorne)       # alles Übrige ganz auf den Kinderschädel, sonst stehen am Kiefer Zipfel ab
         for vz in (0, 1):         # rund um das Auge wandert alles gemeinsam, sonst liegt das Lid nicht mehr auf der Kugel
             q = am_[vz] - ko; lq = np.linalg.norm(q); q = q / lq; vor = Vector(q); zi = KO.schaedel(vor, s["schaedel"]).length - r * k["augtief"]
             n = (1 - gl(1.10, k["hof"], np.linalg.norm(P - am_[vz], axis=1) / r)) * (P[:, 0] * am_[vz][0] > 0)
             neu_ = neu_ + (P + q * (zi - lq) - neu_) * n[:, None]
             if vz == 0: augneu = augm + q * (vz0, 1, 1) * (zi - lq)
         P, augm = neu_, augneu; l = np.linalg.norm(P - ko, axis=1)
+        # Stupsnase: Mulde zwischen den Augen, schmaler Rücken, runde Spitze, schmale Flügel. Ohne das wirkt sie platt wie beim Boxer
+        tz, ty, tr = k["spitze"]; haut_ = ~innen & (P[:, 1] < -.05); x0 = np.abs(P[:, 0])
+        mu_ = np.exp(-(P[:, 0] / .020) ** 2 - ((P[:, 2] - (tz + .047)) / .024) ** 2) * haut_; P[:, 1] += k["mulde"] * mu_
+        fl = np.exp(-((P[:, 2] - tz + .006) / .016) ** 4 - (x0 / .030) ** 4) * haut_; P[:, 0] *= 1 - k["fluegel"] * fl
+        d_ = np.sqrt((P[:, 0] / tr) ** 2 + np.where(P[:, 2] > tz, (P[:, 2] - tz) / (tr * 1.9), (P[:, 2] - tz) / (tr * .95)) ** 2)      # oben läuft die Kugel weich in den Rücken aus
+        vor_ = np.maximum(P[:, 1] - ty, 0) * np.exp(-(d_ ** 2) * 1.1) * haut_; P[:, 1] -= vor_
+        P[:, 2] += k["stups"] * np.exp(-d_ ** 2) * haut_
+        # kleines rundes Kinn knapp hinter der Unterlippe: eine weiche Kugel (Mitte y, z und Halbmesser x, y, z), sonst flieht das Kinn
+        ky, kz, rx, ry, rz = k["kinnball"]; q = (P[:, 0] / rx) ** 2 + ((P[:, 2] - kz) / rz) ** 2; vorn = gl(-.040, -.075, P[:, 1]) * ~innen       # nur vorne, die Unterseite des Kopfes bleibt geschlossen
+        yz = ky - ry * np.sqrt(np.maximum(1 - q, 0)); P[:, 1] -= np.maximum(P[:, 1] - yz, 0) * (q < 1) * vorn
+        P = glaette(P, kanten, np.exp(-(P[:, 0] / .085) ** 4 - ((P[:, 2] - kz + .004) / .036) ** 4) * vorn * (1 - gl(mm - .022, mm - .012, P[:, 2])), k["kinnweich"])
         ad = np.min([np.linalg.norm(P - augm * (v_, 1, 1), axis=1) for v_ in (1, -1)], axis=0); w_ = gl(1.12, 1.4, ad / r)
         P = glaette(P, kanten, w_ * (1 - bm) * (1 - .8 * bn) * vorne * ~innen, 40)
         for v_ in (1, -1):        # Lider immer vor der Augenkugel, auch wenn das Auge stark vergrößert ist
@@ -213,7 +225,8 @@ def form(s, wer="frau"):
     hint = gl(-.05, .07, P[:, 1]); zk = s["kinn"] + .004 + .058 * gl(-.11, .03, P[:, 1])
     t = gl(0, 1, (zk - P[:, 2]) / (.055 + .048 * hint)); hx = np.array([0, .010])
     q = P[:, :2] - hx; lq = np.maximum(np.linalg.norm(q, axis=1), 1e-6)
-    P[:, :2] = P[:, :2] + q / lq[:, None] * ((.0465 - lq) * t)[:, None]
+    if not s.get("kind"): P[:, :2] = P[:, :2] + q / lq[:, None] * ((.0465 - lq) * t)[:, None]      # Kind: Der Kopf ist unten rund geschlossen, der Hals steckt als eigenes Stück dahinter
+    if s.get("kind"): P[weg_, 2] = 0       # gesicht() lässt Flächen mit diesen Punkten aus
     return P, L, augm * (np.sign(augm[0]), 1, 1), r, kanten
 
 
@@ -270,7 +283,7 @@ def gesicht(F, s, v, wer="frau"):
     P, L, M, r, kanten = form(s, wer)
     dunkelheit = furchen(P, s.get("furchen", ()))
     aussen = GR["skin_exterior"] > .5
-    nimm = VIER[aussen[VIER].all(1) & (P[VIER][:, :, 2].max(1) > 1.372)]
+    nimm = VIER[aussen[VIER].all(1) & (P[VIER][:, :, 2].max(1) > 1.372) & (P[VIER][:, :, 2].min(1) > (1 if s.get("kind") else -9))]
     schl = sorted(rand_schleifen(nimm), key=len, reverse=True)
     # ---- Farbe ----
     lippe = glaette(np.repeat(np.clip(GR["upper_lip"] + GR["lower_lip"], 0, 1)[:, None], 3, 1), kanten, np.ones(len(P)), 1)[:, 0]; lippe = gl(.35, .80, lippe)      # klarer Rand, sonst wirkt der Mund verschmiert
@@ -291,7 +304,7 @@ def gesicht(F, s, v, wer="frau"):
     dazu(np.array((1, .72, .62)), lippe * .35 * fleck(0, L[57, 2] + .005, .012, .0035))
     w = []
     for p in P:
-        h = float(gl(1.465, 1.405, p[2])) * float(gl(-.13, -.07, p[1])); g = {"kopf": 1 - h, "hals": h} if h > 0 else {"kopf": 1}
+        h = 0 if s.get("kind") else float(gl(1.465, 1.405, p[2])) * float(gl(-.13, -.07, p[1])); g = {"kopf": 1 - h, "hals": h} if h > 0 else {"kopf": 1}
         for vz, seite in ((1, "L"), (-1, "R")):          # Oberlid: gleitet beim Blinzeln auf der Kugel nach unten
             d = p - M * (vz, 1, 1); l = np.linalg.norm(d)
             if p[0] * vz > 0 and d[1] < 0 and l < r * 1.5:
@@ -313,6 +326,9 @@ def gesicht(F, s, v, wer="frau"):
             F.p.append(Vector(q + np.array((0, .003, .005)))); F.c.append(dk); F.m.append(MATT); F.w.append({"kopf": 1})
             F.f += [(a + (i + 1) % len(k), a + i, a + len(k)) for i in range(len(k))]
     if v.get("hals", True): F.schlauch([(0, .012, 1.33), (0, .009, 1.395)], [.050, .0455], misch(HAUT, HAUT2, .5), 20, gewichte=[{"brust": 1}, {"hals": 1}])
+    if s.get("kind"):        # Unterseite des Kopfes: schließt die Stelle, an der beim Erwachsenen der Hals ansetzt
+        rund = [[KO.KOPF + (lambda d: KO.schaedel(d, s["schaedel"]) - d * .0025)(Vector((math.sin(a) * math.cos(b), math.sin(a) * math.sin(b), math.cos(a)))) for b in (2 * math.pi * j / 28 for j in range(28))] for a in map(math.radians, (146, 152, 158, 164, 170, 179))]
+        F.ringe(rund, misch(HAUT, HAUT2, .30), gewichte=K)
     if s.get("kind"): F.schlauch([(0, .010, 1.37), (0, .008, 1.41), (0, .004, 1.47)], [.048, .045, .048], misch(HAUT, HAUT2, .5), 16, gewichte=[{"hals": 1}, {"hals": 1}, {"kopf": 1}])
     from mathutils.bvhtree import BVHTree as B
     baum = B.FromPolygons([Vector(p) for p in P], [tuple(f) for f in nimm])

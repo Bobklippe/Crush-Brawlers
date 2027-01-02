@@ -113,7 +113,7 @@ Auch Sojina hat jetzt einen echt geformten Kopf: ein längliches, edles Gesicht 
 
 ### Adnaya hat ein neues Gesicht | gesicht_adnaya.jpg
 
-Als Letzte hat auch Adnaya einen echter geformten Kopf, und sie bleibt dabei ein Kind: große blaue Augen mit richtigen Lidern, kleine Nase, weiche Lippen, runde Backen und kleine Ohren. Sie blinzelt, lacht und verzieht vor Schmerz das Gesicht. Damit haben alle fünf Crushes ihr neues Gesicht.
+Als Letzte hat auch Adnaya einen echter geformten Kopf, und sie bleibt dabei ein Kind: große blaue Augen mit richtigen Lidern, runde Stupsnase, weiche Lippen, volle Backen und ein kleines rundes Kinn über einem kurzen Hals. Sie blinzelt, lacht und verzieht vor Schmerz das Gesicht. Damit haben alle fünf Crushes ihr neues Gesicht.
 
 - Alle neun Gesichter aus dem Charaktereditor haben den neuen Kopf, auch Sternchen, Marmelade, rote Bäckchen, Schnurrhaare und das verschlafene. Eure gespeicherten Skins ändern sich von selbst mit.
 - Porträts, Bilder in der Lobby und die kleinen Bilder im Editor sind neu.
