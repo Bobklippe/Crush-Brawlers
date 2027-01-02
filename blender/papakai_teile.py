@@ -12,9 +12,18 @@ HAUPT, HAUPT2, ZWEIT, ZWEIT2, GOLD, SCHMUCK, RAHMEN, STAHL, ENERGIE, KERN, SCHWA
 def ton(slot, hell=1.0): return ((slot + .5) / 16, hell * .5, 0.0)
 def stoff(slot): return LICHT if slot in (ENERGIE, KERN, SCHEIN) else GLANZ
 
+# Kopf und Helm sind weiter oben gezeichnet, als sie sitzen: Der Hals war zu lang. Knochen stehen gleich richtig, die Formen schiebt `senke` vor dem Ausgeben
+TIEFER = .06
+AM_KOPF = ("kopf", "kabel", "faser", "lid", "braue", "mund")
+def senke(F):
+    for i, w in enumerate(F.w):
+        if w: F.p[i] = Vector(F.p[i]) - Vector((0, 0, TIEFER * sum(g for k, g in w.items() if k.split(".")[0].rstrip("0123456789") in AM_KOPF) / sum(w.values())))
+    return F
+
+
 GELENKE = {
     "huefte": ((0, 0, 1.16), (0, 0, 1.26), None), "bauch": ((0, 0, 1.26), (0, 0, 1.44), "huefte"), "brust": ((0, 0, 1.44), (0, 0, 1.84), "bauch"),
-    "hals": ((0, .01, 1.84), (0, 0, 1.93), "brust"), "kopf": ((0, 0, 1.93), (0, 0, 2.25), "hals"),
+    "hals": ((0, .01, 1.84), (0, 0, 1.93 - TIEFER), "brust"), "kopf": ((0, 0, 1.93 - TIEFER), (0, 0, 2.25 - TIEFER), "hals"),
     "schulter.L": ((.33, 0, 1.76), (.45, 0, 1.78), "brust"),
     "oberarm.L": ((.37, 0, 1.75), (.43, 0, 1.41), "brust"), "unterarm.L": ((.43, 0, 1.41), (.46, -.02, 1.07), "oberarm.L"), "hand.L": ((.46, -.02, 1.07), (.47, -.03, .94), "unterarm.L"),
     "oberschenkel.L": ((.155, 0, 1.12), (.175, -.01, .65), "huefte"), "unterschenkel.L": ((.175, -.01, .65), (.19, .02, .13), "oberschenkel.L"), "fuss.L": ((.19, .02, .13), (.20, -.20, .05), "unterschenkel.L"),

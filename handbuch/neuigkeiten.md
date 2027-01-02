@@ -98,7 +98,7 @@ Nach Tilda hat auch Onno einen echt geformten Kopf: strenger Blick unter buschig
 
 ### Beepbob: der Mann im Helm
 
-Im Kampf bleibt Beepbobs Helm zu, dort sieht er aus wie immer. Klappt ihr aber im Charaktereditor das Visier hoch, seht ihr jetzt einen echt geformten Mann Mitte vierzig mit wachen Augen, kräftigen Brauen und Dreitagebart. Der graue Bart sitzt richtig am Kinn, und die zerzausten Haare ohne Helm passen auch. Eure gespeicherten Skins ändern sich von selbst mit.
+Beepbobs Hals war zu lang. Sein Helm sitzt jetzt tief im Kragen, im Kampf, auf allen Bildern und bei allen Skins. Im Kampf bleibt der Helm zu. Klappt ihr aber im Charaktereditor das Visier hoch, seht ihr jetzt einen echt geformten Mann Mitte vierzig mit froschgrünen Augen, kräftigen Brauen und Dreitagebart. Der graue Bart sitzt richtig am Kinn, und die zerzausten Haare ohne Helm passen auch. Eure gespeicherten Skins ändern sich von selbst mit.
 
 1. Charaktereditor öffnen und Beepbob wählen.
 2. Bei „Gesicht“ den aufgeklappten Helm antippen.

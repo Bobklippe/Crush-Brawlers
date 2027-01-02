@@ -19,7 +19,7 @@ KO = {"kopf": 1}
 
 # ---------------------------------------------------------------- Neue Knochen
 def kette(name, punkte, eltern):
-    for i, (a, b) in enumerate(zip(punkte, punkte[1:])): GELENKE[f"{name}{i + 1}"] = (tuple(a), tuple(b), f"{name}{i}" if i else eltern)
+    for i, (a, b) in enumerate(zip(punkte, punkte[1:])): t = Vector((0, 0, TIEFER if eltern == "kopf" else 0)); GELENKE[f"{name}{i + 1}"] = (tuple(Vector(a) - t), tuple(Vector(b) - t), f"{name}{i}" if i else eltern)
     return [Vector(p) for p in punkte]
 
 ZOPF = kette("kabel", [(0, .145, 2.13), (0, .215, 2.03), (0, .320, 1.90), (0, .365, 1.72), (0, .372, 1.52)], "kopf")
@@ -150,7 +150,7 @@ def streif(F, w0, w1, z0, z1, slot, ab=.003, n=16, hell=1.0, dick=.010):
 
 
 ALTER = [farbe(h) for h in ("#1d1816", "#352c28", "#5a5049", "#857b72")]
-OK.GESICHTER["BOB"] = dict(schmal=.075, wange=.004, kinn=.016, auge=.0365, ax=.0550, oben=13, unten=13, schraeg=0, iris="#2f8f96", spitze=1.540, n=dict(hoch=.045, breit=.0140, kugel=.0200, bogen=.72, hoecker=.007, fluegel=.42, unten=.018),
+OK.GESICHTER["BOB"] = dict(schmal=.075, wange=.004, kinn=.016, auge=.0365, ax=.0550, oben=13, unten=13, schraeg=0, iris="#5fb81e", spitze=1.540, n=dict(hoch=.045, breit=.0140, kugel=.0200, bogen=.72, hoecker=.007, fluegel=.42, unten=.018),
                            schatten=1.35, mund=.033, laecheln=.0015, schief=.002, ober=.0036, unter=.0062, lippe="#94584a", braue=((.022, 1.616), (.062, 1.636), (.112, 1.620)), brd=.0080, sprossen=0, nasenrot=.24, busch=.0072, zornig=.015, falten="bob")
 # Echte Anatomie (echtkopf.py): Mitte vierzig, wacher Tüftler. Keine Hakennase, kein Alterslid, wenige klare Falten, damit er nicht wie Onno aussieht
 OK.ECHT_EIGEN["BOB"] = dict(auf=-.06, hoecker=.0045, haken=.001, wulst=.0055, schlupf=.0025, brauhoch=.0265, auge=1.14, nase=(.98, 1.06), kiefer=.17, weich=12, voll=.90, mund=.90, laecheln=.0095, iris=.58, kinn=1.412, froh=.34)

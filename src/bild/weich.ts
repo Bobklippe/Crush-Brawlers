@@ -119,7 +119,7 @@ export const WEICH = {
   },
   /** Alles aus Metall. Weiches bringen nur seine Skins mit, die Kugeln halten es vom Panzer ab. */
   kai: { teile: [], koerper: [
-    { knochen: 'huefte', ort: [0, 1.13, 0], r: 0.13 }, { knochen: 'brust', ort: [0, 1.62, -0.12], r: 0.2 }, { knochen: 'brust', ort: [0, 1.82, -0.06], r: 0.12 }, { knochen: 'kopf', ort: [0, 2.07, -0.01], r: 0.135 },
+    { knochen: 'huefte', ort: [0, 1.13, 0], r: 0.13 }, { knochen: 'brust', ort: [0, 1.62, -0.12], r: 0.2 }, { knochen: 'brust', ort: [0, 1.82, -0.06], r: 0.12 }, { knochen: 'kopf', ort: [0, 2.01, -0.01], r: 0.135 },
     { knochen: 'oberschenkelL', ort: [0.165, 0.98, 0], r: 0.115 }, { knochen: 'oberschenkelR', ort: [-0.165, 0.98, 0], r: 0.115 },
     { knochen: 'oberschenkelL', ort: [0.17, 0.84, 0], r: 0.115 }, { knochen: 'oberschenkelR', ort: [-0.17, 0.84, 0], r: 0.115 },
   ] },

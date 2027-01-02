@@ -16,9 +16,9 @@ from tilda_bewegung import RUHE, SIN, COS, folge, weich, rx, ry, rz
 ANSTRICH = [farbe(h) for h in ('#54575b', '#3a3d41', '#222529', '#17191c', '#8f8b84', '#3a3733', '#121316', '#8d9196', '#12d8c6', '#d6fff8', '#08090b', '#063f3c')]
 GELENKE = {n: v for n, v in GELENKE.items() if n != "kugel" and not (n[:2] in FAECHER and n[2] in "12")}
 for q, s in ((1, ".L"), (-1, ".R")):
-    GELENKE["lid" + s] = ((q * .055, -.06, 2.09), (q * .055, -.14, 2.09), "kopf")
-    GELENKE["braue" + s] = ((q * .064, -.125, 2.078), (q * .064, -.175, 2.078), "kopf")
-GELENKE["mund"] = ((0, -.12, 1.98), (0, -.18, 1.98), "kopf")
+    GELENKE["lid" + s] = ((q * .055, -.06, 2.09 - TIEFER), (q * .055, -.14, 2.09 - TIEFER), "kopf")
+    GELENKE["braue" + s] = ((q * .064, -.125, 2.078 - TIEFER), (q * .064, -.175, 2.078 - TIEFER), "kopf")
+GELENKE["mund"] = ((0, -.12, 1.98 - TIEFER), (0, -.18, 1.98 - TIEFER), "kopf")
 GELENKE["hammer"] = ((.157, .2, 1.3), (-.235, .2, 1.8), "brust")      # nur für tilda_bewegung.setze, trägt nichts
 B.TIEFE, B.ABSTAND = 2.30, .40
 MASS = 1.22
@@ -40,7 +40,7 @@ def bauen():
         G.f += [tuple(neu[j] for j in f) for f in F.f if all(j in neu for j in f)]
         print(t, len(G.p) - n0, "Punkte")
     G.schlauch([(0, .012, 1.86), (0, .006, 1.93), (0, 0, 1.99)], [.066, .062, .056], tuple(x * 1.2 for x in ANSTRICH[RAHMEN]), 12, GLANZ, {"hals": 1})
-    return G
+    return senke(G)
 
 
 # ---------------------------------------------------------------- Haltung

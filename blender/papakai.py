@@ -208,13 +208,13 @@ def export(nur=None):
         for t in T.TEILE:
             F = T.baue(t, b)
             if t == "Schwert": bogen(F, 1.80 if b == "K" else 1.62)
-            netze.append(F.netz(f"{t}_{b}", kante=34, schatten=.22, strahlen=32))
+            netze.append(senke(F).netz(f"{t}_{b}", kante=34, schatten=.22, strahlen=32))
     if not nur:
         for (t, b) in PS.NEU:
             if t in ("Oberteil", "Unterteil", "Schuhe"): netze += anzugteile(b, PS.hole(t, b), (t,))
-            else: netze.append(PS.hole(t, b).netz(f"{t}_{b}", kante=60 if (t, b) in (("Gesicht", "I"), ("Haare", "I"), ("Haare", "L")) else 34, schatten=.16 if t in ("Gesicht", "Haare", "Klappe") else .22, strahlen=32))
+            else: netze.append(senke(PS.hole(t, b)).netz(f"{t}_{b}", kante=60 if (t, b) in (("Gesicht", "I"), ("Haare", "I"), ("Haare", "L")) else 34, schatten=.16 if t in ("Gesicht", "Haare", "Klappe") else .22, strahlen=32))
         netze.append(T.baue("Fluegel", "L").netz("Fluegel_L", kante=34, schatten=.22, strahlen=32))
-        for b in (*T.BUCHSTABEN, *(b for t, b in PS.NEU if t == "Helm")): netze.append(PS.offen(PS.hole("Helm", b)).netz(f"Helmoffen_{b}", kante=34, schatten=.22, strahlen=32))
+        for b in (*T.BUCHSTABEN, *(b for t, b in PS.NEU if t == "Helm")): netze.append(senke(PS.offen(PS.hole("Helm", b))).netz(f"Helmoffen_{b}", kante=34, schatten=.22, strahlen=32))
     tilda.GELENKE = GELENKE; ar = tilda.skelett(netze[0]); ar.name = "PapaKai"
     for ob in netze[1:]: ob.parent = ar; ob.modifiers.new("Skelett", "ARMATURE").object = ar
     for f in (stehen, rennen, schuss, schwert, flug, feger): aktion(ar, f.__name__, f())
