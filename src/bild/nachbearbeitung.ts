@@ -11,6 +11,9 @@ function pass(fragmentShader: string, uniforms: Record<string, IUniform>): Shade
   return new ShaderMaterial({ vertexShader: V, fragmentShader, uniforms, depthTest: false, depthWrite: false });
 }
 
+/** So stark leuchtet Helles in seine Umgebung. */
+const GLANZ = 0.55;
+
 /** Leuchten, Sonnenstrahlen, Farbstimmung. Läuft in kleiner Auflösung, damit es auf dem Handy passt. */
 export class Nachbearbeitung {
   private szene: WebGLRenderTarget | null = null;
@@ -58,7 +61,7 @@ export class Nachbearbeitung {
     this.kulisse.frustumCulled = false;
     this.kulisse.renderOrder = -1000;
     this.kulisse.layers.set(EBENE_BUEHNE);
-    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float scharf; uniform vec2 px; uniform float mitStrahl,zeit,dunkel,boe,nacht,uOrt,uGrau; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
+    this.schluss = pass(/* glsl */ `varying vec2 u; uniform sampler2D t,g,s; uniform float scharf,glanz; uniform vec2 px; uniform float mitStrahl,zeit,dunkel,boe,nacht,uOrt,uGrau; uniform vec2 aus; uniform vec4 wellen[3]; uniform vec4 einschlag; uniform vec3 einschlagFarbe;
       vec3 film(vec3 x){ x*=.80; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       void main(){
         vec2 zug=vec2(0.); float kante=0.;
@@ -69,7 +72,7 @@ export class Nachbearbeitung {
         // Rechnet das Bild gröber, als der Bildschirm ist, werden Kanten nachgeschärft, nie über die Helligkeit der Nachbarn hinaus
         if(scharf>0.){ vec3 a=texture2D(t,u+vec2(px.x,0.)).rgb,b=texture2D(t,u-vec2(px.x,0.)).rgb,d=texture2D(t,u+vec2(0.,px.y)).rgb,e=texture2D(t,u-vec2(0.,px.y)).rgb;
           c=clamp(c+(c-(a+b+d+e)*.25)*scharf,min(c,min(min(a,b),min(d,e))),max(c,max(max(a,b),max(d,e)))); }
-        c+=texture2D(g,u).rgb*.55;
+        c+=texture2D(g,u).rgb*glanz;
         if(mitStrahl>.5) c+=texture2D(s,u).rgb*mix(vec3(1.,.72,.45)*.55,vec3(.62,.85,1.15)*.16,uOrt)*(1.-.45*uGrau);
         // Randabdunklung ins Violette
         vec2 q=(u-.5)*vec2(1.,.92); float v=smoothstep(.28,.80,length(q));
@@ -93,7 +96,7 @@ export class Nachbearbeitung {
         c+=(fract(sin(dot(gl_FragCoord.xy+fract(zeit)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;
         gl_FragColor=vec4(c,1.);
       }`,
-      { scharf: { value: 0 }, px: { value: new Vector2() }, uOrt: gemeinsam.uOrt, uGrau: gemeinsam.uGrau, t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, nacht: { value: 0 }, boe: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, wellen: { value: this.wellen }, einschlag: { value: this.einschlag }, einschlagFarbe: { value: this.einschlagFarbe } });
+      { scharf: { value: 0 }, glanz: { value: GLANZ }, px: { value: new Vector2() }, uOrt: gemeinsam.uOrt, uGrau: gemeinsam.uGrau, t: { value: null }, g: { value: null }, s: { value: null }, mitStrahl: { value: 0 }, zeit: { value: 0 }, dunkel: { value: 0 }, nacht: { value: 0 }, boe: { value: 0 }, aus: { value: new Vector2(16 / 9, 1) }, wellen: { value: this.wellen }, einschlag: { value: this.einschlag }, einschlagFarbe: { value: this.einschlagFarbe } });
     this.buehne.add(this.flaeche);
     this.flaeche.frustumCulled = false;
   }
@@ -169,7 +172,7 @@ export class Nachbearbeitung {
   }
 
   /** `vorn`: Im Hauptmenü sieht diese Kamera nur die Figur, `kamera` dieselbe Stelle ohne sie. */
-  zeichne(welt: Scene, kamera: PerspectiveCamera, zeit: number, dunkel: number, nacht = 0, vorn: { kamera: PerspectiveCamera; misch: number } | null = null): void {
+  zeichne(welt: Scene, kamera: PerspectiveCamera, zeit: number, dunkel: number, nacht = 0, vorn: { kamera: PerspectiveCamera; misch: number; nah: number } | null = null): void {
     const s = this.szene;
     if (!s) return;
     const r = this.r;
@@ -202,6 +205,8 @@ export class Nachbearbeitung {
       this.male(this.hoch, this.stufen[i - 1]!, true);
     }
     const u = this.schluss.uniforms;
+    // Ganz nah füllt die Figur das Bild, dann überstrahlt Helles sonst das Gesicht
+    u.glanz!.value = GLANZ / (vorn?.nah ?? 1);
     u.t!.value = s.texture;
     u.g!.value = erste.texture;
     u.s!.value = this.strahl?.texture ?? erste.texture;
@@ -231,6 +236,7 @@ export class Nachbearbeitung {
     this.wellen.forEach((w) => { w.w = 0; });
     this.einschlag.z = 0;
     for (const n of ['scharf', 'mitStrahl', 'zeit', 'dunkel', 'nacht', 'boe']) u[n]!.value = 0;
+    u.glanz!.value = GLANZ;
     (u.aus!.value as Vector2).set(b / h, 1);
     u.t!.value = bild.texture;
     u.g!.value = u.s!.value = glanz[0]!.texture;

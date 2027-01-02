@@ -118,6 +118,16 @@ Als Letzte hat auch Adnaya einen echter geformten Kopf, und sie bleibt dabei ein
 - Alle neun Gesichter aus dem Charaktereditor haben den neuen Kopf, auch Sternchen, Marmelade, rote Bäckchen, Schnurrhaare und das verschlafene. Eure gespeicherten Skins ändern sich von selbst mit.
 - Porträts, Bilder in der Lobby und die kleinen Bilder im Editor sind neu.
 
+### Crush ganz nah ansehen | heranzoomen.jpg
+
+Ihr könnt den großen Crush jetzt heranholen und euch Gesicht, Kleidung und Waffe genau ansehen: im Hauptmenü, in der Sammlung, in der Umkleide der Lobby und neu auch in der Auswahl vor dem Kampf.
+
+1. Am Handy zwei Finger auf dem Crush auseinanderziehen, zusammenziehen geht wieder weg. Am Computer das Mausrad drehen.
+2. Mit einem Finger hoch oder runter ziehen, dann fährt das Bild vom Gesicht bis zu den Füßen. Zur Seite ziehen dreht den Crush. Am Computer geht beides mit gedrückter Maustaste.
+3. Zweimal schnell tippen springt ganz nah heran, noch einmal zweimal tippen zeigt wieder alles.
+
+Wechselt ihr Skin oder Farbe, bleibt das Bild nah. Bei einem anderen Crush seht ihr ihn zuerst wieder ganz.
+
 ### Skin und Farbe wählen, auch in der Lobby
 
 Eure selbst gebauten Skins sind jetzt überall zu sehen: in der Sammlung, auf den Karten in der Lobby, neben den Namen und unten im Kampf. Jeder sieht auch die Skins der anderen. Zu jedem Skin gibt es acht Farben, und die Kreise zeigen gleich, wie er darin aussieht.

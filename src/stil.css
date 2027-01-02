@@ -525,14 +525,18 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 /* Hauptbildschirm: links das Menü, rechts die eigene Figur zum Drehen */
 .titel.bereit .hauptwahl button { width: 100%; }
 .titel.besetzt .auswahl:not(.besetzung), .titel.sammelt > :not(.sammlung, .held, .app, .zurueckknopf), .titel:not(.sammelt) .sammlung, .titel .held { display: none !important; }
-.titel.bereit:not(.besetzt, .imRaum) .held { display: flex !important; }
+.titel.bereit:not(.imRaum) .held { display: flex !important; }
 .held { position: absolute; right: 0; top: 0; bottom: 0; width: 44vw; align-items: flex-end; justify-content: center; padding-bottom: max(3.5vh, env(safe-area-inset-bottom)); pointer-events: auto; touch-action: none; cursor: grab; }
 .held:active { cursor: grabbing; }
 .spielt .held, .spielname .held { display: none !important; }
 .held .sammlungsknopf { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 5px 20px; font: inherit; font-size: min(5vh, 21px); color: var(--papier); background: rgb(29 18 51 / 0.82); border: 2px solid rgb(255 200 97 / 0.7); border-radius: 14px; cursor: pointer; }
 .held .sammlungsknopf b { font: 400 min(5.6vh, 25px)/1 'Bowlby One', Impact, sans-serif; color: var(--gold); }
 .held .sammlungsknopf:hover, .held .sammlungsknopf:focus-visible { background: #43306b; outline: 0; border-color: var(--gold); }
-.sammelt .held .sammlungsknopf { visibility: hidden; }
+.sammelt .held .sammlungsknopf, .besetzt .held .sammlungsknopf { display: none; }
+/* Vor dem Kampf liegt der Kampfknopf über der Figur, er geht vor */
+.titel.besetzt .held { width: 35vw; } .titel.besetzt .kampflos { z-index: 1; }
+.heldtipp { display: none; margin: 0 12px; padding: 4px 14px; border-radius: 10px; font-size: 16px; line-height: 1.25; text-align: center; color: var(--papier); background: rgb(29 18 51 / 0.72); pointer-events: none; }
+.sammelt .heldtipp:not([hidden]) { display: block; }
 .titel.bereit > .unter:not(.figurfrage, .raumfrage) { display: none; }
 
 /* Charaktersammlung */

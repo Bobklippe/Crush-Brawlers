@@ -17,7 +17,7 @@ import { aufschlag, platsche } from './regen';
 import { Himmel, ladeWolken } from './himmel';
 import { druck } from './druck';
 import { EBENE_BUEHNE, EBENE_FIGUR, EBENE_WEICH, EBENE_WELT, gemeinsam, Schatten, stimmeEin } from './licht';
-import { Menuekamera } from './kamerafahrt';
+import { Menuekamera, type Heldenlupe } from './kamerafahrt';
 import { Nachbearbeitung } from './nachbearbeitung';
 import { pinselstruktur } from './pinsel';
 import { machLeichter } from './leichter';
@@ -547,6 +547,8 @@ export class Welt {
   zeigeHeld(): void {
     if (this.gestartet) return;
     const f = einstellungen.figuren[0], x = this.figuren[0]!.gruppe.position.x;
+    // Ein anderer Crush zeigt sich erst ganz. Skin und Farbe wechselt man auch ganz nah
+    if (f !== this.figuren[0]!.name) this.lupe.zurueck();
     this.besetze([f], [0], [einstellungen.kleid[f]], [skinCode(f)]);
     const hoch = sichtHoehe(f) / 1000;
     this.teilchen.ring(new Vector3(x, hoch * 0.5, 0.3), new Color(4.2, 2.5, 0.8), 2.2 * hoch, 0.4);
@@ -558,16 +560,21 @@ export class Welt {
   }
   /** Die Figur auf dem Titelbild mit dem Finger drehen, `weg` in Anteilen der Bildbreite. */
   dreheHeld(weg: number, dt: number): void {
-    this.heldDreh += weg * 9;
+    // Ganz nah dreht sie feiner
+    weg *= 9 / Math.sqrt(this.lupe.nah);
+    this.heldDreh += weg;
     // Solange der Finger zieht, dreht nur er. Der Schwung zählt erst, wenn er loslässt
-    this.heldSchwung = dt > 0 ? MathUtils.clamp((weg * 9) / dt, -14, 14) * 0.35 : 0;
+    this.heldSchwung = dt > 0 ? MathUtils.clamp(weg / dt, -14, 14) * 0.35 : 0;
   }
+  /** Wie nah und wie hoch man die Figur im Menü ansieht. */
+  get lupe(): Heldenlupe { return this.menuekamera.lupe; }
 
   zumTitel(): void {
     const f = einstellungen.figuren[0], ort = HEIMAT[f];
     this.starte(1, [f], [0], this.fertig.has(ort) ? ort : 'dachgarten', [einstellungen.kleid[f]], [skinCode(f)]);
     this.gestartet = false;
     this.einflug = 0;
+    this.lupe.zurueck();
     this.passeStoffe();
     void this.zeigeHeimat();
   }
@@ -847,7 +854,7 @@ export class Welt {
     const da = this.figuren.filter((f, i) => i < this.aktiv && f.gruppe.visible);
     if (da.length) this.schatten.figur(this.r, this.szene, da.map((f) => f.mitte));
     if (titel) this.kamera.layers.disable(EBENE_FIGUR); else this.kamera.layers.enable(EBENE_FIGUR);
-    this.nach.zeichne(this.szene, this.kamera, this.zeit, this.dunkel, this.nacht, titel ? { kamera: this.heldkamera, misch: this.misch } : null);
+    this.nach.zeichne(this.szene, this.kamera, this.zeit, this.dunkel, this.nacht, titel ? { kamera: this.heldkamera, misch: this.misch, nah: this.menuekamera.nah } : null);
   }
 
   /** Ausschnitt für mehrere Figuren: alle im Bild, unten Platz für die Anzeige. */
@@ -938,7 +945,7 @@ export class Welt {
   /** Hauptmenü: Figur und Arena sieht dieselbe Kamera, aber in zwei Bildern, damit nur die Arena dunkler wird. */
   private fuehreMenue(dt: number): void {
     const k = this.kamera, h = this.heldkamera, f = this.figuren[0]!;
-    this.misch = this.menuekamera.schritt(dt, this.zeit, k, this.ort, f.gruppe.position, sichtHoehe(f.name) / 1000 * 0.98, einstellungen.ruhig);
+    this.misch = this.menuekamera.schritt(dt, this.zeit, k, this.ort, f.gruppe.position, sichtHoehe(f.name) / 1000, einstellungen.ruhig);
     h.position.copy(k.position); h.quaternion.copy(k.quaternion); h.fov = k.fov;
     h.updateProjectionMatrix();
   }

@@ -55,6 +55,10 @@ const lobby = new Lobby({ verlasse: zumTitel, anmelden: () => oberflaeche.oeffne
 const post = new Post({ beitreten: (code) => { zumTitel(); betrete(code); }, clan: () => oberflaeche.oeffneClan() });
 const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe(), starte, zumTitel, {
   drehe: (weg, dt) => welt?.dreheHeld(weg, dt),
+  hebe: (weg) => welt?.lupe.hebe(weg),
+  zoome: (mal, wo) => welt?.lupe.zoome(mal, wo),
+  springe: (wo) => welt?.lupe.springe(wo),
+  ganz: () => welt?.lupe.zurueck(),
   oeffne: () => betrete(neuerRaum()),
   verlasse: verlasseRaum,
   zurueck: zurLobby,
@@ -671,6 +675,7 @@ async function los(): Promise<void> {
   const frage = new URLSearchParams(location.search);
   const pruefen = frage.has('pruefen');
   if (frage.has('beobachten')) Object.assign(window, {
+    lupe: () => ({ nah: w.lupe.nah, mitte: w.lupe.mitte, dreh: w.heldDreh }),
     gruppe: (n: number, art?: Wahl, ringe: number[] = []) => {
       const f = Array.from({ length: n }, (_, i): Wahl => art ?? WAHL[i % WAHL.length]!);
       helfer = helfer.map(() => neuesGedaechtnis('mittel'));

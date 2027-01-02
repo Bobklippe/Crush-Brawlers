@@ -1,3 +1,4 @@
+import { Lupenfinger, type Lupenziel } from './eingabe/lupe';
 import { ARENA_WAHL } from './regeln/arena';
 import { ARENATEXT } from './lobby';
 import { ordneTeams, SCHAU_MAX, SCHAU_MIN, schaufarben, SCHAUTEMPI, stelleZahl, wechsleTeam } from './schau';
@@ -79,6 +80,7 @@ export class Oberflaeche {
   /** Die eigene Figur auf dem Titelbild: ziehen dreht sie, der Knopf führt zur Sammlung. */
   private readonly held = el('div', 'held');
   private readonly heldName = el('b');
+  private readonly heldTipp = et('p', 'heldtipp', matchMedia('(pointer: coarse)').matches ? 'heldTippFinger' : 'heldTippMaus');
   private readonly sammlung = new Sammlung(() => this.zurueck());
   /** Die Sammlung wurde aus der Lobby geöffnet, dorthin geht es auch zurück. */
   private umkleide = false;
@@ -121,7 +123,7 @@ export class Oberflaeche {
   offen = false;
 
   constructor(private readonly wurzel: HTMLElement, raum: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void,
-    private readonly online: { drehe(weg: number, dt: number): void; oeffne(): void; verlasse(): void; zurueck(): void; konto(): void; clanNeu(): void; seiteZurueck(): boolean; ruhe(an: boolean): void; readonly rueckblick: (() => void) | null }) {
+    private readonly online: Lupenziel & { ganz(): void; oeffne(): void; verlasse(): void; zurueck(): void; konto(): void; clanNeu(): void; seiteZurueck(): boolean; ruhe(an: boolean): void; readonly rueckblick: (() => void) | null }) {
     this.raum = raum;
     const [a = '', b = ''] = text('titel').split(' ');
     const logo = el('h1');
@@ -241,6 +243,7 @@ export class Oberflaeche {
   /** Skin und Farbe wählen, ohne die Lobby zu verlassen. */
   zeigeUmkleide(): void { this.umkleide = true; this.zeige('sammlung'); }
   private zeige(s: 'modus' | 'figuren' | 'raum' | 'sammlung'): void {
+    if (s !== this.schritt) this.online.ganz();
     this.schritt = s;
     if (s !== 'sammlung') this.umkleide = false;
     this.sammlung.el.classList.toggle('umkleide', this.umkleide);
@@ -309,24 +312,23 @@ export class Oberflaeche {
     k.append(this.heldName, et('span', '', 'sammlung'));
     k.addEventListener('click', () => this.zeige('sammlung'));
     this.held.append(k);
-    let finger = -1, x = 0, wann = 0;
+    this.held.append(this.heldTipp);
+    // Wer einmal gezoomt hat, braucht den Hinweis nicht mehr
+    const zoome = (mal: number, wo: number) => { this.heldTipp.hidden = true; this.online.zoome(mal, wo); };
+    const finger = new Lupenfinger({ drehe: (weg, dt) => this.online.drehe(weg, dt), hebe: (weg) => this.online.hebe(weg), springe: (wo) => this.online.springe(wo), zoome }, () => ({ b: innerWidth, h: innerHeight }));
     this.held.addEventListener('pointerdown', (e) => {
-      if (k.contains(e.target as Node)) return;
-      finger = e.pointerId; x = e.clientX; wann = e.timeStamp;
-      this.held.setPointerCapture(finger);
-      this.online.drehe(0, 0);
+      if (k.contains(e.target as Node) || e.button > 0) return;
+      this.held.setPointerCapture(e.pointerId);
+      finger.runter(e.pointerId, e.clientX, e.clientY, e.timeStamp);
     });
-    this.held.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== finger) return;
-      this.online.drehe((e.clientX - x) / innerWidth, Math.max(e.timeStamp - wann, 4) / 1000);
-      x = e.clientX; wann = e.timeStamp;
-    });
-    for (const a of ['pointerup', 'pointercancel'] as const) this.held.addEventListener(a, (e) => {
-      if (e.pointerId !== finger) return;
-      finger = -1;
-      // Wer vor dem Loslassen kurz stillhält, will keinen Schwung
-      if (e.timeStamp - wann > 90) this.online.drehe(0, 0);
-    });
+    this.held.addEventListener('pointermove', (e) => finger.zieh(e.pointerId, e.clientX, e.clientY, e.timeStamp));
+    for (const a of ['pointerup', 'pointercancel'] as const) this.held.addEventListener(a, (e) => finger.hoch(e.pointerId, e.timeStamp, a === 'pointercancel'));
+    this.held.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      // Manche Mäuse melden Zeilen statt Bildpunkte
+      const weg = Math.max(-240, Math.min(240, e.deltaY * (e.deltaMode ? 33 : 1)));
+      zoome(Math.exp(-weg * (e.ctrlKey ? 0.01 : 0.0015)), 1 - (2 * e.clientY) / innerHeight);
+    }, { passive: false });
   }
 
   private baueBesetzung(): void {
