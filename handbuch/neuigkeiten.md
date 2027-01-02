@@ -173,6 +173,17 @@ Der Newsletter steht im Clan-Fenster jetzt in einem eigenen roten Feld, zwischen
 2. Auf „Newsletter“ tippen: Das Feld klappt auf, nochmal tippen klappt es zu.
 3. Auf den roten Knopf tippen: Der Newsletter öffnet sich.
 
+### Mehrere Wünsche auf einmal freigeben | haken.jpg
+
+In der Wunschliste hat der Clan-Chef jetzt vor jedem gesammelten Wunsch ein Kästchen. So gehen viele Wünsche mit einem Druck gemeinsam an Claude. Dasselbe gibt es bei den Ideen und bei den Liedern im Musik-Editor.
+
+1. Im Hauptmenü auf „Clan“ tippen, dann auf „Wunschliste“.
+2. Wünsche einzeln anhaken, oder „Alle“ für alles in diesem Reiter. Noch einmal „Alle“ hakt alles wieder ab.
+3. Auf Wunsch in andere Reiter wechseln und dort weiter anhaken. Die Haken bleiben stehen.
+4. Unten auf „… Wünsche an Claude geben“ tippen. Die Zahl zeigt, wie viele es sind.
+
+Ändert jemand einen Wunsch, nachdem er angehakt wurde, geht sein Haken weg. So geht nie etwas hinaus, das der Chef nicht gelesen hat.
+
 ### Loop-Knopf im Klang-Editor
 
 Ihr könnt Klänge jetzt in Dauerschleife anhören. Habt ihr für eine Bewegung zwei Klänge gewählt, wechseln sie sich dabei ab, wie im Spiel beim schnellen Drücken.

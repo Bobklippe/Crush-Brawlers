@@ -74,6 +74,38 @@ try {
     pruefe(`Ideen: nur die Idee, keine Reiter, Freigabe nur beim Chef (${n})`, await f.locator('article').count() === 1 && !(await f.locator('.reiterwahl').isVisible()) && await f.locator('.ja').count() === (n === 'pc' ? 1 : 0));
     pruefe(`Ideen: nichts ragt heraus (${n})`, await f.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
   }
+  // Mehrere anhaken und zusammen freigeben, in beiden Reitern, mit „Alle“
+  for (const t of ['Eins', 'Zwei', 'Drei']) await ruf(max, 'post', { text: t, art: 'allgemein' });
+  await ruf(max, 'post', { text: `Vier\n${zeile}` });
+  const off = async () => (await ruf(chef, 'wunsch')).wuensche.filter((w) => !w.frei && w.art !== 'idee'), viel = (l) => ({ tat: 'freiAlle', alle: l.map((w) => ({ nr: w.nr, fassung: w.fassung, text: w.text })) }), o1 = await off(), p0 = (await post()).length;
+  pruefe('Mehrere: nur der Chef', (await ruf(max, 'wunsch', viel(o1))).fehler === 'nurChef' && (await ruf(fremd, 'wunsch', viel(o1))).fehler === 'nurTeam');
+  pruefe('Mehrere: Leeres, Doppeltes und Kaputtes wird abgelehnt', (await Promise.all([{ tat: 'freiAlle' }, viel([]), viel([o1[0], o1[0]]), { tat: 'freiAlle', alle: [null] }, viel([{ ...o1[0], text: ' ' }])].map((k) => ruf(chef, 'wunsch', k)))).every((x) => x.fehler === 'eingabe' || x.fehler === 'veraltet'));
+  pruefe('Mehrere: ist einer veraltet, geht keiner hinaus', (await ruf(chef, 'wunsch', viel(o1.map((w, i) => i ? w : { ...w, fassung: 99 })))).fehler === 'veraltet' && (await off()).length === o1.length && (await post()).length === p0);
+  const tel = await seite(chef, { viewport: { width: 740, height: 340 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), F = (x) => x.locator('dialog.wunschliste[open]');
+  for (const x of [pc, handy, tel]) { await x.goto(H); await x.waitForSelector('.titel.bereit', { timeout: 60000 }); await x.click('.titel .clanknopf'); await x.click('.editoren button:first-child'); await x.waitForSelector('dialog.wunschliste[open] article'); }
+  pruefe('Kästchen sieht nur der Chef', await F(handy).locator('.wahl').count() === 0 && await F(pc).locator('[data-wahl]').count() === o1.filter((w) => w.art === 'allgemein').length);
+  const alleK = F(pc).locator('[data-alle]'), stand = () => alleK.evaluate((e) => e.indeterminate ? 'teil' : e.checked ? 'alle' : 'keins'), zahl = () => F(pc).locator('.sammelleiste button').textContent().catch(() => '');
+  await F(pc).locator('[data-wahl]').first().check(); pruefe('Einer angehakt: Strich bei „Alle“', await stand() === 'teil' && (await zahl()) === '1 Wunsch an Claude geben', await zahl());
+  await pc.screenshot({ path: 'pruefbilder/haken_eins_pc.png' });
+  await alleK.click(); pruefe('„Alle“ hakt den Rest an', await stand() === 'alle' && await F(pc).locator('[data-wahl]:not(:checked)').count() === 0);
+  await alleK.click(); pruefe('Noch einmal „Alle“ hakt alles ab, Leiste weg', await stand() === 'keins' && await F(pc).locator('.sammelleiste button').count() === 0);
+  await alleK.click(); const weg = F(pc).locator('article', { hasText: 'Zwei' }); await weg.locator('[data-wahl]').uncheck();
+  await F(pc).locator('article', { hasText: 'Drei' }).locator('.zeile1').click(); await F(pc).locator('article textarea').last().fill('Drei, vom Chef ergänzt');
+  await F(pc).locator('.reiterwahl button:nth-child(2)').click(); await F(pc).locator('[data-wahl]').first().check(); pruefe('Leiste zählt andere Reiter mit', /davon \d+ in anderen Reitern/.test(await zahl()), await zahl()); await pc.screenshot({ path: 'pruefbilder/haken_reiter_pc.png' });
+  // Ändert der Verfasser nach dem Anhaken, geht dieser Haken weg
+  const eins = (await off()).find((w) => w.text === 'Eins'); await ruf(max, 'wunsch', mit(eins, 'aendere', 'Eins, neu')); await F(pc).locator('.reiterwahl button:nth-child(1)').click(); await pc.waitForFunction(() => [...document.querySelectorAll('dialog.wunschliste[open] article')].some((a) => a.textContent.includes('Eins, neu')), null, { timeout: 14000 });
+  pruefe('Nach fremder Änderung ist der Haken weg', !(await F(pc).locator('article', { hasText: 'Eins, neu' }).locator('[data-wahl]').isChecked()) && await stand() === 'teil');
+  await F(tel).locator('[data-alle]').tap(); await tel.setViewportSize({ width: 390, height: 844 }); await tel.waitForTimeout(400); await tel.screenshot({ path: 'pruefbilder/haken_hoch.png' }); await tel.setViewportSize({ width: 740, height: 340 }); await tel.waitForTimeout(400); await tel.screenshot({ path: 'pruefbilder/haken_quer.png' });
+  pruefe('Handy: nichts ragt heraus, Leiste im Bild', await F(tel).evaluate((e) => { const b = e.querySelector('.sammelleiste button').getBoundingClientRect(); return e.scrollWidth <= e.clientWidth + 1 && b.height > 40 && b.bottom <= innerHeight && b.top >= 0; }));
+  const n1 = Number((await zahl()).match(/\d+/)[0]); await F(pc).locator('.sammelleiste button').click(); await pc.waitForFunction(() => !document.querySelector('dialog.wunschliste[open] .sammelleiste button'), null, { timeout: 8000 });
+  const neuP = (await post()).slice(p0).map((x) => x.text), rest = (await off()).map((w) => w.text);
+  pruefe('Alle Angehakten kommen an, mit dem Text des Chefs, der Rest bleibt', neuP.length === n1 && neuP.includes('Allgemeiner Wunsch: Drei, vom Chef ergänzt') && neuP.includes(`Vier\n${zeile}`) && rest.sort().join() === 'Eins, neu,Zwei', { n1, neuP, rest });
+  // Viele auf einmal, nichts Offenes fällt heraus
+  for (let i = 0; i < 12; i++) for (const k of [max, chef]) await ruf(k, 'post', { text: `Menge ${i}`, art: 'figur' });
+  await ruf(chef, 'wunsch'); await F(pc).locator('.reiterwahl button:nth-child(3)').click(); await pc.waitForFunction(() => document.querySelectorAll('dialog.wunschliste[open] [data-wahl]').length > 20, null, { timeout: 14000 });
+  const vorF = (await ruf(chef, 'wunsch')).wuensche.filter((w) => w.art !== 'idee').length; await F(pc).locator('[data-alle]').click(); await pc.screenshot({ path: 'pruefbilder/haken_viele_pc.png' }); await F(pc).locator('.sammelleiste button').click(); await pc.waitForFunction(() => !document.querySelector('dialog.wunschliste[open] .sammelleiste button'), null, { timeout: 8000 });
+  pruefe('Viele auf einmal: keiner geht verloren', (await ruf(chef, 'wunsch')).wuensche.filter((w) => w.art !== 'idee').length === vorF && (await off()).every((w) => w.art !== 'figur'));
+  await tel.context().close(); await pc.goto(H); await pc.waitForSelector('.titel.bereit', { timeout: 60000 }); await pc.click('.titel .clanknopf'); await pc.click('.editoren button:nth-child(2)'); await pc.waitForSelector('dialog.wunschliste[open] article'); await F(pc).locator('.zeile1').first().click();
   const idee = (await ruf(max, 'wunsch')).wuensche.find((w) => w.art === 'idee');
   pruefe('Idee ist noch nicht bei Claude', !(await post()).some((q) => q.text.startsWith('Idee für später')));
   pruefe('Mitglied gibt keine Idee frei', (await ruf(max, 'wunsch', mit(idee, 'frei'))).fehler === 'nurChef');

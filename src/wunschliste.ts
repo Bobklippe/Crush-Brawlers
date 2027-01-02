@@ -12,8 +12,8 @@ const ARTEN: [WunschArt, TextSchluessel][] = [['allgemein', 'wunschArtAllgemein'
 const ENTWURF = 'crush-brawlers-wunsch';
 /** Die Ideenliste ist dieselbe Liste mit eigenen Worten. Was dort freigegeben wird, kommt auf die Geistesblitzliste und wird nicht sofort gebaut. */
 const WORTE = {
-  wunsch: { titel: 'wunschliste', wozu: 'wunschWozu', leer: 'wunschLeer', neu: 'wunschNeu', dazu: 'wunschDazu', frei: 'wunschFrei', gib: 'wunschFreigeben', frageWeg: 'wunschFrageWeg' },
-  idee: { titel: 'ideen', wozu: 'ideeWozu', leer: 'ideeLeer', neu: 'ideeNeu', dazu: 'ideeDazu', frei: 'ideeFrei', gib: 'ideeFreigeben', frageWeg: 'ideeFrageWeg' },
+  wunsch: { titel: 'wunschliste', wozu: 'wunschWozu', leer: 'wunschLeer', neu: 'wunschNeu', dazu: 'wunschDazu', frei: 'wunschFrei', gib: 'wunschFreigeben', gibEinen: 'wunschGibEinen', gibViele: 'wunschGibViele', frageWeg: 'wunschFrageWeg' },
+  idee: { titel: 'ideen', wozu: 'ideeWozu', leer: 'ideeLeer', neu: 'ideeNeu', dazu: 'ideeDazu', frei: 'ideeFrei', gib: 'ideeFreigeben', gibEinen: 'ideeGibEine', gibViele: 'ideeGibViele', frageWeg: 'ideeFrageWeg' },
 } as const;
 
 /** Gemeinsame Wunschliste des Teams. Was wer darf, entscheidet der Server, hier fehlen nur die Knöpfe dazu. */
@@ -27,6 +27,10 @@ export class Wunschliste {
   private art: WunschArt = 'allgemein';
   private stand: WunschStand | null = null;
   private gezeigt = '';
+  /** Unten die Leiste für alles Angehakte. Angehakt wird nur vom Chef, und es bleibt beim Reiterwechsel stehen. */
+  private readonly leiste = el('div', 'sammelleiste');
+  /** Angehakte Wünsche mit der Fassung, die der Chef gesehen hat. Ändert ihn jemand danach, geht der Haken wieder weg. */
+  private readonly gewaehlt = new Map<number, number>();
   private uhr = 0;
   private legt = false;
   /** Nummern der ausgeklappten Wünsche. Alle anderen sind nur eine Zeile. */
@@ -38,7 +42,7 @@ export class Wunschliste {
     const worte = WORTE[was], ablage = was === 'idee' ? 'crush-brawlers-idee' : ENTWURF;
     if (was === 'idee') this.art = 'idee';
     this.reiter.hidden = was === 'idee';
-    this.fenster.append(el('h2', '', worte.titel), el('p', 'hilfe', worte.wozu), this.reiter, this.neu, this.meldung, this.inhalt, zurueckKnopf(() => this.fenster.close()));
+    this.fenster.append(el('h2', '', worte.titel), el('p', 'hilfe', worte.wozu), this.reiter, this.neu, this.meldung, this.inhalt, this.leiste, zurueckKnopf(() => this.fenster.close()));
     this.entwurf.maxLength = 1400;
     try { this.entwurf.value = localStorage.getItem(ablage) ?? ''; } catch { /* kein Speicher */ }
     this.entwurf.addEventListener('input', () => { try { localStorage.setItem(ablage, this.entwurf.value); } catch { /* kein Speicher */ } });
@@ -48,6 +52,7 @@ export class Wunschliste {
   oeffne(): void {
     this.leereMeldung();
     this.stand = null;
+    this.gewaehlt.clear();
     this.male();
     this.fenster.showModal();
     void this.tu();
@@ -88,36 +93,86 @@ export class Wunschliste {
   private leereMeldung(): void { delete this.meldung.dataset.text; this.meldung.textContent = ''; }
   private tippt(): boolean { return diktiert() || (this.inhalt.contains(document.activeElement) && document.activeElement instanceof HTMLTextAreaElement); }
 
-  private async tu(t?: WunschTat, leise = false): Promise<void> {
+  private async tu(t?: WunschTat, leise = false): Promise<boolean> {
+    const nrn = !t ? undefined : t.tat === 'freiAlle' ? t.alle.map((w) => w.nr) : [t.nr];
     try {
       const neu = await konto.wuensche(t);
-      if (leise && this.tippt()) return;
+      if (leise && this.tippt()) return true;
       this.stand = neu;
+      // Was der Chef selbst gerade gespeichert hat, kennt er
+      if (t?.tat === 'aendere' && this.gewaehlt.has(t.nr)) { const w = neu.wuensche.find((x) => x.nr === t.nr); if (w) this.gewaehlt.set(w.nr, w.fassung); }
       if (t) this.leereMeldung();
-      this.male(t?.nr);
+      this.male(nrn);
+      return true;
     } catch (e) {
-      if (leise) return;
+      if (leise) return false;
       const grund = e instanceof Ablehnung ? e.grund : 'netz';
-      if (grund === 'veraltet') { this.stand = await konto.wuensche().catch(() => this.stand); this.male(t?.nr); }
+      if (grund === 'veraltet') { this.stand = await konto.wuensche().catch(() => this.stand); this.male(t?.tat === 'freiAlle' ? [] : nrn); }
       zeigeMeldung(this.meldung, GRUND[grund]);
+      return false;
     }
   }
 
   /** `erledigt`: Dessen Textfeld gilt als gespeichert, angefangene Änderungen an den anderen bleiben stehen. */
-  private male(erledigt?: number): void {
+  private male(erledigt?: number[]): void {
     const s = this.stand, neu = JSON.stringify(s);
     if (s && neu === this.gezeigt && erledigt === undefined) return;
     this.gezeigt = neu;
-    if (erledigt !== undefined) this.angefangen.delete(erledigt);
+    for (const nr of erledigt ?? []) this.angefangen.delete(nr);
     this.maleKopf();
-    if (!s) return this.inhalt.replaceChildren(el('p', 'hilfe', 'moment'));
+    if (!s) { this.leiste.replaceChildren(); return this.inhalt.replaceChildren(el('p', 'hilfe', 'moment')); }
+    for (const [nr, fassung] of this.gewaehlt) if (!s.chef || !s.wuensche.some((w) => w.nr === nr && !w.frei && w.fassung === fassung)) this.gewaehlt.delete(nr);
     const offen = s.wuensche.filter((w) => w.art === this.art && !w.frei), frei = s.wuensche.filter((w) => w.art === this.art && w.frei && !w.fertig), fertig = s.wuensche.filter((w) => w.art === this.art && w.frei && w.fertig);
     this.inhalt.replaceChildren(
       ...(offen.length + frei.length + fertig.length ? [] : [el('p', 'hilfe', WORTE[this.was].leer)]),
-      ...(offen.length ? [el('h3', '', 'wunschOffen'), ...offen.map((w) => this.karte(w, s.chef))] : []),
+      ...(offen.length ? [el('h3', '', 'wunschOffen'), ...(s.chef ? [this.alleZeile(offen)] : []), ...offen.map((w) => this.karte(w, s.chef))] : []),
       ...(frei.length ? [el('h3', '', WORTE[this.was].frei), ...frei.map((w) => this.karte(w, s.chef))] : []),
       ...(fertig.length ? [el('h3', '', 'wunschFertige'), ...fertig.map((w) => this.karte(w, s.chef))] : []),
     );
+    this.zeigeWahl();
+  }
+
+  private haken(name: string, setze: (an: boolean) => void): { feld: HTMLLabelElement; kasten: HTMLInputElement } {
+    const feld = el('label', 'wahl'), kasten = el('input');
+    kasten.type = 'checkbox';
+    kasten.setAttribute('aria-label', name);
+    kasten.addEventListener('change', () => { setze(kasten.checked); this.zeigeWahl(); });
+    feld.append(kasten);
+    return { feld, kasten };
+  }
+  /** Hakt alles in diesem Reiter an oder ab. Ist nur ein Teil angehakt, steht im Kästchen ein Strich und der nächste Druck hakt den Rest an. */
+  private alleZeile(offen: TeamWunsch[]): HTMLElement {
+    const { feld, kasten } = this.haken(text('wunschAlle'), (an) => { for (const w of offen) if (an) this.gewaehlt.set(w.nr, w.fassung); else this.gewaehlt.delete(w.nr); });
+    feld.classList.add('alle');
+    kasten.dataset.alle = '';
+    feld.append(el('span', '', 'wunschAlle'));
+    return feld;
+  }
+  /** Kästchen und Leiste an die Auswahl anpassen, ohne die Liste neu zu malen. */
+  private zeigeWahl(): void {
+    const n = this.gewaehlt.size, hier = this.stand?.wuensche.filter((w) => w.art === this.art && !w.frei) ?? [], da = hier.filter((w) => this.gewaehlt.has(w.nr)).length;
+    for (const k of this.inhalt.querySelectorAll<HTMLInputElement>('.wahl input')) {
+      if (k.dataset.alle === undefined) k.checked = this.gewaehlt.has(Number(k.dataset.wahl));
+      else { k.checked = da > 0 && da === hier.length; k.indeterminate = da > 0 && da < hier.length; }
+    }
+    if (!n) return this.leiste.replaceChildren();
+    const gib = el('button', 'ja');
+    gib.type = 'button';
+    gib.disabled = this.legt;
+    gib.textContent = n === 1 ? text(WORTE[this.was].gibEinen) : einsetzen(text(WORTE[this.was].gibViele), String(n));
+    if (n > da) { const s = el('small'); s.textContent = einsetzen(text('wunschAndere'), String(n - da)); gib.append(s); }
+    gib.addEventListener('click', () => void this.gibAlle());
+    this.leiste.replaceChildren(gib);
+  }
+  /** Alles Angehakte zusammen freigeben, auch mit noch nicht gespeicherten Änderungen. Der Server nimmt höchstens 50 auf einmal. */
+  private async gibAlle(): Promise<void> {
+    if (this.legt) return;
+    this.legt = true;
+    this.zeigeWahl();
+    const alle = (this.stand?.wuensche ?? []).filter((w) => this.gewaehlt.has(w.nr)).map((w) => { const a = this.angefangen.get(w.nr); return { nr: w.nr, fassung: w.fassung, text: a?.alt === w.text ? a.neu : w.text }; });
+    for (let i = 0; i < alle.length; i += 50) if (!await this.tu({ tat: 'freiAlle', alle: alle.slice(i, i + 50) })) { this.meldung.scrollIntoView({ block: 'center' }); break; }
+    this.legt = false;
+    this.zeigeWahl();
   }
 
   /** Stichwort, Kurzfassung und rechts oben der Pfeil. Die ganze Zeile klappt auf und zu. */
@@ -143,7 +198,14 @@ export class Wunschliste {
 
   private karte(w: TeamWunsch, chef: boolean): HTMLElement {
     const k = el('article', w.frei ? 'frei' : ''), offen = this.offen.has(w.nr);
-    k.append(this.zeile(w, k, offen));
+    const zeile = this.zeile(w, k, offen);
+    if (chef && !w.frei) {
+      const { feld, kasten } = this.haken(einsetzen(text('wunschAnhaken'), kurzfassung(w, einstellungen.sprache).satz), (an) => { if (an) this.gewaehlt.set(w.nr, w.fassung); else this.gewaehlt.delete(w.nr); }), reihe = el('div', 'mitwahl');
+      kasten.dataset.wahl = String(w.nr);
+      kasten.checked = this.gewaehlt.has(w.nr);
+      reihe.append(feld, zeile);
+      k.append(reihe);
+    } else k.append(zeile);
     if (!offen) return k;
     const kopf = el('header'), wann = el('small'), taten = el('div', 'taten'), darf = !w.frei && (chef || w.mein);
     const zeit = (z: number) => new Date(z).toLocaleString(document.documentElement.lang || undefined, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });

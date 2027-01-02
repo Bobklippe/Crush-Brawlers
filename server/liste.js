@@ -284,13 +284,34 @@ export class Liste extends DurableObject {
     if (!this.sql.exec('SELECT text FROM post').toArray().some((p) => ANHANG[art].steht(p.text, nr))) return null;
     return this.eine(`SELECT daten FROM ${ANHANG[art].tafel} WHERE nr = ?`, nr)?.daten ?? null;
   }
+  /** Ein Wunsch geht an Claude: Er kommt in den Briefkasten und steht in der Liste unter „An Claude gegeben“. */
+  gibFrei(w, text, hand) {
+    const jetzt = Date.now(), idee = w.art === 'idee' ? 1 : 0;
+    this.sql.exec('UPDATE wunsch SET bild = ?, text = ?, hand = ?, fassung = fassung + 1, frei = ? WHERE nr = ?', w.bild, text, hand, jetzt, w.nr);
+    this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : idee ? `Idee für später: ${text}` : text, jetzt);
+    this.sql.exec('UPDATE wunsch SET post = (SELECT MAX(nr) FROM post) WHERE nr = ?', w.nr);
+    this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
+    // Die Liste bleibt kurz, aber Erledigtes fällt zuerst heraus, sonst verdrängen viele auf einmal etwas, das noch offen ist
+    this.sql.exec("DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND wer != 'claude' AND (art = 'idee') = ?2 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 AND wer != 'claude' AND (art = 'idee') = ?2 ORDER BY fertig > 0, frei DESC LIMIT 120)", w.clan, idee);
+  }
   /** Die Wunschliste, mit der Art `idee` auch die Ideenliste: Alle im Team sehen alles, jeder ändert seine eigenen Wünsche, der Chef alle. Freigeben kann nur der Chef. */
   wunsch(ich, k) {
     if (!this.imTeam(ich.id)) return fehler('nurTeam', 403);
     const c = this.eine('SELECT c.id, c.chef FROM mitglied m JOIN clan c ON c.id = m.clan WHERE m.wer = ?', ich.id), chef = c.chef === ich.id;
     if (k.tat !== undefined) {
       if (!this.darf(`wunsch ${ich.id}`, 120, 600_000)) return fehler('zuoft', 429);
-      const w = Number.isInteger(k.nr) && this.eine('SELECT * FROM wunsch WHERE nr = ? AND clan = ?', k.nr, c.id);
+      const hole = (nr) => Number.isInteger(nr) && this.eine('SELECT * FROM wunsch WHERE nr = ? AND clan = ?', nr, c.id), saubere = (t) => typeof t === 'string' ? t.replace(/[^\P{C}\n]/gu, '').trim() : '';
+      // Mehrere zugleich freigeben: erst alle prüfen, dann alle setzen, damit nie nur ein Teil hinausgeht
+      if (k.tat === 'freiAlle') {
+        if (!chef) return fehler('nurChef', 403);
+        if (!Array.isArray(k.alle) || !k.alle.length || k.alle.length > 50 || new Set(k.alle.map((x) => x?.nr)).size !== k.alle.length) return fehler('eingabe');
+        const alle = k.alle.map((x) => ({ w: hole(x?.nr), fassung: x?.fassung, text: saubere(x?.text) }));
+        if (alle.some(({ w, fassung }) => !w || w.frei || w.fassung !== fassung)) return fehler('veraltet', 409);
+        if (alle.some(({ text }) => !text || text.length > 1500)) return fehler('eingabe');
+        for (const { w, text } of alle) this.gibFrei(w, text, text === w.text ? w.hand : ich.id);
+        return this.wunsch(ich, {});
+      }
+      const w = hole(k.nr);
       // Den Haken setzen und nehmen Verfasser und Chef, auch wenn der Wunsch schon bei Claude liegt
       if (k.tat === 'fertig' || k.tat === 'offen') {
         if (!w || !w.frei) return fehler('veraltet', 409);
@@ -303,20 +324,15 @@ export class Liste extends DurableObject {
       if (!chef && (w.wer !== ich.id || k.tat === 'frei')) return fehler('nurChef', 403);
       if (k.tat === 'weg') this.sql.exec('DELETE FROM wunsch WHERE nr = ?', w.nr);
       else if (k.tat === 'aendere' || k.tat === 'frei') {
-        const text = typeof k.text === 'string' ? k.text.replace(/[^\P{C}\n]/gu, '').trim() : '';
+        const text = saubere(k.text);
         if (!text || text.length > 1500) return fehler('eingabe');
         // Bei Klängen steckt die Auswahl in der letzten Zeile, auch sie lässt sich vor der Freigabe berichtigen
         const neu = w.art === 'klang' && typeof k.zeile === 'string' ? k.zeile.replace(/\p{C}/gu, '') : w.bild;
         if (neu !== w.bild && (!/^#\{.+\}$/.test(neu) || neu.length > 1400)) return fehler('eingabe');
         w.bild = neu;
-        const jetzt = Date.now(), hand = text === w.text && k.zeile === undefined ? w.hand : ich.id;
-        this.sql.exec('UPDATE wunsch SET bild = ?, text = ?, hand = ?, fassung = fassung + 1, frei = ? WHERE nr = ?', w.bild, text, hand, k.tat === 'frei' ? jetzt : 0, w.nr);
-        if (k.tat === 'frei') {
-          this.sql.exec('INSERT INTO post (wer, name, text, zeit) VALUES (?, ?, ?, ?)', w.wer, this.nameVon(w.wer), w.bild ? `${text}\n${w.bild}` : w.art === 'allgemein' ? `Allgemeiner Wunsch: ${text}` : w.art === 'idee' ? `Idee für später: ${text}` : text, jetzt);
-          this.sql.exec('UPDATE wunsch SET post = (SELECT MAX(nr) FROM post) WHERE nr = ?', w.nr);
-          this.sql.exec('DELETE FROM post WHERE nr <= (SELECT MAX(nr) FROM post) - 200');
-          this.sql.exec("DELETE FROM wunsch WHERE clan = ?1 AND frei > 0 AND wer != 'claude' AND (art = 'idee') = ?2 AND nr NOT IN (SELECT nr FROM wunsch WHERE clan = ?1 AND frei > 0 AND wer != 'claude' AND (art = 'idee') = ?2 ORDER BY frei DESC LIMIT 60)", c.id, w.art === 'idee' ? 1 : 0);
-        }
+        const hand = text === w.text && k.zeile === undefined ? w.hand : ich.id;
+        if (k.tat === 'frei') this.gibFrei(w, text, hand);
+        else this.sql.exec('UPDATE wunsch SET bild = ?, text = ?, hand = ?, fassung = fassung + 1 WHERE nr = ?', w.bild, text, hand, w.nr);
       } else return fehler('eingabe');
     }
     const liste = this.sql.exec('SELECT * FROM wunsch WHERE clan = ? ORDER BY frei > 0, frei DESC, nr', c.id).toArray();

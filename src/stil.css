@@ -559,8 +559,13 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .titel.imRaum .hauptwahl, .titel.besetzt .hauptwahl { display: none; }
 
 /* Wunschliste: eingeklappt nur eine Zeile, der Pfeil sitzt rechts oben im Kästchen */
-.menue.wunschliste article { padding: 0 12px; grid-template-columns: minmax(0, 1fr); } .menue.wunschliste article > :last-child:not(.zeile1) { margin-bottom: 12px; }
+.menue.wunschliste article { padding: 0 12px; grid-template-columns: minmax(0, 1fr); } .menue.wunschliste article > :last-child:not(.zeile1, .mitwahl) { margin-bottom: 12px; }
 .menue.wunschliste .zeile1 { display: flex; align-items: center; gap: 10px; width: calc(100% + 24px); min-height: 48px; margin: 0 -12px; padding: 4px 8px 4px 12px; background: none; border-radius: 14px; text-align: left; font-size: 18px; } .menue.wunschliste .zeile1:hover { background: rgb(255 255 255 / 0.06); }
+/* Anhaken, nur beim Clan-Chef: Das Kästchen ist klein, die Fläche zum Tippen 48 Punkte */
+.wunschliste .mitwahl { display: flex; margin: 0 -12px; } .menue.wunschliste .mitwahl .zeile1 { flex: 1; min-width: 0; width: auto; margin: 0; padding-left: 0; }
+.wunschliste .wahl { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; min-height: 48px; margin: 0; cursor: pointer; } .wunschliste .wahl input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+.wunschliste .wahl.alle { justify-content: flex-start; gap: 12px; width: fit-content; padding: 0 16px 0 12px; font-size: 18px; }
+.wunschliste .sammelleiste:not(:empty) { position: sticky; bottom: 0; z-index: 1; margin: 8px 0; } .menue.wunschliste .sammelleiste button { width: 100%; min-height: 52px; background: var(--gold); color: #2a1740; box-shadow: 0 0 0 6px #2a1740, 0 20px 0 6px #2a1740; } .wunschliste .sammelleiste small { display: block; color: inherit; }
 .zeile1 b { flex: none; padding: 2px 10px; border-radius: 99px; background: #5a4190; color: var(--papier); font-weight: inherit; font-size: 16px; }
 .zeile1 .satz { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zeile1 .menge { flex: none; min-width: 26px; padding: 1px 7px; box-sizing: border-box; text-align: center; border-radius: 9px 9px 9px 2px; background: var(--gold); color: #2a1740; font-size: 16px; } .zeile1 .erledigt { flex: none; width: 26px; text-align: center; border-radius: 99px; background: #2f9e5b; color: #fff; font-size: 16px; line-height: 26px; }

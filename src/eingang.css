@@ -18,7 +18,8 @@
 .eingang .grund { padding: 6px 10px; border-radius: 8px; background: #5b2b3d; }
 .kopfzeile { display: flex; align-items: center; gap: 8px; }
 .kopfzeile b { flex: 1 1 auto; min-width: 0; }
-.kopfzeile input { width: 24px; height: 24px; flex: none; accent-color: var(--gold); }
+.kopfzeile input, .eingang .alle input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--gold); }
+.eingang .alle { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 44px; padding: 0 12px; cursor: pointer; }
 .schild { flex: none; padding: 2px 10px; border-radius: 99px; font-size: 14px; background: #55457e; color: #fff; }
 .schild.chef { background: #ffc861; color: #1d1233; } .schild.zurueck { background: #c2405a; } .schild.claude { background: #2f7fc1; } .schild.fertig { background: #2c8a57; }
 .eingang .taten { display: flex; flex-wrap: wrap; gap: 6px; }

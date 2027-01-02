@@ -47,7 +47,10 @@ export class Eingang {
   /** Ohne `t` nur nachsehen. Gibt zurück, ob es geklappt hat. */
   async tu(t?: Werktat, leise = false): Promise<boolean> {
     try {
-      this.stand = await konto.werke(t);
+      const neu = await konto.werke(t);
+      // Hat der Chef inzwischen angefangen, einen Grund zu schreiben, bleibt sein Feld stehen
+      if (!t && this.grundFuer) return true;
+      this.stand = neu;
       if (this.erster) { this.erster = false; if (this.stand.chef && this.stand.werke.some((w) => w.stand === 'chef')) this.nur = 'mich'; }
       for (const id of this.gewaehlt) if (!this.stand.werke.some((w) => w.id === id && w.stand === 'chef')) this.gewaehlt.delete(id);
       if (!leise) this.melde.textContent = '';
@@ -89,6 +92,14 @@ export class Eingang {
       if (karten.length) teile.push(el('h3', '', this.orte[o] ?? o), ...karten);
     }
     this.inhalt.replaceChildren(...(teile.length ? teile : [el('p', 'leise', this.nur === 'mich' ? 'Auf dich wartet gerade nichts.' : 'Hier liegt noch nichts. Speichere ein Lied oder schick einen Wunsch.')]));
+    // Der Chef hakt alles an oder ab, was er gerade sieht
+    const wartet = s.werke.filter((w) => w.stand === 'chef' && passt(w));
+    if (s.chef && wartet.length) {
+      const feld = el('label', 'alle'), h = el('input'), da = wartet.filter((w) => this.gewaehlt.has(w.id)).length;
+      h.type = 'checkbox'; h.checked = da === wartet.length; h.indeterminate = da > 0 && da < wartet.length;
+      h.addEventListener('change', () => { for (const w of wartet) if (h.checked) this.gewaehlt.add(w.id); else this.gewaehlt.delete(w.id); this.male(); });
+      feld.append(h, 'Alle'); this.inhalt.prepend(feld);
+    }
     const n = this.gewaehlt.size;
     this.fuss.replaceChildren(...(s.chef && n ? [knopf(`${n} ${n === 1 ? 'Eintrag' : 'Einträge'} an Claude schicken`, () => void this.tu({ tat: 'claude', ids: [...this.gewaehlt] }), 'haupt')] : []));
   }

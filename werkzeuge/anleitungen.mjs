@@ -223,6 +223,8 @@ try {
     await s.context().close();
     s = await seite(chef); await s.goto(H); await s.waitForSelector('.titel.bereit', { timeout: 60000 }); await s.click('.titel .clanknopf'); await s.waitForSelector('.editoren'); await s.click('.editoren button:first-child'); await s.waitForSelector('.wunschliste article'); await s.locator('.wunschliste article .zeile1').first().click(); await s.waitForSelector('.wunschliste article .ja'); await s.waitForTimeout(500);
     await schritt(s, 'Nur für den Clan-Chef: freigeben', 'Der Clan-Chef sieht bei jedem aufgeklappten Wunsch „An Claude geben“. Erst damit wird er umgesetzt. Vorher kann er den Text noch berichtigen.', ['.wunschliste article .ja']);
+    await s.locator('.wunschliste article .zeile1').first().click(); await s.click('.wunschliste [data-alle]'); await s.waitForTimeout(400);
+    await schritt(s, 'Mehrere zugleich freigeben', 'Nur beim Clan-Chef: (A) „Alle“ hakt alles in diesem Reiter an, noch einmal hakt alles ab. Einzelne hakst du am Kästchen davor an oder ab. (B) Der Knopf unten gibt alles Angehakte zusammen frei, auch aus anderen Reitern.', ['.wunschliste .wahl.alle', '.wunschliste .sammelleiste button']);
     await s.context().close();
     await seiten('5_wunschliste', 'Wunschliste', 'Hier kommen alle Wünsche zusammen', ['Alle im Clan sehen alle Wünsche.', 'Freigegebene Wünsche stehen unten unter „An Claude gegeben“ und lassen sich nicht mehr ändern.', 'Zu Arena-Wünschen gibt es den Knopf „In der Arena ansehen“, er zeigt genau die eingekreiste Stelle.']);
   }
