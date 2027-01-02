@@ -116,6 +116,9 @@ def form(s, wer="frau"):
         P[:, 1] -= s["hoecker"] * np.exp(-(P[:, 0] / .0135) ** 2 - ((P[:, 2] - zm) / .016) ** 2) * (P[:, 1] < -.05)
         P[:, 2] -= s.get("haken", 0) * np.exp(-(P[:, 0] / .016) ** 2 - ((P[:, 2] - nz) / .016) ** 2) * gl(grund, grund - .020, P[:, 1])
     if s.get("wulst"): P[:, 1] -= s["wulst"] * np.exp(-((P[:, 2] - (AUGE_Z + r * 1.35)) / .013) ** 2 - (np.maximum(np.abs(P[:, 0]) - .060, 0) / .022) ** 2) * (1 - .5 * np.exp(-(P[:, 0] / .012) ** 2)) * (P[:, 1] < -.05)
+    if s.get("schlupf"):       # Alterslid: Die Haut über dem Auge hängt nach außen hin schwer herab
+        g = np.exp(-((P[:, 2] - (AUGE_Z + r * 1.12)) / .012) ** 2 - ((np.abs(P[:, 0]) - .070) / .026) ** 2) * (P[:, 1] < -.04)
+        P[:, 2] -= s["schlupf"] * g; P[:, 1] -= s["schlupf"] * .7 * g
     # Mund: Breite, Fülle, Lächeln
     mz = (L[62, 2] + L[66, 2]) / 2
     f = np.exp(-((P[:, 2] - mz) / .024) ** 2 - (P[:, 0] / .055) ** 2) * (P[:, 1] < -.05)
@@ -222,7 +225,7 @@ def gesicht(F, s, v, wer="frau"):
     C = np.tile(np.array(HAUT), (len(P), 1)); rou = np.array(ROUGE); hell = np.array(misch(HAUT, (1, .9, .78), .45))
     def dazu(farbe_, g): C[:] = C + (farbe_ - C) * np.clip(g, 0, 1)[:, None]
     def fleck(x, z, bx, bz): return np.exp(-((np.abs(P[:, 0]) - x) / bx) ** 2 - ((P[:, 2] - z) / bz) ** 2) * (P[:, 1] < 0)
-    dazu(rou, .50 * fleck(.078, 1.520, .032, .022)); dazu(rou, .36 * fleck(0, L[30, 2], .017, .013)); dazu(rou, .30 * GR["ears"])
+    dazu(rou, v.get("wangenrot", .50) * fleck(.078, 1.520, .032 * v.get("rotweit", 1), .022 * v.get("rotweit", 1))); dazu(rou, .36 * fleck(0, L[30, 2], .017, .013)); dazu(rou, .30 * GR["ears"])
     dazu(tief, .60 * fleck(M[0], M[2] + r * 1.02, r * 1.3, r * .42)); dazu(tief, .48 * fleck(.016, M[2] + .002, .009, .030)); dazu(tief, .40 * fleck(.020, L[30, 2] - .004, .006, .008)); dazu(tief, .45 * fleck(.100, 1.478, .030, .024))
     dazu(tief, .45 * fleck(0, L[57, 2] - .010, .016, .005)); dazu(tief, .5 * gl(1.412, 1.385, P[:, 2]))
     dazu(hell, .55 * fleck(0, L[29, 2] + .006, .0045, .030)); dazu(hell, .40 * fleck(.066, 1.545, .020, .008)); dazu(hell, .30 * fleck(0, 1.425, .016, .010))
@@ -245,8 +248,16 @@ def gesicht(F, s, v, wer="frau"):
         w.append(g)
     if "ort" in sys.argv: print("Mund", 0, L[62], L[66], "Auge", M, r)
     sock = VIER[(((GR["mouth_sock"] > .5) | (GR["upper_lip"] + GR["lower_lip"] > .5))[VIER].all(1)) & ~aussen[VIER].all(1) & (P[VIER][:, :, 1].max(1) < L[62, 1] + .035)]      # Mundhöhle, dunkel
-    wichtig = .22 * GR["ears"] + np.exp(-(np.linalg.norm((P - M * (1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(np.linalg.norm((P - M * (-1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(P[:, 0] / .040) ** 2 - ((P[:, 2] - 1.505) / .035) ** 2) * (P[:, 1] < -.08) + .5 * dunkelheit + .9 * np.exp(-(P[:, 0] / .036) ** 4 - ((P[:, 2] - mz) / .017) ** 4) * (P[:, 1] < -.08)
-    lege(F, P, C, w, nimm, wichtig, 3600); lege(F, P, np.tile(np.array(farbe("#3a1014")), (len(P), 1)), [{"kopf": .6, "mund": .4}] * len(P), sock, None, 160)
+    wichtig = .22 * GR["ears"] + np.exp(-(np.linalg.norm((P - M * (1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(np.linalg.norm((P - M * (-1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(P[:, 0] / .040) ** 2 - ((P[:, 2] - 1.505) / .035) ** 2) * (P[:, 1] < -.08) + v.get("faltig", .5) * np.minimum(1, dunkelheit * 1.6) + .9 * np.exp(-(P[:, 0] / .036) ** 4 - ((P[:, 2] - mz) / .017) ** 4) * (P[:, 1] < -.08)
+    lege(F, P, C, w, nimm, wichtig, v.get("dreiecke", 3600)); lege(F, P, np.tile(np.array(farbe("#3a1014")), (len(P), 1)), [{"kopf": .6, "mund": .4}] * len(P), sock, None, 160)
+    # Nasenlöcher schließen, sonst sieht man durch die Nase hindurch
+    for k in schl:
+        q = P[k].mean(0)
+        if abs(q[0]) < .03 and abs(q[2] - L[33, 2]) < .016 and q[1] < -.10:
+            a = len(F.p); dk = misch(HAUT2, farbe("#5a2018"), .72)
+            for j in k: F.p.append(Vector(P[j])); F.c.append(tuple(C[j] * .55 + np.array(dk) * .45)); F.m.append(MATT); F.w.append(w[j])
+            F.p.append(Vector(q + np.array((0, .003, .005)))); F.c.append(dk); F.m.append(MATT); F.w.append({"kopf": 1})
+            F.f += [(a + (i + 1) % len(k), a + i, a + len(k)) for i in range(len(k))]
     if v.get("hals", True): F.schlauch([(0, .012, 1.33), (0, .009, 1.395)], [.050, .0455], misch(HAUT, HAUT2, .5), 20, gewichte=[{"brust": 1}, {"hals": 1}])
     from mathutils.bvhtree import BVHTree as B
     baum = B.FromPolygons([Vector(p) for p in P], [tuple(f) for f in nimm])
@@ -287,7 +298,8 @@ def gesicht(F, s, v, wer="frau"):
     strich(un, .0011, misch(HAUT2, farbe("#6b3222"), .55), .0006)
     # ---- Braue: feine Härchen auf der Haut ----
     bz = max(L[19, 2], P[(np.abs(P[:, 0] - M[0]) < .004) & (P[:, 1] < -.05), 2].min()); oberkante = ob_[:, 2].max()
-    zb = oberkante + .030
+    zb = oberkante + s.get("brauhoch", .030)
+    auf.baum = baum
     auf.ort = dict(M=M, r=r, braue=zb, mund=mz, nase=L[30], fluegel=L[33], oben=ob_, unten=un)
     if v.get("eigene_braue"): v["eigene_braue"](F, auf)
     else:

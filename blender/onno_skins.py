@@ -71,6 +71,7 @@ def nieten(F, orte, r, c, gew): [F.kugel(p, r, c, 7, 4, GLANZ, gew(p) if callabl
 # ---------------------------------------------------------------- Kopf: entsteht am kleinen Schädel und wird auf Onno gebracht
 def am_schaedel(F, bau, art="gesicht"):
     H = Form(); g = {"bart": lambda q: O.bartgewicht(O.am_kopf(q)), "gesicht": K}[art]; bau(H, g); von = len(F.p)
+    if art == "bart": E.auf_haut(H)
     if art == "gesicht":
         H.c = [(c[0] * .93, c[1] * .84, c[2] * .78) if i < H.haut and c[0] > .30 and c[0] > c[2] * 1.25 and m == MATT else c for i, (c, m) in enumerate(zip(H.c, H.m))]
         H.w = [{"hals" if k == "brust" else k: x for k, x in w.items()} for w in H.w]
@@ -79,10 +80,15 @@ def am_schaedel(F, bau, art="gesicht"):
 
 V = dict(E.GESICHTER["B"])
 HT = tuple(a * b for a, b in zip(E.HAUT, (.93, .84, .78)))      # Onnos Hautton, für alles, was nach dem Gesicht dazukommt
-def ort(x, z, ab=.001): p = koepfe.vorn(x, z, V, ab); p.y -= E.nase(x, z, V); return p
+AUF = [None]      # legt Punkte auf die Haut des zuletzt gebauten Gesichts
+def ort(x, z, ab=.001): return AUF[0](x, z, ab)
+AY = -.1405      # so weit vorn liegt das Auge, in der Lidspalte gibt es keine Haut
+def seit(az, z, ab=.001):
+    """Punkt auf der Haut, von der Seite gesucht: az 0 = vorn, 90 = links."""
+    a = E.aussen(az); t = AUF[0].baum.ray_cast(Vector((0, E.MITTE.y, z)) + a, -a); return t[0] + a * ab
 def gesicht(F, male=None, **anders):
     def bau(H, g):
-        E.GESICHTER["skin"] = {**V, **anders}; E.gesicht(H, "skin"); del E.GESICHTER["skin"]; H.haut = len(H.p)
+        E.GESICHTER["skin"] = {**V, **anders}; AUF[0] = E.gesicht(H, "skin"); del E.GESICHTER["skin"]; H.haut = len(H.p)
         if male: male(H)
     am_schaedel(F, bau)
 
@@ -93,7 +99,7 @@ def augenklappe(F):
     def m(H):
         c1, c2, na = farbe("#4a2a1a"), farbe("#22130e"), farbe("#c99a5a"); mx, mz = -.057, 1.583
         def P(a, r, ab=0.0):
-            x = math.cos(a) * .046; z = math.sin(a) * (.037 if math.sin(a) > 0 else .042); q = ort(mx + x * r, mz + z * r, .0045); q.y -= .0165 * (1 - r ** 2.6) + ab; return q
+            x = math.cos(a) * .046; z = math.sin(a) * (.037 if math.sin(a) > 0 else .042); q = ort(mx + x, mz + z, .0060); q = Vector((mx, AY - .007, mz)).lerp(q, r); q.y -= .0175 * (1 - r ** 2.6) + ab; return q
         n = 28; w = [2 * math.pi * i / n for i in range(n)]
         H.ringe([[P(a, r) + Y * t for a in w] for r, t in ((.97, .010), (1.03, .004), (1.0, -.002), (.90, -.0010), (.7, 0), (.45, 0), (.2, 0), (.01, 0))], [c2, c2, misch(c1, c2, .5), c1, misch(c1, (1, .8, .6), .05), misch(c1, (1, .8, .6), .10), misch(c1, (1, .8, .6), .12), c1], MATT, K)
         for i in range(22): a = 2 * math.pi * i / 22; H.schlauch([P(a - .07, .84, .0014), P(a + .07, .84, .0014)], .0013, na, 4, MATT, K)
@@ -107,7 +113,7 @@ def ankertattoo(F):
     """Kleiner verblasster Anker neben dem Auge, mit Tau."""
     def m(H):
         blau = misch(farbe("#1f3f5c"), HT, .16); az, z0, g = 57, 1.592, .031
-        P = lambda x, z, ab=.0009: E.haut_bei(az + math.degrees(x * g / .135), z0 + z * g, ab)
+        P = lambda x, z, ab=.0009: seit(az + math.degrees(x * g / .135), z0 + z * g, ab)
         def zug(l, b):
             q = catmull([(*x, 0) for x in l], 5); q = [P(a, c) for a, c, _ in q]; H.schlauch(q, [(b * max(.25, min(1, 5 * min(i, len(q) - 1 - i) / len(q))), .0009) for i in range(len(q))], blau, 6, MATT, K, quer=tuple((q[-1] - q[0]).cross(E.aussen(az)) if (q[-1] - q[0]).length > .01 else Z))
         zug([(0, .60), (0, 0), (0, -.86)], .0028); zug([(-.36, .38), (0, .41), (.36, .38)], .0024); zug([(math.sin(a) * .17, .77 + math.cos(a) * .17) for a in (2 * math.pi * i / 8 for i in range(9))], .0016)
@@ -124,9 +130,9 @@ def weisse_brauen(F):
         v0 = len(H.p); B_ = E.Baart(H, 11, {"braue.L": 1})
         for i in range(24):
             t = i / 23; x = .016 + .094 * t; z = 1.615 + .030 * math.sin(math.pi * min(1, .15 + t * .75)); l = .026 + .030 * t; auf = .9 - .9 * t + B_.r.uniform(-.25, .25)
-            a = koepfe.vorn(x, z, V, .004); e = koepfe.vorn(min(.132, x + l * .62), z + .020 * auf - .010 * t, V, .015 + .010 * B_.r.random()); B_.straehne([a, a.lerp(e, .4) + Vector((0, -.010, .010)), e + Vector((.004 * t, 0, .004)), e + Vector((.010 * t, -.001, -.006 * t))], .0066, .0050, 8, (.15, 1.0), (0, 0, 1), streu=B_.r.uniform(-.15, .1), spitz=.65)
+            z -= .026; a = ort(x, z, .005); e = ort(min(.130, x + l * .62), z + .020 * auf - .010 * t, .015 + .010 * B_.r.random()); B_.straehne([a, a.lerp(e, .4) + Vector((0, -.010, .010)), e + Vector((.004 * t, 0, .004)), e + Vector((.010 * t, -.001, -.006 * t))], .0066, .0050, 8, (.15, 1.0), (0, 0, 1), streu=B_.r.uniform(-.15, .1), spitz=.65)
         H.spiegeln(v0, len(H.p))
-    try: gesicht(F, m, busch=.026)
+    try: gesicht(F, m, kahlbraue=True)
     finally: E.GRAU = alt
 
 
@@ -136,12 +142,12 @@ def brille(F):
     def m(H):
         c, c2 = GOLD, GOLD2; r = .0415
         for s in (1, -1):
-            o = Vector((s * .0565, ort(.0565, 1.580).y - .021, 1.578)); u = Vector((1, s * .16, 0)).normalized(); v = Vector((0, .05, 1)).normalized(); n = u.cross(v)
+            o = Vector((s * .0565, AY - .026, 1.578)); u = Vector((1, s * .16, 0)).normalized(); v = Vector((0, .05, 1)).normalized(); n = u.cross(v)
             reifen(H, o, u, v, r, (.0032, .0042), c, K, GLANZ, 32, 8); reifen(H, o + n * .002, u, v, r - .0035, .0012, c2, K, GLANZ, 32, 5)
             for d in (-.010, .004): a, b = o + u * (d - .016) + v * (-.004 if d < 0 else -.012), o + u * (d + .006) + v * (.024 if d < 0 else .016); H.schlauch([a, a.lerp(b, .5), b], [(.0004, .0004), (.0018, .0005), (.0004, .0004)], WEISS, 5, LICHT, K)      # Glanz auf dem Glas
-            g = o + u * s * (r + .002); H.kugel(g, (.0050, .0045, .0065), c2, 8, 5, GLANZ, K); H.wurst([g, E.haut_bei(s * 62, 1.592, .014), E.haut_bei(s * 82, 1.600, .010), E.haut_bei(s * 104, 1.590, .008)], (.0026, .0034), c, 6, 4, GLANZ, K)
+            g = o + u * s * (r + .002); H.kugel(g, (.0050, .0045, .0065), c2, 8, 5, GLANZ, K); H.wurst([g, seit(s * 62, 1.592, .012), seit(s * 76, 1.598, .010), E.haut_bei(s * 104, 1.590, .008)], (.0026, .0034), c, 6, 4, GLANZ, K)
             H.kugel(ort(s * .017, 1.574, .003), (.0035, .0045, .0065), misch(c, WEISS, .3), 8, 5, GLANZ, K)
-        q = lambda s: Vector((s * .0165, ort(.0565, 1.580).y - .024, 1.588)); H.wurst([q(-1), ort(-.008, 1.597, .005) + Z * .004, ort(0, 1.598, .006) + Z * .006, ort(.008, 1.597, .005) + Z * .004, q(1)], (.0030, .0034), c, 6, 4, GLANZ, K)
+        q = lambda s: Vector((s * .0165, AY - .029, 1.588)); H.wurst([q(-1), ort(-.008, 1.597, .005) + Z * .004, ort(0, 1.598, .006) + Z * .006, ort(.008, 1.597, .005) + Z * .004, q(1)], (.0030, .0034), c, 6, 4, GLANZ, K)
     gesicht(F, m)
 
 

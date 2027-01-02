@@ -38,9 +38,9 @@ GELENKE = {  # Kopf, Ende, Eltern
     "oberschenkel.L": ((.125, 0, .85), (.145, -.005, .47), "huefte"),
     "unterschenkel.L": ((.145, -.005, .47), (.150, .01, .11), "oberschenkel.L"),
     "fuss.L": ((.150, .01, .11), (.160, -.17, .045), "unterschenkel.L"),
-    "lid.L": (tuple(am_kopf((.057, -.095, 1.584))), tuple(am_kopf((.057, -.17, 1.584))), "kopf"),
-    "braue.L": (tuple(am_kopf((.062, -.14, 1.650))), tuple(am_kopf((.062, -.19, 1.650))), "kopf"),
-    "mund": (tuple(am_kopf((0, -.12, 1.490))), tuple(am_kopf((0, -.18, 1.490))), "kopf"),
+    "lid.L": (tuple(am_kopf((.0565, -.1118, 1.584))), tuple(am_kopf((.0565, -.18, 1.584))), "kopf"),
+    "braue.L": (tuple(am_kopf((.060, -.14, 1.630))), tuple(am_kopf((.060, -.20, 1.630))), "kopf"),
+    "mund": (tuple(am_kopf((0, -.13, 1.484))), tuple(am_kopf((0, -.19, 1.484))), "kopf"),
     "hammer": ((.240, .275, .800), (-.330, .290, 1.560), "brust"),      # der Griff, daran Kette und Laterne
     "horn": ((.500, -.06, .800), (.500, -.28, .800), "hand.L"),         # nur beim Spezial nach oben sichtbar
 }
@@ -146,7 +146,7 @@ def kopfteile(F, kopf):
     for i, b in enumerate(kopf):
         H = Form()
         if i == 0: E.gesicht(H, b)
-        elif i == 1: E.BAERTE[b](H, lambda q: bartgewicht(am_kopf(q)))
+        elif i == 1: E.BAERTE[b](H, lambda q: bartgewicht(am_kopf(q))); E.auf_haut(H)
         else: E.HAARE[b](H, lambda q: haargewicht(am_kopf(q)))
         von = len(F.p)
         H.p = [am_kopf(q) for q in H.p]

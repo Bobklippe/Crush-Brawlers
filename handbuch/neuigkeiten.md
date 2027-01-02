@@ -90,7 +90,13 @@ Ihr habt Gesicht D gewählt, jetzt ist es im Spiel. Tilda sieht echter aus und b
 
 - Alle neun Gesichter aus dem Charaktereditor haben den neuen Kopf, auch Ruß, Pflaster und Narbe. Eure gespeicherten Skins ändern sich von selbst mit.
 - Die Porträts in allen acht Farben und die kleinen Bilder im Editor sind neu.
-- Als Nächste bekommen die anderen Crushes echtere Gesichter.
+### Onno hat ein neues Gesicht | gesicht_onno.jpg
+
+Nach Tilda hat auch Onno einen echt geformten Kopf: strenger Blick unter buschigen Brauen, Hakennase, Falten um die Augen und auf der Stirn. Sein Hinterkopf ist rund, und der kleine Zopf im Nacken hängt jetzt richtig an den Haaren.
+
+- Alle neun Gesichter aus dem Charaktereditor haben den neuen Kopf, auch Augenklappe, Brille, Anker und weiße Brauen. Bärte und Hüte sitzen wieder passend. Eure gespeicherten Skins ändern sich von selbst mit.
+
+- Als Nächste bekommen Sojina, Beepbob und Adnaya echtere Gesichter.
 
 ### Skin und Farbe wählen, auch in der Lobby
 

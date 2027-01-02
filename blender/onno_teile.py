@@ -615,7 +615,7 @@ GRUND = {"Gesicht": "B", "Bart": "D", "Haare": "D", "Kopfschmuck": "A", "Obertei
 def baue():
     """Die ganze Figur mit allen Köpfen und Teilen übereinander, dazu je Teil und Buchstabe die Punktbereiche."""
     import onno_skins           # erst hier, weil es selbst aus dieser Datei schöpft
-    F = O.bauen(); ort = {}
+    F = O.bauen(); ort = {}; E.GESICHT_GROB = True
     for t, st in trenne(F).items(): ort[t, "A" if t != "Koerper" else ""] = st
     for t, n in (("Gesicht", "gesicht"), ("Bart", "bart"), ("Haare", "haare")): ort[t, "0"] = F.marken[n]
     for b in E.GESICHTER:

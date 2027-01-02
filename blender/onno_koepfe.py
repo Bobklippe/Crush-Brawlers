@@ -15,6 +15,7 @@ GRAU = [farbe(h) for h in ("#3d434d", "#7f8791", "#c9c9c4", "#efece2")]
 HAUT, HAUT2 = koepfe.HAUT, koepfe.HAUT2
 MESSING, DUNKEL = farbe("#f0b63c"), farbe("#1c1418")
 GROB = False      # sparsame Fassung fürs Spiel
+GESICHT_GROB = False      # nur das Gesicht sparsam, für die Skin-Teile
 
 
 def nase(x, z, v):
@@ -158,35 +159,46 @@ def falte(F, punkte, dick=.0026, farb=.75, v=None):
 
 
 # Gesicht mit echter Anatomie (echtkopf.py, Männerkopf). Die alten Fassungen stehen in Git vor dem 02.01.2027.
-ECHT = dict(auf=-.03, hoecker=.0075, haken=.0050, wulst=.0045, auge=1.10, nase=(1.06, 1.16), kiefer=.10, weich=10, voll=.84, mund=.84, laecheln=.0010, iris=.58, braue=1, kinn=1.424, froh=.10)
+ECHT = dict(auf=-.38, hoecker=.0085, haken=.0060, wulst=.0085, schlupf=.0075, brauhoch=.0235, auge=1.10, nase=(1.06, 1.16), kiefer=.10, weich=10, voll=.84, mund=.84, laecheln=.0010, iris=.58, braue=1, kinn=1.424, froh=.10)
 ECHT_EIGEN = {"A": dict(laecheln=.0060, froh=.38, auf=.10, auge=1.16, hoecker=.001, haken=0, wulst=.002, nase=(1.20, 1.06)), "B": {}, "C": dict(nase=(.90, 1.08), hoecker=.003, haken=.001, wulst=.002, auf=.08, kiefer=.15), "D": dict(nase=(1.24, 1.0), hoecker=.0055, haken=.001, wulst=.006, kiefer=.03, laecheln=-.0010)}
 # Furchen: Punkte (x, z), Breite, Tiefe, Dunkelheit. Je Alter und Art andere
-STIRN = [([(.006, 1.664), (.045, 1.673), (.088, 1.658)], .0030, .0028, .55), ([(.006, 1.683), (.042, 1.691), (.078, 1.678)], .0030, .0024, .46), ([(.010, 1.702), (.036, 1.708), (.062, 1.699)], .0028, .0018, .32)]
-NASOLABIAL = ([(.027, 1.540), (.046, 1.526), (.058, 1.488)], .0040, .0046, .72)
-TRAENENSACK = ([(.026, 1.555), (.050, 1.538), (.084, 1.551)], .0032, .0032, .62)
-TRAENENSACK2 = ([(.036, 1.546), (.056, 1.527), (.086, 1.538)], .0030, .0020, .40)
-WANGE = ([(.088, 1.546), (.096, 1.518), (.090, 1.482)], .0038, .0030, .46)
-ZORN = ([(.0090, 1.606), (.0110, 1.624), (.0075, 1.644)], .0026, .0032, .66)
-KRAEHE = [([(.092, 1.592), (.102, 1.598), (.114, 1.608)], .0021, .0016, .50), ([(.094, 1.582), (.105, 1.582), (.118, 1.583)], .0021, .0016, .50), ([(.092, 1.572), (.102, 1.567), (.114, 1.559)], .0021, .0016, .46)]
+STIRN = [([(.006, 1.664), (.045, 1.673), (.088, 1.658)], .0030, .0036, .78), ([(.006, 1.683), (.042, 1.691), (.078, 1.678)], .0030, .0031, .66), ([(.010, 1.702), (.036, 1.708), (.062, 1.699)], .0028, .0024, .48)]
+NASOLABIAL = ([(.027, 1.540), (.046, 1.526), (.058, 1.488)], .0042, .0062, .90)
+TRAENENSACK = ([(.026, 1.555), (.050, 1.538), (.084, 1.551)], .0032, .0042, .80)
+TRAENENSACK2 = ([(.036, 1.546), (.056, 1.527), (.086, 1.538)], .0030, .0026, .55)
+WANGE = ([(.070, 1.530), (.083, 1.512), (.086, 1.478)], .0052, .0030, .30)
+ZORN = ([(.0090, 1.606), (.0110, 1.624), (.0075, 1.644)], .0028, .0046, .95)
+KRAEHE = [([(.092, 1.592), (.102, 1.598), (.114, 1.608)], .0023, .0024, .80), ([(.094, 1.582), (.105, 1.582), (.118, 1.583)], .0023, .0024, .80), ([(.092, 1.572), (.102, 1.567), (.114, 1.559)], .0023, .0024, .74)]
 FURCHEN = {"lachen": [NASOLABIAL, TRAENENSACK, *KRAEHE, STIRN[0]], "tief": [NASOLABIAL, TRAENENSACK, TRAENENSACK2, WANGE, ZORN, *KRAEHE, *STIRN], "fein": [(*NASOLABIAL[:2], .0020, .34), *KRAEHE[:2]], "narbe": [NASOLABIAL, TRAENENSACK, ZORN, *STIRN]}
 
 
 def gesicht(F, b):
+    global GROB
+    alt, GROB = GROB, GROB or GESICHT_GROB
+    try: return gesicht_(F, b)
+    finally: GROB = alt
+
+
+def gesicht_(F, b):
     import echtkopf
     v = dict(GESICHTER[b]); art = v["falten"]
     def braue(F, auf):
         """Buschig, aus einzelnen Haaren, sitzt auf dem echten Brauenbogen."""
+        if v.get("kahlbraue"): return
         H = Baart(F, 7, {"braue.L": 1}); z0 = auf.ort["braue"]; wild = v["zornig"]
-        zahl = 11 if GROB else 28
+        # Dichter Grund, damit zwischen den Haaren keine Haut durchscheint
+        bb = bez([(.015, 0, z0 - .002 - wild * .050), (.050, 0, z0 + .010), (.108, 0, z0 - .008)], 9)
+        F.schlauch([auf(q.x, q.z, .0015) for q in bb], [(.0088 * q * v["busch"] / .019, .0035 * (.4 + .6 * q)) for q in (.6, .95, 1, 1, .95, .85, .7, .5, .1)], [ton(.16 + .04 * i) for i in range(9)], 6 if GROB else 8, MATT, {"braue.L": 1}, quer=(0, 0, 1), eck=2.4)
+        zahl = 14 if GROB else 40
         for i in range(zahl):
-            t = i / (zahl - 1); x = .017 + .078 * t; z = z0 - .001 + .009 * math.sin(math.pi * min(1, t * 1.15) * .62) - .012 * t ** 3 - wild * .030 * (1 - t) ** 2
-            l = (.040 if GROB else .030) + .008 * t; s = v["busch"] * H.r.uniform(.75, 1.30); hoch = .80 - 1.10 * t + H.r.uniform(-.20, .20)
+            t = i / (zahl - 1); x = .014 + .088 * t; z = z0 - .001 + .009 * math.sin(math.pi * min(1, t * 1.15) * .62) - .012 * t ** 3 - wild * .052 * (1 - t) ** 2
+            l = (.040 if GROB else .030) + .008 * t; s = v["busch"] * H.r.uniform(.95, 1.60); hoch = .80 - 1.10 * t + H.r.uniform(-.20, .20)
             if GROB: hoch, s = hoch * .5, s * .8
-            a = auf(x, z - s * .30, .0005); e = auf(min(x + l * (.62 + .38 * t), .118), z + s * .40 * hoch, .006 + .003 * H.r.random())
-            H.straehne([a, a.lerp(e, .4) + Vector((0, -.005, s * .26)), e + Vector((0, 0, s * .10)), e], .0042 if not GROB else .0062, .0038, 7, (.30, .92), (0, 0, 1), streu=H.r.uniform(-.12, .1), spitz=.6)
+            a = auf(x, z - s * .30, .0005); e = auf(min(x + l * (.62 + .38 * t), .128), z + s * .40 * hoch, .009 + .005 * H.r.random())
+            H.straehne([a, a.lerp(e, .4) + Vector((0, -.005, s * .26)), e + Vector((0, 0, s * .10)), e], .0050 if not GROB else .0078, .0048, 7, (.22, .96), (0, 0, 1), streu=H.r.uniform(-.12, .1), spitz=.6)
     alt, koepfe.GROB = koepfe.GROB, GROB
     eig = ECHT_EIGEN.get(b, ECHT_EIGEN["B"])
-    auf = echtkopf.gesicht(F, {**ECHT, **eig, "furchen": FURCHEN[art]}, {**v, "sprossen": 0, "ohrring": False, "wimper": .42, "eigene_braue": braue, "irisgross": 1}, "mann")
+    auf = echtkopf.gesicht(F, {**ECHT, **eig, "furchen": FURCHEN[art]}, {**v, "sprossen": 0, "ohrring": False, "wimper": .42, "eigene_braue": braue, "irisgross": 1, "wangenrot": .30, "rotweit": 1.3, "faltig": 1.4, "dreiecke": 5000}, "mann")
     koepfe.GROB = alt
     if art == "narbe":      # alte Narbe auf der linken Wange
         F.schlauch([auf(x, z, .0006) for x, z in ((-.074, 1.553), (-.081, 1.535), (-.083, 1.515), (-.088, 1.498))], [(.0008, .001), (.0030, .0014), (.0026, .0014), (.0006, .001)], misch(HAUT, farbe("#f3c9ae"), .7), 5, gewichte=K)
@@ -197,6 +209,22 @@ def gesicht(F, b):
 def ansatz(az, tief=0.0):
     """Bartlinie: unter der Lippe, um den Mundwinkel, über die Wange zur Kotelette."""
     return haut_bei(az, linie(abs(az), (0, 1.466), (14, 1.468), (24, 1.486), (36, 1.512), (55, 1.530), (75, 1.566), (100, 1.640)) - tief, -.005)
+
+
+HAUTBAUM = []
+def auf_haut(H):
+    """Hebt Bart, der im Kiefer stecken würde, auf die Haut. Die Reihenfolge von innen nach außen bleibt."""
+    if not HAUTBAUM: HAUTBAUM.append(gesicht(Form(), "B").baum)
+    for i, p in enumerate(H.p):
+        if p.z > 1.60 or p.z < 1.38 or (p.z > 1.50 and p.y - MITTE.y > -abs(p.x) * .22): continue      # nicht auf die Ohren
+        a = Vector((p.x, p.y - MITTE.y, 0)); l = a.length
+        if l < .03: continue
+        a /= l; t = HAUTBAUM[0].ray_cast(Vector((0, MITTE.y, p.z)) + a, -a)
+        if not t[0]: continue
+        s = (t[0] - Vector((0, MITTE.y, p.z))).length
+        if l >= s + .012: continue
+        neu = s + .002 + .010 * max(0, l - s + .035) / .047; g = glatt(1.60, 1.56, p.z) * glatt(1.38, 1.40, p.z)
+        H.p[i] = p + a * (neu - l) * g
 
 
 def schnauzer(H, spitze, breit=.0085, zahl=11, dick=.007, hoehe=0.0, welle=0.0, **k):

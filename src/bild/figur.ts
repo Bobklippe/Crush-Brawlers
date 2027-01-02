@@ -109,7 +109,7 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
     zappelt: { tempo: 1.35, beine: 0.55, knie: 0.7, versatz: 0.08, hocke: 0.1, heben: 0.5, arme: 0.7, seit: 0.8, armversatz: 0.12, streckt: 0.9, windet: 0.15, baeumt: 0.5, schlaengelt: 0.1, kopf: 0.15, zerrt: 1.3 },
     schlaege: ONNOS_SCHLAEGE, spezial: [['sstand', null], ['sseite', 'hammer'], ['shoch', null], ['stief', null], ['super', null], ['sturz', 'hammer']], ausgeholt: 10,
     waffe: { hammer: ['kette6', 0.32, 'kette2', 0], faust: ['handL', 0.18, 'unterarmL', 0.02], fuss: ['fussR', 0.19, 'unterschenkelR', 0.04] },
-    rennt: 3.1, geht: 1.4, breite: 1.06, kopf: 1.3, mitte: 0.95, gross: 1, mund: { y: 1.588, z: 0.226, neigt: 0.1, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
+    rennt: 3.1, geht: 1.4, breite: 1.06, kopf: 1.3, mitte: 0.95, gross: 1, mund: { y: 1.597, z: 0.258, neigt: 0.12, breit: 0.040, hoch: 0.040 }, lampe: ['kette6', 0.22],
     kette: { glieder: [1, 2, 3, 4, 5, 6].map((i) => `kette${i}`), ende: 0.36, dick: 0.13, koerper: [['oberschenkelL', 0.15], ['oberschenkelR', 0.15], ['bauch', 0.24], ['brust', 0.25], ['kopf', 0.22]] },
   },
   adnaya: {
