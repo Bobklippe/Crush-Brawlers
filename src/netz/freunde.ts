@@ -8,7 +8,7 @@ export interface Freund { name: string; bild: Spielerbild; clan: Kuerzel | null;
 export interface Einladung { von: string; raum: string }
 type Fehler = 'zuoft' | 'unbekannt' | 'selbst' | 'schon' | 'voll';
 type VomServer =
-  | { art: 'freunde'; freunde: Freund[]; anfragen: string[]; gefragt: string[]; einladungen: Einladung[]; clan: { id: string; stand: number } | null; clanLadungen: ClanLadung[] }
+  | { art: 'freunde'; freunde: Freund[]; clanLeute?: Freund[]; anfragen: string[]; gefragt: string[]; einladungen: Einladung[]; clan: { id: string; stand: number } | null; clanLadungen: ClanLadung[] }
   | ({ art: 'clanChat' } & ClanZeile) | { art: 'chatZuSchnell' }
   | { art: 'freundFehler'; grund: Fehler }
   | { art: 'freundOk'; name: string };
@@ -18,6 +18,8 @@ const REIHE: Record<Lage, number> = { da: 0, lobby: 1, kampf: 2, weg: 3 };
 /** Freundesliste: Solange man angemeldet ist, bleibt eine Leitung offen. Freunde sehen daran, dass man da ist. */
 class Freundesliste {
   freunde: Freund[] = [];
+  /** Aus meinem Clan, aber nicht mit mir befreundet. */
+  clanLeute: Freund[] = [];
   /** Wollen mit mir befreundet sein. */
   anfragen: string[] = [];
   /** Habe ich gefragt, Antwort steht aus. */
@@ -48,6 +50,7 @@ class Freundesliste {
     this.leitung?.schliesse();
     this.leitung = null;
     this.freunde = [];
+    this.clanLeute = [];
     this.anfragen = [];
     this.gefragt = [];
     this.einladungen = [];
@@ -60,6 +63,7 @@ class Freundesliste {
         offen: () => {
           l.sage({ art: '#ich', zeichen: konto.zeichen, lage: this.lage, wach: !document.hidden });
           if (meldungen.nachricht) l.sage(meldungen.nachricht);
+          else void this.meldungenVonSelbst();
         },
         text: (n) => this.lies(n as VomServer),
         zu: (code) => code === 4002,
@@ -71,7 +75,9 @@ class Freundesliste {
   private lies(n: VomServer): void {
     if (n.art === 'clanChat' || n.art === 'chatZuSchnell') { this.beiClanChat(n.art === 'clanChat' ? n : null); return; }
     if (n.art === 'freunde') {
-      this.freunde = n.freunde.sort((a, b) => REIHE[a.lage] - REIHE[b.lage] || (b.zuletzt ?? 0) - (a.zuletzt ?? 0) || a.name.localeCompare(b.name));
+      const reihe = (a: Freund, b: Freund) => REIHE[a.lage] - REIHE[b.lage] || (b.zuletzt ?? 0) - (a.zuletzt ?? 0) || a.name.localeCompare(b.name);
+      this.freunde = n.freunde.sort(reihe);
+      this.clanLeute = (n.clanLeute ?? []).sort(reihe);
       this.anfragen = n.anfragen;
       this.gefragt = n.gefragt;
       this.einladungen = n.einladungen;
@@ -87,8 +93,15 @@ class Freundesliste {
     this.lage = l;
     this.sageLage();
   }
-  /** Meldungen auf diesem Gerät an- oder abschalten. */
+  /** Meldungen sind von selbst an, sobald der Browser sie erlaubt. Muss er erst fragen, zeigt die Hinweisleiste das. */
+  private async meldungenVonSelbst(): Promise<void> {
+    if (meldungen.wartet || meldungen.fehler) return;
+    await meldungen.pruefe().catch(() => undefined);
+    if (meldungen.vonSelbst) await this.schalteMeldungen(true); else this.melde();
+  }
+  /** Meldungen auf diesem Gerät an- oder abschalten. Die Wahl bleibt gemerkt. */
   async schalteMeldungen(an: boolean): Promise<void> {
+    meldungen.merke(an ? 'ja' : 'nein');
     meldungen.wartet = true;
     this.melde();
     await (an ? meldungen.schalteEin() : meldungen.schalteAus());

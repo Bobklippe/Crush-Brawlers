@@ -330,7 +330,7 @@ export class Raum extends DurableObject {
     await this.ctx.storage.put('lobby', this.l);
   }
 
-  /** Einladen darf jeder, aber nur eigene Freunde. */
+  /** Einladen darf jeder, aber nur eigene Freunde und den eigenen Clan. */
   async lade(m, n) {
     if (!m.wer || this.l.leute.length + this.l.geladen.length >= PLAETZE) return;
     const r = await this.liste.lade(m.wer, n.name, this.code);

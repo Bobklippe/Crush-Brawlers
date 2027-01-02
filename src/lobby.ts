@@ -10,7 +10,7 @@ import { begruesse } from './klang/geschehen';
 import { ton } from './klang/ton';
 import { einsetzen, schreibeName, type Kuerzel } from './namen';
 import { Ablehnung, konto } from './netz/konto';
-import { freunde } from './netz/freunde';
+import { freunde, type Freund } from './netz/freunde';
 import { zeigeZuletzt } from './zuletzt';
 import { meldungen } from './netz/meldungen';
 import { FASSUNG, type Spielraum } from './netz/spielraum';
@@ -376,20 +376,22 @@ export class Lobby {
     };
     for (const n of freunde.anfragen) d.append(zeile('neu', n, null, 'freundWill', knopf('ja', 'annehmen', `ja ${n}`, () => freunde.frage(n)), this.kreuz('ablehnen', `nein ${n}`, () => freunde.entferne(n))));
     const voll = s.leute.length + s.geladen.length >= PLAETZE;
-    for (const f of freunde.freunde) {
+    const person = (f: Freund, freund: boolean): void => {
       const drin = s.leute.some((m) => m.name === f.name), geladen = s.geladen.includes(f.name);
       const k = knopf('ja', drin ? 'istDrin' : geladen ? 'eingeladen' : 'einladen', `lade ${f.name}`, () => r.sage({ art: '#lade', name: f.name }));
       const nurWeg = f.lage === 'weg' && !f.meldung && !geladen;
       k.disabled = drin || geladen || voll || nurWeg;
       // Nicht einfach „kampf“: So heißt schon die Anzeige im Kampf, und die ist hier unsichtbar
-      const z = zeile(f.lage === 'kampf' ? 'spielend' : f.lage, f.name, f.clan, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k]));
+      const z = zeile(f.lage === 'kampf' ? 'spielend' : f.lage, f.name, f.clan, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(freund && f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k]));
       if (f.lage === 'weg' && f.zuletzt) { const s3 = z.querySelector('small')!; delete s3.dataset.text; zeigeZuletzt(s3, f.zuletzt, f.meldung ? ' 🔔' : ''); if (f.meldung) s3.title = text('freundMeldung'); }
       z.firstElementChild!.classList.add('mitBild');
       z.firstElementChild!.prepend(kopfbild(f.bild));
       d.append(z);
-    }
+    };
+    freunde.freunde.forEach((f) => person(f, true));
     for (const n of freunde.gefragt) d.append(zeile('weg', n, null, 'freundGefragt', this.kreuz('entfernen', `weg ${n}`, () => freunde.entferne(n))));
     if (!freunde.freunde.length && !freunde.anfragen.length && !freunde.gefragt.length) d.append(el('p', 'hilfe', 'freundeLeer'));
+    if (freunde.clanLeute.length) { d.append(el('h3', '', 'ausDemClan')); freunde.clanLeute.forEach((f) => person(f, false)); }
     const a = freunde.antwort;
     this.antwort.className = `antwort${a === 'ok' ? ' gut' : ''}`;
     if (a) beschrifte(this.antwort, ANTWORT[a]);
@@ -480,18 +482,21 @@ export class Lobby {
 export class Post {
   readonly el = el('div', 'post');
   private stumm = false;
+  private kampf = false;
   private readonly weg = new Set<string>();
   constructor(private readonly h: { beitreten(raum: string): void; clan(): void }) {
     this.el.setAttribute('role', 'status');
     freunde.horche(() => this.male());
   }
-  ruhe(an: boolean): void { if (an !== this.stumm) { this.stumm = an; this.male(); } }
+  /** `kampf`: Es wird gerade gekämpft, auch ohne Netz. Die Frage nach Meldungen wartet dann bis zum Menü. */
+  ruhe(an: boolean, kampf: boolean): void { if (an !== this.stumm || kampf !== this.kampf) { this.stumm = an; this.kampf = kampf; this.male(); } }
   private male(): void {
     const e = this.stumm ? undefined : freunde.einladungen[0], a = this.stumm || e ? undefined : freunde.anfragen.find((n) => !this.weg.has(n));
     for (const n of this.weg) if (!freunde.anfragen.includes(n) && !freunde.clanLadungen.some((l) => n === `clan ${l.id}`)) this.weg.delete(n);
     const c = this.stumm || e || a ? undefined : freunde.clanLadungen.find((l) => !this.weg.has(`clan ${l.id}`));
+    const m = !this.stumm && !this.kampf && !e && !a && !c && konto.angemeldet && meldungen.fragt;
     if ((e || a || c) && !this.el.classList.contains('an')) ton.spiele('meldung');
-    this.el.classList.toggle('an', !!e || !!a || !!c);
+    this.el.classList.toggle('an', !!e || !!a || !!c || m);
     if (e) {
       this.el.replaceChildren(wort('p', '', einsetzen(text('einladungVon'), e.von)),
         knopf('ja', 'annehmen', 'post ja', () => { freunde.erledigt(e.raum, false); this.h.beitreten(e.raum); }),
@@ -503,6 +508,8 @@ export class Post {
     } else if (c) {
       const weg = () => { this.weg.add(`clan ${c.id}`); this.male(); };
       this.el.replaceChildren(wort('p', '', einsetzen(text('clanEinladung'), c.von, c.name)), knopf('ja', 'ansehen', 'post ja', () => { weg(); this.h.clan(); }), knopf('', 'spaeter', 'post nein', weg));
+    } else if (m) {
+      this.el.replaceChildren(el('p', '', 'meldungenFrage'), knopf('ja', 'meldungenWeiter', 'post ja', () => void freunde.schalteMeldungen(true)), knopf('', 'meldungenNein', 'post nein', () => void freunde.schalteMeldungen(false)));
     }
   }
 }

@@ -171,9 +171,18 @@ Im Clan und in der Freundesliste steht jetzt bei jedem, der nicht da ist, wann e
 
 1. Clan: im Hauptmenü auf „Clan“ tippen. Die Zeit steht unter jedem Namen und bleibt aktuell, solange das Fenster offen ist.
 2. Freunde: „Online“ öffnen, Seite „Leute“. Wer zuletzt da war, steht weiter oben.
-3. Eine kleine Glocke heißt: Ihr könnt diesen Freund einladen, obwohl er nicht da ist. Er bekommt eine Meldung.
+3. Eine kleine Glocke heißt: Ihr könnt ihn einladen, obwohl er nicht da ist. Er bekommt eine Meldung.
 
 Bei manchen steht am Anfang nur „offline“. Die Zeit wird erst seit diesem Update gemerkt und erscheint, sobald derjenige einmal da war.
+
+### Einladungen kommen von selbst aufs Gerät
+
+Lädt euch jemand ein, während das Spiel zu ist, bekommt ihr eine Meldung auf Handy oder PC. Antippen führt direkt in die Lobby. Das ist jetzt für alle mit Konto von selbst an. Außerdem könnt ihr Leute aus eurem Clan einladen, ohne befreundet zu sein.
+
+1. Spiel öffnen und anmelden. Oben erscheint einmal ein Hinweis: auf „Weiter“ tippen und die Frage eures Geräts erlauben. Mehr ist nicht nötig. Habt ihr es früher schon erlaubt, kommt keine Frage.
+2. iPhone und iPad: Das Spiel muss auf dem Home-Bildschirm liegen und von dort geöffnet werden.
+3. Einladen: „Online“ öffnen, Seite „Leute“. Unter den Freunden steht „Aus deinem Clan“.
+4. Ausschalten: auf derselben Seite unter der Liste auf „Meldungen ausschalten“ tippen. Das Gerät merkt sich das.
 
 ### Neues Hauptmenü mit großem Spielen-Knopf | hauptmenue.jpg
 

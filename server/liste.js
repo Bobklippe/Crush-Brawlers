@@ -715,13 +715,20 @@ export class Liste extends DurableObject {
     }));
   }
   freundeVon(wer) { return this.sql.exec('SELECT s.id, s.name FROM freund f JOIN spieler s ON s.id = CASE WHEN f.a = ?1 THEN f.b ELSE f.a END WHERE (f.a = ?1 OR f.b = ?1) AND f.ja = 1', wer).toArray(); }
+  /** Leute aus dem eigenen Clan, mit denen man nicht befreundet ist. Auch die darf man einladen. */
+  clanLeute(wer) {
+    const schon = new Set(this.freundeVon(wer).map((f) => f.id));
+    return this.sql.exec('SELECT s.id, s.name FROM mitglied ich JOIN mitglied m ON m.clan = ich.clan JOIN spieler s ON s.id = m.wer WHERE ich.wer = ?1 AND m.wer != ?1', wer).toArray().filter((m) => !schon.has(m.id));
+  }
   zeigeFreunde(wer) {
     if (!this.geraete(wer).length) return;
     const jetzt = Date.now();
     this.sql.exec('DELETE FROM einladung WHERE bis < ?', jetzt);
+    const zeile = (f) => ({ name: f.name, bild: this.bildVon(f.id), clan: this.clanVon(f.id), lage: this.lage(f.id), zuletzt: this.zuletzt(f.id), meldung: this.abos(f.id).length > 0 });
     this.anIhn(wer, {
       art: 'freunde',
-      freunde: this.freundeVon(wer).map((f) => ({ name: f.name, bild: this.bildVon(f.id), clan: this.clanVon(f.id), lage: this.lage(f.id), zuletzt: this.zuletzt(f.id), meldung: this.abos(f.id).length > 0 })),
+      freunde: this.freundeVon(wer).map(zeile),
+      clanLeute: this.clanLeute(wer).map(zeile),
       anfragen: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.a WHERE f.b = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
       gefragt: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.b WHERE f.a = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
       // Ändert sich, sobald sich am eigenen Clan etwas ändert
@@ -730,8 +737,8 @@ export class Liste extends DurableObject {
       einladungen: this.sql.exec('SELECT s.name AS von, e.raum FROM einladung e JOIN spieler s ON s.id = e.von WHERE e.an = ?', wer).toArray(),
     });
   }
-  /** Meine Lage hat sich geändert: Das sehen alle Freunde. */
-  zeigeLage(wer) { for (const f of this.freundeVon(wer)) this.zeigeFreunde(f.id); }
+  /** Meine Lage hat sich geändert: Das sehen alle Freunde und der eigene Clan. */
+  zeigeLage(wer) { for (const f of [...this.freundeVon(wer), ...this.clanLeute(wer)]) this.zeigeFreunde(f.id); }
 
   async webSocketMessage(w, t) {
     if (typeof t !== 'string' || t.length > 2000) return;
@@ -815,10 +822,10 @@ export class Liste extends DurableObject {
   }
   webSocketError(w) { this.webSocketClose(w); }
 
-  /** Vom Raum: Einladung an einen Freund. */
+  /** Vom Raum: Einladung an einen Freund oder jemanden aus dem eigenen Clan. */
   lade(von, name, raum) {
     const er = this.sucheName(name);
-    if (!er || !this.eine('SELECT 1 AS da FROM freund WHERE ja = 1 AND ((a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1))', von, er.id)) return null;
+    if (!er || ![...this.freundeVon(von), ...this.clanLeute(von)].some((f) => f.id === er.id)) return null;
     this.sql.exec('INSERT OR REPLACE INTO einladung VALUES (?, ?, ?, ?)', er.id, von, raum, Date.now() + 600_000);
     this.zeigeFreunde(er.id);
     this.ctx.waitUntil(this.meldeEinladung(er.id, this.eine('SELECT name FROM spieler WHERE id = ?', von).name, raum));

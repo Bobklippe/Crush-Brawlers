@@ -5,6 +5,8 @@ import { laeuftAlsApp, istApfelgeraet } from '../aktuell';
 /** Meldungen von Android, iPhone oder PC, wenn man eingeladen wird und das Spiel gerade zu ist. */
 export type Meldelage = 'an' | 'aus' | 'gesperrt' | 'erstApp' | 'nie';
 
+const MERKER = 'crush-brawlers-meldungen';
+
 class Meldungen {
   lage: Meldelage = 'nie';
   fehler = false;
@@ -24,7 +26,17 @@ class Meldungen {
     this.lage = Notification.permission === 'denied' ? 'gesperrt' : this.abo && Notification.permission === 'granted' ? 'an' : 'aus';
   }
 
-  /** Nur nach einem Antippen, sonst fragt der Browser nicht. */
+  /** Meldungen sind von selbst an. Nur wer sie ausschaltet oder ablehnt, bekommt keine. Das merkt sich das Gerät. */
+  get will(): 'ja' | 'nein' | null {
+    try { const w = localStorage.getItem(MERKER); return w === 'ja' || w === 'nein' ? w : null; } catch { return null; }
+  }
+  merke(w: 'ja' | 'nein'): void { try { localStorage.setItem(MERKER, w); } catch { /* dann eben nicht */ } }
+  /** Der Browser hat es schon erlaubt: ohne Nachfrage einschalten. */
+  get vonSelbst(): boolean { return this.lage === 'aus' && this.will !== 'nein' && Notification.permission === 'granted'; }
+  /** Der Browser muss einmal um Erlaubnis fragen, und das darf er nur nach einem Antippen. */
+  get fragt(): boolean { return this.lage === 'aus' && !this.wartet && this.will === null && Notification.permission === 'default'; }
+
+  /** Nach einem Antippen, oder wenn der Browser es schon erlaubt hat. */
   async schalteEin(): Promise<void> {
     this.fehler = false;
     try {

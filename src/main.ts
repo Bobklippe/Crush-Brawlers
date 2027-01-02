@@ -513,7 +513,7 @@ function bild(t: number): void {
   letzte = t;
   if (!welt || ruht) return;
   freunde.zeigeLage(laeuft && modus !== 'ueben' ? 'kampf' : raum ? 'lobby' : 'da');
-  post.ruhe(laeuft && modus === 'online' && !endeGezeigt);
+  post.ruhe(laeuft && modus === 'online' && !endeGezeigt, laeuft);
   welt.frei = touch.freierBereich();
   welt.ich = !laeuft || modus === 'zwei' || modus === 'zuschauen' ? -1 : modus === 'online' ? ich : 0;
   welt.zuZweit = laeuft && modus === 'zwei';
