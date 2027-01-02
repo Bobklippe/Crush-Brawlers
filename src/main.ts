@@ -4,6 +4,7 @@ import './stil.css';
 import { haltAktuell, installierKnopf, pruefeFassung } from './aktuell';
 import { STANDPLATZ } from './bild/kamerafahrt';
 import { HEIMAT, Welt } from './bild/welt';
+import { flaechen } from './bild/figur';
 import { Controller } from './eingabe/controller';
 import { Tastatur } from './eingabe/tastatur';
 import { TouchGamepad } from './eingabe/touch';
@@ -656,7 +657,7 @@ async function los(): Promise<void> {
     // Prüfmodus: Bilder und Messungen Schritt für Schritt, ohne echte Uhr
     Object.assign(window, {
       pruefung: {
-        welt: w, starte, touch, orte: STANDPLATZ,
+        welt: w, starte, touch, orte: STANDPLATZ, flaechen: () => flaechen.jetzt,
         zustand: () => jetzt,
         denke: (wer: number) => denke(jetzt, wer, arena, laune, gedaechtnis, werte[wer], werte),
         stand: zeigeStand,

@@ -14,8 +14,9 @@ const misch = { transparent: true, depthWrite: false, side: DoubleSide, blending
 const QUER = 'varying vec2 q; void main(){ q=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 // Die Kamera schaut fast flach: Ring und Wand stehen hinten etwas hoch, ihre vordere Hälfte läge unter dem Boden. Was darunter läge, bekommt die Tiefe
 // des Bodens an dieser Stelle im Bild. So schneidet nichts den Ring an, und was davor steht, verdeckt ihn trotzdem.
-const TIEFE = 'void stelle(vec4 w,float boden){ gl_Position=projectionMatrix*viewMatrix*w; if(w.y<boden+.03&&cameraPosition.y>boden+.10){ vec3 c=cameraPosition, p=c+(w.xyz-c)*clamp((boden+.04-c.y)/min(w.y-c.y,-.001),0.,1.); vec4 v=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position.z=v.z/v.w*gl_Position.w; } }';
-const RINGQUER = `varying vec2 q; ${TIEFE} void main(){ q=uv*2.-1.; vec4 w=modelMatrix*vec4(position,1.), m=modelMatrix*vec4(position.x,0.,0.,1.); stelle(w,m.y-.03); }`;
+// Auf buckligem Boden (Mondhügel) rückt die vordere Hälfte dazu um `vor` Meter zur Kamera, hinten nur wenig, damit die Beine davor bleiben.
+const TIEFE = 'void stelle(vec4 w,float boden,float vor){ gl_Position=projectionMatrix*viewMatrix*w; vec3 c=cameraPosition, p=w.xyz; if(w.y<boden+.03&&c.y>boden+.10) p=c+(w.xyz-c)*clamp((boden+.04-c.y)/min(w.y-c.y,-.001),0.,1.); vec4 v=projectionMatrix*(viewMatrix*vec4(p,1.)+vec4(0.,0.,mix(.05,.55,smoothstep(-.1,.45,vor)),0.)); gl_Position.z=v.z/v.w*gl_Position.w; }';
+const RINGQUER = `varying vec2 q; ${TIEFE} void main(){ q=uv*2.-1.; vec4 w=modelMatrix*vec4(position,1.), m=modelMatrix*vec4(position.x,0.,0.,1.); stelle(w,m.y-.03,position.z); }`;
 const SOCKEL = 'a=smoothstep(.30,.0,h)*.60; l=smoothstep(.10,.0,h)*.4;';
 
 /**
@@ -76,8 +77,8 @@ export class Ringlicht {
     }));
     return {
       // Gemalter Pinselring, der eigene doppelt so kräftig mit hellem Kern
-      ring: mache(this.liegt, 21, true, RINGQUER, 'float r=length(q), w=atan(q.y,q.x), b=texture2D(uPinsel,vec2(w*.31831+uZeit*.02,r*.8)).r; float d=mix(.085,.15,ich), k=abs(r-.78); float a=smoothstep(d,d*.45,k+(b-.5)*.07)*mix(.80,1.,ich); float kern=smoothstep(d*.40,d*.1,k)*ich; a=max(a,ich*.26*smoothstep(.8,.3,r))*an; if(a<.01) discard; gl_FragColor=vec4(mix(f*1.15,vec3(1.5,1.45,1.3),kern*.85)*a,a);'),
-      wand: this.netz(this.rohr, 31, this.stoff(farbe, art)),
+      ring: mache(this.liegt, 57, true, RINGQUER, 'float r=length(q), w=atan(q.y,q.x), b=texture2D(uPinsel,vec2(w*.31831+uZeit*.02,r*.8)).r; float d=mix(.085,.15,ich), k=abs(r-.78); float a=smoothstep(d,d*.45,k+(b-.5)*.07)*mix(.80,1.,ich); float kern=smoothstep(d*.40,d*.1,k)*ich; a=max(a,ich*.26*smoothstep(.8,.3,r))*an; if(a<.01) discard; gl_FragColor=vec4(mix(f*1.15,vec3(1.5,1.45,1.3),kern*.85)*a,a);'),
+      wand: this.netz(this.rohr, 58, this.stoff(farbe, art)),
       // Dicker Pfeil mit dunklem Rand
       pfeil: mache(this.flach, 95, false, QUER, 'vec2 p=q*1.25; p.x=abs(p.x); float d=max(dot(p-vec2(.0,-.95),normalize(vec2(1.,-.86))),p.y-.28); float st=max(p.x-.30,abs(p.y-.55)-.42); d=min(d,st); float a=smoothstep(.10,.07,d)*an; if(a<.01) discard; vec3 c=mix(f*1.25,vec3(1.35),smoothstep(.02,-.02,abs(d+.02)-.035)); c=mix(c,vec3(.035,.015,.07),smoothstep(.035,.055,d)); c*=mix(.82,1.1,smoothstep(-.9,.9,p.y)); gl_FragColor=vec4(c*a,a);'),
       kreis: mache(this.flach, 94, false, QUER, 'float r=length(q); float a=smoothstep(.10,.03,abs(r-.86))*an; if(a<.01) discard; gl_FragColor=vec4(mix(f*1.2,vec3(1.5),smoothstep(.035,.01,abs(r-.86)))*a,a);'),
@@ -89,7 +90,7 @@ export class Ringlicht {
     const [hoch, bild] = ARTEN[art - 1]!;
     return new ShaderMaterial({
       ...misch, uniforms: { f: { value: farbe }, ich: { value: 0 }, an: { value: 1 }, gr: { value: 3 }, hoch: { value: hoch }, hang: { value: 0 }, uZeit: gemeinsam.uZeit, uPinsel: gemeinsam.uPinsel },
-      vertexShader: `varying float u,h,vorn; uniform float hoch,hang; ${TIEFE} void main(){ u=uv.x; h=position.y; vorn=position.z; vec4 w=modelMatrix*vec4(position.x,0.,position.z,1.); w.z=modelMatrix[3].z+(w.z-modelMatrix[3].z)*.946; w.y+=-position.z*.324+(w.x-modelMatrix[3].x)*hang+h*hoch; stelle(w,modelMatrix[3].y+(w.x-modelMatrix[3].x)*hang-.03); }`,
+      vertexShader: `varying float u,h,vorn; uniform float hoch,hang; ${TIEFE} void main(){ u=uv.x; h=position.y; vorn=position.z; vec4 w=modelMatrix*vec4(position.x,0.,position.z,1.); w.z=modelMatrix[3].z+(w.z-modelMatrix[3].z)*.946; w.y+=-position.z*.324+(w.x-modelMatrix[3].x)*hang+h*hoch; stelle(w,modelMatrix[3].y+(w.x-modelMatrix[3].x)*hang-.03,position.z); }`,
       fragmentShader: `varying float u,h,vorn; uniform vec3 f; uniform float ich,an,uZeit,gr,hoch; uniform sampler2D uPinsel; float T(float x,float y){ return texture2D(uPinsel,vec2(x,y)).r; } float H(float n){ return fract(sin(n*12.9898)*43758.5453); }
         void main(){ float a=0.,l=0.,hell=1.; ${bild} a=clamp(a,0.,1.)*mix(.72,.92,ich)*mix(.75,1.,step(0.,vorn))*an; if(a<.006) discard; gl_FragColor=vec4(mix((f*f*1.15+f*.18)*hell,vec3(1.45,1.4,1.3),clamp(l,0.,1.)*mix(.2,.7,ich))*a,a*.88); }`,
     });

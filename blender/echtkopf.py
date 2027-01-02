@@ -110,6 +110,12 @@ def form(s, wer="frau"):
     grund = L[33, 1] + .012
     P[:, 0] *= 1 - (1 - s["nase"][0]) * fn
     P[:, 1] += (1 - s["nase"][1]) * fn * np.maximum(grund + .01 - P[:, 1], 0)
+    # Charakternase: Höcker im Rücken, Spitze nach unten, dazu ein kräftigerer Brauenwulst
+    if s.get("hoecker"):
+        zm = nz + (nh - nz) * .56
+        P[:, 1] -= s["hoecker"] * np.exp(-(P[:, 0] / .0135) ** 2 - ((P[:, 2] - zm) / .016) ** 2) * (P[:, 1] < -.05)
+        P[:, 2] -= s.get("haken", 0) * np.exp(-(P[:, 0] / .016) ** 2 - ((P[:, 2] - nz) / .016) ** 2) * gl(grund, grund - .020, P[:, 1])
+    if s.get("wulst"): P[:, 1] -= s["wulst"] * np.exp(-((P[:, 2] - (AUGE_Z + r * 1.35)) / .013) ** 2 - (np.maximum(np.abs(P[:, 0]) - .060, 0) / .022) ** 2) * (1 - .5 * np.exp(-(P[:, 0] / .012) ** 2)) * (P[:, 1] < -.05)
     # Mund: Breite, Fülle, Lächeln
     mz = (L[62, 2] + L[66, 2]) / 2
     f = np.exp(-((P[:, 2] - mz) / .024) ** 2 - (P[:, 0] / .055) ** 2) * (P[:, 1] < -.05)
@@ -190,9 +196,23 @@ def lege(F, P, C, w, flaechen, wichtig, ziel):
     F.f += [tuple(a + i for i in f) for f in fl]
 
 
+def furchen(P, liste):
+    """Altersfurchen, in die Haut eingeformt statt aufgelegt: (Punkte (x, z), Breite, Tiefe, Dunkelheit). Außen daneben wölbt sich die Haut etwas vor.
+    Gibt je Punkt zurück, wie dunkel er gemalt wird."""
+    dunkel = np.zeros(len(P)); schub = np.zeros(len(P))
+    for punkte, breit, tief, farb in liste:
+        b = np.array([(q.x, q.z) for q in bez([(x, 0, z) for x, z in punkte], 15)]); n = len(b)
+        d = np.linalg.norm(np.stack([np.abs(P[:, 0]), P[:, 2]], 1)[:, None] - b[None], axis=2); i = d.argmin(1); d = d.min(1)
+        lang = np.sin(np.pi * (.06 + .88 * i / (n - 1))) ** .7 * (P[:, 1] < -.03)
+        schub += lang * tief * (np.exp(-(d / breit) ** 2) - .45 * np.exp(-((d - 2.1 * breit) / breit) ** 2)); dunkel = np.maximum(dunkel, lang * farb * np.exp(-(d / (breit * .85)) ** 2))
+    P[:, 1] += schub
+    return dunkel
+
+
 def gesicht(F, s, v, wer="frau"):
     """s: Stufe (Form), v: Farben und Eigenheiten wie in koepfe.GESICHTER."""
     P, L, M, r, kanten = form(s, wer)
+    dunkelheit = furchen(P, s.get("furchen", ()))
     aussen = GR["skin_exterior"] > .5
     nimm = VIER[aussen[VIER].all(1) & (P[VIER][:, :, 2].max(1) > 1.372)]
     schl = sorted(rand_schleifen(nimm), key=len, reverse=True)
@@ -206,6 +226,8 @@ def gesicht(F, s, v, wer="frau"):
     dazu(tief, .60 * fleck(M[0], M[2] + r * 1.02, r * 1.3, r * .42)); dazu(tief, .48 * fleck(.016, M[2] + .002, .009, .030)); dazu(tief, .40 * fleck(.020, L[30, 2] - .004, .006, .008)); dazu(tief, .45 * fleck(.100, 1.478, .030, .024))
     dazu(tief, .45 * fleck(0, L[57, 2] - .010, .016, .005)); dazu(tief, .5 * gl(1.412, 1.385, P[:, 2]))
     dazu(hell, .55 * fleck(0, L[29, 2] + .006, .0045, .030)); dazu(hell, .40 * fleck(.066, 1.545, .020, .008)); dazu(hell, .30 * fleck(0, 1.425, .016, .010))
+    dazu(np.array(misch(HAUT2, farbe("#6e2e1e"), .45)), dunkelheit)
+    if v.get("nasenrot"): dazu(rou, v["nasenrot"] * fleck(0, L[30, 2], .024, .017))
     dazu(lf, lippe * .92)
     mz = (L[62, 2] + L[66, 2]) / 2
     dazu(np.array(misch(farbe(v["lippe"]), DUNKEL, .5)), lippe * .6 * np.exp(-((P[:, 2] - mz) / .0035) ** 2))
@@ -223,9 +245,9 @@ def gesicht(F, s, v, wer="frau"):
         w.append(g)
     if "ort" in sys.argv: print("Mund", 0, L[62], L[66], "Auge", M, r)
     sock = VIER[(((GR["mouth_sock"] > .5) | (GR["upper_lip"] + GR["lower_lip"] > .5))[VIER].all(1)) & ~aussen[VIER].all(1) & (P[VIER][:, :, 1].max(1) < L[62, 1] + .035)]      # Mundhöhle, dunkel
-    wichtig = .22 * GR["ears"] + np.exp(-(np.linalg.norm((P - M * (1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(np.linalg.norm((P - M * (-1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(P[:, 0] / .040) ** 2 - ((P[:, 2] - 1.505) / .035) ** 2) * (P[:, 1] < -.08) + .9 * np.exp(-(P[:, 0] / .036) ** 4 - ((P[:, 2] - mz) / .017) ** 4) * (P[:, 1] < -.08)
+    wichtig = .22 * GR["ears"] + np.exp(-(np.linalg.norm((P - M * (1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(np.linalg.norm((P - M * (-1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(P[:, 0] / .040) ** 2 - ((P[:, 2] - 1.505) / .035) ** 2) * (P[:, 1] < -.08) + .5 * dunkelheit + .9 * np.exp(-(P[:, 0] / .036) ** 4 - ((P[:, 2] - mz) / .017) ** 4) * (P[:, 1] < -.08)
     lege(F, P, C, w, nimm, wichtig, 3600); lege(F, P, np.tile(np.array(farbe("#3a1014")), (len(P), 1)), [{"kopf": .6, "mund": .4}] * len(P), sock, None, 160)
-    F.schlauch([(0, .012, 1.33), (0, .009, 1.395)], [.050, .0455], misch(HAUT, HAUT2, .5), 20, gewichte=[{"brust": 1}, {"hals": 1}])
+    if v.get("hals", True): F.schlauch([(0, .012, 1.33), (0, .009, 1.395)], [.050, .0455], misch(HAUT, HAUT2, .5), 20, gewichte=[{"brust": 1}, {"hals": 1}])
     from mathutils.bvhtree import BVHTree as B
     baum = B.FromPolygons([Vector(p) for p in P], [tuple(f) for f in nimm])
     def auf(x, z, ab=0.0):
@@ -260,17 +282,21 @@ def gesicht(F, s, v, wer="frau"):
         rad = [(dick * q, dick * .55 * q) for q in (.35 + .65 * np.sin(np.pi * np.linspace(.04, .80, 15)) ** .8 + .15 * np.linspace(0, 1, 15))]
         if zug: bahn += [bahn[-1] + Vector(zug) * .5, bahn[-1] + Vector(zug)]; rad += [(dick * .6, dick * .35), (.0003, .0003)]
         F.schlauch(bahn, rad, farb, 6, gewichte=gew, quer=(0, 0, 1))
-    strich(ob_, .0046 * (.6 + .4 * s["auge"]), misch(DUNKEL, farbe("#3a1a12"), .25), .0008, (.0110, .004, .0070), {"lid.L": 1}, True)
+    wi_ = v.get("wimper", 1)        # Männer: nur ein dünner Lidrand ohne Schwung
+    strich(ob_, .0046 * wi_ * (.6 + .4 * s["auge"]), misch(DUNKEL, farbe("#3a1a12"), .25), .0008, (.0110, .004, .0070) if wi_ >= .7 else None, {"lid.L": 1}, True)
     strich(un, .0011, misch(HAUT2, farbe("#6b3222"), .55), .0006)
     # ---- Braue: feine Härchen auf der Haut ----
     bz = max(L[19, 2], P[(np.abs(P[:, 0] - M[0]) < .004) & (P[:, 1] < -.05), 2].min()); oberkante = ob_[:, 2].max()
     zb = oberkante + .030
-    bb = bez([(.022, 0, zb - .001), (.060, 0, zb + .013), (.101, 0, zb - .009)], 9)
-    F.schlauch([auf(q.x, q.z, .0012) for q in bb], [(.0066 * s["braue"] * q, .0022 * (.4 + .6 * q)) for q in (.55, .9, 1, .96, .86, .72, .55, .36, .08)], [misch(T.HAAR, T.HAAR2, .04 + .04 * i) for i in range(9)], 8, gewichte={"braue.L": 1}, quer=(0, 0, 1), eck=2.4)
+    auf.ort = dict(M=M, r=r, braue=zb, mund=mz, nase=L[30], fluegel=L[33], oben=ob_, unten=un)
+    if v.get("eigene_braue"): v["eigene_braue"](F, auf)
+    else:
+     bb = bez([(.022, 0, zb - .001), (.060, 0, zb + .013), (.101, 0, zb - .009)], 9)
+     F.schlauch([auf(q.x, q.z, .0012) for q in bb], [(.0066 * s["braue"] * q, .0022 * (.4 + .6 * q)) for q in (.55, .9, 1, .96, .86, .72, .55, .36, .08)], [misch(T.HAAR, T.HAAR2, .04 + .04 * i) for i in range(9)], 8, gewichte={"braue.L": 1}, quer=(0, 0, 1), eck=2.4)
     # ---- Ohrring, Sommersprossen ----
     o = P[(GR["ears"] > .5) & (P[:, 0] > 0)]; o = o[o[:, 2] < o[:, 2].min() + .010]; u = o[np.argmax(o[:, 0])]      # Ohrläppchen außen
     if "ort" in sys.argv: print("Lappen", u)
-    F.kugel(tuple(u + np.array((.002, 0, -.001))), .0065, MESSING, 8, 5, GLANZ, K)
+    if v.get("ohrring", True): F.kugel(tuple(u + np.array((.002, 0, -.001))), .0065, MESSING, 8, 5, GLANZ, K)
     rnd = __import__("random").Random(5)
     for _ in range(v["sprossen"] * 3):
         x = .024 + .058 * rnd.random(); z, g = rnd.gauss(1.534, .0095) - .10 * max(0, x - .055), rnd.uniform(.0011, .0027)

@@ -161,6 +161,12 @@ Alle Ideen für später stehen jetzt zusammen im Fenster „Ideen“, auf Deutsc
 2. Oben auf „Ideen“ tippen und eine Zeile antippen: Darunter steht die ganze Idee.
 3. Unter „In Bearbeitung“ auf „Fortschritt“ tippen: Dann klappen alle Punkte aus.
 
+## Behobene Fehler
+
+### Ring und Schatten am Leuchtturm sind wieder da
+
+Auf dem großen Drehdeck war der farbige Ring unter den Crushes kaum zu sehen, weil das Holz darüber gemalt wurde. Jetzt leuchtet er dort wie überall. Auch auf den Hügeln am Traummond ist er vollständiger. Alle Flächen in allen fünf Arenen sind nachgemessen.
+
 ## Bitte testen
 
 - Kampf-Rückblick: Läuft er auf eurem Handy flüssig, auch nach einem Kampf online? Findet ihr die Stelle schnell?

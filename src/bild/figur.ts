@@ -315,7 +315,7 @@ export class FigurBild {
       s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vQ; void main() {').replace('#include <opaque_fragment>', 'diffuseColor.a*=pow(max(1.-dot(vQ,vQ),0.),1.3);\n#include <opaque_fragment>');
     };
     this.fleck.layers.set(EBENE_WEICH);
-    this.fleck.renderOrder = 20;
+    this.fleck.renderOrder = 56;   // nach Himmel (50) und Drehdeck am Leuchtturm (55), sonst übermalen sie Schatten und Ring
     this.gruppe.add(this.fleck);
   }
 

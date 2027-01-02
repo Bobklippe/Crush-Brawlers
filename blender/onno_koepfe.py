@@ -157,45 +157,40 @@ def falte(F, punkte, dick=.0026, farb=.75, v=None):
     F.schlauch([koepfe.vorn(q.x, q.y, v, .0002) for q in b], [(dick * max(.12, math.sin(math.pi * i / (n - 1))), .0016 * max(.12, math.sin(math.pi * i / (n - 1)))) for i in range(n)], misch(HAUT, misch(HAUT2, farbe("#7a3420"), .35), farb), 3 if GROB else 5, gewichte=K, quer=(0, 0, 1))
 
 
+# Gesicht mit echter Anatomie (echtkopf.py, Männerkopf). Die alten Fassungen stehen in Git vor dem 02.01.2027.
+ECHT = dict(auf=-.03, hoecker=.0075, haken=.0050, wulst=.0045, auge=1.10, nase=(1.06, 1.16), kiefer=.10, weich=10, voll=.84, mund=.84, laecheln=.0010, iris=.58, braue=1, kinn=1.424, froh=.10)
+ECHT_EIGEN = {"A": dict(laecheln=.0060, froh=.38, auf=.10, auge=1.16, hoecker=.001, haken=0, wulst=.002, nase=(1.20, 1.06)), "B": {}, "C": dict(nase=(.90, 1.08), hoecker=.003, haken=.001, wulst=.002, auf=.08, kiefer=.15), "D": dict(nase=(1.24, 1.0), hoecker=.0055, haken=.001, wulst=.006, kiefer=.03, laecheln=-.0010)}
+# Furchen: Punkte (x, z), Breite, Tiefe, Dunkelheit. Je Alter und Art andere
+STIRN = [([(.006, 1.664), (.045, 1.673), (.088, 1.658)], .0030, .0028, .55), ([(.006, 1.683), (.042, 1.691), (.078, 1.678)], .0030, .0024, .46), ([(.010, 1.702), (.036, 1.708), (.062, 1.699)], .0028, .0018, .32)]
+NASOLABIAL = ([(.027, 1.540), (.046, 1.526), (.058, 1.488)], .0040, .0046, .72)
+TRAENENSACK = ([(.026, 1.555), (.050, 1.538), (.084, 1.551)], .0032, .0032, .62)
+TRAENENSACK2 = ([(.036, 1.546), (.056, 1.527), (.086, 1.538)], .0030, .0020, .40)
+WANGE = ([(.088, 1.546), (.096, 1.518), (.090, 1.482)], .0038, .0030, .46)
+ZORN = ([(.0090, 1.606), (.0110, 1.624), (.0075, 1.644)], .0026, .0032, .66)
+KRAEHE = [([(.092, 1.592), (.102, 1.598), (.114, 1.608)], .0021, .0016, .50), ([(.094, 1.582), (.105, 1.582), (.118, 1.583)], .0021, .0016, .50), ([(.092, 1.572), (.102, 1.567), (.114, 1.559)], .0021, .0016, .46)]
+FURCHEN = {"lachen": [NASOLABIAL, TRAENENSACK, *KRAEHE, STIRN[0]], "tief": [NASOLABIAL, TRAENENSACK, TRAENENSACK2, WANGE, ZORN, *KRAEHE, *STIRN], "fein": [(*NASOLABIAL[:2], .0020, .34), *KRAEHE[:2]], "narbe": [NASOLABIAL, TRAENENSACK, ZORN, *STIRN]}
+
+
 def gesicht(F, b):
-    v = dict(GESICHTER[b], kahl=True, nasenform=nase, haar=(GRAU[0], GRAU[1]), fein=True)
+    import echtkopf
+    v = dict(GESICHTER[b]); art = v["falten"]
+    def braue(F, auf):
+        """Buschig, aus einzelnen Haaren, sitzt auf dem echten Brauenbogen."""
+        H = Baart(F, 7, {"braue.L": 1}); z0 = auf.ort["braue"]; wild = v["zornig"]
+        zahl = 11 if GROB else 28
+        for i in range(zahl):
+            t = i / (zahl - 1); x = .017 + .078 * t; z = z0 - .001 + .009 * math.sin(math.pi * min(1, t * 1.15) * .62) - .012 * t ** 3 - wild * .030 * (1 - t) ** 2
+            l = (.040 if GROB else .030) + .008 * t; s = v["busch"] * H.r.uniform(.75, 1.30); hoch = .80 - 1.10 * t + H.r.uniform(-.20, .20)
+            if GROB: hoch, s = hoch * .5, s * .8
+            a = auf(x, z - s * .30, .0005); e = auf(min(x + l * (.62 + .38 * t), .118), z + s * .40 * hoch, .006 + .003 * H.r.random())
+            H.straehne([a, a.lerp(e, .4) + Vector((0, -.005, s * .26)), e + Vector((0, 0, s * .10)), e], .0042 if not GROB else .0062, .0038, 7, (.30, .92), (0, 0, 1), streu=H.r.uniform(-.12, .1), spitz=.6)
     alt, koepfe.GROB = koepfe.GROB, GROB
-    koepfe.gesicht(F, v)
+    eig = ECHT_EIGEN.get(b, ECHT_EIGEN["B"])
+    auf = echtkopf.gesicht(F, {**ECHT, **eig, "furchen": FURCHEN[art]}, {**v, "sprossen": 0, "ohrring": False, "wimper": .42, "eigene_braue": braue, "irisgross": 1}, "mann")
     koepfe.GROB = alt
-    v0 = len(F.p)
-    art = v["falten"]
-    if art in ("lachen", "tief", "fein"):       # Krähenfüße
-        for dz in {"lachen": (.012, 0, -.012), "tief": (.013, .002, -.010), "fein": (.004, -.008)}[art]:
-            falte(F, [(.101, 1.582 + dz * .45), (.111, 1.582 + dz * .9), (.121, 1.583 + dz * 1.7)], .0018, .6, v)
-    falte(F, [(.030, 1.556), (.052, 1.541), (.084, 1.551)], .0030 if art == "tief" else .0022, .55, v)      # unter dem Auge
-    if art == "tief":
-        falte(F, [(.040, 1.546), (.062, 1.530), (.090, 1.540)], .0022, .5, v)
-        falte(F, [(.080, 1.535), (.088, 1.515), (.084, 1.490)], .0028, .6, v)
-    if art != "fein":       # von der Nase zum Mund
-        falte(F, [(.031, 1.541), (.049, 1.530), (.060, 1.500)], .0030, .6, v)
-    if art in ("tief", "narbe"):        # Zornesfalte
-        falte(F, [(.0085, 1.612), (.0105, 1.628), (.0080, 1.645)], .0020, .7, v)
-    # Buschige Braue aus einzelnen Haaren
-    H = Baart(F, 7, {"braue.L": 1})
-    (x0, z0), (x1, z1), (x2, z2) = v["braue"]
-    zahl = 9 if GROB else 26
-    for i in range(zahl):
-        t = i / (zahl - 1)
-        x = x0 + (x2 - x0) * t * .92; z = (1 - t) ** 2 * z0 + 2 * t * (1 - t) * (2 * z1 - (z0 + z2) / 2) + t * t * z2
-        l = (.052 if GROB else .034) + .010 * t; s = v["busch"] * H.r.uniform(.60, 1.1)
-        auf = .80 - 1.05 * t + H.r.uniform(-.22, .22)
-        if GROB: auf, s = auf * .45, s * .8
-        a = koepfe.vorn(x, z - s * .35, v, .002); e = koepfe.vorn(min(x + l * (.62 + .38 * t), .136), z + s * .45 * auf, v, .009 + .004 * H.r.random())
-        H.straehne([a, a.lerp(e, .4) + Vector((0, -.006, s * .30)), e + Vector((0, 0, s * .12)), e], .0046 if not GROB else .0068, .0042, 7, (.30, .92), (0, 0, 1), streu=H.r.uniform(-.12, .1), spitz=.6)
-    F.spiegeln(v0, len(F.p))
-    if art == "narbe":      # alte Narbe durch die linke Braue
-        F.schlauch([koepfe.vorn(x, z, v, .0010) for x, z in ((-.074, 1.553), (-.081, 1.535), (-.083, 1.515), (-.090, 1.498))], [(.0008, .001), (.0030, .0016), (.0026, .0016), (.0006, .001)], misch(HAUT, farbe("#f3c9ae"), .7), 5, gewichte=K)
-    # Nasenlöcher
-    n, zt = v["n"], v["spitze"]
-    for s in (-1, 1):
-        x, z = s * n["kugel"] * .62, zt - .0135
-        p = koepfe.vorn(x, z, v); p.y -= nase(x, z, v) * .80
-        F.kugel(p + Vector((0, .002, -.0015)), (.0052, .0060, .0026), farbe("#4a1a14"), 8, 5, gewichte=K)
+    if art == "narbe":      # alte Narbe auf der linken Wange
+        F.schlauch([auf(x, z, .0006) for x, z in ((-.074, 1.553), (-.081, 1.535), (-.083, 1.515), (-.088, 1.498))], [(.0008, .001), (.0030, .0014), (.0026, .0014), (.0006, .001)], misch(HAUT, farbe("#f3c9ae"), .7), 5, gewichte=K)
+    return auf
 
 
 # ---------------------------------------------------------------- Bärte
@@ -330,8 +325,10 @@ def haar_c(F, gew):
 def haar_d(F, gew):
     """Nach hinten gebunden, mit kurzem Zopf im Nacken."""
     H = haar(F, gew, 39, lambda q: 1.560 - .050 * q, lambda q: .002 + .006 * q, .0, .018, .0028, 56, .004, (.16, .78), .013, spitzen=.006)
-    ringlein(H, (0, .200, 1.522), .025, gew, .020)
-    H.faecher([(-.018, .176, 1.560), (-.020, .206, 1.530), (-.026, .224, 1.500), (-.010, .226, 1.400)], [(.018, .176, 1.560), (.020, .206, 1.530), (.026, .224, 1.500), (.010, .226, 1.390)], 13, .0100, .009, .009, hell=(.3, .96), quer=(1, 0, 0))
+    for s in (1, -1):       # von beiden Seiten in den Ring gezogen, sonst hängt der Zopf frei in der Luft
+        H.faecher([(s * .150, .050, 1.600), (s * .140, .130, 1.580), (s * .075, .186, 1.555), (s * .010, .176, 1.530)], [(s * .030, .170, 1.640), (s * .030, .190, 1.600), (s * .020, .194, 1.570), (s * .004, .182, 1.534)], 9, .0120, .009, .004, hell=(.25, .85), quer=(0, .2, 1))
+    ringlein(H, (0, .180, 1.522), .025, gew, .020)
+    H.faecher([(-.018, .160, 1.552), (-.020, .186, 1.530), (-.026, .204, 1.500), (-.010, .206, 1.400)], [(.018, .160, 1.552), (.020, .186, 1.530), (.026, .204, 1.500), (.010, .206, 1.390)], 13, .0100, .009, .009, hell=(.3, .96), quer=(1, 0, 0))
 
 
 BAERTE = {"A": bart_a, "B": bart_b, "C": bart_c, "D": bart_d}
