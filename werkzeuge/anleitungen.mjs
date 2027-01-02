@@ -202,6 +202,7 @@ try {
     await schritt(s, 'Vorlage oder genau so?', '(A) „Genau so verwenden“ bringt deine Aufnahme selbst ins Spiel. (B) „Nur als Vorlage“: Daraus entstehen fünf fertige Klänge, die ähnlich verlaufen.', ['[data-zweck=so]', '[data-zweck=vorlage]']);
     await s.locator('.text textarea').scrollIntoViewIfNeeded(); await s.locator('.text textarea').fill('Wie ein nasser Lappen auf Holz'); await s.waitForTimeout(300);
     await schritt(s, 'Beschreiben', '(A) Schreib dazu, wonach es klingen soll. Das geht auch ganz ohne Aufnahme. (B) Oder sprich es ein.', ['.text textarea', '.text .mikro']);
+    await schritt(s, 'In Dauerschleife hören', '(A) „Loop“ wiederholt den Klang, bis du noch einmal darauf tippst. Hast du zwei Klänge gewählt, wechseln sie sich ab. Was du währenddessen änderst, hörst du sofort.', ['[data-tu=loop]']);
     await s.click('[data-tu=senden]'); await s.waitForFunction(() => /unter „Klänge“/.test(document.querySelector('.melde').textContent)); await s.waitForTimeout(500);
     await schritt(s, 'Ausprobieren und abschicken', '(A) „Zweimal wie im Spiel“ spielt die Bewegung zweimal schnell hintereinander. (B) Passt es, dann „In die Wunschliste legen“.', ['[data-tu=zweimal]', '[data-tu=senden]']);
     await s.context().close();

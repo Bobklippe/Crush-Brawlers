@@ -173,6 +173,16 @@ Der Newsletter steht im Clan-Fenster jetzt in einem eigenen roten Feld, zwischen
 2. Auf „Newsletter“ tippen: Das Feld klappt auf, nochmal tippen klappt es zu.
 3. Auf den roten Knopf tippen: Der Newsletter öffnet sich.
 
+### Loop-Knopf im Klang-Editor
+
+Ihr könnt Klänge jetzt in Dauerschleife anhören. Habt ihr für eine Bewegung zwei Klänge gewählt, wechseln sie sich dabei ab, wie im Spiel beim schnellen Drücken.
+
+1. Im Clan-Fenster auf „Klang-Editor“ tippen, Figur und Bewegung wählen.
+2. Auf „Loop“ tippen. Der Knopf wird gelb und der Klang wiederholt sich.
+3. Jetzt andere Vorschläge antippen oder an den Reglern ziehen: Ihr hört es gleich in der Schleife.
+4. Nur einen von zwei Klängen wiederholen: „Anhalten“, Klang 1 oder Klang 2 antippen.
+5. Noch einmal auf „Loop“ tippen, dann ist Ruhe.
+
 ### Alle Anleitungen an einem Ort
 
 Im Clan-Fenster gibt es jetzt den Knopf „Anleitungen“. Dahinter stehen acht Anleitungen mit Bildern: Kampf-Rückblick, Rolle und Greifen, Wunschliste, Arena-Editor, Charaktereditor, Neue Teile vorschlagen, Klang-Editor und Musik-Editor. Alle Bilder der Editoren sind frisch aus dem heutigen Spiel.
@@ -190,6 +200,10 @@ Alle Ideen für später stehen jetzt zusammen im Fenster „Ideen“, auf Deutsc
 3. Unter „In Bearbeitung“ auf „Fortschritt“ tippen: Dann klappen alle Punkte aus.
 
 ## Behobene Fehler
+
+### Alle acht Farben lassen sich wieder wählen
+
+Auf manchen Handys ließ sich die achte Farbe bei keinem Crush antippen. Jetzt geht sie. Außerdem passt das Fenster mit Skin, Farbe und Werten quer auf dem Handy wieder ganz ins Bild, unten ist nichts mehr abgeschnitten.
 
 ### Ring und Schatten am Leuchtturm sind wieder da
 

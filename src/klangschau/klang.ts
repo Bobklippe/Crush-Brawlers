@@ -10,6 +10,7 @@ export function versatz(b: AudioBuffer): number { const i = b.getChannelData(0).
 export interface Schnitt { von: number; bis: number; laut: number; hoehe: number }
 let laufend: AudioBufferSourceNode[] = [];
 export function still(): void { for (const q of laufend) try { q.stop(); } catch { /* schon zu Ende */ } laufend = []; }
+export const klingt = (): boolean => laufend.length > 0;
 export function spiele(b: AudioBuffer, s: Schnitt): void {
   const c = ton(), q = c.createBufferSource(), g = c.createGain(), t = c.currentTime, d = Math.max(0.02, (s.bis - s.von) / s.hoehe), weich = Math.min(0.012, d / 4);
   q.buffer = b;

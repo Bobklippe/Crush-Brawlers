@@ -21,7 +21,7 @@ import type { Ereignis } from '../regeln/spiel';
 import { FIGUREN } from '../regeln/werte';
 import { deutsch } from '../texte';
 import { amMenue, GRIFF, MENUE, ziehgriff } from '../werkbank';
-import { alsWav, anschlag, entschluessle, hebeAuf, holeAuf, huelle, spiele, spitze, still, ton, versatz, wirfWeg, type Schnitt } from './klang';
+import { alsWav, anschlag, entschluessle, hebeAuf, holeAuf, huelle, klingt, spiele, spitze, still, ton, versatz, wirfWeg, type Schnitt } from './klang';
 import { bewegungen, fuehreVor, type Bewegung, type Vorfuehrung } from './zuege';
 
 type Nr = 0 | 1;
@@ -40,7 +40,7 @@ schau.innerHTML = `
       <div class="werkzeug"><button data-tu="ansicht" title="Ansicht zurücksetzen">Ansicht</button></div></div></div>
   <section class="zeit" aria-label="Zeit">
     <div class="balken"><div class="streifen"><i class="klangbeginn" title="Hier setzt der Klang ein"></i></div><input type="range" min="0" step="1" value="0" aria-label="Zeitpunkt" /></div>
-    <div class="reihe">${MENUE('Figur', WAHL.map((f) => [f, ANZEIGE[f]]))}<button data-tu="spielen" class="haupt">Abspielen</button><button data-tu="zweimal" title="Spielt die Bewegung zweimal schnell hintereinander: erst Klang 1, dann Klang 2, wie im Spiel">Zweimal wie im Spiel</button><button data-tu="langsam">Zeitlupe</button></div>
+    <div class="reihe">${MENUE('Figur', WAHL.map((f) => [f, ANZEIGE[f]]))}<button data-tu="spielen" class="haupt">Abspielen</button><button data-tu="zweimal" title="Spielt die Bewegung zweimal schnell hintereinander: erst Klang 1, dann Klang 2, wie im Spiel">Zweimal wie im Spiel</button><button data-tu="loop" title="Wiederholt den Klang, bis du ihn wieder ausschaltest. Sind zwei Klänge gewählt, wechseln sie sich ab">Loop</button><button data-tu="langsam">Zeitlupe</button></div>
   </section>
   <aside>${GRIFF}<div class="innen">
     <div class="wahl"><button data-tu="davor" aria-label="Vorige Bewegung">‹</button><select aria-label="Bewegung"></select><button data-tu="danach" aria-label="Nächste Bewegung">›</button></div>
@@ -143,7 +143,7 @@ dreh.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTA
 dreh.touches = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_ROTATE };
 let vor: Vorfuehrung = fuehreVor('tilda', 'boden-0'), aufBuehne = '', stelle = 0, laeuft = false, langsam = false, rest = 0;
 /** Wie oft die Bewegung noch folgt, welcher Klang dran ist und ob er schon erklungen ist. */
-let noch = 0, dran: Nr = 0, wieImSpiel = false, erklungen = false;
+let noch = 0, dran: Nr = 0, wieImSpiel = false, erklungen = false, loop = false;
 const geschehen = new Geschehen(), mitte = new Vector3(), ziel = new Vector3();
 /** Die Kamera folgt der Figur, der Blickwinkel gehört dem Benutzer. */
 function folge(hart = false): void {
@@ -155,7 +155,7 @@ function folge(hart = false): void {
 }
 function ansicht(): void { folge(true); auge.position.set(mitte.x + 0.6, mitte.y + 0.7, auge.aspect < 1 ? 12.5 : 9.5); dreh.update(); }
 
-/** `oft` 1 spielt den gewählten Klang. Mehrmals: wie im Spiel erst Klang 1, dann im Wechsel. */
+/** `oft` 1 spielt den gewählten Klang. Mehrmals: wie im Spiel erst Klang 1, dann im Wechsel. Der Loop hängt immer wieder eine Runde an. */
 function starte(oft: number): void {
   void ton();
   still(); geschehen.neu();
@@ -165,7 +165,13 @@ function starte(oft: number): void {
   noch = oft - 1; stelle = 0; rest = 0; erklungen = false; laeuft = true;
   maleKnoepfe();
 }
-function halte(): void { laeuft = false; still(); maleKnoepfe(); }
+/** Nach einer Änderung noch einmal von vorn. Im Loop bleibt es beim Wechsel der zwei Klänge, der gerade bearbeitete kommt zuerst. */
+function nochmal(): void { const beide = loop && wieImSpiel; starte(beide ? 2 : 1); if (beide && jetzt()) dran = platz; }
+function schalteLoop(): void {
+  loop = !loop;
+  if (!loop) halte(); else if (laeuft) maleKnoepfe(); else starte(stand().k[0] && stand().k[1] ? 2 : 1);
+}
+function halte(): void { laeuft = wieImSpiel = false; still(); maleKnoepfe(); }
 function zeige(f: Wahl, id?: string): void {
   if (berichtigt && (f !== figur || id !== zug)) { melde.textContent = 'Du änderst gerade einen Wunsch. Für andere Bewegungen öffne den Klang-Editor neu.'; wahl.value = zug; return; }
   if (f !== figur || !liste.length) {
@@ -184,6 +190,7 @@ function zeige(f: Wahl, id?: string): void {
   still(); laeuft = false; melde.textContent = '';
   vor = fuehreVor(f, zug);
   if (aufBuehne !== vor.figuren.join()) { aufBuehne = vor.figuren.join(); welt.starte(2, vor.figuren, [0, 1], 'dachgarten'); }
+  wieImSpiel = !!stand().k[0] && !!stand().k[1];
   stelle = 0; zeitregler.max = String(vor.staende.length - 1); zeitregler.value = '0';
   geschehen.neu(); ansicht(); void ladeEigene();
   feld.value = stand().text;
@@ -200,7 +207,7 @@ const WERTE = {
 };
 function maleKnoepfe(): void {
   knopf('spielen').textContent = laeuft ? 'Anhalten' : 'Abspielen';
-  knopf('langsam').setAttribute('aria-pressed', String(langsam));
+  knopf('langsam').setAttribute('aria-pressed', String(langsam)); knopf('loop').setAttribute('aria-pressed', String(loop));
   const b = liste.find((x) => x.id === zug);
   if (b) $('.jetzt').textContent = `${ANZEIGE[figur]}: ${name(b)}`;
   $<HTMLSelectElement>('.ortwahl').value = figur;
@@ -249,7 +256,7 @@ function maleWelle(): void {
   huelle(stueck(b, a, z), n).forEach((x, i) => { const t = a + ((i + 0.5) / n) * (z - a), y = Math.max(2 * f, x * h * 0.9); s.fillStyle = t >= p.von && t <= p.bis ? '#ffc861' : '#5a4490'; s.fillRect(i * 3 * f, (h - y) / 2, 2 * f, y); });
   for (const g of ['von', 'bis'] as const) { const k = $(`[data-griff=${g}]`); k.style.left = `${((p[g] - a) / (z - a)) * 100}%`; k.setAttribute('aria-valuetext', sek(p[g] - a)); k.setAttribute('aria-valuenow', String(Math.round((p[g] - a) * 100))); }
 }
-function hoere(): void { const p = jetzt(), b = puffer(p); still(); if (p && b) spiele(b, p); }
+function hoere(): void { if (loop) { nochmal(); return; } const p = jetzt(), b = puffer(p); still(); if (p && b) spiele(b, p); }
 function schneide(g: 'von' | 'bis', t: number): void {
   const p = jetzt(), b = puffer(p);
   if (!p || !b) return;
@@ -375,10 +382,10 @@ function sichere(): void {
 
 // --- Bedienung ---
 
-const blaettere = (n: number) => { const i = liste.findIndex((b) => b.id === zug); zeige(figur, liste[(i + n + liste.length) % liste.length]!.id); starte(1); };
+const blaettere = (n: number) => { const i = liste.findIndex((b) => b.id === zug); zeige(figur, liste[(i + n + liste.length) % liste.length]!.id); nochmal(); };
 const TUN: Record<string, () => void> = {
   ansicht, davor: () => blaettere(-1), danach: () => blaettere(1), langsam: () => { langsam = !langsam; maleKnoepfe(); },
-  spielen: () => { if (laeuft) halte(); else starte(1); }, zweimal: () => starte(2),
+  loop: schalteLoop, spielen: () => { if (laeuft) halte(); else starte(1); }, zweimal: () => starte(2),
   aufnehmen: () => void nimmAuf(), datei: () => datei.click(), senden: () => void sende(), sichern: sichere,
 };
 schau.addEventListener('click', (e) => {
@@ -387,10 +394,12 @@ schau.addEventListener('click', (e) => {
   const { tu, platz: n, quelle, zweck } = k.dataset;
   // Während der Aufnahme beendet jeder andere Knopf nur die Aufnahme
   if (recorder && tu !== 'aufnehmen') { recorder.stop(); return; }
+  // Beim Diktieren stört der Loop
+  if (k.matches('.mikro')) halte();
   if (tu) TUN[tu]?.();
   else if (n) { platz = Number(n) as Nr; maleKlang(); hoere(); }
   else if (quelle === 'eigen') hoere();
-  else if (quelle === '') { if (!jetzt() || belege(null)) { maleKlang(); starte(1); } }
+  else if (quelle === '') { if (!jetzt() || belege(null)) { maleKlang(); nochmal(); } }
   else if (quelle?.startsWith('f')) void nimmFertige(Number(quelle.slice(1)));
   else if (quelle) {
     const i = Number(quelle), v = auswahl()[i]!;
@@ -399,8 +408,8 @@ schau.addEventListener('click', (e) => {
   } else if (zweck) { aendere((s) => { s.k[platz]!.vorlage = zweck === 'vorlage'; }); maleKlang(); }
 });
 // Auch hier beendet ein Wechsel während der Aufnahme nur die Aufnahme
-amMenue($('.ortwahl'), () => figur, (f) => { if (recorder) { recorder.stop(); $<HTMLSelectElement>('.ortwahl').value = figur; } else zeige(f as Wahl, zug); });
-wahl.addEventListener('change', () => { zeige(figur, wahl.value); starte(1); wahl.blur(); });
+amMenue($('.ortwahl'), () => figur, (f) => { if (recorder) { recorder.stop(); $<HTMLSelectElement>('.ortwahl').value = figur; } else { zeige(f as Wahl, zug); if (loop) nochmal(); } });
+wahl.addEventListener('change', () => { zeige(figur, wahl.value); nochmal(); wahl.blur(); });
 datei.addEventListener('change', () => { const d = datei.files?.[0]; datei.value = ''; if (d) void nimmTon(d, d.name.replace(/\.\w+$/, '').slice(0, 30), kennung(), platz); });
 zeitregler.addEventListener('input', () => { halte(); stelle = Number(zeitregler.value); folge(true); });
 feld.addEventListener('input', () => { aendere((s) => { s.text = feld.value; }); maleSenden(); });
@@ -408,7 +417,7 @@ for (const r of alle('[data-regler]') as NodeListOf<HTMLInputElement>) {
   const w = r.dataset.regler as keyof typeof WERTE;
   r.addEventListener('input', () => { aendere((s) => { s.k[platz]![w] = w === 's' ? Number(r.value) : Number(r.value) / 100; }); maleKlang(); });
   // Den Einsatz beurteilt man nur zusammen mit der Bewegung
-  r.addEventListener('change', () => { if (w === 's') starte(1); else hoere(); });
+  r.addEventListener('change', () => { if (w === 's') nochmal(); else hoere(); });
 }
 addEventListener('keydown', (e) => { if (e.code === 'Space' && !(e.target as HTMLElement).matches('textarea, input, button, select')) { e.preventDefault(); TUN.spielen!(); } });
 mitMikrofon(feld);
@@ -455,10 +464,12 @@ function schleife(t: number): void {
     while (rest >= 1 && laeuft) {
       rest--;
       // Beim schnellen Doppel beginnt die zweite Runde gleich nach dem Schlag
-      if (stelle >= (noch ? Math.min(ende, vor.beginn + 26) : ende)) {
-        if (!noch) { laeuft = false; maleKnoepfe(); break; }
-        noch--; stelle = 0; erklungen = false;
-        if (stand().k[0] && stand().k[1]) dran = dran ? 0 : 1;
+      if (stelle >= (noch || (loop && wieImSpiel) ? Math.min(ende, vor.beginn + 26) : ende)) {
+        if (!noch && !loop) { laeuft = false; maleKnoepfe(); break; }
+        // Einzeln darf ein langer Klang erst ausklingen
+        if (!wieImSpiel) { if (klingt()) continue; geschehen.neu(); }
+        noch = Math.max(0, noch - 1); stelle = 0; erklungen = false;
+        if (wieImSpiel && stand().k[0] && stand().k[1]) dran = dran ? 0 : 1;
       }
       davor = vor.staende[stelle]!;
       schritt(was);
