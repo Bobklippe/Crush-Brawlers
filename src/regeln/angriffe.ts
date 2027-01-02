@@ -124,8 +124,6 @@ export interface Spezial extends Angriff {
   panzer?: readonly [number, number, number];
   /** Macht sich so flach, dass hohe Schläge und Geschosse darüber hinweggehen. */
   flach?: readonly [number, number];
-  /** Konterhaltung: Ein Schlag in dieser Zeit prallt ab, und die Zeit springt auf das dritte Bild, wo der Gegenschlag beginnt. Ohne Treffer endet sie am vierten. */
-  kontert?: readonly [number, number, number, number];
   /** Ruft nach dem Anlauf so viele Geisterritter. */
   ritter?: number;
   /** Wirft Geschosse zurück. */
@@ -172,8 +170,12 @@ export interface GeschossArt extends Pick<Angriff, 'schaden' | 'stoss' | 'basis'
   durch?: boolean;
   /** Läuft am Boden entlang und vergeht am Rand. */
   amBoden?: boolean;
+  /** Springt los und wird langsamer: So viel Prozent Tempo bleiben je Schritt. */
+  bremst?: number;
+  /** Gehaltene Taste macht ihn nicht größer, sondern schickt ihn weiter: so viel mehr Tempo je Schritt des Haltens. */
+  weiter?: number;
 }
-export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2, Hagel: 3, Schornstein: 4, Schall: 5, Plasma: 6, Welle: 7, Ritter: 8, Koenig: 9, Splitter: 10 } as const;
+export const Wurfding = { Ziegel: 0, Licht: 1, Laterne: 2, Hagel: 3, Schornstein: 4, Schall: 5, Plasma: 6, Welle: 7, Ritter: 8, Koenig: 9, Splitter: 10, Wache: 11 } as const;
 export const GESCHOSSE: readonly GeschossArt[] = [
   { schlag: Schlag.SpezialStand, schaden: 5, stoss: [84, 54], basis: 90, wachs: 55, vx: 215, vy: 75, schwerkraft: 7, dauer: 90, halb: 200, start: [700, 1150], hoechstens: 2 },
   { schlag: Schlag.SpezialStand, schaden: 7, stoss: [88, 47], basis: 120, wachs: 80, vx: 185, vy: 0, schwerkraft: 0, dauer: 32, halb: 330, start: [900, 1150], hoechstens: 1 },
@@ -186,6 +188,8 @@ export const GESCHOSSE: readonly GeschossArt[] = [
   { schlag: Schlag.Super, schaden: 4, stoss: [88, 47], basis: 95, wachs: 20, vx: 235, vy: 0, schwerkraft: 0, dauer: 110, halb: 640, start: [-4200, 900], hoechstens: 99, fest: true, durch: true },
   { schlag: Schlag.Super, schaden: 12, stoss: [78, 63], basis: 230, wachs: 215, vx: 235, vy: 0, schwerkraft: 0, dauer: 110, halb: 950, start: [-4200, 1000], hoechstens: 99, fest: true, durch: true },
   { schlag: Schlag.SpezialSturz, schaden: 5, stoss: [50, 87], basis: 150, wachs: 75, vx: 135, vy: 125, schwerkraft: 9, dauer: 40, halb: 300, start: [450, 350], hoechstens: 2 },
+  // Königswache: trifft mit der Lanze, `x` liegt ein Stück hinter ihrer Spitze
+  { schlag: Schlag.SpezialStand, schaden: 6, stoss: [84, 54], basis: 110, wachs: 62, vx: 185, vy: 0, schwerkraft: 0, dauer: 26, halb: 480, start: [450, 1250], hoechstens: 1, scharfAb: 2, durch: true, bremst: 91, weiter: 2 },
 ];
 
 /** Im Stand, zur Seite, nach oben, nach unten, Super: in der Reihenfolge der Nummern ab SpezialStand. */
@@ -302,9 +306,9 @@ export const SOJINA_WUERFE: readonly Wurf[] = [
   { anlauf: 30, ende: 17, schaden: 6, stoss: [6, 100], basis: 262, wachs: 100, bahn: [500, 0, 250, 1300], kombo: 50 },
   { anlauf: 28, ende: 14, schaden: 6, stoss: [38, 92], basis: 218, wachs: 55, bahn: [500, 1600, 800, 0], kombo: 65 },
 ];
-/** Konterhaltung, Sturmstich, Aufwärtshieb, Schwertwirbel, Geisterritter, Kronenschlag. */
+/** Königswache, Sturmstich, Aufwärtshieb, Schwertwirbel, Geisterritter, Kronenschlag. */
 export const SOJINA_SPEZIAL: readonly Spezial[] = [
-  { anlauf: 50, aktiv: 5, ende: 20, schaden: 10, kasten: [-500, 2000, 200, 1900], stoss: [80, 60], basis: 190, wachs: 150, landung: 8, kontert: [4, 25, 44, 43] },
+  { anlauf: 13, aktiv: 1, ende: 33, schaden: 0, kasten: [0, 0, 0, 0], stoss: [0, 0], basis: 0, wachs: 0, landung: 8, wirft: Wurfding.Wache, halten: 30 },
   { anlauf: 12, aktiv: 9, ende: 27, schaden: 9, kasten: [0, 2100, 550, 1450], stoss: [82, 57], basis: 175, wachs: 135, landung: 16, sturm: [11, 20, 260] },
   { anlauf: 8, aktiv: 15, ende: 14, schaden: 5, kasten: [-1650, 1650, 300, 3100], stoss: [25, 97], basis: 178, wachs: 100, beidseitig: true, landung: 17, hub: [9, 388, 120],
     folge: { alle: 5, schaden: 2, stoss: [12, 99], basis: 150, wachs: 0 } },

@@ -40,12 +40,12 @@ schau.innerHTML = `
       <div class="werkzeug"><button data-tu="ansicht" title="Ansicht zurücksetzen">Ansicht</button></div></div></div>
   <section class="zeit" aria-label="Zeit">
     <div class="balken"><div class="streifen"><i class="klangbeginn" title="Hier setzt der Klang ein"></i></div><input type="range" min="0" step="1" value="0" aria-label="Zeitpunkt" /></div>
-    <div class="reihe">${MENUE('Figur', WAHL.map((f) => [f, ANZEIGE[f]]))}<button data-tu="spielen" class="haupt">Abspielen</button><button data-tu="zweimal" title="Spielt die Bewegung zweimal schnell hintereinander, der Zufall wählt wie im Spiel">Zweimal wie im Spiel</button><button data-tu="langsam">Zeitlupe</button></div>
+    <div class="reihe">${MENUE('Figur', WAHL.map((f) => [f, ANZEIGE[f]]))}<button data-tu="spielen" class="haupt">Abspielen</button><button data-tu="zweimal" title="Spielt die Bewegung zweimal schnell hintereinander: erst Klang 1, dann Klang 2, wie im Spiel">Zweimal wie im Spiel</button><button data-tu="langsam">Zeitlupe</button></div>
   </section>
   <aside>${GRIFF}<div class="innen">
     <div class="wahl"><button data-tu="davor" aria-label="Vorige Bewegung">‹</button><select aria-label="Bewegung"></select><button data-tu="danach" aria-label="Nächste Bewegung">›</button></div>
     <div class="wuensche">
-      <div class="plaetze" role="group" aria-label="Zwei Klänge, im Spiel entscheidet der Zufall"><button data-platz="0"></button><button data-platz="1"></button></div>
+      <div class="plaetze" role="group" aria-label="Zwei Klänge, der zweite kommt bei schnellem Wiederholen"><button data-platz="0"></button><button data-platz="1"></button></div>
       <div class="quellen"></div>
       <div class="eigen"><button data-tu="aufnehmen">Selbst aufnehmen</button><button data-tu="datei">Ton oder Video wählen</button><input type="file" accept="audio/*,video/*" hidden /></div>
       <div class="fein">
@@ -143,7 +143,7 @@ dreh.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTA
 dreh.touches = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_ROTATE };
 let vor: Vorfuehrung = fuehreVor('tilda', 'boden-0'), aufBuehne = '', stelle = 0, laeuft = false, langsam = false, rest = 0;
 /** Wie oft die Bewegung noch folgt, welcher Klang dran ist und ob er schon erklungen ist. */
-let noch = 0, dran: Nr = 0, gewuerfelt = false, erklungen = false;
+let noch = 0, dran: Nr = 0, wieImSpiel = false, erklungen = false;
 const geschehen = new Geschehen(), mitte = new Vector3(), ziel = new Vector3();
 /** Die Kamera folgt der Figur, der Blickwinkel gehört dem Benutzer. */
 function folge(hart = false): void {
@@ -155,13 +155,13 @@ function folge(hart = false): void {
 }
 function ansicht(): void { folge(true); auge.position.set(mitte.x + 0.6, mitte.y + 0.7, auge.aspect < 1 ? 12.5 : 9.5); dreh.update(); }
 
-/** `oft` 1 spielt den gewählten Klang. Mehrmals: Der Zufall wählt wie im Spiel, schnell hintereinander kommt nie zweimal derselbe. */
+/** `oft` 1 spielt den gewählten Klang. Mehrmals: wie im Spiel erst Klang 1, dann im Wechsel. */
 function starte(oft: number): void {
   void ton();
   still(); geschehen.neu();
   const [a, b] = stand().k;
-  gewuerfelt = oft > 1;
-  dran = gewuerfelt && a && b ? (Math.random() < 0.5 ? 0 : 1) : gewuerfelt ? (b && !a ? 1 : 0) : platz;
+  wieImSpiel = oft > 1;
+  dran = wieImSpiel ? (b && !a ? 1 : 0) : platz;
   noch = oft - 1; stelle = 0; rest = 0; erklungen = false; laeuft = true;
   maleKnoepfe();
 }
@@ -441,7 +441,7 @@ function schritt(was: Ereignis[]): void {
   was.push(...neu);
   // Der alte Klang der Bewegung schweigt, sobald ein neuer ausgesucht ist. Alles andere klingt weiter
   geschehen.hoere(b && stelle === vor.beginn ? neu.filter((e) => e.wer !== 0) : neu, vor.staende[stelle]!, (i) => vor.figuren[i]!);
-  if (p && b && !erklungen && stelle >= vor.beginn + (p.s * JE_SEKUNDE) / 1000) { erklungen = true; spiele(b, { ...p, hoehe: p.hoehe * (gewuerfelt ? 0.97 + Math.random() * 0.06 : 1) }); }
+  if (p && b && !erklungen && stelle >= vor.beginn + (p.s * JE_SEKUNDE) / 1000) { erklungen = true; spiele(b, { ...p, hoehe: p.hoehe * (wieImSpiel ? 0.97 + Math.random() * 0.06 : 1) }); }
 }
 let letztes = 0;
 function schleife(t: number): void {

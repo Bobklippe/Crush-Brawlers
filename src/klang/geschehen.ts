@@ -216,6 +216,7 @@ export class Geschehen {
           break;
         case 'geworfen':
           if (e.was === Wurfding.Ritter) { spiele('geisterritt', { hoehe: 1 }); ton.ducke(0.35, 2); }
+          if (e.was === Wurfding.Wache) spiele('wache', { hoehe: streue(1.06 - k.ladung * 0.004), laut: 0.8 + k.ladung * 0.008 });
           if (e.was === Wurfding.Plasma) spiele('plasma', { hoehe: streue(1.12 - k.ladung * 0.009), laut: 0.7 + k.ladung * 0.012 });
           if (e.was === Wurfding.Schall) { spiele('schrei', { hoehe: streue(1.12 - k.ladung * 0.005), laut: 0.7 + k.ladung * 0.012 }); rufe('sstand', RANG.schlag); if (k.ladung > 24) ton.ducke(0.5, 0.4); }
           if (e.was < 3) spiele((['ziegel', 'licht', 'falle'] as const)[e.was] ?? 'ziegel'); break;
@@ -238,7 +239,6 @@ export class Geschehen {
           break;
         }
         case 'gespiegelt': spiele('spiegel'); break;
-        case 'konter': spiele('konter', { hoehe: 1 }); ton.ducke(0.5, 0.4); break;
         case 'hinaus': {
           // Wer ein Leben verliert, schreit auf seine Art. Die Musik macht so lange Platz
           if (!ton.spieleZug(wer, 'verlust', { ort })) { if (klein) rufe('raus', RANG.gross); else this.sprich(e.wer, RANG.gross, 0.06, false, (nach) => ton.rufeGepackt(wer, 'verlust', { ort, hoehe: streue(1, 0.03), nach })); }

@@ -187,14 +187,11 @@ sturz = eigen(44, (0, FL(), ""), (8, KOPF(96, lage=(0, 0, .16), bauch=(24, 0, 0)
     (30, KOPF(330, lage=(0, .06, -.50), bauch=(30, 0, 0), brust=(16, 0, 0), kopf=(10, 0, 0), armL=(50, 40, 0), ellL=50, armR=(20, 50, 0), ellR=40, fussL=(.10, .34, .44, 0, 1), fussR=(.10, .22, .40, 0, 1)), ""),
     (35, G(lage=(0, .02, -.40), dreh=(380, 0, -10), kopf=(-20, 0, 6), fussL=(.10, .22, 0, 0), fussR=(.10, -.22, 0, 16)), ""), (44, G(dreh=(369, 0, -24)), ""), luft=True)
 
-# Konterhaltung: Klinge senkrecht vor dem Gesicht bis Bild 25, ohne Treffer senkt sie bis 43. Ab 44 folgt der Gegenschlag, er trifft in Bild 50
+# Königswache: Klinge zum Gruß vor dem Gesicht, so bleibt sie in Bild 7 beim Halten. In Bild 13 weist sie nach vorn und der Ritter stößt zu
 WACHT = dict(lage=(0, .05, -.20), dreh=(2, 0, -34), brust=(-2, 0, 0), hals=(0, 0, 10), kopf=(-3, 0, 24), armR=(62, -8, 0), ellR=84, klinge=(.16, -.10, 1), armL=(64, 0, 0), ellL=84, fussL=(.08, .22, 0, 0), fussR=(.10, -.28, 0, 0), braue=8, lid=16)
-sstand = eigen(75, (0, G(), ""), (4, G(**WACHT), "aus"), (25, G(**{**WACHT, "lage": (0, .05, -.22)}), ""), (43, G(), ""),
-    (44, G(**{**WACHT, "dreh": (0, 0, -70), "brust": (0, 0, -30), "kopf": (-4, 0, 66), "armR": (70, 90, 0), "ellR": 50, "klinge": (-.70, .70, .12)}), ""),
-    (48, G(**{**WACHT, "dreh": (0, 0, -76), "brust": (0, 0, -32), "kopf": (-4, 0, 70), "armR": (70, 94, 0), "ellR": 54, "klinge": (-.50, .85, .12)}), ""),
-    (51, G(lage=(0, -.18, -.26), dreh=(16, 0, 14), brust=(6, 0, 20), kopf=(-10, 0, -20), armR=(92, 24, 0), ellR=6, klinge=(-.05, -1, .02), armL=(-40, 50, 0), ellL=30, fussL=(.10, .46, 0, 0), fussR=(.10, -.38, 0, 44), **WUT), "zu"),
-    (55, G(lage=(0, -.18, -.26), dreh=(16, 0, 66), brust=(6, 0, 40), kopf=(-10, 0, -74), armR=(92, -14, 0), ellR=18, klinge=(.94, -.20, .0), armL=(-44, 54, 0), ellL=30, fussL=(.10, .46, 0, 0), fussR=(.10, -.38, 0, 48), **WUT), "aus"),
-    (64, G(lage=(0, -.12, -.22), dreh=(14, 0, 60), brust=(5, 0, 34), kopf=(-9, 0, -64), armR=(70, -10, 0), ellR=26, klinge=(.90, -.20, -.20), fussL=(.09, .38, 0, 0), fussR=(.09, -.32, 0, 40)), ""), (75, ST, ""))
+WEIST = dict(lage=(0, -.14, -.20), dreh=(10, 0, 26), brust=(4, 0, 18), kopf=(-8, 0, -30), armR=(94, 12, 0), ellR=2, klinge=(-.02, -1, .04), armL=(-34, 52, 0), ellL=30, fussL=(.08, .38, 0, 0), fussR=(.09, -.34, 0, 30))
+sstand = eigen(47, (0, G(), ""), (5, G(**WACHT), "aus"), (8, G(**{**WACHT, "lage": (0, .07, -.23), "dreh": (0, 0, -40)}), ""), (10, G(**{**WACHT, "dreh": (4, 0, -30), "armR": (80, 30, 0), "ellR": 70, "klinge": (-.30, .10, 1)}), ""),
+    (13, G(**WEIST, **ZORN), "zu"), (27, G(**{**WEIST, "lage": (0, -.12, -.19)}), ""), (47, ST, ""))
 sseite = eigen(48, (0, G(), ""), (8, G(**AUSHOLEN), "aus"), (12, STICH(), "zu"), (21, STICH(lage=(0, -.26, -.32)), ""), (32, STICH(lage=(0, -.20, -.28), ellR=20, braue=8, mund=0), ""), (48, ST, ""))
 
 
@@ -244,11 +241,11 @@ def landen(t):
 KAMPF = (("leicht", leicht, 18), ("nach", nach, 22), ("seite", S(B.seite, 6, 4, 14, 7, 4, 16), 27), ("hoch", S(B.hoch, 5, 5, 13, 6, 5, 15), 26), ("tief", tief, 24), ("lauf", lauf, 32),
          ("lneutral", S(B.lneutral, 6, 10, 8, 6, 10, 10, luft=True), 26), ("lvorn", S(B.lvorn, 7, 5, 13, 8, 5, 14, luft=True), 27), ("lhinten", lhinten, 27), ("lhoch", S(B.lhoch, 5, 6, 13, 6, 6, 14, luft=True), 26), ("ltief", ltief, 38),
          ("wseite", W(B.wseite, 13, 4, 24, 15, 4, 26), 45), ("whoch", W(B.whoch, 13, 6, 25, 14, 6, 26), 46), ("wtief", W(B.wtief, 11, 5, 24, 13, 5, 26), 44), ("getroffen", traegt(B.getroffen), 20), ("liegen", leer(B.liegen), 26))
-SPEZIAL = (("sturz", sturz, 44), ("super", super_, 53), ("sstand", sstand, 75), ("sseite", sseite, 48), ("shoch", shoch, 37), ("stief", stief, 50))
+SPEZIAL = (("sturz", sturz, 44), ("super", super_, 53), ("sstand", sstand, 47), ("sseite", sseite, 48), ("shoch", shoch, 37), ("stief", stief, 50))
 ABWEHR = (("rolle", leer(B.rolle), 31), ("ausweichen", traegt(B.ausweichen), 26), ("luftweichen", traegt(B.luftweichen), 44), ("greifen", leer(B.greifen), 34), ("stossen", leer(B.stossen), 12),
           *((n, (lambda f: lambda t: {**HAELT, **f(t)})(f), d) for n, f, d in wuerfe.fuer("sojina", folge, B.G, B.HALT, WUT, klinge=None)))
 ABWEHR_KREIS = (("schild", traegt(B.schild, klinge=(.55, -.25, .80), armR=(70, 0, 0), ellR=70), 60), ("halten", leer(B.halten), 40), ("gehalten", leer(B.gehalten), 18), ("benommen", leer(B.benommen), 54))
-TRIFFT = dict(super=28, leicht=5, nach=5, seite=7, hoch=6, tief=6, lauf=7, lneutral=9, lvorn=8, lhinten=8, lhoch=6, ltief=16, sturz=18, wseite=15, whoch=14, wtief=14, getroffen=2, liegen=3, sstand=50, sseite=12, shoch=12, stief=12,
+TRIFFT = dict(super=28, leicht=5, nach=5, seite=7, hoch=6, tief=6, lauf=7, lneutral=9, lvorn=8, lhinten=8, lhoch=6, ltief=16, sturz=18, wseite=15, whoch=14, wtief=14, getroffen=2, liegen=3, sstand=13, sseite=12, shoch=12, stief=12,
               rolle=12, ausweichen=5, luftweichen=8, greifen=7, stossen=3, **wuerfe.trifft("sojina"))
 _taumeln = B.taumeln
 ALLE = (("stehen", stehen, 96, True), ("gehen", gehen, 28, True), ("rennen", rennen, 20, True), ("absprung", lambda t: {**RUHE, **HAELT, **B.HOCKE, "klinge": (-.5, .7, .1), "mit": (ST, B.sanft(t * 1.5))}, 5, False),

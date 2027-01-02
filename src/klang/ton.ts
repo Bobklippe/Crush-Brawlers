@@ -224,14 +224,14 @@ class Ton {
   spiele(name: Klang, a: Art = {}): () => void { return this.gib(name, this.geraeusche, MARKEN[name], a); }
 
   private zuege: Aufnahme | null = null;
-  /** Bei schnellen Wiederholungen kommt sicher der andere der beiden Klänge, sonst entscheidet der Zufall. */
+  /** Nach einer Pause kommt immer Klang 1, bei schnellen Wiederholungen wechseln sich beide ab. */
   private readonly letzter = new Map<string, { welcher: number; wann: number }>();
   /** Eigener Klang einer Bewegung, siehe `zuege.ts`. Falsch heißt: Es gibt keinen, dann klingt der übliche. */
   spieleZug(figur: string, zug: string, a: Art = {}): boolean {
     const paar = ZUEGE[figur]?.[zug];
     if (!paar || !this.zuege || !this.ctx) return false;
     const name = `${figur}-${zug}`, jetzt = this.ctx.currentTime, l = this.letzter.get(name);
-    const i = !paar[1] ? 0 : l && jetzt - l.wann < 1.5 ? 1 - l.welcher : Math.random() < 0.5 ? 0 : 1, [ab, dauer, laut, hoehe, nach] = paar[i]!;
+    const i = !paar[1] ? 0 : l && jetzt - l.wann < 1.5 ? 1 - l.welcher : 0, [ab, dauer, laut, hoehe, nach] = paar[i]!;
     this.letzter.set(name, { welcher: i, wann: jetzt });
     this.gib(name, this.zuege, [ab, dauer], { ...a, laut: (a.laut ?? 1) * laut, hoehe: hoehe * (0.97 + Math.random() * 0.06), nach: (a.nach ?? 0) + Math.max(0, nach) });
     return true;

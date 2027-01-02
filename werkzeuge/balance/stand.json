@@ -1,5 +1,5 @@
 {
- "gemessen": "2027-01-01",
+ "gemessen": "2027-01-02",
  "figuren": {
   "tilda": {
    "steckt": "87b4f831a3",
@@ -156,7 +156,7 @@
    "wuerfe 1": "930c304fe3",
    "wuerfe 2": "4b79aebab6",
    "wuerfe 3": "222ecc5ab9",
-   "spezial 0": "d3b6cc6e60",
+   "spezial 0": "d0c7cf891a",
    "spezial 1": "eac5a31363",
    "spezial 2": "81c7666d6e",
    "spezial 3": "f2d9966754",
@@ -179,14 +179,14 @@
   "burgruine": "fb4eac05a1"
  },
  "regeln": {
-  "spiel": "95136427ed",
-  "geschosse": "a277628c4d",
+  "spiel": "0bec83103c",
+  "geschosse": "160b701c84",
   "gefahr": "d0bd26b9ea",
   "etage": "5e99b6a406",
-  "werte": "07271a507a"
+  "werte": "bf17fda3bc"
  },
  "computer": {
-  "computer": "c7cf28961f",
+  "computer": "7492443a91",
   "lernen": "5fbacf40c2"
  }
 }

@@ -191,7 +191,7 @@ try {
     let s = await clan('Klang-Editor', 'Editor öffnen', 'Melde dich im Spiel an, tippe auf „Clan“ und dann oben auf „Klang-Editor“.'); await s.context().close();
     s = await seite(); await s.goto(`${H}/klang.html#tilda`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForSelector('[data-quelle="3"]'); await s.waitForTimeout(1500);
     await schritt(s, 'Figur und Bewegung wählen', '(A) Hier wählst du die Figur. (B) Hier die Bewegung, mit den Pfeilen geht es weiter. (C) „Abspielen“ zeigt sie mit Klang. Schalte den Ton am Handy ein.', ['.ortwahl', '.wahl', '[data-tu=spielen]']);
-    await schritt(s, 'Zwei Klänge pro Bewegung', 'Jede Bewegung hat Platz für zwei Klänge. Im Kampf wählt der Zufall, so klingt es nie eintönig. Tippe an, welchen du gerade aussuchst.', ['.plaetze']);
+    await schritt(s, 'Zwei Klänge pro Bewegung', 'Jede Bewegung hat Platz für zwei Klänge. Klang 1 ist der Hauptklang. Drückt man schnell hintereinander, kommt im Wechsel Klang 2, so klingt es nie eintönig. Tippe an, welchen du gerade aussuchst.', ['.plaetze']);
     await s.locator('[data-quelle="1"]').click(); await s.waitForTimeout(700);
     await schritt(s, 'Vorschlag anhören', 'Antippen spielt den Klang ab und wählt ihn aus. „Wie bisher im Spiel“ lässt alles beim Alten.', ['.quellen']);
     await s.locator('.regler').scrollIntoViewIfNeeded(); await s.waitForTimeout(300);

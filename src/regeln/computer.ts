@@ -567,15 +567,9 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   const offen = ziel.lage === Lage.Benommen || ziel.lage === Lage.Landen || (ziel.lage === Lage.Angriff && ziel.laedt === 0 && (stuermt ? ziel.zeit > 26 : wirbel ? ziel.zeit > wirbel : ziel.zeit > 12 || wirft));
   const reich = w.angriffe[Schlag.Seite]!.kasten[1] - 50;
   const nah = weit < reich && dy > -900 && dy < 1500;
-  const kontert = !!w.spezial[0]?.kontert, konterlust = wurf((z.schritt / 14 | 0) + laune, wer + 360, 100);
-  // Er wartet mit erhobener Klinge: nicht hineinschlagen, sondern greifen oder abwarten
-  if (ziel.wartet > 0 && k.boden >= 0 && weit < 2600 && konterlust < kann.griffSchild + 25) {
-    return ziel.boden === k.boden && weit < 1250 ? { x: seite * 45, y: 0, tasten: Taste.Schild | frisch(Taste.Angriff) } : KEINE_EINGABE;
-  }
-  if (kontert && k.boden >= 0 && !unangreifbar && k.lage !== Lage.Schild && konterlust < kann.schild * 2 / 3 && weit < 2400 && Math.abs(dy) < 1800
-    && ziel.lage === Lage.Angriff && (ziel.laedt > 0 ? ziel.ladung > 4 : ziel.zeit < 5)) return { x: 0, y: 0, tasten: frisch(Taste.Spezial) };
+  const wacht = w.spezial[0]?.wirft === Wurfding.Wache, wachlust = wurf((z.schritt / 14 | 0) + laune, wer + 360, 100);
   // Wirbel: wenn er ganz nah ist oder neben ihr landet
-  if (kontert && k.boden >= 0 && !unangreifbar && k.lage !== Lage.Schild && weit < 1700 && Math.abs(dy) < 1300 && konterlust >= 100 - kann.spezial * 2) return { x: 0, y: -100, tasten: frisch(Taste.Spezial) };
+  if (wacht && k.boden >= 0 && !unangreifbar && k.lage !== Lage.Schild && weit < 1700 && Math.abs(dy) < 1300 && wachlust >= 100 - kann.spezial * 2) return { x: 0, y: -100, tasten: frisch(Taste.Spezial) };
   if (k.boden >= 0 && !unangreifbar) {
     if (ziel.lage === Lage.Greifen && weit < 1700 && flink < kann.ausweichen) return { x: 0, y: k.lage === Lage.Schild ? -100 : 0, tasten: k.lage === Lage.Schild ? Taste.Schild : frisch(Taste.Springen) };
     // Er holt gerade aus: manchmal rechtzeitig den Schild heben
@@ -601,7 +595,9 @@ function ueberlege(z: Zustand, wer: number, bau: Arena, laune = 0, g?: Gedaechtn
   if (k.boden >= 0 && !unangreifbar && Math.abs(dy) < 1000 && k.blick === seite) {
     const eigene = (art: number) => z.geschosse.some((q) => q.wer === wer && q.art === art);
     const lust = wurf((z.schritt / 14 | 0) + laune, wer + 160, 100), fern = w.spezial[0]?.wirft, falle = w.spezial[3]?.wirft;
-    if (weit > 2700 && weit < 7500 && fern !== undefined && !eigene(fern) && lust < kann.spezial * (w.schiesst ?? 2)) return { x: 0, y: 0, tasten: frisch(Taste.Spezial) };
+    // Die Königswache reicht nur ein Stück weit, dafür kostet sie kaum etwas
+    if (wacht && weit > 1500 && weit < 3200 && !eigene(Wurfding.Wache) && lust < kann.spezial * 5) return { x: 0, y: 0, tasten: frisch(Taste.Spezial) };
+    if (!wacht && weit > 2700 && weit < 7500 && fern !== undefined && !eigene(fern) && lust < kann.spezial * (w.schiesst ?? 2)) return { x: 0, y: 0, tasten: frisch(Taste.Spezial) };
     // Nicht über die Kante hinausstürmen
     if (weit > 1500 && weit < 3300 && Math.abs(k.x + seite * 3600) < haupt.rechts + 600 && lust >= 50 && lust < 50 + kann.spezial * (ziel.lage === Lage.Schild ? 0 : 1)) return { x: seite * 100, y: 0, tasten: frisch(Taste.Spezial) };
     if (falle !== undefined && weit > 2300 && weit < 6000 && !eigene(falle) && lust >= 90 && lust < 90 + kann.spezial) return { x: 0, y: -100, tasten: frisch(Taste.Spezial) };

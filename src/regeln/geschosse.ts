@@ -1,4 +1,4 @@
-/** Alles, was fliegt oder liegt: Dachziegel, Lichtstoß und Laternenfalle. */
+/** Alles, was fliegt, liegt oder reitet: Dachziegel, Lichtstoß, Laternenfalle, Geisterritter. */
 import { schwerelos } from './traummond';
 import { GESCHOSSE, Schlag, Wurfding } from './angriffe';
 import { hoeheBei, type Arena } from './arena';
@@ -11,7 +11,7 @@ export function wirf(z: Zustand, wer: number, art: number, ereignisse: Ereignis[
   if (!k || !a) return;
   const eigene = z.geschosse.filter((g) => g.wer === wer && g.art === art);
   if (eigene.length >= a.hoechstens) z.geschosse.splice(z.geschosse.indexOf(eigene[0]!), 1);
-  z.geschosse.push({ art, wer, x: k.x + blick * a.start[0], y: k.y + a.start[1], vx: blick * a.vx, vy: a.vy, zeit: 0, staerke: 100 + k.ladung * 2, liegt: -1, gross: 100 + k.ladung * 2, getroffen: 0 });
+  z.geschosse.push({ art, wer, x: k.x + blick * a.start[0], y: k.y + a.start[1], vx: blick * (a.vx + k.ladung * (a.weiter ?? 0)), vy: a.vy, zeit: 0, staerke: 100 + k.ladung * (a.weiter ? 1 : 2), liegt: -1, gross: a.weiter ? 100 : 100 + k.ladung * 2, getroffen: 0 });
   ereignisse.push({ art: 'geworfen', wer, was: art });
 }
 
@@ -51,6 +51,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
     if (!a) continue;
     g.zeit++;
     if (g.zeit <= 0) { bleiben.push(g); continue; }      // kommt erst noch
+    if (a.bremst) g.vx = (g.vx * a.bremst / 100) | 0;
     if (a.waechst) g.gross += a.waechst;
     const halb = (a.halb * g.gross / 100) | 0;
     const altY = g.y;
@@ -69,7 +70,7 @@ export function bewegeGeschosse(z: Zustand, werte: readonly FigurWerte[], arena:
       if (a.liegt) { g.liegt = i; g.vx = 0; } else weg = 2;
     });
     // Was geradeaus fliegt, streicht über Hügel hinweg
-    if (!weg && !a.schwerkraft) for (const p of arena.plattformen) if (p.profil && g.x > p.links && g.x < p.rechts && g.y >= p.oben) g.y = Math.max(g.y, hoeheBei(p, g.x) + 420);
+    if (!weg && !a.schwerkraft) for (const p of arena.plattformen) if (p.profil && g.x > p.links && g.x < p.rechts && g.y >= p.oben) g.y = Math.max(g.y, hoeheBei(p, g.x) + (a.bremst ? a.start[1] : 420));
     if (!weg && a.amBoden && !arena.plattformen.some((p) => !p.weg && g.x >= p.links && g.x <= p.rechts && Math.abs(hoeheBei(p, g.x) + a.start[1] - g.y) < 500)) weg = 1;
     // Gegen die Hauswand
     if (!weg && g.liegt < 0) for (const p of arena.plattformen) if (!p.durchlaessig && g.y < p.oben - 100 && g.x > p.links && g.x < p.rechts) weg = 2;

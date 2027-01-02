@@ -707,7 +707,7 @@ export class FigurBild {
       if (this.lande < 0.1) tempo = 45;
     }
     // Eine andere Bewegung gilt sofort ganz, die Gelenke gleiten mit ihrem alten Schwung hinüber (traegheit.ts)
-    const jetztLaeuft = gruppeVon(w), neuerSchlag = !!s && (!gleich || neu.zeit - alt.zeit > 3);     // Der Konter springt mitten in seiner Bewegung zum Gegenschlag
+    const jetztLaeuft = gruppeVon(w), neuerSchlag = !!s && !gleich;
     const wechsel = jetztLaeuft !== this.laeuft || neuerSchlag;
     this.laeuft = jetztLaeuft;
     const zaeh = MathUtils.clamp(tempo, 15, 60), schwung = neu.lage === Lage.Getroffen || s ? 0.35 : 0.8;

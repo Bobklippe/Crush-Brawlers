@@ -15,7 +15,7 @@ import { Stampferbild } from './stampfer';
 const WARM = new Color(4.2, 2.3, 0.75), WEISS = new Color(5, 4.4, 3.2), TON = new Color(2.6, 0.75, 0.28), FEUER = new Color(4.4, 1.55, 0.32), STAHL = new Color(2.2, 2.9, 3.8), RUSS = new Color(0.30, 0.20, 0.26), STEIN = new Color(0.95, 0.74, 0.55), KERNLICHT = new Color(3.6, 2.2, 0.9);
 const HOCH = new Vector3(0, 1, 0);
 /** Nur was zu einem Geschoss gehört, folgt dem gewählten Stil. */
-const GEWORFEN = new Set<Ereignis['art']>(['geworfen', 'geschossEnde', 'strahl', 'konter', 'mond', 'mondritt']);
+const GEWORFEN = new Set<Ereignis['art']>(['geworfen', 'geschossEnde', 'strahl', 'mond', 'mondritt']);
 
 /** Alles, was bei den Spezialangriffen fliegt, liegt oder in der Hand gehalten wird. */
 export class Spezialbild {
@@ -79,7 +79,7 @@ export class Spezialbild {
 
   /** Gibt die Stärke der Druckwelle zurück, 0 heißt keine. */
   ereignis(e: Ereignis, k: Kaempfer, farbe: Color): ReturnType<Spezialbild['zeigeEreignis']> {
-    const f = GEWORFEN.has(e.art) ? this.wer.get(k) : undefined, s = this.teilchen.stil = (e.art === 'geworfen' || e.art === 'geschossEnde' ? f?.stilVon(e.was) : e.art === 'konter' ? f?.wurfstil : f?.superstil) ?? null, w = this.zeigeEreignis(e, k, farbe);
+    const f = GEWORFEN.has(e.art) ? this.wer.get(k) : undefined, s = this.teilchen.stil = (e.art === 'geworfen' || e.art === 'geschossEnde' ? f?.stilVon(e.was) : f?.superstil) ?? null, w = this.zeigeEreignis(e, k, farbe);
     this.teilchen.stil = null;
     return s && w?.licht ? { ...w, licht: toene(s, w.licht, new Color()) } : w;
   }
@@ -87,7 +87,7 @@ export class Spezialbild {
     if (e.art === 'heilung') return this.stampfer.heile(k.x / 1000, k.y / 1000);
     if (e.art === 'aufprall' || e.art === 'auftauchen') return this.stampfer.ereignis(e, this.wer.get(k)?.name ?? '', farbe);
     if (e.art === 'mond' || e.art === 'mondritt' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was === Wurfding.Schall) || (e.art === 'hub' && this.wer.get(k)?.name === 'adnaya')) return this.schall.ereignis(e, k, farbe, this.wer.get(k)?.glut.hitze.zeigt);
-    if (e.art === 'konter' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Ritter) || (e.art === 'hub' && this.wer.get(k)?.name === 'sojina')) return this.ritter.ereignis(e, k);
+    if (((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Ritter) || (e.art === 'hub' && this.wer.get(k)?.name === 'sojina')) return this.ritter.ereignis(e, k);
     if (e.art === 'strahl' || e.art === 'flug' || ((e.art === 'geworfen' || e.art === 'geschossEnde') && e.was >= Wurfding.Plasma) || (e.art === 'hub' && this.wer.get(k)?.name === 'kai')) return this.plasma.ereignis(e, k, this.wer.get(k));
     const t = this.teilchen, r = einstellungen.ruhig, x = k.x / 1000, y = k.y / 1000;
     const ring = (rx: number, ry: number, g: number, dauer: number, f: Color, a = 0.85, streck = 1) =>

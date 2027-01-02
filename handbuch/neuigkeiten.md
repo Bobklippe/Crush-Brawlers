@@ -24,6 +24,16 @@ Hier sammelt sich laufend, was neu ist. Daraus entsteht auf Ansage eine bebilder
 
 ## Angriffe und Fähigkeiten
 
+### Sojina ruft die Königswache | koenigswache.jpg
+
+Der Konter auf der Spezialtaste ist weg, er klappte fast nie. Jetzt springt ein Geisterritter neben Sojina hervor, stößt mit der Lanze zu und verschwindet wieder. Man muss nichts mehr vorhersehen.
+
+1. Spezialtaste drücken, ohne Richtung. Am Computer ist das K.
+2. Halten schickt den Ritter weiter, und er trifft etwas härter.
+3. Er stößt durch alle hindurch, die im Weg stehen, aber jeden nur einmal.
+
+Er reicht nur ein Stück weiter als ihr Schwert, gehalten noch einen Schritt mehr. Wer weit weg steht, ist sicher. Wer Sojina trifft, bevor der Ritter losläuft, verhindert ihn. Ein Schild hält ihn auf, und ein Schlag zur rechten Zeit löst ihn auf.
+
 ### Alle fünf Crushes sind jetzt etwa gleich stark
 
 Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagieren und Fehler machen. Vorher gewann Beepbob viel zu oft und Adnaya viel zu selten. Jetzt liegen alle nah beieinander, im Duell und in Gruppen.
@@ -35,6 +45,10 @@ Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagie
 - **Sojina:** Schlag nach oben in der Luft und der letzte Geisterritter sind etwas schwächer.
 
 ## Musik und Klang
+
+### Zwei Klänge wechseln sich ab
+
+Hat eine Bewegung zwei Klänge, kommt nach einer Pause immer Klang 1. Drückt ihr schnell hintereinander, wechseln sich Klang 1 und Klang 2 ab. Bisher entschied beim ersten Druck der Zufall. Im Klang-Editor spielt „Zweimal wie im Spiel“ deshalb jetzt immer erst Klang 1, dann Klang 2.
 
 ### Wer ein Leben verliert, schreit
 

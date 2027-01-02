@@ -222,9 +222,8 @@ export const FIGUREN = {
   },
 } satisfies Record<string, FigurWerte>;
 
-/** Sojinas Geisterritter: Einzelbilder zwischen zwei Rittern, Höhen über ihr und Starre beim Kontern. */
+/** Sojinas Geisterritter: Einzelbilder zwischen zwei Rittern, Höhen über ihr. */
 export const RITTER = { abstand: 9, hoehe: [0, 1500, 300, 2700] } as const;
-export const KONTER = { starre: 12, ladung: 4 } as const;
 
 export const BODEN = {
   /** Renntempo bei Lauftempo 100. */

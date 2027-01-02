@@ -304,7 +304,8 @@ klang("klingensturz", _weich(hall(zusammen((metall(.8, 196, GLOCKE[:4], 5), 0, .
 # Sojina: Stahl, der durch die Luft singt, Hufe und ein fernes Horn. Oben gedämpft, damit nichts sticht
 for i in range(3):
     klang(f"stahl{i}", _weich(hall(zusammen((a("wisch", "whoosh-fast", i + 1, zack=False, hoehe=.88 + .06 * i), 0, 1), (metall(.35, 520 + 60 * i, GLOCKE[:3], 12), .05, .16)), .15, .5), 3800), .5)
-klang("konter", _weich(hall(zusammen((a("sammlung", "^Metal-hit", 0, .5, .8), 0, .9), (metall(.9, 392, GLOCKE[:5], 5), 0, .5), (bauch(.3, 200, 70, 13), 0, .7), (a("wisch", "whoosh-fast-hard", 0, zack=False, hoehe=.8), .10, .7)), .25, .9), 3600), .78)
+# Königswache: dumpfer Absprung, der Lanzenstoß zischt vorbei, dahinter ein kurzer ferner Hornton
+klang("wache", _weich(hall(zusammen((bauch(.3, 170, 62, 13), 0, .9), (a("wisch", "whoosh-fast-hard", 0, zack=False, hoehe=.72), .05, 1), (metall(.7, 294, GLOCKE[:4], 7), .10, .30), (lang(musik.HORN, 50, .5, .05, .3), 0, .40), (lang(musik.HORN, 57, .5, .05, .3), .03, .30)), .32, 1.1), 3000), .70)
 klang("kronenschlag", _weich(hall(saettige(zusammen((bauch(.7, 150, 42, 6), 0, 1.1), (metall(.7, 330, GLOCKE[:4], 7), 0, .45), (a("sammlung", "^Metal-falling", 2, .5, 1.2), .05, .25)), 1.4), .2, .8), 3000), .78)
 _ruf = [(lang(musik.HORN, n, d_, .04, .3), b, l) for n, b, d_, l in ((50, 0, .42, .8), (57, .30, 1.1, 1), (62, .30, 1.1, .6), (45, .30, 1.1, .6))]
 klang("geisterruf", _weich(hall(zusammen(*_ruf), .45, 1.8), 2200), .72)

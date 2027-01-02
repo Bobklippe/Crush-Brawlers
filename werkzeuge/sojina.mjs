@@ -1,4 +1,4 @@
-// Sojina im laufenden Spiel: Stand, Lauf, alle Schläge, Konter und Geisterritter. Aufruf: node werkzeuge/sojina.mjs <adresse> [arena] [Namen,…]
+// Sojina im laufenden Spiel: Stand, Lauf, alle Schläge, Königswache und Geisterritter. Aufruf: node werkzeuge/sojina.mjs <adresse> [arena] [Namen,…]
 import { starteBrowser } from './browser.mjs';
 const [adresse = 'http://localhost:5173/', arena = 'dachgarten', nur] = process.argv.slice(2);
 const br = await starteBrowser(true);
@@ -16,9 +16,8 @@ const B = [
   ['leicht', { tasten: A }, 7], ['nach', { tasten: A }, 22, null], ['seite', { x: 60, tasten: A }, 10], ['hoch', { y: 100, tasten: A }, 9], ['tief', { y: -100, tasten: A }, 9],
   ['lneutral', { tasten: A }, 12, null, 3300], ['lvorn', { x: 100, tasten: A }, 11, null, 3300], ['lhinten', { x: -100, tasten: A }, 11, null, 3300], ['lhoch', { y: 100, tasten: A }, 9, null, 3300],
   ['ltief', { y: -100, tasten: A }, 15, null, 3200], ['voran', { y: -100, tasten: A }, 26, null, 2200], ['krone', { y: -100, tasten: S }, 16, null, 3000], ['splitter', { y: -100, tasten: S }, 30, null, 2200],
-  ['wucht', { x: 60, tasten: A }, 40, { tasten: A }], ['konter', { tasten: S }, 16], ['stich', { x: 100, tasten: S }, 16], ['auf', { y: 100, tasten: S }, 18], ['wirbel', { y: -100, tasten: S }, 16], ['wirbel2', { y: -100, tasten: S }, 24],
+  ['wucht', { x: 60, tasten: A }, 40, { tasten: A }], ['wache', { tasten: S }, 18], ['wache2', { tasten: S }, 24], ['wache3', { tasten: S }, 33], ['wacheweit', { tasten: S }, 66, { tasten: S }, 0, 9], ['stich', { x: 100, tasten: S }, 16], ['auf', { y: 100, tasten: S }, 18], ['wirbel', { y: -100, tasten: S }, 16], ['wirbel2', { y: -100, tasten: S }, 24],
   ['ruf', { tasten: D | S }, 24, null, 0, 7], ['ritter', { tasten: D | S }, 66, null, 0, 11], ['ritter2', { tasten: D | S }, 96, null, 0, 11], ['koenig', { tasten: D | S }, 122, null, 0, 11],
-  ['gegenschlag', { tasten: S }, 17],
 ];
 for (const [name, e, n, halten, hoch, weit] of B) {
   if (nur && !nur.split(',').includes(name)) continue;
@@ -32,7 +31,7 @@ for (const [name, e, n, halten, hoch, weit] of B) {
     if (e.tasten === 12) k.super = 99999;
     if (hoch && halten) p.lauf(2);
     const h = halten ?? {};
-    p.lauf(1, e); if (name === 'nach') { p.lauf(13); p.lauf(1, e); p.lauf(n - 15); } else if (name === 'gegenschlag') { p.lauf(9); Object.assign(o, { x: k.x + 1500, blick: -1 }); p.lauf(1, {}, true, { x: -60, tasten: A }); p.lauf(n + 13); } else p.lauf(n - 1, h);
+    p.lauf(1, e); if (name === 'nach') { p.lauf(13); p.lauf(1, e); p.lauf(n - 15); } else p.lauf(n - 1, h);
     const f = w.figuren[0], c = f.mitte.clone().set(f.mitte.x, Math.max(f.mitte.y, weit ? 1.8 : 0.95), 0), g = p.zustand().geschosse[0], d = weit ?? (g ? 7.5 : 5.4), x = (weit ?? 0) > 7 ? c.x + 2.5 : g ? (c.x + g.x / 1000) / 2 : c.x + 0.3;
     w.fest = { auge: c.clone().set(x, c.y + 0.7, d), ziel: c.clone().set(x, c.y + 0.15, 0) };
     p.lauf(1, h);

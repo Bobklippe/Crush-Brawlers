@@ -243,7 +243,7 @@ export const ANLEITUNGEN: Record<FigurName, Anleitung> = {
       { name: 'zugWurfTief', druck: [GRIFF, ['runter']], schlag: Schlag.WurfTief },
     ],
     spezial: [
-      { name: 'zugSoKonter', druck: [['spezial']], schlag: Schlag.SpezialStand, hilfe: 'hilfeSoKonter' },
+      { name: 'zugSoWache', druck: [['spezial']], schlag: Schlag.SpezialStand, halten: true, hilfe: 'hilfeSoWache' },
       { name: 'zugSoStich', druck: [['vor', 'spezial']], schlag: Schlag.SpezialSeite, hilfe: 'hilfeSoStich' },
       { name: 'zugSoAuf', druck: [['hoch', 'spezial']], schlag: Schlag.SpezialHoch, hilfe: 'hilfeSoAuf' },
       { name: 'zugSoWirbel', druck: [['runter', 'spezial']], schlag: Schlag.SpezialTief, hilfe: 'hilfeSoWirbel' },

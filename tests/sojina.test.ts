@@ -16,24 +16,30 @@ function runde(x0: number, x1: number, gegner: keyof typeof FIGUREN = 'tilda') {
 const S = { tasten: Taste.Spezial }, A = { tasten: Taste.Angriff };
 
 describe('Sojina', () => {
-  it('fängt in der Konterhaltung einen Schlag ab und schlägt zurück', () => {
-    const r = runde(0, 900); r.lauf(1, S); r.lauf(5); r.lauf(1, {}, A); r.lauf(50);
-    expect(r.e.some((x) => x.art === 'konter')).toBe(true);
-    expect(r.k.prozent).toBe(0); expect(r.o.prozent).toBeGreaterThanOrEqual(10);
+  it('die Königswache springt hervor, trifft einmal und verschwindet', () => {
+    const r = runde(0, 2200); r.lauf(1, S); r.lauf(60);
+    expect(r.e.filter((x) => x.art === 'geworfen').length).toBe(1);
+    expect(r.e.filter((x) => x.art === 'treffer').length).toBe(1);
+    expect(r.o.prozent).toBe(6); expect(r.o.x).toBeGreaterThan(2200); expect(r.z.geschosse.length).toBe(0);
   });
-  it('kontert auch einen Schlag in den Rücken', () => {
-    const r = runde(0, -900); r.o.blick = 1; r.lauf(1, S); r.lauf(5); r.lauf(1, {}, A); r.lauf(50);
-    expect(r.k.prozent).toBe(0); expect(r.o.prozent).toBeGreaterThan(0);
+  it('trifft auch, wer direkt vor ihr steht', () => {
+    const r = runde(0, 800); r.lauf(1, S); r.lauf(40); expect(r.o.prozent).toBe(6);
   });
-  it('zu spät ist sie offen, und ein Griff hebelt die Haltung aus', () => {
-    const spaet = runde(0, 900); spaet.lauf(1, S); spaet.lauf(27); spaet.lauf(1, {}, A); spaet.lauf(12); expect(spaet.k.prozent).toBeGreaterThan(0);
-    const griff = runde(0, 800); griff.lauf(1, S); griff.lauf(4); griff.lauf(1, {}, { tasten: Taste.Schild | Taste.Angriff }); griff.lauf(12);
-    expect(griff.e.some((x) => x.art === 'konter')).toBe(false); expect(griff.o.lage).toBe(Lage.Halten);
+  it('gehalten läuft sie weiter und trifft härter', () => {
+    const kurz = runde(0, 3200); kurz.lauf(1, S); kurz.lauf(70); expect(kurz.o.prozent).toBe(0);
+    const lang = runde(0, 3200); lang.lauf(70, S); expect(lang.o.prozent).toBeGreaterThan(6);
+    const fern = runde(0, 3900); fern.lauf(70, S); expect(fern.o.prozent).toBe(0);
   });
-  it('zerschlägt Geschosse aus der Ferne, ohne den Werfer zu treffen', () => {
-    const r = runde(0, 4500); r.lauf(1, {}, S);
-    for (let i = 0; i < 90 && !r.e.some((x) => x.art === 'konter'); i++) { const g = r.z.geschosse[0]; r.lauf(1, g && Math.abs(g.x - r.k.x) < 1600 && r.k.lage !== Lage.Angriff ? S : {}); }
-    r.lauf(40); expect(r.e.some((x) => x.art === 'konter')).toBe(true); expect(r.k.prozent).toBe(0); expect(r.o.prozent).toBe(0);
+  it('stößt durch alle hindurch, jeden nur einmal', () => {
+    const W = [FIGUREN.sojina, FIGUREN.tilda, FIGUREN.onno], z = neuesSpiel(ORT, 7, 3, { wind: false }), e: Ereignis[] = [];
+    while (z.phase !== Phase.Kampf) rechneSchritt(z, [nichts, nichts, nichts], ORT, W);
+    z.kaempfer.forEach((k, i) => Object.assign(k, { x: [0, 1100, 2000][i], y: 0, vx: 0, vy: 0, boden: 0, lage: Lage.Stehen, zeit: 0, schutz: 0, blick: i ? -1 : 1, prozent: 0 }));
+    for (let i = 0; i < 60; i++) e.push(...rechneSchritt(z, [i ? nichts : { ...nichts, ...S }, nichts, nichts], ORT, W));
+    expect(e.filter((x) => x.art === 'treffer').map((x) => (x as { wer: number }).wer).sort()).toEqual([1, 2]);
+  });
+  it('wer Sojina vorher trifft, verhindert sie, und der Schild hält sie auf', () => {
+    const frueh = runde(0, 900); frueh.lauf(1, S, A); frueh.lauf(40); expect(frueh.e.some((x) => x.art === 'geworfen')).toBe(false); expect(frueh.k.prozent).toBeGreaterThan(0);
+    const schild = runde(0, 2000); schild.lauf(1, S, { tasten: Taste.Schild }); schild.lauf(50, {}, { tasten: Taste.Schild }); expect(schild.o.prozent).toBe(0);
   });
   it('ruft acht Geisterritter und ihren König, jeder trifft höchstens einmal', () => {
     const r = runde(-3000, 2000); r.k.super = SUPER.voll; r.lauf(1, { tasten: Taste.Schild | Taste.Spezial }); r.lauf(30);

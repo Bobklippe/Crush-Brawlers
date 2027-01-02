@@ -128,7 +128,7 @@ Der Chat wird nach großen Abschnitten geleert. Was nur im Chat steht, ist dann 
 - Jede Figur hat eine Heimat-Arena, jede Arena eine eigene Gefahr, die sich ankündigt, und eigene Musik. Vor jeder neuen Arena oder Figur echte Vorbilder ansehen, erst grob zeigen, dann ausarbeiten.
 - Werkzeuge und Editoren sind alle gleich aufgebaut (`handbuch/werkzeuge.md`) und werden immer hochkant und quer geprüft: `node werkzeuge/werkbank.mjs`.
 - Jede Figur hat alle Abschnitte aus `src/diashow/abschnitte.ts`. Kommt einer dazu, dann bei allen. Je Abschnitt immer fünf Vorschläge im Stil des Skins, auch bei jedem weiteren Skin (`vorschlaege.ts`).
-- Jede Bewegung hat im Klang-Editor fünf Vorschläge und im Spiel Platz für zwei Klänge, der Zufall wählt. Ausnahme Adnaya: nur ihre echten Aufnahmen.
+- Jede Bewegung hat im Klang-Editor fünf Vorschläge und im Spiel Platz für zwei Klänge: Nach einer Pause kommt immer Klang 1, bei schnellen Wiederholungen wechseln sie sich ab (`spieleZug` in `ton.ts`). Ausnahme Adnaya: nur ihre echten Aufnahmen.
 - Neuer Wert im Spielzustand: in `kopiere` und `pruefsumme` eintragen, sonst laufen Online-Geräte auseinander.
 - Alles Weiche bewegt sich physikalisch mit. „Physikalisch korrekt“ heißt: hängen, wehen, Fliehkraft, Explosionsdruck.
 - Balance: immer zuerst `node werkzeuge/balance.mjs plan`. Beim Einbau nur klein messen, `gross` erst auf Ansage. Ziel 45 bis 55 %, höchstens 6 Spieler. Zuerst Angriffe ändern, die Menschen und Computern dienen, den Computer zuletzt.
