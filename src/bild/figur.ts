@@ -132,7 +132,7 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
     zappelt: { tempo: 1.8, beine: 0.75, knie: 1, versatz: 0.12, hocke: 0.05, heben: 0.2, arme: 0.55, seit: 0.4, armversatz: 0.3, streckt: 0.6, windet: 0.9, baeumt: 0.5, schlaengelt: 0.4, kopf: 0.25, zerrt: 1 },
     schlaege: SOJINAS_SCHLAEGE, spezial: [['sstand', 'hammer'], ['sseite', null], ['shoch', 'hammer'], ['stief', 'hammer'], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['griff', 1.0, 'griff', 0.30], faust: ['handL', 0.16, 'unterarmL', 0.05], fuss: ['fussR', 0.17, 'unterschenkelR', 0.06] },
-    rennt: 3.9, geht: 1.6, breite: 0.92, kopf: 1.22, mitte: 1.02, gross: 1.08, mund: { y: 1.503, z: 0.155, neigt: 0.4, breit: 0.030, hoch: 0.034 }, weg: 0.76,
+    rennt: 3.9, geht: 1.6, breite: 0.92, kopf: 1.22, mitte: 1.02, gross: 1.08, mund: { y: 1.594, z: 0.196, neigt: 0.12, breit: 0.033, hoch: 0.036 }, weg: 0.76,
   },
 };
 const LAMPE = new Color(3.4, 1.9, 0.7), LAMPE_ROT = new Color(3.2, 0.42, 0.07);

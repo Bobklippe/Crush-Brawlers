@@ -96,7 +96,14 @@ Nach Tilda hat auch Onno einen echt geformten Kopf: strenger Blick unter buschig
 
 - Alle neun Gesichter aus dem Charaktereditor haben den neuen Kopf, auch Augenklappe, Brille, Anker und weiße Brauen. Bärte und Hüte sitzen wieder passend. Eure gespeicherten Skins ändern sich von selbst mit.
 
-- Als Nächste bekommen Sojina, Beepbob und Adnaya echtere Gesichter.
+### Sojina hat ein neues Gesicht | gesicht_sojina.jpg
+
+Auch Sojina hat jetzt einen echt geformten Kopf: ein längliches, edles Gesicht mit gerader Nase, grünen Mandelaugen, entschlossenen Brauen und feinen Sommersprossen. Sie schaut kühl und stark. Wenn sie schreit oder getroffen wird, öffnet sich jetzt wirklich ihr Mund, vorher saß er unsichtbar tief am Hals.
+
+- Alle zwölf Gesichter aus dem Charaktereditor haben den neuen Kopf, auch Kriegsbemalung, Goldlinien, Narbe, Smaragdaugen und Stirnpunkte. Eure gespeicherten Skins ändern sich von selbst mit.
+- Porträts, Bilder in der Lobby und die kleinen Bilder im Editor sind neu.
+
+- Als Nächste bekommen Beepbob und Adnaya echtere Gesichter.
 
 ### Skin und Farbe wählen, auch in der Lobby
 

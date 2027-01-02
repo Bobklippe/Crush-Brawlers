@@ -93,6 +93,7 @@ def form(s, wer="frau"):
         z = np.clip(d[:, 2] * (1 + s["auf"] * g * np.where(d[:, 2] > 0, 1, .25)), -l * .98, l * .98)
         ver = np.sqrt(np.maximum(l ** 2 - z ** 2, 0) / np.maximum(l ** 2 - d[:, 2] ** 2, 1e-9)); ver = np.where(g > 0, ver, 1)
         P = N + np.stack([d[:, 0] * ver, d[:, 1] * ver, np.where(g > 0, z, d[:, 2])], 1)
+        if s.get("schraeg"): P[:, 2] += s["schraeg"] * g * np.clip((np.abs(P[:, 0]) - abs(M[0])) / r, -1, 1.3)      # Mandelauge: äußerer Winkel höher
     augm = augm + zurueck * e1
     L = m(D_["marken"])
     # Unter dem Auge ganz glatt: Falten dort machen alt
@@ -104,6 +105,7 @@ def form(s, wer="frau"):
     mu = np.exp(-np.maximum(np.abs(P[:, 0]) - .034, 0) ** 2 / .012 ** 2 - ((P[:, 2] - (L[62, 2] + L[66, 2]) / 2) / .030) ** 2) * (P[:, 1] < -.03)
     # Kiefer schmaler
     u = np.clip((AUGE_Z - .025 - P[:, 2]) / (AUGE_Z - .025 - s["kinn"]), 0, 1) ** 1.35; P[:, 0] *= 1 - s["kiefer"] * u
+    if s.get("oval"): P[:, 0] *= 1 - s["oval"] * np.exp(-((P[:, 2] - 1.500) / .040) ** 2) * (1 - gl(-.03, .05, P[:, 1]))      # Wangen flacher, das Gesicht wird länglich und edel
     # Nase: schmaler und flacher, bezogen auf die Linie zwischen den Wangen
     nz, nh = L[30, 2], L[27, 2]
     fn = np.exp(-(P[:, 0] / .034) ** 2) * gl(L[33, 2] - .028, L[33, 2] + .002, P[:, 2]) * (1 - gl(nh - .004, nh + .04, P[:, 2])) * (P[:, 1] < -.05)
@@ -226,8 +228,9 @@ def gesicht(F, s, v, wer="frau"):
     def dazu(farbe_, g): C[:] = C + (farbe_ - C) * np.clip(g, 0, 1)[:, None]
     def fleck(x, z, bx, bz): return np.exp(-((np.abs(P[:, 0]) - x) / bx) ** 2 - ((P[:, 2] - z) / bz) ** 2) * (P[:, 1] < 0)
     dazu(rou, v.get("wangenrot", .50) * fleck(.078, 1.520, .032 * v.get("rotweit", 1), .022 * v.get("rotweit", 1))); dazu(rou, .36 * fleck(0, L[30, 2], .017, .013)); dazu(rou, .30 * GR["ears"])
-    dazu(tief, .60 * fleck(M[0], M[2] + r * 1.02, r * 1.3, r * .42)); dazu(tief, .48 * fleck(.016, M[2] + .002, .009, .030)); dazu(tief, .40 * fleck(.020, L[30, 2] - .004, .006, .008)); dazu(tief, .45 * fleck(.100, 1.478, .030, .024))
-    dazu(tief, .45 * fleck(0, L[57, 2] - .010, .016, .005)); dazu(tief, .5 * gl(1.412, 1.385, P[:, 2]))
+    sch = v.get("schatten", 1)
+    dazu(tief, sch * .60 * fleck(M[0], M[2] + r * 1.02, r * 1.3, r * .42)); dazu(tief, sch * .48 * fleck(.016, M[2] + .002, .009, .030)); dazu(tief, sch * .40 * fleck(.020, L[30, 2] - .004, .006, .008)); dazu(tief, sch * .45 * fleck(.100, 1.478, .030, .024))
+    dazu(tief, sch * .45 * fleck(0, L[57, 2] - .010, .016, .005)); dazu(tief, sch * .5 * gl(1.412, 1.385, P[:, 2]))
     dazu(hell, .55 * fleck(0, L[29, 2] + .006, .0045, .030)); dazu(hell, .40 * fleck(.066, 1.545, .020, .008)); dazu(hell, .30 * fleck(0, 1.425, .016, .010))
     dazu(np.array(misch(HAUT2, farbe("#6e2e1e"), .45)), dunkelheit)
     if v.get("nasenrot"): dazu(rou, v["nasenrot"] * fleck(0, L[30, 2], .024, .017))
@@ -248,7 +251,7 @@ def gesicht(F, s, v, wer="frau"):
         w.append(g)
     if "ort" in sys.argv: print("Mund", 0, L[62], L[66], "Auge", M, r)
     sock = VIER[(((GR["mouth_sock"] > .5) | (GR["upper_lip"] + GR["lower_lip"] > .5))[VIER].all(1)) & ~aussen[VIER].all(1) & (P[VIER][:, :, 1].max(1) < L[62, 1] + .035)]      # Mundhöhle, dunkel
-    wichtig = .22 * GR["ears"] + np.exp(-(np.linalg.norm((P - M * (1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(np.linalg.norm((P - M * (-1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(P[:, 0] / .040) ** 2 - ((P[:, 2] - 1.505) / .035) ** 2) * (P[:, 1] < -.08) + v.get("faltig", .5) * np.minimum(1, dunkelheit * 1.6) + .9 * np.exp(-(P[:, 0] / .036) ** 4 - ((P[:, 2] - mz) / .017) ** 4) * (P[:, 1] < -.08)
+    wichtig = .22 * GR["ears"] + np.exp(-(np.linalg.norm((P - M * (1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(np.linalg.norm((P - M * (-1, 1, 1)) * (1, .6, 1), axis=1) / (r * 1.5)) ** 2) + np.exp(-(P[:, 0] / .040) ** 2 - ((P[:, 2] - 1.505) / .035) ** 2) * (P[:, 1] < -.08) + v.get("faltig", .5) * np.minimum(1, dunkelheit * 1.6) + .9 * np.exp(-(P[:, 0] / v.get("mundfein", .036)) ** 4 - ((P[:, 2] - mz) / .017) ** 4) * (P[:, 1] < -.08)
     lege(F, P, C, w, nimm, wichtig, v.get("dreiecke", 3600)); lege(F, P, np.tile(np.array(farbe("#3a1014")), (len(P), 1)), [{"kopf": .6, "mund": .4}] * len(P), sock, None, 160)
     # Nasenlöcher schließen, sonst sieht man durch die Nase hindurch
     for k in schl:
@@ -312,7 +315,7 @@ def gesicht(F, s, v, wer="frau"):
     rnd = __import__("random").Random(5)
     for _ in range(v["sprossen"] * 3):
         x = .024 + .058 * rnd.random(); z, g = rnd.gauss(1.534, .0095) - .10 * max(0, x - .055), rnd.uniform(.0011, .0027)
-        F.kugel(auf(x, z, -.0002), (g, .0006, g), misch(HAUT2, farbe("#a04a28"), rnd.uniform(.30, .80)), 6, 3, gewichte=K)
+        F.kugel(auf(x, z, -.0002), (g, .0006, g), misch(HAUT2, farbe("#a04a28"), rnd.uniform(.30, .80) * v.get("sprossenkraft", 1)), *((5, 2) if KO.GROB else (6, 3)), gewichte=K)
     F.spiegeln(v0, len(F.p))
     return auf
 

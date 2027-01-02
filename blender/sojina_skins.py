@@ -53,18 +53,19 @@ def zotte(F, o, d, l, b, grund, gew, fall=.30):
 
 # ---------------------------------------------------------------- Gesichter: das aus dem Spiel mit Bemalung
 def bemalt(F, male=None, **anders):
-    v = {**GESICHTER["G"], **anders}; G = Kleidform(); KO.gesicht(G, {**v, "haar": BRAUEN})
-    auf = lambda x, z, ab=.0010: KO.vorn(x, z, v, ab)
+    haut = [None]; auf = lambda x, z, ab=.0010: haut[0](x, z, ab); G = [None]
     def strich(punkte, breit, c, mat=MATT, n=14, hoch=.0011):
         p = glaetten([(x, z, 0) for x, z in punkte], n); prof = [min(1, .25 + 4 * min(i, n - 1 - i) / (n - 1)) for i in range(n)]
         bahn = [auf(q.x, q.y) for q in p]; quer = [Vector((-(p[min(i + 1, n - 1)] - p[max(i - 1, 0)]).y, 0, (p[min(i + 1, n - 1)] - p[max(i - 1, 0)]).x)) for i in range(n)]
         R = []
         for o, q, k in zip(bahn, quer, prof):
             q = q.normalized() * breit * k; a, b = auf(o.x + q.x, o.z + q.z, .0006), auf(o.x - q.x, o.z - q.z, .0006); R.append([a, o - Y * hoch, b, o + Y * .003])
-        G.ringe(R, c, mat, KOPFG)
-    def punkt(x, z, r, c, mat=MATT): G.kugel(auf(x, z, 0), (r, .0018, r), c, 14, 6, mat, KOPFG)
-    if male: male(G, strich, punkt, auf)
-    G.p = [KT(p) for p in G.p]; anhaengen(F, G)
+        G[0].ringe(R, c, mat, KOPFG)
+    def punkt(x, z, r, c, mat=MATT): G[0].kugel(auf(x, z, 0), (r, .0018, r), c, 14, 6, mat, KOPFG)
+    def dazu(H, a):
+        haut[0] = a; G[0] = H
+        if male: male(H, strich, punkt, auf)
+    ST.gesicht(F, "G", dazu, **anders)
 
 
 @neu("Gesicht", "I")
@@ -75,7 +76,7 @@ def kriegsbemalung(F):
             for ph in (0, math.pi): strich([(q * (.026 + .080 * i / 16), 1.531 + .010 * i / 16 + .0085 * math.sin(ph + i * math.pi / 4)) for i in range(17)], .0030, BLAU, n=40)
             for d in (-.0165, .0165): strich([(q * .024, 1.531 + d), (q * .064, 1.536 + d), (q * .106, 1.541 + d)], .0022, BLAU)
             strich([(0, 1.668), (q * .022, 1.684), (q * .050, 1.698)], .0046, BLAU); strich([(0, 1.652), (q * .017, 1.665), (q * .037, 1.676)], .0030, BLAU)
-        strich([(0, 1.473), (0, 1.462), (0, 1.446)], .0034, BLAU)
+        strich([(0, 1.450), (0, 1.438), (0, 1.424)], .0034, BLAU)
     bemalt(F, m, sprossen=0)
 
 
@@ -92,14 +93,14 @@ def goldlinien(F):
 @neu("Gesicht", "K")
 def narbe(F):
     def m(G, strich, punkt, auf):
-        hell, rot = misch(HAUT, (1, .86, .80), .55), misch(HAUT2, KO.ROUGE, .55); p = [(-.086, 1.549), (-.073, 1.532), (-.064, 1.515), (-.049, 1.494)]
-        strich(p, .0050, rot, hoch=.0006); strich(p, .0025, hell, hoch=.0019)
+        hell, rot = misch(HAUT, (1, .86, .80), .55), misch(HAUT2, farbe("#8f3a2e"), .65); p = [(-.086, 1.549), (-.073, 1.532), (-.064, 1.515), (-.049, 1.494)]
+        strich(p, .0062, rot, hoch=.0006); strich(p, .0025, hell, hoch=.0019)
         for x, z in ((-.0765, 1.537), (-.0580, 1.506)): strich([(x + .0085, z + .0050), (x, z), (x - .0085, z - .0050)], .0015, rot, hoch=.0017, n=8)
     bemalt(F, m)
 
 
 @neu("Gesicht", "L")
-def smaragdaugen(F): bemalt(F, None, iris="#00c763", irisgross=.98, oben=GESICHTER["G"]["oben"] + 3, unten=GESICHTER["G"]["unten"] + 2)
+def smaragdaugen(F): bemalt(F, None, iris="#00c763", irisgross=1.08, auge=1.26, auf=.10)
 
 
 @neu("Gesicht", "M")

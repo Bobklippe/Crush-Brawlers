@@ -110,6 +110,7 @@ def sprung():
 
 def export():
     leeren(); netze = []
+    ST.GESICHT_GROB = True
     F = ST.baue("Koerper"); bogen(F); netze.append(F.netz("Koerper", kante=70, schatten=.20, strahlen=32))
     for b in ST.BUCHSTABEN:
         for t in ST.TEILE: netze.append(ST.baue(t, b).netz(f"{t}_{b}", kante=60 if t in ("Gesicht", "Haare", "Oberteil", "Unterteil") else 38, schatten=.16, strahlen=28))

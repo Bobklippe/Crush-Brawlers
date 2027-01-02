@@ -26,7 +26,7 @@ WEICHES = ("haar_", "rock_", "flecht", "ohr", "hammer")
 
 
 # So viele Dreiecke darf jedes Teil im Spiel behalten
-ZIEL = dict(Koerper=1500, Gesicht=5200, Krone=1500, Haare=9000, Oberteil=2300, Unterteil=2700, Schwert=1000, Stiefel=1300)
+ZIEL = dict(Koerper=1500, Gesicht=99999, Krone=1500, Haare=9000, Oberteil=2300, Unterteil=2700, Schwert=1000, Stiefel=1300)
 
 
 def duenne(F, ziel):
@@ -42,7 +42,7 @@ def duenne(F, ziel):
 
 
 def bauen():
-    TEILE_.VORN[0] = 60; TEILE_.SPAR[0] = True
+    TEILE_.VORN[0] = 60; TEILE_.SPAR[0] = True; KO.GROB = True
     G = Form()
     for t in ("Koerper", *WAHL):
         F = TEILE_.baue(t, WAHL.get(t)); n0 = len(G.p); vorher = sum(len(f) - 2 for f in F.f)

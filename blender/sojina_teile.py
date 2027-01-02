@@ -33,11 +33,11 @@ GELENKE = {
     "hals": ((0, .008, 1.46), (0, .008, 1.527), "brust"), "kopf": ((0, .005, 1.527), (0, 0, 1.92), "hals"),
     "oberarm.L": ((.182, .005, 1.402), (.252, .005, 1.140), "brust"), "unterarm.L": ((.252, .005, 1.140), (.312, -.020, .905), "oberarm.L"), "hand.L": ((.312, -.020, .905), (.330, -.030, .80), "unterarm.L"),
     "oberschenkel.L": ((.092, 0, .97), (.100, -.006, .53), "huefte"), "unterschenkel.L": ((.100, -.006, .53), (.105, .014, .115), "oberschenkel.L"), "fuss.L": ((.105, .014, .115), (.112, -.16, .04), "unterschenkel.L"),
-    "lid.L": (tuple(KT((.0565, -.095, 1.584))), tuple(KT((.0565, -.17, 1.584))), "kopf"), "braue.L": (tuple(KT((.062, -.14, 1.665))), tuple(KT((.062, -.19, 1.665))), "kopf"),
+    "lid.L": (tuple(KT((.0565, -.1095, 1.584))), tuple(KT((.0565, -.18, 1.584))), "kopf"), "braue.L": (tuple(KT((.060, -.14, 1.630))), tuple(KT((.060, -.20, 1.630))), "kopf"),
 }
 for n in [n for n in GELENKE if n.endswith(".L")]:
     a, b, e = GELENKE[n]; GELENKE[n[:-1] + "R"] = ((-a[0], *a[1:]), (-b[0], *b[1:]), e.replace(".L", ".R"))
-GELENKE["mund"] = (tuple(KT((0, -.12, 1.475))), tuple(KT((0, -.18, 1.475))), "kopf")
+GELENKE["mund"] = (tuple(KT((0, -.13, 1.477))), tuple(KT((0, -.19, 1.477))), "kopf")
 FAUST = Vector((.302, -.028, .832))          # Mitte der geschlossenen linken Hand
 GRIFF = Vector((-FAUST.x, FAUST.y, FAUST.z))
 GELENKE["griff"] = (tuple(GRIFF), tuple(GRIFF - Y * .2), "hand.R")
@@ -174,9 +174,29 @@ for _g in GESICHTER.values(): _g.update(irisgross=.84, strich=7.5, unterstrich=T
 BRAUEN = (farbe("#5a4122"), farbe("#8a6a3c"))
 
 
-def gesicht(F, b):
-    G = Kleidform(); KO.gesicht(G, {**GESICHTER[b], "haar": BRAUEN})
-    G.p = [KT(p) for p in G.p]; anhaengen(F, G)
+# Gesicht mit echter Anatomie (echtkopf.py, Frauenkopf). Die alten Fassungen stehen in Git vor dem 02.01.2027.
+# Edel, kühl und stark: gerade Nase, kräftiger weicher Kiefer, ruhiger Mund, tiefe Brauen nah am Mandelauge
+ECHT = dict(auf=.02, schraeg=.0026, auge=1.25, nase=(.74, .96), hoecker=.0022, kiefer=.29, oval=.085, weich=12, voll=.98, mund=.74, laecheln=.0058, iris=.60, braue=.84, brauhoch=.0235, kinn=1.413, froh=.08)
+ECHT_EIGEN = {"A": dict(laecheln=.0042, auf=.06, brauhoch=.026), "B": dict(laecheln=.0008, auf=-.06, froh=0, brauhoch=.0215, kiefer=.22), "C": dict(laecheln=.0075, froh=.10, auf=.14, auge=1.24, brauhoch=.029, kiefer=.26, hoecker=.0008),
+              "D": dict(kiefer=.16, hoecker=.0045, nase=(.84, 1.02), braue=.95, auf=-.02, kinn=1.410), "E": dict(laecheln=.0065, froh=.08, auf=.06), "F": dict(kiefer=.31, voll=1.08, nase=(.70, .90), hoecker=.0008, auge=1.25, braue=.66), "G": {}}
+
+
+GESICHT_GROB = False      # nur das Gesicht sparsam, für die Skin-Teile
+
+
+def gesicht(F, b, male=None, **anders):
+    """male(G, auf) legt Zusätze auf die Haut, noch in den Maßen des kleinen Schädels. `anders`: Farben oder Formwerte aus ECHT."""
+    import echtkopf      # erst hier, es übernimmt die Hautfarben beim Laden
+    s, v = {**ECHT, **ECHT_EIGEN[b]}, {**GESICHTER[b], "irisgross": 1}
+    for k, w in anders.items(): (s if k in s and k != "iris" else v)[k] = w
+    def braue(G, auf):
+        """Innen tief, schlanker Bogen, nach außen spitz: entschlossen, nicht böse."""
+        z = auf.ort["braue"]; bb = bez([(.0185, 0, z - .0075), (.060, 0, z + .0130), (.105, 0, z - .0035)], 11); k = s["braue"]
+        G.schlauch([auf(q.x, q.z, .0012) for q in bb], [(.0068 * k * q, .0022 * (.4 + .6 * q)) for q in (.50, .88, 1, .98, .92, .82, .70, .56, .42, .26, .06)], [misch(*BRAUEN, .05 + .05 * i) for i in range(11)], 8, MATT, {"braue.L": 1}, quer=(0, 0, 1), eck=2.4)
+    alt, KO.GROB = KO.GROB, KO.GROB or GESICHT_GROB
+    G = Kleidform(); auf = echtkopf.gesicht(G, s, {**v, "ohrring": False, "hals": False, "eigene_braue": braue, "wangenrot": .52, "rotweit": 1.15, "schatten": 1.35, "mundfein": .052, "dreiecke": 4300, "sprossenkraft": .62, "nasenrot": 0}, "frau"); KO.GROB = alt
+    if male: male(G, auf)
+    G.p = [KT(p) for p in G.p]; anhaengen(F, G); return auf
 
 
 def anhaengen(F, G):
