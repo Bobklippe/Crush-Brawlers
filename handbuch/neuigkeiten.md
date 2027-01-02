@@ -72,6 +72,16 @@ So geht’s ohne Lobby: Im Hauptmenü auf „Crush wechseln“ tippen.
 
 ## Menüs, Lobby und Online
 
+### „Gegner suchen“ steht jetzt in der Lobby
+
+Bisher steckte die Suche nach einem fremden Gegner im Spielerprofil. Jetzt steht sie dort, wo man online spielt: gleich neben „Link teilen“.
+
+1. Im Hauptmenü die Lobby öffnen.
+2. Auf „Gegner suchen“ tippen. Der Knopf zeigt, wie lange ihr schon sucht.
+3. Sucht noch jemand, kommt ihr von selbst zusammen in eine Lobby. Crush wählen, „Bereit“ tippen, fertig.
+
+Beim Warten könnt ihr Skin und Farbe wechseln. Nochmal antippen beendet die Suche, und sie endet auch, sobald ein Freund in eure Lobby kommt. Man braucht ein Konto, denn der Kampf zählt für die Rangliste.
+
 ### Neues Hauptmenü mit großem Spielen-Knopf | hauptmenue.jpg
 
 Der große goldene Knopf merkt sich, was ihr zuletzt gespielt habt, und bringt euch mit einem Tipp wieder dorthin. Darunter stehen alle Spielarten, ganz unten Rangliste und Clan. „Spiel verlassen“ findet ihr jetzt in den Einstellungen, das ist der Knopf mit den drei Strichen oben rechts.

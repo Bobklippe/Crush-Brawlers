@@ -785,3 +785,8 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
 .konto .ringwahl button:hover, .konto .ringwahl button:focus-visible { background: #3a2663; outline: 3px solid var(--papier); }
 .rang .konto .werte { flex-wrap: wrap; } .rang .konto .werte > div { flex: 1 0 auto; }
 @media (max-width: 760px), (max-height: 420px) { .ringwahl i { width: 91px; height: 44px; } .ringwahl .waehlt i { width: 66px; height: 32px; } .konto .ringwahl button { font-size: 17px; } }
+/* Gegnersuche in der Lobby: läuft sie, pulsiert der Knopf und zeigt die Wartezeit */
+.raum .suche, .raum .suche:focus { background: #14806f; color: var(--papier); }
+.raum .suche.laeuft { display: inline-flex; align-items: center; gap: 10px; background: #2f8f83; animation: suchpuls 1.6s ease-in-out infinite; } .raum .suche b { font-variant-numeric: tabular-nums; }
+@keyframes suchpuls { 50% { box-shadow: 0 0 0 6px rgb(95 225 205 / 0.28); } }
+@media (prefers-reduced-motion: reduce) { .raum .suche.laeuft { animation: none; } }

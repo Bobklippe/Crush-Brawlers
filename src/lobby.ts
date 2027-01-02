@@ -1,5 +1,5 @@
 import { ARENA_WAHL, type ArenaName } from './regeln/arena';
-import { ANTWORT } from './rangliste';
+import { ANTWORT, GRUND } from './rangliste';
 import { aendere, einstellungen, WAHL, type Wahl } from './einstellungen';
 import { skinCode } from './skins';
 import { hinterlege } from './skinfoto';
@@ -9,7 +9,7 @@ import { Chat } from './chat';
 import { begruesse } from './klang/geschehen';
 import { ton } from './klang/ton';
 import { einsetzen, schreibeName, type Kuerzel } from './namen';
-import { konto } from './netz/konto';
+import { Ablehnung, konto } from './netz/konto';
 import { freunde } from './netz/freunde';
 import { meldungen } from './netz/meldungen';
 import { FASSUNG, type Spielraum } from './netz/spielraum';
@@ -68,7 +68,7 @@ export class Lobby {
   private hinweisText = '';
   private hinweisUhr = 0;
 
-  constructor(private readonly h: { verlasse(): void; anmelden(): void; vollbild(): void; umkleide(): void }) {
+  constructor(private readonly h: { verlasse(): void; anmelden(): void; vollbild(): void; umkleide(): void; gefunden(code: string): void }) {
     Object.assign(this.name, { type: 'text', autocomplete: 'off', maxLength: 48, enterKeyHint: 'send' });
     this.name.spellcheck = false;
     this.name.dataset.platzhalter = 'freundName';
@@ -85,9 +85,11 @@ export class Lobby {
   }
 
   zeige(r: Spielraum | null): void {
-    if (r !== this.raum) { this.seite = 'lobby'; this.schritt = ''; this.hinweisText = ''; freunde.antwort = null; this.chat.leere(); this.ungelesen = 0; this.blasen.clear(); this.vorschlag = null; this.schliesse(); }
+    if (r !== this.raum) { this.seite = 'lobby'; this.schritt = ''; this.hinweisText = ''; freunde.antwort = null; this.chat.leere(); this.ungelesen = 0; this.blasen.clear(); this.vorschlag = null; this.schliesse(); this.sucheEnde(); }
     this.raum = r;
     const s = r?.stand;
+    // Jemand ist hereingekommen oder die Lobby ist zu: Ein fremder Gegner wird nicht mehr gebraucht
+    if (r?.zu || (s && s.leute.length > 1)) this.sucheEnde();
     if (s && s.schritt !== this.schritt) {
       this.schritt = s.schritt;
       // Wer gerade etwas schreibt, wird nicht herausgerissen
@@ -223,6 +225,7 @@ export class Lobby {
     const s = this.raum!.stand!, chef = s.leute.find((m) => m.sitz === s.chef);
     if (this.hinweisText) return wort('p', 'hinweis neu', this.hinweisText);
     if (s.leute.some((m) => m.fassung !== FASSUNG)) return el('p', 'hinweis', 'raumFassung');
+    if (this.seit) return el('p', 'hinweis', 'suchtHinweis');
     if (s.leute.length < 2) return el('p', 'hinweis', konto.angemeldet ? 'raumAllein' : 'raumWartet');
     if (s.leute.some((m) => m.kaempft && m.sitz !== s.ich)) return el('p', 'hinweis', 'raumKaempft');
     if (this.seite === 'lobby') return this.chef ? el('p', 'hinweis', 'raumWeiter') : wort('p', 'hinweis', einsetzen(text('raumWartetChef'), nameVon(chef?.name ?? null, s.chef)));
@@ -245,6 +248,54 @@ export class Lobby {
     return k;
   }
 
+  // ---- Gegnersuche: Ein fremder Spieler mit ähnlich vielen Punkten, für alle, die allein in der Lobby sind
+
+  /** Seit wann gesucht wird, 0 heißt: gar nicht. */
+  private seit = 0;
+  private uhr = 0;
+  private lauf = 0;
+
+  private suchknopf(): HTMLElement {
+    const k = knopf('suche', 'gegnerSuchen', 'gegner', () => { if (!konto.angemeldet) this.h.anmelden(); else { if (this.seit) this.sucheEnde(); else this.suche(); this.male(); } });
+    if (this.seit) this.zeigeUhr(k);
+    return k;
+  }
+  private zeigeUhr(k: HTMLElement | null): void {
+    if (!k) return;
+    const s = Math.floor((Date.now() - this.seit) / 1000);
+    k.classList.add('laeuft');
+    delete k.dataset.text;
+    k.replaceChildren(el('span', '', 'sucht'), wort('b', '', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`));
+  }
+  private suche(): void {
+    const lauf = ++this.lauf;
+    this.seit = Date.now();
+    let n = 0;
+    const frage = async (): Promise<void> => {
+      // Jede Sekunde die Uhr, nur alle drei Sekunden eine Anfrage an den Server
+      if (n++ % 3 === 0) try {
+        const r = await konto.suche(einstellungen.figuren[0], FASSUNG);
+        if (lauf !== this.lauf) return;
+        if (r.raum) { this.seit = 0; this.lauf++; this.h.gefunden(r.raum); return; }
+      } catch (e) {
+        if (lauf !== this.lauf) return;
+        this.sucheEnde();
+        this.hinweis(text(GRUND[e instanceof Ablehnung ? e.grund : 'netz']));
+        return;
+      }
+      this.zeigeUhr(this.el.querySelector<HTMLElement>('.suche'));
+      this.uhr = window.setTimeout(() => void frage(), 1000);
+    };
+    void frage();
+  }
+  sucheEnde(): void {
+    if (!this.seit) return;
+    clearTimeout(this.uhr);
+    this.seit = 0;
+    this.lauf++;
+    void konto.suche('tilda', FASSUNG, true).catch(() => undefined);
+  }
+
   // ---- Seite „Leute“
 
   private leuteSeite(): HTMLElement[] {
@@ -264,6 +315,7 @@ export class Lobby {
       ? knopf('kampflos', 'lobbyWeiter', 'weiter', () => { this.seite = 'kampf'; r.sage({ art: '#regeln', schritt: 'kampf' }); this.male(); })
       : knopf('kampflos', 'lobbyWeiter', 'weiter', () => { this.seite = 'kampf'; this.male(); }));
     k.push(this.teilen());
+    if (s.leute.length < 2) k.push(this.suchknopf());
     links.append(this.unten(k));
     const spalten = el('div', 'spalten');
     spalten.append(links, this.freundeliste());

@@ -48,7 +48,7 @@ const vorspann = new Vorspann(spielfeld);
 let welt: Welt | null = null;
 /** Spiel verlassen, aber das Fenster durfte nicht zugehen: Nichts rechnet oder klingt mehr. */
 let ruht = false;
-const lobby = new Lobby({ verlasse: zumTitel, anmelden: () => oberflaeche.oeffneRangliste(), vollbild: vollbildBeiFinger, umkleide: () => oberflaeche.zeigeUmkleide() });
+const lobby = new Lobby({ verlasse: zumTitel, anmelden: () => oberflaeche.oeffneRangliste(), vollbild: vollbildBeiFinger, umkleide: () => oberflaeche.zeigeUmkleide(), gefunden: (code) => { betrete(code, true); oberflaeche.zeigeRaum(true); } });
 const post = new Post({ beitreten: (code) => { zumTitel(); betrete(code); }, clan: () => oberflaeche.oeffneClan() });
 const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe(), starte, zumTitel, {
   drehe: (weg, dt) => welt?.dreheHeld(weg, dt),
@@ -59,7 +59,6 @@ const oberflaeche = new Oberflaeche(spielfeld, lobby.el, () => welt?.neueStufe()
   get rueckblick() { return merktTeam() && modus !== 'ueben' ? () => { schreibeWeg(); void gemerkt.finally(() => { location.href = 'arena.html?rueckblick'; }); } : null; },
   seiteZurueck: () => lobby.seiteZurueck(),
   ruhe: (an) => { ruht = an; if (an && raum) verlasseRaum(); ton.ruhe(an); },
-  gefunden: (code) => betrete(code, true),
   konto: () => { freunde.richteEin(); raum?.meldeDich(); },
   // Neues Kürzel: Auch die Lobby soll es zeigen
   clanNeu: () => { raum?.meldeDich(); if (konto.angemeldet) void konto.lade().catch(() => undefined); },
@@ -346,6 +345,7 @@ function betrete(code: string, schnell = false): void {
   zeigeLobby();
 }
 function verlasseRaum(): void {
+  lobby.sucheEnde();
   raum?.verlasse();
   raum = gleich = null;
   ich = 0;

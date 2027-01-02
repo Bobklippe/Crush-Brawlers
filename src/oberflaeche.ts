@@ -109,7 +109,7 @@ export class Oberflaeche {
   offen = false;
 
   constructor(private readonly wurzel: HTMLElement, raum: HTMLElement, beiQualitaet: () => void, private readonly beiStart: (m: Modus) => void, private readonly beiTitel: () => void,
-    private readonly online: { drehe(weg: number, dt: number): void; oeffne(): void; verlasse(): void; zurueck(): void; gefunden(raum: string): void; konto(): void; clanNeu(): void; seiteZurueck(): boolean; ruhe(an: boolean): void; readonly rueckblick: (() => void) | null }) {
+    private readonly online: { drehe(weg: number, dt: number): void; oeffne(): void; verlasse(): void; zurueck(): void; konto(): void; clanNeu(): void; seiteZurueck(): boolean; ruhe(an: boolean): void; readonly rueckblick: (() => void) | null }) {
     this.raum = raum;
     const [a = '', b = ''] = text('titel').split(' ');
     const logo = el('h1');
@@ -129,7 +129,7 @@ export class Oberflaeche {
       this.wahl.append(k);
     }
     if (SERVER) {
-      const r = this.rang = new Rangliste({ offen: (an) => { this.offen = an; }, raum: online.gefunden, konto: online.konto });
+      const r = this.rang = new Rangliste({ offen: (an) => { this.offen = an; }, konto: online.konto });
       const l = et('button', 'neben rangknopf', 'rangliste');
       l.type = 'button';
       l.addEventListener('click', () => r.oeffne());

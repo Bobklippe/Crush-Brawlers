@@ -3,7 +3,6 @@ import { ANLEITUNGEN } from './anleitung';
 import { Ablehnung, konto, type Grund, type Zeile } from './netz/konto';
 import { gibSkinsFrei, gleicheAb } from './skins';
 import { einsetzen, schreibeName } from './namen';
-import { FASSUNG } from './netz/spielraum';
 import { beschrifte, text, type TextSchluessel } from './texte';
 import { bildnis } from './bildnisse';
 import { KLEIDER } from './farben';
@@ -36,7 +35,7 @@ export function zeigeMeldung(m: HTMLElement, s: TextSchluessel): void {
   m.scrollIntoView({ block: 'center' });
 }
 
-/** Fenster mit Rangliste, Konto und Gegnersuche. */
+/** Fenster mit Rangliste und Konto. */
 export class Rangliste {
   readonly fenster = el('dialog', 'menue rang');
   private readonly tafel = el('ol', 'plaetze');
@@ -44,10 +43,9 @@ export class Rangliste {
   private readonly reiter: HTMLButtonElement[] = [];
   private figur: Wahl | 'alle' = 'alle';
   private neu = false;
-  private sucht = 0;
   private zuletzt = konto.zeichen;
 
-  constructor(private readonly h: { offen(an: boolean): void; raum(code: string): void; konto(): void }) {
+  constructor(private readonly h: { offen(an: boolean): void; konto(): void }) {
     const wahl = el('div', 'reiterwahl');
     for (const f of ['alle', ...WAHL] as const) {
       const k = knopf('', 'alle', () => { this.figur = f; void this.ladeListe(); });
@@ -60,7 +58,7 @@ export class Rangliste {
     const beide = el('div', 'spalten');
     beide.append(links, this.konto);
     this.fenster.append(el('h2', '', 'rangliste'), beide, zurueckKnopf(() => { if (this.konto.querySelector('.unterseite')) this.male(); else this.fenster.close(); }));
-    this.fenster.addEventListener('close', () => { this.beende(); h.offen(false); });
+    this.fenster.addEventListener('close', () => h.offen(false));
   }
 
   oeffne(): void {
@@ -113,9 +111,8 @@ export class Rangliste {
         werte.append(d);
       }
     }
-    const suche = knopf('haupt suche', 'gegnerSuchen', () => { if (this.sucht) this.beende(); else this.suche(suche); });
     const unten = el('div', 'klein');
-    unten.append(knopf('', 'nameAendern', () => this.frageName()), knopf('', 'abmelden', () => { this.beende(); void konto.abmelden().then(() => { this.male(); void this.ladeListe(); }); }), knopf('', 'kontoLoeschen', () => this.frageLoeschen()));
+    unten.append(knopf('', 'nameAendern', () => this.frageName()), knopf('', 'abmelden', () => { void konto.abmelden().then(() => { this.male(); void this.ladeListe(); }); }), knopf('', 'kontoLoeschen', () => this.frageLoeschen()));
     const bild = el('button', 'meinBild'), kopf = el('div', 'kopf'), wer = el('div');
     bild.type = 'button';
     bild.title = text('bildAendern');
@@ -125,13 +122,12 @@ export class Rangliste {
     bild.disabled = !p;
     wer.append(name, platz);
     kopf.append(bild, wer);
-    return [kopf, werte, ringwahl(), suche, this.meldung, el('p', 'hilfe', 'rangHilfe'), unten];
+    return [kopf, werte, ringwahl(), this.meldung, el('p', 'hilfe', 'rangHilfe'), unten];
   }
 
   /** Spielerbild aussuchen: erst die Figur, dann ihr Design. Oben sieht man es so, wie es die anderen sehen. */
   private waehleBild(): void {
     if (!konto.profil) return;
-    this.beende();
     const p = konto.profil, jetzt = { ...p.bild }, f = el('form', 'bildwahl unterseite'), kopf = el('div', 'kopf'), gross = el('i', 'meinBild'), wer = el('div'), figuren = el('div', 'figuren'), designs = el('div', 'designs'), ja = el('button', 'haupt', 'clanSpeichern');
     const rund = (ort: HTMLElement, name: () => string, tu: () => void) => {
       const k = el('button', 'rund');
@@ -158,7 +154,6 @@ export class Rangliste {
   }
 
   private frageName(): void {
-    this.beende();
     const f = el('form', 'unterseite'), n = this.feld('spielername', 'text', 'off'), ja = el('button', 'haupt', 'nameAendern'), ab = konto.profil?.umbenennenAb ?? 0;
     n.ein.maxLength = 48;
     n.ein.value = konto.profil?.name ?? '';
@@ -177,7 +172,6 @@ export class Rangliste {
   }
 
   private frageLoeschen(): void {
-    this.beende();
     const f = el('form', 'unterseite'), p = this.feld('passwort', 'password', 'current-password'), ja = el('button', 'haupt', 'kontoLoeschen');
     f.append(el('p', 'hilfe', 'loeschFrage'), p.zeile, this.meldung, ja);
     this.sende(f, ja, async () => { const wer = konto.kennung; await konto.loesche(p.ein.value); await gibSkinsFrei(wer); });
@@ -228,32 +222,5 @@ export class Rangliste {
       beschrifte(this.meldung, 'moment');
       tu().then(() => { this.male(); void this.ladeListe(); }, (e: unknown) => { k.disabled = false; this.melde(e); });
     });
-  }
-
-  private suche(k: HTMLButtonElement): void {
-    const seit = Date.now(), lauf = ++this.lauf;
-    const frage = async (): Promise<void> => {
-      try {
-        const r = await konto.suche(einstellungen.figuren[0], FASSUNG);
-        if (lauf !== this.lauf) return;
-        if (r.raum) { this.sucht = 0; this.lauf++; this.fenster.close(); this.h.raum(r.raum); return; }
-        const s = Math.round((Date.now() - seit) / 1000);
-        k.dataset.text = '';
-        k.textContent = `${text('sucht')} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-        beschrifte(this.meldung, 'suchtHinweis');
-        this.sucht = window.setTimeout(() => void frage(), 2500);
-      } catch (e) { if (lauf === this.lauf) { this.beende(); this.male(); this.melde(e); } }
-    };
-    this.sucht = -1;
-    void frage();
-  }
-  private lauf = 0;
-  private beende(): void {
-    if (!this.sucht) return;
-    clearTimeout(this.sucht);
-    this.sucht = 0;
-    this.lauf++;
-    void konto.suche('tilda', FASSUNG, true).catch(() => undefined);
-    if (konto.angemeldet) this.male();
   }
 }
