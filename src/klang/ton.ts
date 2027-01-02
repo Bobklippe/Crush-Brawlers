@@ -47,7 +47,7 @@ class Ton {
   private jubelBis = 0;
   private geraeusche: Aufnahme | null = null;
   private stimme: Aufnahme | null = null;
-  /** Rufe der anderen Figuren, wenn sie gepackt werden. */
+  /** Rufe der anderen Figuren, wenn sie gepackt werden oder ein Leben verlieren. */
   private packrufe: Aufnahme | null = null;
   private readonly stuecke = new Map<string, Aufnahme>();
   private laeuft: { was: Kampfstueck; laut: GainNode; quellen: AudioBufferSourceNode[]; seit: number } | null = null;
@@ -116,7 +116,6 @@ class Ton {
       ]);
       vorne();
       this.beginne();
-      await this.holeJubel(this.will ?? was);
       this.vorneFertig = true;
       void this.hole('stimme-rufe').then((a) => { this.packrufe = a; }, () => undefined);
       if (this.stimmeGewollt || einstellungen.figuren.includes('adnaya')) await this.holeStimme();
@@ -188,7 +187,6 @@ class Ton {
       for (const alt of ALLE) if (alt !== was) for (const n of spuren(alt)) this.stuecke.delete(datei(alt, n));
       for (const [n, a] of neu) this.stuecke.set(n, a);
       this.beginne();
-      if (this.vorneFertig) void this.holeJubel(was).catch(() => undefined);
     } catch { if (this.holt === was) this.holt = null; }
   }
 
@@ -243,7 +241,7 @@ class Ton {
   rufe(name: Ruf, a: Art = {}): { stopp: () => void; dauer: number } {
     return this.naechster(`ruf-${name}`, ADNAYA_RUFE[name], this.stimme, a);
   }
-  /** Ruf einer anderen Figur, wenn sie gepackt wird. Auch hier kommt nie zweimal hintereinander derselbe. */
+  /** Ruf einer anderen Figur, wenn sie gepackt wird oder ein Leben verliert. Auch hier kommt nie zweimal hintereinander derselbe. */
   rufeGepackt(figur: string, art: Packruf, a: Art = {}): { stopp: () => void; dauer: number } {
     const l = FIGURENRUFE[figur]?.[art];
     return l?.length ? this.naechster(`ruf-${figur}-${art}`, l, this.packrufe, a) : { stopp: () => {}, dauer: 0 };
@@ -357,7 +355,7 @@ class Ton {
     this.schichten.forEach((g, i) => g.gain.setTargetAtTime(this.anteil(i), this.ctx!.currentTime, steigt ? 0.35 : 0.8));
   }
 
-  /** Rauswurf: Auf dem nächsten Schlag setzt alles außer dem Schlagzeug aus, und die Belohnungsmelodie erklingt. */
+  /** Spielt zurzeit nirgends: Beim Rauswurf ruft seit 2. Januar 2027 der Verlierer (`geschehen.ts`). Auf dem nächsten Schlag setzt alles außer dem Schlagzeug aus, und die Belohnungsmelodie erklingt. */
   belohne(): void {
     const ctx = this.ctx, l = this.laeuft, m = l && this.stuecke.get(STUECKE[l.was].jubel), SCHLAG = l ? STUECKE[l.was].schlag : 1;
     if (ctx && l && !m) void this.holeJubel(l.was).catch(() => undefined);

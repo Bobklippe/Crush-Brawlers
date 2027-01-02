@@ -14,7 +14,7 @@ const GRUPPEN = [['boden', 'Schläge am Boden'], ['wucht', 'Wuchtschläge'], ['l
 /** Was jede Figur außer Schlagen noch kann. Das Ereignis sagt, wann der Klang einsetzt. */
 export const ALLGEMEIN = {
   rennen: ['Rennen, Schritte', ''], sprung: ['Springen', 'sprung'], doppelsprung: ['Doppelsprung', 'doppelsprung'], landung: ['Landen', 'landung'], schild: ['Schild hochnehmen', 'schild'],
-  ausweichen: ['Ausweichrolle', 'ausweichen'], kante: ['An der Kante festhalten', 'kante'], getroffen: ['Getroffen werden', 'treffer'], hinaus: ['Hinausfliegen', 'hinaus'], gepackt: ['Gepackt werden, Ruf', 'gepackt'],
+  ausweichen: ['Ausweichrolle', 'ausweichen'], kante: ['An der Kante festhalten', 'kante'], getroffen: ['Getroffen werden', 'treffer'], hinaus: ['Hinausfliegen', 'hinaus'], verlust: ['Leben verlieren, Ruf', 'hinaus'], gepackt: ['Gepackt werden, Ruf', 'gepackt'],
 } as const;
 type Allgemein = keyof typeof ALLGEMEIN;
 
@@ -78,7 +78,7 @@ export function fuehreVor(f: Wahl, id: string, { nah = false, ganz = false, lang
     case 'kante': luft(-900, { x: dach.rechts + 420, blick: -1 }); vorlauf = 0; eingabe = (s) => (s < 50 ? druecke(['zurueck']) : NICHTS); break;
     case 'getroffen': Object.assign(o, { x: k.x + 850, blick: -1 }); andere = (s) => (s < 2 ? { x: -100, y: 0, tasten: Taste.Angriff } : NICHTS); break;
     case 'gepackt': Object.assign(o, { x: k.x + 700, blick: -1 }); andere = (s) => (s < 2 ? druecke(['schild', 'angriff']) : NICHTS); break;
-    case 'hinaus': luft(3000, { x: BAU.grenze.rechts - 3500, vx: 260, vy: 60 }); vorlauf = 0; break;
+    case 'hinaus': case 'verlust': luft(3000, { x: BAU.grenze.rechts - 3500, vx: 260, vy: 60 }); vorlauf = 0; break;
     default: break;
   }
   const staende = [kopiere(z)], ereignisse: Ereignis[][] = [[]], art = allgemein ? ALLGEMEIN[allgemein][1] : 'schlag';

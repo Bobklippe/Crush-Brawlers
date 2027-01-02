@@ -30,8 +30,9 @@ const RUFE: Partial<Record<number, Ruf>> = {
   [Schlag.LuftNeutral]: 'luft', [Schlag.LuftVorn]: 'luft', [Schlag.LuftHinten]: 'luft', [Schlag.LuftHoch]: 'luft', [Schlag.LuftTief]: 'ltief',
   [Schlag.WuchtSeite]: 'wseite', [Schlag.WuchtHoch]: 'whoch', [Schlag.WuchtTief]: 'wtief', [Schlag.SpezialSeite]: 'sseite', [Schlag.SpezialHoch]: 'shoch', [Schlag.SpezialTief]: 'stief', [Schlag.SpezialSturz]: 'sturz',
 };
+type Packart = Exclude<Packruf, 'verlust'>;
 /** Adnaya ruft auch hochgehoben nur mit ihren echten Aufnahmen: erst ein kurzer Schreck, dann Trotz. */
-const ADNAYA_GEPACKT: Record<Packruf, readonly Ruf[]> = { schreck: ['luftsprung', 'sprung'], lustig: ['stief', 'schild'] };
+const ADNAYA_GEPACKT: Record<Packart, readonly Ruf[]> = { schreck: ['luftsprung', 'sprung'], lustig: ['stief', 'schild'] };
 /** Nach so vielen Sekunden in fremden Händen kommt der erste lustige Laut, danach in diesem Abstand der nächste. */
 const PROTEST = { erst: 0.75, dann: 1.5 };
 /** Sie hat nur einen Mund: Wichtigeres unterbricht, Unwichtigeres wartet nicht, sondern entfällt. */
@@ -72,7 +73,7 @@ export class Geschehen {
   private rufe(wer: number, ruf: Ruf, rang: number, x: number, nach = 0, danach = false): void { this.sprich(wer, rang, nach, danach, (spaet) => ton.rufe(ruf, { ort: x / 19000, hoehe: streue(1, 0.025), nach: spaet })); }
 
   /** Wer gepackt wird, erschrickt hörbar, und wer oben hängt, schimpft auf seine Art. */
-  private gepackt(wer: number, f: Wahl, art: Packruf, x: number): void {
+  private gepackt(wer: number, f: Wahl, art: Packart, x: number): void {
     if (f === 'adnaya') { const l = ADNAYA_GEPACKT[art]; this.rufe(wer, l[this.packnr++ % l.length]!, RANG.schmerz, x); return; }
     this.sprich(wer, RANG.schmerz, 0, false, (nach) => ton.rufeGepackt(f, art, { ort: x / 19000, hoehe: streue(1, 0.05), nach }));
   }
@@ -239,12 +240,13 @@ export class Geschehen {
         case 'gespiegelt': spiele('spiegel'); break;
         case 'konter': spiele('konter', { hoehe: 1 }); ton.ducke(0.5, 0.4); break;
         case 'hinaus': {
-          rufe('raus', RANG.gross);
+          // Wer ein Leben verliert, schreit auf seine Art. Die Musik macht so lange Platz
+          if (!ton.spieleZug(wer, 'verlust', { ort })) { if (klein) rufe('raus', RANG.gross); else this.sprich(e.wer, RANG.gross, 0.06, false, (nach) => ton.rufeGepackt(wer, 'verlust', { ort, hoehe: streue(1, 0.03), nach })); }
           // Hat Adnaya nachgeholfen, verabschiedet sie sich
           const s = this.schuld[e.wer], t = s && s.von !== e.wer && z.schritt - s.wann < 360 ? z.kaempfer[s.von] : undefined;
           if (t && figur(s!.von) === 'adnaya') this.rufe(s!.von, 'tschuess', RANG.gross, t.x, 0.2);
           this.schuld[e.wer] = undefined;
-          spiele('hinaus', { hoehe: 1 }); ton.ducke(0.4, 0.5); if (z.phase === Phase.Kampf) ton.belohne(); break;
+          spiele('hinaus', { hoehe: 1, laut: 0.8 }); ton.ducke(0.3, 1.5); break;
         }
       }
     }

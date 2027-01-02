@@ -34,6 +34,20 @@ Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagie
 - **Tilda:** Laufangriff und Luftangriff nach unten sind stärker.
 - **Sojina:** Schlag nach oben in der Luft und der letzte Geisterritter sind etwas schwächer.
 
+## Musik und Klang
+
+### Wer ein Leben verliert, schreit
+
+Bisher spielte beim Verlieren eines Lebens eine Triumphmelodie. Die ist dort weg. Jetzt schreit der Verlierer auf seine eigene Art und stürzt hörbar in die Ferne. Jeder Crush hat drei Schreie, die sich abwechseln.
+
+- **Tilda:** heller Panikschrei, aufgeregtes Whoa-whoa-whoa oder ein Schrei mit fallender Pfeife.
+- **Onno:** tiefes Brüllen, Untergang mit Blubbern oder mit müdem Nebelhorn.
+- **Beepbob:** Schrei mit Alarm im Anzug, der Strom fällt aus, oder er überschlägt sich.
+- **Sojina:** langer königlicher Schrei, ein empörtes Nein oder ein Opernschrei.
+- **Adnaya:** ruft weiter mit ihrer echten Aufnahme.
+
+Im Klang-Editor steht dafür die neue Zeile „Leben verlieren, Ruf“ mit fünf Vorschlägen je Crush.
+
 ## Skins und Aussehen
 
 ### Jeder Crush hat einen Ring in seiner Farbe | ringe.jpg
