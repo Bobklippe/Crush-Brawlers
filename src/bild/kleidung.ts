@@ -21,7 +21,7 @@ export function faerbeUm(figur: Object3D, name: FigurName, art = 1, ton = 0): vo
       const rot = h.h < 0.016 || h.h > 0.93;
       if (name === 'adnaya') {
         const amKopf = /^(kopf|hals|haar|mund|lid|braue)/.test(knochen);
-        if (/^haar|^kopf/.test(knochen) && haarfarbe && h.h > 0.03 && h.h < 0.13 && h.s > 0.72 && h.l < 0.68) c.setHSL(haarfarbe[0], haarfarbe[1], Math.min(0.86, h.l * haarfarbe[2]), SRGBColorSpace);
+        if (/^haar|^kopf/.test(knochen) && haarfarbe && h.h > 0.03 && h.h < 0.13 && h.s > 0.72 && h.l < 0.54) c.setHSL(haarfarbe[0], haarfarbe[1], Math.min(0.86, h.l * haarfarbe[2]), SRGBColorSpace);
         else if (!amKopf && h.h > 0.66 && h.h < 0.78 && h.s > 0.3) c.setHSL(art > 1 ? ton : 0.44, art > 1 ? 0.6 : 0.52, h.l * 0.86, SRGBColorSpace);
         else if (!amKopf && h.h > 0.52 && h.h < 0.63 && h.s > 0.3) c.setHSL(art > 1 ? ton + 0.5 : 0.86, 0.34, h.l * 0.92, SRGBColorSpace);
         else if (!amKopf && rot && h.s > 0.45) c.setHSL(art > 1 ? ton + 0.12 : 0.125, 0.86, h.l * 1.02, SRGBColorSpace);
