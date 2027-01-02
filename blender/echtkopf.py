@@ -69,7 +69,7 @@ def form(s, wer="frau"):
     kinn, hoch = L[8, 2], P[haut, 2].max()
     oben = haut & (P[:, 2] > am[2])
     y0, y1 = P[oben, 1].min(), P[oben, 1].max()
-    sx = .0565 / abs(am[0]); szo = (SCHEITEL_Z - AUGE_Z) / (hoch - am[2]); szu = (AUGE_Z - s["kinn"]) / (am[2] - kinn); sy = .300 / (y1 - y0)
+    sx = s.get("ax", .0565) / abs(am[0]); szo = (SCHEITEL_Z - AUGE_Z) / (hoch - am[2]); szu = (AUGE_Z - s["kinn"]) / (am[2] - kinn); sy = .300 / (y1 - y0)
     def abb(Q):
         Q = np.array(Q, float); o = Q.copy()
         o[..., 0] = Q[..., 0] * sx
@@ -85,8 +85,8 @@ def form(s, wer="frau"):
     for vz in (1, -1):
         M = augm * (vz * vz0, 1, 1); d = P - M; l = np.linalg.norm(d, axis=1)
         weit = 4.6 - 1.7 * gl(0, .9, -d[:, 2] / np.maximum(l, 1e-6))
-        g = 1 - gl(0, 1, (l / r0 - 1.10) / (weit - 1.10))
-        g *= (P[:, 0] * vz > 0) * gl(-.004, .034, np.abs(P[:, 0]))
+        nah = s.get("lidnah", 1.10); g = 1 - gl(0, 1, (l / r0 - nah) / (weit - nah))
+        g *= (P[:, 0] * vz > 0) * gl(s.get("nasenfrei", -.004), .034, np.abs(P[:, 0]))
         P = P + (d + zurueck) * (e1 * g)[:, None]
         N = M + zurueck * e1; d = P - N; l = np.linalg.norm(d, axis=1)           # Lider etwas weiter auf, auf der Kugel entlang
         g = (1 - gl(r * 1.15, r * 2.0, l)) * (d[:, 1] < 0) * (P[:, 0] * vz > 0)
@@ -112,6 +112,17 @@ def form(s, wer="frau"):
     grund = L[33, 1] + .012
     P[:, 0] *= 1 - (1 - s["nase"][0]) * fn
     P[:, 1] += (1 - s["nase"][1]) * fn * np.maximum(grund + .01 - P[:, 1], 0)
+    # Kind: Die Nase ist kurz und sitzt höher, der Rücken ist flach, nur die Spitze steht als kleiner Knopf vor
+    if s.get("kind"):
+        k = s["kind"]; zb_, zu_ = L[27, 2], L[33, 2]
+        f = np.exp(-(P[:, 0] / .022) ** 2) * (P[:, 1] < -.05) * gl(nz - .004, nz + .016, P[:, 2]) * (1 - gl(zb_ + .004, zb_ + .040, P[:, 2]))
+        P[:, 1] += f * np.maximum(grund - .002 - P[:, 1], 0) * k["sattel"]
+        f = np.exp(-(P[:, 0] / .045) ** 4) * (P[:, 1] < -.04) * np.exp(-((P[:, 2] - zu_ - .004) / .024) ** 2); P[:, 2] += k["nasehoch"] * f
+        f = np.exp(-((P[:, 2] - (L[62, 2] + L[66, 2]) / 2) / .022) ** 2 - (P[:, 0] / .060) ** 4) * (P[:, 1] < -.04); P[:, 2] += k["mundhoch"] * f
+        for vz in (1, -1):         # runde Backen, am vollsten neben dem Mund, dazu ein rundes Kinn
+            d = np.stack([(P[:, 0] * vz - .074) / .046, (P[:, 2] - 1.488) / .040], 1); g = np.exp(-(d ** 2).sum(1)) * (1 - gl(-.05, .03, P[:, 1]))
+            P[:, 0] += vz * .75 * k["backen"] * g; P[:, 1] -= .65 * k["backen"] * g
+        L = m(D_["marken"]); nz = L[30, 2]
     # Charakternase: Höcker im Rücken, Spitze nach unten, dazu ein kräftigerer Brauenwulst
     if s.get("hoecker"):
         zm = nz + (nh - nz) * .56
@@ -145,8 +156,44 @@ def form(s, wer="frau"):
     P = glaette(P, kanten, st, 40)
     # Hinterkopf und Stirn auf den alten Schädel ziehen, sonst passen die Frisuren nicht
     ko = np.array(KOPF); d = P - ko; l = np.linalg.norm(d, axis=1); e = d / l[:, None]
-    soll = np.array([KO.schaedel(Vector(x)).length for x in e]) - .002
+    soll = np.array([KO.schaedel(Vector(x), s.get("schaedel")).length for x in e]) - .002
     g = np.maximum(gl(-.62, -.25, e[:, 1]), gl(.42, .70, e[:, 2])) * gl(-.60, -.25, e[:, 2])
+    if s.get("kind"):
+        # Kind: Die großen Formen kommen vom runden Kinderschädel, nur Lider, Nase, Lippen und Ohren bleiben vom echten Kopf
+        # `grundform`: glatte Fläche durch Stirn und Wangen des echten Kopfes. Was Nase und Mund davon abstehen, kommt auf den Kinderschädel.
+        k = s["kind"]; am_ = [augm * (vz * vz0, 1, 1) for vz in (1, -1)]; ad = np.min([np.linalg.norm(P - M, axis=1) for M in am_], axis=0)
+        bn = np.exp(-(P[:, 0] / (.030 * s["nase"][0] + .006)) ** 4) * gl(L[33, 2] - .020, L[33, 2] - .006, P[:, 2]) * (1 - gl(L[30, 2] + .006, L[30, 2] + k["ruecken"], P[:, 2]))
+        mm = (L[62, 2] + L[66, 2]) / 2; bm = np.exp(-(P[:, 0] / (abs(L[48, 0]) * 1.45)) ** 4 - ((P[:, 2] - mm) / .026) ** 4)
+        fest = (GR["skin_exterior"] > .5) & (e[:, 1] < -.55) & (ad > 1.7 * r) & (bn < .05) & (bm < .05)
+        A_ = lambda q: np.stack([np.ones(len(q)), q[:, 0] ** 2, q[:, 2], q[:, 2] ** 2, q[:, 2] ** 3, q[:, 0] ** 2 * q[:, 2], q[:, 0] ** 4], 1)
+        x_ = np.linalg.lstsq(A_(e[fest]), l[fest], rcond=None)[0]; grundform = A_(e) @ x_; rest = l - grundform
+        innen = GR["skin_exterior"] < .5; fenster = np.where(innen, 1, np.maximum(bn * k["nase"], bm * k["lippe"]))
+        vorne = np.where(innen & (e[:, 1] < -.4), 1, gl(.15, -.20, e[:, 1]) * gl(-1.0, -.90, e[:, 2]))
+        ziel = soll + np.clip(rest, -.05, .05) * fenster
+        neu_ = ko + e * (l + (ziel - l) * vorne)[:, None]; g = g * (1 - vorne)
+        for vz in (0, 1):         # rund um das Auge wandert alles gemeinsam, sonst liegt das Lid nicht mehr auf der Kugel
+            q = am_[vz] - ko; lq = np.linalg.norm(q); q = q / lq; vor = Vector(q); zi = KO.schaedel(vor, s["schaedel"]).length - r * k["augtief"]
+            n = (1 - gl(1.10, k["hof"], np.linalg.norm(P - am_[vz], axis=1) / r)) * (P[:, 0] * am_[vz][0] > 0)
+            neu_ = neu_ + (P + q * (zi - lq) - neu_) * n[:, None]
+            if vz == 0: augneu = augm + q * (vz0, 1, 1) * (zi - lq)
+        P, augm = neu_, augneu; l = np.linalg.norm(P - ko, axis=1)
+        ad = np.min([np.linalg.norm(P - augm * (v_, 1, 1), axis=1) for v_ in (1, -1)], axis=0); w_ = gl(1.12, 1.4, ad / r)
+        P = glaette(P, kanten, w_ * (1 - bm) * (1 - .8 * bn) * vorne * ~innen, 40)
+        for v_ in (1, -1):        # Lider immer vor der Augenkugel, auch wenn das Auge stark vergrößert ist
+            M = augm * (v_ * vz0, 1, 1); d = P - M; ld = np.linalg.norm(d, axis=1) / r; w_ = ~innen & (ld < 1.25) & (d[:, 1] < .2 * r) & (P[:, 0] * M[0] > 0)
+            P = np.where(w_[:, None], M + d * (np.interp(ld, (.72, 1.0, 1.25), (1.012, 1.050, 1.25)) / np.maximum(ld, 1e-6))[:, None], P)
+            d = P - M; ld = np.linalg.norm(d, axis=1) / r; q = np.degrees(np.arctan2(d[:, 0], -d[:, 1]))        # Augenwinkel enger, das Auge wird rund statt mandelförmig
+            da = np.radians(np.interp(q, (-100, -62, 0, 62, 100), (0, k["eng"], 0, -k["eng"], 0))) * (1 - gl(1.25, 1.95, ld)) * (P[:, 0] * M[0] > 0)
+            P = M + np.stack([d[:, 0] * np.cos(da) - d[:, 1] * np.sin(da), d[:, 1] * np.cos(da) + d[:, 0] * np.sin(da), d[:, 2]], 1)
+            # große runde Kinderaugen: Lider um die Querachse des Auges aufdrehen, die Augenwinkel bleiben stehen
+            d = P - M; ld = np.linalg.norm(d, axis=1) / r; h = np.degrees(np.arctan2(d[:, 2], -d[:, 1])); o, u = k["lid"]
+            dh = np.radians(np.interp(h, (-95, -45, -18, 0, 20, 45, 95), (0, 45 - (45 + u) / 2 - 2, 18 - u, 0, o - 20, (45 + o) / 2 + 4 - 45, 0)))
+            dh = dh * np.clip(1 - (d[:, 0] / (ld * r)) ** 2, 0, 1) ** .5 * (1 - gl(1.25, 1.95, ld)) * (P[:, 0] * M[0] > 0)
+            P = M + np.stack([d[:, 0], d[:, 1] * np.cos(dh) + d[:, 2] * np.sin(dh), d[:, 2] * np.cos(dh) - d[:, 1] * np.sin(dh)], 1)
+        # Unter dem Auge ganz glatt, keine Augenringe
+        d = np.min([np.linalg.norm(P - augm * (v_, 1, 1), axis=1) for v_ in (1, -1)], axis=0) / r
+        P = glaette(P, kanten, gl(1.10, 1.22, d) * (1 - gl(1.7, 2.3, d)) * gl(.2, -.1, (P[:, 2] - augm[2]) / r) * (1 - bm) * (1 - bn) * vorne * ~innen, 50)
+        l = np.linalg.norm(P - ko, axis=1)
     ohr = glaette(np.repeat(GR["ears"][:, None], 3, 1), kanten, np.ones(len(P)), 3)[:, 0]
     ohrn = np.zeros_like(P); drin = GR["ears"] > .5
     neu = P + e * ((soll - l) * g)[:, None]
@@ -157,6 +204,10 @@ def form(s, wer="frau"):
     P = neu
     # Ohr zwischen Braue und Nasenboden, etwas abstehend, sonst verschluckt es anliegendes Haar
     o_w = gl(0, .7, glaette(np.repeat(GR["ears"][:, None], 3, 1), kanten, np.ones(len(P)), 9)[:, 0]); P = P + o_w[:, None] * np.stack([np.sign(P[:, 0]) * .007, np.zeros(len(P)), np.full(len(P), .017)], 1)
+    if s.get("kind"):       # kleinere, runde Ohren, unten angewachsen
+        for vz in (1, -1):
+            q = drin & (P[:, 0] * vz > 0); an = np.abs(P[:, 0]); mi = P[q & (an < an[q].min() + .012)].mean(0); wo = P[:, 0] * vz > 0
+            P = P + ((mi - P) * (1 - s["kind"]["ohr"]) * (o_w * wo)[:, None])
     # Hals: Der Hinterkopf wölbt sich wie beim echten Schädel bis auf Mundhöhe, erst dort beginnt der Nacken und läuft lang aus.
     # Vorn geht es kurz unter dem Kinn in den Hals. (Kritik: Der Nacken saß vorher über dem Haaransatz.)
     hint = gl(-.05, .07, P[:, 1]); zk = s["kinn"] + .004 + .058 * gl(-.11, .03, P[:, 1])
@@ -244,7 +295,7 @@ def gesicht(F, s, v, wer="frau"):
         for vz, seite in ((1, "L"), (-1, "R")):          # Oberlid: gleitet beim Blinzeln auf der Kugel nach unten
             d = p - M * (vz, 1, 1); l = np.linalg.norm(d)
             if p[0] * vz > 0 and d[1] < 0 and l < r * 1.5:
-                q = float(gl(1.38, 1.10, l / r) * gl(.02, .22, d[2] / l) * gl(1.02, .86, abs(d[0]) / l))
+                q = float(gl(1.38, 1.10, l / r) * gl(*((-.02, .12) if s.get("kind") else (.02, .22)), d[2] / l) * gl(*((1.0, .86) if s.get("kind") else (1.02, .86)), abs(d[0]) / l))
                 if q > .01: g = {"kopf": 1 - q, "lid." + seite: q}
         mu = .30 * math.exp(-(p[0] / .030) ** 2 - ((p[2] - mz) / .014) ** 2) if p[1] < -.05 else 0
         if mu > .02: g = {"kopf": 1 - mu, "mund": mu}
@@ -262,6 +313,7 @@ def gesicht(F, s, v, wer="frau"):
             F.p.append(Vector(q + np.array((0, .003, .005)))); F.c.append(dk); F.m.append(MATT); F.w.append({"kopf": 1})
             F.f += [(a + (i + 1) % len(k), a + i, a + len(k)) for i in range(len(k))]
     if v.get("hals", True): F.schlauch([(0, .012, 1.33), (0, .009, 1.395)], [.050, .0455], misch(HAUT, HAUT2, .5), 20, gewichte=[{"brust": 1}, {"hals": 1}])
+    if s.get("kind"): F.schlauch([(0, .010, 1.37), (0, .008, 1.41), (0, .004, 1.47)], [.048, .045, .048], misch(HAUT, HAUT2, .5), 16, gewichte=[{"hals": 1}, {"hals": 1}, {"kopf": 1}])
     from mathutils.bvhtree import BVHTree as B
     baum = B.FromPolygons([Vector(p) for p in P], [tuple(f) for f in nimm])
     def auf(x, z, ab=0.0):
@@ -288,11 +340,18 @@ def gesicht(F, s, v, wer="frau"):
         return Q[k]
     x, y = bogen_(i, a), bogen_(a, i)[::-1]
     ob_, un = (x, y) if x[:, 2].mean() > y[:, 2].mean() else (y, x)
+    if s.get("kind"):         # Der Strich sitzt genau auf der sichtbaren Unterkante des Oberlids
+        d = P - M; ld = np.linalg.norm(d, axis=1) / r; nimm_ = np.where(aussen & (ld < 1.12) & (d[:, 1] < 0) & (P[:, 0] > 0))[0]; q = np.degrees(np.arctan2(d[nimm_, 0], -d[nimm_, 1])); rand_ = []
+        for g0 in np.linspace(q.min() + 12, q.max() - 9, 13):
+            k = nimm_[np.abs(q - g0) < 5]; hm = np.interp(g0, np.degrees(np.arctan2(ob_[:, 0] - M[0], M[1] - ob_[:, 1])), np.arange(len(ob_))); mitte_ = (np.interp(hm, np.arange(len(ob_)), ob_[:, 2]) + un[:, 2].mean()) / 2
+            k = k[P[k, 2] > mitte_]
+            if len(k): rand_.append(P[k[np.argmin(P[k, 2])]])
+        ob_ = np.array(rand_); ob_[1:-1] = (ob_[:-2] + 2 * ob_[1:-1] + ob_[2:]) / 4
     def strich(R, dick, farb, ab, zug=None, gew=K, vorne=False):
         l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(R, axis=0), axis=1))]; l /= l[-1]
         bahn = []
         for t in np.linspace(0, 1, 15):
-            p = np.array([np.interp(t, l, R[:, j]) for j in range(3)]); n = p - M; n /= np.linalg.norm(n); bahn.append(auf(p[0], p[2] + .0022, ab) if vorne else Vector(p + n * ab))
+            p = np.array([np.interp(t, l, R[:, j]) for j in range(3)]); n = p - M; n /= np.linalg.norm(n); bahn.append(auf(p[0], p[2] + .0022, ab) if vorne and not s.get("kind") else Vector(p + n * ab))
         rad = [(dick * q, dick * .55 * q) for q in (.35 + .65 * np.sin(np.pi * np.linspace(.04, .80, 15)) ** .8 + .15 * np.linspace(0, 1, 15))]
         if zug: bahn += [bahn[-1] + Vector(zug) * .5, bahn[-1] + Vector(zug)]; rad += [(dick * .6, dick * .35), (.0003, .0003)]
         F.schlauch(bahn, rad, farb, 6, gewichte=gew, quer=(0, 0, 1))

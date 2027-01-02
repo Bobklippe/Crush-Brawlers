@@ -95,8 +95,9 @@ def am_schaedel(F, bau):
     H = Form(); bau(H); von = len(F.p)
     F.p += [A.am_kopf(q) for q in H.p]; F.c += H.c; F.m += H.m; F.w += [{"hals" if k == "brust" else k: g for k, g in w.items()} for w in H.w]; F.f += [tuple(j + von for j in f) for f in H.f]
 def gesicht(F, male=None, **anders):
-    v = {**E.GESICHTER["A"], **anders}
-    def ort(x, z, ab=.001): p = KO.vorn(x, z, v, ab); p.y -= KO.nase(x, z, v); return p
+    """Gesicht A mit Bemalung. `anders` geht an E.gesicht_ (form, farben, braue). Bemalt wird immer auf der echten Haut."""
+    haut = []
+    ort = lambda x, z, ab=.001: haut[0](x, z, ab)
     def fleck(H, mx, mz, um, c, ab=.0012, mat=MATT, innen=None):
         """Flaches Bild auf der Haut aus einem Umriss."""
         H.ringe([[ort(mx + x * k, mz + z * k, h) for x, z in um] for k, h in ((1, -.0006), (.97, ab * .8), (.6, ab), (.04, ab * 1.1))], [c, c, innen or c, innen or c], mat, K)
@@ -107,7 +108,7 @@ def gesicht(F, male=None, **anders):
             R.append([ort(p[i].x + q.x, p[i].y + q.y, ab), o - Y * .0011, ort(p[i].x - q.x, p[i].y - q.y, ab), o + Y * .004])
         H.ringe(R, c, MATT, K)
     def bau(H):
-        KO.gesicht(H, v)
+        haut.append(E.gesicht_(H, "A", **anders))
         if male: male(H, ort, fleck, strich)
     am_schaedel(F, bau)
 def sternform(r, neig=.3, n=5, tal=.52): return [(math.cos(neig + math.pi * i / n) * r * (1 if i % 2 == 0 else tal), math.sin(neig + math.pi * i / n) * r * (1 if i % 2 == 0 else tal)) for i in range(2 * n)]
@@ -117,7 +118,7 @@ def sternform(r, neig=.3, n=5, tal=.52): return [(math.cos(neig + math.pi * i / 
 def sternchen(F):
     def m(H, ort, fleck, strich):
         for e in (-1, 1):
-            for x, z, r, c, w in ((.094, 1.520, .0190, farbe("#e08a00"), 1.45), (.066, 1.503, .0115, farbe("#c92a5c"), .9), (.118, 1.548, .0105, farbe("#1583a0"), 1.9)): fleck(H, e * x, z, sternform(r, w if e > 0 else math.pi - w), c, .0018, MATT, misch(c, GELB, .25))
+            for x, z, r, c, w in ((.079, 1.508, .0180, farbe("#e08a00"), 1.45), (.053, 1.494, .0110, farbe("#c92a5c"), .9), (.100, 1.522, .0095, farbe("#1583a0"), 1.9)): fleck(H, e * x, z, sternform(r, w if e > 0 else math.pi - w), c, .0032, MATT, misch(c, GELB, .25))
     gesicht(F, m)
 
 
@@ -129,18 +130,12 @@ def marmelade(F):
             rnd = random.Random(saat); ph = rnd.uniform(0, 6); um = [(math.cos(a) * r * lang * (1 + .16 * math.sin(3 * a + ph) + .07 * math.sin(5 * a)), math.sin(a) * r * (1 + .16 * math.sin(3 * a + ph) + .07 * math.sin(5 * a))) for a in (2 * math.pi * i / 22 for i in range(22))]
             H.ringe([[ort(mx + x * k, mz + z * k, h) for x, z in um] for k, h in ((1, -.0008), (.96, dick * .55), (.72, dick), (.4, dick * 1.15), (.04, dick * 1.2))], [tief, rot, rot, misch(rot, WEISS, .12), misch(rot, WEISS, .12)], GLANZ, K)
         klecks(.037, 1.487, .0145, 3, .0030, 1.15); klecks(.060, 1.499, .0080, 5, .0022, 1.3); klecks(.026, 1.462, .0065, 8, .0022); klecks(-.034, 1.478, .0060, 9, .0020); klecks(.078, 1.512, .0040, 2, .0016)
-    gesicht(F, m, laecheln=.0105, mund=.0260)
+    gesicht(F, m, form=dict(laecheln=.0230, mund=.72))
 
 
 @neu("Gesicht", "K")
 def baeckchen(F):
-    def m(H, ort, fleck, strich):
-        rot = farbe("#d9253a")
-        for e in (-1, 1):
-            n = 26; R, C = [], []
-            for k in (1.0, .86, .68, .48, .26, .03): R.append([ort(e * .092 + math.cos(a) * .031 * k, 1.516 + math.sin(a) * .024 * k, .0010 if k < 1 else .0002) for a in (2 * math.pi * i / n for i in range(n))]); C.append(misch(misch(HAUT, KO.ROUGE, .30), rot, .62 * glatt(1.02, .30, k)))
-            H.ringe(R, C, MATT, K)
-    gesicht(F, m, wange=.0200, schmal=.12, laecheln=.0110, mund=.0250, nasenrot=.55)
+    gesicht(F, form=dict(laecheln=.0230, mund=.70), farben=dict(wangenrot=1.0, rotweit=1.0, nasenrot=.60))
 
 
 @neu("Gesicht", "L")
@@ -148,7 +143,7 @@ def schnurrhaare(F):
     def m(H, ort, fleck, strich):
         c = farbe("#3a2348")
         for e in (-1, 1):
-            for z0, z1, l in ((1.522, 1.536, .118), (1.507, 1.509, .122), (1.493, 1.482, .112)): strich(H, [(e * .058, z0), (e * (.058 + l) / 2, (z0 + z1) / 2 + .003), (e * l, z1)], .0030, c, 16)
+            for z0, z1, l in ((1.522, 1.532, .108), (1.507, 1.509, .110), (1.493, 1.485, .104)): strich(H, [(e * .058, z0), (e * (.058 + l) / 2, (z0 + z1) / 2 + .003), (e * l, z1)], .0030, c, 16)
         z = 1.535; um = umriss([(-.0135, .0065), (0, .0085), (.0135, .0065), (.0060, -.0050), (0, -.0085), (-.0060, -.0050)], 3); fleck(H, 0, z, um, farbe("#e0567c"), .0018, GLANZ, farbe("#f07c9a")); strich(H, [(0, 1.526), (0, 1.516), (0, 1.508)], .0016, c, 8)
     gesicht(F, m)
 
@@ -158,7 +153,7 @@ def verschlafen(F):
     """Lider halb zu, Brauen hoch, kleiner Mund: eben erst aufgewacht."""
     def m(H, ort, fleck, strich):
         pass
-    gesicht(F, m, oben=11, unten=27, schraeg=-9, laecheln=.0030, mund=.0170, unter=.0085, braue=((.036, 1.682), (.066, 1.698), (.102, 1.676)))
+    gesicht(F, m, form=dict(lid=(13, 27), laecheln=.0100, mund=.54, brauhoch=.040), braue=(.006, .016, -.006))
 
 
 # ---------------------------------------------------------------- Haare

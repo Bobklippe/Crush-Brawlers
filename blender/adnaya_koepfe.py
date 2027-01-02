@@ -13,22 +13,33 @@ from tilda import bez, glatt
 
 BRAUE = (farbe("#8f3408"), farbe("#cf6a20"))
 GOLD, GOLD2 = farbe("#ffd65c"), farbe("#c98a1e")
-_basis = dict(A.KLEINKIND, haar=BRAUE, kahl=True, fein=True, nase=.0095, nb=1.25)
+# Form wie bei den anderen (echtkopf.py), aber ein Kind: große Augen tief im Gesicht, flacher Nasenrücken, kleine Nase, runde Backen, kurzes Kinn.
+KIND = dict(kind=dict(sattel=.60, nasehoch=.004, mundhoch=-.003, backen=0, ohr=.74, nase=.90, lippe=1.0, augtief=.94, hof=1.75, ruecken=.042, lid=(34, 30), eng=11), schaedel=A.KLEINKIND, ax=.0635, auf=.34, auge=1.72, lidnah=1.45, nasenfrei=.008, nase=(.72, .66), kiefer=.16, weich=60, voll=.95, mund=.66,
+            laecheln=.0200, iris=.63, braue=.9, kinn=1.420, froh=.14, brauhoch=.021)
+FARBEN = dict(iris="#3d8fe6", lippe="#d9655c", sprossen=0, ohrring=False, wimper=.44, wangenrot=.68, rotweit=1.35, nasenrot=.42, schatten=.75, dreiecke=4200, mundfein=.026)
 
-GESICHTER = {
+GESICHTER = {      # Form, Farben, Braue (drei Punkte über dem Auge als Höhen innen, Mitte, außen) und ihre Dicke
     # verträumt: riesige Augen, Lider ein wenig gesenkt, leises Lächeln
-    "A": dict(_basis, auge=.0620, ax=.0620, oben=33, unten=31, schraeg=-7, iris="#4f9df0", mund=.0220, laecheln=.0070, ober=.0044, unter=.0068,
-              braue=((.038, 1.676), (.068, 1.686), (.102, 1.668)), brd=.0056),
-    # frech: schiefes Grinsen, Stupsnase, viele Sommersprossen
-    "B": dict(_basis, auge=.0595, ax=.0612, oben=37, unten=26, schraeg=2, iris="#2f86e0", nase=.0112, spitze=1.541, mund=.0310, laecheln=.0120, schief=.0034, ober=.0040, unter=.0062,
-              braue=((.036, 1.666), (.068, 1.690), (.104, 1.678)), brd=.0068, sprossen=16, nasenrot=.50),
+    "A": (dict(lid=(33, 31)), dict(iris="#4f9df0"), (.000, .010, -.008), .0060),
+    # frech: breiteres Grinsen, Stupsnase, viele Sommersprossen
+    "B": (dict(lid=(38, 27), mund=.52, laecheln=.0210, schraeg=.0020, froh=.24), dict(iris="#2f86e0", sprossen=7, nasenrot=.38), (-.006, .012, .002), .0070),
     # trotzig: Brauen zusammengezogen, Schmollmund, runde Backen
-    "C": dict(_basis, auge=.0600, ax=.0610, oben=28, unten=30, schraeg=6, iris="#3a78d8", wange=.0165, mund=.0200, laecheln=-.0060, ober=.0050, unter=.0096,
-              braue=((.026, 1.640), (.062, 1.666), (.102, 1.676)), brd=.0072, nasenrot=.46),
+    "C": (dict(lid=(28, 29), mund=.38, voll=.84, laecheln=-.0050, froh=0, schraeg=.0025), dict(iris="#3a78d8", nasenrot=.36), (-.016, .002, .004), .0074),
     # Sonnenschein: ganz rundes Gesicht, breites Lächeln, helle Augen
-    "D": dict(_basis, schmal=.11, wange=.0170, auge=.0612, ax=.0620, oben=41, unten=26, schraeg=-2, iris="#58b4f4", mund=.0330, laecheln=.0125, ober=.0042, unter=.0074,
-              braue=((.038, 1.682), (.068, 1.698), (.102, 1.682)), brd=.0058, sprossen=7, nasenrot=.44),
+    "D": (dict(lid=(40, 27), mund=.56, laecheln=.0220, froh=.30), dict(iris="#58b4f4", sprossen=3, nasenrot=.34), (.004, .016, -.002), .0062),
 }
+
+
+def gesicht_(F, b="A", form=None, farben=None, braue=None):
+    """Baut das Gesicht im Maß von koepfe.py und gibt `auf(x, z, ab)` zurück: Punkt auf der Haut für Bemalung."""
+    import echtkopf
+    f, c, br, dick = GESICHTER[b]; br = braue or br
+    s = {**KIND, **f, **(form or {})}
+    s["kind"] = {**s["kind"], **{k: s.pop(k) for k in list(s) if k in KIND["kind"] and k != "nase"}}
+    def brauen(F, auf):
+        z = auf.ort["braue"]; bahn = bez([(.030, 0, z + br[0]), (.064, 0, z + 2 * br[1] - (br[0] + br[2]) / 2), (.100, 0, z + br[2])], 9)
+        F.schlauch([auf(q.x, q.z, .0012) for q in bahn], [(dick * .8 * q, .0016 * (.4 + .6 * q)) for q in (.45, .82, 1, 1, .92, .78, .58, .36, .08)], [misch(*BRAUE, .04 * i) for i in range(9)], 8, gewichte={"braue.L": 1}, quer=(0, 0, 1), eck=2.4)
+    return echtkopf.gesicht(F, s, {**FARBEN, **c, **(farben or {}), "eigene_braue": brauen})
 
 
 def feine_locke(F, r, p, rad, touren, dick, streu=0.0, ph=None, dreh=1, von=.25, bis=1.0, gew=None, frei=.18, zahl=3):
@@ -111,7 +122,7 @@ FRISUREN = {
 
 def kopf(F, b):
     n = len(F.p)
-    g, h = A.kopf_bauen(F, GESICHTER[b], FRISUREN[b])
+    g, h = A.kopf_bauen(F, b, FRISUREN[b])
     return g, h
 
 

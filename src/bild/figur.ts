@@ -117,7 +117,7 @@ export const AUSSEHEN: Record<FigurName, Aussehen> = {
     zappelt: { tempo: 3.1, beine: 1.05, knie: 0.9, versatz: 0.5, hocke: 0.5, heben: 1.9, arme: 0.7, seit: 1.1, armversatz: 0.5, streckt: 1.3, windet: 0.25, baeumt: 0.1, schlaengelt: 0.12, kopf: 0.55, zerrt: 0.7 },
     schlaege: ADNAYAS_SCHLAEGE, spezial: [['sstand', null], ['sseite', null], ['shoch', null], ['stief', null], ['super', null], ['sturz', null]], ausgeholt: 7,
     waffe: { hammer: ['handR', 0.08, 'unterarmR', 0], faust: ['handR', 0.08, 'unterarmR', 0], fuss: ['fussR', 0.10, 'unterschenkelR', 0] },
-    rennt: 1.9, geht: 0.72, breite: 0.70, kopf: 0.60, mitte: 0.52, gross: 0.56, mund: { y: 0.613, z: 0.150, neigt: 0.35, breit: 0.026, hoch: 0.040 }, ruft: true, weg: 0.74,
+    rennt: 1.9, geht: 0.72, breite: 0.70, kopf: 0.60, mitte: 0.52, gross: 0.56, mund: { y: 0.616, z: 0.160, neigt: 0.30, breit: 0.026, hoch: 0.040 }, ruft: true, weg: 0.74,
   },
   kai: {
     // Rudert im schweren Anzug wie eine Windmühle, die Beine stapfen in der Luft

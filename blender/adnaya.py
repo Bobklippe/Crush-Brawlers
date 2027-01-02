@@ -40,9 +40,9 @@ GELENKE = {  # Kopf, Ende, Eltern
     "oberschenkel.L": ((.052, 0, .300), (.060, -.004, .180), "huefte"),
     "unterschenkel.L": ((.060, -.004, .180), (.064, .006, .062), "oberschenkel.L"),
     "fuss.L": ((.064, .006, .062), (.070, -.085, .025), "unterschenkel.L"),
-    "lid.L": (_k(.060, -.095, 1.584), _k(.060, -.17, 1.584), "kopf"),
-    "braue.L": (_k(.062, -.14, 1.660), _k(.062, -.19, 1.660), "kopf"),
-    "mund": (_k(0, -.12, 1.490), _k(0, -.18, 1.490), "kopf"),
+    "lid.L": (_k(.060, -.0907, 1.584), _k(.060, -.17, 1.584), "kopf"),
+    "braue.L": (_k(.062, -.14, 1.630), _k(.062, -.19, 1.630), "kopf"),
+    "mund": (_k(0, -.12, 1.479), _k(0, -.18, 1.479), "kopf"),
     "hammer": ((0, .10, .40), (0, .10, .50), "brust"),      # trägt nichts, die Bewegungen erwarten ihn
 }
 for n in [n for n in GELENKE if n.endswith(".L")]:
@@ -158,7 +158,10 @@ def kopf_bauen(F, gesicht=None, haare=None):
     wo = []
     for i in range(2):
         H = Form(); von = len(F.p)
-        if i == 0: koepfe.gesicht(H, gesicht or KLEINKIND)
+        if i == 0 and isinstance(gesicht, str):
+            import adnaya_koepfe as E
+            E.gesicht_(H, gesicht)
+        elif i == 0: koepfe.gesicht(H, gesicht or KLEINKIND)
         else: (haare or wildlocken)(H)
         H.p = [am_kopf(q) for q in H.p]
         if i == 0: H.w = [{"hals" if k == "brust" else k: g for k, g in w.items()} for w in H.w]
@@ -284,7 +287,7 @@ def koerper(F):
 def bauen(gesicht=None, haare=None):
     if gesicht is None:      # Wahl des Teams: Kopf A, verträumt
         import adnaya_koepfe as E
-        gesicht, haare = E.GESICHTER["A"], E.FRISUREN["A"]
+        gesicht, haare = "A", E.FRISUREN["A"]
     F = Form(); F.marken = {}
     F.marken["gesicht"], F.marken["haare"] = kopf_bauen(F, gesicht, haare)
     koerper(F)
