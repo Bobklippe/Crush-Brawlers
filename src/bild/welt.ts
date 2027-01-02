@@ -34,6 +34,7 @@ import { TraegerBild } from './traeger';
 import { TraummondBild } from './traummond';
 import { ARENEN, type ArenaName } from '../regeln/arena';
 import { stelle } from '../regeln/leuchtturm';
+import { holeKoepfe, spielkopf } from '../spielkopf';
 import { Spezialbild } from './spezial';
 import { BLITZLICHT, Gewalten } from './gewalten';
 
@@ -172,6 +173,7 @@ export class Welt {
     const pfad = import.meta.env.BASE_URL;
     let fertig = 0;
     const mit = <T>(p: Promise<T>, w: number) => p.then((x) => { fertig += w; fortschritt(fertig); return x; });
+    const koepfe = holeKoepfe();
     const [wolken, stadt, arena, tilda, onno, dinge] = await Promise.all([
       mit(ladeWolken(`${pfad}wolken.webp`), 0.1),
       mit(lader.loadAsync(`${pfad}modelle/stadt.glb`), 0.2),
@@ -181,6 +183,8 @@ export class Welt {
       mit(lader.loadAsync(`${pfad}modelle/dinge.glb`), 0.02),
     ]);
     const g = GUETE[this.stufe];
+    await koepfe;
+    await this.kopfFuer('tilda', tilda); await this.kopfFuer('onno', onno);
     await machLeichter([{ wurzel: arena.scene, fehler: 0.0005 }, { wurzel: tilda.scene, fehler: 0.004 }, { wurzel: onno.scene, fehler: 0.004 }], g.dreiecke);
     gemeinsam.uPinsel.value = pinselstruktur();
     this.himmel = new Himmel(wolken);
@@ -241,7 +245,7 @@ export class Welt {
       const art = kleider[i]!, farbe = farben[i]!, s = `${name} ${art} ${farbe}${name === soll ? '' : ` ${i}`}${modell ? ` ${code}` : ''}`;
       let f = this.gebaut.get(s);
       if (!f) {
-        const v = this.vorlagen[name]!, figur = clone(v.scene), skin = modell ? this.skinwerk!.zieheAn(figur, modell, name, code, art) : null;
+        const v = this.vorlagen[name]!, figur = clone(v.scene), skin = modell ? this.skinwerk!.zieheAn(figur, modell, name, code, art, spielkopf(name)) : null;
         f = new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[farbe]!), new Color(...REINFARBEN[farbe]!), skin);
         if (art && !skin) faerbeUm(figur, name, art, FARBTON[art]);
         // Weiches an der Figur steht im Hauptmenü mit ihr vorn
@@ -267,7 +271,7 @@ export class Welt {
     while (this.gestartet) await new Promise((r) => setTimeout(r, 1000));
     const v = this.vorlagen[name], modell = this.skinmodelle.get(name);
     if (!v || (code && !modell)) return '';
-    const figur = clone(v.scene), skin = code ? this.skinwerk!.zieheAn(figur, modell!, name, code, kleid) : null;
+    const figur = clone(v.scene), skin = code ? this.skinwerk!.zieheAn(figur, modell!, name, code, kleid, spielkopf(name)) : null;
     if (kleid && !skin) faerbeUm(figur, name, kleid, FARBTON[kleid]!);
     this.atelier ??= new Atelier(this.r, this.nach);
     return this.atelier.mache(new FigurBild(name, figur, v.animations, GUETE[this.stufe].schatten, this.teilchen, new Color(...LEUCHTFARBEN[0]), new Color(...REINFARBEN[0]), skin), art, code ? 1.17 : 1);
@@ -447,10 +451,17 @@ export class Welt {
   }
 
   /** Lädt im Hintergrund, was der erste Start nicht braucht. Bis dahin steht Tilda für die fehlende Figur da. */
+  /** Hat der Clan-Chef im Gesichtseditor einen Kopf für diese Figur gewählt, bekommt ihn schon die Vorlage. */
+  private async kopfFuer(name: FigurName, g: GLTF): Promise<void> {
+    const k = spielkopf(name);
+    if (!k) return;
+    try { (await import('./gesichtsnetz')).formeSpielfigur(g.scene, name, k); } catch (f) { console.warn('Kopf fehlt', name, f); }
+  }
   private async ladeNach(lader: GLTFLoader, name: FigurName, dreiecke: number): Promise<void> {
     for (let versuch = 0; versuch < 4; versuch++) {
       try {
         const g = await lader.loadAsync(`${import.meta.env.BASE_URL}modelle/${name}.glb`);
+        await this.kopfFuer(name, g);
         await machLeichter([{ wurzel: g.scene, fehler: 0.004 }], dreiecke);
         this.vorlagen[name] = g;
         this.besetzeNeu(name);

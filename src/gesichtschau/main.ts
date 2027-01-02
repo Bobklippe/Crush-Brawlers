@@ -1,13 +1,13 @@
 /**
  * Gesichtseditor: den nackten Kopf eines Crush formen. Je Gesichtsteil eine Zeile mit fünf Vorschlägen und Reglern, darüber ein Stil für das ganze Gesicht.
- * Aufbau und Bedienung wie im Charaktereditor. Der Entwurf bleibt auf dem Gerät gespeichert.
+ * Aufbau und Bedienung wie im Charaktereditor. Der Entwurf bleibt auf dem Gerät, gespeicherte Köpfe sieht der ganze Clan (`ablage.ts`).
  */
 import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import '../diashow/diashow.css';
 import './gesichtschau.css';
 import { haltAktuell } from '../aktuell';
-import { NULLKOPF, pruefeKopf, REGLER, STILE, type Kopf, type Stil, type Teil } from '../bild/gesichtsform';
+import { kleinst, NULLKOPF, pruefeKopf, REGLER, STILE, type Kopf, type Stil, type Teil } from '../bild/gesichtsform';
 import type { Gesichtsnetz } from '../bild/gesichtsnetz';
 import { stand } from '../diashow/anprobe';
 import { Buehne, type Feld } from '../diashow/buehne';
@@ -15,6 +15,7 @@ import { SAMMLUNGEN } from '../diashow/sammlung';
 import { diktiert, mitMikrofon } from '../diktat';
 import { Ablehnung, konto } from '../netz/konto';
 import { amMenue, GRIFF, MENUE, ziehgriff } from '../werkbank';
+import { Ablage } from './ablage';
 import { SCHRAEG, SEITE, STELLEN, type Vorlage } from './vorlagen';
 
 const suche = new URLSearchParams(location.search), S = SAMMLUNGEN.find((s) => s.figur === suche.get('figur')) ?? SAMMLUNGEN[0]!, MERK = `gesicht:${S.figur}`, TEXTE = `gesichtwunsch:${S.figur}`;
@@ -22,20 +23,23 @@ const schau = document.querySelector<HTMLElement>('#schau')!, kai = S.figur === 
 const zeichen = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ABSAGE: Partial<Record<string, string>> = { abgemeldet: 'Dafür musst du in diesem Browser im Spiel angemeldet sein. Dein Text bleibt hier stehen.', nurTeam: 'Wünsche schicken geht nur im Clan HenSoKai.', zuoft: 'Das war gerade sehr viel. Bitte in ein paar Minuten noch einmal.' };
 
-const regler = (t: Teil) => REGLER.filter((r) => r.teil === t).map((r) => `<div class="zug${r.einfach ? '' : ' genau'}"><label for="r-${r.id}">${r.de}</label><input type="range" id="r-${r.id}" data-regler="${r.id}" min="${!r.feld && r.id !== 'kalt' ? 0 : -100}" max="100" step="1" /><button data-null="${r.id}" aria-label="${r.de} zurücksetzen" title="Zurücksetzen">0</button></div>`).join('');
+/** Beepbobs Wimpern sind Teil der Haut und lassen sich nicht einzeln formen. */
+const da = (t: Teil) => REGLER.filter((r) => r.teil === t && !(kai && r.art === 'wimper'));
+const regler = (t: Teil) => da(t).map((r) => `<div class="zug${r.einfach ? '' : ' genau'}"><label for="r-${r.id}">${r.de}</label><input type="range" id="r-${r.id}" data-regler="${r.id}"${r.bahn ? ` class="bahn" style="--bahn:${r.bahn.join()}"` : ''} min="${kleinst(r)}" max="100" step="1" /><button data-null="${r.id}" aria-label="${r.de} zurücksetzen" title="Zurücksetzen">0</button></div>`).join('');
 const zeile = (t: Teil) => `<details data-teil="${t}"><summary><b>${STELLEN[t].name}</b><span></span></summary><div class="wahl"></div>${regler(t)}
-  <div class="taten">${REGLER.some((r) => r.teil === t && !r.einfach) ? '<button data-tu="genau" aria-pressed="false">Mehr Regler</button>' : ''}<button data-tu="wuerfeln">Würfeln</button><button data-tu="teilNull">Zurücksetzen</button></div>
+  <div class="taten">${da(t).some((r) => !r.einfach) ? '<button data-tu="genau" aria-pressed="false">Mehr Regler</button>' : ''}<button data-tu="wuerfeln">Würfeln</button><button data-tu="teilNull">Zurücksetzen</button></div>
   <div class="wunsch"><textarea rows="2" maxlength="600" aria-label="Wunsch zu ${STELLEN[t].name}" placeholder="Geht es mit den Reglern nicht? Schreib oder sprich, wie es aussehen soll."></textarea><button data-tu="wunsch">Wunsch abschicken</button><p class="gesagt" role="status"></p></div></details>`;
 schau.dataset.art = 'mischen';
 schau.insertAdjacentHTML('beforeend', `
   <header><h1>Gesichtseditor</h1><p>Forme den Kopf von ${S.name}</p></header>
   <div class="werkzeug"><div class="ansichten" role="group" aria-label="Ansicht"><button data-blick="0">Vorn</button><button data-blick="${SCHRAEG}">Schräg</button><button data-blick="${SEITE}">Seite</button></div>${kai ? '' : '<button data-tu="kahl" aria-pressed="false">Kahl</button>'}<button data-tu="hut"></button><button data-tu="lebt" aria-pressed="false">Bewegung</button><button data-tu="licht">Tageslicht</button></div>
   <footer><section class="tafel" aria-label="Gesichtsteile">${GRIFF}<div class="fach"><div class="innen"><div class="skin team abschnitte">
+      <div class="ablage"><p><small></small><b></b></p><button data-tu="sichern">Speichern</button><button data-tu="koepfe">Laden</button></div>
       <details data-teil="stil"><summary><b>Stil</b><span></span></summary><div class="wahl"></div>
         <div class="zug"><label for="r-staerke">Stärke</label><input type="range" id="r-staerke" min="0" max="100" step="1" /><output></output></div>
         <p class="ausschau">Der Stil legt sich über alles. Deine eigenen Regler bleiben, wie sie sind.</p></details>
       ${(Object.keys(STELLEN) as Teil[]).filter((t) => !kai || (t !== 'schaedel' && t !== 'hals' && t !== 'ohren')).map(zeile).join('')}
-      <div class="alles"><button data-tu="allesNull">Ganzen Kopf zurücksetzen</button><p class="ausschau">Dein Entwurf bleibt auf diesem Gerät gespeichert. Köpfe für den ganzen Clan speichern kommt als Nächstes.</p></div>
+      <div class="alles"><button data-tu="allesNull">Ganzen Kopf zurücksetzen</button><p class="ausschau">Dein Entwurf bleibt von selbst auf diesem Gerät. Mit „Speichern“ sieht ihn der ganze Clan, der Clan-Chef wählt unter „Laden“ den Kopf fürs Spiel.</p></div>
     </div></div></div></section>
     <div class="fuss">${MENUE('Figur', SAMMLUNGEN.map((s) => [s.figur, s.name]), S.figur)}<button data-tu="zurueck" aria-label="Rückgängig" title="Rückgängig">${zeichen('M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3')}</button><button data-tu="vor" aria-label="Wiederholen" title="Wiederholen">${zeichen('m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3')}</button><button data-tu="vorher" aria-pressed="false">Vorher</button></div></footer>
   <p class="laden">Der Kopf wird aufgestellt …</p>`);
@@ -49,6 +53,12 @@ let kopf: Kopf = NULLKOPF, netz: Gesichtsnetz | null = null, vorher = false, off
 let zugAlt: Kopf | null = null;
 try { kopf = pruefeKopf(JSON.parse(localStorage.getItem(MERK) ?? 'null')); } catch { /* neu */ }
 const davor: Kopf[] = [], danach: Kopf[] = [];
+const ablage = new Ablage(S.figur, S.name, { kopf: () => kopf, oeffne: (k) => nimm(k), foto: (k) => foto(k), neues: () => zeigAblage() });
+function zeigAblage(): void {
+  const o = ablage.offen, neu = ablage.geaendert;
+  $('.ablage b').textContent = o?.name ?? 'Neuer Kopf'; $('.ablage small').textContent = o ? `${o.mein ? 'Von dir' : `Von ${o.von}`}, Fassung ${o.fassung}${neu ? ', geändert' : ''}` : 'Noch nicht gespeichert';
+  $('[data-tu=sichern]').classList.toggle('haupt', neu);
+}
 const gleich = (a: Kopf, b: Kopf) => JSON.stringify(a) === JSON.stringify(b);
 function sichere(): void { try { localStorage.setItem(MERK, JSON.stringify(kopf)); } catch { /* kein Speicher */ } zeigStand(); }
 /** Schritt für Rückgängig. Ein ganzer Zug am Regler ist ein Schritt. */
@@ -145,7 +155,7 @@ function zeigStand(): void {
   st.value = String(kopf.staerke); st.disabled = !kopf.stil; st.nextElementSibling!.textContent = String(kopf.staerke);
   $<HTMLButtonElement>('[data-tu=zurueck]').disabled = !davor.length; $<HTMLButtonElement>('[data-tu=vor]').disabled = !danach.length;
   $<HTMLButtonElement>('[data-tu=allesNull]').disabled = gleich(kopf, NULLKOPF);
-  zeigKacheln();
+  zeigKacheln(); zeigAblage();
 }
 const vorschlag = (t: Teil, i: number): Kopf => { const o = ohneTeil(t), v: Vorlage | undefined = STELLEN[t].vorlagen[i]; return pruefeKopf(v ? { ...o, werte: { ...o.werte, ...v.werte } } : o); };
 /** Eine Kachel leuchtet, wenn das Teil genau so steht. */
@@ -166,7 +176,7 @@ function maleKacheln(): void {
   const naechste = () => {
     if (nr !== auftrag || !netz) return;
     // Solange jemand zieht oder dreht, warten
-    if (finger.size || zugAlt || vorher) { setTimeout(naechste, 200); return; }
+    if (finger.size || zugAlt || vorher || document.querySelector('dialog[open]')) { setTimeout(naechste, 200); return; }
     const k = offene.shift();
     if (!k) return;
     netz.forme(t === 'stil' ? { ...kopf, stil: k.dataset.stil as Stil | '' } : vorschlag(t, Number(k.dataset.vorlage)));
@@ -177,6 +187,15 @@ function maleKacheln(): void {
     setTimeout(naechste, 30);
   };
   setTimeout(naechste, 350);
+}
+
+/** Bild für die Liste der gespeicherten Köpfe. */
+function foto(k: Kopf): string {
+  if (!netz) return '';
+  netz.forme(k);
+  const o = STELLEN.kopf, b = buehne.aufnahme({ ort: netz.gross([...o.ort]), hoch: o.hoch * netz.masse.weit * 0.84 }, 0.4, 180);
+  forme();
+  return b;
 }
 
 function oeffne(t: Teil | 'stil' | null): void {
@@ -230,8 +249,9 @@ const TUN: Record<string, (k: HTMLButtonElement) => void> = {
   lebt: (k) => { lebt = !lebt; k.setAttribute('aria-pressed', String(lebt)); buehne.halteStill(!lebt); },
   licht: (k) => { tag = !tag; buehne.licht(tag); k.textContent = tag ? 'Abendlicht' : 'Tageslicht'; },
   genau: (k) => { const an = k.closest('details')!.classList.toggle('alleregler'); k.setAttribute('aria-pressed', String(an)); k.textContent = an ? 'Weniger Regler' : 'Mehr Regler'; },
-  wuerfeln: () => nimm(mitWerten(Object.fromEntries(REGLER.filter((r) => r.teil === offen).map((r) => [r.id, (kopf.werte[r.id] ?? 0) + Math.round((Math.random() - 0.5) * 70)])))),
+  wuerfeln: () => nimm(mitWerten(Object.fromEntries(REGLER.filter((r) => r.teil === offen && !r.bahn).map((r) => [r.id, (kopf.werte[r.id] ?? 0) + Math.round((Math.random() - 0.5) * 70)])))),
   teilNull: () => nimm(ohneTeil(offen as Teil)), allesNull: () => nimm(NULLKOPF),
+  sichern: () => ablage.speichern(), koepfe: () => ablage.zeige(),
   wunsch: (k) => void schickeWunsch(offen as Teil, k.closest<HTMLElement>('details')!, k),
 };
 schau.addEventListener('click', (e) => {
@@ -244,7 +264,7 @@ schau.addEventListener('click', (e) => {
   else TUN[k.dataset.tu ?? '']?.(k);
 });
 addEventListener('keydown', (e) => {
-  if (!(e.ctrlKey || e.metaKey) || !/^[zy]$/i.test(e.key) || (e.target as HTMLElement).matches('textarea')) return;
+  if (!(e.ctrlKey || e.metaKey) || !/^[zy]$/i.test(e.key) || (e.target as HTMLElement).matches('textarea, input:not([type=range])')) return;
   e.preventDefault();
   if (e.key.toLowerCase() === 'y' || e.shiftKey) springe(danach, davor); else springe(davor, danach);
 });
@@ -304,7 +324,7 @@ function teilAn(name: string, [x, y, z]: readonly [number, number, number]): Tei
 
 // ---------- Start ----------
 const schreibt = () => !!document.activeElement?.matches('textarea');
-haltAktuell(() => !diktiert() && !schreibt() && !zugAlt);
+haltAktuell(() => !diktiert() && !schreibt() && !zugAlt && !document.querySelector('dialog[open]'));
 addEventListener('resize', () => { if (!schreibt()) stelle(); });
 /** Die Leiste rückt über die Bildschirmtastatur. */
 const ueberTastatur = () => {
@@ -315,6 +335,7 @@ const ueberTastatur = () => {
 visualViewport?.addEventListener('resize', ueberTastatur);
 innen.addEventListener('focusout', () => setTimeout(() => { ueberTastatur(); stelle(); }));
 zeigStand();
+void ablage.schau();
 buehne.nah = 1;
 buehne.lade(S).then(() => {
   schau.classList.add('bereit'); stelle(); zieheAn(); schaue(SCHRAEG);

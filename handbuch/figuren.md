@@ -18,6 +18,7 @@
 
 ## Gesichter mit echter Anatomie (gewählt 01.01.2027, alle fünf fertig)
 - `blender/echtkopf.py` formt Köpfe aus `blender/kopfbasis.npz` (Durchschnittsköpfe Frau und Mann aus Google GNM Head, Apache 2.0, Lizenz daneben und im Spiel als `public/lizenzen.txt`, neu erzeugen mit `kopfbasis.py`, Modelldaten lokal in `.werkzeuge/gnm/`). Gewählt ist Stufe V. `tilda(F, b, **anders)` baut das fertige Gesicht, `EIGEN` gibt jedem Entwurf seinen Ausdruck, der Rückgabewert `auf(x, z, ab)` legt Zusätze (Narbe, Pflaster) auf die Haut.
+- **Nach jedem Export eines Spielmodells `node werkzeuge/kopfschicht.mjs`**, sonst gilt der vom Chef gewählte Kopf im Spiel nicht mehr.
 - Bauen: `python blender/tilda.py export`, dann `python blender/tilda_teile.py export` und `packe koepfe`. Entwürfe ansehen: `python blender/echtkopf.py bilder [kahl] A W M V`.
 - **Die Knochen müssen zum neuen Gesicht passen:** `lid` genau in der Augenmitte, sonst sticht beim Blinzeln die Pupille durchs Lid. `braue` auf der Braue, `mund` zwischen den Lippen, dazu `mund` in `figur.ts` (offener Mund). Glanzpunkte im Auge etwas versenken.
 - **Farben fürs Spiellicht kräftiger malen als im Blender-Bild:** Das Licht im Spiel bleicht Haut aus. Schatten in Augenhöhle und neben der Nase, Wangenrot, Brauen und Sommersprossen deutlich, Lippenrand scharf.

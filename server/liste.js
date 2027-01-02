@@ -1,6 +1,7 @@
 // Konten und Rangliste. Von der E-Mail-Adresse kommt nur ein Prüfwert an, vom Passwort nur ein daraus berechneter Schlüssel.
 import { DurableObject } from 'cloudflare:workers';
 import { eingang, erledigt, loescheWerke, stelleZu, TAFELN, werktexte } from './eingang.js';
+import { koepfe, KOPFTAFELN, loescheKoepfe, spielkoepfe } from './koepfe.js';
 import { melde, pruefeAbo } from './push.js';
 import { pruefeText } from './filter.js';
 import { gleichform, istFirma, istGesperrt, pruefeKuerzel, pruefeName, schlicht, START, werte } from './wertung.js';
@@ -74,6 +75,7 @@ export class Liste extends DurableObject {
       CREATE TABLE IF NOT EXISTS fassung (ton INTEGER PRIMARY KEY, clan TEXT NOT NULL, figur TEXT NOT NULL, zug TEXT NOT NULL, name TEXT NOT NULL, post INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wunsch (nr INTEGER PRIMARY KEY AUTOINCREMENT, clan TEXT NOT NULL, wer TEXT NOT NULL, text TEXT NOT NULL, bild TEXT NOT NULL, zeit INTEGER NOT NULL, fassung INTEGER NOT NULL DEFAULT 0, frei INTEGER NOT NULL DEFAULT 0, hand TEXT NOT NULL DEFAULT '');
       ${TAFELN}
+      ${KOPFTAFELN}
     `);
     // Umbau 1: Namen dürfen Sonderzeichen haben und einmal im Monat geändert werden
     if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 1')) ctx.storage.transactionSync(() => {
@@ -166,6 +168,7 @@ export class Liste extends DurableObject {
   /** Alle Anfragen außer den Räumen. */
   async anfrage(weg, k, zeichen, netz) {
     if (weg === 'liste') return { status: 200, daten: this.liste(k.figur) };
+    if (weg === 'koepfe') return { status: 200, daten: spielkoepfe(this) };
     if (weg === 'neu') return this.neu(k, netz);
     if (weg === 'an') return this.an(k, netz);
     const ich = await this.wer(zeichen);
@@ -182,6 +185,7 @@ export class Liste extends DurableObject {
     if (weg === 'wton') return this.zeigAnhang('ton', ich, k);
     if (weg === 'wkampf') return this.zeigAnhang('kampf', ich, k);
     if (weg === 'werk') return eingang(this, ich, k);
+    if (weg === 'kopf') return koepfe(this, ich, k);
     if (weg === 'klang') return this.fassungen(ich, k);
     if (weg === 'skins') return this.skinstand(ich, k);
     if (weg === 'skin') return this.legeSkin(ich, k.skin);
@@ -612,6 +616,7 @@ export class Liste extends DurableObject {
     if (!istHex(k.geheim) || !gleich(await summe(s.salz + k.geheim), s.schluessel)) return fehler('falsch', 403);
     this.verlasseClan(ich.id);
     loescheWerke(this, ich.id);
+    loescheKoepfe(this, ich.id);
     this.sql.exec('DELETE FROM clanladung WHERE an = ?1 OR von = ?1', ich.id);
     this.sql.exec('DELETE FROM clanchat WHERE wer = ?', ich.id);
     for (const t of ['skin', 'sitzung', 'wert', 'suche', 'abo', 'wunsch', 'post']) this.sql.exec(`DELETE FROM ${t} WHERE wer = ?`, ich.id);

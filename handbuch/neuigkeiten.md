@@ -216,16 +216,19 @@ So geht’s:
 
 ## Werkzeuge fürs Team
 
-### Gesichtseditor, erste Fassung zum Ausprobieren
+### Neu: der Gesichtseditor, mit Speichern für den Clan
 
-Ihr könnt die Gesichter aller fünf Crushes jetzt selbst formen: vom ganzen Kopf über Augen, Nase und Mund bis zum Nacken. Je Teil gibt es fünf Vorschläge und mehrere Regler, dazu sieben Stile für das ganze Gesicht. Euer Entwurf bleibt auf eurem Gerät gespeichert. Köpfe für den ganzen Clan speichern und ins Spiel bringen kommt als Nächstes.
+Ihr könnt die Gesichter aller fünf Crushes selbst formen: vom ganzen Kopf über Augen, Nase und Mund bis zum Nacken. Je Teil gibt es fünf Vorschläge und mehrere Regler, dazu sieben Stile für das ganze Gesicht. Auch Augenfarbe, Pupille, Wimpern, Halslänge, Hautton, Lippenfarbe und „weich bis kantig“ sind einstellbar. Fertige Köpfe speichert ihr unter einem Namen für den ganzen Clan. Der Clan-Chef bestimmt, welcher Kopf im Spiel gilt.
 
 1. Im Clan-Fenster auf „Gesichtseditor“ tippen, unten links den Crush wählen.
 2. Ein Teil in der Leiste öffnen oder direkt am Gesicht antippen.
-3. Einen der fünf Vorschläge wählen und mit den Reglern feiner einstellen.
+3. Einen der fünf Vorschläge wählen und mit den Reglern feiner einstellen. „Mehr Regler“ zeigt alle.
 4. Am Bild ziehen dreht den Kopf, zwei Finger oder Mausrad zoomen. „Kahl“ nimmt die Haare ab, „Anprobe“ setzt Hüte auf.
 5. „Vorher“ zeigt den alten Kopf, der Pfeil nach links macht rückgängig.
-6. Reichen die Regler nicht, schreibt oder sprecht beim Teil einen Wunsch.
+6. Oben auf „Speichern“ tippen und einen Namen eingeben. Speichert ihr noch einmal, bleibt die ältere Fassung erhalten.
+7. „Laden“ zeigt alle Köpfe des Clans. Einen fremden Kopf baut ihr als eigene Kopie weiter.
+8. Nur der Clan-Chef: bei einem Kopf auf „Im Spiel verwenden“ tippen. Alle bekommen ihn beim nächsten Start, zurück zum alten Kopf geht immer.
+9. Reichen die Regler nicht, schreibt oder sprecht beim Teil einen Wunsch.
 
 ### Neu: der Musik-Editor
 
@@ -318,6 +321,10 @@ Alle Ideen für später stehen jetzt zusammen im Fenster „Ideen“, auf Deutsc
 3. Unter „In Bearbeitung“ auf „Fortschritt“ tippen: Dann klappen alle Punkte aus.
 
 ## Behobene Fehler
+
+### Klare Augen mit Skins und auf schwächeren Handys
+
+Mit eigenen Skins und auf niedriger Bildqualität waren Augen und Lippen verschwommen. Jetzt sind sie überall klar.
 
 ### Alle acht Farben lassen sich wieder wählen
 

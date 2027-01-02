@@ -276,8 +276,10 @@ export class FigurBild {
     // Ein selbst gebauter Skin bringt eigene schwingende Teile mit, siehe skinmodell.ts
     this.weiches = new Weiches(knochen, skin ? weichFuer(name, (n) => knochen.has(n)) : WEICH[name]);
     if (skin) Object.assign(this.weiches, { haube: skin.haube, gepaeck: skin.gepaeck });
+    // Ein Kopf aus dem Gesichtseditor kann den Mund verschieben, siehe gesichtsnetz.ts
+    const mundweg = figur.userData.mundweg as readonly number[] | undefined;
     this.exo = bild.exo ? new Exo(knochen, teilchen, this.material.uniforms.uGlut!) : null;
-    this.ausdruck = new Ausdruck(knochen, figur, this.material, bild.mund);
+    this.ausdruck = new Ausdruck(knochen, figur, this.material, { ...bild.mund, y: bild.mund.y + (mundweg?.[1] ?? 0), z: bild.mund.z + (mundweg?.[2] ?? 0) });
     const k = (n: string) => kette(n)[0]!;
     const waffe = (w: Waffe) => { const [a, b, c, d] = bild.waffe[w]; return { aussen: [k(a), b] as [Bone, number], innen: [k(c), d] as [Bone, number] }; };
     this.waffe = { hammer: waffe('hammer'), faust: waffe('faust'), fuss: waffe('fuss') };

@@ -19,6 +19,7 @@ for (const [g, [width, height]] of Object.entries({ hoch: [411, 850], quer: [890
   const sieh = async (n) => { await s.waitForTimeout(400); await s.screenshot({ path: `pruefbilder/gesichtbank_${g}_${n}.png` }); const v = await versteckt(s); pruefe(`${g} ${n}: alles erreichbar`, !v.length, v.join(' | ')); };
   const wert = () => s.evaluate(() => window.gesicht.kopf().werte);
   await s.goto(`${H}gesicht.html?figur=${figur}&pruefen`); await s.waitForSelector('.bereit', { timeout: 90000 }); await s.waitForTimeout(1200); await sieh('start');
+  pruefe(`${g}: Speichern und Laden sind da`, await s.locator('[data-tu=sichern]').isVisible() && await s.locator('[data-tu=koepfe]').isVisible());
   // Mitten ins Gesicht tippen öffnet ein Teil
   const [x, y] = await s.evaluate(() => { const v = innerWidth > innerHeight * 1.15, r = document.querySelector('.tafel').getBoundingClientRect(), o = v ? 0 : document.querySelector('.werkzeug').getBoundingClientRect().bottom; return v ? [r.left / 2, innerHeight / 2] : [innerWidth / 2, (o + r.top) / 2]; });
   await s.mouse.click(x, y); await s.waitForTimeout(300); pruefe(`${g}: Antippen öffnet ein Teil`, await s.locator('details[open]').count() === 1);

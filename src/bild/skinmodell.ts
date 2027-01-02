@@ -11,6 +11,8 @@ import { SAMMLUNGEN, type Sammlung } from '../diashow/sammlung';
 import { FARBTON } from '../farben';
 import { streiche } from './anstrich';
 import type { FigurName } from './figur';
+import type { Kopf } from './gesichtsform';
+import { formeTeile } from './gesichtsnetz';
 import { faerbeUm } from './kleidung';
 import { machLeichter } from './leichter';
 
@@ -24,7 +26,7 @@ export async function ladeSkinmodell(lader: GLTFLoader, name: FigurName, dreieck
 }
 
 /** `figur` steht in Ruhehaltung, also vor der ersten Bewegung. `art` ist das Farbdesign, 0 lässt die Farben des Skins. */
-export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code: string, art: number): Trageweise {
+export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code: string, art: number, kopf: Kopf | null = null): Trageweise {
   const s = sammlung(name), wahl = ausCode(s, code), netze = s.teile.map((t) => t.netz);
   figur.updateMatrixWorld(true);
   const knochen = new Map<string, Bone>(), eigene: SkinnedMesh[] = [], teile: SkinnedMesh[] = [];
@@ -39,6 +41,8 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
     if (o instanceof SkinnedMesh && zeigt(s.figur, wahl, netze, o.name)) teile.push(o);
   });
 
+  if (kopf) formeTeile(modell, teile, name, kopf);
+
   // Die acht Farben des Spiels setzen auf dem gewohnten Anstrich auf. Auf einem Farbvorschlag fänden sie den Stoff nicht, und alle acht sähen gleich aus
   const weinrot = name === 'sojina' && wahl.Farbe === 'idee1' && art === 1;
   if (art && s.figurweise && /^idee/.test(wahl.Farbe ?? '')) wahl.Farbe = stand(s).Farbe!;
@@ -47,6 +51,8 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
   const punkte = teile.reduce((a, t) => a + t.geometry.getAttribute('position').count, 0), ecken = teile.reduce((a, t) => a + t.geometry.index!.count, 0);
   const ort = new Float32Array(punkte * 3), normal = new Float32Array(punkte * 3), uv = new Float32Array(punkte * 2), farbe = new Float32Array(punkte * 3), haut = new Uint16Array(punkte * 4), gewicht = new Float32Array(punkte * 4), index = new Uint32Array(ecken);
   const m = new Matrix4(), v = new Vector3();
+  // Was der gewählte Kopf bemalt hat, lässt `faerbeUm` in Ruhe, sonst hielte es dunkle Haut für Haare
+  const bemalt = kopf ? new Uint8Array(punkte) : null;
   let p0 = 0, e0 = 0;
   /** Leuchtbogen, Mündungslicht und Plasmakugel hat nur die Vorführung im Editor, im Kampf malt das Spiel seine eigenen. */
   const nurSchau = (t: SkinnedMesh, i: number) => /^(bogen|kugel|muendung)$/.test(t.skeleton.bones[t.geometry.getAttribute('skinIndex').getComponent(i, 0)]?.name ?? '');
@@ -70,12 +76,14 @@ export function zieheAn(figur: Object3D, modell: Object3D, name: FigurName, code
     }
     const I = t.geometry.index!;
     for (let i = 0; i < I.count; i += 3) if (!nurSchau(t, I.getX(i))) for (let k = 0; k < 3; k++) index[e0++] = p0 + I.getX(i + k);
+    if (bemalt && t.geometry.userData.bemalt) bemalt.set(t.geometry.userData.bemalt as Uint8Array, p0);
     if (g !== t.geometry) g.dispose();
     p0 += P.count;
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(ort, 3)); g.setAttribute('normal', new BufferAttribute(normal, 3)); g.setAttribute('uv', new BufferAttribute(uv, 2)); g.setAttribute('color', new BufferAttribute(farbe, 3));
   g.setAttribute('skinIndex', new BufferAttribute(haut, 4)); g.setAttribute('skinWeight', new BufferAttribute(gewicht, 4)); g.setIndex(new BufferAttribute(index.slice(0, e0), 1));
+  if (bemalt) g.userData.bemalt = bemalt;
   const netz = new SkinnedMesh(g), alle = namen.map((x) => knochen.get(x)!);
   netz.name = eigene[0]?.name ?? 'Skin'; netz.userData.eigen = true;
   (eigene[0]?.parent ?? figur).add(netz);

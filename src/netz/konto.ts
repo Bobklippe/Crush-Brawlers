@@ -30,6 +30,10 @@ export type Werkstand = 'entwurf' | 'chef' | 'zurueck' | 'claude' | 'fertig';
 export interface Werk { id: number; art: 'lied' | 'stelle'; eltern: number; ort: string; name: string; von: string; mein: boolean; text: string; stand: Werkstand; grund: string; fassung: number; zeit: number; /** Kann der Chef das Abschicken noch zurücknehmen? */ doch: boolean }
 export interface Werkliste { chef: boolean; id?: number; werke: Werk[] }
 export type Werktat = { tat: 'lege'; id?: number; fassung?: number; art: Werk['art']; eltern?: number; ort: string; name: string; text: string; daten: string; stand: 'entwurf' | 'chef' } | { tat: 'weg' | 'vorlegen' | 'fertig'; id: number } | { tat: 'zurueck'; id: number; grund: string } | { tat: 'claude' | 'doch'; ids: number[] };
+/** Ein gespeicherter Kopf aus dem Gesichtseditor. Alle im Clan sehen ihn, der Server dazu steht in `server/koepfe.js`. */
+export interface Kopfwerk { id: number; figur: string; name: string; von: string; mein: boolean; fassung: number; zeit: number; daten: string; /** Diese Fassung gilt gerade im Spiel, 0: keine. */ spiel: number }
+export interface Kopfliste { chef: boolean; id?: number; koepfe: Kopfwerk[] }
+export type Kopftat = { tat: 'lege'; id?: number; fassung?: number; figur: string; name: string; daten: string } | { tat: 'weg'; id: number } | { tat: 'spiel'; id: number; fassung: number } | { tat: 'alt'; figur: string };
 export class Ablehnung extends Error { constructor(readonly grund: Grund) { super(grund); } }
 
 const SCHLUESSEL = 'crush-brawlers-konto';
@@ -110,6 +114,11 @@ class Konto {
   /** Die Wunschliste des Teams. Ohne `t` nur nachsehen. */
   wuensche(t?: WunschTat): Promise<WunschStand> { return this.ruf('wunsch', t); }
   werke(t?: Werktat): Promise<Werkliste> { return this.ruf('werk', t); }
+  /** Die Köpfe aus dem Gesichtseditor, die im Spiel gelten. Geht ohne Anmeldung. */
+  spielkoepfe(): Promise<Record<string, unknown>> { return this.ruf('koepfe', {}, 6000); }
+  /** Gespeicherte Köpfe des Clans. Ohne `t` nur nachsehen. */
+  koepfe(t?: Kopftat): Promise<Kopfliste> { return this.ruf('kopf', t); }
+  holeKopf(id: number, fassung: number): Promise<{ daten: string }> { return this.ruf('kopf', { tat: 'hole', id, fassung }); }
   holeWerk(id: number, fassung?: number): Promise<{ text: string; daten: string; fassung: number; fassungen: { nr: number; von: string; zeit: number }[] }> { return this.ruf('werk', { tat: 'hole', id, ...(fassung ? { fassung } : {}) }); }
   /** Ohne `t` nur nachsehen. */
   /** Volle Adresse einer PDF auf dem Team-Server. */

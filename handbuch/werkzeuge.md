@@ -76,13 +76,18 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 
 ## Gesichtseditor (`gesicht.html?figur=tilda|onno|adnaya|kai|sojina`)
 
-- Formt den nackten Kopf eines Crush: eine Zeile für den Stil, 15 für die Gesichtsteile, je Teil fünf Vorschläge als Bild des eigenen Kopfes, Regler (Grundansicht und „Mehr Regler“), Würfeln, Zurücksetzen und ein Wunschfeld. Antippen am Gesicht öffnet das Teil. Erreichbar über das Clan-Fenster und im Charaktereditor unter „Gesicht“.
+- Formt den nackten Kopf eines Crush: eine Zeile für den Stil, 16 für die Gesichtsteile, je Teil fünf Vorschläge als Bild des eigenen Kopfes, Regler (Grundansicht und „Mehr Regler“), Würfeln, Zurücksetzen und ein Wunschfeld. Antippen am Gesicht öffnet das Teil. Erreichbar über das Clan-Fenster und im Charaktereditor unter „Gesicht“.
 - Code: `src/bild/gesichtsform.ts` rechnet (Regler, Stile, Malerei, Grenzen, kennt kein Bild), `src/bild/gesichtsnetz.ts` legt die Form auf die Netze, `src/gesichtschau/vorlagen.ts` hat Kameraplätze und Vorschläge, `main.ts` die Bedienung. Ein Kopf ist nur eine kurze Liste Zahlen.
 - **Drei Schichten:** Haut wird verformt. Haare und Bart folgen der Haut an der Wurzel, unter dem Ohr hängt Haar als Ganzes. Hüte und Schmuck behalten ihre Form und werden nur gesetzt. Neue Netze in `SCHICHT` eintragen.
 - Beim Formen steht die Figur in Ruhehaltung (`halteStill`), sonst neigt sie den Kopf und die Ansichten stimmen nicht.
 - **Regel für Augen:** Das Lid dreht sich um die Querachse. Höhe und Tiefe des Auges müssen zusammen schrumpfen, sonst sticht das Auge durchs geschlossene Lid. Nach Änderungen an Augenreglern alle Köpfe mit geschlossenen Augen ansehen.
 - Neuer Regler oder Vorschlag: `tests/gesichtsform.test.ts` prüft an allen fünf Köpfen, dass sich nichts umfaltet. Bedienung prüfen: `node werkzeuge/gesichtseditor.mjs [figur]` auf der gebauten Fassung.
-- Der Entwurf liegt auf dem Gerät (`gesicht:<figur>`). Speichern für den Clan und die Wahl des Spielkopfs durch den Chef fehlen noch.
+- Farbregler (Augen, Lippen) laufen durch `IRISFARBEN` und `LIPPENFARBEN`, ganz links gilt die eigene Farbe. Beepbob hat keine Lidknochen, deshalb keine Wimpernregler.
+- Der Entwurf liegt auf dem Gerät (`gesicht:<figur>`). **Speichern und Laden** für den Clan: `src/gesichtschau/ablage.ts`, Server in `handbuch/online.md` unter „Köpfe“. Prüfen: `node werkzeuge/koepfe.mjs` (Server, Editor in vier Größen, Kopf im Spiel, räumt seine Testkonten weg).
+- **Kopf im Spiel:** `src/spielkopf.ts` holt ihn beim Start, `formeSpielfigur` formt die Vorlage einmal nach dem Laden, `formeTeile` die Skinteile. Porträts entstehen dann neu (`macheKoepfe` in `skinfoto.ts`).
+- **Nach jedem neuen Export eines Spielmodells `node werkzeuge/kopfschicht.mjs` aufrufen.** Es schreibt `src/bild/kopfschicht.json` (welcher Punkt ist Haut, Haar, Bart, Hut). Passt die Liste nicht, bleibt im Spiel der alte Kopf und die Konsole meldet „Kopfschicht passt nicht“.
+- Mienen mit geformtem Kopf ansehen: `KOPF='{"kinnLang":100}' node werkzeuge/mienen.mjs <bild> <figur>`, mit `SKIN=<Code>` auch mit Skin.
+- Beim Vereinfachen (`leichter.ts`) bleiben Augen und Mund immer ganz, sonst verschwimmen die Farbringe.
 
 ## Musik-Editor (`musik.html`, nur Clan HenSoKai)
 

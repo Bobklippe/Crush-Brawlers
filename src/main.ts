@@ -16,7 +16,7 @@ import { beiAenderung, WAHL, einstellungen, STAERKEN, type Wahl } from './einste
 import { gueltigerRing } from './ringe';
 import { gleicheAb, skinCode } from './skins';
 import { kamAusEditor } from './sammlung';
-import { fotografiere } from './skinfoto';
+import { fotografiere, macheKoepfe } from './skinfoto';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
 import { ton, type Kampfstueck } from './klang/ton';
@@ -670,6 +670,7 @@ async function los(): Promise<void> {
   await Promise.race([tonDa, new Promise((r) => setTimeout(r, TONGEDULD * 2))]);
   welt = w;
   fotografiere((f, kleid, code, art) => w.foto(f, kleid, code, art));
+  macheKoepfe(einstellungen.kleid);
   w.beiKulisse = () => { if (!laeuft) titelwelt(); };
   titelwelt();
   w.drachenlaut = (was, laut) => { if (laeuft) ton.spiele(was, { laut: laut * 0.8 }); };

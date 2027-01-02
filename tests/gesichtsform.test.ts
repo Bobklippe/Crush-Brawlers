@@ -31,7 +31,7 @@ describe('Gesichtsform', () => {
   it('hat zu jedem Teil Regler, jeden nur einmal und in beiden Sprachen', () => {
     expect(new Set(REGLER.map((r) => r.id)).size).toBe(REGLER.length);
     for (const t of TEILE) expect(REGLER.some((r) => r.teil === t && r.einfach), t).toBe(true);
-    for (const r of REGLER) { expect(r.de && r.en, r.id).toBeTruthy(); expect(!!r.feld, r.id).toBe(r.art !== 'farbe'); }
+    for (const r of REGLER) { expect(r.de && r.en, r.id).toBeTruthy(); expect(!!r.feld, r.id).toBe(['ganz', 'gross', 'klein'].includes(r.art)); expect(!!r.maske, r.id).toBe(r.art === 'kante'); }
     for (const s of Object.values(STILE)) for (const id of Object.keys(s.werte)) expect(REGLER.some((r) => r.id === id), id).toBe(true);
   });
   it('lässt den Kopf ohne Regler genau so, wie er ist', () => {

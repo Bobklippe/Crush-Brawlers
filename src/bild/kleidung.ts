@@ -12,8 +12,9 @@ export function faerbeUm(figur: Object3D, name: FigurName, art = 1, ton = 0): vo
     if (!(o instanceof SkinnedMesh)) return;
     const alt = o.geometry.getAttribute('color'), haut = o.geometry.getAttribute('skinIndex'), gew = o.geometry.getAttribute('skinWeight');
     const n = alt.itemSize, neu = new Float32Array(alt.count * n);
-    const c = new Color(), h = { h: 0, s: 0, l: 0 };
+    const c = new Color(), h = { h: 0, s: 0, l: 0 }, bemalt = o.geometry.userData.bemalt as Uint8Array | undefined;
     for (let i = 0; i < alt.count; i++) {
+      if (bemalt?.[i]) { for (let k = 0; k < n; k++) neu[i * n + k] = k > 2 ? 1 : alt.getComponent(i, k); continue; }
       c.setRGB(alt.getX(i), alt.getY(i), alt.getZ(i)).getHSL(h, SRGBColorSpace);
       let staerkster = 0;
       for (let j = 1; j < 4; j++) if (gew.getComponent(i, j) > gew.getComponent(i, staerkster)) staerkster = j;
