@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
+  AnimationMixer, CircleGeometry, Mesh, ShaderMaterial, ArrayCamera, Color, Raycaster, Vector2, Group, LinearSRGBColorSpace, NoToneMapping, PerspectiveCamera, Scene, SkinnedMesh, Vector3, Vector4, WebGLRenderer,
   type AnimationAction, type AnimationClip, type Bone, type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -15,6 +15,7 @@ import { druck } from '../bild/druck';
 import { AUSSEHEN } from '../bild/figur';
 import { streiche } from '../bild/anstrich';
 import { trageweise, zeigt } from './anprobe';
+import { Gesichtsnetz } from '../bild/gesichtsnetz';
 import { Kette } from '../bild/kette';
 import { weichFuer, Weiches } from '../bild/weich';
 import { ohneWirkung, randlicht, Wirkung, type Wirkungswahl } from './wirkung';
@@ -61,6 +62,10 @@ export class Buehne {
   winkel = 0.45;
   neigung = 0.04;
   nah = 1;
+  /** Gesichtseditor: eine Stelle am Kopf (in Ruhehaltung) und wie viele Meter davon zu sehen sind. Die Kamera gleitet hin. */
+  fokus: { ort: readonly [number, number, number]; hoch: number } | null = null;
+  private ruhig = false;
+  private blick: { ort: [number, number, number]; hoch: number } | null = null;
 
   constructor(private readonly flaeche: HTMLCanvasElement) {
     this.r = new WebGLRenderer({ canvas: flaeche, antialias: false, alpha: false, stencil: false });
@@ -127,11 +132,27 @@ export class Buehne {
       m.defines.FARBPLAETZE = 12;
       for (const n of netze) (n as SkinnedMesh).material = m;
     }
-    const kamera = new PerspectiveCamera(16, 1, 0.5, 200);
+    const kamera = new PerspectiveCamera(16, 1, 0.15, 200);
     kamera.viewport = new Vector4();
     const f = { gruppe, weiches, kette, mixer, akt, kamera, netze, plaetze, feld: { x: 0, y: 0, b: 1, h: 1 } };
     this.alle.push(f);
     return f;
+  }
+
+  /** Die Netze der großen Figur zum Verformen, erst nach `zeige`. */
+  gesicht(): Gesichtsnetz {
+    const f = this.alle[0]!, knochen = new Map<string, Bone>();
+    f.gruppe.traverse((o) => { if ((o as Bone).isBone) knochen.set(o.name, o as Bone); });
+    return new Gesichtsnetz(this.s.figur, f.netze as SkinnedMesh[], knochen, this.vorlage!);
+  }
+  /** Was liegt unter diesem Punkt des Bildes? */
+  triff(x: number, y: number): { netz: SkinnedMesh; punkt: number } | null {
+    const f = this.alle[0];
+    if (!f) return null;
+    const strahl = new Raycaster();
+    strahl.setFromCamera(new Vector2(((x - f.feld.x) / f.feld.b) * 2 - 1, 1 - ((y - f.feld.y) / f.feld.h) * 2), f.kamera);
+    const t = strahl.intersectObjects(f.netze.filter((n) => n.visible), false)[0];
+    return t?.face ? { netz: t.object as SkinnedMesh, punkt: t.face.a } : null;
   }
 
   /** Zieht die eine große Figur um, Ausschnitt und Zoom bleiben. */
@@ -180,6 +201,17 @@ export class Buehne {
     Object.assign(this, { nah: vorher.nah, naehe: vorher.naehe, winkel: vorher.winkel, neigung: vorher.neigung });
     if (vorher.sichtbar === 1) this.zeige([vorher.wahl], [vorher.feld]);
     this.zeichne(0.001);
+    return c.toDataURL('image/webp', 0.82);
+  }
+
+  /** Kleines Bild einer Stelle am Kopf, ohne die Ansicht zu verändern. */
+  aufnahme(fokus: NonNullable<Buehne['fokus']>, winkel: number, gross: number): string {
+    const feld = this.alle[0]!.feld, vor = { fokus: this.fokus, blick: this.blick, winkel: this.winkel, neigung: this.neigung, ruhig: this.ruhig }, seite = Math.min(this.flaeche.clientWidth, this.flaeche.clientHeight), dpr = this.flaeche.width / this.flaeche.clientWidth, c = document.createElement('canvas');
+    this.ruhig = true; this.fokus = fokus; this.blick = null; this.winkel = winkel; this.neigung = 0.04;
+    this.lege([{ x: 0, y: 0, b: seite, h: seite }]); this.zeichne(0.0001);
+    c.width = c.height = gross; c.getContext('2d')!.drawImage(this.flaeche, 0, 0, seite * dpr, seite * dpr, 0, 0, gross, gross);
+    Object.assign(this, vor);
+    this.lege([feld]); this.zeichne(0.0001);
     return c.toDataURL('image/webp', 0.82);
   }
 
@@ -240,6 +272,17 @@ export class Buehne {
     for (const f of this.alle.slice(0, this.sichtbar)) druck.stoss(f.gruppe.position.x + this.seite * 1.3, 1.25, 32, 5);
   }
 
+  /** Ruhehaltung, ganz ohne Bewegung und Wind: Nur so sitzt der Kopf gerade, wenn man ihn formt. */
+  halteStill(an: boolean): void {
+    this.ruhig = an;
+    for (const f of this.alle) {
+      f.mixer.stopAllAction();
+      if (!an) { f.akt.get(this.bewegung)?.reset().play(); continue; }
+      // Auch Haare und Stoff kehren in ihre Ruhelage zurück
+      f.gruppe.traverse((o) => { const q = (o as Bone).isBone ? this.vorlage!.getObjectByName(o.name) : undefined; if (q) { o.position.copy(q.position); o.quaternion.copy(q.quaternion); o.scale.copy(q.scale); } });
+    }
+  }
+
   bewege(b: string): void {
     if (b === this.bewegung) return;
     for (const f of this.alle) {
@@ -265,6 +308,9 @@ export class Buehne {
     // Bildausschnitt und Blickwinkel gleiten zur gewählten Bewegung
     const z = this.bildfeld, zu = this.s.figurweise?.zuege.find((q) => q.id === this.bewegung);
     if (z && zu) for (const q of ['blick', 'mitte', 'hoch', 'breit'] as const) z[q] += (zu[q] - z[q]) * (1 - Math.exp(-dt * 7));
+    if (!this.fokus) this.blick = null;
+    else if (!this.blick) this.blick = { ort: [...this.fokus.ort], hoch: this.fokus.hoch };
+    else { const g = 1 - Math.exp(-dt * 8), b = this.blick, q = this.fokus; b.hoch += (q.hoch - b.hoch) * g; for (let i = 0; i < 3; i++) b.ort[i]! += (q.ort[i]! - b.ort[i]!) * g; }
     druck.schritt(dt);
     this.wirkung.schritt(dt, this.wahl, 0, this.hoehe());
     const ziel = new Vector3();
@@ -274,16 +320,23 @@ export class Buehne {
       f.gruppe.updateMatrixWorld(true);
       // Beim Rennen auf der Stelle kommt der Fahrtwind von vorn
       const fahrt = this.bewegung === 'rennen' ? 7 : 0;
-      f.weiches?.schritt(dt, this.zeit, this.wind.set(-Math.sin(this.winkel) * fahrt + 0.4, 0, -Math.cos(this.winkel) * fahrt));
-      f.kette?.schritt(dt, 0, () => 0, 0.3);
+      if (!this.ruhig) f.weiches?.schritt(dt, this.zeit, this.wind.set(-Math.sin(this.winkel) * fahrt + 0.4, 0, -Math.cos(this.winkel) * fahrt));
+      if (!this.ruhig) f.kette?.schritt(dt, 0, () => 0, 0.3);
       const k = f.kamera, gr = this.s.gross;
-      const ganz = z?.hoch ?? this.s.ganz ?? 2.5, mitte = z?.mitte ?? this.s.mitte ?? 1.02, voll = z?.breit ?? ganz * 0.6, hoch = ganz + (0.92 * gr - ganz) * t;      // sichtbare Höhe in Metern
-      const breit = voll + (0.80 * gr - voll) * t;
+      const fo = this.blick;
+      const ganz = z?.hoch ?? this.s.ganz ?? 2.5, mitte = z?.mitte ?? this.s.mitte ?? 1.02, voll = z?.breit ?? ganz * 0.6, hoch = fo?.hoch ?? ganz + (0.92 * gr - ganz) * t;      // sichtbare Höhe in Metern
+      const breit = fo ? fo.hoch * 1.1 : voll + (0.80 * gr - voll) * t;
       const frei = 1 - (f.feld.unten ?? 0) / f.feld.h;
       const sicht = Math.max(hoch / frei, breit / k.aspect);
       const weit = sicht / 2 / Math.tan((k.fov * Math.PI) / 360);
       // Hohe schmale Felder: Kopf etwas nach oben rücken
       ziel.set(f.gruppe.position.x, mitte + (1.54 + this.s.kopf - mitte) * t - (sicht * (1 - frei)) / 2 - Math.max(0, sicht * frei - hoch) * 0.22 * t, 0);
+      if (fo) {
+        // Die Stelle geht mit, wenn sich der Kopf bewegt
+        const jetzt = f.gruppe.getObjectByName('kopf')!, ruhe = this.vorlage!.getObjectByName('kopf')!;
+        ziel.set(...fo.ort).applyMatrix4(ruhe.matrixWorld.clone().invert()).applyMatrix4(jetzt.matrixWorld);
+        ziel.y -= (sicht * (1 - frei)) / 2; ziel.z = 0;
+      }
       k.position.set(ziel.x, ziel.y + Math.sin(this.neigung) * weit, Math.cos(this.neigung) * weit);
       k.lookAt(ziel);
       k.updateProjectionMatrix();

@@ -74,6 +74,16 @@ Neues Werkzeug oder neue Funktion: hier eintragen, im selben Arbeitsschritt.
 - **Berichtigen vor der Freigabe:** Verfasser und Clan-Chef öffnen einen Klang-Wunsch aus der Liste und ändern Auswahl, Schnitt, Lautstärke und Text.
 - **Ins Spiel:** freigegebenen Wunsch mit `python klang/zuteilen.py '<Zeile ab #{>'` einbauen. Schreibt `klang/zuteilung.json`, `public/klang/zuege.mp3`, `src/klang/zuege.ts`. Im Kampf kommt nach einer Pause Klang 1, bei schneller Wiederholung im Wechsel Klang 2 (`spieleZug` in `src/klang/ton.ts`), mit leicht wechselnder Tonhöhe. „Wie bisher“ steht als `null` in der Liste, dort spielt der übliche Klang. Der zweite schnelle Schlag (`Nachschlag`) hat im Editor keinen eigenen Platz und nimmt die Klänge des schnellen Schlags. Derselbe Klang in zwei Tonhöhen ist Absicht. Prüfen im laufenden Spiel: `node werkzeuge/zugklang.mjs [figur]`.
 
+## Gesichtseditor (`gesicht.html?figur=tilda|onno|adnaya|kai|sojina`)
+
+- Formt den nackten Kopf eines Crush: eine Zeile für den Stil, 15 für die Gesichtsteile, je Teil fünf Vorschläge als Bild des eigenen Kopfes, Regler (Grundansicht und „Mehr Regler“), Würfeln, Zurücksetzen und ein Wunschfeld. Antippen am Gesicht öffnet das Teil. Erreichbar über das Clan-Fenster und im Charaktereditor unter „Gesicht“.
+- Code: `src/bild/gesichtsform.ts` rechnet (Regler, Stile, Malerei, Grenzen, kennt kein Bild), `src/bild/gesichtsnetz.ts` legt die Form auf die Netze, `src/gesichtschau/vorlagen.ts` hat Kameraplätze und Vorschläge, `main.ts` die Bedienung. Ein Kopf ist nur eine kurze Liste Zahlen.
+- **Drei Schichten:** Haut wird verformt. Haare und Bart folgen der Haut an der Wurzel, unter dem Ohr hängt Haar als Ganzes. Hüte und Schmuck behalten ihre Form und werden nur gesetzt. Neue Netze in `SCHICHT` eintragen.
+- Beim Formen steht die Figur in Ruhehaltung (`halteStill`), sonst neigt sie den Kopf und die Ansichten stimmen nicht.
+- **Regel für Augen:** Das Lid dreht sich um die Querachse. Höhe und Tiefe des Auges müssen zusammen schrumpfen, sonst sticht das Auge durchs geschlossene Lid. Nach Änderungen an Augenreglern alle Köpfe mit geschlossenen Augen ansehen.
+- Neuer Regler oder Vorschlag: `tests/gesichtsform.test.ts` prüft an allen fünf Köpfen, dass sich nichts umfaltet. Bedienung prüfen: `node werkzeuge/gesichtseditor.mjs [figur]` auf der gebauten Fassung.
+- Der Entwurf liegt auf dem Gerät (`gesicht:<figur>`). Speichern für den Clan und die Wahl des Spielkopfs durch den Chef fehlen noch.
+
 ## Musik-Editor (`musik.html`, nur Clan HenSoKai)
 
 - Ein Arenalied aus zehn Zeilen (Melodie bis Belohnung) und drei Abschnitten (Belauern, Schlagabtausch, Finale). 17 Musikrichtungen, bis zu drei gemischt. **Umschalten und Mischen rechnet das Gerät, ohne Claude und ohne Server.** Ins Netz gehen nur die Klangdateien und was jemand speichert oder abschickt. Das muss so bleiben, `werkzeuge/musikeditor.mjs` prüft es.

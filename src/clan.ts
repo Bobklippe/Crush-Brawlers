@@ -417,7 +417,7 @@ export class ClanFenster {
     if (istTeam(c.name)) {
       // Im selben Fenster, sonst fehlt in der App die Anmeldung
       const w = el('div', 'editoren');
-      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'ideen', () => this.ideen.oeffne()), knopf('', 'anleitungen', () => this.oeffneAnleitungen()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'rueckblick', () => { location.href = 'arena.html?rueckblick'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }), knopf('', 'musikEditor', () => { location.href = 'musik.html'; }));
+      w.append(knopf('', 'wunschliste', () => this.wunschliste.oeffne()), knopf('', 'ideen', () => this.ideen.oeffne()), knopf('', 'anleitungen', () => this.oeffneAnleitungen()), knopf('', 'arenaEditor', () => { location.href = 'arena.html'; }), knopf('', 'rueckblick', () => { location.href = 'arena.html?rueckblick'; }), knopf('', 'figurenEditor', () => { location.href = 'diashow.html'; }), knopf('', 'klangEditor', () => { location.href = 'klang.html'; }), knopf('', 'gesichtEditor', () => { location.href = 'gesicht.html'; }), knopf('', 'musikEditor', () => { location.href = 'musik.html'; }));
       titel.append(w);
       return [titel, ...this.arbeit(), spalten];
     }

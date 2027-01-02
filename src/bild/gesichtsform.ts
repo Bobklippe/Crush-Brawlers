@@ -28,7 +28,7 @@ export interface Regler { id: string; teil: Teil; art: Art; weit: number; de: st
 
 const vorn = (z: number): number => stufe(-0.25, 0.2, z);
 const auge = (o: Ort): number => 1 - stufe(0.42, 0.85, Math.hypot(o.a - 0.5, o.y, o.z));
-const braue = (o: Ort): number => glocke(o.a - 0.5, 0.45) * glocke(o.y - 0.45, 0.19) * vorn(o.z) * stufe(0.26, 0.46, Math.hypot(o.a - 0.5, o.y));
+const braue = (o: Ort): number => glocke(o.a - 0.5, 0.45) * glocke(o.y - 0.38, 0.2) * vorn(o.z) * stufe(0.2, 0.36, Math.hypot(o.a - 0.5, o.y));
 const mund = (o: Ort): number => glocke(o.x, 0.45) * glocke(o.y - o.m, 0.26) * vorn(o.z);
 const nase = (o: Ort, hoch: number, breit: number, lang: number): number => glocke(o.x, breit) * glocke(o.y - o.m * hoch, lang) * stufe(0.1, 0.45, o.z);
 const ohr = (o: Ort): number => stufe(1.0, 1.25, o.a) * glocke(o.y + 0.2, 0.5) * glocke(o.z + 0.85, 0.5);
@@ -54,62 +54,63 @@ export const REGLER: readonly Regler[] = [
   R('schaedel', 'gross', 'obenBreit', 'Breite oben', 'Width at top', 0.16, (o, k) => [k * o.x * stufe(0.3, 1.3, o.y), 0, 0]),
   R('schaedel', 'gross', 'hintenBreit', 'Breite hinten', 'Width at back', 0.16, (o, k) => [k * o.x * stufe(-0.8, -1.8, o.z), 0, 0]),
 
-  R('stirn', 'klein', 'stirnVor', 'Nach hinten oder vorn', 'Back or forward', 0.16, (o, k) => [0, 0, k * glocke(o.x, 0.95) * glocke(o.y - 0.95, 0.4) * stufe(-0.9, 0, o.z)], true),
-  R('stirn', 'klein', 'stirnBreit', 'Breite', 'Width', 0.14, (o, k) => [k * o.x * glocke(o.y - 0.9, 0.42) * stufe(-1.1, -0.2, o.z), 0, 0], true),
+  R('stirn', 'klein', 'stirnVor', 'Nach hinten oder vorn', 'Back or forward', 0.26, (o, k) => [0, 0, k * glocke(o.x, 0.95) * glocke(o.y - 0.95, 0.4) * stufe(-0.9, 0, o.z)], true),
+  R('stirn', 'klein', 'stirnBreit', 'Breite', 'Width', 0.24, (o, k) => [k * o.x * glocke(o.y - 0.9, 0.42) * stufe(-1.1, -0.2, o.z), 0, 0], true),
   R('stirn', 'klein', 'stirnHoch', 'Höhe', 'Height', 0.2, (o, k) => [0, k * stufe(0.55, 1.1, o.y) * stufe(-1, 0, o.z), 0], true),
-  R('stirn', 'klein', 'brauenwulst', 'Brauenwulst', 'Brow ridge', 0.08, (o, k) => [0, 0, k * glocke(o.x, 0.8) * glocke(o.y - 0.42, 0.18) * vorn(o.z) * (1 - auge(o) * 0.5)]),
+  R('stirn', 'klein', 'brauenwulst', 'Brauenwulst', 'Brow ridge', 0.15, (o, k) => [0, 0, k * glocke(o.x, 0.8) * glocke(o.y - 0.42, 0.18) * vorn(o.z) * (1 - auge(o) * 0.5)]),
 
   R('brauen', 'klein', 'braueHoch', 'Höhe', 'Height', 0.1, (o, k) => [0, k * braue(o), 0], true),
   R('brauen', 'klein', 'braueWeit', 'Abstand', 'Distance', 0.12, (o, k) => [o.s * k * braue(o) * stufe(0, 0.3, o.a), 0, 0]),
-  R('brauen', 'klein', 'braueNeigung', 'Neigung', 'Tilt', 0.26, (o, k) => [0, k * (o.a - 0.5) * braue(o), 0], true),
-  R('brauen', 'klein', 'braueBogen', 'Gerade bis geschwungen', 'Straight to arched', 0.12, (o, k) => [0, k * (glocke(o.a - 0.55, 0.22) - 0.45) * braue(o), 0]),
-  R('brauen', 'klein', 'braueDick', 'Dicke', 'Thickness', 0.55, (o, k) => [0, k * (o.y - 0.45) * braue(o), 0], true),
-  R('brauen', 'klein', 'braueLang', 'Länge', 'Length', 0.25, (o, k) => [o.s * k * (o.a - 0.5) * braue(o) * stufe(0, 0.2, o.a), 0, 0]),
+  R('brauen', 'klein', 'braueNeigung', 'Neigung', 'Tilt', 0.45, (o, k) => [0, k * (o.a - 0.5) * braue(o), 0], true),
+  R('brauen', 'klein', 'braueBogen', 'Gerade bis geschwungen', 'Straight to arched', 0.16, (o, k) => [0, k * (glocke(o.a - 0.55, 0.22) - 0.45) * braue(o), 0]),
+  R('brauen', 'klein', 'braueDick', 'Dicke', 'Thickness', 0.6, (o, k) => [0, k * (o.y - 0.38) * braue(o), 0], true),
+  R('brauen', 'klein', 'braueLang', 'Länge', 'Length', 0.4, (o, k) => [o.s * k * (o.a - 0.5) * braue(o) * stufe(0, 0.2, o.a), 0, 0]),
 
   R('augen', 'klein', 'augeGross', 'Größe', 'Size', 0.18, (o, k) => { const g = k * auge(o); return [g * (o.a - 0.5) * o.s * stufe(0, 0.15, o.a), g * o.y, g * o.z]; }, true),
-  R('augen', 'klein', 'augeBreit', 'Breite', 'Width', 0.14, (o, k) => [k * auge(o) * (o.a - 0.5) * o.s * stufe(0, 0.15, o.a), 0, 0]),
-  R('augen', 'klein', 'augeHoch', 'Schmal bis weit offen', 'Narrow to wide open', 0.16, (o, k) => [0, k * auge(o) * o.y, 0], true),
-  R('augen', 'klein', 'augeWeit', 'Abstand', 'Distance', 0.07, (o, k) => [o.s * k * auge(o) * stufe(0, 0.25, o.a), 0, 0], true),
-  R('augen', 'klein', 'augeLage', 'Tiefer oder höher', 'Lower or higher', 0.1, (o, k) => [0, k * auge(o), 0]),
-  R('augen', 'klein', 'augeNeigung', 'Neigung', 'Tilt', 0.16, (o, k) => { const g = k * auge(o) * stufe(0, 0.2, o.a); return [-o.s * g * o.y, g * (o.a - 0.5), 0]; }, true),
-  R('augen', 'klein', 'augeVor', 'Tief liegend bis vorstehend', 'Deep-set to protruding', 0.1, (o, k) => [0, 0, k * auge(o)]),
+  R('augen', 'klein', 'augeBreit', 'Breite', 'Width', 0.2, (o, k) => [k * auge(o) * (o.a - 0.5) * o.s * stufe(0, 0.15, o.a), 0, 0]),
+  // Das Lid dreht sich um die Querachse. Nur wenn Höhe und Tiefe gleich schrumpfen, schließt es noch über dem Auge
+  R('augen', 'klein', 'augeHoch', 'Schmal bis weit offen', 'Narrow to wide open', 0.28, (o, k) => { const g = k * auge(o); return [0, g * o.y, Math.min(0, g) * o.z]; }, true),
+  R('augen', 'klein', 'augeWeit', 'Abstand', 'Distance', 0.1, (o, k) => [o.s * k * auge(o) * stufe(0, 0.25, o.a), 0, 0], true),
+  R('augen', 'klein', 'augeLage', 'Tiefer oder höher', 'Lower or higher', 0.16, (o, k) => [0, k * auge(o), 0]),
+  R('augen', 'klein', 'augeNeigung', 'Neigung', 'Tilt', 0.26, (o, k) => { const g = k * auge(o) * stufe(0, 0.2, o.a); return [-o.s * g * o.y, g * (o.a - 0.5), 0]; }, true),
+  R('augen', 'klein', 'augeVor', 'Tief liegend bis vorstehend', 'Deep-set to protruding', 0.16, (o, k) => [0, 0, k * auge(o)]),
 
-  R('lider', 'klein', 'lidFalte', 'Oberlid flach bis schwer', 'Upper lid flat to heavy', 0.05, (o, k) => [0, 0, k * glocke(o.a - 0.5, 0.3) * glocke(o.y - 0.34, 0.1) * vorn(o.z)], true),
-  R('lider', 'klein', 'lidUnten', 'Unter dem Auge', 'Below the eye', 0.05, (o, k) => [0, 0, k * glocke(o.a - 0.5, 0.28) * glocke(o.y + 0.36, 0.11) * vorn(o.z)], true),
+  R('lider', 'klein', 'lidFalte', 'Oberlid flach bis schwer', 'Upper lid flat to heavy', 0.12, (o, k) => [0, 0, k * glocke(o.a - 0.5, 0.3) * glocke(o.y - 0.34, 0.1) * vorn(o.z)], true),
+  R('lider', 'klein', 'lidUnten', 'Unter dem Auge', 'Below the eye', 0.11, (o, k) => [0, 0, k * glocke(o.a - 0.5, 0.28) * glocke(o.y + 0.36, 0.11) * vorn(o.z)], true),
 
   R('nase', 'klein', 'naseGross', 'Größe', 'Size', 0.35, (o, k) => { const g = k * nase(o, 0.45, 0.26, 0.32); return [g * o.x, g * (o.y - o.m * 0.3) * 0.5, g * (o.z - 0.3)]; }, true),
   R('nase', 'klein', 'naseLang', 'Länge', 'Length', 0.13, (o, k) => [0, -k * nase(o, 0.52, 0.28, 0.24), 0], true),
-  R('nase', 'klein', 'naseBreit', 'Breite', 'Width', 0.4, (o, k) => [k * o.x * nase(o, 0.5, 0.26, 0.3), 0, 0], true),
+  R('nase', 'klein', 'naseBreit', 'Breite', 'Width', 0.6, (o, k) => [k * o.x * nase(o, 0.5, 0.26, 0.3), 0, 0], true),
   R('nase', 'klein', 'naseVor', 'Flach bis vorstehend', 'Flat to prominent', 0.17, (o, k) => [0, 0, k * nase(o, 0.45, 0.24, 0.28)]),
-  R('nase', 'klein', 'naseHoecker', 'Rücken hohl bis gebogen', 'Bridge hollow to curved', 0.08, (o, k) => [0, 0, k * nase(o, 0.16, 0.16, 0.17)]),
-  R('nase', 'klein', 'naseSpitze', 'Spitze hängt oder zeigt hoch', 'Tip droops or turns up', 0.1, (o, k) => [0, k * nase(o, 0.45, 0.18, 0.18) * stufe(0.5, 0.75, o.z), 0], true),
-  R('nase', 'klein', 'naseFluegel', 'Nasenflügel', 'Nostril wings', 0.4, (o, k) => [k * o.x * nase(o, 0.58, 0.26, 0.13), 0, 0]),
-  R('nase', 'klein', 'naseWurzel', 'Ansatz zwischen den Augen', 'Root between the eyes', 0.08, (o, k) => [0, 0, k * nase(o, -0.05, 0.17, 0.2)]),
+  R('nase', 'klein', 'naseHoecker', 'Rücken hohl bis gebogen', 'Bridge hollow to curved', 0.14, (o, k) => [0, 0, k * nase(o, 0.16, 0.16, 0.17)]),
+  R('nase', 'klein', 'naseSpitze', 'Spitze hängt oder zeigt hoch', 'Tip droops or turns up', 0.17, (o, k) => [0, k * nase(o, 0.45, 0.18, 0.18) * stufe(0.5, 0.75, o.z), 0], true),
+  R('nase', 'klein', 'naseFluegel', 'Nasenflügel', 'Nostril wings', 0.6, (o, k) => [k * o.x * nase(o, 0.58, 0.26, 0.13), 0, 0]),
+  R('nase', 'klein', 'naseWurzel', 'Ansatz zwischen den Augen', 'Root between the eyes', 0.14, (o, k) => [0, 0, k * nase(o, -0.05, 0.17, 0.2)]),
 
-  R('wangen', 'klein', 'wangeBreit', 'Wangenknochen schmal bis breit', 'Cheekbones narrow to wide', 0.1, (o, k) => [k * o.x * glocke(o.y - o.m * 0.4, 0.3) * stufe(0.4, 0.8, o.a) * stufe(-1, -0.3, o.z), 0, 0], true),
-  R('wangen', 'klein', 'wangeHoch', 'Wangenknochen tief bis hoch', 'Cheekbones low to high', 0.12, (o, k) => [0, k * glocke(o.a - 0.95, 0.4) * glocke(o.y - o.m * 0.5, 0.3) * stufe(-1, -0.3, o.z), 0]),
-  R('wangen', 'klein', 'wangeVoll', 'Hohl bis voll', 'Hollow to full', 0.12, (o, k) => { const g = k * glocke(o.a - 0.7, 0.34) * glocke(o.y - o.m * 0.85, 0.3) * stufe(-0.9, -0.1, o.z); return [o.s * g * 0.7 * stufe(0, 0.3, o.a), 0, g * 0.7]; }, true),
+  R('wangen', 'klein', 'wangeBreit', 'Wangenknochen schmal bis breit', 'Cheekbones narrow to wide', 0.18, (o, k) => [k * o.x * glocke(o.y - o.m * 0.4, 0.3) * stufe(0.4, 0.8, o.a) * stufe(-1, -0.3, o.z), 0, 0], true),
+  R('wangen', 'klein', 'wangeHoch', 'Wangenknochen tief bis hoch', 'Cheekbones low to high', 0.2, (o, k) => [0, k * glocke(o.a - 0.95, 0.4) * glocke(o.y - o.m * 0.5, 0.3) * stufe(-1, -0.3, o.z), 0]),
+  R('wangen', 'klein', 'wangeVoll', 'Hohl bis voll', 'Hollow to full', 0.17, (o, k) => { const g = k * glocke(o.a - 0.7, 0.34) * glocke(o.y - o.m * 0.85, 0.3) * stufe(-0.9, -0.1, o.z); return [o.s * g * 0.7 * stufe(0, 0.3, o.a), 0, g * 0.7]; }, true),
 
-  R('mund', 'klein', 'mundBreit', 'Breite', 'Width', 0.32, (o, k) => [k * o.x * mund(o), 0, 0], true),
+  R('mund', 'klein', 'mundBreit', 'Breite', 'Width', 0.5, (o, k) => [k * o.x * mund(o), 0, 0], true),
   R('mund', 'klein', 'mundLage', 'Tiefer oder höher', 'Lower or higher', 0.1, (o, k) => [0, k * mund(o), 0], true),
-  R('mund', 'klein', 'lippeOben', 'Oberlippe schmal bis voll', 'Upper lip thin to full', 0.5, (o, k) => [0, k * Math.max(0, o.y - o.m) * glocke(o.x, 0.35) * glocke(o.y - o.m, 0.13) * vorn(o.z), 0], true),
-  R('mund', 'klein', 'lippeUnten', 'Unterlippe schmal bis voll', 'Lower lip thin to full', 0.5, (o, k) => [0, k * Math.min(0, o.y - o.m) * glocke(o.x, 0.35) * glocke(o.y - o.m, 0.15) * vorn(o.z), 0], true),
-  R('mund', 'klein', 'mundWinkel', 'Winkel hängen oder lächeln', 'Corners droop or smile', 0.07, (o, k) => [0, k * (stufe(0.06, 0.26, o.a) - 0.25) * glocke(o.a, 0.42) * glocke(o.y - o.m, 0.2) * vorn(o.z), 0]),
-  R('mund', 'klein', 'mundVor', 'Zurück oder vor', 'Back or forward', 0.1, (o, k) => [0, 0, k * mund(o)]),
+  R('mund', 'klein', 'lippeOben', 'Oberlippe schmal bis voll', 'Upper lip thin to full', 0.68, (o, k) => [0, k * Math.max(0, o.y - o.m) * glocke(o.x, 0.35) * glocke(o.y - o.m, 0.13) * vorn(o.z), 0], true),
+  R('mund', 'klein', 'lippeUnten', 'Unterlippe schmal bis voll', 'Lower lip thin to full', 0.75, (o, k) => [0, k * Math.min(0, o.y - o.m) * glocke(o.x, 0.35) * glocke(o.y - o.m, 0.15) * vorn(o.z), 0], true),
+  R('mund', 'klein', 'mundWinkel', 'Winkel hängen oder lächeln', 'Corners droop or smile', 0.1, (o, k) => [0, k * (stufe(0.06, 0.26, o.a) - 0.25) * glocke(o.a, 0.42) * glocke(o.y - o.m, 0.2) * vorn(o.z), 0]),
+  R('mund', 'klein', 'mundVor', 'Zurück oder vor', 'Back or forward', 0.17, (o, k) => [0, 0, k * mund(o)]),
 
   R('kiefer', 'gross', 'kieferBreit', 'Breite', 'Width', 0.2, (o, k) => [k * o.x * kiefer(o), 0, 0], true),
   R('kiefer', 'gross', 'kieferEckig', 'Weich bis eckig', 'Soft to square', 0.12, (o, k) => { const g = k * glocke(o.a - 0.95, 0.35) * glocke(o.y - o.m - 0.05, 0.28) * glocke(o.z + 0.55, 0.55); return [o.s * g * stufe(0, 0.3, o.a), -g * 0.5, 0]; }, true),
   R('kiefer', 'gross', 'kieferHoch', 'Ecke tief bis hoch', 'Corner low to high', 0.14, (o, k) => [0, k * glocke(o.a - 0.95, 0.4) * glocke(o.y - o.m, 0.32) * glocke(o.z + 0.65, 0.55), 0]),
 
   R('kinn', 'gross', 'kinnLang', 'Kurz bis lang', 'Short to long', 0.13, (o, k) => [0, -k * kinn(o), 0], true),
-  R('kinn', 'gross', 'kinnBreit', 'Spitz bis breit', 'Pointed to wide', 0.3, (o, k) => [k * o.x * kinn(o), 0, 0], true),
-  R('kinn', 'gross', 'kinnVor', 'Zurück oder vor', 'Back or forward', 0.16, (o, k) => [0, 0, k * kinn(o) * glocke(o.x, 0.5)], true),
+  R('kinn', 'gross', 'kinnBreit', 'Spitz bis breit', 'Pointed to wide', 0.36, (o, k) => [k * o.x * kinn(o), 0, 0], true),
+  R('kinn', 'gross', 'kinnVor', 'Zurück oder vor', 'Back or forward', 0.26, (o, k) => [0, 0, k * kinn(o) * glocke(o.x, 0.5)], true),
 
   R('ohren', 'klein', 'ohrGross', 'Größe', 'Size', 0.3, (o, k) => { const g = k * ohr(o); return [g * (o.a - 1.2) * o.s * 0.5, g * (o.y + 0.2), g * (o.z + 0.85)]; }, true),
   R('ohren', 'klein', 'ohrHoch', 'Tiefer oder höher', 'Lower or higher', 0.14, (o, k) => [0, k * ohr(o), 0]),
   R('ohren', 'klein', 'ohrAb', 'Anliegend bis abstehend', 'Flat to sticking out', 0.12, (o, k) => [o.s * k * ohr(o) * stufe(-0.5, -1.1, o.z), 0, 0], true),
 
-  R('hals', 'klein', 'halsDick', 'Dünn bis dick', 'Thin to thick', 0.25, (o, k) => { const g = k * halsband(o) * (1 - stufe(-0.5, -0.1, o.z)); return [g * o.x, 0, g * (o.z + 0.9)]; }, true),
+  R('hals', 'klein', 'halsDick', 'Dünn bis dick', 'Thin to thick', 0.25, (o, k) => { const g = k * (k < 0 ? 0.3 : 1) * halsband(o) * (1 - stufe(-0.5, -0.1, o.z)); return [g * o.x, 0, g * (o.z + 0.9)]; }, true),
   R('hals', 'klein', 'nackenTief', 'Nacken voll bis geschwungen', 'Nape full to curved', 0.18, (o, k) => [0, 0, k * glocke(o.y - o.m * 1.05, 0.38) * stufe(-1.0, -1.5, o.z) * stufe(o.h, o.h + 0.25, o.y)], true),
   R('hals', 'klein', 'nackenHoch', 'Ansatz am Schädel tief bis hoch', 'Base of skull low to high', 0.16, (o, k) => [0, k * glocke(o.y - o.m * 0.9, 0.4) * stufe(-0.9, -1.5, o.z) * stufe(o.h, o.h + 0.3, o.y), 0]),
   R('hals', 'klein', 'unterkinn', 'Unter dem Kinn straff bis voll', 'Below the chin firm to full', 0.12, (o, k) => [0, -k * glocke(o.x, 0.5) * glocke(o.y - o.m + 0.3, 0.26) * glocke(o.z + 0.35, 0.35) * stufe(o.h, o.h + 0.25, o.y), 0]),

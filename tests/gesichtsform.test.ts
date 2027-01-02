@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formfeld, gemischt, malerei, masse, NULLKOPF, pruefeKopf, REGLER, STILE, TEILE, type Kopf, type Marken, type Punkt, type Stil } from '../src/bild/gesichtsform';
+import { STELLEN } from '../src/gesichtschau/vorlagen';
 
 // Gemessen an den fünf Modellen, in Augenabständen: Mundhöhe, Mundtiefe, Hals
 const KOEPFE: Record<string, Marken> = Object.fromEntries(Object.entries({ tilda: [-0.87, 0.18, -2.03], onno: [-0.81, 0.15, -1.85], sojina: [-0.95, 0.18, -1.95], adnaya: [-0.75, 0.23, -1.3], kai: [-1, 0.55, -1.73] })
@@ -16,6 +17,17 @@ function enge(k: Kopf, m: Marken): number {
 }
 
 describe('Gesichtsform', () => {
+  it('hat je Teil fünf Vorschläge, die nur eigene Regler in gültigen Grenzen stellen', () => {
+    for (const t of TEILE) {
+      expect(STELLEN[t].vorlagen.length, t).toBe(5);
+      for (const v of STELLEN[t].vorlagen) { expect(pruefeKopf(v).werte, v.name).toEqual(v.werte); for (const id of Object.keys(v.werte)) expect(REGLER.find((r) => r.id === id)?.teil, `${v.name} ${id}`).toBe(t); }
+    }
+  });
+  it('faltet auch bei keinem Vorschlag die Haut um', () => {
+    const eng: string[] = [];
+    for (const [n, m] of Object.entries(KOEPFE)) for (const t of TEILE) for (const v of STELLEN[t].vorlagen) { const e = enge(kopf({ ...v.werte }), m); if (e < 0.1) eng.push(`${n} ${t} ${v.name}: ${e.toFixed(2)}`); }
+    expect(eng).toEqual([]);
+  }, 90000);
   it('hat zu jedem Teil Regler, jeden nur einmal und in beiden Sprachen', () => {
     expect(new Set(REGLER.map((r) => r.id)).size).toBe(REGLER.length);
     for (const t of TEILE) expect(REGLER.some((r) => r.teil === t && r.einfach), t).toBe(true);

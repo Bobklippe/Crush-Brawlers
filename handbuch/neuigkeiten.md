@@ -216,6 +216,17 @@ So geht’s:
 
 ## Werkzeuge fürs Team
 
+### Gesichtseditor, erste Fassung zum Ausprobieren
+
+Ihr könnt die Gesichter aller fünf Crushes jetzt selbst formen: vom ganzen Kopf über Augen, Nase und Mund bis zum Nacken. Je Teil gibt es fünf Vorschläge und mehrere Regler, dazu sieben Stile für das ganze Gesicht. Euer Entwurf bleibt auf eurem Gerät gespeichert. Köpfe für den ganzen Clan speichern und ins Spiel bringen kommt als Nächstes.
+
+1. Im Clan-Fenster auf „Gesichtseditor“ tippen, unten links den Crush wählen.
+2. Ein Teil in der Leiste öffnen oder direkt am Gesicht antippen.
+3. Einen der fünf Vorschläge wählen und mit den Reglern feiner einstellen.
+4. Am Bild ziehen dreht den Kopf, zwei Finger oder Mausrad zoomen. „Kahl“ nimmt die Haare ab, „Anprobe“ setzt Hüte auf.
+5. „Vorher“ zeigt den alten Kopf, der Pfeil nach links macht rückgängig.
+6. Reichen die Regler nicht, schreibt oder sprecht beim Teil einen Wunsch.
+
 ### Neu: der Musik-Editor
 
 Ihr könnt jetzt selbst Musik für die Arenen bauen, am Handy und am PC, auch ohne Vorkenntnisse. Das erste Lied ist das der Burgruine, mit drei neuen Melodien. Es gibt 17 Musikrichtungen von Orchester bis Metal, und bis zu drei lassen sich mischen. Im Spiel selbst klingt die Burgruine noch wie vorher. Eine Anleitung mit Bildern steht im Clan-Fenster unter „In Bearbeitung“ beim Musik-Editor.

@@ -76,6 +76,7 @@ export class SkinEditor {
     this.el.addEventListener('click', (e) => {
       const q = (e.target as HTMLElement).closest<HTMLElement>('[data-fx]');
       if (q) this.waehle(q.dataset.fx!, q.dataset.wert === 'A' ? '' : WIRKUNG[q.dataset.fx!]![q.dataset.wert!]!);
+      if ((e.target as HTMLElement).closest('[data-formen]')) location.href = `gesicht.html?figur=${this.art}`;
       const i = (e.target as HTMLElement).closest<HTMLElement>('[data-idee]');
       if (i) this.waehleIdee(i.dataset.idee as Abschnitt['id'], Number(i.dataset.nr));
       const d = (e.target as HTMLElement).closest<HTMLElement>('[data-fertig]');
@@ -144,7 +145,7 @@ export class SkinEditor {
   private auswahl(a: Abschnitt): string {
     const alle = ideen(this.art, a.id), da = alle.map((n, i) => ({ n, i, g: gebaut(this.art, a.id, i) })), f = fertige(this.s, a.id);
     const teile = da.filter((x) => x.g).map((x, k) => kachel(this.art, a, x.g!, `data-idee="${a.id}" data-nr="${x.i}"`, x.n, k + 1)), offen = da.filter((x) => !x.g), n = teile.length;
-    return `${mehrere(this.s, a.id) ? `<p class="ausschau">${T('Mehrere zugleich möglich. Nochmal antippen nimmt ein Teil ab.', 'Wear several at once. Tap again to take one off.')}</p>` : ''}<div class="wahl"><button class="kachel" data-grund="${a.id}"><i>↺</i><span>${a.id === 'strahl' ? T('Wie die Geschosse', 'Like projectiles') : T('Wie im Spiel', 'Default')}</span></button>${teile.join('')}${f.map((x, i) => kachel(this.art, a, [x.teil.netz, x.buchstabe], `data-fertig="${a.id}" data-nr="${i}"`, x.name, n + i + 1)).join('')}</div>
+    return `${a.id === 'gesicht' ? `<div class="einzeln nurteam"><button data-formen>Gesicht selbst formen</button></div>` : ''}${mehrere(this.s, a.id) ? `<p class="ausschau">${T('Mehrere zugleich möglich. Nochmal antippen nimmt ein Teil ab.', 'Wear several at once. Tap again to take one off.')}</p>` : ''}<div class="wahl"><button class="kachel" data-grund="${a.id}"><i>↺</i><span>${a.id === 'strahl' ? T('Wie die Geschosse', 'Like projectiles') : T('Wie im Spiel', 'Default')}</span></button>${teile.join('')}${f.map((x, i) => kachel(this.art, a, [x.teil.netz, x.buchstabe], `data-fertig="${a.id}" data-nr="${i}"`, x.name, n + i + 1)).join('')}</div>
       ${offen.length ? `<div class="nurteam"><p class="ausschau">Ideen, noch nicht gebaut</p><div class="wahl">${offen.map((x) => `<button data-idee="${a.id}" data-nr="${x.i}" class="nuridee">${x.n}</button>`).join('')}</div></div>` : ''}<p class="nochnicht nurteam" hidden></p>`;
   }
   /** Was gerade an Licht und Effekten gewählt ist. */
