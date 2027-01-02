@@ -46,6 +46,16 @@ Der PC hat viele tausend Kämpfe gespielt, mit Spielern, die wie Menschen reagie
 
 ## Musik und Klang
 
+### Tilda klingt jetzt so, wie ihr es ausgesucht habt
+
+Alle 21 Bewegungen, für die ihr im Klang-Editor Klänge gewählt habt, sind im Spiel: Schläge, Hammer, Tritte, Stampfer, Würfe, Dachziegel, Schlittern und Seilhaken. Schnitt, Lautstärke und Tonhöhe sind genau eure.
+
+1. Einmal drücken: Ihr hört Klang 1.
+2. Schnell noch einmal drücken: Ihr hört Klang 2, danach geht es im Wechsel weiter.
+3. Nach einer kurzen Pause beginnt es wieder mit Klang 1.
+
+Beim Wurf nach vorn, nach oben und zu Boden habt ihr für Klang 2 „wie bisher“ gewählt, dort bleibt der alte Klang. Den zweiten schnellen Schlag gibt es im Klang-Editor nicht einzeln, er nimmt deshalb die Klänge vom schnellen Schlag.
+
 ### Zwei Klänge wechseln sich ab
 
 Hat eine Bewegung zwei Klänge, kommt nach einer Pause immer Klang 1. Drückt ihr schnell hintereinander, wechseln sich Klang 1 und Klang 2 ab. Bisher entschied beim ersten Druck der Zufall. Im Klang-Editor spielt „Zweimal wie im Spiel“ deshalb jetzt immer erst Klang 1, dann Klang 2.

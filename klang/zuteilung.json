@@ -1,3 +1,401 @@
 {
- "adnaya": {}
+ "adnaya": {},
+ "tilda": {
+  "boden-0": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 0.19,
+    "dauer": 0.145,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Stoff, knapp"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 0.623,
+    "dauer": 0.21,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Leder und Luft"
+   }
+  ],
+  "boden-2": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 1.818,
+    "dauer": 0.245,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Luftzug, trocken"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 3.533,
+    "dauer": 0.331,
+    "laut": 0.9,
+    "hoehe": 1.6,
+    "nach": 0.0,
+    "name": "Kinohieb"
+   }
+  ],
+  "boden-3": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 5.162,
+    "dauer": 0.126,
+    "laut": 2,
+    "hoehe": 1.14,
+    "nach": 0.0,
+    "name": "Holz nach oben"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 4.082,
+    "dauer": 0.271,
+    "laut": 2,
+    "hoehe": 1.6,
+    "nach": 0.0,
+    "name": "Aufwärts, schlicht"
+   }
+  ],
+  "boden-4": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 6.7681,
+    "dauer": 0.177,
+    "laut": 1.4,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Stiefel über Ziegel"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 6.7281,
+    "dauer": 0.217,
+    "laut": 1.3,
+    "hoehe": 1.1,
+    "nach": 0.0,
+    "name": "Stiefel über Ziegel"
+   }
+  ],
+  "boden-5": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 11.0841,
+    "dauer": 0.3,
+    "laut": 1,
+    "hoehe": 1.44,
+    "nach": 0.0,
+    "name": "Körper rauscht vorbei"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 9.9001,
+    "dauer": 0.388,
+    "laut": 1,
+    "hoehe": 1.34,
+    "nach": 0.0,
+    "name": "Anlauf auf Ziegeln"
+   }
+  ],
+  "wucht-11": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 12.0881,
+    "dauer": 0.34,
+    "laut": 1.4,
+    "hoehe": 1.12,
+    "nach": 0.0,
+    "name": "Hammer, schwer"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 13.0931,
+    "dauer": 0.7,
+    "laut": 1.55,
+    "hoehe": 0.84,
+    "nach": 0.0,
+    "name": "Balken kracht"
+   }
+  ],
+  "wucht-12": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 17.0892,
+    "dauer": 0.318,
+    "laut": 1,
+    "hoehe": 1.28,
+    "nach": 0.0,
+    "name": "Himmelshammer"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 14.6931,
+    "dauer": 0.619,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Hammer steigt"
+   }
+  ],
+  "wucht-13": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 18.5982,
+    "dauer": 0.121,
+    "laut": 1.45,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Links und rechts"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 19.1722,
+    "dauer": 0.388,
+    "laut": 1.45,
+    "hoehe": 1.26,
+    "nach": 0.0,
+    "name": "Dielen beben"
+   }
+  ],
+  "luft-6": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 21.5662,
+    "dauer": 0.5,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Hosenstoff"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 22.9032,
+    "dauer": 0.202,
+    "laut": 1.3,
+    "hoehe": 0.98,
+    "nach": 0.0,
+    "name": "Doppelwirbel"
+   }
+  ],
+  "luft-7": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 24.5253,
+    "dauer": 0.129,
+    "laut": 1,
+    "hoehe": 1.26,
+    "nach": 0.0,
+    "name": "Jacke im Flug"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 23.9443,
+    "dauer": 0.254,
+    "laut": 1.25,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Stiefel voraus"
+   }
+  ],
+  "luft-8": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 26.5693,
+    "dauer": 0.45,
+    "laut": 1,
+    "hoehe": 1.32,
+    "nach": 0.0,
+    "name": "Zweistufig"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 25.4583,
+    "dauer": 0.116,
+    "laut": 1,
+    "hoehe": 0.9,
+    "nach": 0.0,
+    "name": "Rückwärts, knapp"
+   }
+  ],
+  "luft-9": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 27.4583,
+    "dauer": 0.145,
+    "laut": 1,
+    "hoehe": 1.1,
+    "nach": 0.0,
+    "name": "Hieb nach oben"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 28.2533,
+    "dauer": 0.33,
+    "laut": 1.25,
+    "hoehe": 1.26,
+    "nach": 0.0,
+    "name": "Halstuch und Luft"
+   }
+  ],
+  "stampfer-10": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 31.6664,
+    "dauer": 0.255,
+    "laut": 1.45,
+    "hoehe": 1.38,
+    "nach": 0.0,
+    "name": "Nagel und Splitter"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 30.8714,
+    "dauer": 0.695,
+    "laut": 1.15,
+    "hoehe": 1.36,
+    "nach": 0.0,
+    "name": "Dach dröhnt"
+   }
+  ],
+  "stampfer-23": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 35.0885,
+    "dauer": 1,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Hohler Einbruch"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 35.0885,
+    "dauer": 1,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Hohler Einbruch"
+   }
+  ],
+  "griff-14": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 38.2085,
+    "dauer": 0.249,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Ruck am Kragen"
+   },
+   null
+  ],
+  "griff-15": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 40.0875,
+    "dauer": 0.582,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Drehwurf"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 40.7695,
+    "dauer": 0.15,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Judowurf"
+   }
+  ],
+  "griff-16": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 43.2196,
+    "dauer": 0.43,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Holzwippe"
+   },
+   null
+  ],
+  "griff-17": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 44.3996,
+    "dauer": 0.245,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Zu Boden, dumpf"
+   },
+   null
+  ],
+  "spezial-18": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 47.1236,
+    "dauer": 0.5,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Ziegel gleitet los"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 47.1236,
+    "dauer": 0.5,
+    "laut": 1,
+    "hoehe": 0.72,
+    "nach": 0.0,
+    "name": "Ziegel gleitet los"
+   }
+  ],
+  "spezial-19": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 53.2467,
+    "dauer": 0.682,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Funkenschlitterer"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 50.8737,
+    "dauer": 0.681,
+    "laut": 1,
+    "hoehe": 1,
+    "nach": 0.0,
+    "name": "Lange Schramme"
+   }
+  ],
+  "spezial-20": [
+   {
+    "quelle": "tilda.mp3",
+    "ab": 56.7717,
+    "dauer": 0.245,
+    "laut": 1,
+    "hoehe": 1.14,
+    "nach": 0.0,
+    "name": "Hakenschuss"
+   },
+   {
+    "quelle": "tilda.mp3",
+    "ab": 56.7717,
+    "dauer": 0.245,
+    "laut": 1,
+    "hoehe": 1.1,
+    "nach": 0.0,
+    "name": "Hakenschuss"
+   }
+  ]
+ }
 }
