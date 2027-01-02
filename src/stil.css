@@ -832,3 +832,14 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
   .sammlung .skinwahl .skin i { height: min(12vh, 50px); } .sammlung .design { max-width: min(11vh, 44px); }
   .sammlung .werte { grid-template-columns: repeat(4, 1fr); gap: 0 12px; } .sammlung .wert { grid-template-columns: 1fr; gap: 2px; font-size: min(3.9vh, 15px); line-height: 1.15; } .sammlung .wert i { height: 7px; }
 }
+
+/* Wer nicht im Bild ist: Porträt am Rand, kleine Karte, Warnung vor Geschossen (src/fernsicht.ts) */
+.lupe { position: absolute; left: 0; top: 0; width: 62px; height: 62px; opacity: 0; transition: opacity 0.15s; will-change: transform; }
+.lupe > i { position: absolute; inset: 0; border-radius: 50%; border: 4px solid var(--f); background: var(--nacht) center / cover; box-shadow: 0 0 0 2px rgb(20 10 40 / 0.75), 0 3px 10px rgb(0 0 0 / 0.45); }
+.lupe > b { position: absolute; left: 50%; bottom: -13px; transform: translateX(-50%); padding: 0 6px; border-radius: 7px; font-size: 16px; line-height: 19px; color: var(--papier); background: rgb(20 10 40 / 0.88); }
+.lupe::before { content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0; border: 9px solid transparent; border-left: 13px solid var(--f); border-right: 0; margin: -9px -6.5px; transform: rotate(var(--w)) translateX(40px); filter: drop-shadow(0 0 1.5px rgb(20 10 40)); }
+.fernkarte { position: absolute; left: 50%; top: max(52px, calc(env(safe-area-inset-top) + 48px)); width: min(34vw, 250px); height: 46px; transform: translateX(-50%); border-radius: 9px; background: rgb(20 10 40 / 0.62); opacity: 0; }
+@media (max-height: 500px) { .fernkarte { height: 36px; top: max(44px, calc(env(safe-area-inset-top) + 42px)); } .lupe > b { font-size: 18px; line-height: 20px; } }
+.schusswarnung { position: absolute; left: 0; width: 46px; height: 92px; margin-top: -46px; opacity: 0; background: radial-gradient(ellipse at left, color-mix(in srgb, var(--f) 88%, white), transparent 70%); animation: schusswarnung 0.16s linear infinite alternate; }
+.schusswarnung.rechts { left: auto; right: 0; background: radial-gradient(ellipse at right, color-mix(in srgb, var(--f) 88%, white), transparent 70%); }
+@keyframes schusswarnung { from { filter: opacity(0.6); } to { filter: opacity(1); } }

@@ -38,6 +38,7 @@ import { daemmert, graut, istNacht, Spuk, spukzeit } from './regeln/burg';
 import { neigung, Teil, teilVon } from './regeln/traeger';
 import { SCHWEBEN } from './regeln/traummond';
 import { ARENEN, DACHGARTEN, type Arena, type ArenaName, zerteilt } from './regeln/arena';
+import { stelle } from './regeln/leuchtturm';
 import { KEINE_EINGABE, kopiere, Lage, neuesSpiel, Phase, plaetze, rechneSchritt, verbuendet, type Eingabe, type Ereignis, type Zustand } from './regeln/spiel';
 import { FIGUREN, KAMPF, SCHRITTE_PRO_SEKUNDE, SPIELTEMPO, SUPER, type FigurWerte } from './regeln/werte';
 import { text } from './texte';
@@ -417,7 +418,7 @@ function rechne(e: readonly Eingabe[]): void {
 }
 
 /** Zahlen, Rufe und Siegerbild passend zum Spielstand. */
-function zeigeStand(): void {
+function zeigeStand(dt = 1 / 60): void {
   if (!welt || !laeuft) return;
   if (modus === 'ueben') oberflaeche.kombo(uebung);
   oberflaeche.stand(jetzt.kaempfer);
@@ -461,7 +462,8 @@ function zeigeStand(): void {
     a.x -= (r * eng) / 2;
     b.x += (r * eng) / 2;
   }));
-  orte.forEach((o, i) => oberflaeche.marke(i, o));
+  const nah = oberflaeche.fernsicht(jetzt, orte.length > 1 && jetzt.phase !== Phase.Vorbei ? { orte, plattformen: stelle(arena, jetzt).plattformen, grenze: arena.grenze, sicht: welt.sicht(), daumen: touch.freierBereich()?.oben ?? 1 } : null, dt);
+  orte.forEach((o, i) => oberflaeche.marke(i, nah[i] ? null : o));
   if (jetzt.phase === Phase.Bereit) {
     const n = Math.ceil((KAMPF.bereitDauer - jetzt.phaseZeit) / (KAMPF.bereitDauer / 3));
     if (n >= 1 && n <= 3 && jetzt.phaseZeit > 0) {
@@ -538,7 +540,7 @@ function bild(t: number): void {
     }
   }
   welt.zeichne(dt, online ? verschoben(davor) : davor, online ? verschoben(jetzt) : jetzt, steht ? 1 : rest / SCHRITT, true, steht ? 0 : tempo);
-  zeigeStand();
+  zeigeStand(dt);
   toene(dt, steht);
 }
 
@@ -691,7 +693,7 @@ async function los(): Promise<void> {
         welt: w, starte, touch, orte: STANDPLATZ, flaechen: () => flaechen.jetzt,
         zustand: () => jetzt,
         denke: (wer: number) => denke(jetzt, wer, arena, laune, gedaechtnis, werte[wer], werte),
-        stand: zeigeStand,
+        stand: () => zeigeStand(),
         lauf(schritte: number, e: Partial<Eingabe> = {}, zeichnen = true, e2: Partial<Eingabe> = {}) {
           for (let i = 0; i < schritte; i++) {
             w.frei = touch.freierBereich();

@@ -115,6 +115,9 @@ export class Welt {
   private heldSchwung = 0;
   /** Wie fest die Kamera die eigene Figur schon hält, 0 bis 1. */
   private halt = 0;
+  /** Wie sehr jeder den Ausschnitt mitbestimmt, 0 bis 1, und wie lange er schon zu weit weg ist. */
+  private readonly zaehlt: number[] = Array(8).fill(1);
+  private readonly fernseit: number[] = Array(8).fill(0);
   /** Wessen Bildschirm das ist. -1: zwei Leute an einem Gerät, dann zählen alle gleich viel. */
   ich = -1;
   /** Zwei Leute an einem Gerät: Beide Ringe sind „eigene“. */
@@ -587,6 +590,12 @@ export class Welt {
   }
 
   /** Wo auf dem Bildschirm (0..1) ist die Stelle über dem Kopf? Null, wenn die Figur nicht zu sehen ist. */
+  /** Was das Bild in der Kampfebene zeigt, in Einheiten der Regeln. */
+  sicht(): { links: number; rechts: number; unten: number; oben: number } {
+    const k = this.kamera, h = k.position.z * Math.tan(MathUtils.degToRad(k.fov / 2)), b = h * k.aspect, { x, y } = this.blick;
+    return { links: (x - b) * 1000, rechts: (x + b) * 1000, unten: (y - h) * 1000, oben: (y + h) * 1000 };
+  }
+
   ueberKopf(i: number): { x: number; y: number; breite: number } | null {
     const f = this.figuren[i];
     if (!f || !f.da || i >= this.aktiv) return null;
@@ -867,12 +876,19 @@ export class Welt {
     const fern = weiteste * tan * (1 + zone), fernX = fern * k.aspect - seite, fernY = fern - hoch;
     let x0 = 99, x1 = -99, y0 = 99, y1 = -99;
     this.figuren.forEach((f, i) => {
-      if (sieger ? f !== sieger : i >= this.aktiv || !f.da) return;
+      if (sieger ? f !== sieger : i >= this.aktiv || !f.da) { this.zaehlt[i] = 1; this.fernseit[i] = 0; return; }
       let { x, y } = this.imBild(f);
+      // Nur wer nah ist, zählt: Passt jemand seitlich länger nicht ins Bild, geht die Kamera wieder nah heran. Zurück kommt er schon
+      // ein Stück vor der Grenze, sonst pumpt das Bild
+      if (ich && f !== meine) {
+        const weg = Math.abs(x - ich.x), raus = this.fernseit[i]! > 0.7;
+        this.fernseit[i] = weg > fernX + 0.5 ? this.fernseit[i]! + dt : raus && weg > fernX * 0.86 ? 1 : 0;
+        this.zaehlt[i] = MathUtils.damp(this.zaehlt[i] ?? 1, this.fernseit[i]! > 0.7 ? 0 : 1, this.fernseit[i]! > 0.7 ? 1.6 : 4, dt);
+        x = ich.x + (MathUtils.clamp(x, ich.x - fernX, ich.x + fernX) - ich.x) * this.zaehlt[i]!;
+        y = ich.y + (MathUtils.clamp(y, ich.y - fernY, ich.y + fernY) - ich.y) * this.zaehlt[i]!;
+      }
       // Über dem Gepackten braucht der Drache Platz im Bild
       if (i === neu.beute) y += 2.6;
-      // Wer weiter weg ist, als die Kamera zurückfahren darf, steht außerhalb. Ein Schild am Bildrand zeigt, wo.
-      if (ich) { x = MathUtils.clamp(x, ich.x - fernX, ich.x + fernX); y = MathUtils.clamp(y, ich.y - fernY, ich.y + fernY); }
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     });
     if (x0 > x1) return;
@@ -932,7 +948,8 @@ export class Welt {
 
   /** Stelle einer Figur für die Kamera, begrenzt auf die Arena. */
   private imBild(f: FigurBild): { x: number; y: number } {
-    return { x: MathUtils.clamp(f.mitte.x, -15.5, 15.5), y: MathUtils.clamp(f.mitte.y, -7, 13) };
+    const g = ARENEN[this.ort].grenze;
+    return { x: MathUtils.clamp(f.mitte.x, g.links / 1000 + 3, g.rechts / 1000 - 3), y: MathUtils.clamp(f.mitte.y, -7, 13) };
   }
 
   /** Von hier aus steht die eigene Figur groß rechts neben dem Menü. */

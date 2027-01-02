@@ -31,6 +31,8 @@ export interface Einstellungen {
   geraeuschLaut: number;
   /** Zeigt oben links, wie flüssig das Spiel läuft. */
   bildrate: boolean;
+  /** Kleine Karte oben, wenn jemand außerhalb des Bildes ist. */
+  fernkarte: boolean;
   sprache: 'de' | 'en';
   /** Zuletzt gespielte Art. Der große Spielen-Knopf führt wieder dorthin. */
   zuletzt: Modus;
@@ -57,7 +59,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, ...STICK_VORGABE, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', zuletzt: 'computer', gegner: 'mittel', figuren: ['tilda', 'onno'], schau: neueSchau(WAHL), kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, skin: {}, ring: 1, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, ...STICK_VORGABE, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, fernkarte: true, sprache: 'en', zuletzt: 'computer', gegner: 'mittel', figuren: ['tilda', 'onno'], schau: neueSchau(WAHL), kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, skin: {}, ring: 1, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -70,6 +72,7 @@ function lade(): Einstellungen {
       if (typeof r.kombosImmer === 'boolean') e.kombosImmer = r.kombosImmer;
       if (typeof r.wind === 'boolean') e.wind = r.wind;
       if (typeof r.bildrate === 'boolean') e.bildrate = r.bildrate;
+      if (typeof r.fernkarte === 'boolean') e.fernkarte = r.fernkarte;
       if (typeof r.gespiegelt === 'boolean') e.gespiegelt = r.gespiegelt;
       if (typeof r.digipad === 'boolean') e.digipad = r.digipad;
       // Bis Fassung 1 wurde Deutsch ungefragt mitgespeichert, das war keine Wahl

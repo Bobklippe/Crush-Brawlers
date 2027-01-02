@@ -13,6 +13,8 @@ import { ton } from './klang/ton';
 import { freunde } from './netz/freunde';
 import { Rangliste } from './rangliste';
 import { arenabild } from './bildnisse';
+import type { Zustand } from './regeln/spiel';
+import { Fernsicht, type Blick } from './fernsicht';
 import { SPIELERFARBEN, verteileKleider } from './farben';
 import { Sammlung } from './sammlung';
 import { skinbild, skinCode } from './skins';
@@ -41,7 +43,7 @@ const TEAMTEXT = ['teamRot', 'teamBlau', 'teamGelb'] as const;
 /** Werte für die Anzeige unten im Bild. */
 export interface Stand { prozent: number; leben: number; super: number; /** Verflogener Treibstoff, nur bei Figuren, die fliegen. */ flugWeg?: number; }
 
-interface Tafel { el: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: HTMLElement; marke: HTMLElement; balken: HTMLElement; kraft: HTMLElement; prozent: number; stand: number; super: number; flug: HTMLElement; flugWeg: number }
+interface Tafel { el: HTMLElement; kopf: HTMLElement; zahl: HTMLElement; leben: HTMLElement; name: HTMLElement; marke: HTMLElement; balken: HTMLElement; kraft: HTMLElement; prozent: number; stand: number; super: number; flug: HTMLElement; flugWeg: number }
 
 const HERZ = '<svg viewBox="0 0 32 32"><path d="M4 18L16 6l12 12h-4v8H8v-8z"/></svg>';
 
@@ -171,7 +173,7 @@ export class Oberflaeche {
       const balken = el('div', 'schadensbalken'), flug = el('i', 'treibstoff');
       balken.append(flug);
       this.kampf.append(balken, marke);
-      return { el: t, zahl, leben, name, marke, balken, kraft, prozent: -1, stand: -1, super: -1, flug, flugWeg: 0 };
+      return { el: t, kopf: bild, zahl, leben, name, marke, balken, kraft, prozent: -1, stand: -1, super: -1, flug, flugWeg: 0 };
     });
     this.ruf.setAttribute('aria-live', 'polite');
     const drehen = el('div', 'drehen');
@@ -701,6 +703,15 @@ export class Oberflaeche {
     t.balken.style.setProperty('--farbe', `hsl(${Math.round(h)} 100% 50%)`);
   }
 
+  /** Porträts am Rand, kleine Karte und Warnung vor Geschossen. Liefert, wer ein Porträt hat. */
+  fernsicht(z: Zustand, b: Omit<Blick, 'farben' | 'bilder'> | null, dt: number): boolean[] {
+    if (!b) { this.fern?.leere(); return []; }
+    this.fern ??= new Fernsicht(this.kampf);
+    const t = this.tafeln.slice(0, b.orte.length);
+    return this.fern.zeige(z, { ...b, farben: t.map((q) => q.marke.style.getPropertyValue('--f')), bilder: t.map((q) => q.kopf.style.backgroundImage) }, dt);
+  }
+  private fern: Fernsicht | null = null;
+
   marke(i: number, ort: { x: number; y: number } | null): void {
     const m = this.tafeln[i]?.marke;
     if (!m) return;
@@ -994,7 +1005,7 @@ export class Oberflaeche {
       beiQualitaet();
     });
     zeile('qualitaet', wahl);
-    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt' | 'bildrate' | 'wind') => {
+    const haken = (s: TextSchluessel, k: 'ruhig' | 'gespiegelt' | 'bildrate' | 'wind' | 'fernkarte') => {
       const h = el('input');
       h.type = 'checkbox';
       h.checked = einstellungen[k];
@@ -1021,6 +1032,7 @@ export class Oberflaeche {
     platz.addEventListener('click', () => this.verschiebe());
     zeile('stickOderPad', platz);
     haken('gespiegelt', 'gespiegelt');
+    haken('fernkarte', 'fernkarte');
     haken('bildrate', 'bildrate');
     for (const g of GERAETE) {
       const o = et('option', '', g);

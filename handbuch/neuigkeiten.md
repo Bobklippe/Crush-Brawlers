@@ -146,6 +146,16 @@ So geht’s ohne Lobby: Im Hauptmenü auf „Crush wechseln“ tippen.
 
 ## Menüs, Lobby und Online
 
+### Niemand geht mehr verloren: Porträts am Rand und kleine Karte
+
+Ist ein Gegner zu weit weg, fährt die Kamera nicht mehr endlos zurück. Sie bleibt nah an dir und deinen nächsten Gegnern.
+
+- **Porträt am Rand:** ein rundes Bild mit Pfeil und Prozent zeigt, wo der andere ist. Kommt er näher, wird es größer.
+- **Kleine Karte:** Ist jemand weit weg, erscheint oben die ganze Arena mit farbigen Punkten. Der helle Rahmen zeigt, was du gerade siehst.
+- **Warnung:** Bevor ein Geschoss von draußen hereinfliegt, blinkt der Bildrand an dieser Stelle.
+
+So geht’s: Die Karte lässt sich unter Einstellungen mit „Kleine Karte, wenn jemand weit weg ist“ abschalten.
+
 ### Nur Computer kämpfen lassen
 Lehnt euch zurück und schaut zu: Zwei bis sechs Computer treten gegeneinander an. Ihr bestimmt für jeden den Crush und die Stärke, dazu die Arena und ob jeder gegen jeden kämpft oder in Teams.
 1. Im Hauptmenü auf „Nur Computer“ tippen.
