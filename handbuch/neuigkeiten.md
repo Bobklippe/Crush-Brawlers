@@ -165,6 +165,16 @@ Bisher steckte die Suche nach einem fremden Gegner im Spielerprofil. Jetzt steht
 
 Beim Warten könnt ihr Skin und Farbe wechseln. Nochmal antippen beendet die Suche, und sie endet auch, sobald ein Freund in eure Lobby kommt. Man braucht ein Konto, denn der Kampf zählt für die Rangliste.
 
+### Sehen, wer wann zuletzt online war
+
+Im Clan und in der Freundesliste steht jetzt bei jedem, der nicht da ist, wann er zuletzt online war, zum Beispiel „zuletzt vor 3 Stunden“. Ist jemand da, steht dort wie bisher „online“. Nur Freunde und euer eigener Clan sehen das.
+
+1. Clan: im Hauptmenü auf „Clan“ tippen. Die Zeit steht unter jedem Namen und bleibt aktuell, solange das Fenster offen ist.
+2. Freunde: „Online“ öffnen, Seite „Leute“. Wer zuletzt da war, steht weiter oben.
+3. Eine kleine Glocke heißt: Ihr könnt diesen Freund einladen, obwohl er nicht da ist. Er bekommt eine Meldung.
+
+Bei manchen steht am Anfang nur „offline“. Die Zeit wird erst seit diesem Update gemerkt und erscheint, sobald derjenige einmal da war.
+
 ### Neues Hauptmenü mit großem Spielen-Knopf | hauptmenue.jpg
 
 Der große goldene Knopf merkt sich, was ihr zuletzt gespielt habt, und bringt euch mit einem Tipp wieder dorthin. Darunter stehen alle Spielarten, ganz unten Rangliste und Clan. „Spiel verlassen“ findet ihr jetzt in den Einstellungen, das ist der Knopf mit den drei Strichen oben rechts.

@@ -4,7 +4,7 @@ import { meldungen } from './meldungen';
 import { Serverleitung } from './verbindung';
 
 export type Lage = 'weg' | 'da' | 'lobby' | 'kampf';
-export interface Freund { name: string; bild: Spielerbild; clan: Kuerzel | null; lage: Lage; /** Bekommt eine Meldung, auch wenn das Spiel zu ist. */ meldung: boolean }
+export interface Freund { name: string; bild: Spielerbild; clan: Kuerzel | null; lage: Lage; /** Wann er zuletzt online war, 0 oder nichts: unbekannt oder gerade da. */ zuletzt?: number; /** Bekommt eine Meldung, auch wenn das Spiel zu ist. */ meldung: boolean }
 export interface Einladung { von: string; raum: string }
 type Fehler = 'zuoft' | 'unbekannt' | 'selbst' | 'schon' | 'voll';
 type VomServer =
@@ -71,7 +71,7 @@ class Freundesliste {
   private lies(n: VomServer): void {
     if (n.art === 'clanChat' || n.art === 'chatZuSchnell') { this.beiClanChat(n.art === 'clanChat' ? n : null); return; }
     if (n.art === 'freunde') {
-      this.freunde = n.freunde.sort((a, b) => REIHE[a.lage] - REIHE[b.lage] || a.name.localeCompare(b.name));
+      this.freunde = n.freunde.sort((a, b) => REIHE[a.lage] - REIHE[b.lage] || (b.zuletzt ?? 0) - (a.zuletzt ?? 0) || a.name.localeCompare(b.name));
       this.anfragen = n.anfragen;
       this.gefragt = n.gefragt;
       this.einladungen = n.einladungen;

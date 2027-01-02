@@ -5,6 +5,7 @@ import { ton } from './klang/ton';
 import { CLANFARBEN, CLANSCHRIFTEN, einsetzen, kuerzel, schreibeName, type Kuerzel } from './namen';
 import { Ablehnung, konto, type ClanStand, type ClanTat } from './netz/konto';
 import { freunde } from './netz/freunde';
+import { zeigeZuletzt } from './zuletzt';
 import { ANTWORT, el, GRUND, knopf, zeigeMeldung } from './rangliste';
 import { istTeam } from './clan-name';
 import { text, type TextSchluessel } from './texte';
@@ -242,10 +243,11 @@ export class ClanFenster {
     return [this.jetzt, this.brief, kasten];
   }
 
-  /** Holt nur die Arbeitsanzeige neu, alles andere im Fenster bleibt unberührt stehen. */
+  /** Holt neu, wer gerade da ist, und die Arbeitsanzeige. Alles andere im Fenster bleibt unberührt stehen. */
   private async frischeAuf(): Promise<void> {
-    if (!konto.angemeldet || this.bearbeitet || !this.stand?.arbeit) return;
-    const vorher = this.stand, neu = (await konto.clan().catch(() => null))?.arbeit;
+    if (!konto.angemeldet || this.bearbeitet || !this.stand?.clan) return;
+    const vorher = this.stand, frisch = await konto.clan().catch(() => null), neu = frisch?.arbeit;
+    if (this.stand === vorher && !this.bearbeitet && vorher.clan && frisch?.clan && JSON.stringify(frisch.clan.leute) !== JSON.stringify(vorher.clan.leute)) { vorher.clan.leute = frisch.clan.leute; this.male(); }
     if (!neu || this.stand !== vorher || !vorher.arbeit) return;
     const alt = vorher.arbeit;
     vorher.arbeit = neu;
@@ -381,8 +383,12 @@ export class ClanFenster {
     const frage = (s: TextSchluessel, name: string, t: ClanTat) => { if (confirm(einsetzen(text(s), name))) void this.tu(t); };
     for (const m of c.leute) {
       const z = el('div', `freund ${m.da ? 'da' : 'weg'}${c.chef && !m.chef ? ' viele' : ''}`), wer = el('span', 'wer');
+      const lage = el('small'), wann = el('span', '', m.da ? 'freundDa' : 'freundWeg');
+      if (!m.da && m.zuletzt) { delete wann.dataset.text; zeigeZuletzt(wann, m.zuletzt); }
+      if (m.chef) lage.append(el('span', '', 'clanChef'), ', ');
+      lage.append(wann);
       wer.classList.add('mitBild');
-      wer.append(kopfbild(m.bild), schreibeName(el('span', 'name'), m.name), el('small', '', m.chef ? 'clanChef' : m.da ? 'freundDa' : 'freundWeg'));
+      wer.append(kopfbild(m.bild), schreibeName(el('span', 'name'), m.name), lage);
       z.append(wer, ...this.freundKnopf(m.name));
       if (c.chef && !m.chef) z.append(knopf('', 'clanBefoerdern', () => frage('clanFrageChef', m.name, { tat: 'chef', name: m.name })), knopf('', 'entfernen', () => frage('clanFrageRaus', m.name, { tat: 'raus', name: m.name })));
       links.append(z);

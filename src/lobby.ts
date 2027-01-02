@@ -11,6 +11,7 @@ import { ton } from './klang/ton';
 import { einsetzen, schreibeName, type Kuerzel } from './namen';
 import { Ablehnung, konto } from './netz/konto';
 import { freunde } from './netz/freunde';
+import { zeigeZuletzt } from './zuletzt';
 import { meldungen } from './netz/meldungen';
 import { FASSUNG, type Spielraum } from './netz/spielraum';
 import type { ChatZeile, Mitglied } from './netz/verbindung';
@@ -382,6 +383,7 @@ export class Lobby {
       k.disabled = drin || geladen || voll || nurWeg;
       // Nicht einfach „kampf“: So heißt schon die Anzeige im Kampf, und die ist hier unsichtbar
       const z = zeile(f.lage === 'kampf' ? 'spielend' : f.lage, f.name, f.clan, ({ da: 'freundDa', lobby: 'freundLobby', kampf: 'freundKampf', weg: f.meldung ? 'freundMeldung' : 'freundWeg' } as const)[f.lage], ...(f.lage === 'weg' && !geladen ? [...(nurWeg ? [] : [k]), this.kreuz('freundEntfernen', `weg ${f.name}`, () => { if (confirm(`${text('freundEntfernen')}: ${f.name}?`)) freunde.entferne(f.name); })] : [k]));
+      if (f.lage === 'weg' && f.zuletzt) { const s3 = z.querySelector('small')!; delete s3.dataset.text; zeigeZuletzt(s3, f.zuletzt, f.meldung ? ' 🔔' : ''); if (f.meldung) s3.title = text('freundMeldung'); }
       z.firstElementChild!.classList.add('mitBild');
       z.firstElementChild!.prepend(kopfbild(f.bild));
       d.append(z);

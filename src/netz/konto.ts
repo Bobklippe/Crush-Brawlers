@@ -11,7 +11,7 @@ export interface Profil { name: string; bild: Spielerbild; werte: Record<Wahl, W
 export interface ClanLadung extends Kuerzel { id: string; name: string; von: string }
 export interface ClanZeile { nr: number; name: string; text: string; zeit: number }
 export interface ClanStand {
-  clan: (Kuerzel & { name: string; chef: boolean; leute: { name: string; bild: Spielerbild; chef: boolean; da: boolean }[]; geladen: string[] }) | null;
+  clan: (Kuerzel & { name: string; chef: boolean; leute: { name: string; bild: Spielerbild; chef: boolean; da: boolean; /** Wann zuletzt online, 0 oder nichts: unbekannt oder gerade da. */ zuletzt?: number }[]; geladen: string[] }) | null;
   ladungen: ClanLadung[]; chat: ClanZeile[];
   /** Woran gerade gearbeitet wird, nur für das Team. Ein älterer Server schickt es nicht. */
   arbeit?: { punkte: Arbeitspunkt[]; zeit: number; jetzt?: Jetzt | null; anleitungen?: Anleitung[] } | null;

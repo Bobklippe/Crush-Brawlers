@@ -117,6 +117,11 @@ export class Liste extends DurableObject {
       this.sql.exec("ALTER TABLE wunsch ADD COLUMN en TEXT NOT NULL DEFAULT ''");
       this.sql.exec('INSERT INTO umbau VALUES (7)');
     });
+    // Umbau 8: Wann jemand zuletzt online war. 0 heißt: seitdem noch nicht da gewesen
+    if (!this.eine('SELECT 1 AS da FROM umbau WHERE n = 8')) ctx.storage.transactionSync(() => {
+      this.sql.exec('ALTER TABLE spieler ADD COLUMN zuletzt INTEGER NOT NULL DEFAULT 0');
+      this.sql.exec('INSERT INTO umbau VALUES (8)');
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('?', '!'));
   }
 
@@ -429,7 +434,7 @@ export class Liste extends DurableObject {
       status: 200, daten: {
         clan: c ? {
           name: c.name, kuerzel: c.kuerzel, farbe: c.farbe, schrift: c.schrift, chef: c.chef === ich.id,
-          leute: this.sql.exec('SELECT s.id, s.name FROM mitglied m JOIN spieler s ON s.id = m.wer WHERE m.clan = ? ORDER BY m.wer != ?, m.seit', c.id, c.chef).toArray().map((s) => ({ name: s.name, bild: this.bildVon(s.id), chef: s.id === c.chef, da: this.lage(s.id) !== 'weg' })),
+          leute: this.sql.exec('SELECT s.id, s.name FROM mitglied m JOIN spieler s ON s.id = m.wer WHERE m.clan = ? ORDER BY m.wer != ?, m.seit', c.id, c.chef).toArray().map((s) => ({ name: s.name, bild: this.bildVon(s.id), chef: s.id === c.chef, da: this.lage(s.id) !== 'weg', zuletzt: this.zuletzt(s.id) })),
           geladen: this.sql.exec('SELECT s.name FROM clanladung l JOIN spieler s ON s.id = l.an WHERE l.clan = ?', c.id).toArray().map((s) => s.name),
         } : null,
         ladungen: this.clanLadungen(ich.id),
@@ -696,6 +701,9 @@ export class Liste extends DurableObject {
     const l = this.geraete(wer).map((w) => w.deserializeAttachment().lage);
     return !l.length ? 'weg' : l.includes('kampf') ? 'kampf' : l.includes('lobby') ? 'lobby' : 'da';
   }
+  /** Wann jemand zuletzt online war, 0 solange er da ist oder wenn es niemand weiß. Geht nur an Freunde und den eigenen Clan. */
+  zuletzt(wer) { return this.lage(wer) === 'weg' ? this.eine('SELECT zuletzt FROM spieler WHERE id = ?', wer)?.zuletzt ?? 0 : 0; }
+  merkeZuletzt(wer, zeit = Date.now()) { this.sql.exec('UPDATE spieler SET zuletzt = MAX(zuletzt, ?) WHERE id = ?', zeit, wer); }
   /** Hat er das Spiel gerade vor Augen? Dann reicht der Hinweis im Spiel. */
   schautHin(wer) { return this.geraete(wer).some((w) => w.deserializeAttachment().wach); }
   abos(wer) { return this.sql.exec('SELECT a.* FROM abo a JOIN sitzung t ON t.zeichen = a.sitzung WHERE a.wer = ? AND t.bis > ?', wer, Date.now()).toArray(); }
@@ -713,7 +721,7 @@ export class Liste extends DurableObject {
     this.sql.exec('DELETE FROM einladung WHERE bis < ?', jetzt);
     this.anIhn(wer, {
       art: 'freunde',
-      freunde: this.freundeVon(wer).map((f) => ({ name: f.name, bild: this.bildVon(f.id), clan: this.clanVon(f.id), lage: this.lage(f.id), meldung: this.abos(f.id).length > 0 })),
+      freunde: this.freundeVon(wer).map((f) => ({ name: f.name, bild: this.bildVon(f.id), clan: this.clanVon(f.id), lage: this.lage(f.id), zuletzt: this.zuletzt(f.id), meldung: this.abos(f.id).length > 0 })),
       anfragen: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.a WHERE f.b = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
       gefragt: this.sql.exec('SELECT s.name FROM freund f JOIN spieler s ON s.id = f.b WHERE f.a = ? AND f.ja = 0', wer).toArray().map((f) => f.name),
       // Ändert sich, sobald sich am eigenen Clan etwas ändert
@@ -735,6 +743,8 @@ export class Liste extends DurableObject {
       if (!s) return w.close(4002, 'abgemeldet');
       const davor = this.lage(s.id);
       w.serializeAttachment({ wer: s.id, name: s.name, lage: ['lobby', 'kampf'].includes(n.lage) ? n.lage : 'da', wach: n.wach !== false, sitzung: await summe(n.zeichen) });
+      // Schon beim Kommen: Startet der Server neu, erfährt er vom Gehen nichts
+      this.merkeZuletzt(s.id);
       this.zeigeFreunde(s.id);
       if (davor !== this.lage(s.id)) this.zeigeLage(s.id);
       return;
@@ -795,8 +805,10 @@ export class Liste extends DurableObject {
     this.zeigeFreunde(er.id);
   }
 
-  webSocketClose(w) {
+  webSocketClose(w, code, grund, sauber) {
     const a = w.deserializeAttachment();
+    // Bei einem Funkloch kommt das Ende oft viel später an, dann gilt das letzte Lebenszeichen
+    if (a?.wer) this.merkeZuletzt(a.wer, sauber ? undefined : this.ctx.getWebSocketAutoResponseTimestamp(w)?.getTime());
     w.serializeAttachment(null);
     try { w.close(1000); } catch { /* schon zu */ }
     if (a?.wer) this.zeigeLage(a.wer);
