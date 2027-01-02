@@ -3,13 +3,14 @@ import { ARENA_WAHL, type ArenaName } from './regeln/arena';
 import { KLEIDER } from './farben';
 import { STICK_WEITESTES } from './eingabe/daumen';
 import { LERNEN, type Staerke } from './regeln/lernen';
+import { gueltigeSchau, neueSchau, type Schau } from './schau';
 
 export const STICK_VORGABE = { stickWeit: 0.25, stickHoch: 0.25 } as const;
 export const STAERKEN = Object.keys(LERNEN) as Staerke[];
 export type Wahl = 'tilda' | 'onno' | 'adnaya' | 'kai' | 'sojina';
 export const WAHL: readonly Wahl[] = ['tilda', 'onno', 'adnaya', 'kai', 'sojina'];
-export type Modus = 'computer' | 'zwei' | 'ueben' | 'online';
-export const MODI: readonly Modus[] = ['computer', 'online', 'zwei', 'ueben'];
+export type Modus = 'computer' | 'zwei' | 'ueben' | 'online' | 'zuschauen';
+export const MODI: readonly Modus[] = ['computer', 'online', 'zwei', 'ueben', 'zuschauen'];
 export type Stufe = 'niedrig' | 'mittel' | 'hoch' | 'sehrhoch';
 
 export interface Einstellungen {
@@ -37,6 +38,8 @@ export interface Einstellungen {
   gegner: Staerke;
   /** Zuletzt gewählte Figuren: deine und die des Gegners. */
   figuren: [Wahl, Wahl];
+  /** Wer bei „Nur Computer“ antritt. */
+  schau: Schau<Wahl>;
   /** Design, das jede Figur trägt, siehe `farben.ts`. */
   kleid: Record<Wahl, number>;
   /** Selbst gebauter Skin, den eine Figur trägt, siehe `skins.ts`. */
@@ -54,7 +57,7 @@ export interface Einstellungen {
 }
 
 const SCHLUESSEL = 'crush-brawlers-einstellungen';
-const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, ...STICK_VORGABE, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', zuletzt: 'computer', gegner: 'mittel', figuren: ['tilda', 'onno'], kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, skin: {}, ring: 1, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
+const STANDARD: Einstellungen = { qualitaet: 'auto', ruhig: false, knopfGroesse: 1, knopfDeckkraft: 0.75, gespiegelt: false, digipad: false, ...STICK_VORGABE, balken: 0.75, musikLaut: 0.6, geraeuschLaut: 0.8, bildrate: false, sprache: 'en', zuletzt: 'computer', gegner: 'mittel', figuren: ['tilda', 'onno'], schau: neueSchau(WAHL), kleid: { tilda: 0, onno: 0, adnaya: 0, kai: 0, sojina: 0 }, skin: {}, ring: 1, arena: 'dachgarten', kombosImmer: false, wind: true, fassung: 2 };
 
 function lade(): Einstellungen {
   try {
@@ -74,6 +77,7 @@ function lade(): Einstellungen {
       e.zuletzt = MODI.find((m) => m === r.zuletzt) ?? e.zuletzt;
       e.gegner = STAERKEN.find((s) => s === r.gegner) ?? e.gegner;
       if (Array.isArray(r.figuren) && r.figuren.length === 2 && r.figuren.every((f) => WAHL.includes(f as Wahl))) e.figuren = [...r.figuren] as [Wahl, Wahl];
+      e.schau = gueltigeSchau(r.schau, WAHL);
       const kleid = r.kleid as Partial<Record<Wahl, unknown>> | undefined;
       e.kleid = Object.fromEntries(WAHL.map((f) => { const n = Number(kleid?.[f]); return [f, Number.isInteger(n) && n > 0 && n < KLEIDER ? n : 0]; })) as Record<Wahl, number>;
       const skin = r.skin as Partial<Record<Wahl, { id?: unknown; code?: unknown }>> | undefined;

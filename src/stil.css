@@ -778,6 +778,29 @@ body .chat .schild { display: inline-flex; vertical-align: bottom; }
   .crushes, .besetzung .orte { gap: 6px; } .ort span { padding-inline: 0; font-size: min(15px, 1.78vw); }
 }
 
+/* Nur Computer: oben Zahl und Teams, darunter bis zu sechs Plätze mit Stärke als Punkte */
+.schau, .besetzung.nurComputer .plaetze2, .schauleiste { display: none; }
+.nurComputer .schau { display: grid; gap: min(2.2vh, 12px); }
+.schauzeile { display: flex; align-items: center; gap: 8px; }
+.schauzeile .zahl { min-width: 6.2em; text-align: center; font-size: min(5vh, 21px); font-weight: 600; white-space: nowrap; text-shadow: 0 2px 10px rgb(20 8 40 / 0.9); }
+.besetzung .schauzeile button { min-height: 44px; padding: 2px 12px; font-size: min(5vh, 20px); white-space: nowrap; }
+.besetzung .schauzeile .zahlknopf { flex: none; width: 46px; padding: 0; font-size: 28px; line-height: 1; } .schauzeile button:disabled { opacity: 0.35; cursor: default; }
+.besetzung .schauzeile .schauteam, .besetzung .schauzeile .schauteam:focus { background: color-mix(in srgb, var(--f) 62%, var(--nacht)); color: #fff; } .schauzeile [hidden], .schauplaetze [hidden] { display: none !important; }
+.besetzung .schau button:focus { transform: none; outline: 3px solid var(--papier); outline-offset: 2px; } .besetzung .schauzeile button:focus:not(.schauteam) { background: #43306b; color: var(--papier); }
+.schauplaetze { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.besetzung .schauplatz, .besetzung .schauplatz:focus { display: grid; justify-items: center; gap: 3px; min-height: 0; padding: 4px 2px 5px; border: 3px solid transparent; background: rgb(29 18 51 / 0.72); }
+.schauplatz i { width: min(11vh, 62px); aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--f); box-sizing: border-box; background: var(--nacht) center 20%/cover; }
+.besetzung .schauplatz[aria-pressed=true] { background: color-mix(in srgb, var(--f) 70%, var(--nacht)); border-color: #fff; }
+.schauplatz .punkte { display: flex; gap: 3px; } .schauplatz u { width: 8px; height: 8px; border-radius: 50%; background: rgb(255 241 218 / 0.25); } .schauplatz u.an { background: var(--gold); }
+.schaut:not(.geschafft) .schauleiste { display: flex; }
+/* Ohne Tasten am Bildschirm ist unten Platz für die Tafeln, oben liegen Tempo und Anzeige */
+.schaut.viele .tafeln { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); padding: 0 12px; }
+/* „Nur Computer“, Rangliste und Clan teilen sich eine Reihe */
+.titel.bereit .hauptwahl :is(.zuschauen, .neben) { flex: 1 1 auto; padding-inline: 12px; white-space: nowrap; }
+.schaut .boe { top: calc(max(10px, env(safe-area-inset-top)) + 54px); } .schaut .rate { top: calc(max(10px, env(safe-area-inset-top)) + 100px); }
+.schaut.ohneAnzeige .kampf, .schaut.ohneAnzeige .boe, .schaut.ohneAnzeige .befreiung { opacity: 0; } .schaut.ohneAnzeige .schauleiste:not(:hover) { opacity: 0.35; }
+@media (max-height: 480px) { .nurComputer .schau { gap: 6px; } .schauplatz i { width: 38px; } .besetzung .schauplatz { padding: 2px; gap: 2px; } .schauplaetze { gap: 6px; } .besetzung .schauzeile button { padding-inline: 8px; } .schauzeile { gap: 6px; } .schauzeile .zahl { min-width: 5.6em; font-size: 16px; } .nurComputer .crushes .karte i { aspect-ratio: 1.45; } }
+
 /* Aufklappmenü „Ring“ im Spielerprofil: neben jeder Möglichkeit ein Bild aus dem Spiel */
 .ringwahl { margin: 0 0 12px; }
 .ringwahl .zeile { display: flex; align-items: center; gap: 12px; font-size: 19px; }

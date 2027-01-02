@@ -20,6 +20,7 @@ import { fotografiere } from './skinfoto';
 import { meldungen } from './netz/meldungen';
 import { Geschehen } from './klang/geschehen';
 import { ton, type Kampfstueck } from './klang/ton';
+import { ANLEITUNGEN } from './anleitung';
 import { einsetzen } from './namen';
 import { konto } from './netz/konto';
 import { SERVER } from './netz/adresse';
@@ -30,6 +31,7 @@ import { freunde } from './netz/freunde';
 import { Spielraum, type Start } from './netz/spielraum';
 import { Lobby, nameVon, wertText, Post } from './lobby';
 import { SPIELERFARBEN } from './farben';
+import { schaufarben, schaunamen } from './schau';
 import { istRaum, neuerRaum } from './netz/verbindung';
 import { GREIFER } from './regeln/greifer';
 import { daemmert, graut, istNacht, Spuk, spukzeit } from './regeln/burg';
@@ -83,7 +85,7 @@ let mitFinger = false;
 spielfeld.addEventListener('pointerdown', (e) => {
   mitFinger = e.pointerType === 'touch';
   if (mitFinger) oberflaeche.geraet = 'finger';
-  if (mitFinger && laeuft && !oberflaeche.waehlt) touch.zeige(true);
+  if (mitFinger && laeuft && modus !== 'zuschauen' && !oberflaeche.waehlt) touch.zeige(true);
 }, { capture: true });
 
 let laeuft = false;
@@ -94,7 +96,7 @@ let modus: Modus = 'ueben';
 let laune = 0;
 /** Was der Computer in dieser Runde über dich gelernt hat. */
 let gedaechtnis = neuesGedaechtnis();
-/** Für mehrere Computergegner auf einmal, bisher nur zum Prüfen. */
+/** Für mehrere Computer auf einmal: „Nur Computer“, sonst nur zum Prüfen. */
 let helfer = SPIELERFARBEN.map(() => neuesGedaechtnis());
 let uebung = neueUebung();
 let zeitlupe = 0;
@@ -144,6 +146,7 @@ function zusammen(...alle: (Eingabe | undefined)[]): Eingabe {
 function liesEingaben(): Eingabe[] {
   const [links, rechts] = tastatur.lies(), finger = touch.lies(), pads = controller.lies();
   if (!laeuft || oberflaeche.offen) return [KEINE_EINGABE, KEINE_EINGABE];
+  if (modus === 'zuschauen') return jetzt.kaempfer.map((_, i) => denke(jetzt, i, arena, laune + i, helfer[i]!, werte[i], werte));
   // Ein einzelner Controller gehört zu zweit dem zweiten Spieler
   if (modus === 'zwei') return pads.length > 1 ? [zusammen(links, finger, pads[0]), zusammen(rechts, pads[1])] : [zusammen(links, finger), zusammen(rechts, pads[0])];
   if (jetzt.kaempfer.length > 2) return jetzt.kaempfer.map((_, i) => (i ? denke(jetzt, i, arena, laune + i, helfer[i]!, werte[i], werte) : zusammen(links, rechts, finger, ...pads)));
@@ -394,6 +397,7 @@ function rechne(e: readonly Eingabe[]): void {
   const ereignisse = rechneSchritt(jetzt, e, arena, werte);
   if (modus === 'ueben') werteAus(uebung, davor, jetzt, ereignisse);
   if (modus === 'computer' || (modus === 'ueben' && uebung.verhalten === 'kaempft')) beobachte(gedaechtnis, jetzt, ereignisse, 1);
+  if (modus === 'zuschauen') jetzt.kaempfer.forEach((_, i) => beobachte(helfer[i]!, jetzt, ereignisse, i));
   geschieht(ereignisse, jetzt);
   for (const x of ereignisse) {
     ruettle(x);
@@ -429,7 +433,7 @@ function zeigeStand(): void {
     else oberflaeche.wind(0, 1);
   } else if (arena.burg) {
     // Eine Zeile zur Zeit, das Dringendste zuerst
-    const selbst = modus === 'online' ? jetzt.beute === ich : modus === 'zwei' || jetzt.beute === 0;
+    const selbst = modus === 'online' ? jetzt.beute === ich : modus === 'zwei' || (modus !== 'zuschauen' && jetzt.beute === 0);
     const da = (s: number, bis: number) => { const t = spukzeit(jetzt, s); return t >= 0 && t < bis; };
     if (graut(jetzt)) oberflaeche.wind(2, -1, 'morgenNaht');
     else if (daemmert(jetzt)) oberflaeche.wind(1, 1, 'nachtNaht');
@@ -444,7 +448,7 @@ function zeigeStand(): void {
   const orte = jetzt.kaempfer.map((_, i) => (jetzt.phase === Phase.Vorbei ? null : welt!.ueberKopf(i)));
   orte.forEach((o, i) => oberflaeche.schadensbalken(i, o, jetzt.kaempfer[i]!.prozent, werte[i]!.rauswurfAb));
   touch.setzeKralle(jetzt.beute >= 0 && jetzt.beute === (modus === 'online' ? ich : 0));
-  oberflaeche.befreie(jetzt.beute >= 0 ? orte[jetzt.beute] ?? null : null, jetzt.befreit / GREIFER.voll, modus === 'online' ? jetzt.beute === ich : modus === 'zwei' || jetzt.beute === 0);
+  oberflaeche.befreie(jetzt.beute >= 0 ? orte[jetzt.beute] ?? null : null, jetzt.befreit / GREIFER.voll, modus === 'online' ? jetzt.beute === ich : modus === 'zwei' || (modus !== 'zuschauen' && jetzt.beute === 0));
   // Stehen welche dicht zusammen, rücken die Namensschilder auseinander
   orte.forEach((a, i) => orte.slice(i + 1).forEach((b) => {
     const eng = a && b ? 0.09 - Math.abs(a.x - b.x) : 0;
@@ -474,6 +478,10 @@ function zeigeStand(): void {
       const satz = s < 0 ? 'unentschieden' : teams ? (['siegRot', 'siegBlau', 'siegGelb'] as const)[jetzt.teams[s] ?? 0] ?? 'siegRot' : meins ? 'siegDu' : 'gewinnt';
       oberflaeche.geschafft(satz, SPIELERFARBEN[Math.max(0, teams ? jetzt.teams[s] ?? 0 : s)]!, [dauer, ...namen.map((n, i) => [`${text('ausgeteilt')} ${n}`, `${ausgeteilt[i] ?? 0}%`] as const)], modus, satz === 'gewinnt' ? namen[s] : '');
       zeigeLobby();
+    } else if (modus === 'zuschauen') {
+      const teams = einstellungen.schau.teams;
+      const satz = s < 0 ? 'unentschieden' : teams ? (['siegRot', 'siegBlau', 'siegGelb'] as const)[jetzt.teams[s] ?? 0] ?? 'siegRot' : 'gewinnt';
+      oberflaeche.geschafft(satz, SPIELERFARBEN[Math.max(0, teams ? jetzt.teams[s] ?? 0 : s)]!, [dauer, ...namen.map((n, i) => [`${text('ausgeteilt')} ${n}`, `${ausgeteilt[i] ?? 0}%`] as const)], modus, satz === 'gewinnt' ? namen[s] : '');
     } else {
       const satz = s < 0 ? 'unentschieden' : modus === 'zwei' ? (s === 0 ? 'sieg1' : 'sieg2') : s === 0 ? 'siegDu' : 'siegComputer';
       const wer = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : (['du', 'computer'] as const);
@@ -503,11 +511,11 @@ function bild(t: number): void {
   freunde.zeigeLage(laeuft && modus !== 'ueben' ? 'kampf' : raum ? 'lobby' : 'da');
   post.ruhe(laeuft && modus === 'online' && !endeGezeigt);
   welt.frei = touch.freierBereich();
-  welt.ich = !laeuft || modus === 'zwei' ? -1 : modus === 'online' ? ich : 0;
+  welt.ich = !laeuft || modus === 'zwei' || modus === 'zuschauen' ? -1 : modus === 'online' ? ich : 0;
   welt.zuZweit = laeuft && modus === 'zwei';
   if (controller.start() && laeuft) { if (oberflaeche.pausiert) oberflaeche.schliessePause(); else if (!oberflaeche.waehlt) oberflaeche.oeffne(); }
   if (oberflaeche.waehlt && (!oberflaeche.offen || oberflaeche.pausiert)) padMenue();
-  const tempo = (SPIELTEMPO / 100) * (laeuft && modus === 'ueben' ? uebung.tempo / 100 : 1) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
+  const tempo = (SPIELTEMPO / 100) * (laeuft && modus === 'ueben' ? uebung.tempo / 100 : laeuft && modus === 'zuschauen' ? oberflaeche.schautempo / 100 : 1) * (zeitlupe > 0 && !einstellungen.ruhig ? 0.16 : 1);
   oberflaeche.bildrate(dt, () => { const i = welt!.info(); return `${text(i.stufe)} ${i.pixel.join('×')}`; });
   if (hochkant.matches && laeuft && modus !== 'online') atempause = 0.7;
   else if (atempause > 0) atempause -= dt;
@@ -578,6 +586,7 @@ function neueRunde(m: Modus, startwert: number, anzahl = 2, paar: readonly Wahl[
 
 function starte(m: Modus = 'ueben', vonVorn = false): void {
   if (!welt || (laeuft && !vonVorn && !oberflaeche.waehlt)) return;
+  if (m === 'zuschauen') return starteSchau();
   const zuerst = !laeuft;
   neueRunde(m, (Date.now() & 0xfffff) + 1);
   laeuft = true;
@@ -591,6 +600,23 @@ function starte(m: Modus = 'ueben', vonVorn = false): void {
     if (zuerst && matchMedia('(pointer: coarse)').matches) void vollbild();
     touch.zeige(true);
   }
+}
+
+/** Nur Computer: Alle denken selbst, die Kamera hält jeden im Bild. */
+function starteSchau(): void {
+  if (!welt) return;
+  const s = einstellungen.schau, dabei = s.plaetze.slice(0, s.zahl), figuren = dabei.map((p) => p.figur), farben = schaufarben(s), leer = figuren.map(() => 0);
+  const regeln = s.teams ? { teams: dabei.map((p) => p.team) } : {};
+  const zuerst = !laeuft;
+  neueRunde('zuschauen', (Date.now() & 0xfffff) + 1, figuren.length, figuren, regeln);
+  helfer = dabei.map((p) => neuesGedaechtnis(p.staerke));
+  namen = schaunamen(figuren.map((f) => text(ANLEITUNGEN[f].kurz)));
+  laeuft = true;
+  oberflaeche.spielt('zuschauen', figuren, -1, { namen, clans: [], farben, leben: 3, kleider: leer });
+  welt.starte(figuren.length, figuren, farben, arena.name, leer, figuren.map(() => ''), figuren.map(() => 1));
+  schreiber = new Schreiber({ id: Date.now(), ort: arena.name, figuren: [...figuren], namen: [...namen], farben, kleider: leer, skins: figuren.map(() => ''), ringe: figuren.map(() => 1), start: laune, regeln });
+  touch.zeige(false);
+  if (mitFinger && zuerst) vollbildBeiFinger();
 }
 
 function zumTitel(): void {

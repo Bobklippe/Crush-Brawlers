@@ -136,6 +136,15 @@ So geht’s ohne Lobby: Im Hauptmenü auf „Crush wechseln“ tippen.
 
 ## Menüs, Lobby und Online
 
+### Nur Computer kämpfen lassen
+Lehnt euch zurück und schaut zu: Zwei bis sechs Computer treten gegeneinander an. Ihr bestimmt für jeden den Crush und die Stärke, dazu die Arena und ob jeder gegen jeden kämpft oder in Teams.
+1. Im Hauptmenü auf „Nur Computer“ tippen.
+2. Mit − und + die Zahl der Computer wählen.
+3. Einen Platz antippen, dann darunter Stärke und Crush aussuchen. Die goldenen Punkte zeigen die Stärke.
+4. Für Teams auf „Jeder gegen jeden“ tippen. Der farbige Knopf daneben steckt den gewählten Computer ins nächste Team.
+5. Arena wählen und auf „Kampf!“ tippen.
+6. Beim Zuschauen ändert „Tempo“ die Geschwindigkeit (½×, 1×, 2×, 3×) und „Anzeige“ blendet Namen, Balken und Tafeln aus. Am PC gehen dafür auch die Tasten 1 und 2.
+
 ### „Gegner suchen“ steht jetzt in der Lobby
 
 Bisher steckte die Suche nach einem fremden Gegner im Spielerprofil. Jetzt steht sie dort, wo man online spielt: gleich neben „Link teilen“.

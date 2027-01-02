@@ -1,5 +1,6 @@
 import { ARENA_WAHL } from './regeln/arena';
 import { ARENATEXT } from './lobby';
+import { ordneTeams, SCHAU_MAX, SCHAU_MIN, schaufarben, SCHAUTEMPI, stelleZahl, wechsleTeam } from './schau';
 import { STICK_VORGABE, aendere, einstellungen, MODI, STAERKEN, WAHL, type Modus, type Wahl } from './einstellungen';
 import { FIGUREN, SUPER } from './regeln/werte';
 import { SERVER } from './netz/adresse';
@@ -33,7 +34,8 @@ function et<K extends keyof HTMLElementTagNameMap>(art: K, klasse: string, ...s:
 }
 
 export type { Modus };
-const MODUSTEXT: Record<Modus, TextSchluessel> = { computer: 'modusComputer', online: 'modusOnline', zwei: 'modusZwei', ueben: 'modusUeben' };
+const MODUSTEXT: Record<Modus, TextSchluessel> = { computer: 'modusComputer', online: 'modusOnline', zwei: 'modusZwei', ueben: 'modusUeben', zuschauen: 'modusZuschauen' };
+const TEAMTEXT = ['teamRot', 'teamBlau', 'teamGelb'] as const;
 
 /** Werte für die Anzeige unten im Bild. */
 export interface Stand { prozent: number; leben: number; super: number; /** Verflogener Treibstoff, nur bei Figuren, die fliegen. */ flugWeg?: number; }
@@ -54,6 +56,16 @@ export class Oberflaeche {
   /** Zwei Plätze, einer davon ist dran. Die Karten darunter gelten für ihn. */
   private readonly plaetze: HTMLButtonElement[] = [];
   private platz: 0 | 1 = 0;
+  /** Nur bei „Nur Computer“: Zahl, Teams und bis zu sechs Plätze. */
+  private readonly schau = el('div', 'schau');
+  private readonly schauplaetze: HTMLButtonElement[] = [];
+  private schauplatz = 0;
+  private maleSchau: () => void = () => {};
+  private maleStaerke: () => void = () => {};
+  /** Zuschautempo in Prozent, bleibt bis zum Neuladen. */
+  schautempo: number = SCHAUTEMPI[0];
+  private readonly schauleiste = el('div', 'leiste schauleiste');
+  private crushes!: HTMLElement;
   private readonly karten: HTMLButtonElement[] = [];
   private readonly gegenName = el('span', 'seite');
   private readonly deinName = el('span', 'seite');
@@ -171,10 +183,11 @@ export class Oberflaeche {
     this.baueMenue(beiQualitaet);
     this.bauePause();
     this.baueLeiste();
+    this.baueSchauleiste();
     const pfeile = el('div', 'pfeile');
     pfeile.append(el('i'), el('i'), el('i'));
     this.boe.append(pfeile, et('span', '', 'boe'));
-    wurzel.append(this.titel, this.kampf, this.leiste, this.zaehler, this.ruf, this.boe, this.netz, this.ende, rad, this.menue, this.pause, drehen);
+    wurzel.append(this.titel, this.kampf, this.leiste, this.schauleiste, this.zaehler, this.ruf, this.boe, this.netz, this.ende, rad, this.menue, this.pause, drehen);
     if (this.rang) wurzel.append(this.rang.fenster);
     if (this.clan) wurzel.append(this.clan.fenster);
     uebersetze();
@@ -276,8 +289,13 @@ export class Oberflaeche {
     this.naechster = m;
     this.platz = 0;
     beschrifte(this.kampfart, MODUSTEXT[m]);
-    this.staerke.hidden = m !== 'computer';
-    this.titel.classList.toggle('mitStaerke', m === 'computer');
+    const schaut = m === 'zuschauen';
+    this.schauplatz = 0;
+    this.staerke.hidden = m !== 'computer' && !schaut;
+    this.titel.classList.toggle('mitStaerke', m === 'computer' || schaut);
+    this.besetzung.classList.toggle('nurComputer', schaut);
+    if (!schaut) this.crushes.style.removeProperty('--f');
+    this.maleStaerke();
     beschrifte(this.deinName, m === 'zwei' ? 'spieler1' : 'du');
     beschrifte(this.gegenName, m === 'zwei' ? 'spieler2' : m === 'ueben' ? 'uebungsfigur' : 'computer');
     this.maleKarten();
@@ -319,11 +337,12 @@ export class Oberflaeche {
       g.append(...kinder);
       return g;
     };
-    const maleStaerke = () => this.staerken.forEach((k, i) => k.setAttribute('aria-pressed', String(einstellungen.gegner === STAERKEN[i])));
+    const schaut = () => this.naechster === 'zuschauen';
+    const maleStaerke = this.maleStaerke = () => { const s = schaut() ? einstellungen.schau.plaetze[this.schauplatz]!.staerke : einstellungen.gegner; this.staerken.forEach((k, i) => k.setAttribute('aria-pressed', String(s === STAERKEN[i]))); };
     for (const s of STAERKEN) {
       const k = et('button', s, s);
       k.type = 'button';
-      k.addEventListener('click', () => { aendere({ gegner: s }); maleStaerke(); });
+      k.addEventListener('click', () => { if (schaut()) this.besetzeSchau({ staerke: s }); else aendere({ gegner: s }); maleStaerke(); });
       this.staerken.push(k);
     }
     maleStaerke();
@@ -343,6 +362,7 @@ export class Oberflaeche {
       k.type = 'button';
       k.append(el('i'), et('span', '', ANLEITUNGEN[f].kurz));
       k.addEventListener('click', () => {
+        if (schaut()) { this.besetzeSchau({ figur: f }); begruesse(f); return; }
         const neu: typeof einstellungen.figuren = [...einstellungen.figuren];
         neu[this.platz] = f;
         aendere({ figuren: neu });
@@ -364,13 +384,94 @@ export class Oberflaeche {
     const los = et('button', 'kampflos', 'kampflos');
     los.type = 'button';
     los.addEventListener('click', () => { aendere({ zuletzt: this.naechster }); this.beiStart(this.naechster); });
-    const crushes = gruppe('crushes', 'figurfrage', ...this.karten);
+    const crushes = this.crushes = gruppe('crushes', 'figurfrage', ...this.karten);
     // So viele nebeneinander: bis sieben in einer Reihe, danach in zwei
     crushes.style.setProperty('--n', String(WAHL.length > 7 ? Math.ceil(WAHL.length / 2) : Math.max(5, WAHL.length)));
     crushes.classList.toggle('zweireihig', WAHL.length > 7);
-    this.besetzung.append(this.staerke, gruppe('plaetze2', 'figurfrage', ...this.plaetze), crushes, gruppe('orte', 'regelKarte', ...orte), los);
+    this.baueSchau();
+    this.besetzung.append(this.schau, this.staerke, gruppe('plaetze2', 'figurfrage', ...this.plaetze), crushes, gruppe('orte', 'regelKarte', ...orte), los);
+  }
+  /** Zahl der Computer, jeder gegen jeden oder Teams, darunter die Plätze. Stärke und Crush gelten für den gewählten Platz. */
+  private baueSchau(): void {
+    const knopf = (klasse: string, tu: () => void, label?: TextSchluessel, zeichen = '') => {
+      const k = el('button', klasse, zeichen);
+      k.type = 'button';
+      if (label) k.dataset.label = label;
+      k.addEventListener('click', () => { tu(); this.maleSchau(); });
+      return k;
+    };
+    const setze = (s: typeof einstellungen.schau) => { aendere({ schau: s }); this.schauplatz = Math.min(this.schauplatz, s.zahl - 1); };
+    const weniger = knopf('zahlknopf', () => setze(stelleZahl(einstellungen.schau, einstellungen.schau.zahl - 1)), 'wenigerComputer', '−');
+    const mehr = knopf('zahlknopf', () => { setze(stelleZahl(einstellungen.schau, einstellungen.schau.zahl + 1)); this.schauplatz = einstellungen.schau.zahl - 1; }, 'mehrComputer', '+');
+    const zahl = el('b', 'zahl'), art = knopf('schauart', () => setze(ordneTeams({ ...einstellungen.schau, teams: !einstellungen.schau.teams })));
+    const team = knopf('schauteam', () => setze(wechsleTeam(einstellungen.schau, this.schauplatz)));
+    const oben = el('div', 'schauzeile'), reihe = el('div', 'schauplaetze');
+    oben.append(weniger, zahl, mehr, art, team);
+    for (let i = 0; i < SCHAU_MAX; i++) {
+      const k = knopf('schauplatz', () => { this.schauplatz = i; });
+      k.append(el('i'), el('span', 'punkte'));
+      this.schauplaetze.push(k);
+      reihe.append(k);
+    }
+    this.schau.append(oben, reihe);
+    this.maleSchau = () => {
+      const s = einstellungen.schau, farben = schaufarben(s), dabei = s.plaetze.slice(0, s.zahl), dran = dabei[this.schauplatz]!;
+      const kleider = verteileKleider(dabei.map((p) => p.figur), []), farbe = SPIELERFARBEN[farben[this.schauplatz]!]!;
+      zahl.textContent = einsetzen(text('computerZahl'), String(s.zahl));
+      weniger.disabled = s.zahl <= SCHAU_MIN;
+      mehr.disabled = s.zahl >= SCHAU_MAX;
+      beschrifte(art, s.teams ? 'modusTeams' : 'modusAlle');
+      team.hidden = !s.teams;
+      beschrifte(team, TEAMTEXT[dran.team]!);
+      team.style.setProperty('--f', farbe);
+      this.schauplaetze.forEach((k, i) => {
+        const p = dabei[i];
+        k.hidden = !p;
+        if (!p) return;
+        k.style.setProperty('--f', SPIELERFARBEN[farben[i]!]!);
+        k.setAttribute('aria-pressed', String(i === this.schauplatz));
+        k.setAttribute('aria-label', `${i + 1}: ${text(ANLEITUNGEN[p.figur].kurz)}, ${text(p.staerke)}`);
+        hinterlege(k.querySelector('i')!, p.figur, kleider[i], '');
+        k.querySelector('span')!.replaceChildren(...STAERKEN.map((_, n) => el('u', n <= STAERKEN.indexOf(p.staerke) ? 'an' : '')));
+      });
+      this.crushes.style.setProperty('--f', farbe);
+      this.karten.forEach((k, n) => {
+        k.setAttribute('aria-pressed', String(WAHL[n] === dran.figur));
+        k.classList.remove('istIch', 'istEr');
+        hinterlege(k.querySelector('i')!, WAHL[n]!, 0, '');
+      });
+      this.maleStaerke();
+    };
+  }
+  private besetzeSchau(neu: Partial<(typeof einstellungen.schau.plaetze)[number]>): void {
+    const s = einstellungen.schau;
+    aendere({ schau: { ...s, plaetze: s.plaetze.map((p, i) => (i === this.schauplatz ? { ...p, ...neu } : p)) } });
+    this.maleSchau();
+  }
+  /** Beim Zuschauen: Tempo und ob Namen, Balken und Tafeln zu sehen sind. */
+  private baueSchauleiste(): void {
+    const knopf = (s: TextSchluessel, taste: string, tu: () => void) => {
+      const k = el('button'), v = el('b');
+      k.type = 'button';
+      k.tabIndex = -1;
+      k.append(el('kbd', '', taste), et('span', '', s), v);
+      for (const n of ['pointerdown', 'mousedown']) k.addEventListener(n, (e) => e.preventDefault());
+      k.addEventListener('click', tu);
+      this.schauleiste.append(k);
+      return [k, v] as const;
+    };
+    const zeigeTempo = () => { tempo[1].textContent = `${String(this.schautempo / 100).replace('0.5', '½')}×`; };
+    const tempo = knopf('uebtTempo', '1', () => { this.schautempo = SCHAUTEMPI[(SCHAUTEMPI.findIndex((t) => t === this.schautempo) + 1) % SCHAUTEMPI.length]!; zeigeTempo(); });
+    const anzeige = knopf('anzeige', '2', () => beschrifte(anzeige[1], this.wurzel.classList.toggle('ohneAnzeige') ? 'aus' : 'an'));
+    zeigeTempo();
+    beschrifte(anzeige[1], 'an');
+    addEventListener('keydown', (e) => {
+      const k = e.code === 'Digit1' ? tempo : e.code === 'Digit2' ? anzeige : null;
+      if (k && !e.repeat && !this.offen && !e.ctrlKey && !e.metaKey && !e.altKey && this.wurzel.classList.contains('schaut')) k[0].click();
+    });
   }
   private maleKarten(): void {
+    if (this.naechster === 'zuschauen') { this.maleSchau(); return; }
     const [ich, er] = einstellungen.figuren, seite = this.platz;
     // Nehmen beide dieselbe Figur, trägt der andere ein anderes Design
     const kleidVon = (f: Wahl, i: number) => (i ? verteileKleider([ich, f], [einstellungen.kleid[ich]], [skinCode(ich)])[1] : einstellungen.kleid[f]);
@@ -431,6 +532,7 @@ export class Oberflaeche {
     w.remove('geschafft');
     w.add('mitKampf');
     w.toggle('uebt', modus === 'ueben');
+    w.toggle('schaut', modus === 'zuschauen');
     w.toggle('viele', this.zahl > 2);
     const namen = modus === 'zwei' ? (['spieler1', 'spieler2'] as const) : modus === 'ueben' ? (['du', 'uebungsfigur'] as const) : (['du', 'computer'] as const);
     this.tafeln.forEach((t, i) => {
@@ -464,7 +566,7 @@ export class Oberflaeche {
   zeigeTitel(): void {
     this.beendePause();
     this.wind(0, 1);
-    this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf', 'uebt', 'viele');
+    this.wurzel.classList.remove('spielt', 'geschafft', 'mitKampf', 'uebt', 'schaut', 'viele');
     this.rufe('');
     this.netzHinweis(null);
     this.zeige('modus');
@@ -792,6 +894,7 @@ export class Oberflaeche {
 
   /** Deine Figur (0) oder die des Gegners (1). */
   private kaempft(i: 0 | 1): Wahl {
+    if (this.modus === 'zuschauen' && this.wurzel.classList.contains('spielt')) return this.paar[i]!;
     const online = this.modus === 'online' && this.wurzel.classList.contains('spielt');
     return online ? (i ? this.paar.find((_, n) => n !== this.ich)! : this.paar[this.ich]!) : einstellungen.figuren[i]!;
   }
