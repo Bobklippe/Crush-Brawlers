@@ -151,7 +151,10 @@ def streif(F, w0, w1, z0, z1, slot, ab=.003, n=16, hell=1.0, dick=.010):
 
 ALTER = [farbe(h) for h in ("#1d1816", "#352c28", "#5a5049", "#857b72")]
 OK.GESICHTER["BOB"] = dict(schmal=.075, wange=.004, kinn=.016, auge=.0365, ax=.0550, oben=13, unten=13, schraeg=0, iris="#2f8f96", spitze=1.540, n=dict(hoch=.045, breit=.0140, kugel=.0200, bogen=.72, hoecker=.007, fluegel=.42, unten=.018),
-                           mund=.033, laecheln=.0015, schief=.002, ober=.0036, unter=.0062, lippe="#94584a", braue=((.022, 1.616), (.062, 1.636), (.112, 1.620)), brd=.0080, sprossen=0, nasenrot=.24, busch=.011, zornig=.06, falten="tief")
+                           schatten=1.35, mund=.033, laecheln=.0015, schief=.002, ober=.0036, unter=.0062, lippe="#94584a", braue=((.022, 1.616), (.062, 1.636), (.112, 1.620)), brd=.0080, sprossen=0, nasenrot=.24, busch=.0072, zornig=.015, falten="bob")
+# Echte Anatomie (echtkopf.py): Mitte vierzig, wacher Tüftler. Keine Hakennase, kein Alterslid, wenige klare Falten, damit er nicht wie Onno aussieht
+OK.ECHT_EIGEN["BOB"] = dict(auf=-.06, hoecker=.0045, haken=.001, wulst=.0055, schlupf=.0025, brauhoch=.0265, auge=1.14, nase=(.98, 1.06), kiefer=.17, weich=12, voll=.90, mund=.90, laecheln=.0095, iris=.58, kinn=1.412, froh=.34)
+OK.FURCHEN["bob"] = [(OK.NASOLABIAL[0], .0040, .0044, .62), (OK.TRAENENSACK[0], .0030, .0020, .42), *[(p, b, t * .8, d * .7) for p, b, t, d in OK.KRAEHE[:2]], (OK.STIRN[0][0], .0030, .0026, .50), (OK.ZORN[0], .0026, .0018, .30)]
 MASS_K = Vector((.615, .64, .66)); ORT_K = Vector((0, -.012, 2.058))
 def am_bob(p): q = Vector(p) - SCHAEDEL; return ORT_K + Vector((q.x * MASS_K.x, q.y * MASS_K.y, q.z * MASS_K.z))
 
@@ -170,11 +173,14 @@ def mensch(F):
     """Der Mann im Anzug. Der Kopf ist rundum fertig, damit er auch ganz ohne Helm geht."""
     def bau(G):
         OK.gesicht(G, "BOB"); g = koepfe.glatt
+        for i, q in enumerate(G.p):      # Ohren anlegen, sonst stechen sie durch den Helm
+            if abs(q.x) > .134 and q.y > -.06: G.p[i] = Vector((math.copysign(.134 + (abs(q.x) - .134) * .30, q.x), q.y, q.z))
         for i, q in enumerate(G.p):      # Dreitagebart: Schatten auf Kiefer, Kinn und Oberlippe
             if G.m[i] != MATT: continue
-            t = max(g(1.512, 1.470, q.z), g(1.560, 1.500, q.z) * g(.080, .112, abs(q.x)), .8 * math.exp(-((q.z - 1.512) / .010) ** 2 - (q.x / .040) ** 4)); t *= 1 - math.exp(-((q.z - 1.490) / .010) ** 2 - (q.x / .034) ** 4); G.c[i] = misch(G.c[i], farbe("#5b4a42"), .85 * t)
+            t = max(g(1.512, 1.470, q.z), g(1.560, 1.500, q.z) * g(.080, .112, abs(q.x)), .8 * math.exp(-((q.z - 1.512) / .010) ** 2 - (q.x / .040) ** 4)); t *= 1 - math.exp(-((q.z - 1.490) / .010) ** 2 - (q.x / .034) ** 4); G.c[i] = misch(G.c[i], farbe("#46382f"), .85 * t)
             if G.m[i] == MATT: G.c[i] = tuple(x * y for x, y in zip(G.c[i], (.74, .66, .62)))
-    kopfstueck(F, bau)
+    alt, OK.GESICHT_GROB = OK.GESICHT_GROB, True      # fürs Spiel vereinfacht, Augen und Mund bleiben fein
+    kopfstueck(F, bau); OK.GESICHT_GROB = alt
 
 
 @neu("Klappe", "I")
@@ -245,10 +251,20 @@ def bart(F):
     def bau(G):
         H = OK.Baart(G, 31, lambda p: koepfe.K)
         def kurve(az):
-            a = OK.linie(abs(az), (0, 0), (40, .4), (84, 1)); w = OK.ansatz(az); u = OK.linie(abs(az), (0, 1.408), (30, 1.418), (60, 1.462), (84, 1.520)); h = OK.haut_bei(az, max(u + .028, 1.424), .013 - .006 * a)
+            a = OK.linie(abs(az), (0, 0), (40, .4), (84, 1)); w = OK.ansatz(az); u = OK.linie(abs(az), (0, 1.408), (30, 1.418), (60, 1.462), (84, 1.520)); z = max(u + .028, 1.424); h = OK.haut_bei(az, max(z, 1.462), .013 - .006 * a); h.z = z      # unter dem Kinn endet der Schädel, dort gilt seine Breite
             return w, w.lerp(h, .5) + OK.aussen(az) * .010 * (1 - .5 * a), h, Vector((h.x * .97, h.y * .95, u))
         H.flaeche(-84, 84, 74, 9, kurve, .012, .0026, (.30, .85), .010); H.darueber(-82, 82, 74, kurve, .0062, .0042, .003, (.75, 1.05), .003, .001, (.35, 1.0))
-        OK.schnauzer(H, ([(.040, -.184, 1.512), (.056, -.160, 1.476)], [(.032, -.180, 1.488), (.046, -.164, 1.466)]), .0070, 11, .0060)
+        n = len(G.p); OK.schnauzer(H, ([(.040, -.184, 1.512), (.056, -.160, 1.476)], [(.032, -.180, 1.488), (.046, -.164, 1.466)]), .0070, 11, .0060)
+        for i in range(n, len(G.p)): G.p[i] = Vector(G.p[i]) + Vector((0, .012, 0))      # Schnauzer liegt an der Lippe an
+        # Auf seinen Kiefer legen. Unterhalb vom Kinn gilt weiter die Breite des Kinns, sonst verschwinden die Spitzen darunter und der Bart reißt auf
+        baum = OK.gesicht(Form(), "BOB").baum; M = OK.MITTE
+        for i, p in enumerate(G.p):
+            p = Vector(p); a = Vector((p.x, p.y - M.y, 0)); l = a.length; o = Vector((0, M.y, max(p.z, 1.436)))
+            if p.z > 1.58 or l < .03 or a.y > 0: continue
+            a /= l; t = baum.ray_cast(o + a, -a)
+            if not t[0]: continue
+            s = (t[0] - o).length; soll = s + .0045 + .010 * max(0, min(1, (l - s + .035) / .047))
+            G.p[i] = p + (a * max(0, soll - l) - Z * .012 * koepfe.glatt(1.45, 1.415, p.z)) * koepfe.glatt(1.58, 1.545, p.z)
     alt = list(ALTER); ALTER[:] = [farbe(h) for h in ("#35312f", "#5d5854", "#85807b", "#aaa59f")]; kopfstueck(F, bau); ALTER[:] = alt
 
 

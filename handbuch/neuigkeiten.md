@@ -96,6 +96,14 @@ Nach Tilda hat auch Onno einen echt geformten Kopf: strenger Blick unter buschig
 
 - Alle neun Gesichter aus dem Charaktereditor haben den neuen Kopf, auch Augenklappe, Brille, Anker und weiße Brauen. Bärte und Hüte sitzen wieder passend. Eure gespeicherten Skins ändern sich von selbst mit.
 
+### Beepbob: der Mann im Helm
+
+Im Kampf bleibt Beepbobs Helm zu, dort sieht er aus wie immer. Klappt ihr aber im Charaktereditor das Visier hoch, seht ihr jetzt einen echt geformten Mann Mitte vierzig mit wachen Augen, kräftigen Brauen und Dreitagebart. Der graue Bart sitzt richtig am Kinn, und die zerzausten Haare ohne Helm passen auch. Eure gespeicherten Skins ändern sich von selbst mit.
+
+1. Charaktereditor öffnen und Beepbob wählen.
+2. Bei „Gesicht“ den aufgeklappten Helm antippen.
+3. Bei „Haare“ den grauen Bart oder die kurzen zerzausten Haare dazunehmen.
+
 ### Sojina hat ein neues Gesicht | gesicht_sojina.jpg
 
 Auch Sojina hat jetzt einen echt geformten Kopf: ein längliches, edles Gesicht mit gerader Nase, grünen Mandelaugen, entschlossenen Brauen und feinen Sommersprossen. Sie schaut kühl und stark. Wenn sie schreit oder getroffen wird, öffnet sich jetzt wirklich ihr Mund, vorher saß er unsichtbar tief am Hals.
