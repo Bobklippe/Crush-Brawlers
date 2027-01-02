@@ -37,6 +37,10 @@ export function verstehe(text: string, l: Lied, zeile: ZeilenId, teil?: Teil): s
     if (andere) z = andere[1];
     const e = l.zeilen[z], wer = ZEILENNAME[z], stufe = SANFT.test(t) ? 0.5 : STARK.test(t) ? 1.8 : 1;
 
+    // Nur diese Spur halb oder doppelt so schnell, das Lied bleibt gleich
+    const mal = /half ?-?time|halb so schnell|halbe[sm]? tempo/.test(t) ? 0.5 : /double ?-?time|doppelt so schnell|doppelte[sm]? tempo/.test(t) ? 2 : /normale[sm]? tempo|normal schnell/.test(t) ? 1 : 0;
+    if (mal && z !== 'belohnung') { e.tempo = WEG.test(t) ? 1 : mal; sag(`${wer}: ${e.tempo === 1 ? 'normales Tempo' : mal === 2 ? 'doppelt so schnell' : 'halb so schnell'}`); continue; }
+
     // Für das ganze Lied: Tempo, Tonart, Musikrichtung
     const bpm = /(\d{2,3}) ?(bpm|schläge)|tempo (?:auf )?(\d{2,3})/.exec(t);
     if (bpm) { l.tempo = grenze(Number(bpm[1] ?? bpm[3]), 40, 240); sag(`Tempo ${l.tempo}`); continue; }
@@ -97,5 +101,5 @@ export function verstehe(text: string, l: Lied, zeile: ZeilenId, teil?: Teil): s
 /** Kurze Beschreibung einer Zeile, für die Wunschliste. */
 export function beschreibe(l: Lied, z: ZeilenId): string {
   const r = loese(l, z), fx = EFFEKTE.filter((e) => r.fx[e.id]).map((e) => e.name);
-  return `${ZEILENNAME[z]}: ${NAMEN[r.instr]?.name ?? r.instr}, ${zeilengenre(l, z).name}${fx.length ? `, mit ${fx.join(', ')}` : ''}`;
+  return `${ZEILENNAME[z]}: ${NAMEN[r.instr]?.name ?? r.instr}, ${zeilengenre(l, z).name}${fx.length ? `, mit ${fx.join(', ')}` : ''}${l.zeilen[z].tempo === 1 ? '' : l.zeilen[z].tempo === 2 ? ', doppelt so schnell' : ', halb so schnell'}`;
 }

@@ -116,7 +116,7 @@ try {
     const melde = (x, w) => x.waitForFunction((y) => document.querySelector('.melde').textContent.includes(y), w);
     s = await auf(max);
     await s.click('[data-tu=spielen]'); await s.waitForTimeout(3500);
-    await schritt(s, 'Lied anhören', '(A) „Abspielen“ startet die Musik und hält sie an. (B) „Ganzer Kampf“ spielt alles hintereinander, wie in einem echten Kampf. (C) „Rauswurf“ spielt den Jubel.', ['[data-tu=spielen]', '[data-tu=kampf]', '[data-tu=jubel]']);
+    await schritt(s, 'Lied anhören', '(A) Abspielen und Pause, die Musik bleibt an der Stelle stehen. (B) Stopp geht zurück an den Anfang. Schieb die Leiste nach links: „Ganzer Kampf“ spielt alles hintereinander, wie in einem echten Kampf. „Rauswurf“ spielt den Jubel.', ['[data-tu=spielen]', '[data-tu=stopp]']);
     await schritt(s, 'Melodie und Tempo', '(A) Such dir eine Melodie aus. (B) Mit Minus und Plus wird das Lied langsamer oder schneller. (C) So wird es tiefer oder höher.', ['#w-mel', '.werte > div:nth-child(2)', '.werte > div:nth-child(3)']);
     await s.locator('[data-genre]').nth(1).click(); await s.waitForTimeout(500); await s.locator('[data-genre]').nth(3).click(); await s.waitForTimeout(700);
     await schritt(s, 'Musikrichtung mischen', '(A) Tippe eine Musikrichtung an. Tippst du noch eine zweite und dritte an, mischen sie sich. Nochmal tippen nimmt sie weg. (B) „Neu mischen“ verteilt sie anders. (C) „Würfeln“ überrascht dich. (D) „Zurück“ macht das Letzte rückgängig.', [await umfasse(s, '[data-genre]:nth-child(n+3):nth-child(-n+5)'), '[data-tu=mischen]', '[data-tu=wuerfeln]', '[data-tu=rueck]']);
@@ -129,13 +129,18 @@ try {
     await schritt(s, 'Instrument wählen', '(A) Tippe auf den Namen einer Zeile. (B) Rechts geht alles zu dieser Zeile auf. Hier wählst du das Instrument. Weiter unten kommen Spielweise, Lautstärke und Effekte wie Hall.', ['[data-zeile=begleitung] .name', [ix, Math.max(8, iy), iw, unten - Math.max(8, iy) - 12]]);
     await s.fill('.reden textarea', 'statt Harfe lieber Ukulele, etwas leiser'); await s.locator('.reden textarea').blur(); await s.click('[data-tu=machen]'); await s.waitForTimeout(300); await s.locator('.reden').evaluate((e) => e.scrollIntoView({ block: 'start' })); await s.waitForTimeout(300);
     await schritt(s, 'Einfach sagen, was du willst', '(A) Schreib oder sprich, was anders werden soll. (B) „Gleich machen“ ändert es sofort. Versteht der Editor es nicht, tippst du auf (C), dann geht es als Wunsch an den Clan-Chef.', ['.reden textarea', '[data-tu=machen]', '[data-tu=wuenschen]']);
+    await s.click('[data-zeile=schlagzeug] .name'); await s.click('[data-tu=markieren]'); await s.click('[data-tu=loop]'); await s.waitForTimeout(500);
+    await schritt(s, 'Eine Stelle markieren und wiederholen', '(A) „Markieren“ legt einen Bereich an die Abspielstelle. (B) Zieh die gelben Griffe an Anfang und Ende, in der Mitte verschiebst du alles. (C) Die zwei Pfeile im Kreis wiederholen den Bereich endlos. (D) Näher heran mit Plus, dem Mausrad oder zwei Fingern.', ['[data-tu=markieren]', '.spur', '[data-tu=loop]', '[data-tu=naeher]']);
+    await s.click('[data-tu=doppelt]'); await s.waitForTimeout(500);
+    await schritt(s, 'Nur dort schneller, langsamer oder mit Effekt', '(A) Für welche Spur gilt es? (B) ½ spielt die Spur dort halb so schnell, 2× doppelt so schnell. Das Lied bleibt gleich lang. (C) „Effekte“ gelten dann nur in diesem Bereich. (D) Die kleinen Pfeile rücken den Anfang genau zurecht, weiter rechts auch das Ende.', ['[data-bereich=spur]', await umfasse(s, '[data-tu=halb], [data-tu=doppelt]'), '[data-tu=bereichfx]', '[data-ruck="von-"]']);
+    await s.click('[data-tu=bandweg]'); await s.click('[data-tu=markieren]');
     await s.click('[data-zeile=melodie] .name'); await s.waitForTimeout(600);
     await schritt(s, 'Melodie vorsummen', '(A) Antippen und deine Melodie auf „na na na“ summen, danach auf „Fertig gesummt“. Dein Lied spielt sie nach, mit jedem Instrument. (B) Oder nimm einen Klang als Beispiel auf. Aufnahmen kommen nie ins Spiel.', ['[data-tu=summen]', '[data-tu=ton]']);
     // Nadeln hängen an einem gespeicherten Lied
     await s.fill('.unten input', 'Burgtanz'); await s.click('[data-tu=sichern]'); await melde(s, 'Fassung 1');
     const sp = await s.locator('.spur').boundingBox(); await s.mouse.click(sp.x + sp.width * 0.4, sp.y + sp.height / 2); await s.waitForTimeout(400);
     await s.click('[data-zeile=bass] .name'); await s.fill('.reden textarea', 'Hier soll der Bass kräftiger sein'); await s.locator('.reden textarea').blur(); await s.locator('.reden').evaluate((e) => e.scrollIntoView({ block: 'start' })); await s.waitForTimeout(400);
-    await schritt(s, 'Wunsch für eine Stelle', '(A) Tippe auf die Stelle im Lied. Ziehst du mit dem Finger, wiederholt sich dieser Bereich. (B) Hier steht, für welche Stelle dein Wunsch gilt. Aufschreiben und (C) antippen.', ['.spur', '.reden .wo', '[data-tu=wuenschen]']);
+    await schritt(s, 'Wunsch für eine Stelle', '(A) Tippe auf die Stelle im Lied. Oder markiere einen Bereich, dann gilt er für den ganzen Bereich. (B) Hier steht, für welche Stelle dein Wunsch gilt. Aufschreiben und (C) antippen.', ['.spur', '.reden .wo', '[data-tu=wuenschen]']);
     await s.click('[data-tu=wuenschen]'); await s.waitForSelector('.spur .nadel[data-nadel]');
     await s.waitForTimeout(400);
     await schritt(s, 'Speichern und abschicken', '(A) Gib deinem Lied einen Namen. (B) „Speichern“ hebt es auf, du kannst später weitermachen. (C) Gefällt es dir, schickst du es an den Clan-Chef.', ['.unten input', '[data-tu=sichern]', '[data-tu=schicken]']);

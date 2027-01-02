@@ -21,12 +21,24 @@ export interface Zeile {
   takt: number; gefuehl: '' | 'gerade' | 'drei';
   /** Eigene Effekte. Null: wie das Genre. */
   fx: Fx | null;
+  /** Die ganze Spur halb (0.5) oder doppelt (2) so schnell. */
+  tempo: number;
 }
+/** Ein Stück Lied, in dem etwas anders ist. `zeile` leer: alle Spuren. Anfang und Ende in Rasterteilen ab Liedanfang, also unabhängig vom Tempo. */
+export interface Bereich {
+  id: number; zeile: ZeilenId | ''; von: number; bis: number;
+  /** 0 ändert nichts, 0.5 halb, 1 normal (auch wenn die Spur sonst anders läuft), 2 doppelt so schnell. */
+  tempo: number;
+  /** Kommt zu den Effekten der Spur dazu. Eine leere Liste schaltet einen Effekt dort ab. */
+  fx: Fx;
+}
+export const BEREICHE_MAX = 16;
 export interface Lied {
   v: 1; arena: string; name: string; melodie: string; tempo: number; tonart: number;
   /** Ein bis drei Genres, das erste treibt an. `misch` verteilt die Rollen anders. */
   genres: string[]; misch: number;
   zeilen: Record<ZeilenId, Zeile>;
+  bereiche: Bereich[];
   /** Selbst Gesummtes als Melodie: Länge in Schlägen, dann Beginn, Dauer und Tonhöhe je Ton, in Rasterteilen. */
   gesummt?: { schlaege: number; toene: [number, number, number][] };
 }
@@ -38,8 +50,8 @@ const LAUT: Record<ZeilenId, number> = { melodie: 100, antwort: 62, begleitung: 
 const SEITE: Partial<Record<ZeilenId, number>> = { antwort: 30, begleitung: -25, hoehepunkt: 20, geraeusche: -40 };
 export const melodie = (id: string): Melodie => MELODIEN.find((m) => m.id === id) ?? MELODIEN[0]!;
 export function neuesLied(arena = 'burgruine', mel = MELODIEN[0]!.id): Lied {
-  return { v: 1, arena, name: '', melodie: mel, tempo: melodie(mel).tempo, tonart: 0, genres: ['original'], misch: 0,
-    zeilen: Object.fromEntries(ZEILEN.map((z) => [z, { folgt: '', muster: '', teilmuster: ['', '', ''], instr: '', staerke: [...STAERKE[z]], laut: LAUT[z], seite: SEITE[z] ?? 0, stumm: false, solo: false, schloss: false, takt: 0, gefuehl: '', fx: null } satisfies Zeile])) as unknown as Lied['zeilen'] };
+  return { v: 1, arena, name: '', melodie: mel, tempo: melodie(mel).tempo, tonart: 0, genres: ['original'], misch: 0, bereiche: [],
+    zeilen: Object.fromEntries(ZEILEN.map((z) => [z, { folgt: '', muster: '', teilmuster: ['', '', ''], instr: '', staerke: [...STAERKE[z]], laut: LAUT[z], seite: SEITE[z] ?? 0, stumm: false, solo: false, schloss: false, takt: 0, gefuehl: '', fx: null, tempo: 1 } satisfies Zeile])) as unknown as Lied['zeilen'] };
 }
 
 // --- Wer spielt was ---
@@ -172,10 +184,13 @@ const mensch = (a: number, b: number): number => { const x = Math.imul(Math.imul
 function unterstimme(n: number, klassen: number[]): number { let x = n - 3; while (!klassen.includes(x % 12)) x--; return x; }
 const naechster = (k: number[], n: number): number => k.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
 
-/** Alle Noten eines Taktes. `teil` ist der Abschnitt des Kampfes. */
-export function baueTakt(l: Lied, nr: number, teil: Teil): Note[] {
+/**
+ * Noten eines Taktes ohne halbes und doppeltes Tempo. `hoert` sagt, an welcher Stelle des Liedes etwas wirklich erklingt:
+ * Die Akkorde kommen von dort, damit auch Gestrecktes und Verdichtetes zum Rest passt.
+ */
+function roherTakt(l: Lied, nr: number, teil: Teil, nur: readonly ZeilenId[], hoert?: (pos: number) => number): Note[] {
   const f = faden(l), N = f.schlaege, m = melodie(l.melodie), weit = N * RASTER, t0 = nr * weit, t1 = t0 + weit, ganz = f.akkorde.length * RASTER, aus: Note[] = [], st = f.stellen[nr]!;
-  const klang = (pos: number) => akkord(f.akkorde[Math.min(f.akkorde.length - 1, Math.floor(pos / RASTER))]!);
+  const klang = (pos: number) => akkord(f.akkorde[Math.min(f.akkorde.length - 1, Math.floor((hoert ? hoert(pos) : pos) / RASTER))]!);
   const gib = (zeile: ZeilenId, instr: string, t: number, d: number, n: number, v: number, trommel?: string) => { if (t >= t0 && t < t1) aus.push({ zeile, instr, t: t - t0, d, n, v: v * mensch(t, n), ...(trommel ? { trommel } : {}) }); };
   /** Die Melodie dieses Taktes in der passenden Fassung. Mittel heißt: erst ruhig, in der zweiten Hälfte wild. */
   const sang = (s: number) => (s >= 3 || (s === 2 && st.i >= st.von / 2) ? f.wild : f.ruhig), hier = (t: Ton[]) => t.filter((x) => x.t >= t0 && x.t < t1);
@@ -188,7 +203,7 @@ export function baueTakt(l: Lied, nr: number, teil: Teil): Note[] {
     }
   };
 
-  for (const z of ZEILEN) {
+  for (const z of nur) {
     const s = l.zeilen[z].staerke[teil];
     if (!s || z === 'belohnung') continue;
     const { genre: g, muster, instr } = loese(l, z, teil), stufe = Math.min(3, s) - 1, mal = [0.74, 0.88, 1][stufe]!, sieben = !!g.sieben;
@@ -290,6 +305,111 @@ export function baueTakt(l: Lied, nr: number, teil: Teil): Note[] {
     }
   }
   return aus;
+}
+
+// --- Bereiche: halbes und doppeltes Tempo, Effekte nur an einer Stelle ---
+
+/** Grenzen, an denen sich für eine Spur etwas ändern kann, und die Bereiche dazwischen. Die eigenen stehen hinter denen für alle, sie gehen also vor. */
+function stuecke(l: Lied, z: ZeilenId, zaehlt: (b: Bereich) => boolean): { von: number; bis: number; hier: Bereich[] }[] {
+  const b = [...l.bereiche.filter((x) => x.zeile === '' && zaehlt(x)), ...l.bereiche.filter((x) => x.zeile === z && zaehlt(x))], rand = [...new Set(b.flatMap((x) => [x.von, x.bis]))].sort((x, y) => x - y);
+  return rand.slice(0, -1).map((von, i) => ({ von, bis: rand[i + 1]!, hier: b.filter((x) => x.von <= von && x.bis > von) })).filter((s) => s.hier.length);
+}
+/** Wo eine Spur andere Effekte hat als sonst. Überlappen sich Bereiche, gelten beide. */
+export function effektorte(l: Lied, z: ZeilenId): { von: number; bis: number; fx: Fx }[] {
+  const grund = loese(l, z).fx;
+  return stuecke(l, z, (b) => Object.keys(b.fx).length > 0).map(({ von, bis, hier }) => ({ von, bis, fx: mische(grund, ...hier.map((b) => b.fx)) }));
+}
+export const mische = (...fx: Fx[]): Fx => Object.fromEntries(Object.entries(Object.assign({}, ...fx) as Fx).filter(([, w]) => w.length));
+/** Wo eine Spur halb oder doppelt so schnell läuft. */
+export function tempoorte(l: Lied, z: ZeilenId): { von: number; bis: number; mal: number }[] {
+  const ganz = faden(l).akkorde.length * RASTER, sonst = l.zeilen[z].tempo, aus: { von: number; bis: number; mal: number }[] = [];
+  const dazu = (von: number, bis: number, mal: number) => { const v = aus[aus.length - 1]; if (von >= bis) return; if (v?.bis === von && v.mal === mal) v.bis = bis; else aus.push({ von, bis, mal }); };
+  let p = 0;
+  for (const s of stuecke(l, z, (b) => b.tempo > 0)) { dazu(p, s.von, sonst); dazu(s.von, Math.min(ganz, s.bis), s.hier[s.hier.length - 1]!.tempo); p = s.bis; }
+  dazu(p, ganz, sonst);
+  return aus.filter((x) => x.mal !== 1);
+}
+/** Ein Stück, das anders abgespielt wird: Was ab `quelle` steht (bis `ende`), erklingt ab `ziel`, `mal` so schnell. */
+interface Abbild { quelle: number; ende: number; ziel: number; mal: number }
+/**
+ * Zerlegt einen Tempo-Bereich in Blöcke. Doppelt: ein Takt läuft zweimal schnell. Halb: ein Takt streckt sich über zwei.
+ * So bleibt der Bereich gefüllt und das Lied gleich lang. Jeder Liedteil fängt neu an, der Aufbau verrutscht also nie.
+ */
+function bloecke(f: Faden, von: number, bis: number, mal: number): Abbild[] {
+  const weit = f.schlaege * RASTER, aus: Abbild[] = [];
+  let p = von;
+  while (p < bis) {
+    const st = f.stellen[Math.floor(p / weit)]!, halt = Math.min(bis, (Math.floor(p / weit) - st.i + st.von) * weit);
+    for (const quelle = p; p < halt && p < quelle + weit * Math.max(1, 1 / mal); ) { const lang = Math.min(weit / mal, halt - p); aus.push({ quelle, ende: quelle + lang * mal, ziel: p, mal }); p += lang; }
+  }
+  return aus;
+}
+/** Alle Noten eines Taktes. `teil` ist der Abschnitt des Kampfes, `nur` beschränkt auf eine Spur. */
+export function baueTakt(l: Lied, nr: number, teil: Teil, nur?: ZeilenId): Note[] {
+  const anders = new Map<ZeilenId, ReturnType<typeof tempoorte>>(), alle = nur ? [nur] : ZEILEN, f = faden(l), weit = f.schlaege * RASTER, t0 = nr * weit, t1 = t0 + weit;
+  for (const z of alle) if (l.zeilen[z].tempo !== 1 || l.bereiche.some((b) => b.tempo && (!b.zeile || b.zeile === z))) { const o = tempoorte(l, z); if (o.some((x) => x.von < t1 + weit && x.bis > t0)) anders.set(z, o); }
+  const aus = roherTakt(l, nr, teil, anders.size ? alle.filter((z) => !anders.has(z)) : alle);
+  for (const [z, orte] of anders) {
+    /** Legt ab, was in diesem Takt beginnt, und hält es in seinem Stück. Was schon vorher klang, setzt an der Grenze neu ein. */
+    const lege = (n: Note, t: number, d: number, von: number, bis: number) => {
+      if (!n.trommel) { if (t < von) { d -= von - t; t = von; } d = Math.min(d, bis - t); if (d < 2) return; }
+      if (t >= Math.max(von, t0) - 1e-6 && t < Math.min(bis, t1) - 1e-6) aus.push({ ...n, t: t - t0, d });
+    };
+    let p = t0;
+    const normal = roherTakt(l, nr, teil, [z]);
+    for (const o of [...orte.filter((x) => x.bis > t0), { von: Infinity, bis: Infinity, mal: 1 }]) { if (o.von > p) for (const n of normal) if (n.trommel || t0 + n.t + n.d > p + (t0 + n.t < p ? RASTER / 2 : 0)) lege(n, t0 + n.t, n.d, p, o.von); p = Math.max(p, o.bis); if (p >= t1) break; }
+    for (const o of orte) {
+      if (o.von >= t1 || o.bis <= t0) continue;
+      if (z === 'uebergaenge') {
+        // Ein Wirbel endet immer genau am neuen Liedteil, schneller oder langsamer wird nur der Weg dorthin
+        for (const k of o.mal < 1 && nr + 1 < f.takte ? [nr, nr + 1] : [nr]) for (const n of roherTakt(l, k, teil, [z])) { const ende = (k + 1) * weit, q = k * weit + n.t; if (n.trommel === 'c' ? k === nr : true) lege(n, n.trommel === 'c' ? q : ende - (ende - q) / o.mal, n.d / o.mal, o.von, o.bis); }
+        continue;
+      }
+      for (const b of bloecke(f, o.von, o.bis, o.mal)) {
+        const bis = b.ziel + (b.ende - b.quelle) / b.mal, wo = (q: number) => b.ziel + (q - b.quelle) / b.mal;
+        if (b.ziel >= t1 || bis <= t0) continue;
+        for (let k = Math.floor(b.quelle / weit); k * weit < b.ende && k < f.takte; k++) for (const n of roherTakt(l, k, teil, [z], (q) => Math.max(b.ziel, Math.min(bis - 1, wo(q))))) {
+          const q = k * weit + n.t;
+          if (q >= b.ende || (n.trommel && q < b.quelle)) continue;
+          if (n.trommel) { lege(n, wo(q), n.d, b.ziel, bis); continue; }
+          for (const s of fuege(l, f, z, n, Math.max(b.ziel, wo(q)), Math.min(bis, wo(q + n.d)), q)) lege({ ...n, n: s.n }, s.t, s.d, b.ziel, bis);
+        }
+      }
+    }
+  }
+  return aus;
+}
+/** Passt einen verschobenen Ton an die Akkorde an, die dort wirklich klingen. Wechselt der Akkord unter einem langen Ton, geht der Ton mit. */
+function fuege(l: Lied, f: Faden, z: ZeilenId, n: Note, von: number, bis: number, quelle: number): { t: number; d: number; n: number }[] {
+  const m = melodie(l.melodie), name = (p: number) => f.akkorde[Math.max(0, Math.min(f.akkorde.length - 1, Math.floor(p / RASTER)))]!, grund = z === 'bass' || n.instr === 'kraft' || n.instr === 'daempfer', singt = z === 'melodie' || z === 'antwort' || z === 'hoehepunkt';
+  const passend = (p: number, ton: number) => { const a = akkord(name(p)), k = grund ? [a.grund] : toene(a, true, m); if (k.includes(ton % 12)) return ton; for (let i = 1; i < 12; i++) { if (k.includes((ton - i + 12) % 12)) return ton - i; if (k.includes((ton + i) % 12)) return ton + i; } return ton; };
+  const aus: { t: number; d: number; n: number }[] = [];
+  // Kurze Durchgangstöne dürfen neben dem Akkord liegen, betonte und lange nicht
+  let t = von, ton = singt && name(von) !== name(quelle) && (bis - von >= RASTER / 2 || von % RASTER === 0) ? passend(von, n.n) : n.n;
+  for (let p = (Math.floor(von / RASTER) + 1) * RASTER; p < bis; p += RASTER) {
+    if (name(p) === name(p - 1)) continue;
+    const neu = passend(p, ton);
+    if (neu === ton) continue;
+    aus.push({ t, d: p - t, n: ton });
+    if (bis - p < RASTER / 2) return aus;
+    t = p; ton = neu;
+  }
+  if (bis > t) aus.push({ t, d: bis - t, n: ton });
+  return aus;
+}
+/** Nach einem Wechsel von Melodie oder Taktart: dieselbe Stelle im umgerechneten Lied, auf den Schlag genau. */
+export function versetze(alt: Lied, neu: Lied, pos: number): number {
+  const a = faden(alt), b = faden(neu), wa = a.schlaege * RASTER, wb = b.schlaege * RASTER;
+  if (a === b) return pos;
+  const anfaenge = (f: Faden) => f.stellen.flatMap((s, i) => (s.i ? [] : [[i, s.von] as const])), q = Math.min(a.takte - 1, Math.max(0, Math.floor((pos - 1) / wa))), aa = anfaenge(a), bb = anfaenge(b);
+  const i = aa.filter(([x]) => x <= q).length - 1, [ab, lang] = aa[i]!, ziel = bb[Math.min(i, bb.length - 1)]!, gleich = ziel[1] * wb === lang * wa;
+  const p = ziel[0] * wb + ((pos - ab * wa) / (lang * wa)) * ziel[1] * wb;
+  return Math.min(b.akkorde.length * RASTER, Math.max(0, gleich ? p : Math.round(p / RASTER) * RASTER));
+}
+/** Zieht alle Bereiche nach einem solchen Wechsel mit. */
+export function zieheMit(alt: Lied, neu: Lied): void {
+  if (faden(alt) === faden(neu)) return;
+  neu.bereiche = neu.bereiche.map((b) => ({ ...b, von: versetze(alt, neu, b.von), bis: versetze(alt, neu, b.bis) })).filter((b) => b.bis > b.von);
 }
 
 /** Die Belohnung nach einem Rauswurf: acht Schläge Triumph in Dur. Darunter spielt nur das Schlagzeug weiter. Zeiten ab dem ersten Schlag. */

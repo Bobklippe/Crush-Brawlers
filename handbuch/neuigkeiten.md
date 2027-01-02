@@ -192,14 +192,26 @@ So geht’s:
 Ihr könnt jetzt selbst Musik für die Arenen bauen, am Handy und am PC, auch ohne Vorkenntnisse. Das erste Lied ist das der Burgruine, mit drei neuen Melodien. Es gibt 17 Musikrichtungen von Orchester bis Metal, und bis zu drei lassen sich mischen. Im Spiel selbst klingt die Burgruine noch wie vorher. Eine Anleitung mit Bildern steht im Clan-Fenster unter „In Bearbeitung“ beim Musik-Editor.
 
 1. Im Hauptmenü auf „Clan“ tippen, dann auf „Musik-Editor“.
-2. „Abspielen“ antippen. Oben eine Musikrichtung wählen, eine zweite und dritte antippen mischt sie. „Neu mischen“ verteilt sie anders, „Würfeln“ überrascht euch.
+2. Den gelben Knopf mit dem Dreieck antippen. Oben eine Musikrichtung wählen, eine zweite und dritte antippen mischt sie. „Neu mischen“ verteilt sie anders, „Würfeln“ überrascht euch.
 3. Die drei Knöpfe Belauern, Schlagabtausch und Finale wechseln den Abschnitt am nächsten Takt. „Ganzer Kampf“ spielt alles hintereinander vor.
 4. Die Balken in jeder Zeile antippen: nichts, ruhig, mittel, wild. „M“ macht eine Zeile stumm, das Schloss hält sie fest, wenn ihr die Musikrichtung wechselt.
 5. Eine Zeile antippen: Dort wählt ihr Instrument, Spielweise, Lautstärke und Effekte.
 6. Oder einfach schreiben oder sprechen, zum Beispiel „statt Harfe lieber Ukulele, etwas leiser“, und „Gleich machen“ antippen. „Zurück“ nimmt es wieder weg.
 7. „Melodie vorsummen“: Summt auf „na“, und euer Lied spielt es mit jedem Instrument nach.
-8. Für eine bestimmte Stelle unten auf den Zeitbalken tippen und den Wunsch dazu schreiben. Ziehen wiederholt einen Bereich.
+8. Für eine bestimmte Stelle unten auf die Zeitleiste tippen und den Wunsch dazu schreiben.
 9. Namen eingeben und „Speichern“ oder „An den Chef“. Unter „Lieder“ seht ihr, was gerade bei wem liegt. Der Clan-Chef kann alles anhören, ändern, zurückgeben oder an Claude schicken.
+
+### Musik-Editor: markieren, wiederholen, halb und doppelt so schnell
+
+Ihr könnt jetzt an einer einzelnen Stelle des Liedes arbeiten, ohne sie jedes Mal neu zu suchen. Die Zeitleiste zeigt dazu die Noten der gewählten Spur.
+
+1. Abspielen und Pause liegen auf einem Knopf, die Musik bleibt an der Stelle stehen. Das Quadrat daneben ist Stopp und geht an den Anfang.
+2. „Markieren“ legt einen gelben Bereich an die Abspielstelle. Zieht an den Griffen links und rechts, in der Mitte verschiebt ihr alles. Die kleinen Pfeile rücken Anfang und Ende genau zurecht.
+3. Der Knopf mit den zwei Pfeilen im Kreis ist Loop: Der Bereich wiederholt sich endlos, auch während ihr etwas ändert. Am PC geht auch die Taste L.
+4. Näher heran: zwei Finger auseinander, Mausrad oder Plus. Je näher, desto genauer rastet der Bereich ein.
+5. ½ und 2× lassen die Spur nur in diesem Bereich halb oder doppelt so schnell spielen. Das Lied bleibt gleich lang, und die Töne passen weiter dazu. Für die ganze Spur stehen dieselben Knöpfe im Fenster der Spur.
+6. „Effekte“ in der Leiste gilt nur für den Bereich, zum Beispiel Hall nur im Refrain. Links wählt ihr, ob es für eine Spur oder für alle gilt.
+7. Belegte Stellen bleiben als farbiges Band auf der Spur. Antippen wählt sie wieder aus, „Löschen“ nimmt sie weg.
 
 ### Neu: der Kampf-Rückblick
 

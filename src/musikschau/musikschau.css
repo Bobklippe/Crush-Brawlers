@@ -38,17 +38,31 @@
 .spielt { box-shadow: inset 0 0 0 2px #7dffa8; }
 .zelle.spielt[data-st='1'] b:nth-child(-n+1), .zelle.spielt[data-st='2'] b:nth-child(-n+2), .zelle.spielt[data-st='3'] b { background: #7dffa8; }
 
-/* Zeitbalken: antippen setzt die Nadel, ziehen markiert einen Bereich, der dann in Schleife läuft */
-.spur { position: relative; height: 54px; border-radius: 10px; background: var(--nacht); touch-action: none; cursor: pointer; overflow: hidden; }
-.spur .teil { position: absolute; top: 0; bottom: 18px; padding: 3px 7px; font-size: 14px; background: #55457e; box-shadow: inset 1px 0 0 #1d1233; pointer-events: none; }
+/* Zeitleiste: oben die Liedteile, darunter die Noten der gewählten Spur, unten Bänder und Uhrzeit */
+.spur { position: relative; height: 96px; border-radius: 10px; background: var(--nacht); touch-action: none; cursor: pointer; overflow: hidden; }
+.spur canvas, .spur .ebene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Die Noten liegen über der Markierung, sonst wirken sie darin blass */
+.spur canvas { z-index: 1; } .spur .zeiger { z-index: 1; }
+.spur .teil { position: absolute; top: 0; height: 18px; padding: 0 7px; font-size: 14px; line-height: 18px; background: #55457e; box-shadow: inset 1px 0 0 #1d1233; white-space: nowrap; overflow: hidden; } .spur .teil i { display: inline-block; }
 .spur .teil.c { background: #7a4468; } .spur .teil.b { background: #3c6283; }
 .spur .skala { position: absolute; bottom: 0; font-size: 13px; line-height: 18px; color: #d9cdf0; pointer-events: none; padding-left: 3px; }
 .spur .skala::before { content: ''; position: absolute; left: 0; bottom: 12px; height: 7px; border-left: 1px solid #d9cdf0; }
-.spur .bereich { position: absolute; inset: 0 auto 0 0; background: rgb(255 200 97 / 0.28); box-shadow: inset 2px 0 0 var(--gold), inset -2px 0 0 var(--gold); pointer-events: none; }
+.spur .band { position: absolute; bottom: 17px; height: 20px; border-radius: 5px; padding: 0 6px; font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; background: #2f7f86; box-shadow: inset 0 0 0 1px var(--nacht); }
+.spur .band.halb { background: #3563b5; } .spur .band.doppelt { background: #b5487a; } .spur .band.alle { border-radius: 0; border-top: 2px solid var(--papier); line-height: 17px; } .spur .band.gewaehlt { box-shadow: inset 0 0 0 2px var(--gold); }
+.spur .bereich { position: absolute; top: 0; bottom: 0; background: rgb(255 200 97 / 0.16); box-shadow: inset 2px 0 0 var(--gold), inset -2px 0 0 var(--gold); } .spur .bereich.loop { background: rgb(255 200 97 / 0.3); }
+/* Die Griffe sitzen außen, so verdecken sie auch einen kurzen Bereich nicht */
+.spur .bereich i { position: absolute; top: 18px; bottom: 16px; width: 18px; background: var(--gold); display: grid; place-items: center; } .spur .bereich i::after { content: ''; width: 6px; height: 18px; border-inline: 2px solid var(--nacht); }
+.spur .bereich i.von { right: 100%; border-radius: 8px 0 0 8px; } .spur .bereich i.bis { left: 100%; border-radius: 0 8px 8px 0; }
+.spur .hinweis { position: absolute; inset: 24px 0 auto; text-align: center; color: #b9a9d6; font-size: 15px; }
+.spur .blase { position: absolute; top: 20px; transform: translateX(-50%); padding: 2px 9px; border-radius: 8px; background: var(--papier); color: var(--nacht); white-space: nowrap; pointer-events: none; z-index: 2; }
 .spur .zeiger { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; margin-left: -1px; background: #7dffa8; pointer-events: none; }
 .spur .nadel { position: absolute; top: 12px; width: 26px; height: 26px; min-height: 0; margin-left: -13px; padding: 0; border-radius: 13px 13px 13px 2px; transform: rotate(-45deg); background: #ff5a41; }
 .spur .nadel.neu { background: var(--gold); pointer-events: none; }
-.zeit .haupt { min-width: 112px; }
+.zeit .knopf { width: 52px; padding: 0; } .zeit .knopf svg { width: 24px; height: 24px; display: block; margin: auto; fill: currentColor; } .zeit .knopf svg.strich { fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; } .zeit .laedt { animation: laedt 0.8s infinite alternate; } @keyframes laedt { to { opacity: 0.4; } }
+.zeit .lupe { width: 42px; padding: 0; font-size: 22px; }
+.bereichsleiste { display: flex; gap: 6px; align-items: center; padding: 5px; border-radius: 10px; background: #3a2767; overflow-x: auto; scrollbar-width: none; } .bereichsleiste[hidden], .bereichsleiste [hidden] { display: none; }
+.bereichsleiste > * { flex: none; } .bereichsleiste button { min-width: 42px; }
+.ruck { display: flex; align-items: center; background: var(--nacht); border-radius: 10px; } .ruck b { min-width: 62px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; } .ruck button { padding: 0; font-size: 22px; }
 
 .zeilenfenster { overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 12px; }
 .zeilenfenster h3 { font-size: 16px; color: #d9cdf0; margin-bottom: 4px; }
@@ -78,7 +92,7 @@ details.mehr > div { display: grid; gap: 10px; }
 @media (orientation: portrait), (max-height: 520px) {
   .pult { gap: 4px; } .pult > div { gap: 4px; } .name { padding: 3px 8px; } .kurz button { width: 36px; }
   .werte { gap: 4px 10px; padding-block: 0 5px; } .werte input[type=number] { min-height: 38px; width: 58px; } .werte .rund { width: 38px; } .werte .wort { display: none; }
-  .genres { padding-block: 5px; } .zeilenfenster { overflow: visible; } .spur { height: 46px; }
+  .genres { padding-block: 5px; } .zeilenfenster { overflow: visible; } .spur { height: 84px; }
   #schau .innen { overflow-y: auto; }
   #schau .unten { grid-template-columns: minmax(0, 1fr) auto; } #schau .unten .reihe2 { grid-template-columns: auto auto; } #schau .unten button { min-height: 42px; padding-inline: 11px; white-space: nowrap; }
   .buehne .kopf { flex-direction: row; } .buehne .kopf header { flex: 0 0 auto; }
@@ -86,8 +100,8 @@ details.mehr > div { display: grid; gap: 10px; }
 @media (max-width: 560px) {
   .pult { --spalten: minmax(112px, 1.7fr) 38px repeat(3, minmax(44px, 1fr)); } .pult .oben button { padding: 2px; font-size: 14px; } .kurz button { width: 38px; } .kurz [data-tat]:not([data-tat=stumm]) { display: none; } .nurschmal { display: flex; }
   .werte { flex-wrap: nowrap; gap: 8px; } .werte .rund { width: 33px; } .werte input[type=number] { width: 48px; } .werte .ton { min-width: 42px; font-size: 17px; } .werte select { width: 108px; padding-inline: 6px; } .werte > div { gap: 3px; }
-  .zeit .ortwahl { max-width: 104px; } .zeit .haupt { min-width: 84px; } .zeit .reihe { flex-wrap: nowrap; }
+  .zeit .ortwahl { max-width: 104px; } .zeit .reihe { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .zeit .reihe > * { flex: none; } .zeit .knopf { width: 46px; } .zeit .lupe { width: 38px; }
 }
 @media (max-width: 1000px) { .zeit { position: relative; } .zeit .uhr { position: absolute; right: 18px; top: 4px; z-index: 1; min-width: 0; padding: 0 6px; border-radius: 6px; background: rgb(29 18 51 / 0.8); pointer-events: none; } }
 /* Quer auf dem Handy rollt das ganze Pult, sonst bleiben nur zwei Zeilen sichtbar */
-@media (max-height: 520px) { #schau .buehne { display: block; overflow-y: auto; overscroll-behavior: contain; } .pult { overflow: visible; } .spur { height: 40px; } .spur .nadel { top: 2px; } .zeit .reihe { flex-wrap: nowrap; overflow-x: auto; } .zeit .reihe > * { flex: none; } }
+@media (max-height: 520px) { #schau .buehne { display: block; overflow-y: auto; overscroll-behavior: contain; } .pult { overflow: visible; } .spur { height: 74px; } .zeit .reihe { flex-wrap: nowrap; overflow-x: auto; } .zeit .reihe > * { flex: none; } }
